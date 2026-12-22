@@ -31,14 +31,17 @@ import {
   isInBrainLane,
   isUnderBrainRoot,
 } from "../../path-constants.ts";
-import { isKnownSchemaToken, type BrainSchemaVocabulary } from "../../../paths/index.ts";
+import {
+  isKnownSchemaToken,
+  type BrainSchemaVocabulary,
+  ARTIFACT_MAX_BYTES,
+} from "../../../paths/index.ts";
 import { brainRelOf, heldInStore, storeEntryRead } from "../../../store/lane-entry-store.ts";
 import { readLaneText } from "../../../store/lane-pages.ts";
 import { lanePlaceOf } from "../../../store/lane-paths.ts";
 import type { ExistingTargetInfo, WriteSessionError } from "./types.ts";
 
-/** Hard cap on artifact size - a note, not a payload dump. */
-export const ARTIFACT_MAX_BYTES = 262_144;
+export { ARTIFACT_MAX_BYTES } from "../../../paths/index.ts";
 
 /**
  * The `Brain/` lanes a write session may commit into:

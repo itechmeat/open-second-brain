@@ -14,7 +14,7 @@ import { join } from "node:path";
 
 import { appendContinuityRecord } from "../../../../src/core/audit/continuity/store.ts";
 import { runDoctor } from "../../../../src/core/brain/doctor/run.ts";
-import { collectKnownSessionIds } from "../../../../src/core/brain/link-graph/session-refs.ts";
+import { openLinkGraph } from "../../../../src/core/brain/link-graph/index.ts";
 import { readLogSnapshot } from "../../../../src/core/brain/notes/record-reads.ts";
 import { STORE_WRITE_FAIL_OPEN_CODE } from "../../../../src/core/brain/doctor/store-check.ts";
 import { appendLogEvent, LOG_CHAIN_FIELDS } from "../../../../src/core/brain/log.ts";
@@ -42,6 +42,8 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/ru
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
+
+const { collectKnownSessionIds } = await openLinkGraph().sessionRefs();
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);

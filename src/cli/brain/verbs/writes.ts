@@ -1,30 +1,18 @@
 import { defaultConfigPath } from "../../../core/config.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import {
-  NOTE_REVERT_ACTION,
   NoteRevertError,
-  applyNoteRevert,
-  planNoteRevert,
-  type NoteRevertEntry,
-  type NoteRevertSelector,
-} from "../../../core/brain/notes/revert.ts";
-import {
-  listNoteWrites,
-  isLegacyPairDevice,
-  type NoteWriteRecord,
-} from "../../../core/brain/notes/write-log.ts";
-import { LogWindowBoundError } from "../../../core/brain/notes/log-window.ts";
-import {
-  listWriteDestinations,
-  type WriteDestinationRow,
-} from "../../../core/brain/notes/write-destinations.ts";
-import {
   NOTE_WRITE_OP,
-  WRITE_IMAGE_RETENTION_DAYS,
   isNoteWriteOp,
-  pruneWriteImages,
   type NoteWriteOp,
-} from "../../../core/brain/notes/write-record.ts";
+} from "../../../core/paths/index.ts";
+import type {
+  NoteRevertEntry,
+  NoteRevertSelector,
+  NoteWriteRecord,
+  NotesHistoryGroup,
+  WriteDestinationRow,
+} from "../../../core/brain/notes/index.ts";
 import {
   brainVerbContext,
   fail,
@@ -100,7 +88,10 @@ const ABSENT_COLUMN = "-";
  * spelling; here - where the flags came from a human - that is a usage
  * error, not a crash and never a silent empty.
  */
-function ledgerResult<T>(read: () => T): T | number {
+function ledgerResult<T>(
+  LogWindowBoundError: NotesHistoryGroup["LogWindowBoundError"],
+  read: () => T,
+): T | number {
   try {
     return read();
   } catch (err) {
@@ -112,22 +103,23 @@ function ledgerResult<T>(read: () => T): T | number {
 /**
  * One device selector from a flag. The empty (or whitespace-only) string
  * is the legacy un-sharded pair and IS a filter value, so it is read
- * through the shared {@link isLegacyPairDevice} before
+ * through the shared `isLegacyPairDevice` of the ledger before
  * `normalizeFlagString`, which treats emptiness as absence - the schema
  * and the help text both promise `--device ""` selects the un-sharded
  * log, and a coercion-first reading made that unreachable.
  */
 function deviceSelector(
   flags: Record<string, string | boolean | string[] | undefined>,
+  isLegacyPairDevice: NotesHistoryGroup["isLegacyPairDevice"],
 ): string | null {
   if (isLegacyPairDevice(flags["device"])) return "";
   return normalizeFlagString(flags["device"]);
 }
 
-function listWrites(
+async function listWrites(
   flags: Record<string, string | boolean | string[] | undefined>,
   json: boolean,
-): number {
+): Promise<number> {
   const rawOp = normalizeFlagString(flags["op"]);
   if (rawOp !== null && !isNoteWriteOp(rawOp)) {
     return usageError(
@@ -135,14 +127,19 @@ function listWrites(
     );
   }
   const op: NoteWriteOp | null = rawOp;
+  const { LogWindowBoundError, isLegacyPairDevice, listNoteWrites } = await (
+    await import("../../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .history();
   const { vault } = brainVerbContext(flags);
   const agent = normalizeFlagString(flags["agent"]);
-  const device = deviceSelector(flags);
+  const device = deviceSelector(flags, isLegacyPairDevice);
   const path = normalizeFlagString(flags["path"]);
   const since = normalizeFlagString(flags["since"]);
   const until = normalizeFlagString(flags["until"]);
 
-  const result = ledgerResult(() =>
+  const result = ledgerResult(LogWindowBoundError, () =>
     listNoteWrites(vault, {
       ...(agent !== null ? { agent } : {}),
       ...(device !== null ? { device } : {}),
@@ -204,10 +201,10 @@ function renderRow(write: NoteWriteRecord): string {
  * only, like every subcommand here; the default window is the last
  * seven days, and `--since` / `--until` narrow the walk.
  */
-function destinations(
+async function destinations(
   flags: Record<string, string | boolean | string[] | undefined>,
   json: boolean,
-): number {
+): Promise<number> {
   const rawLimit = normalizeFlagString(flags["limit"]);
   let limit: number | undefined;
   if (rawLimit !== null) {
@@ -217,14 +214,19 @@ function destinations(
     }
     limit = parsed;
   }
+  const { LogWindowBoundError, isLegacyPairDevice, listWriteDestinations } = await (
+    await import("../../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .history();
   const { vault } = brainVerbContext(flags);
   const agent = normalizeFlagString(flags["agent"]);
-  const device = deviceSelector(flags);
+  const device = deviceSelector(flags, isLegacyPairDevice);
   const path = normalizeFlagString(flags["path"]);
   const since = normalizeFlagString(flags["since"]);
   const until = normalizeFlagString(flags["until"]);
 
-  const result = ledgerResult(() =>
+  const result = ledgerResult(LogWindowBoundError, () =>
     listWriteDestinations(vault, {
       ...(agent !== null ? { agent } : {}),
       ...(device !== null ? { device } : {}),
@@ -312,10 +314,15 @@ function windowLine(window: { readonly since: string; readonly until: string | n
   return `window: ${window.since} .. ${window.until ?? "now"}`;
 }
 
-function pruneImages(
+async function pruneImages(
   flags: Record<string, string | boolean | string[] | undefined>,
   json: boolean,
-): number {
+): Promise<number> {
+  const { WRITE_IMAGE_RETENTION_DAYS, pruneWriteImages } = await (
+    await import("../../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .history();
   const raw = normalizeFlagString(flags["older-than-days"]);
   let olderThanDays = WRITE_IMAGE_RETENTION_DAYS;
   if (raw !== null) {
@@ -370,15 +377,22 @@ function pruneImages(
  * to undo answered the question it was asked. Only a selector this verb
  * will not accept, and an apply that cannot run, exit non-zero.
  */
-function revert(
+async function revert(
   flags: Record<string, string | boolean | string[] | undefined>,
   json: boolean,
-): number {
+): Promise<number> {
+  const {
+    LogWindowBoundError,
+    NOTE_REVERT_ACTION,
+    applyNoteRevert,
+    isLegacyPairDevice,
+    planNoteRevert,
+  } = await (await import("../../../core/brain/notes/index.ts")).openNotes().history();
   // The device rides the same empty-aware selector as list and
   // destinations: `--device ""` names the legacy un-sharded pair, and a
   // selector that dropped the empty string beside `--path` would revert
   // the path's writes from EVERY device while looking device-scoped.
-  const device = deviceSelector(flags);
+  const device = deviceSelector(flags, isLegacyPairDevice);
   const selector: NoteRevertSelector = {
     ...selectorField(flags, "agent"),
     ...(device !== null ? { device } : {}),
@@ -391,8 +405,8 @@ function revert(
 
   try {
     return digest === null
-      ? printPlan(vault, selector, json)
-      : printApply(vault, selector, digest, json);
+      ? printPlan(planNoteRevert, vault, selector, json)
+      : printApply({ applyNoteRevert, NOTE_REVERT_ACTION }, vault, selector, digest, json);
   } catch (err) {
     // The code first, then the sentence: an operator scripting around
     // this reads one token, and the rest of the line is for the human.
@@ -436,7 +450,12 @@ function renderEntry(entry: NoteRevertEntry): string {
   ].join("  ");
 }
 
-function printPlan(vault: string, selector: NoteRevertSelector, json: boolean): number {
+function printPlan(
+  planNoteRevert: NotesHistoryGroup["planNoteRevert"],
+  vault: string,
+  selector: NoteRevertSelector,
+  json: boolean,
+): number {
   const plan = planNoteRevert(vault, selector);
   if (json) {
     okJson({
@@ -467,6 +486,10 @@ function printPlan(vault: string, selector: NoteRevertSelector, json: boolean): 
 }
 
 function printApply(
+  {
+    applyNoteRevert,
+    NOTE_REVERT_ACTION,
+  }: Pick<NotesHistoryGroup, "applyNoteRevert" | "NOTE_REVERT_ACTION">,
   vault: string,
   selector: NoteRevertSelector,
   digest: string,

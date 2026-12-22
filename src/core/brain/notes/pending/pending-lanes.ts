@@ -50,11 +50,17 @@ import type {
   PendingPageResolutionPolicy,
   PendingResolutionPolicy,
   PendingSignalReads,
+  NotesWarningSink,
 } from "../note-walk.ts";
 import { readStoreEntities } from "../../../store/read/store-entities.ts";
 import { isStoreOnly } from "../../../store/store-only.ts";
 import type { BrainSignal, DestructiveSnapshotGate } from "../../types.ts";
-import { requirePolicyOperations, REVIEW_LANE, type ReviewLane } from "../../../paths/index.ts";
+import {
+  requirePolicyOperations,
+  REVIEW_LANE,
+  type ReviewLane,
+  PendingStageConflictError,
+} from "../../../paths/index.ts";
 
 import {
   assertLaneWrite,
@@ -74,19 +80,13 @@ import {
 import { signalRawShape } from "../../../store/dual-write-records.ts";
 import { spellingsOf } from "../../../short-name.ts";
 
+export { PENDING_STAGE_CONFLICT_CODE, PendingStageConflictError } from "../../../paths/index.ts";
+
 /** The lane stamp of a rejected entry, and every spelling of it a copy drops (`short-name.ts`). */
 const [PENDING_LANE_KEY] = spellingsOf("pendingLaneKey");
 const PENDING_LANE_KEYS: ReadonlyArray<string> = spellingsOf("pendingLaneKey");
 
 // ----- Typed errors ---------------------------------------------------------
-
-/**
- * The advisory-registry code a STAGED receipt names (see
- * `../diagnostics.ts`); it resolves to the queue command that publishes
- * the staged write. One spelling here so the CLI and MCP renderers
- * cannot drift.
- */
-export const PENDING_STAGED_DIAGNOSTIC_CODE = "pending-staged";
 
 /** Typed error for a missing / already-processed pending id (never a no-op). */
 export class PendingSignalNotFoundError extends Error {
@@ -305,43 +305,6 @@ export type { PermissionSubject };
 export interface StageForReviewResult {
   readonly pendingId: string;
   readonly path: string;
-}
-
-/**
- * The MCP-boundary code a staged-target conflict answers under (see
- * {@link PendingStageConflictError}): a write retried while its first run
- * is still pending names the queue entry holding the target, never a
- * generic internal error a caller would retry into the same wall. One
- * spelling here so the tools and the error registry cannot drift.
- */
-export const PENDING_STAGE_CONFLICT_CODE = "pending-stage-conflict";
-
-/**
- * The publish target of the new stage is already staged for review under
- * another OPEN queue entry. Named rather than silently replaced: two
- * entries decoding to one target would apply into a conflict (the second
- * apply refuses an occupied target the first created), and two same-day
- * stagings of one path would otherwise overwrite each other's bytes with
- * nothing naming the lost proposal. The refusal names the open entry the
- * operator has to apply or reject first.
- */
-export class PendingStageConflictError extends Error {
-  /** Always {@link PENDING_STAGE_CONFLICT_CODE}. */
-  readonly code: string;
-  /** The pending id already holding the target. */
-  readonly existingId: string;
-  readonly target: string;
-  constructor(target: string, existingId: string) {
-    super(
-      `publish target ${JSON.stringify(target)} is already staged for review as ` +
-        `${JSON.stringify(existingId)}; apply or reject that entry before staging ` +
-        "new bytes for the same target",
-    );
-    this.name = "PendingStageConflictError";
-    this.code = PENDING_STAGE_CONFLICT_CODE;
-    this.existingId = existingId;
-    this.target = target;
-  }
 }
 
 /**
@@ -668,6 +631,8 @@ interface PendingResolver {
   readonly actor?: string;
   /** The credential path `actor` arrived by. Absent means the operator. */
   readonly via?: PermissionSubject["via"];
+  /** Where a warning about the resolution row goes; the standard error of the process when absent. */
+  readonly warn?: NotesWarningSink;
 }
 
 export interface PendingLaneApplyResult {
@@ -726,6 +691,12 @@ function pendingLaneFilePath(vault: string, id: string, forWrite: boolean): stri
 /** The `source` spelling every resolution row carries. */
 const REVIEW_DOOR_SOURCE = "review-door";
 
+/** Write `line` to the caller's sink, or to the standard error of the process when it supplied none. */
+function writeNotesWarning(sink: NotesWarningSink | undefined, line: string): void {
+  if (sink !== undefined) sink(line);
+  else process.stderr.write(line);
+}
+
 /**
  * Append the ONE decision-ledger resolution row a real apply or reject
  * owes (the audit trail of the approval door). A preview writes nothing,
@@ -743,6 +714,7 @@ function recordResolutionRow(
     readonly policy: Pick<PendingResolutionPolicy, "appendDecisionLedger">;
     readonly actor?: string;
     readonly via?: PermissionSubject["via"];
+    readonly warn?: NotesWarningSink;
   },
   reason: string,
   ts?: Date,
@@ -758,7 +730,8 @@ function recordResolutionRow(
     reason,
   });
   if (!appended.logged) {
-    process.stderr.write(
+    writeNotesWarning(
+      opts.warn,
       `warning: decision-ledger append failed for the ${verdict} row on ` +
         `${JSON.stringify(target)}: ${appended.audit_reason ?? "unknown reason"}\n`,
     );

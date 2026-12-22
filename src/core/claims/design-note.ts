@@ -93,7 +93,7 @@ export const DESIGN_NOTE_MATCH_THRESHOLD = DECISION_SIMILARITY_THRESHOLD;
 
 /**
  * The link-candidate manifest the envelope carries, as
- * `buildLinkCandidateManifest` (`notes/link-candidates.ts`) answers it.
+ * `buildLinkCandidateManifest` (`core/vault.ts`) answers it.
  */
 export interface DesignNoteLinkCandidates {
   /** Note basenames a `[[wikilink]]` resolves to, in selection order. */
@@ -270,7 +270,7 @@ export interface PlanDesignNoteOptions {
   /**
    * Enforced owner scope for this caller, or null when none applies. It
    * filters the envelope's link candidates - see
-   * {@link DesignNoteLlmStep} and `notes/link-candidates.ts` for why a
+   * {@link DesignNoteLlmStep} and `core/vault.ts` for why a
    * candidate list is a disclosure. Required, so a surface cannot forget
    * it and leak in silence.
    */

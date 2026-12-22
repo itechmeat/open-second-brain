@@ -11,7 +11,7 @@ import { describe, expect, test } from "bun:test";
 import {
   extractWikilinkRichBodies,
   parseWikilinkRich,
-} from "../../../../src/core/brain/link-graph/parse-wikilink.ts";
+} from "../../../../src/core/brain/wikilink.ts";
 import { renderExcerptSection } from "../../../../src/core/sources/provenance/capture-scope.ts";
 
 describe("parseWikilinkRich - bare target", () => {

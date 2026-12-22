@@ -29,6 +29,7 @@ import {
   IDENTITY_STRENGTH,
   collectRepairCandidatesWithRefusals,
 } from "../../../../src/core/brain/link-graph/repair-lane.ts";
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 
 /** A title long enough to clear the repair lane's explicit-reference floor. */
 const ENTITY_TITLE = "Shadowbroker Ledger";
@@ -134,7 +135,7 @@ describe("a quarantined entity page stays out of the link graph", () => {
   }
 
   function candidatesNamingTheEntity(): number {
-    return collectRepairCandidatesWithRefusals(vault).candidates.filter(
+    return collectRepairCandidatesWithRefusals(vault, { policy: testRulePolicy }).candidates.filter(
       (candidate) =>
         candidate.strength === IDENTITY_STRENGTH.explicitReference &&
         candidate.target.includes("shadowbroker-ledger"),

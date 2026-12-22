@@ -27,7 +27,7 @@ import {
 } from "../../graph/frontmatter-relations.ts";
 import type { FrontmatterMap } from "../../types.ts";
 import { BRAIN_ROOT_REL } from "../paths.ts";
-import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
+import { MAINTENANCE_LANE_REACH } from "../../paths/index.ts";
 import { assertLaneWrite, readLaneText, writeLaneText } from "../../store/lane-pages.ts";
 
 export const CO_OCCURRENCE_SCHEMA_VERSION = "o2b.cooccurrence.v1";

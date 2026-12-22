@@ -14,7 +14,7 @@ import { isBrainLogRel, isCompiledDigestRel } from "../../brain/paths.ts";
 import { DEGRADATION_CODE } from "../../integrity/index.ts";
 import type { FrontmatterMap } from "../../types.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN, isRemotelyReadable } from "../../graph/visibility.ts";
-import { remoteDenyVisibilityTokens } from "../../graph/privacy-markers.ts";
+import { remoteDenyVisibilityTokens } from "../../paths/index.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../graph/transport-reach.ts";
 import { storeRecordPages, type StoreMemoryPage } from "../../rules/memory-pages.ts";
 import { memoryFromStore } from "../../store/read/memory-ids.ts";

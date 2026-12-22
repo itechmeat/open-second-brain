@@ -7,7 +7,8 @@
 - [x] 1.3 Name the lowered facts in `docs/modules/core/paths.md`.
 - [x] 1.4 Write this proposal, this task list and the `kernel-doors` delta, and run `openspec validate notes-kernel-facts --strict`.
 - [x] 1.5 Lower the write refusal facts, the owner gate key and the two caller checks into `policy-errors.ts`, `policy-vocabulary.ts` and `platform-dirs.ts`, with the inventory test, the page and the second requirement of the delta.
+- [x] 1.6 Lower the notes facts other modules read into `visibility.ts`, `host-memory-facts.ts`, `policy-vocabulary.ts`, `policy-errors.ts` and `text/plain-text.ts`, with the inventory test, the two pages and the third requirement of the delta.
 
 ## 2. Archive
 
-- [ ] 2.1 Run `openspec archive notes-kernel-facts --yes` in the pull request that lands this change, and `openspec validate kernel-doors --type spec --strict`.
+- [x] 2.1 Run `openspec archive notes-kernel-facts --yes` in the pull request that lands this change, and `openspec validate kernel-doors --type spec --strict`.

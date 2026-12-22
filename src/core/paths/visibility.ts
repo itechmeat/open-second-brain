@@ -391,7 +391,7 @@ export function chainVerdict(
 
 // Page axes: pure facts of a memory page's frontmatter (lifecycle, tier, merge pointer).
 
-/** The lifecycle axis; see `page-meta/lifecycle.ts` for each value. */
+/** The lifecycle axis; see the readers below for each value. */
 export const PAGE_LIFECYCLE = Object.freeze({
   draft: "draft",
   stable: "stable",
@@ -403,7 +403,7 @@ export const PAGE_LIFECYCLE = Object.freeze({
 
 export type PageLifecycle = (typeof PAGE_LIFECYCLE)[keyof typeof PAGE_LIFECYCLE];
 
-/** The tier axis; see `page-meta/tier.ts` for each value. */
+/** The tier axis; see the readers below for each value. */
 export const PAGE_TIER = Object.freeze({
   core: "core",
   supporting: "supporting",
@@ -473,4 +473,127 @@ export function mergePointerLookup(
  */
 export function isMergeResolved(id: string, pointerOf: MergePointerLookup): boolean {
   return pointerOf(id) !== null;
+}
+
+// Page axis readers: the tier and the lifecycle of a page.
+
+/**
+ * Per-page importance tier - operator intent about which pages
+ * matter most. Unlike `lifecycle` (freshness / verification) and
+ * `_confidence` (dream-computed probability), `tier` is user-owned
+ * and stays unprefixed in frontmatter so Obsidian users can edit it
+ * by hand without violating the Group-C-fields convention.
+ *
+ * Default is `supporting`, picked so the search ranker stays
+ * bit-identical for any vault that has not yet been tier-tagged.
+ */
+
+const TIER_VALUES: ReadonlySet<string> = new Set(Object.values(PAGE_TIER));
+
+export function isPageTier(value: unknown): value is PageTier {
+  return typeof value === "string" && TIER_VALUES.has(value);
+}
+
+export const PAGE_TIER_DEFAULT: PageTier = PAGE_TIER.supporting;
+
+/**
+ * Read `tier` from a frontmatter map. Defaults to `supporting`.
+ * Unrecognised values also fall back to the default so a typo
+ * (`tier: cor`) does not silently disable a page.
+ */
+export function readTier(meta: Readonly<Record<string, unknown>>): PageTier {
+  const v = meta["tier"];
+  if (isPageTier(v)) return v;
+  return PAGE_TIER_DEFAULT;
+}
+
+/**
+ * Multiplicative ranker weight for each tier. `supporting` is the
+ * identity (1.0) so untagged vaults do not change their ranking; the
+ * other two values bracket it in a deliberately small range so tier
+ * cannot dominate raw keyword / semantic relevance.
+ */
+const TIER_WEIGHT: Readonly<Record<PageTier, number>> = Object.freeze({
+  core: 1.4,
+  supporting: 1.0,
+  peripheral: 0.6,
+});
+
+export function tierWeight(tier: PageTier): number {
+  return TIER_WEIGHT[tier];
+}
+
+/**
+ * Per-page `lifecycle` axis - tracks each vault page's verification
+ * state independently of the preference `status` axis (which is
+ * promoted-state for a rule, not freshness for a page).
+ *
+ * Values, ordered loosely from "least vetted" to "no longer trusted":
+ *
+ *   - `draft`      - first capture, not yet promoted or verified.
+ *   - `stable`     - has been around long enough to count as normal.
+ *   - `verified`   - operator or an auto-rule explicitly confirmed
+ *                    the content matches reality.
+ *   - `deprecated` - superseded by another page (`merged_into` or a
+ *                    successor link); keep readable but don't trust.
+ *   - `archived`   - moved out of the live working set; long-term
+ *                    storage only.
+ *   - `disputed`   - flagged by health checks as contradictory or
+ *                    contested by another vault entry.
+ *
+ * Default lifecycle for newly-introduced fields is `stable` so any
+ * legacy page without the field stays valid without a migration step.
+ * New writes pick the most appropriate stage for the call site.
+ */
+
+const LIFECYCLE_VALUES: ReadonlySet<string> = new Set(Object.values(PAGE_LIFECYCLE));
+
+export function isPageLifecycle(value: unknown): value is PageLifecycle {
+  return typeof value === "string" && LIFECYCLE_VALUES.has(value);
+}
+
+/**
+ * Read `_lifecycle` (or legacy `lifecycle`) from a frontmatter map.
+ * Unknown / absent values fall back to `stable` per the
+ * backwards-compatibility contract.
+ */
+export function readLifecycle(meta: Readonly<Record<string, unknown>>): PageLifecycle {
+  const modern = meta["_lifecycle"];
+  if (isPageLifecycle(modern)) return modern;
+  const legacy = meta["lifecycle"];
+  if (isPageLifecycle(legacy)) return legacy;
+  return PAGE_LIFECYCLE.stable;
+}
+
+/**
+ * Pages older than the staleness cap that are still in `stable` or
+ * `draft` are candidates for lifecycle demotion or re-verification.
+ * `verified` and `deprecated` are never reported stale - they carry
+ * their own provenance and should not bounce just because the file is old.
+ *
+ * `ageDays` is measured against `created_at` or `last_evidence_at`;
+ * the caller picks which timestamp matters in context.
+ */
+export const PAGE_STALE_DAYS_DEFAULT = 180;
+
+export function isStale(
+  lifecycle: PageLifecycle,
+  ageDays: number,
+  thresholdDays: number = PAGE_STALE_DAYS_DEFAULT,
+): boolean {
+  if (ageDays < thresholdDays) return false;
+  return lifecycle === PAGE_LIFECYCLE.stable || lifecycle === PAGE_LIFECYCLE.draft;
+}
+
+/**
+ * Convert an ISO-8601 timestamp string into age-in-days against a
+ * reference point. Returns `Infinity` when the timestamp is missing
+ * or unparseable so the staleness predicate trips loud on bad input.
+ */
+export function ageDaysFromIso(iso: string | null | undefined, now: Date): number {
+  if (!iso) return Infinity;
+  const ts = Date.parse(iso);
+  if (!Number.isFinite(ts)) return Infinity;
+  const deltaMs = now.getTime() - ts;
+  return deltaMs / (24 * 60 * 60 * 1000);
 }

@@ -230,7 +230,10 @@ export async function toolBrainDigest(
   // beside them already withhold. With no rule live the predicate is
   // absent and the render stays byte-identical to the unfiltered one.
   const restricted = contextReach(ctx) !== TRANSPORT_REACH.local;
-  const policy = await openRulePolicy();
+  const policy = {
+    ...(await openRulePolicy()),
+    ...(await (await import("../rule-claims-operations.ts")).backlinkIndexOperation()),
+  };
   // The enforced ownership scope (null unless
   // `integrity.owner_scope_delivery` is `fail` with a resolved identity)
   // decides the snapshot boundary below, beside the reach.

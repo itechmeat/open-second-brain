@@ -14,10 +14,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  detectCommunities,
-  materializeClusterNotes,
-} from "../../../src/core/brain/link-graph/communities.ts";
+import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import { DEFAULT_TIER_MAP } from "../../../src/core/paths/index.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
@@ -25,6 +22,8 @@ import { Store } from "../../../src/core/search/store.ts";
 import { parseFrontmatter } from "../../../src/core/vault.ts";
 import { makeConfig } from "../../helpers/search-fixtures.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
+
+const { detectCommunities, materializeClusterNotes } = await openLinkGraph().communities();
 
 const NOW = new Date("2026-06-05T12:00:00Z");
 

@@ -88,7 +88,7 @@ import {
   type DestructiveBlastRadius,
   type RecoverabilityVerdict,
 } from "../paths/index.ts";
-import type { SourceCleanupEffects } from "../brain/notes/destructive-effects.ts";
+import type { SourceCleanupEffects } from "../brain/notes/index.ts";
 import { withRuleState } from "../rules/rule-state-place.ts";
 import { stringArrayField, wikilinkTarget } from "./source-links.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../brain/types.ts";
@@ -701,11 +701,6 @@ export function searchBySourceFile(
   const { derived, mentions } = traceReferences(vault, exactSourceIdentity(sourceFile));
   return Object.freeze([...derived, ...mentions].toSorted(byPath));
 }
-
-// The scope of the derivation fold is a fact the note lifecycle reads as
-// well; it lives in `notes/destructive-effects.ts` and is re-exported here
-// by name.
-export { DERIVATION_SCAN_SCOPE } from "../brain/notes/destructive-effects.ts";
 
 /**
  * Every Brain page tracing back to one NOTE path, classified by the same

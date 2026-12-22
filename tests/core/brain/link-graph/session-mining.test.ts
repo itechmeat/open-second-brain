@@ -33,7 +33,6 @@ import {
 } from "../../../../src/core/brain/session-recall.ts";
 import {
   MAX_MINED_KEYS_PER_SESSION,
-  MINED_KEY_MAX_LENGTH,
   SESSION_ENTITY_MENTION_KIND,
   SESSION_MINING_FAMILIES,
   isSecretShapedMention,
@@ -44,6 +43,7 @@ import {
   type MineTurnInput,
   type SessionMiningRun,
 } from "../../../../src/core/brain/link-graph/session-mining.ts";
+import { MINED_KEY_MAX_LENGTH } from "../../../../src/core/paths/index.ts";
 
 /**
  * A synthetic home directory, supplied explicitly: no textual home

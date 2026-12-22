@@ -34,7 +34,7 @@ import {
   parseWindowBound,
   timestampInWindow,
 } from "./log-window.ts";
-import { isNoteWriteOp, type NoteWriteOp } from "./write-record.ts";
+import { isNoteWriteOp, type NoteWriteOp } from "../../paths/index.ts";
 import { logDaysWithDevices } from "../log-days.ts";
 
 /** One recorded note write, projected from its log event. */

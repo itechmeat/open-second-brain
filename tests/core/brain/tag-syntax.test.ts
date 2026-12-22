@@ -2,7 +2,7 @@
  * Tag syntax helper (trust-surface-hardening wave; kanban t_11ee559f).
  *
  * The write-time predicate judges a composed tag VALUE against the ONE
- * shared rule defined in `src/core/tags.ts` (`isObsidianTagValue`,
+ * shared rule defined in `src/core/text/tags.ts` (`isObsidianTagValue`,
  * derived from `TAG_RE`). These tests pin three things:
  *
  *  1. the rule itself: `/` nesting accepted, spaces and other specials
@@ -22,7 +22,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { TAG_RE, isObsidianTagValue as sharedPredicate } from "../../../src/core/tags.ts";
+import { TAG_RE, isObsidianTagValue as sharedPredicate } from "../../../src/core/text/index.ts";
 import {
   TagSyntaxError,
   isObsidianTagValue,
@@ -97,7 +97,7 @@ describe("isObsidianTagValue — the one shared rule", () => {
 });
 
 describe("the predicate is shared, never redefined", () => {
-  test("tag-syntax.ts hands back the very function src/core/tags.ts defines", () => {
+  test("tag-syntax.ts hands back the very function src/core/text/tags.ts defines", () => {
     expect(isObsidianTagValue).toBe(sharedPredicate);
   });
 
@@ -106,7 +106,9 @@ describe("the predicate is shared, never redefined", () => {
       join(import.meta.dir, "../../../src/core/brain/tag-syntax.ts"),
       "utf8",
     );
-    expect(source).toMatch(/from "\.\.\/tags\.ts"/);
+    expect(source).toMatch(
+      /import \{[^}]*\bisObsidianTagValue\b[^}]*\} from "\.\.\/text\/index\.ts"/,
+    );
     // A redefinition would need either a regex construction or the
     // index rule's own onset charset; neither may appear here.
     expect(source).not.toContain("new RegExp");

@@ -16,6 +16,7 @@ import {
   evaluateGraphHoldouts,
   type GraphHoldout,
 } from "../../../../src/core/brain/link-graph/graph-holdout.ts";
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 
 let vault: string;
 
@@ -45,7 +46,7 @@ describe("evaluateGraphHoldouts resolution and hydration", () => {
       { anchor: "Notes/anchor.md", target: "Notes/direct.md" },
       { anchor: "Notes/anchor.md", target: "Notes/neighbor.md" },
     ];
-    const result = evaluateGraphHoldouts(vault, holdouts);
+    const result = evaluateGraphHoldouts(vault, holdouts, testRulePolicy);
     expect(result.passed).toBe(true);
     expect(result.danglingCount).toBe(0);
     expect(result.resolvedCount).toBe(2);
@@ -61,10 +62,14 @@ describe("evaluateGraphHoldouts resolution and hydration", () => {
     writeNote("Notes/direct.md", "See [[Notes/neighbor.md]].");
     writeNote("Notes/neighbor.md", "reachable only through the graph edge");
 
-    const result = evaluateGraphHoldouts(vault, [
-      { anchor: "Notes/anchor.md", target: "Notes/direct.md" },
-      { anchor: "Notes/anchor.md", target: "Notes/neighbor.md" },
-    ]);
+    const result = evaluateGraphHoldouts(
+      vault,
+      [
+        { anchor: "Notes/anchor.md", target: "Notes/direct.md" },
+        { anchor: "Notes/anchor.md", target: "Notes/neighbor.md" },
+      ],
+      testRulePolicy,
+    );
     // direct.md is a 1-hop neighbor of anchor: direct recall.
     expect(result.directRecall).toBe(1);
     // neighbor.md is reachable only via the graph (2-hop): graph lift.
@@ -75,9 +80,11 @@ describe("evaluateGraphHoldouts resolution and hydration", () => {
 describe("evaluateGraphHoldouts dangling gate", () => {
   test("a dangling edge fails the gate", () => {
     writeNote("Notes/anchor.md", "See [[Notes/ghost.md]].");
-    const result = evaluateGraphHoldouts(vault, [
-      { anchor: "Notes/anchor.md", target: "Notes/ghost.md" },
-    ]);
+    const result = evaluateGraphHoldouts(
+      vault,
+      [{ anchor: "Notes/anchor.md", target: "Notes/ghost.md" }],
+      testRulePolicy,
+    );
     expect(result.passed).toBe(false);
     expect(result.danglingCount).toBe(1);
     expect(result.resolutions[0]!.dangling).toBe(true);
@@ -90,9 +97,11 @@ describe("evaluateGraphHoldouts vault-escape safety", () => {
     writeNote("Notes/anchor.md", "An anchor with a wayward edge.");
     // A ../ target resolves outside the vault; the gate must fail gracefully
     // per item rather than throwing and aborting the whole evaluation.
-    const result = evaluateGraphHoldouts(vault, [
-      { anchor: "Notes/anchor.md", target: "../escaping-target.md" },
-    ]);
+    const result = evaluateGraphHoldouts(
+      vault,
+      [{ anchor: "Notes/anchor.md", target: "../escaping-target.md" }],
+      testRulePolicy,
+    );
     expect(result.passed).toBe(false);
     expect(result.danglingCount).toBe(1);
     expect(result.resolvedCount).toBe(0);
@@ -109,9 +118,11 @@ describe("evaluateGraphHoldouts hydration gate", () => {
     writeNote("Notes/anchor.md", "See [[Notes/empty.md]].");
     writeNote("Notes/empty.md", "");
 
-    const result = evaluateGraphHoldouts(vault, [
-      { anchor: "Notes/anchor.md", target: "Notes/empty.md" },
-    ]);
+    const result = evaluateGraphHoldouts(
+      vault,
+      [{ anchor: "Notes/anchor.md", target: "Notes/empty.md" }],
+      testRulePolicy,
+    );
     expect(result.passed).toBe(false);
     expect(result.danglingCount).toBe(0);
     expect(result.unhydratedCount).toBe(1);

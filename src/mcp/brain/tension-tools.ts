@@ -33,7 +33,6 @@ import { wrapToolErrors } from "./shared.ts";
 import { laneVault, vaultForNoteAction } from "./lane-vault.ts";
 import { defaultConfigPath, resolveAgentName } from "../../core/config.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
-import { tensionNoteWalk } from "../../core/brain/notes/note-walk.ts";
 
 const TOOL = "brain_tension";
 
@@ -130,6 +129,14 @@ async function toolBrainTension(
           }
           jaccard = rawJaccard;
         }
+        const { tensionNoteWalk } = await (
+          await import("../../core/brain/notes/index.ts")
+        )
+          .openNotes()
+          .walk();
+        const noteWalk = tensionNoteWalk(
+          await (await import("../rule-claims-operations.ts")).vaultMapOperations(),
+        );
         const res = detectTensionsInVault(vaultForNoteAction(ctx, "brain_tension action=detect"), {
           policy: {
             ...(await openRulePolicy()),
@@ -137,9 +144,7 @@ async function toolBrainTension(
           },
           configPath: ctx.configPath ?? defaultConfigPath(),
           platformDirsEnv: processDirsEnv(),
-          noteWalk: tensionNoteWalk(
-            await (await import("../rule-claims-operations.ts")).vaultMapOperations(),
-          ),
+          noteWalk,
           resolveAgentName,
           ...(jaccard !== undefined ? { jaccard } : {}),
           ...(agent ? { agent } : {}),
@@ -202,6 +207,14 @@ async function toolBrainTension(
         } else {
           records = visible(listUnresolvedTensions(vault));
         }
+        const { tensionNoteWalk } = await (
+          await import("../../core/brain/notes/index.ts")
+        )
+          .openNotes()
+          .walk();
+        const noteWalk = tensionNoteWalk(
+          await (await import("../rule-claims-operations.ts")).vaultMapOperations(),
+        );
         const { verifyTensions } = await (
           await import("../../core/claims/index.ts")
         )
@@ -212,9 +225,7 @@ async function toolBrainTension(
             ...(await openRulePolicy()),
             ...(await (await import("../rule-claims-operations.ts")).policyGroups("scope")),
           },
-          noteWalk: tensionNoteWalk(
-            await (await import("../rule-claims-operations.ts")).vaultMapOperations(),
-          ),
+          noteWalk,
           configPath: ctx.configPath ?? defaultConfigPath(),
           protectToOwner: ctx.protectToOwner,
           markSource: processDirsEnv(),

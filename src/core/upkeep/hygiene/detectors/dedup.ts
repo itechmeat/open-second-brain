@@ -24,7 +24,7 @@ import { makeProvider } from "../../../search/embeddings/provider.ts";
 import { providerProducesVectors } from "../../../search/embeddings/contract.ts";
 import type { EmbeddingProvider } from "../../../search/embeddings/contract.ts";
 import { findMergeCandidates } from "../../../rules/merge-candidates.ts";
-import { isMergeResolved, mergePointerLookup } from "../../../brain/notes/page-meta/page-id.ts";
+import { isMergeResolved, mergePointerLookup } from "../../../paths/index.ts";
 import { brainDirs } from "../../../brain/paths.ts";
 import { memoryFromStore, storePagesIn } from "../../../rules/memory-pages.ts";
 import { parsePreference, parsePreferenceMeta } from "../../../rules/preference.ts";

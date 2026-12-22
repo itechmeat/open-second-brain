@@ -44,17 +44,19 @@ import { parseFrontmatter, writeFrontmatterAtomic } from "../../vault.ts";
 import type { FrontmatterMap } from "../../types.ts";
 import { vaultRelative } from "../../path-safety.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
-import { routeSignalState } from "../../rules/signal-state.ts";
+import type { RulesSignalsGroup } from "../../rules/index.ts";
 import {
   collectKnownSessionIds,
   ORPHAN_SESSION_CONSEQUENCE,
   ORPHAN_SESSION_SITE,
   scanOrphanedSessionRefs,
+  SESSION_REF_MEMBERS,
   signalFoldGap,
   type SessionLogSnapshot,
+  type SessionRefPolicy,
 } from "./session-refs.ts";
-import { readLogSnapshot } from "../notes/record-reads.ts";
-import { isoDateAt } from "../../paths/index.ts";
+import type { NotesRecordReadsGroup } from "../notes/index.ts";
+import { isoDateAt, requirePolicyOperations } from "../../paths/index.ts";
 import { readStoreEntities } from "../../store/read/store-entities.ts";
 import type { SweptPath, UncertainEntry } from "../../integrity/index.ts";
 
@@ -110,7 +112,24 @@ export interface OrphanRepairReport {
   readonly decisions: readonly OrphanRepairDecision[];
 }
 
+/** The writer of a signal lifecycle record a store detach takes from its caller. */
+export type SignalStatePolicy = Pick<RulesSignalsGroup, "routeSignalState">;
+
+/** What the lane reads and writes through its caller's operations. */
+export type OrphanRepairPolicy = SessionRefPolicy &
+  SignalStatePolicy &
+  Pick<NotesRecordReadsGroup, "readLogSnapshot">;
+
+/** The members of {@link OrphanRepairPolicy}, asserted before any read or write. */
+export const ORPHAN_REPAIR_MEMBERS = Object.freeze([
+  ...SESSION_REF_MEMBERS,
+  "routeSignalState",
+  "readLogSnapshot",
+] as const satisfies ReadonlyArray<keyof OrphanRepairPolicy>);
+
 export interface OrphanRepairOptions {
+  /** The log and signal operations the lane takes from its caller. */
+  readonly policy: OrphanRepairPolicy;
   /** Observation instant in Unix milliseconds. */
   readonly nowMs: number;
   /** Apply the writes. Default false (dry-run). */
@@ -121,8 +140,12 @@ export interface OrphanRepairOptions {
   readonly writeCap?: number;
 }
 
-function readLogEntries(vault: string, swept: SweptPath): SessionLogSnapshot {
-  const snapshot = readLogSnapshot(vault, swept);
+function readLogEntries(
+  vault: string,
+  swept: SweptPath,
+  policy: Pick<OrphanRepairPolicy, "readLogSnapshot">,
+): SessionLogSnapshot {
+  const snapshot = policy.readLogSnapshot(vault, swept);
   return {
     entries: snapshot.records.flatMap((record) => record.entries),
     unreadableDays: snapshot.unreadableDays,
@@ -139,6 +162,8 @@ const REPAIR_SITE = "brain.orphan-repair";
  * until the cap stops the run.
  */
 export function runOrphanRepair(vault: string, opts: OrphanRepairOptions): OrphanRepairReport {
+  requirePolicyOperations(opts?.policy, ORPHAN_REPAIR_MEMBERS, "runOrphanRepair");
+  const { policy } = opts;
   const apply = opts.apply === true;
   if (apply && opts.confirm !== ORPHAN_REPAIR_CONFIRM_PHRASE) {
     throw new OrphanRepairConfirmationError();
@@ -155,7 +180,7 @@ export function runOrphanRepair(vault: string, opts: OrphanRepairOptions): Orpha
     consequence: ORPHAN_SESSION_CONSEQUENCE,
     uncertain: logUncertain,
   };
-  const logSnapshot = readLogEntries(vault, logSwept);
+  const logSnapshot = readLogEntries(vault, logSwept, policy);
   const universe = collectKnownSessionIds(vault, logSnapshot, opts.nowMs);
   if (!universe.complete) {
     throw new OrphanRepairStoreUnreadableError(
@@ -172,7 +197,7 @@ export function runOrphanRepair(vault: string, opts: OrphanRepairOptions): Orpha
       "of them will be detached this run",
     uncertain,
   };
-  const findings = [...scanOrphanedSessionRefs(vault, universe, swept)].toSorted((a, b) =>
+  const findings = [...scanOrphanedSessionRefs(vault, universe, swept, policy)].toSorted((a, b) =>
     a.path < b.path ? -1 : a.path > b.path ? 1 : 0,
   );
   if (uncertain.length > 0) {
@@ -196,7 +221,7 @@ export function runOrphanRepair(vault: string, opts: OrphanRepairOptions): Orpha
     const outcome = !apply
       ? "detached"
       : finding.id !== undefined
-        ? detachStoreSessionRef(vault, finding.id, finding.session_ref)
+        ? detachStoreSessionRef(vault, finding.id, finding.session_ref, policy)
         : detachSessionRef(finding.path, finding.session_ref);
     if (outcome !== "detached") {
       decisions.push({ ...decision, action: outcome });
@@ -265,13 +290,15 @@ export function detachStoreSessionRef(
   vault: string,
   id: string,
   expected: string,
+  policy: SignalStatePolicy,
 ): "detached" | "skip-changed" | "skip-incomplete" {
+  requirePolicyOperations(policy, ["routeSignalState"], "detachStoreSessionRef");
   const entities = readStoreEntities();
   if (entities === null || signalFoldGap(entities) !== null) return "skip-incomplete";
   const current = entities.signals.get(id)?.frontmatter["session_ref"];
   if (current === undefined) return "detached";
   if (typeof current !== "string" || current.trim() !== expected) return "skip-changed";
-  routeSignalState({
+  policy.routeSignalState({
     vault,
     id,
     fields: { session_ref: null },

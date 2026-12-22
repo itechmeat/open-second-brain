@@ -1,4 +1,6 @@
 cuts
+module core/brain/link-graph
+module core/brain/notes
 module core/brain/policy
 module core/brain/secrets
 module core/brain/sessions

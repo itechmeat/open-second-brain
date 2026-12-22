@@ -7,16 +7,15 @@
  * naming contract of a finding (`policy/signals/naming.ts`), the record
  * spellings of the store log (`log-events-at-reach.ts`), the record id of
  * a source (`temporal/period-common.ts`), the rich wikilink parser
- * (`link-graph/parse-wikilink.ts`) and path containment
+ * (`brain/wikilink.ts`) and path containment
  * (`path-safety.ts`).
  */
 
 import { pathIsInside, vaultRelative } from "../../../path-safety.ts";
 import type { ArtifactRef } from "../../artifact-ref-view.ts";
-import { extractWikilinkRichBodies, parseWikilinkRich } from "../../link-graph/parse-wikilink.ts";
+import { extractWikilinkRichBodies, parseWikilinkRich, extractId } from "../../wikilink.ts";
 import { recordRefs } from "../../log-events-at-reach.ts";
 import type { DoctorIssueNaming } from "../../policy/index.ts";
-import { extractId } from "../../wikilink.ts";
 
 /**
  * Every artifact one doctor finding names: its page (vault-relative when

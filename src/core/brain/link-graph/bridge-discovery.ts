@@ -26,7 +26,7 @@ import type { LinkGraphStore } from "./graph-store.ts";
 import { assertLaneWriteAtReach } from "../../store/lane-reach-guard.ts";
 import { normalizeRelationTarget } from "../../graph/frontmatter-relations.ts";
 import { toPosix } from "../../path-safety.ts";
-import { isoSecondAt, resolveNotePathIn } from "../../paths/index.ts";
+import { isoSecondAt, MAINTENANCE_LANE_REACH, resolveNotePathIn } from "../../paths/index.ts";
 import type { PolicyHandle, Safeguard, VaultScopeRules } from "../policy/index.ts";
 import {
   formatFrontmatter,
@@ -40,7 +40,6 @@ import type {
   SchemaPack,
 } from "../../claims/index.ts";
 import { OPERATION, progressCounter, withProgress, type ProgressCounter } from "../progress.ts";
-import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
 import { assertLaneWrite, readLaneText, writeLaneText } from "../../store/lane-pages.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 

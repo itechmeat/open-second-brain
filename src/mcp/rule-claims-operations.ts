@@ -13,8 +13,9 @@ import type {
   NoteTargetPolicy,
   RetiredReadPolicy,
   WikilinkRetargetPolicy,
-} from "../core/brain/notes/note-walk.ts";
-import type { SessionSubmitPolicy } from "../core/brain/notes/write-session/engine.ts";
+  SessionSubmitPolicy,
+} from "../core/brain/notes/index.ts";
+import type { BacklinkIndexPort, OrphanSessionPort } from "../core/brain/link-graph/index.ts";
 import type { RuleClaimsPort } from "../core/rules/index.ts";
 
 /** The claims door's operations, as the rule writers read them from their caller. */
@@ -125,19 +126,51 @@ export async function noteLifecycleOperations(): Promise<
   };
 }
 
-/** The record views of the rules module the doctor pass reads. */
-export async function doctorReadOperations(): Promise<BasenameReadPolicy & RetiredReadPolicy> {
+/** The record views and the link graph operations the doctor pass reads. */
+export async function doctorReadOperations(): Promise<
+  BasenameReadPolicy & RetiredReadPolicy & BacklinkIndexPort & OrphanSessionPort
+> {
   const rules = await (
     await import("../core/rules/index.ts")
   )
     .openRules()
-    .groups("pages", "pageRecords", "preferences");
+    .groups("pages", "pageRecords", "preferences", "signals");
+  const links = await (
+    await import("../core/brain/link-graph/index.ts")
+  )
+    .openLinkGraph()
+    .groups("backlinks", "sessionRefs");
   return {
     storeRecordPages: rules.storeRecordPages,
     UNSTAGED_STATES: rules.UNSTAGED_STATES,
     storeRetiredRecords: rules.storeRetiredRecords,
     parseRetired: rules.parseRetired,
+    storePagesIn: rules.storePagesIn,
+    storeMemoryRead: rules.storeMemoryRead,
+    parseSignal: rules.parseSignal,
+    buildBacklinkIndex: links.buildBacklinkIndex,
+    ORPHAN_SESSION_SITE: links.ORPHAN_SESSION_SITE,
+    collectKnownSessionIds: links.collectKnownSessionIds,
+    scanOrphanedSessionRefs: links.scanOrphanedSessionRefs,
   };
+}
+
+/** The backlink index build of the link graph module. */
+export async function backlinkIndexOperation(): Promise<
+  Pick<BacklinkIndexPort, "buildBacklinkIndex">
+> {
+  const links = await (
+    await import("../core/brain/link-graph/index.ts")
+  )
+    .openLinkGraph()
+    .groups("backlinks");
+  return { buildBacklinkIndex: links.buildBacklinkIndex };
+}
+
+/** The backlink index build with the page view it reads, for the resources that render from it. */
+export async function resourceBacklinkOperations(): Promise<BacklinkIndexPort> {
+  const rules = await (await import("../core/rules/index.ts")).openRules().groups("pages");
+  return { ...(await backlinkIndexOperation()), storePagesIn: rules.storePagesIn };
 }
 
 /** The page view of the store records a basename index reads. */

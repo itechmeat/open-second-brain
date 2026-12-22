@@ -32,6 +32,13 @@ import {
   requirePlatformDirsEnv,
   requirePolicyOperations,
   REVIEW_LANE,
+  CreateNoteError,
+  NOTE_WRITE_OP,
+  type NoteWriteOp,
+  MAX_BATCH_OPERATIONS,
+  WRITE_BATCH_RECEIPT_STATUS,
+  WriteBatchError,
+  type WriteBatchReceiptStatus,
 } from "../../paths/index.ts";
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -39,7 +46,6 @@ import { dirname, join, relative } from "node:path";
 import type { FrontmatterMap } from "../../types.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import {
-  CreateNoteError,
   NOTE_WRITE_POLICY_MEMBERS,
   createNote,
   logWatchedNoteOwnerWrite,
@@ -47,12 +53,7 @@ import {
   resolveNoteTarget,
 } from "./create-note.ts";
 import { refuseBlankOverwrite } from "./blank-overwrite-guard.ts";
-import {
-  NOTE_WRITE_OP,
-  recordNoteWrite,
-  storeBeforeImage,
-  type NoteWriteOp,
-} from "./write-record.ts";
+import { recordNoteWrite, storeBeforeImage } from "./write-record.ts";
 import { formatFrontmatter, parseFrontmatterWithNotices } from "../../vault.ts";
 import { hasPrivacyDenyMarker, PRIVACY_MARKER_KEYS } from "../../graph/privacy-markers.ts";
 import { normToken } from "../../graph/visibility.ts";
@@ -81,20 +82,17 @@ import {
   type RememberKeyStatus,
 } from "../idempotency-ledger.ts";
 
+export {
+  MAX_BATCH_OPERATIONS,
+  WRITE_BATCH_RECEIPT_STATUS,
+  WriteBatchError,
+} from "../../paths/index.ts";
+
 /** The run memo the note target resolver takes: one per batch, owned by the batch. */
 type PolicyReadMemo = NonNullable<Parameters<typeof resolveNoteTarget>[5]>;
 
 /** Separator inserted between the existing body and appended text. */
 const APPEND_SEPARATOR = "\n\n";
-
-/**
- * Upper bound on operations in a single batch. Each committed operation
- * performs synchronous file I/O (read + atomic temp-file + rename), which
- * blocks the event loop for the duration of the whole batch; an unbounded
- * batch would let one caller stall the server. 100 is comfortably above any
- * legitimate batch while capping the worst-case blocking window.
- */
-export const MAX_BATCH_OPERATIONS = 100;
 
 /**
  * The idempotency-ledger key space of write-batch request IDs. Request IDs
@@ -103,34 +101,6 @@ export const MAX_BATCH_OPERATIONS = 100;
  * the same string supplied to both tools never collides.
  */
 const WRITE_BATCH_KEY_NAMESPACE = "write_batch";
-
-/**
- * What a request receipt says about the call that returned it:
- * - `applied`: this call committed the batch and recorded the ID.
- * - `duplicate`: the ID was already recorded with the same payload; this
- *   call wrote nothing and every other result field is the retained
- *   receipt of the call that committed.
- * - `concurrent_duplicate`: this call committed the batch, but a concurrent
- *   call recorded the same ID with the same payload between this call's
- *   consult and its record. Both calls' writes landed; the result fields
- *   are this call's own.
- * - `payload_conflict`: this call committed the batch - its writes landed
- *   and the result fields are this call's own - but a concurrent call
- *   recorded the same ID with a DIFFERENT payload between this call's
- *   consult and its record. The ID stays bound to that other payload, so
- *   this call's receipt was not recorded and a retry under the same ID is
- *   refused as a mismatch. Never retry this batch under a new ID: it is
- *   already applied.
- */
-export const WRITE_BATCH_RECEIPT_STATUS = Object.freeze({
-  applied: "applied",
-  duplicate: "duplicate",
-  concurrent_duplicate: "concurrent_duplicate",
-  payload_conflict: "payload_conflict",
-} as const);
-
-export type WriteBatchReceiptStatus =
-  (typeof WRITE_BATCH_RECEIPT_STATUS)[keyof typeof WRITE_BATCH_RECEIPT_STATUS];
 
 /**
  * Create a new vault note. Refuses to clobber an existing file. Maps to
@@ -196,109 +166,6 @@ export type WriteOperation =
   | AppendNoteOperation
   | ApplyEvidenceOperation
   | AppendLogLineOperation;
-
-/** Machine-readable reason a write batch was refused. */
-export type WriteBatchErrorCode =
-  | "invalid_operation"
-  | "invalid_path"
-  | "excluded"
-  | "outside_vault"
-  | "exists"
-  | "target_missing"
-  // nothing-writes-silently, unit B. The target exists and the process
-  // could not read it (a permission bit, a directory in its place, a
-  // transient I/O fault, a file mid-sync). Until this code existed the
-  // parser resolved that to `[{}, ""]` and the projection believed it:
-  // an update then wrote the caller's body over an empty frontmatter
-  // map and reported `updated: true`, and an append wrote just the
-  // appended text over a body it never saw. Read failure is now a
-  // refusal that names the path and the reason. On Windows it also
-  // covers a note carrying the read-only attribute, which the rewrite's
-  // rename could not replace (see `refuseReadOnlyAttribute`).
-  | "target_unreadable"
-  // nothing-writes-silently, unit B. The target was read and the
-  // frontmatter scanner reported a line it could not express as a
-  // key/value pair or a list item, so that line is absent from the parsed
-  // map. Both update and append re-serialise that map over the file, so
-  // proceeding would delete the line and answer `updated: true` - the
-  // same loss `target_unreadable` refuses, on the half of the read the
-  // parser DID manage. The operator's way through is to fix the
-  // frontmatter the scanner names.
-  | "target_frontmatter_lossy"
-  // nothing-writes-silently, unit B. The update would replace a body
-  // that carries text with a blank one. See
-  // {@link refuseBlankOverwrite}; `allowEmpty` is the way through.
-  | "blank_overwrite_refused"
-  // The caller's frontmatter names a key the server owns. `visibility`
-  // is the read-boundary token field (private-is-not-a-suggestion), and
-  // `origin_channel` is the server-derived transport stamp that creation
-  // writes and mutation deliberately never re-stamps. The update merge
-  // is `{...existing, ...caller}` - caller wins - so leaving these keys
-  // free would let one update demote a private page out of the boundary
-  // or forge the creating channel. The operator edits them in the file,
-  // where the boundary's authority lives.
-  | "reserved_frontmatter_key"
-  | "duplicate_target"
-  | "too_many_operations"
-  | "preference_not_found"
-  // provenance-at-the-boundary, unit B. Propagated from the shared
-  // create-note envelope by `envelopeError`, which preserves the
-  // envelope's code rather than flattening every refusal into
-  // `invalid_operation`. The check runs in the projection phase, so an
-  // operation outside the operator's declared binding aborts the whole
-  // batch before any commit - including the operations that WERE
-  // admitted.
-  | "write_binding"
-  // provenance-at-the-boundary, unit C. Declared because
-  // `envelopeError` preserves whatever code the shared create-note
-  // envelope raises, so the two unions have to stay in step. Neither is
-  // reachable from a batch today: `create_note` operations expose
-  // neither the `strict` validator nor template-mode bodies, and they
-  // are not going to. A batch is all-or-nothing, and per-operation
-  // authoring modes - above all `if_exists: "skip"` - would make one
-  // `applied` count mean two different things in one result list. The
-  // batch keeps refusing an occupied target outright.
-  | "invalid_document"
-  | "invalid_template"
-  // The vault's `Brain/_brain.yaml` exists and does not validate, so
-  // neither the vault scope nor the write binding can be determined.
-  // Propagated from the same envelope: no operation in the batch can be
-  // projected, and the operator - not the caller - holds the fix.
-  | "config_invalid"
-  // write-side-trust, Task 13. An operation's frontmatter names an
-  // `owner` the owner-write gate refuses (`integrity.owner_scope_writes`:
-  // fail, or a permissions-document `owner_write` verdict of deny/ask) -
-  // the same claim the create envelope refuses, carried under the same
-  // token so the two note-lane refusals read as one rule. The gate runs
-  // before the existing note is read, so the refusal answers the claim
-  // and never the question of whether the target exists.
-  | "owner_write_refused";
-
-/**
- * All-or-nothing failure for {@link applyWriteBatch}. Thrown during the
- * validate/project phase, before any commit, so the vault is guaranteed
- * unchanged. Carries the offending operation `index` (`-1` for
- * batch-level failures) and machine-readable `details` so an MCP layer
- * can surface a structured rejection.
- */
-export class WriteBatchError extends Error {
-  readonly code: WriteBatchErrorCode;
-  readonly index: number;
-  readonly details: Readonly<Record<string, unknown>>;
-
-  constructor(
-    code: WriteBatchErrorCode,
-    index: number,
-    message: string,
-    details: Readonly<Record<string, unknown>> = {},
-  ) {
-    super(message);
-    this.name = "WriteBatchError";
-    this.code = code;
-    this.index = index;
-    this.details = details;
-  }
-}
 
 /**
  * The audit half every note-write result carries (who-wrote-what, Task A).

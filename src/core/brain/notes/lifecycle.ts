@@ -142,6 +142,7 @@
  *     user notes outside the envelope every other note write obeys.
  */
 
+import { randomBytes } from "node:crypto";
 import { identityOfStats, sameIdentity } from "../../fs/index.ts";
 import {
   constants,
@@ -173,6 +174,12 @@ import {
   requireOwnerProtection,
   requirePlatformDirsEnv,
   requirePolicyOperations,
+  INDEX_EVIDENCE,
+  INDEX_REFRESH,
+  type IndexRefresh,
+  NOTE_LIFECYCLE_ACTION,
+  type NoteLifecycleAction,
+  NoteLifecycleError,
 } from "../../paths/index.ts";
 import {
   WIKILINK_RETARGET_POLICY_MEMBERS,
@@ -189,60 +196,6 @@ import {
 } from "./create-note.ts";
 
 // ----- What a caller may ask for --------------------------------------------
-
-/**
- * The six operations. `rename` and `move` are one relocation under the
- * hood and are kept apart at the surface deliberately: a caller that
- * meant to change a note's NAME and accidentally changed its FOLDER has
- * made a mistake no path check would catch, because both spellings are
- * perfectly legal destinations. Declaring which one was intended lets the
- * other be refused. The folder actions (`move-folder`, `rename-folder`)
- * split the same way at folder granularity - see
- * `./folder-lifecycle.ts`, the module that runs them - so a caller that
- * meant to rename a folder and accidentally moved it across parents is
- * caught by the same discipline instead of by the consequences.
- */
-export const NOTE_LIFECYCLE_ACTION = Object.freeze({
-  /** Change the filename, keeping the note in its directory. */
-  rename: "rename",
-  /** Change the directory, keeping the filename. */
-  move: "move",
-  /** Displace the note under {@link NOTE_ARCHIVE_ROOT}, path mirrored. */
-  archive: "archive",
-  /** Remove the note. The one operation here that destroys bytes. */
-  delete: "delete",
-  /**
-   * Move a whole folder under a destination parent. A file action
-   * (`rename`/`move`/`archive`/`delete`) refuses a folder subject, and
-   * this action runs in `./folder-lifecycle.ts`.
-   */
-  moveFolder: "move-folder",
-  /**
-   * Rename a whole folder within its parent. Split from `move-folder`
-   * for the same reason `rename` is split from `move`.
-   */
-  renameFolder: "rename-folder",
-} as const);
-
-/** Closed union over {@link NOTE_LIFECYCLE_ACTION}. */
-export type NoteLifecycleAction =
-  (typeof NOTE_LIFECYCLE_ACTION)[keyof typeof NOTE_LIFECYCLE_ACTION];
-
-/** Membership list, least destructive first. */
-export const NOTE_LIFECYCLE_ACTIONS: ReadonlyArray<NoteLifecycleAction> = Object.freeze(
-  Object.values(NOTE_LIFECYCLE_ACTION),
-);
-
-/**
- * `unknown` rather than `string`: the value arrives as an untyped MCP
- * argument or a raw CLI positional, and the vocabulary census probes
- * every guard with `null`, `42` and `{}`.
- */
-export function isNoteLifecycleAction(value: unknown): value is NoteLifecycleAction {
-  return (
-    typeof value === "string" && (NOTE_LIFECYCLE_ACTIONS as ReadonlyArray<string>).includes(value)
-  );
-}
 
 // ----- What happened to the bare-basename spelling --------------------------
 
@@ -301,15 +254,16 @@ export {
   isIndexRefresh,
   type IndexEvidenceState,
   type IndexRefresh,
-  type PostWriteRefreshClaim,
-} from "./index-refresh.ts";
+  NOTE_LIFECYCLE_ACTION,
+  NOTE_LIFECYCLE_ACTIONS,
+  NoteLifecycleError,
+  isNoteLifecycleAction,
+} from "../../paths/index.ts";
+export { type PostWriteRefreshClaim } from "./index-refresh.ts";
 export { INDEX_EVIDENCE, INDEX_REFRESH, type IndexEvidence };
 
 import {
-  INDEX_EVIDENCE,
-  INDEX_REFRESH,
   type IndexEvidence,
-  type IndexRefresh,
   type NoteRefreshOperations,
   requireNoteRefreshOperations,
 } from "./index-refresh.ts";
@@ -421,39 +375,6 @@ export interface NoteDeleteCascade {
    * measurement.
    */
   readonly scannedScope: string;
-}
-
-/** Machine-readable reason a {@link noteLifecycle} call was refused. */
-export type NoteLifecycleErrorCode =
-  /** The source note does not exist. */
-  | "source_missing"
-  /** A destination is required for this action, or forbidden for it. */
-  | "destination_required"
-  | "destination_forbidden"
-  /** The destination is already occupied. */
-  | "destination_occupied"
-  /** Source and destination are the same path. */
-  | "destination_unchanged"
-  /** A move whose destination directory sits inside the source subtree. */
-  | "destination_inside_source"
-  /** The move set is empty while the source folder is not. */
-  | "move_set_empty"
-  /** A `rename` that changes the directory, or a `move` that does not. */
-  | "wrong_action"
-  /** A delete reached the mutating path without an explicit confirmation. */
-  | "not_confirmed"
-  /** The subject already sits under the archive root. */
-  | "already_archived"
-  /** `deleteLinked` was passed to an action that removes nothing. */
-  | "cascade_forbidden";
-
-export class NoteLifecycleError extends Error {
-  readonly code: NoteLifecycleErrorCode;
-  constructor(code: NoteLifecycleErrorCode, message: string) {
-    super(message);
-    this.name = "NoteLifecycleError";
-    this.code = code;
-  }
 }
 
 export interface NoteLifecycleInput {
@@ -876,7 +797,7 @@ export function relocateFileBytes(
 ): void {
   mkdirSync(dirname(toAbs), { recursive: true });
   if (sameEntry) {
-    const staged = `${toAbs}.${process.pid}.${Date.now()}.relocating`;
+    const staged = `${toAbs}.${randomBytes(8).toString("hex")}.relocating`;
     linkOneName(fromAbs, staged, label);
     // Destroys nothing: `staged` is a second name for this very inode,
     // so the bytes outlive the name being dropped here. Declared for the

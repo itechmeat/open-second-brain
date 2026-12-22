@@ -24,7 +24,12 @@
  */
 
 import { existsSync } from "node:fs";
-import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../../paths/index.ts";
+import {
+  MAINTENANCE_LANE_REACH,
+  requirePlatformDirsEnv,
+  requirePolicyOperations,
+  type PlatformDirsEnv,
+} from "../../paths/index.ts";
 import { join, relative } from "node:path";
 
 import type { FrontmatterMap } from "../../types.ts";
@@ -37,13 +42,12 @@ import {
   writeFrontmatterAtomic,
 } from "../../vault.ts";
 import { listContinuityRecords } from "../../audit/continuity/store.ts";
-import { ENTITY_STATUS_SCOPE, vaultPageInStatusScope } from "../../claims/entities/page-scope.ts";
+import type { ClaimsEntityScopeGroup } from "../../claims/index.ts";
 import { canonicalCoOccurrenceKey, computeCoOccurrenceSuggestions } from "./co-occurrence.ts";
-import { listAliasClaims } from "./alias-index.ts";
+import { ALIAS_PAGE_MEMBERS, listAliasClaims, type AliasPagePolicy } from "./alias-index.ts";
 import { resolveUniqueMatch } from "../../graph/unique-match.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
-import { requireScaffoldPolicy, scaffoldStub } from "../notes/scaffold-stub.ts";
-import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
+import type { NotesScaffoldGroup } from "../notes/index.ts";
 import { maskCodeRegions } from "../wikilink.ts";
 
 /** Identity-strength tiers, strongest first. `inferred` is opt-in. */
@@ -151,9 +155,18 @@ export interface RepairReport {
   readonly scaffolded: ReadonlyArray<string>;
 }
 
+/** The stub writer and its policy check, for a run that may create missing targets. */
+export type RepairScaffoldPort = Pick<NotesScaffoldGroup, "requireScaffoldPolicy" | "scaffoldStub">;
+
+/** The members of {@link RepairScaffoldPort}, asserted before a scaffolding run writes. */
+const REPAIR_SCAFFOLD_MEMBERS = Object.freeze([
+  "requireScaffoldPolicy",
+  "scaffoldStub",
+] as const satisfies ReadonlyArray<keyof RepairScaffoldPort>);
+
 export interface RepairLaneOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../notes/scaffold-stub.ts").ScaffoldStubInput["policy"];
+  readonly policy: import("../notes/index.ts").ScaffoldStubInput["policy"];
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
   /** Platform directories of the host, forwarded to a missing-target scaffold. */
@@ -177,6 +190,12 @@ export interface RepairLaneOptions {
    * repair pass.
    */
   readonly scaffoldMissingTargets?: boolean;
+  /**
+   * The stub writer {@link RepairLaneOptions.scaffoldMissingTargets} needs.
+   * A run that asks to scaffold without it is refused by name before
+   * anything is read or written; every other run needs none.
+   */
+  readonly scaffold?: RepairScaffoldPort;
   /**
    * Named refusals collected upstream - today, the explicit-reference
    * collector's `skip-ambiguous` decisions for a mention term carried by
@@ -269,7 +288,12 @@ export function runRepairLane(
   // A missing policy operation is a fault of the caller, never the skip a
   // scaffold refusal falls back to. Checked before the vault guard, which
   // reads and may settle device-local state.
-  if (scaffold) requireScaffoldPolicy(opts.policy, "runRepairLane");
+  let scaffoldPort: RepairScaffoldPort | null = null;
+  if (scaffold) {
+    requirePolicyOperations(opts.scaffold, REPAIR_SCAFFOLD_MEMBERS, "runRepairLane");
+    scaffoldPort = opts.scaffold!;
+    scaffoldPort.requireScaffoldPolicy(opts.policy, "runRepairLane");
+  }
   // Vault-identity write guard (context-integrity-gates, Unit J).
   // A non-apply run reports decisions and writes nothing.
   if (apply) assertVaultIdentityForWrite(vault);
@@ -321,8 +345,9 @@ export function runRepairLane(
       // to the skip rather than writing an edge to a note that still does
       // not exist.
       if (
-        !scaffold ||
+        scaffoldPort === null ||
         !scaffoldMissingTarget(
+          scaffoldPort,
           vault,
           candidate.target,
           candidate.source,
@@ -389,17 +414,18 @@ export function runRepairLane(
  * option off, and the path is absent from `scaffolded`.
  */
 function scaffoldMissingTarget(
+  port: RepairScaffoldPort,
   vault: string,
   target: string,
   source: string,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
   warn: ((path: string, field: string, message: string) => void) | undefined,
-  policy: import("../notes/scaffold-stub.ts").ScaffoldStubInput["policy"],
+  policy: import("../notes/index.ts").ScaffoldStubInput["policy"],
 ): boolean {
   try {
     return (
-      scaffoldStub(vault, {
+      port.scaffoldStub(vault, {
         policy,
         configPath: configPath,
         target,
@@ -500,6 +526,23 @@ export interface CollectedPage {
   readonly linkedKeys: ReadonlySet<string>;
 }
 
+/** The entity status scope a walk over the corpus reads from its caller. */
+export type EntityScopePolicy = Pick<
+  ClaimsEntityScopeGroup,
+  "ENTITY_STATUS_SCOPE" | "vaultPageInStatusScope"
+>;
+
+/** Refuse by name, before any page is read, a value without the entity status scope. */
+export function requireEntityScope(policy: EntityScopePolicy, consumer: string): void {
+  requirePolicyOperations(policy, ["vaultPageInStatusScope"], consumer);
+  const scope = policy.ENTITY_STATUS_SCOPE as { readonly readable?: unknown } | null | undefined;
+  if (scope === null || typeof scope !== "object" || scope.readable === undefined) {
+    throw new TypeError(
+      `${consumer} requires the policy value ENTITY_STATUS_SCOPE from the caller`,
+    );
+  }
+}
+
 /**
  * Every page the repair lane may reason over.
  *
@@ -508,13 +551,15 @@ export interface CollectedPage {
  * repairs that cite them would put that source's text in front of the
  * operator as a suggestion.
  */
-export function loadPages(vault: string): CollectedPage[] {
+export function loadPages(vault: string, policy: EntityScopePolicy): CollectedPage[] {
+  requireEntityScope(policy, "loadPages");
   const out: CollectedPage[] = [];
   for (const page of listVaultPages(vault, {
     skipDirs: [...EXCLUDED_DIRS],
     reach: MAINTENANCE_LANE_REACH,
   })) {
-    if (!vaultPageInStatusScope(page.metadata, ENTITY_STATUS_SCOPE.readable)) continue;
+    if (!policy.vaultPageInStatusScope(page.metadata, policy.ENTITY_STATUS_SCOPE.readable))
+      continue;
     const rel = canonicalNotePath(relative(vault, page.path));
     const key = canonicalCoOccurrenceKey(rel);
     if (key === null) continue;
@@ -535,7 +580,12 @@ export function loadPages(vault: string): CollectedPage[] {
   return out;
 }
 
+/** What the candidate collection reads from its caller. */
+export type RepairLinkPolicy = AliasPagePolicy & EntityScopePolicy;
+
 export interface CollectRepairCandidatesOptions {
+  /** The page view the aliases and the entity status scope the corpus are read through. */
+  readonly policy: RepairLinkPolicy;
   /** Minimum co-referencing notes for a same-topic candidate. Default 2. */
   readonly minCoDocuments?: number;
 }
@@ -568,7 +618,11 @@ function termNeedle(value: string): string {
  * title as its display form; a claimant matching no corpus page contributes
  * nothing.
  */
-function collectMentionTerms(pages: ReadonlyArray<CollectedPage>, vault: string): MentionTerm[] {
+function collectMentionTerms(
+  pages: ReadonlyArray<CollectedPage>,
+  vault: string,
+  policy: AliasPagePolicy,
+): MentionTerm[] {
   // Carriers pool by path while terms register, so a page reached through
   // both its title and an alias carries a term once.
   const terms = new Map<
@@ -595,7 +649,7 @@ function collectMentionTerms(pages: ReadonlyArray<CollectedPage>, vault: string)
     if (bucket === undefined) byKey.set(page.key, [page]);
     else bucket.push(page);
   }
-  for (const [aliasKey, canonicalIds] of listAliasClaims(vault)) {
+  for (const [aliasKey, canonicalIds] of listAliasClaims(vault, policy)) {
     for (const canonicalId of canonicalIds) {
       const bucket = byKey.get(canonicalId.normalize("NFC").toLowerCase().trim());
       if (bucket === undefined) continue;
@@ -641,9 +695,11 @@ function ambiguousTermReason(display: string, carrierCount: number): string {
  */
 export function collectRepairCandidatesWithRefusals(
   vault: string,
-  opts: CollectRepairCandidatesOptions = {},
+  opts: CollectRepairCandidatesOptions,
 ): RepairCandidateCollection {
-  const pages = loadPages(vault);
+  requirePolicyOperations(opts?.policy, ALIAS_PAGE_MEMBERS, "collectRepairCandidatesWithRefusals");
+  const { policy } = opts;
+  const pages = loadPages(vault, policy);
   const byKey = new Map<string, CollectedPage>();
   for (const page of pages) byKey.set(page.key, page);
 
@@ -663,7 +719,7 @@ export function collectRepairCandidatesWithRefusals(
   // Explicit references: a note names a corpus term but does not link its
   // page. Terms pool titles and aliases; only an exactly-one carrier binds.
   const refusals: RepairDecision[] = [];
-  const terms = collectMentionTerms(pages, vault);
+  const terms = collectMentionTerms(pages, vault, policy);
   for (const page of pages) {
     const masked = maskSpans(page.body);
     const lower = masked.toLowerCase();

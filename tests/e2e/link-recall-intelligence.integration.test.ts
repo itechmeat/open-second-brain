@@ -17,16 +17,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  acceptBridge,
-  discoverBridges,
-  readDismissedBridges,
-  writeBridgeProposals,
-} from "../../src/core/brain/link-graph/bridge-discovery.ts";
-import {
-  detectCommunities,
-  materializeClusterNotes,
-} from "../../src/core/brain/link-graph/communities.ts";
+import { openLinkGraph } from "../../src/core/brain/link-graph/index.ts";
 import { appendMetric, listMetrics } from "../../src/core/audit/metrics.ts";
 import { isoSecond } from "../../src/core/brain/time.ts";
 import {
@@ -41,6 +32,15 @@ import { makeConfig } from "../helpers/search-fixtures.ts";
 import type { ResolvedSearchConfig } from "../../src/core/search/types.ts";
 import { hostReindexStartInput } from "../helpers/reindex-start-input.ts";
 import { bridgeAcceptContext } from "../helpers/policy-capabilities.ts";
+
+const {
+  acceptBridge,
+  discoverBridges,
+  readDismissedBridges,
+  writeBridgeProposals,
+  detectCommunities,
+  materializeClusterNotes,
+} = await openLinkGraph().groups("bridges", "communities");
 
 const NOW = new Date("2026-06-05T12:00:00Z");
 

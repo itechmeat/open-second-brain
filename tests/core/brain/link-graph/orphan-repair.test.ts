@@ -24,11 +24,13 @@ import {
   ORPHAN_REPAIR_WRITE_CAP,
   runOrphanRepair,
 } from "../../../../src/core/brain/link-graph/orphan-repair.ts";
-import { collectKnownSessionIds } from "../../../../src/core/brain/link-graph/session-refs.ts";
+import { openLinkGraph } from "../../../../src/core/brain/link-graph/index.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import { acquireLockSync } from "../../../../src/core/brain/sync-lockfile.ts";
+
+const { collectKnownSessionIds } = await openLinkGraph().sessionRefs();
 
 let vault: string;
 
@@ -67,7 +69,7 @@ describe("dry-run is the default and writes nothing", () => {
   test("the detach is listed, the file is byte-identical", () => {
     const path = writeOrphan();
     const before = readFileSync(path, "utf8");
-    const report = runOrphanRepair(vault, { nowMs: NOW_MS });
+    const report = runOrphanRepair(vault, { policy: testRulePolicy, nowMs: NOW_MS });
     expect(report.mode).toBe("dry-run");
     // `detached` counts the writes a dry run WOULD make, the same
     // convention `RepairReport.written` established: the report is the
@@ -88,7 +90,12 @@ describe("the observation instant is required and checked", () => {
     for (const nowMs of [Number.NaN, Number.POSITIVE_INFINITY]) {
       expect(() => collectKnownSessionIds(vault, noLog, nowMs)).toThrow(TypeError);
       expect(() =>
-        runOrphanRepair(vault, { nowMs, apply: true, confirm: ORPHAN_REPAIR_CONFIRM_PHRASE }),
+        runOrphanRepair(vault, {
+          policy: testRulePolicy,
+          nowMs,
+          apply: true,
+          confirm: ORPHAN_REPAIR_CONFIRM_PHRASE,
+        }),
       ).toThrow(TypeError);
     }
     expect(readFileSync(path, "utf8")).toBe(before);
@@ -98,9 +105,14 @@ describe("the observation instant is required and checked", () => {
 describe("apply requires the exact confirmation phrase", () => {
   test("a wrong phrase throws and the file keeps its reference", () => {
     const path = writeOrphan();
-    expect(() => runOrphanRepair(vault, { nowMs: NOW_MS, apply: true, confirm: "nope" })).toThrow(
-      OrphanRepairConfirmationError,
-    );
+    expect(() =>
+      runOrphanRepair(vault, {
+        policy: testRulePolicy,
+        nowMs: NOW_MS,
+        apply: true,
+        confirm: "nope",
+      }),
+    ).toThrow(OrphanRepairConfirmationError);
     const [, body] = parseFrontmatter(path);
     const [meta] = parseFrontmatter(path);
     expect(meta["session_ref"]).toBeDefined();
@@ -110,6 +122,7 @@ describe("apply requires the exact confirmation phrase", () => {
   test("the exact phrase detaches the reference and keeps the observation", () => {
     const path = writeOrphan();
     const report = runOrphanRepair(vault, {
+      policy: testRulePolicy,
       nowMs: NOW_MS,
       apply: true,
       confirm: ORPHAN_REPAIR_CONFIRM_PHRASE,
@@ -146,6 +159,7 @@ describe("the hard per-run write cap stops a run", () => {
       );
     }
     const report = runOrphanRepair(vault, {
+      policy: testRulePolicy,
       nowMs: NOW_MS,
       apply: true,
       confirm: ORPHAN_REPAIR_CONFIRM_PHRASE,
@@ -172,6 +186,7 @@ describe("the hard per-run write cap stops a run", () => {
       { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     const report = runOrphanRepair(vault, {
+      policy: testRulePolicy,
       nowMs: NOW_MS,
       apply: true,
       confirm: ORPHAN_REPAIR_CONFIRM_PHRASE,
@@ -185,9 +200,15 @@ describe("the hard per-run write cap stops a run", () => {
 describe("a rescan after apply is idempotent", () => {
   test("the second run finds nothing to detach and writes nothing", () => {
     const path = writeOrphan();
-    runOrphanRepair(vault, { nowMs: NOW_MS, apply: true, confirm: ORPHAN_REPAIR_CONFIRM_PHRASE });
+    runOrphanRepair(vault, {
+      policy: testRulePolicy,
+      nowMs: NOW_MS,
+      apply: true,
+      confirm: ORPHAN_REPAIR_CONFIRM_PHRASE,
+    });
     const afterFirst = readFileSync(path, "utf8");
     const again = runOrphanRepair(vault, {
+      policy: testRulePolicy,
       nowMs: NOW_MS,
       apply: true,
       confirm: ORPHAN_REPAIR_CONFIRM_PHRASE,
@@ -218,6 +239,7 @@ describe("the detach runs under the signal's per-file lock", () => {
     try {
       expect(detachSessionRef(path, "session:sess-gone#turn-1")).toBe("skip-locked");
       const report = runOrphanRepair(vault, {
+        policy: testRulePolicy,
         nowMs: NOW_MS,
         apply: true,
         confirm: ORPHAN_REPAIR_CONFIRM_PHRASE,

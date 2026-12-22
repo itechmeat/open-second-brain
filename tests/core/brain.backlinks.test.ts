@@ -34,7 +34,7 @@ afterEach(() => {
 
 describe("buildBacklinkIndex — empty Brain", () => {
   test("returns an empty index", () => {
-    const idx = buildBacklinkIndex(vault);
+    const idx = buildBacklinkIndex(vault, undefined, { policy: testRulePolicy });
     expect(idx.size).toBe(0);
     expect(backlinkCount(idx, "pref-foo")).toBe(0);
   });
@@ -73,7 +73,7 @@ describe("buildBacklinkIndex — preference evidenced_by", () => {
       },
     );
 
-    const idx = buildBacklinkIndex(vault);
+    const idx = buildBacklinkIndex(vault, undefined, { policy: testRulePolicy });
     expect(backlinkCount(idx, "sig-2026-05-14-alpha")).toBe(1);
     const refs = idx.get("sig-2026-05-14-alpha")!;
     expect(refs[0]!.source).toBe("pref-rule");
@@ -128,7 +128,7 @@ describe("buildBacklinkIndex — retired bookkeeping", () => {
       superseded_by: "[[pref-new]]",
     });
 
-    const idx = buildBacklinkIndex(vault);
+    const idx = buildBacklinkIndex(vault, undefined, { policy: testRulePolicy });
     // ret-old references pref-new via superseded_by
     expect(backlinkCount(idx, "pref-new")).toBeGreaterThanOrEqual(1);
     const refs = idx.get("pref-new")!;
@@ -164,7 +164,7 @@ describe("buildBacklinkIndex — log apply-evidence entries", () => {
       { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-05T10:00:00Z") },
     );
 
-    const idx = buildBacklinkIndex(vault);
+    const idx = buildBacklinkIndex(vault, undefined, { policy: testRulePolicy });
     expect(backlinkCount(idx, "pref-logged")).toBeGreaterThanOrEqual(1);
     const refs = idx.get("pref-logged")!;
     const logRef = refs.find((r) => r.sourceKind === "log-apply-evidence");
@@ -193,7 +193,7 @@ describe("buildBacklinkIndex — self-reference skip", () => {
         configPath: defaultConfigPath(),
       },
     );
-    const idx = buildBacklinkIndex(vault);
+    const idx = buildBacklinkIndex(vault, undefined, { policy: testRulePolicy });
     const refs = idx.get("pref-self") ?? [];
     expect(refs.find((r) => r.source === "pref-self")).toBeUndefined();
   });
@@ -272,7 +272,7 @@ describe("buildBacklinkIndex — frozen result", () => {
         configPath: defaultConfigPath(),
       },
     );
-    const idx = buildBacklinkIndex(vault);
+    const idx = buildBacklinkIndex(vault, undefined, { policy: testRulePolicy });
     const refs = idx.get("sig-2026-05-01-x");
     expect(refs).toBeDefined();
     expect(() => (refs as Array<unknown>).push({} as never)).toThrow();

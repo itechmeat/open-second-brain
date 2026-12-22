@@ -14,7 +14,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { buildMorningBrief, type MorningBriefOpenQuestion } from "./temporal/morning-brief.ts";
-import { extractWikilinkRichBodies, parseWikilinkRich } from "./link-graph/parse-wikilink.ts";
+import { extractWikilinkRichBodies, parseWikilinkRich } from "./wikilink.ts";
 import { fileAgeMs, msToWholeDays } from "./time.ts";
 import { parseFrontmatter } from "../vault.ts";
 import type { InsightCandidate, TriggerKind } from "../commitments/triggers/types.ts";

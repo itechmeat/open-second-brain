@@ -8,6 +8,7 @@
     "core/decision-model",
     "core/integrity",
     "core/paths",
+    "core/store-engine",
     "core/text"
   ],
   "exceptions": [
@@ -168,10 +169,6 @@
       "until": "core/graph claims this file and the import uses its door"
     },
     {
-      "imports": "core/graph/privacy-markers.ts",
-      "until": "core/graph claims this file and the import uses its door"
-    },
-    {
       "imports": "core/graph/relation-vocab.ts",
       "until": "core/graph claims this file and the import uses its door"
     },
@@ -253,10 +250,6 @@
     },
     {
       "imports": "core/store/fold.ts",
-      "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/store/hlc.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {

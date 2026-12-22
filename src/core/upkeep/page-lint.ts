@@ -98,7 +98,7 @@ import { parseFrontmatterText } from "../vault.ts";
 import type { FrontmatterMap } from "../types.ts";
 import { memoryFromStore, storeMemoryRel } from "../store/read/memory-ids.ts";
 import { collectAllBasenames, requireBasenameReads } from "../brain/notes/record-reads.ts";
-import type { BasenameReadPolicy } from "../brain/notes/note-walk.ts";
+import type { BasenameReadPolicy } from "../brain/notes/index.ts";
 import { LINT_CONSOLIDATE_KIND } from "../brain/policy/signals/lint-kinds.ts";
 import {
   createMergedLinkResolver,
@@ -131,7 +131,8 @@ import {
   isLiveWikilinkSpan,
   normaliseWikilinkTarget,
 } from "../brain/wikilink.ts";
-import { ARTIFACT_MAX_BYTES, validateArtifact } from "../brain/notes/write-session/validate.ts";
+import { ARTIFACT_MAX_BYTES } from "../paths/index.ts";
+import { validateArtifact } from "../brain/notes/write-session/validate.ts";
 import { PAGE_LINT_MAX_FINDINGS } from "../sources/distill/quote-verdict.ts";
 
 /** The additive JSON key every write surface carries the report in. */

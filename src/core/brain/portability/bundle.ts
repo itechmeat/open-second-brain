@@ -53,7 +53,7 @@ import {
   type ExportedPreferenceRow,
   type PreferenceDenial,
 } from "./export.ts";
-import { vaultDisplayName } from "../notes/templates.ts";
+import { vaultDisplayName } from "../manifest.ts";
 import {
   exportVaultGraph,
   importVaultGraph,

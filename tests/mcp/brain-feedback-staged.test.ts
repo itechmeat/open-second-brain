@@ -80,6 +80,22 @@ function pendingFiles(): string[] {
   return readdirSync(brainDirs(vault).pending).filter((f) => f.endsWith(".md"));
 }
 
+describe("brain_feedback capture of a confirmed rule", () => {
+  test("two concurrent calls with one key each answer only once the rule is written", async () => {
+    setGate(false);
+    const args = { ...ARGS, force_confirmed: true, idempotency_key: "concurrent-retry-1" };
+    // Either call may write; the other one dedupes against its signal.
+    const call = async (): Promise<readonly [boolean, boolean]> => {
+      const res = (await handler(ctx, args)) as Record<string, unknown>;
+      const written = readdirSync(brainDirs(vault).preferences).some((f) => f.startsWith("pref-"));
+      return [res["deduped"] === true, written];
+    };
+    const answers = await Promise.all([call(), call()]);
+    expect(answers.map(([, written]) => written)).toEqual([true, true]);
+    expect(answers.filter(([deduped]) => deduped)).toHaveLength(1);
+  });
+});
+
 describe("brain_feedback staged receipt", () => {
   test("gate off keeps the inbox path with staged false", async () => {
     setGate(false);

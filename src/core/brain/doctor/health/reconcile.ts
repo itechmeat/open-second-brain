@@ -12,7 +12,7 @@
  */
 
 import type { BrainSignalSign } from "../../types.ts";
-import type { PreferenceForContradiction } from "../../notes/write-advisory.ts";
+import type { PreferenceForContradiction } from "../../notes/index.ts";
 import { detectContradictions, type ContradictionFinding } from "./contradiction.ts";
 import { detectConceptGaps, latestEntryMsByTerm, type ConceptGapFinding } from "./concept-gap.ts";
 import { parseIsoUtc } from "./iso-time.ts";

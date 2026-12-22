@@ -9,13 +9,7 @@ import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import "../../../core/board/dream-operations.ts";
 import { recordOriginOf } from "../../../core/brain/record-origin.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
-import { appendBrainNote } from "../../../core/brain/notes/note.ts";
-import {
-  attachNoteToTopic,
-  NoteTopicError,
-  planNoteTopic,
-  type NoteTopicPlan,
-} from "../../../core/topics/note-topic.ts";
+import type { NoteTopicOutcome } from "../../../core/topics/note-topic.ts";
 import {
   CliError,
   NO_VAULT_ERROR,
@@ -71,16 +65,28 @@ export async function cmdBrainNote(argv: string[]): Promise<number> {
   const origin = recordOriginOf(process.cwd(), vault);
   // A named topic is checked before the note is written (change topics-by-project).
   const topicName = normalizeFlagString(flags["topic"]);
-  let topicPlan: NoteTopicPlan | null = null;
+  // The topic operations load only for a note that names a topic.
+  let attachToTopic: ((recordId: string | undefined, agent: string) => NoteTopicOutcome) | null =
+    null;
   if (topicName !== null) {
+    const { attachNoteToTopic, NoteTopicError, planNoteTopic } =
+      await import("../../../core/topics/note-topic.ts");
     try {
-      topicPlan = planNoteTopic(topicName, origin.project ?? null, config, vault);
+      const plan = planNoteTopic(topicName, origin.project ?? null, config, vault);
+      attachToTopic = (recordId, agent) =>
+        attachNoteToTopic(plan, recordId, { configPath: config, agent });
     } catch (exc) {
       if (exc instanceof NoteTopicError) return usageError(exc.message);
       throw exc;
     }
   }
 
+  // The note writer, loaded where the command writes.
+  const { appendBrainNote } = await (
+    await import("../../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .log();
   let res;
   try {
     res = appendBrainNote({
@@ -95,10 +101,7 @@ export async function cmdBrainNote(argv: string[]): Promise<number> {
     process.stderr.write(`error: ${(exc as Error).message ?? String(exc)}\n`);
     return 1;
   }
-  const topic =
-    topicPlan === null
-      ? null
-      : attachNoteToTopic(topicPlan, res.record_id, { configPath: config, agent: res.agent });
+  const topic = attachToTopic === null ? null : attachToTopic(res.record_id, res.agent);
 
   if (flags["json"]) {
     okJson({

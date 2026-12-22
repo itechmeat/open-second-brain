@@ -12,13 +12,12 @@ import { requireNextStep } from "../brain/next-step.ts";
 import { SEARCH_INDEX_MISSING_CODE } from "../brain/policy/signals/codes.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
-import {
-  INDEX_EVIDENCE,
-  INDEX_REFRESH,
-  type IndexEvidence,
-  type NoteRefreshOperations,
-  type PostWriteRefreshClaim,
-} from "../brain/notes/index-refresh.ts";
+import { INDEX_EVIDENCE, INDEX_REFRESH } from "../paths/index.ts";
+import type {
+  IndexEvidence,
+  NoteRefreshOperations,
+  PostWriteRefreshClaim,
+} from "../brain/notes/index.ts";
 
 /**
  * The command that reconciles the derived index with the vault. Resolved
