@@ -140,7 +140,7 @@ The handlers of the 13 commands and 2 MCP tools that the module registers, and e
 
 ### Requirement: Declaring the module adds no module code at startup
 
-Declaring the module and moving importers to its door SHALL NOT make any existing load point of rule D6 load more files. `src/core/config.ts` SHALL load no file of the module. No hook and no route of another module SHALL load more files than before; an owned command SHALL load at most two more, and each owned command and tool SHALL stay within its pin.
+Declaring the module and moving importers to its door SHALL NOT make any existing load point of rule D6 load more files. `src/core/config.ts` SHALL load no file of the module. No hook and no route of another module SHALL load more files than before; an owned command SHALL load no more than before, and each owned command and tool SHALL stay within its pin.
 
 #### Scenario: Load points compared with the base
 
@@ -150,7 +150,7 @@ Declaring the module and moving importers to its door SHALL NOT make any existin
 #### Scenario: A static door import in a shared dispatcher
 
 - **WHEN** the profile command imports the door statically
-- **THEN** the load point of the `vault` dispatcher gains inner files of the module, and the comparison names them and exits 1
+- **THEN** the load point of the `vault` dispatcher gains the opener of the module, and the comparison names it and exits 1
 
 #### Scenario: Owned routes at their pins
 
@@ -265,7 +265,7 @@ By default, a rule that carries a privacy deny marker or the remote-deny visibil
 #### Scenario: The personal backup override
 
 - **WHEN** the same vault is exported as a bank bundle with the personal backup override `includeReserved`
-- **THEN** the rule is carried and no denial is reported
+- **THEN** the rule is carried, the bundle has no `preferences_omitted`, and the result names the rule in `reserved`
 
 #### Scenario: Private log events
 
@@ -320,7 +320,7 @@ The module SHALL have no import of the policy, claims or notes doors or of their
 
 ### Requirement: Refusals stay inside the module
 
-A function of the module SHALL assert every required member of the caller's `policy` value before any read or write and throw a `TypeError` naming the missing member; no catch SHALL turn a missing member into a default. The scan for prompt injection patterns and the check of the trial window SHALL NOT depend on a function the caller supplies: the module runs the detector itself and refuses an invalid window before anything is written. The refusals of a revision conflict and of a held lock come from the rules operations the caller passes.
+A function of the module SHALL assert every required member of the caller's `policy` value before any read or write and throw a `TypeError` naming the missing member; no catch SHALL turn a missing member into a default. The module SHALL run the prompt injection detector itself, and SHALL refuse an invalid trial window that the settings operation returns before it writes anything.
 
 #### Scenario: A policy value without a required member
 
@@ -330,7 +330,12 @@ A function of the module SHALL assert every required member of the caller's `pol
 #### Scenario: A permissive trial window
 
 - **WHEN** the policy value's `loadBrainConfig` returns a trial window that is not a positive integer
-- **THEN** the restore is refused before any row is written
+- **THEN** a restore is refused before any row is written, and a bank import before any page is written
+
+#### Scenario: Settings that cannot be loaded
+
+- **WHEN** the policy value's `loadBrainConfig` throws
+- **THEN** the restore takes the shipped trial window, and the rule transaction still decides whether each row is written
 
 #### Scenario: An injection pattern in a pack
 

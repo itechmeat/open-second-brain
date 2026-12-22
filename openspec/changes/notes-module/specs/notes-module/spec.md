@@ -536,7 +536,7 @@ A notes-owned command whose handler opens the policy groups at its demand point 
 #### Scenario: The route pins
 
 - **WHEN** `tests/cli/notes-routes.test.ts` traces the session submit, the session approve and the panel submit commands in fresh processes
-- **THEN** they load at most 427, 423 and 423 files against 430 each before the policy groups moved to the demand point, and the applied note lifecycle move at most 693 against 711
+- **THEN** they load at most 419, 415 and 415 files against 430 each before the policy groups moved to the demand point, and the applied note lifecycle move at most 680 against 711
 
 ### Requirement: The reach census follows policy operations
 
@@ -573,7 +573,7 @@ A file of the module SHALL read an operation of `core/rules` or `core/claims` on
 #### Scenario: The session commands
 
 - **WHEN** `brain session submit` runs
-- **THEN** it reads the schema pack through the claims handle and stays within its pin of 427 files
+- **THEN** it reads the schema pack through the claims handle and stays within its pin of 419 files
 
 #### Scenario: A value without the schema pack
 
@@ -666,7 +666,7 @@ No hook and no route of another module SHALL load more files than before its ope
 #### Scenario: The pins
 
 - **WHEN** `tests/cli/notes-routes.test.ts` traces those commands in fresh processes
-- **THEN** `pending apply` of a `sig-` id, `scan-inline`, `apply-markers`, `pending list` and `page-dedup --apply` load at most 429, 481, 428, 424 and 399 files, against 430, 535, 512, 430 and 402 before
+- **THEN** `pending apply` of a `sig-` id, `scan-inline`, `apply-markers`, `pending list` and `page-dedup --apply` load at most 419, 471, 420, 414 and 393 files, against 430, 535, 512, 430 and 402 before
 
 #### Scenario: An operation that reads none of the values
 
