@@ -16,6 +16,11 @@ While the vault is frozen, or a store migration, its rollback or the removal of 
 - **WHEN** a store migration of the vault holds this machine and a card is noted, closed or placed
 - **THEN** the write is refused with the message of the migration, and nothing is written
 
+#### Scenario: A server started for another vault than its configuration names
+
+- **WHEN** the vault an MCP server was started for is frozen, and its configuration names another vault
+- **THEN** a write of `brain_topic` and the attachment of a note to a topic are refused with the freeze, and nothing is written
+
 #### Scenario: A repair on a frozen brain
 
 - **WHEN** a content repair that owes records runs on a frozen brain

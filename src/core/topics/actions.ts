@@ -138,6 +138,8 @@ export interface TopicActionContext {
    * name it: `fields` takes no `session`.
    */
   readonly session?: string;
+  /** The vault the caller serves, whose freeze stops a write too (`WriteTopicOptions`). */
+  readonly servedVault?: string | null;
 }
 
 /** An event with the writing session's stamp in its body, when there is one. */
@@ -763,6 +765,7 @@ export function runTopicAction(
       .map((e) => (context.agent !== undefined ? { ...e, agent: context.agent } : e)),
     {
       ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
+      ...(context.servedVault !== undefined ? { servedVault: context.servedVault } : {}),
       ...(privateRecord
         ? { private: true }
         : input.private !== undefined
