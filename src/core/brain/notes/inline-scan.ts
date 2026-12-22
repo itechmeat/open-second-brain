@@ -64,7 +64,7 @@ import {
   buildNoteWalkRules,
   resolveNoteRoots,
   walkMarkdownFiles,
-  type FactMarkerPolicy,
+  type MarkerScanPolicy,
   type NoteWalkPolicy,
 } from "./note-walk.ts";
 import { isoDate, isoSecond } from "../time.ts";
@@ -77,10 +77,7 @@ export interface ScanInlineOptions {
    * The operations the scan reads from its caller: the note walk, the
    * signal writer, the routes of a fact marker and what those writers read.
    */
-  readonly policy: RuleCallerPort &
-    NoteWalkPolicy &
-    FactMarkerPolicy &
-    Pick<RulesSignalsGroup, "writeSignal">;
+  readonly policy: RuleCallerPort & NoteWalkPolicy & MarkerScanPolicy;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
   /** Platform directories of the host, forwarded to the signal writer. */

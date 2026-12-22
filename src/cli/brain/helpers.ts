@@ -37,10 +37,10 @@ import { noVaultRoot } from "../../core/runtime/platform-dirs.ts";
 import { servedVault, configuredVaultMissing } from "../../core/store/store-only.ts";
 import type { PolicyGroupName, PolicyGroupsOf } from "../../core/brain/policy/index.ts";
 import type { SessionSubmitPolicy } from "../../core/brain/notes/write-session/engine.ts";
-import type { RuleCallerPort, RulesSignalsGroup } from "../../core/rules/index.ts";
+import type { RuleCallerPort } from "../../core/rules/index.ts";
 import type {
   BasenameReadPolicy,
-  FactMarkerPolicy,
+  MarkerScanPolicy,
   NoteAttributePolicy,
   NoteRootsPolicy,
   NoteTargetPolicy,
@@ -421,9 +421,7 @@ export async function noteAttributeOperations(): Promise<NoteAttributePolicy> {
 }
 
 /** What an inline scan writes through: the signal writer and the routes of a fact marker. */
-export async function markerScanOperations(): Promise<
-  FactMarkerPolicy & Pick<RulesSignalsGroup, "writeSignal">
-> {
+export async function markerScanOperations(): Promise<MarkerScanPolicy> {
   const claims = await (
     await import("../../core/claims/index.ts")
   )

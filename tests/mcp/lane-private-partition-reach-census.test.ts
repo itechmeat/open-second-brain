@@ -1280,6 +1280,59 @@ await helper(vault, rules);`),
     }
   });
 
+  test("a port member held in a value keeps its edge, and a port named in a comment declares nothing", () => {
+    const scan = (
+      body: ReadonlyArray<string>,
+      after: ReadonlyArray<string> = [],
+    ): ReadonlyArray<CensusSite> =>
+      scanCensus(
+        tree({
+          ...rulesTree(
+            [
+              'import { save } from "../core/brain/notes/save.ts";',
+              "export function handle(vault: string, policy: never): void {",
+              "  save(vault, { policy });",
+              "}",
+              "",
+            ].join("\n"),
+          ),
+          "src/core/brain/notes/note-walk.ts": [
+            'import type { RulesSignalsGroup } from "../../rules/index.ts";',
+            '// Example: Pick<RulesSignalsGroup, "notForwarded">',
+            '/** As in `Pick<RulesMirrorGroup, "neitherForwarded">`. */',
+            'export type SavePolicy = Pick<RulesSignalsGroup, "writeSignal">;',
+            "",
+          ].join("\n"),
+          "src/core/brain/notes/save.ts": [
+            'import type { SavePolicy } from "./note-walk.ts";',
+            "export function save(vault: string, opts: { policy: any }): void {",
+            ...body,
+            "}",
+            ...after,
+            "",
+          ].join("\n"),
+        }),
+      );
+    for (const body of [
+      ["  const writer = opts.policy.writeSignal;", "  writer(vault);"],
+      ["  const writer =", "    opts.policy", "      .writeSignal;", "  writer(vault);"],
+      ["  const writer = vault ? opts.policy.writeSignal : null;", "  writer?.(vault);"],
+      ["  const { writeSignal } = opts.policy;", "  writeSignal(vault);"],
+      ["  const { writeSignal: writer } = opts.policy;", "  writer(vault);"],
+      ["  const { writeSignal }: SavePolicy = opts.policy;", "  writeSignal(vault);"],
+    ]) {
+      expect(handlersIn(scan(body), SIGNAL_KEY)).toEqual(["handle"]);
+    }
+    expect(handlersIn(scan(["  void vault;"]), SIGNAL_KEY)).toEqual([]);
+    // A value of the module after the function is not one the function reads.
+    for (const after of [
+      "export const writer = policy.writeSignal;",
+      "export const { writeSignal } = policy;",
+    ]) {
+      expect(handlersIn(scan(["  void vault;"], [after]), SIGNAL_KEY)).toEqual([]);
+    }
+  });
+
   test("a port member that names a wrapped group member is an edge, and one that resolves to nothing is refused", () => {
     const GROUP_ALIAS = 'readonly appendRow: PolicyLedgerGroup["appendRowAt"];';
     const portTree = (groupMember: string, portMember = GROUP_ALIAS): ReturnType<typeof tree> =>
