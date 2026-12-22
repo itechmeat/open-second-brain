@@ -2,182 +2,85 @@
 
 ## Context
 
-### Measured state
-
-The gate's measurement of `core/store-engine` prints: level declared, 32 files under the root, 137 planned files outside it, two `allow` lines (`core/fs`, `core/integrity`), two exceptions, and no `inner`, `shim`, `host`, `later` or `carried` line. Two conditions of graduation are unmet: condition 1 with 137 files and condition 2 with 2 entries. The other figures of this section come from a static import graph of the same tree.
+The gate's measurement of `core/store-engine` prints: level declared, 32 files under the root, 137 planned files outside it, two exceptions, no recorded breach. Conditions 1 and 2 of rule G2 are unmet. The other figures come from a static import graph of the same tree; a forecast holds only until the measurement on the merged base.
 
 | Subject | Figure |
 | --- | --- |
-| Files planned for the row outside the root | 137 files, 36951 lines: `core/store` 104, flat roots 20, `core/state` 6, `core/reliability` 4, `core/vault-adapter` 3 |
-| Import edges into them from outside the row | 2352 from 723 shipped files, 3314 from 1339 test files |
-| Names they give to shipped files outside the row | 917, of them 120 from `brain/paths.ts` |
-| Imports past the engine's door | none |
-| Edges from them to host files | 40, to six files of `core/runtime` |
-| Load points | 637; 456 load the door, 488 load a file of the row |
+| Neighbour exceptions on this tree | 202 entries, 68 files, 9 declarations |
+| The same with the open door branches counted | about 336 entries, 86 files, 14 declarations; the branches move, so this figure is repeated, not relied on |
+| Load points | 637, of them 456 load the door |
 | Files the door loads | 49, of them 33 of the row |
-| Module cycles | one: `core/store-engine`, `core/runtime`, `core/brain/policy`, `core/brain/secrets`, held by the 40 host edges |
-| File cycles | none |
+| Edges from the row to host files | 40, to six files of `core/runtime` |
+| Files that would have to move for graduation | 137 |
 
-Shipped edges into the planned files by module, the largest first: rules 239, store-migration 232, board 129, dream 128, doctor 110, command line 108, topics 99, claims 93, view 89, audit 86, search 84, notes 80, delivery 77, pulse 71, MCP server 68, upkeep 65, hooks 65, repairs 62, policy 59, sources 55, commitments 48, surface 41, link-graph 37, temporal 22, sessions 20, pages 18, and 16 or fewer for each other module; 72 come from files no module plans.
+The 40 host edges alone keep the module from claiming its row: the engine may not depend on a host file.
 
-Nineteen of the 23 top-level hooks load the door together with 30 to 107 files planned for the row. The other four do not load the door. The engine holds no process state apart from the text of the shipped format document, which does not change. The older adapters hold caches in more than 20 files.
+## Decision 1: the bulk rewrites wait
 
-### Safety properties
+Moving the format names and ending the record helpers touches about 480 files, 104 of them twice. It overlaps every open door branch and ends eight neighbour exceptions. It moves to the change that removes the forwarding files, which edits the same import lines anyway. The two exceptions of the engine stay with their recorded condition, and the contract page names them and their owner.
 
-Paths are relative to `tests/`.
+## Decision 2: the smaller cut
 
-| Property | Test that holds it |
+| Change | Exceptions ended |
 | --- | --- |
-| One writer in a critical section, in both directions between engine and older code | `contract/store-door/writes.test.ts`, `core/store/local-lock.test.ts`, `core/store/process-lock.test.ts`, `core/store/appender-release.test.ts` |
-| Order of appends, restart, two writers of one device | `contract/store-door/writes.test.ts`, `verification/store-append/replay.test.ts` |
-| Nothing is written after a refusal by partition, admission, kind or link | `contract/store-door/writes.test.ts`, `contract/store-door/refusals.test.ts` |
-| A freeze stops content writes and survives a move of the brain | `core/brain/freeze-write-lane.test.ts`, `core/store/storage-operations.test.ts`, `core/store-migration/freeze-carried.test.ts` |
-| A running or stopped migration stops writers | `core/migration-gate.test.ts`, `core/migration-gate-refusal.test.ts` |
-| One admission of writes at every open | `core/architecture/store-admission-census.test.ts` |
-| Held and lost partitions | `contract/store-door/held-partitions.test.ts`, `core/store/partition-leave.test.ts` |
-| Private records stay in `private` | `core/store/dual-write-operation-privacy.test.ts`, `core/store/store-privacy.test.ts`, `core/brain/store-only/private-partition-outbound.test.ts`, `mcp/lane-private-partition-reach-census.test.ts` |
-| A foreign vault does not write the bound store | `core/store/foreign-vault-write.test.ts` |
-| An unknown format is refused | `core/store/newer-format.test.ts` |
-| Two stores in one process | `contract/store-door/isolation.test.ts`, `contract/store-door/resources.test.ts` |
-| Stored bytes | `contract/store-golden.test.ts`, the released stores |
-| An error of a caller's `keep` or `onGcHint` is not a gap | **none, and it does not hold** (G1) |
-| A store is not created without an id source, and the refusal names it | **none**; creation fails with an unnamed error and writes nothing (G2) |
-| No load point gains a file through the door | **none** (G3) |
-| A damaged saved clock does not reorder records | **none, and it does not hold** (Decision 6) |
+| The legacy descriptor of `core/store/store-handle.ts` moves into `types.ts` of the engine under the name `StoreDescriptor`. Policy and rules take it and `StoreInspection` from the door | 2 |
+| Policy names a store by `Pick<StoreInspection, "root" \| "storeId">` instead of `StoreIdentity` of `dual-write.ts`, and takes `partitionDir` from the door | 2 |
+| Claims and rules take `StoreRecord` from the door, notes takes `STORE_VAULT_DIR` from `core/fs` | 3 |
+| `core/derived-store-guard.ts` and `core/reconciliation-report.ts` join files of the engine and its door | 3 |
 
-Every test file named here passed on the measured tree; the released stores were not run. The rows were assigned by reading titles and sources, so a named test that passes is not yet shown to fail without its property. Task 0.3 repeats the run on the merged base.
+1. The descriptor is a plain object and proves nothing. The live handle is branded. The door exports the two under different names, and the compile-time test that a descriptor is no live handle stays.
+2. `partitionDir` of the engine and of `store-paths.ts` are the same function. The older one forwards to the engine's.
+3. An `allow` line for `core/store-engine` is added where a declaration has none. An exception is removed only when no import of its file is left in the module.
+4. Policy keeps its exception for `store/fold.ts`, and rules keeps `fold.ts`, because the register rules stay outside until the clean-up.
+5. The names of the reconciliation report are accounting, not storage. They enter the engine because the inventory gives them to this row; the door lists them in a group of their own.
 
-## Decision 1: the door stays one list of names
+`core/store/compare.ts` is not taken. The inventory gives it to `core/text`, and it ends one exception with 29 importers.
 
-The accepted pattern of a light door is an opener whose groups load on demand. It is not taken here.
+## Decision 3: minting apart from checking
 
-- 456 load points already load the whole engine, because the store adapters call it synchronously. Groups would unload nothing at any of them, and an opener in a file of its own would add one file at each.
-- The operations a rare command needs alone (creation, inspection, quarantine, retirement) rest on files every append and read loads.
-- The larger cold parts of the row, such as digests, relocation and partition leave, are not inside the module yet. Decision 7 states when an opener becomes worth it.
+`core/store/ulid.ts` forwards `isUlid` of the engine. `core/search/schema.ts` needs only `newUlid`. Without the forward, 16 load points of search lose 33 files each. The first version of this design said that every point that loads the engine needs it; that was wrong.
 
-For this module light means two measured things: the door loads fewer files after the change than before, and no load point gains one. A test pins both.
+The savings of Decisions 2 and 3 are not independent. The embedder audit of search uses the reconciliation report by value, so with that leaf inside the engine six of the 16 points reach the door again. The figures, over 637 points, none of which gains a file:
 
-The contract page groups the names by operation:
+| Cut | Files touched | Points that lose files | Points that load the door |
+| --- | --- | --- | --- |
+| Decision 3 alone | 24 | 16, by 33 | 440 |
+| Everything but the reconciliation report | 44 | 64 | 440 |
+| Everything | 58 | 75 | 446 |
 
-| Group | Names | Port the caller supplies |
-| --- | --- | --- |
-| Location and lifecycle | `initStore`, `initPreflight`, `inspectStore`, `openStore`, `openStoreReadOnly` | location, clock, `newStoreId` |
-| Append | `appendRecord`, `appendRecords`, `appendedBeforeFailure`, `writeBlob`, `createFileOnce` | `StoreLockServices`, `WriteAdmission`, `nextRecordId` |
-| Reads | `listShards`, `readShard`, `scanShard`, `readStreamRecords` and the reads by path | `StoreReadServices`, prefix trust |
-| Records and ids | `buildRecord`, `verifyEnvelope`, `prepareRecords`, the registers and the ULID functions | the time of an id |
-| Clock | the functions of `hlc.ts` | none |
-| State | `createStoreResources` and the functions of `resources.ts` | none |
-| Format | the names of Decision 3 | none |
+Everything is taken: the report ends two exceptions, and the six points stay as they are today. Its functions may leave the door again when search takes them by another way.
 
-No port is added. Policy, freeze, requirement and migration stay behind `WriteAdmission`; locking stays behind `StoreLockServices`.
+## Decision 4: the comparison of loads
 
-## Decision 2: errors of callers (part 1)
+`measure-compare.ts` leaves out a file that is the door of a declared module or belongs to the kernel, because a new door is expected to appear in load sets. A point that already loads the engine can therefore gain a kernel file with no finding. A new option holds the raw sets: every existing point's new set is a subset of the saved one. The option has a test that adds a kernel file and a door and sees both named. This change is accepted with it.
 
-`scanKeeping` of the engine and of `core/store/read/stream-read.ts` calls `keep` and the collection hint inside the `try` that turns a shard failure into an entry of `unreadable`. Only an error of `checkpoint` is carried out. On a scratch store with one record, a `keep` that throws a `TypeError` returns no records and names the healthy shard as unreadable, in both readers. `core/store/read/shards-from.ts`, which continues from recorded positions, has the same catch around its filter and answers with a gap; this one was found by reading, not by a run.
+`bun run boundaries:measure -- --compare` keeps its default, because other changes rely on it.
 
-Every function the caller supplies is treated as `checkpoint` is: its error is wrapped where it is called and rethrown unchanged by all three readers. Failures of the file stay gaps. A caller that throws on purpose now sees its error. Task 1.2 lists the callers before the change, and a caller that relied on the gap is corrected with a test.
+## Decision 5: the door stays one list of names
 
-`initStore` checks that `newStoreId` is a function before any disk access, in the form `openStore` uses for its services.
+456 load points use the engine synchronously or reach it through an adapter that does. An opener with groups would add a file to each and unload nothing at them. It becomes worth it when reads, appends and digests work from an explicit context.
 
-These corrections share no pull request with the moves of parts 2 and 3.
+## Decision 6: what the clean-up of forwarding files takes
 
-## Decision 3: the format has one home (part 2)
+1. The format names of `core/store/constants.ts` and the format document, with every consumer that assembles its path from parts: `tests/contract/released-stores.ts`, the fault runner of the store migration, the seeded faults of the append model and the pulse verification packet. The document code imports `node:url`, which the reach test refuses today.
+2. The record helpers `envelope.ts`, `ulid.ts`, `fold.ts`, `device-retirement.ts` and `torn-line.ts`. Vectors of the older body, depth, blob and label helpers are recorded before the second copy goes, since the older verifier is the engine's already. The lazy mint of `board/write.ts` and `pulse/handler.ts` and an id the caller gives are kept. Ids increase only for calls in a row with one time.
+3. The text of the shipped format document, which the process remembers, stated as process state.
+4. The flat-root files, each to the owner the inventory gives, and the files of `core/state`, `core/reliability` and `core/vault-adapter`.
+5. The adapters over the defaults of the process, and their caches.
+6. The remaining forwarders with their rows in `docs/modules/forwarding-paths.md`; `torn-line.ts` only after the open change that names it has ended.
+7. The 40 host edges and the module cycle they hold.
+8. The setting keys and record kinds of features left in `constants.ts`, and `compare.ts` to `core/text`.
+9. The recorded process state and the one `require` of `core/store`.
+10. The two pairs that differ in behaviour, `relocation-target.ts` and `safe-fs.ts`, after a decision which rule holds.
 
-1. `layout.ts` of the engine defines the names the engine takes from `core/store/constants.ts` today. They are 26 values: `AUTHORITIES`, `AUTHORITY_FIELD`, `BLOB_REF_BYTES_KEY`, `BLOB_REF_KEY`, `BLOB_TEMP_PREFIX`, `COMPACTED_KIND`, `DEVICE_RETIRE_KIND`, `ENVELOPE_FIELDS`, `GC_HINT_EVERY`, `LEDGER_STREAM`, `SEEN_SHARDS_FILE`, `STORE_BLOBS_DIR`, `STORE_BLOB_MAX_BYTES`, `STORE_BODY_MAX_DEPTH`, `STORE_CLOCK_DIR`, `STORE_FORMAT_FILE`, `STORE_FORMAT_VERSION`, `STORE_IDENTITY_FILE`, `STORE_LINE_CAP_BYTES`, `STORE_LOCKS_DIR`, `STORE_PARTITIONS`, `STORE_RELOCATED_FILE`, `STORE_SHARD_EXT`, `STORE_STREAMS`, `STORE_TMP_DIR` and `isKnownStoreFormat`, with the types over them. The door exports the values and the type `Authority`; it has the two other types already. An existing file is used, so no load point gains one.
-2. `STORE_VAULT_DIR` belongs to `core/fs`. Its importers take it from that door; the engine's door forwards nothing.
-3. `core/store/constants.ts` keeps the setting keys, the record kinds of features, the configuration keys and the digest windows, with the owners the inventory gives. It imports nothing from the engine: 28 load points load this file without the door, among them four hooks, and would gain every file of the door. `STORE_RECORD_KINDS` and `FOLD_RECORD_KINDS` join both sets and have only test users. They leave the source, and the two tests build the lists themselves.
-4. `format-doc-text.ts` joins `format.ts`, and `FORMAT.md` moves beside it byte for byte. The door exports `shippedFormatDoc` and `formatDocVersion`. `format-doc.ts` has no shipped importer and ends. Each case its tests make for `writeFormatDoc` stays, driven through `openStore`.
-5. `module.json` loses both exceptions.
+## Alternatives not taken
 
-`envelope.ts` is pinned whole by `envelope-rules-pin.test.ts`, because its rules version decides which verified lines every machine trusts. Its import line changes, so the digest changes. The rules version does not: the verdict corpus passes unchanged, and the pull request shows that the import statement is the only difference. The pins of the moved declarations keep their digests at the new path.
-
-## Decision 4: the record helpers end (part 3)
-
-| File of `core/store` | Importing files, shipped and other | New home of its own names |
-| --- | --- | --- |
-| `envelope.ts` | 113 and 146 | `envelope.ts` of the engine has them; the second copy goes |
-| `ulid.ts` | 27 and 56 | `ids.ts` |
-| `fold.ts` | 31 and 6 | `prepare.ts` |
-| `device-retirement.ts` | 5 and 1 | `retirement.ts` |
-| `torn-line.ts` | 0 and 0 | none, a forwarder |
-
-1. The door gains the values `BODY_TOO_DEEP_REASON`, `RegisterSet`, `TOMBSTONE`, `authorityRank`, `bodyChecksum`, `bodyTooDeep`, `canonicalBodyText`, `isAuthority`, `isBlobRef`, `isRecordLabel`, `newUlid`, `recordAuthority`, `returnedAfterRetirement`, `ulidFromSeed`, `ulidTime` and `wroteAfter`, and the types `RegisterEntry`, `RegisterState` and `RejectedRecord`. The three body functions and the reason serve `core/store/blobs.ts` and leave the door with it.
-2. `RegisterSet` is the rule that resolves a register by authority and then clock. It knows no feature, so the ban on feature folds stands.
-3. `newUlid` takes its time as a required argument. The three shipped callers without one pass `Date.now()`. Its last time and random part stay one sequence for the process: ids of one process keep increasing within a millisecond, for all stores together. The sequence depends on no vault, store or identity, so it is no exception to rule S1; the contract page names it under State.
-4. The older `buildRecord` mints an id when none is given. Its two shipped callers, `board/write.ts` and `pulse/handler.ts`, pass `() => newUlid(hlc.physical)` to the door's function, which mints after every other check as before. Tests use one helper under `tests/helpers`.
-5. `compare.ts` stays. The inventory gives it to `core/text`. `retirement.ts` compares code units with a private function, as `prepare.ts` and `reads.ts` do.
-
-Two pairs of similar files are not merged, because they differ in behaviour. `relocation-target.ts` accepts any destination that is not empty, while the engine refuses one that is relative or not normalised. `safe-fs.ts` has operations the engine has not.
-
-## Decision 5: loads
-
-Simulated over all 637 load points, by removing the ended files and redirecting each value import of a moved name to the door:
-
-| Part | Files touched | Shipped, tests and scripts, ended | Points that gain a file | Points that lose files |
-| --- | --- | --- | --- | --- |
-| 2 | 255 | 170, 83, 2 | 0 | 456, by 1 or 2 |
-| 3 | 330 | 133, 192, 5 | 0 | 456, by 1 to 4 |
-| 2 and 3 | 479 | 104 files are touched twice | 0 | 456, by 3 to 5 |
-
-The door falls from 49 files to 47. Every hook that loads the door loses 5 files: `active-inject` goes from 704 to 699, `view-render` from 482 to 477, `reground-deliver` from 167 to 162. Documents, snapshots and records are not in these counts. The simulation is a forecast of static imports. The comparison of the gate against the merged base decides, with no accept file.
-
-## Decision 6: the damaged saved clock
-
-`readSavedClock`, and `readClock` of the older code, answer that no clock was stored when the file exists and does not parse. `reserveStamps` then starts from zero. On a scratch store, a record is written, the clock file is emptied and a second record is written with a wall clock one minute earlier. In fold order the second record comes before the first; with the clock intact it comes after. In a register the older value would win, so the later write would have no effect and nothing would say so.
-
-Both conditions are needed: a damaged file, and a wall clock that is not ahead of the last stamp. The clock is flushed before it replaces the old file, so an ordinary crash should not cause the first.
-
-The repair is a choice between refusing the append and recovering the newest stamp from the device's own shards. It changes a documented rule, the older code and the verified model, so it is a change of its own. Until it merges, the contract page says that a clock that cannot be read aborts the append and that one that does not parse counts as absent. This change promises nothing beyond that.
-
-## Decision 7: exceptions of other modules
-
-On this tree and on the open branches of dream, topics, board, pulse, view, upkeep and the host modules, 15 modules name 87 files of the row as exceptions that wait for this module, in 337 pairs of module and file. By the operation they need:
-
-| Operation | Files | Pairs | Modules | What ends them |
-| --- | --- | --- | --- | --- |
-| Format names | 1 | 9 | 9 | part 2 for notes and install; the other seven also take setting keys or record kinds, which go to their owners |
-| Record helpers | 4 | 23 | 10 | part 3 for `envelope`, `fold` and `ulid`, 20 pairs; `compare` with `core/text` |
-| Opening the bound store | 7 | 33 | 13 | callers that pass a location and resources |
-| Appends and dual writes | 7 | 29 | 9 | callers that pass a writable context |
-| Reads and ledgers | 17 | 53 | 11 | callers that pass a handle; feature readers go to the owner the inventory gives |
-| Reach and privacy | 9 | 36 | 10 | the verdict of the caller as a parameter instead of a scope of the process |
-| Write gates and vault identity | 9 | 32 | 13 | the migration gate with its module, the rest with an explicit vault |
-| Shared settings and preference folds | 7 | 23 | 9 | the claim of these files |
-| Lanes | 7 | 21 | 9 | lane pages with notes, the rest with the claim |
-| Locks | 6 | 14 | 9 | the runtime module and a lock service in the context |
-| Log and audit rows | 8 | 35 | 13 | the audit module |
-| Machine state and vault paths | 5 | 29 | 12 | a state location in the context, after the 40 host edges are cut |
-
-So 22 of the 337 pairs end here, and 315 remain over 84 files. Most of the remaining groups are operations over defaults of the process. Moving their files now would bring host edges and process state into the engine, which its declaration forbids. An opener with groups becomes worth it when the reads, appends and digests of this table work from an explicit context.
-
-An exception ends in the module that holds it. Modules declared when a part is applied lose the entry in that part; a branch still open drops it when it takes the new base.
-
-## Decision 8: alternatives not taken
-
-- **Claim all 137 files now.** 3314 test edges and 2352 shipped edges would move at once or leave shims, and a shim is one more file at the hottest points. The 40 host edges would make the declaration invalid.
-- **Declare `core/store` as a row of its own.** Every module with an exception of the table above would have to take its door in the same change.
-- **Bind the facts of the host once for the process.** It ends the exceptions on paper and puts the active vault into mutable state below composition, which rule C2 forbids.
-- **One pull request.** It would hold 479 files and a correction of behaviour. The correction cannot share a pull request with a move, and the two moves have separate checks: pins and documents for part 2, record identity for part 3.
-
-## Decision 9: what the later clean-up takes
-
-This change leaves the following to the step that removes forwarding files and flat roots:
-
-1. The 20 flat-root files, each to the owner the inventory gives.
-2. The files of `core/state`, `core/reliability` and `core/vault-adapter`.
-3. The adapters over the defaults of the process: `store-open`, `appender`, `reader`, `shard-list`, `read/stream-read`, `store-paths`, `store-identity`, `clock-floor`, `clock-store`, `own-appends`, `verified-prefixes`, `seen-shards`, `blobs`.
-4. The remaining forwarders and shims with their rows in `docs/modules/forwarding-paths.md`.
-5. The 40 host edges and with them the module cycle.
-6. The rows whose owner in the inventory differs from the catalogue: log files to audit; the lockfile and the command bridge to runtime; `reliability/probe` to doctor; `payload-json` and `compare` to text; `vault-seed` to paths; the migration gate to store-migration; and the other rows of the inventory with an owner other than this module.
-7. The setting keys and record kinds left in `constants.ts`.
-8. The recorded baseline entries of `core/store`: process state in four files and one `require`.
-9. The two pairs of Decision 4 whose behaviour differs, after a decision which rule holds.
-10. The caches of the adapters, which become state of a handle.
+- **Claim all 137 files now.** The host edges make the declaration invalid.
+- **One pull request with the safety repair.** A correction of behaviour and a relocation never share one, and the repair must not wait for the open branches.
+- **Leave the reconciliation report out.** It would keep six points of search lighter and end two exceptions fewer. Nothing gets heavier than today by taking it.
 
 ## Risks
 
-- **A constant changes its value in the move.** The pins of declarations, the format document test and the golden store fail.
-- **A light point reaches the door through a type import turned into a value import.** The load test and the comparison of sets fail.
-- **Verified prefixes of an earlier release are no longer trusted.** The verifier string is a contract value of the surface test and stays equal.
-- **An open branch still imports an ended path.** Its type check fails on the first rebase. The rewrite is a script kept in the folder of the change until the archive, so the branch runs it instead of editing by hand.
-- **Fault patches of the append model no longer apply.** `tree-patch.test.ts` fails; the patches are rebased and must still turn the check red.
+- **A descriptor is taken for a live handle.** The compile-time test fails at the assertion.
+- **A type import becomes a value import.** The raw comparison names the point.
+- **An open branch imports a moved name.** Its type check fails on the first rebase; the moved names keep their spelling except the descriptor.
