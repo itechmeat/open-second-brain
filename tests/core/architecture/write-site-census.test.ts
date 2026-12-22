@@ -243,6 +243,7 @@ const GLOBAL_WRITE_CALLS: ReadonlyArray<string> = Object.freeze(["Bun.write"]);
 /** The shared writers a site may route through instead. */
 const SHARED_WRITE_CALLS: ReadonlyArray<string> = Object.freeze([
   "atomicWriteFileSync",
+  "atomicCopyFileSync",
   "atomicWriteText",
   "atomicCreateFileSyncExclusive",
   "writeFrontmatterAtomic",

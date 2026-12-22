@@ -183,7 +183,7 @@ const ANY_DESTINATION_G_RE = namedStringParamRe(
  * `write-site-census.test.ts`'s subject, not this one's.
  */
 const RAW_WRITE_RE =
-  /\b(?:writeFileSync|appendFileSync|copyFileSync|cpSync|createWriteStream|atomicWriteFileSync|writeFile)\s*\(|\bBun\.write\s*\(/;
+  /\b(?:writeFileSync|appendFileSync|copyFileSync|cpSync|createWriteStream|atomicWriteFileSync|atomicCopyFileSync|writeFile)\s*\(|\bBun\.write\s*\(/;
 
 /**
  * An outbound HTTP request that carries a body, in the two shapes this

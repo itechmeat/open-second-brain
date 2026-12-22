@@ -1,6 +1,6 @@
 --- a/src/core/store-migration/rollback.ts
 +++ b/src/core/store-migration/rollback.ts
-@@ -810,7 +810,7 @@
+@@ -815,7 +815,7 @@
      const scope = journalScopeFor(vault, store.device, dir, vaultId);
      let state = readState(dir, () => deviceSwitchedHere(store, store.device));
      let legacyTreeKept: string | null = null;

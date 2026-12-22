@@ -67,7 +67,7 @@ import {
   BRAIN_SNAPSHOT_EXCLUDED_ENTRIES,
   BRAIN_SNAPSHOTS_REL,
 } from "../brain/path-constants.ts";
-import { atomicWriteFileSync, renameWithRetry } from "../fs-atomic.ts";
+import { atomicCopyFileSync, atomicWriteFileSync, renameWithRetry } from "../fs-atomic.ts";
 import { requireOwnerProtection, type OwnerProtection } from "../paths/index.ts";
 import { snapshotPath } from "../state/machine-state-paths.ts";
 import { extractSnapshotToTemp } from "../snapshots/snapshot.ts";
@@ -292,7 +292,8 @@ function replayJournal(dir: string): {
  * The snapshot's tree in a temporary folder: from its archive, or, when
  * that is gone or does not extract, from the copy in the backup, then from
  * the one the migration wrote into the vault. A damaged archive is kept as
- * `<name>.damaged`; when no copy extracts, it goes back where it was.
+ * `<name>.damaged`; when no copy can be used, it goes back where it was,
+ * and one a killed run left there is named.
  */
 function extractSnapshot(
   vault: string,
@@ -300,7 +301,13 @@ function extractSnapshot(
   archiveCopy: string | null,
 ): ReturnType<typeof extractSnapshotToTemp> {
   const archive = snapshotPath(vault, runId);
-  let failure: unknown = new RollbackRefusedError(`the migration snapshot ${runId} is gone`);
+  const damaged = `${archive}.damaged`;
+  let failure: unknown = new RollbackRefusedError(
+    existsSync(damaged)
+      ? `the migration snapshot ${runId} could not be extracted and no copy of it is left; the ` +
+          `damaged archive is kept as ${damaged}`
+      : `the migration snapshot ${runId} is gone`,
+  );
   const present = existsSync(archive);
   if (present) {
     try {
@@ -314,14 +321,11 @@ function extractSnapshot(
     (copy): copy is string => copy !== null && copy !== archive && existsSync(copy),
   );
   if (copies.length === 0) throw failure;
-  const damaged = `${archive}.damaged`;
   if (present) renameWithRetry(archive, damaged);
   mkdirSync(join(archive, ".."), { recursive: true });
   for (const copy of copies) {
-    // Under another name first: a copy cut short is not taken for the archive.
-    cpSync(copy, `${archive}.partial`);
-    renameWithRetry(`${archive}.partial`, archive);
     try {
+      atomicCopyFileSync(copy, archive, { mode: 0o600 });
       return extractSnapshotToTemp(vault, runId);
     } catch (error) {
       failure = error;
@@ -722,7 +726,8 @@ function rollbackChecks(vault: string, store: StoreHandle, dir: string): Rollbac
     throw new RollbackRefusedError(
       `the record of a removal of the legacy tree cannot be read (${marker}), so the tree may ` +
         "have left the vault; nothing was restored. If this vault's legacy tree was never " +
-        "removed, delete that file, then roll back again",
+        `removed, rename that file to ${basename(marker)}.unreadable (keep it: it may be ` +
+        "another vault's), then roll back again",
     );
   }
   const migrationRead = readMigrationState(dir);

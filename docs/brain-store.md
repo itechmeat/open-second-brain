@@ -2378,7 +2378,8 @@ put back and the rollback stops with the path: replace the link with a plain
 folder or file, then roll back again. A damaged snapshot archive is kept as
 `<name>.damaged` and a copy of it is used. When the record of a removal of
 the legacy tree is there and cannot be read, the rollback refuses, names the
-file and says what to do with it. Doctor on that
+file and says what to do with it: rename it, never delete it, since it may
+belong to another vault of the store. Doctor on that
 machine reports `migration-available` again; to switch again, run
 `o2b brain migrate-store` once more.
 

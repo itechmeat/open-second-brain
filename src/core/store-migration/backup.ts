@@ -19,7 +19,6 @@
  * the store does not take is lost.
  */
 
-import { createHash } from "node:crypto";
 import {
   copyFileSync,
   lstatSync,
@@ -33,7 +32,8 @@ import {
 } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 
-import { atomicWriteFileSync } from "../fs-atomic.ts";
+import { atomicCopyFileSync, atomicWriteFileSync } from "../fs-atomic.ts";
+import { sha256HexOfFile } from "../integrity/index.ts";
 import { linkBelow, realpathInsideVault } from "../path-safety.ts";
 
 import { requireOwnerProtection, type OwnerProtection } from "../brain/secrets/owner-protection.ts";
@@ -152,10 +152,6 @@ export function backupVaultMismatch(backup: MigrationBackup, vault: string): str
     : "the backup on this machine was taken of another vault";
 }
 
-function sha256File(path: string): string {
-  return createHash("sha256").update(readFileSync(path)).digest("hex");
-}
-
 /** Every regular file at or below `path`; links and special files are skipped. */
 function filesBelow(path: string): string[] {
   let stat;
@@ -207,7 +203,7 @@ function verifyRestore(
       copyOwnerOnly(join(root, FILES_DIR, ...parts), restored, root, protectToOwner);
       // Against the manifest only: the copy was checked against the source
       // when it was taken, and a synced source may have changed since.
-      if (sha256File(restored) !== row.sha256) {
+      if (sha256HexOfFile(restored) !== row.sha256) {
         throw new MigrationBackupError(`the backup of ${row.path} did not restore intact`);
       }
     }
@@ -256,7 +252,7 @@ export function takeMigrationSnapshot(
       const copy = join(root, SNAPSHOT_DIR, basename(taken.path));
       ensureOwnerOnlyRoot(root, protectToOwner);
       copyOwnerOnly(taken.path, copy, root, protectToOwner);
-      if (sha256File(copy) !== sha256File(taken.path)) {
+      if (sha256HexOfFile(copy) !== sha256HexOfFile(taken.path)) {
         throw new MigrationBackupError(`the copy of snapshot ${taken.runId} does not match it`);
       }
       return taken.runId;
@@ -282,9 +278,9 @@ function copyVerified(
 ): BackupManifestRow {
   for (let attempt = 0; attempt < SNAPSHOT_ATTEMPTS; attempt++) {
     pauseBeforeRetry(attempt);
-    const before = sha256File(file);
+    const before = sha256HexOfFile(file);
     copyOwnerOnly(file, target, root, protectToOwner);
-    const copied = sha256File(target);
+    const copied = sha256HexOfFile(target);
     if (copied === before) return { path, sha256: copied, bytes: lstatSync(target).size };
   }
   throw new MigrationBackupError(`${path} kept changing while it was backed up`);
@@ -491,14 +487,14 @@ export function restoreMigrationBackups(
   for (const row of backup.files) {
     const parts = row.path.split("/");
     const target = join(vault, ...parts);
-    const bytes = readFileSync(join(backup.dir, FILES_DIR, ...parts));
-    if (createHash("sha256").update(bytes).digest("hex") !== row.sha256) {
+    const source = join(backup.dir, FILES_DIR, ...parts);
+    if (sha256HexOfFile(source) !== row.sha256) {
       throw new MigrationBackupError(`the backup of ${row.path} does not match its manifest`);
     }
     const secret = secretFolderOf(row.path) !== null;
     if (secret) mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
     const present = secret ? undefined : lstatSync(target, { throwIfNoEntry: false });
-    atomicWriteFileSync(target, bytes, {
+    atomicCopyFileSync(source, target, {
       mode: present === undefined ? 0o600 : present.mode & 0o777,
     });
   }
@@ -545,10 +541,10 @@ export function archiveSyncCopies(
         `the sync conflict copy ${copy.path} could not be kept: ${String(error)}`,
       );
     }
-    const sha256 = sha256File(target);
+    const sha256 = sha256HexOfFile(target);
     let sourceSum: string;
     try {
-      sourceSum = sha256File(source);
+      sourceSum = sha256HexOfFile(source);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       // Sync removed it after the copy: left out, and its copy with it.

@@ -12,10 +12,10 @@
  * folder and file created below it then carries.
  */
 
-import { chmodSync, mkdirSync, readFileSync } from "node:fs";
+import { chmodSync, mkdirSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 
-import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { atomicCopyFileSync } from "../../fs-atomic.ts";
 import { requireOwnerProtection, type OwnerProtection } from "./owner-protection.ts";
 
 const DIR_MODE = 0o700;
@@ -60,5 +60,5 @@ export function copyOwnerOnly(
   if (process.platform !== "win32") {
     for (const folder of foldersFrom(root, dirname(target))) chmodSync(folder, DIR_MODE);
   }
-  atomicWriteFileSync(target, readFileSync(source), { mode: FILE_MODE });
+  atomicCopyFileSync(source, target, { mode: FILE_MODE });
 }

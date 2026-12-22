@@ -48,7 +48,7 @@
  *
  * ## What the manifest binds
  *
- * Through {@link sha256Hex} and the digest module's `canonicalJson` -
+ * Through `sha256Hex` and the digest module's `canonicalJson` -
  * the one digest encoding in this project: the source type, the
  * canonical roots, the full path inventory, a byte count per file and a
  * SHA-256 per file, and a digest over all of it. A manifest that does
@@ -83,7 +83,12 @@ import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { requireOwnerProtection, type OwnerProtection } from "../paths/index.ts";
 import { linkBelow, realpathInsideVault } from "../path-safety.ts";
 import { assertNoMigrationInProgress } from "../migration-gate.ts";
-import { DIGEST_ALGORITHM, digestVerifies, sealWithDigest, sha256Hex } from "../integrity/index.ts";
+import {
+  DIGEST_ALGORITHM,
+  digestVerifies,
+  sealWithDigest,
+  sha256HexOfFile,
+} from "../integrity/index.ts";
 import { isWriterLockHeld } from "../search/store/writer-lock.ts";
 import {
   inventoryStateSurfaces,
@@ -459,14 +464,14 @@ function collect(
     return;
   }
 
-  let body: Buffer;
+  let digest: string;
   try {
-    body = readFileSync(path);
+    digest = sha256HexOfFile(path);
   } catch (error) {
     refusals.push(unreadableInTree(path, error, "read"));
     return;
   }
-  entries.push({ relative_path: rel, bytes: body.byteLength, digest: sha256Hex(body) });
+  entries.push({ relative_path: rel, bytes: stat.size, digest });
 }
 
 /** The one wording for "this run could not look at part of the state tree". */
@@ -798,7 +803,7 @@ export function applyStateMigration(
         protectToOwner,
         prepared,
       );
-      const digest = sha256Hex(readFileSync(target));
+      const digest = sha256HexOfFile(target);
       if (digest !== entry.digest) {
         throw new StateMigrationError(
           `${entry.relative_path} did not land intact: the manifest binds ${entry.digest} ` +
@@ -1200,7 +1205,7 @@ type DigestProbe =
  */
 function digestOf(path: string): DigestProbe {
   try {
-    return { state: DIGEST_PROBE.digest, digest: sha256Hex(readFileSync(path)) };
+    return { state: DIGEST_PROBE.digest, digest: sha256HexOfFile(path) };
   } catch (error) {
     const err = error as NodeJS.ErrnoException;
     if (err.code === "ENOENT") return { state: DIGEST_PROBE.absent };
@@ -1270,7 +1275,7 @@ export function applyStateRollback(
     }
     if (atSource.state === DIGEST_PROBE.absent) {
       copyStateFile(entry.from, plan.source, entry.relative_path, protectToOwner, prepared);
-      const digest = sha256Hex(readFileSync(entry.to));
+      const digest = sha256HexOfFile(entry.to);
       if (digest !== bound.digest) {
         throw new StateMigrationError(
           `${entry.relative_path} did not restore intact to ${entry.to}; the destination copy ` +

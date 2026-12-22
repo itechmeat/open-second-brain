@@ -20,6 +20,7 @@ import {
   mkdirSync,
   openSync,
   readFileSync,
+  readSync,
   renameSync,
   unlinkSync,
   writeSync,
@@ -213,6 +214,53 @@ export function atomicWriteFileSync(
     opts.mode,
   );
   return true;
+}
+
+/** Bytes read and written per step of {@link atomicCopyFileSync}, whatever the file's size. */
+const COPY_CHUNK_BYTES = 1024 * 1024;
+
+/**
+ * Atomic overwrite of `target` with the bytes of the file `source`, copied
+ * in steps: the memory it takes does not grow with the file. The temp file
+ * beside the target has `mode` before its first byte.
+ */
+export function atomicCopyFileSync(
+  source: string,
+  target: string,
+  opts: Pick<AtomicWriteOptions, "mode" | "expectBefore"> = {},
+): void {
+  const expected = opts.expectBefore;
+  if (expected !== undefined) assertExpectedBefore(target, expected);
+  const copy = (out: number): void => {
+    const from = openSync(source, "r");
+    try {
+      const chunk = Buffer.allocUnsafe(COPY_CHUNK_BYTES);
+      for (;;) {
+        const read = readSync(from, chunk, 0, chunk.length, null);
+        if (read === 0) return;
+        writeAll(out, chunk.subarray(0, read));
+      }
+    } finally {
+      closeSync(from);
+    }
+  };
+  withTempFile(
+    target,
+    copy,
+    (tmpPath) => {
+      if (expected !== undefined) assertExpectedBefore(target, expected);
+      renameWithRetry(tmpPath, target);
+    },
+    opts.mode,
+  );
+}
+
+/** Write all of `bytes` at the file position of `fd`. */
+function writeAll(fd: number, bytes: Uint8Array): void {
+  let written = 0;
+  while (written < bytes.byteLength) {
+    written += writeSync(fd, bytes, written, bytes.byteLength - written);
+  }
 }
 
 /**
@@ -588,7 +636,8 @@ export interface AtomicCreateExclusiveOptions {
 }
 
 /**
- * Internal helper: write `contents` to a sibling temp file (atomic + fsynced),
+ * Internal helper: write `contents` (bytes, or a step that writes them to
+ * the open file) to a sibling temp file (atomic + fsynced),
  * then call `commit` to attach the temp inode to the final path. The temp
  * file is unlinked on any failure; durability fsync of the parent directory
  * is best-effort after a successful commit, and skipped when `flushDir`
@@ -596,7 +645,7 @@ export interface AtomicCreateExclusiveOptions {
  */
 function withTempFile(
   target: string,
-  contents: string | Uint8Array,
+  contents: string | Uint8Array | ((fd: number) => void),
   commit: (tmpPath: string) => void,
   mode: number = 0o644,
   flushDir?: () => boolean,
@@ -617,11 +666,8 @@ function withTempFile(
   let committed = false;
   try {
     fd = openSync(tmpPath, "wx", mode);
-    const buf = typeof contents === "string" ? Buffer.from(contents, "utf8") : contents;
-    let written = 0;
-    while (written < buf.byteLength) {
-      written += writeSync(fd, buf, written, buf.byteLength - written);
-    }
+    if (typeof contents === "function") contents(fd);
+    else writeAll(fd, typeof contents === "string" ? Buffer.from(contents, "utf8") : contents);
     fsyncSync(fd);
     closeSync(fd);
     fd = null;

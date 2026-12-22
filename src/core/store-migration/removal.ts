@@ -470,8 +470,8 @@ export function readRemovalInProgress(store: StoreHandle): RemovalInProgress | n
   throw new RemovalJournalError(
     `the record of an unfinished removal of the legacy tree cannot be read (${path}); nothing ` +
       `was moved. Look at the newest folder in ${join(store.deviceStateDir, LEGACY_ARCHIVE_DIR)}: ` +
-      "if it holds files the vault lacks, move them back into the vault. Then delete the record " +
-      "and run the command again",
+      "if it holds files the vault lacks, move them back into the vault. Then rename the record " +
+      `to ${REMOVAL_JOURNAL}.unreadable (it may be another vault's) and run the command again`,
   );
 }
 

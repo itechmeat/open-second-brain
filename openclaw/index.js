@@ -99,6 +99,7 @@ import {
   mkdirSync,
   openSync,
   readFileSync,
+  readSync,
   renameSync,
   unlinkSync,
   writeSync
@@ -149,6 +150,36 @@ function atomicWriteFileSync(target, contents, opts = {}) {
     renameWithRetry(tmpPath, target, opts.retry, opts.beforeRename);
   }, opts.mode);
   return true;
+}
+function atomicCopyFileSync(source, target, opts = {}) {
+  const expected = opts.expectBefore;
+  if (expected !== undefined)
+    assertExpectedBefore(target, expected);
+  const copy = (out) => {
+    const from = openSync(source, "r");
+    try {
+      const chunk = Buffer.allocUnsafe(COPY_CHUNK_BYTES);
+      for (;; ) {
+        const read = readSync(from, chunk, 0, chunk.length, null);
+        if (read === 0)
+          return;
+        writeAll(out, chunk.subarray(0, read));
+      }
+    } finally {
+      closeSync(from);
+    }
+  };
+  withTempFile(target, copy, (tmpPath) => {
+    if (expected !== undefined)
+      assertExpectedBefore(target, expected);
+    renameWithRetry(tmpPath, target);
+  }, opts.mode);
+}
+function writeAll(fd, bytes) {
+  let written = 0;
+  while (written < bytes.byteLength) {
+    written += writeSync(fd, bytes, written, bytes.byteLength - written);
+  }
 }
 function isUnchanged(target, contents) {
   if (!existsSync(target))
@@ -206,11 +237,10 @@ function withTempFile(target, contents, commit, mode = 420, flushDir) {
   let committed = false;
   try {
     fd = openSync(tmpPath, "wx", mode);
-    const buf = typeof contents === "string" ? Buffer.from(contents, "utf8") : contents;
-    let written = 0;
-    while (written < buf.byteLength) {
-      written += writeSync(fd, buf, written, buf.byteLength - written);
-    }
+    if (typeof contents === "function")
+      contents(fd);
+    else
+      writeAll(fd, typeof contents === "string" ? Buffer.from(contents, "utf8") : contents);
     fsyncSync(fd);
     closeSync(fd);
     fd = null;
@@ -240,9 +270,10 @@ function withTempFile(target, contents, commit, mode = 420, flushDir) {
     throw err;
   }
 }
-var WINDOWS_TRANSIENT_RENAME_CODES, WINDOWS_RENAME_RETRY_BUDGET_MS = 2000, FILE_DRIFT_CODE = "FILE_DRIFT", FileDriftError;
+var WINDOWS_TRANSIENT_RENAME_CODES, WINDOWS_RENAME_RETRY_BUDGET_MS = 2000, COPY_CHUNK_BYTES, FILE_DRIFT_CODE = "FILE_DRIFT", FileDriftError;
 var init_fs_atomic = __esm(() => {
   WINDOWS_TRANSIENT_RENAME_CODES = new Set(["EPERM", "EACCES", "EBUSY"]);
+  COPY_CHUNK_BYTES = 1024 * 1024;
   FileDriftError = class FileDriftError extends Error {
     code = FILE_DRIFT_CODE;
     path;
@@ -772,7 +803,7 @@ import {
   lstatSync,
   openSync as openSync2,
   readFileSync as readFileSync2,
-  readSync,
+  readSync as readSync2,
   statSync as statSync2
 } from "node:fs";
 function isOwnRegularFile(path) {
@@ -800,7 +831,7 @@ function readOwnRegularBytes(path, maxBytes, options = {}) {
     const buffer = Buffer.alloc(want);
     let offset = 0;
     while (offset < want) {
-      const read = readSync(fd, buffer, offset, want - offset, offset);
+      const read = readSync2(fd, buffer, offset, want - offset, offset);
       if (read === 0)
         break;
       offset += read;
@@ -846,7 +877,7 @@ function readRegularHead(path, headBytes, firstLineMaxBytes) {
     let lineEnded = false;
     while (offset < (lineEnded ? headBytes : firstLineMaxBytes)) {
       const want = Math.min(chunk.length, (lineEnded ? headBytes : firstLineMaxBytes) - offset);
-      const read = readSync(file.fd, chunk, 0, want, offset);
+      const read = readSync2(file.fd, chunk, 0, want, offset);
       if (read === 0)
         break;
       const piece = Buffer.from(chunk.subarray(0, read));
@@ -873,7 +904,7 @@ function readRegularHeadBytes(path, maxBytes, maxLines) {
     let atEndOfFile = false;
     while (offset < maxBytes && newlines < maxLines) {
       const want = Math.min(chunk.length, maxBytes - offset);
-      const read = readSync(file.fd, chunk, 0, want, offset);
+      const read = readSync2(file.fd, chunk, 0, want, offset);
       if (read === 0) {
         atEndOfFile = true;
         break;
@@ -885,7 +916,7 @@ function readRegularHeadBytes(path, maxBytes, maxLines) {
       offset += read;
     }
     if (!atEndOfFile && newlines >= maxLines && offset < maxBytes) {
-      const more = readSync(file.fd, chunk, 0, 1, offset);
+      const more = readSync2(file.fd, chunk, 0, 1, offset);
       if (more === 0)
         atEndOfFile = true;
     }
@@ -6141,7 +6172,7 @@ function sameFilesystem(a, b) {
     return false;
   }
 }
-function writeAll(fd, bytes) {
+function writeAll2(fd, bytes) {
   let written = 0;
   while (written < bytes.length)
     written += writeSync3(fd, bytes, written, bytes.length - written);
@@ -6150,7 +6181,7 @@ function writeAll(fd, bytes) {
 function createExclusive(path, bytes) {
   const fd = openSync7(path, "wx", STORE_FILE_MODE);
   try {
-    writeAll(fd, bytes);
+    writeAll2(fd, bytes);
   } finally {
     closeSync7(fd);
   }
@@ -7130,7 +7161,7 @@ var init_open = __esm(() => {
 });
 
 // src/core/store-engine/append.ts
-import { closeSync as closeSync9, fstatSync as fstatSync6, fsyncSync as fsyncSync5, openSync as openSync9, readSync as readSync2, writeSync as writeSync4 } from "node:fs";
+import { closeSync as closeSync9, fstatSync as fstatSync6, fsyncSync as fsyncSync5, openSync as openSync9, readSync as readSync3, writeSync as writeSync4 } from "node:fs";
 import { dirname as dirname14, join as join19 } from "node:path";
 function writableState(handle) {
   const live = liveHandle(handle);
@@ -7218,7 +7249,7 @@ function appendLine(w, partitionRoot, path, bytes, onDurable) {
     let payload = bytes;
     if (size > 0) {
       const last = Buffer.alloc(1);
-      readSync2(fd, last, 0, 1, size - 1);
+      readSync3(fd, last, 0, 1, size - 1);
       if (last[0] !== NEWLINE)
         payload = Buffer.concat([Buffer.from([NEWLINE]), bytes]);
     }
@@ -7509,7 +7540,7 @@ var init_prepare = __esm(() => {
 });
 
 // src/core/store-engine/blob-read.ts
-import { closeSync as closeSync10, fstatSync as fstatSync7, readSync as readSync3 } from "node:fs";
+import { closeSync as closeSync10, fstatSync as fstatSync7, readSync as readSync4 } from "node:fs";
 function readBlob(partitionRoot, sha, bytes) {
   const path = blobPath(partitionRoot, sha);
   let fd;
@@ -7532,7 +7563,7 @@ function readBlob(partitionRoot, sha, bytes) {
     const content = Buffer.alloc(stat.size);
     let read = 0;
     while (read < content.length) {
-      const n = readSync3(fd, content, read, content.length - read, read);
+      const n = readSync4(fd, content, read, content.length - read, read);
       if (n === 0)
         break;
       read += n;
@@ -7755,7 +7786,7 @@ var init_prefix_trust = __esm(() => {
 
 // src/core/store-engine/quarantine-read.ts
 import { createHash as createHash5 } from "node:crypto";
-import { readFileSync as readFileSync12, readSync as readSync4 } from "node:fs";
+import { readFileSync as readFileSync12, readSync as readSync5 } from "node:fs";
 import { resolve as resolve11 } from "node:path";
 function isLine(value) {
   if (typeof value !== "object" || value === null)
@@ -7798,7 +7829,7 @@ function lineSha256AtFd(fd, offset) {
     let read = 0;
     for (;; ) {
       const want = Math.min(chunk.length, QUARANTINE_HASH_CAP_BYTES - read + 1);
-      const n = readSync4(fd, chunk, 0, want, position);
+      const n = readSync5(fd, chunk, 0, want, position);
       if (n === 0)
         break;
       const end = chunk.subarray(0, n).indexOf(10);
@@ -7972,7 +8003,7 @@ var init_torn_line = __esm(() => {
 });
 
 // src/core/store-engine/scan.ts
-import { closeSync as closeSync11, fstatSync as fstatSync9, readSync as readSync5 } from "node:fs";
+import { closeSync as closeSync11, fstatSync as fstatSync9, readSync as readSync6 } from "node:fs";
 import { basename as basename8, dirname as dirname16, relative as relative5 } from "node:path";
 function isPaths(value) {
   return Array.isArray(value) && value.every((item) => typeof item === "string" && item.length > 0);
@@ -8138,7 +8169,7 @@ function scanFile(path, options, onRecord) {
     };
     let held = false;
     while (!held && position < size) {
-      const n = readSync5(fd, chunk, 0, Math.min(chunk.length, size - position), position);
+      const n = readSync6(fd, chunk, 0, Math.min(chunk.length, size - position), position);
       if (n === 0)
         break;
       const base = position;
@@ -10078,7 +10109,7 @@ var init_own_appends = __esm(() => {
 
 // src/core/store/read/stream-read.ts
 import { createHash as createHash8 } from "node:crypto";
-import { closeSync as closeSync14, lstatSync as lstatSync9, readSync as readSync6 } from "node:fs";
+import { closeSync as closeSync14, lstatSync as lstatSync9, readSync as readSync7 } from "node:fs";
 import { join as join28 } from "node:path";
 
 class StreamReadInterrupted2 {
@@ -10100,7 +10131,7 @@ function hashRange(path, partitionRoot, hash, from, to) {
     const chunk = Buffer.alloc(Math.min(PREFIX_CHUNK_BYTES, Math.max(to - from, 1)));
     let position = from;
     while (position < to) {
-      const n = readSync6(fd, chunk, 0, Math.min(chunk.length, to - position), position);
+      const n = readSync7(fd, chunk, 0, Math.min(chunk.length, to - position), position);
       if (n === 0)
         return null;
       hash.update(chunk.subarray(0, n));
@@ -12802,7 +12833,7 @@ var init_viewed_read = __esm(() => {
 
 // src/core/store/shard-quarantine.ts
 import { createHash as createHash10 } from "node:crypto";
-import { closeSync as closeSync16, readFileSync as readFileSync26, readSync as readSync7, statSync as statSync18 } from "node:fs";
+import { closeSync as closeSync16, readFileSync as readFileSync26, readSync as readSync8, statSync as statSync18 } from "node:fs";
 import { join as join38, resolve as resolve22 } from "node:path";
 function ledgerPath2(root) {
   const key = createHash10("sha256").update(resolve22(root)).digest("hex").slice(0, 32);
@@ -16026,7 +16057,7 @@ var init_crypto = __esm(() => {
 });
 
 // src/core/brain/secrets/owner-copy.ts
-import { chmodSync as chmodSync5, mkdirSync as mkdirSync25, readFileSync as readFileSync35 } from "node:fs";
+import { chmodSync as chmodSync5, mkdirSync as mkdirSync25 } from "node:fs";
 import { dirname as dirname34, relative as relative12, resolve as resolve26, sep as sep9 } from "node:path";
 function ensureOwnerOnlyRoot(root, protectToOwner) {
   requireOwnerProtection(protectToOwner);
@@ -16052,7 +16083,7 @@ function copyOwnerOnly(source, target, root, protectToOwner) {
     for (const folder of foldersFrom(root, dirname34(target)))
       chmodSync5(folder, DIR_MODE);
   }
-  atomicWriteFileSync(target, readFileSync35(source), { mode: FILE_MODE });
+  atomicCopyFileSync(source, target, { mode: FILE_MODE });
 }
 var DIR_MODE = 448, FILE_MODE = 384;
 var init_owner_copy = __esm(() => {
@@ -16088,7 +16119,7 @@ import {
   chmodSync as chmodSync6,
   existsSync as existsSync13,
   readdirSync as readdirSync7,
-  readFileSync as readFileSync36,
+  readFileSync as readFileSync35,
   renameSync as renameSync4,
   rmSync,
   statSync as statSync26,
@@ -16359,7 +16390,7 @@ function readStore(vault, protectToOwner) {
 `);
     }
   }
-  const parsed = JSON.parse(readFileSync36(path, "utf8"));
+  const parsed = JSON.parse(readFileSync35(path, "utf8"));
   if (parsed === null || typeof parsed !== "object" || parsed.version !== SECRETS_SCHEMA_VERSION) {
     throw new Error(`secrets store is corrupt or from a newer version: ${path}`);
   }
@@ -16707,7 +16738,7 @@ function probeVaultDirectory(vault) {
 init_connection_context();
 
 // src/core/install/launcher-check.ts
-import { lstatSync as lstatSync15, readFileSync as readFileSync38 } from "node:fs";
+import { lstatSync as lstatSync15, readFileSync as readFileSync37 } from "node:fs";
 import { join as join52 } from "node:path";
 
 // src/core/install/installed-version.ts
@@ -16718,13 +16749,13 @@ import {
   lstatSync as lstatSync12,
   opendirSync,
   openSync as openSync16,
-  readSync as readSync8,
+  readSync as readSync9,
   realpathSync as realpathSync9
 } from "node:fs";
 import { basename as basename17, dirname as dirname36, isAbsolute as isAbsolute9, join as join49, relative as relative13, resolve as resolve28 } from "node:path";
 
 // src/core/install/origin.ts
-import { readFileSync as readFileSync37, realpathSync as realpathSync8 } from "node:fs";
+import { readFileSync as readFileSync36, realpathSync as realpathSync8 } from "node:fs";
 import { dirname as dirname35, join as join48, resolve as resolve27 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 var RUNNER_CACHE_PATHS = [["_npx"], ["install", "cache"]];
@@ -16751,7 +16782,7 @@ function packageRootFrom(start) {
   let current = resolve27(start);
   while (true) {
     try {
-      const manifest = JSON.parse(readFileSync37(join48(current, "package.json"), "utf8"));
+      const manifest = JSON.parse(readFileSync36(join48(current, "package.json"), "utf8"));
       if (manifest.name === "open-second-brain")
         return realpathSync8(current);
     } catch {}
@@ -16763,7 +16794,7 @@ function packageRootFrom(start) {
 }
 function installOrigin() {
   const root = packageRootFrom(dirname35(fileURLToPath2(import.meta.url)));
-  const manifest = JSON.parse(readFileSync37(join48(root, "package.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync36(join48(root, "package.json"), "utf8"));
   if (typeof manifest.version !== "string")
     throw new Error("Open Second Brain package version is missing");
   return { kind: classifyOrigin(root), root, version: manifest.version };
@@ -16854,7 +16885,7 @@ function readSeenFile(path, seen, maxBytes = RECORD_MAX_BYTES) {
     const buffer = Buffer.alloc(maxBytes + 1);
     let length = 0;
     while (length < buffer.length) {
-      const read = readSync8(fd, buffer, length, buffer.length - length, length);
+      const read = readSync9(fd, buffer, length, buffer.length - length, length);
       if (read === 0)
         break;
       length += read;
@@ -17406,7 +17437,7 @@ function statOf(path) {
 }
 function textOf(path) {
   try {
-    return readFileSync38(path, "utf8");
+    return readFileSync37(path, "utf8");
   } catch {
     return null;
   }
@@ -17514,7 +17545,7 @@ import {
   lstatSync as lstatSync16,
   mkdirSync as mkdirSync26,
   openSync as openSync17,
-  readFileSync as readFileSync39,
+  readFileSync as readFileSync38,
   rmSync as rmSync2,
   statSync as statSync27,
   writeSync as writeSync10,
@@ -18030,7 +18061,7 @@ function loadJsonManifest(path, name) {
   }
   let data;
   try {
-    data = JSON.parse(readFileSync39(path, "utf8"));
+    data = JSON.parse(readFileSync38(path, "utf8"));
   } catch (exc) {
     return {
       result: {
@@ -18156,7 +18187,7 @@ function checkHermesManifest(path) {
   }
   let text;
   try {
-    text = readFileSync39(path, "utf8");
+    text = readFileSync38(path, "utf8");
   } catch (exc) {
     return {
       name: "hermes_manifest",
@@ -18298,7 +18329,7 @@ function doctor(opts) {
 }
 
 // src/core/identity-reminder.ts
-import { readFileSync as readFileSync40 } from "node:fs";
+import { readFileSync as readFileSync39 } from "node:fs";
 import { dirname as dirname40, resolve as resolve32 } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 var TEMPLATE_PATH = resolve32(dirname40(fileURLToPath3(import.meta.url)), "..", "..", "templates", "identity-reminder.txt");
@@ -18318,7 +18349,7 @@ function loadReminderTemplate() {
   if (commonTemplateCache !== undefined)
     return commonTemplateCache;
   try {
-    commonTemplateCache = readFileSync40(TEMPLATE_PATH, "utf8").trimEnd();
+    commonTemplateCache = readFileSync39(TEMPLATE_PATH, "utf8").trimEnd();
     return commonTemplateCache;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -18336,7 +18367,7 @@ function tryReadTargetTemplate(target) {
     return cached;
   let body;
   try {
-    body = readFileSync40(PER_TARGET_PATHS[target], "utf8").trimEnd();
+    body = readFileSync39(PER_TARGET_PATHS[target], "utf8").trimEnd();
   } catch (err) {
     if (err.code !== "ENOENT")
       throw err;

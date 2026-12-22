@@ -11,8 +11,7 @@
  * archived then, never deleted.
  */
 
-import { createHash } from "node:crypto";
-import { lstatSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { lstatSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 
 import { requireOwnerProtection, type OwnerProtection } from "../brain/secrets/owner-protection.ts";
@@ -24,8 +23,9 @@ import {
   ensureOwnerOnlyRoot,
   secretFolderOf,
 } from "../brain/secrets/owner-only-copy.ts";
-import { atomicWriteFileSync } from "../fs-atomic.ts";
+import { atomicCopyFileSync } from "../fs-atomic.ts";
 import { linkBelow, realpathInsideVault } from "../path-safety.ts";
+import { sha256HexOfFile } from "../integrity/index.ts";
 import { SWITCHED_SKILLS_DIR } from "../surface/skills-dir.ts";
 
 function filesBelow(path: string): string[] {
@@ -41,9 +41,6 @@ function filesBelow(path: string): string[] {
     .toSorted()
     .flatMap((name) => filesBelow(join(path, name)));
 }
-
-const sha256 = (path: string): string =>
-  createHash("sha256").update(readFileSync(path)).digest("hex");
 
 /** A copy that did not verify. */
 export class LocalStateMoveError extends Error {
@@ -83,7 +80,7 @@ export function moveDeviceLocalState(
         if (!rootReady) ensureOwnerOnlyRoot(root, protectToOwner);
         rootReady = true;
         copyOwnerOnly(file, target, root, protectToOwner);
-        if (sha256(target) !== sha256(file)) {
+        if (sha256HexOfFile(target) !== sha256HexOfFile(file)) {
           throw new LocalStateMoveError(`the device-local copy of ${rel} does not match it`);
         }
         copied.push(rel);
@@ -108,7 +105,7 @@ export function copyStateFile(
   const to = join(root, ...rel.split("/"));
   const secret = secretFolderOf(rel);
   if (secret === null) {
-    atomicWriteFileSync(to, readFileSync(from), { mode: statSync(from).mode & 0o777 });
+    atomicCopyFileSync(from, to, { mode: statSync(from).mode & 0o777 });
     return;
   }
   const folder = join(root, ...secret.split("/"));
@@ -157,7 +154,7 @@ export function placeVaultFiles(
           present = false;
         }
         if (present) {
-          (sha256(target) === sha256(file) ? placed : kept).push(rel);
+          (sha256HexOfFile(target) === sha256HexOfFile(file) ? placed : kept).push(rel);
           continue;
         }
         // Vault content syncs, so a link planted at `skills/` or below it
@@ -170,11 +167,11 @@ export function placeVaultFiles(
           );
         }
         // Whole or not at all: a cut copy would be kept as the user's own.
-        atomicWriteFileSync(target, readFileSync(file), {
+        atomicCopyFileSync(file, target, {
           mode: lstatSync(file).mode & 0o777,
           expectBefore: null,
         });
-        if (sha256(target) !== sha256(file)) {
+        if (sha256HexOfFile(target) !== sha256HexOfFile(file)) {
           throw new LocalStateMoveError(`the vault copy of ${rel} does not match it`);
         }
         placed.push(rel);

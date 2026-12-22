@@ -169,10 +169,12 @@ describe("the removal marker", () => {
       const before = lstatSync(page).ino;
       expect(() => rollback(a.vault)).toThrow(RollbackRefusedError);
       expect(() => rollback(a.vault)).toThrow(torn);
+      // The way out keeps the file: it may be another vault's.
+      expect(() => rollback(a.vault)).toThrow(`rename that file to ${basename(torn)}.unreadable`);
       expect(lstatSync(page).ino).toBe(before);
       // The readers a hook runs through answer "no archive" and go on.
       expect(legacyArchivePath(a.vault, "Brain/x.md", processDirsEnv())).toBeNull();
-      rmSync(torn);
+      renameSync(torn, `${torn}.unreadable`);
       expect(rollback(a.vault).restored_files).toBeGreaterThan(0);
     });
   }
@@ -305,6 +307,27 @@ describe("the snapshot archive", () => {
     expect(lstatSync(page).ino).toBe(before);
     expect(lstatSync(archive).size).toBe(40);
   });
+
+  test("copies that cannot be read put the archive back", () => {
+    const a = switched();
+    const archive = cutArchive(a);
+    for (const copy of [copyOf(a), join(a.vault, "Brain", ".snapshots", basename(archive))]) {
+      rmSync(copy);
+      mkdirSync(copy);
+    }
+    expect(() => rollback(a.vault)).toThrow();
+    expect(lstatSync(archive).size).toBe(40);
+    expect(existsSync(`${archive}.damaged`)).toBe(false);
+  });
+
+  test("an archive a killed run left set aside is named when no copy is left", () => {
+    const a = switched();
+    const archive = cutArchive(a);
+    renameSync(archive, `${archive}.damaged`);
+    rmSync(copyOf(a));
+    rmSync(join(a.vault, "Brain", ".snapshots", basename(archive)), { force: true });
+    expect(() => rollback(a.vault)).toThrow(`${archive}.damaged`);
+  });
 });
 
 describe("a removal journal that cannot be read", () => {
@@ -318,7 +341,8 @@ describe("a removal journal that cannot be read", () => {
       expect(() => rollback(a.vault)).toThrow(journal);
       expect(existsSync(join(a.vault, "Brain"))).toBe(true);
       expect(readFileSync(journal, "utf8")).toBe(text);
-      rmSync(journal);
+      expect(() => rollback(a.vault)).toThrow("rename the record to removal.json.unreadable");
+      renameSync(journal, `${journal}.unreadable`);
       expect(removeLegacy(a.vault, { force: true }).removed).toBe(true);
     });
   }
