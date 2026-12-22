@@ -21,4 +21,4 @@ Two operations on a migrated vault could lose content when they were stopped and
 
 ## Impact
 
-`src/core/store-migration/backup.ts`, `removal.ts` and `rollback.ts`, the text report of the rollback command, and `docs/brain-store.md`. No setting, command or stored format changes.
+`src/core/store-migration/backup.ts`, `exporters.ts`, `journal.ts`, `removal.ts`, `auto-removal.ts` and `rollback.ts`, the text reports of the rollback and removal commands, the `replaced` field in the removal's `--json` output, and `docs/brain-store.md`. A rollback keeps a new device-local record, `rollback-restore.json`, until it ends. No setting, command or existing stored format changes.

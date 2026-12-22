@@ -16,7 +16,7 @@ A rollback SHALL leave every entry of `Brain/` whole or missing wherever it stop
 
 - **WHEN** a rollback stopped after it restored the tree, a page is edited, and the rollback is run again
 - **THEN** the page is copied aside before the store's version replaces it, and the report names the copy
-- **AND** a page that is as it was imported, or already holds the store's version, is not taken for an edit
+- **AND** a page that holds the bytes of the snapshot, or already holds the store's version, is not taken for an edit
 - **AND** no record of the store is lost or written twice
 
 #### Scenario: An earlier release left half a file
@@ -52,3 +52,8 @@ A removal that finds its target in the archive SHALL complete the move, on one v
 
 - **WHEN** a removal is run again after sync brought back a root that is already in the archive
 - **THEN** the archive holds the version of the vault, and the version it replaced is kept beside the archive
+
+#### Scenario: The tree goes back after a version was replaced
+
+- **WHEN** a removal replaced a version in the archive and then puts the tree back
+- **THEN** its report or its error names the folder that holds the replaced version
