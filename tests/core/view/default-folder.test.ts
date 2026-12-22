@@ -26,7 +26,7 @@ import { claimViewWriter } from "../../../src/core/view/writer.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
-import { seedPreference } from "./fixtures/seed.ts";
+import { seedLaneEntry, seedLaneRemove, seedPreference } from "./fixtures/seed.ts";
 import { VIEW_RULES } from "../../helpers/view-ports.ts";
 
 const MON = Date.UTC(2026, 10, 2, 9, 0, 0);
@@ -187,6 +187,34 @@ describe("the default view folder", () => {
     expect(existsSync(page)).toBe(true);
     expect(readFileSync(page, "utf8")).toContain("An edit only the old folder holds.");
     expect(report.status === "rendered" ? report.notice : null).toContain("about-me.md");
+  });
+
+  test("the old copy of a page this pass removes keeps the old folder when it holds an edit", () => {
+    seedLaneEntry(a, MON, "reports", "plan", { title: "Plan" }, "# Plan\n\nThe text.\n");
+    passInto(legacy());
+    // A sync tool delivers the new folder beside the old one.
+    cpSync(legacy(), current(), { recursive: true });
+    const page = join(legacy(), "reports", "plan.md");
+    const edited = `${readFileSync(page, "utf8")}\nA paragraph of mine.\n`;
+    writeFileSync(page, edited);
+    seedLaneRemove(a, MON + 1000, "reports", "plan");
+
+    const report = pass();
+    expect(report.status === "rendered" && report.pages).toContainEqual(
+      expect.objectContaining({ page: "reports/plan.md", status: "removed" }),
+    );
+    expect(readFileSync(page, "utf8")).toBe(edited);
+    expect(report.status === "rendered" ? report.notice : null).toContain("plan.md");
+  });
+
+  test("the old copy of a page this pass removes goes with it when it holds no edit", () => {
+    seedLaneEntry(a, MON, "reports", "plan", { title: "Plan" }, "# Plan\n\nThe text.\n");
+    passInto(legacy());
+    cpSync(legacy(), current(), { recursive: true });
+    seedLaneRemove(a, MON + 1000, "reports", "plan");
+
+    expect(pass().status).toBe("rendered");
+    expect(existsSync(legacy())).toBe(false);
   });
 
   test("an old folder holding an older render of the view is removed, not kept as an edit", () => {
