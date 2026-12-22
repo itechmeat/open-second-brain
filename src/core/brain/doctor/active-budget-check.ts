@@ -29,12 +29,13 @@ import type { DoctorCheck } from "./check.ts";
  */
 export const activeBudgetPressureCheck: DoctorCheck = {
   failSoft: true,
-  run({ vault, config }, { issues }) {
+  run({ vault, config, configPath }, { issues }) {
     // The vault file on an unswitched machine, the device-local digest
-    // cache the session start reads on a switched one.
+    // cache the session start reads on a switched one, of the brain the
+    // pass was given: the writer of the digest looks there too.
     let path: string;
     try {
-      path = compiledDigestPath(vault, "active");
+      path = compiledDigestPath(vault, "active", configPath);
     } catch {
       return;
     }

@@ -394,7 +394,7 @@ export function applyWriteBatch(
   const idempotency =
     requestId === undefined
       ? undefined
-      : consultBatchKey(vault, requestId, operations, opts.origin);
+      : consultBatchKey(vault, requestId, operations, opts.origin, opts.configPath);
   if (idempotency?.retained !== undefined) return idempotency.retained;
 
   // A note target may appear at most once per batch: projecting each note
@@ -439,13 +439,17 @@ export function applyWriteBatch(
       };
       // The receipt's coordinates do not say what the batch touched, so the
       // batch hands the ledger its own verdict for the store copy.
-      const remembered = rememberKey(vault, {
-        key: requestId,
-        namespace: WRITE_BATCH_KEY_NAMESPACE,
-        contentHash: idempotency.contentHash,
-        ref: stored,
-        private: privacy,
-      });
+      const remembered = rememberKey(
+        vault,
+        {
+          key: requestId,
+          namespace: WRITE_BATCH_KEY_NAMESPACE,
+          contentHash: idempotency.contentHash,
+          ref: stored,
+          private: privacy,
+        },
+        { configPath: opts.configPath },
+      );
       // The unlocked consult above can miss a concurrent call's record; the
       // locked re-check's verdict is acted on, never dropped. Either way this
       // call's writes have landed, so the verdict is a receipt status on the
@@ -495,6 +499,7 @@ function consultBatchKey(
   requestId: string,
   operations: ReadonlyArray<WriteOperation>,
   origin: RecordOrigin | undefined,
+  configPath: string,
 ): { readonly contentHash: string; readonly retained?: ReceiptedWriteBatchResult } {
   // The batch's project is stored on its log lines, so a retry from another
   // project is a different write (a payload mismatch), as for a signal. A
@@ -506,7 +511,7 @@ function consultBatchKey(
     operations: [...operations],
     project: stampsProject ? origin?.project : undefined,
   });
-  const existing = lookupKey(vault, requestId, WRITE_BATCH_KEY_NAMESPACE);
+  const existing = lookupKey(vault, requestId, WRITE_BATCH_KEY_NAMESPACE, { configPath });
   if (existing === null) return { contentHash };
   if (existing.contentHash !== contentHash) {
     throw new IdempotencyPayloadMismatchError(requestId, existing.contentHash, contentHash);

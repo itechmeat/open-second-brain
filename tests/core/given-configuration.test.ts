@@ -6,7 +6,7 @@
  * written as well.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import {
@@ -35,6 +35,7 @@ import { appendRecord } from "../../src/core/store/appender.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { repairLaneEntryIds } from "../../src/core/store-migration/lane-id-repair.ts";
 import { logNoteOperation } from "../../src/mcp/rule-claims-operations.ts";
+import { dream } from "../helpers/dream.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import {
   anyFileHolding,
@@ -96,6 +97,15 @@ function confirmRule(brain: Brain, slug: string, hash?: string): void {
   );
 }
 
+/** A vault with no store: its digest is a file of the vault. */
+function plainBrain(): { readonly vault: string; readonly configPath: string } {
+  const vault = join(b.given.vault, "..", "plain");
+  mkdirSync(join(vault, "Brain", "preferences"), { recursive: true });
+  const configPath = join(vault, "config.yaml");
+  writeFileSync(configPath, `vault: ${vault}\nstore_root: ${join(vault, "no-store")}\n`);
+  return { vault, configPath };
+}
+
 describe("the compiled digests", () => {
   beforeEach(() => {
     confirmRule(b.given, "rule-given");
@@ -150,14 +160,19 @@ describe("the compiled digests", () => {
 
   test("whether a digest is rendered on demand is asked of the given brain", () => {
     // The given brain keeps its digest in the vault; the other one renders on demand.
-    const plain = join(b.given.vault, "..", "plain");
-    mkdirSync(join(plain, "Brain", "preferences"), { recursive: true });
-    const config = join(plain, "config.yaml");
-    writeFileSync(config, `vault: ${plain}\nstore_root: ${join(plain, "no-store")}\n`);
+    const { vault: plain, configPath: config } = plainBrain();
     const other = brainEntries(b.other);
     const { path } = rules.regenerateActive(plain, { ...options(), configPath: config });
     expect(path).toBe(join(plain, "Brain", "active.md"));
     expect(brainEntries(b.other)).toEqual(other);
+  });
+
+  test("a brain that renders on demand does so beside one that keeps its digest in the vault", () => {
+    process.env["OPEN_SECOND_BRAIN_CONFIG"] = plainBrain().configPath;
+    const { path } = rules.regenerateActive(b.given.vault, options());
+    expect(path.startsWith(b.given.vault)).toBe(false);
+    expect(readFileSync(path, "utf8")).toContain(b.given.text);
+    expect(existsSync(join(b.given.vault, "Brain", "active.md"))).toBe(false);
   });
 });
 
@@ -278,6 +293,15 @@ describe("the repairs", () => {
     misfile(b.other);
     const repairs = writesGivenOnly(() => repairLaneEntryIds(b.given.vault, b.given.configPath));
     expect(repairs.map((r) => r.to)).toEqual(["entities/x.json.md"]);
+  });
+
+  test("a daily pass given a brain repairs the lane ids there and leaves the other one alone", () => {
+    misfile(b.given);
+    misfile(b.other);
+    writesGivenOnly(() => dream(b.given.vault, { now: NOW, configPath: b.given.configPath }));
+    const left = withConfigFile(b.given.configPath, () => repairLaneEntryIds(b.given.vault));
+    expect(left).toEqual([]);
+    expect(repairLaneEntryIds(b.other.vault).map((r) => r.to)).toEqual(["entities/x.json.md"]);
   });
 
   test("a drifted rule is found and stamped again in the given brain", () => {

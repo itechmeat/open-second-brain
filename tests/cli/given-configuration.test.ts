@@ -71,6 +71,12 @@ describe("a command given a configuration", () => {
     expect(await onGiven(b, ["search", "query", "rule"])).toContain("given");
   });
 
+  test("the last of two configurations decides", async () => {
+    const b = (brains = makeTwoBrains());
+    const claims = await onGiven(b, ["brain", "claims", "--config", b.other.configPath]);
+    expect(claims).toContain(b.given.text);
+  });
+
   test("a value that follows `--` names no configuration", async () => {
     const b = (brains = makeTwoBrains());
     const before = brainEntries(b.given);
