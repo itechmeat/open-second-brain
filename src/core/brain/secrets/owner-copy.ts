@@ -12,9 +12,10 @@
  * folder and file created below it then carries.
  */
 
-import { chmodSync, copyFileSync, mkdirSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 
+import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { requireOwnerProtection, type OwnerProtection } from "./owner-protection.ts";
 
 const DIR_MODE = 0o700;
@@ -42,7 +43,8 @@ function foldersFrom(root: string, dir: string): string[] {
 }
 
 /**
- * Copy `source` to `target` (inside `root`), owner-only on every platform.
+ * Copy `source` to `target` (inside `root`), owner-only on every platform
+ * and through a temporary name: a copy stopped part way leaves no cut file.
  * On Windows the restriction comes from `root`'s inheritable ACL, so `root`
  * must have been prepared with {@link ensureOwnerOnlyRoot}; `protectToOwner`
  * is required here so that no caller reaches a copy without one.
@@ -58,6 +60,5 @@ export function copyOwnerOnly(
   if (process.platform !== "win32") {
     for (const folder of foldersFrom(root, dirname(target))) chmodSync(folder, DIR_MODE);
   }
-  copyFileSync(source, target);
-  if (process.platform !== "win32") chmodSync(target, FILE_MODE);
+  atomicWriteFileSync(target, readFileSync(source), { mode: FILE_MODE });
 }

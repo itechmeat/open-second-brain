@@ -20,6 +20,8 @@ import { lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "
 import { join, relative, sep } from "node:path";
 
 import { stampKey } from "../fs/index.ts";
+import { canonicalVault } from "../migration-gate.ts";
+import { vaultKey } from "../state/layout.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { legacyRootNames, migrationCatalogue, recordDestination } from "./catalogue.ts";
 import type { Locator } from "./destinations.ts";
@@ -27,7 +29,23 @@ import { migrationDir } from "./journal.ts";
 import { claims } from "./legacy-claims.ts";
 import { findSyncLeftovers, SYNC_COPY_RULE } from "./sync-leftovers.ts";
 
-const WATERMARK_FILE = "transition-watermark.json";
+const WATERMARK_FILE = "transition-watermark";
+
+/**
+ * The device-local file `stem` of `vault`: a store may serve several
+ * vaults, and each has its own baseline and its own throttle.
+ */
+export function vaultFile(stem: string, vault: string): string {
+  return `${stem}-${vaultKey(canonicalVault(vault))}.json`;
+}
+
+/**
+ * `stem` as `vault` keeps it, else the one file for all vaults an earlier
+ * release wrote; null when neither can be read.
+ */
+export function readVaultFile<T>(dir: string, stem: string, vault: string): T | null {
+  return readJson<T>(join(dir, vaultFile(stem, vault))) ?? readJson<T>(join(dir, `${stem}.json`));
+}
 
 export interface Watermark {
   /** Vault-relative path to the file's `stampKey`. */
@@ -48,7 +66,7 @@ export function heldPartitions(store: StoreHandle): string[] {
   return [...store.partitions].toSorted();
 }
 
-export function readJson<T>(path: string): T | null {
+function readJson<T>(path: string): T | null {
   try {
     return JSON.parse(readFileSync(path, "utf8")) as T;
   } catch {
@@ -61,13 +79,17 @@ export function writeJson(dir: string, name: string, value: unknown): void {
   writeFileSync(join(dir, name), `${JSON.stringify(value)}\n`);
 }
 
-/** This machine's watermark, or null when none was recorded. */
-export function readWatermark(store: StoreHandle): Watermark | null {
-  return readJson<Watermark>(join(migrationDir(store), WATERMARK_FILE));
+/**
+ * This machine's watermark of `vault`, or null when none was recorded. The
+ * stamps of another vault, in the file of an earlier release, match none of
+ * this vault's files, so that tree is read once more.
+ */
+export function readWatermark(store: StoreHandle, vault: string): Watermark | null {
+  return readVaultFile<Watermark>(migrationDir(store), WATERMARK_FILE, vault);
 }
 
-export function writeWatermark(store: StoreHandle, watermark: Watermark): void {
-  writeJson(migrationDir(store), WATERMARK_FILE, watermark);
+export function writeWatermark(store: StoreHandle, vault: string, watermark: Watermark): void {
+  writeJson(migrationDir(store), vaultFile(WATERMARK_FILE, vault), watermark);
 }
 
 /**
@@ -79,6 +101,7 @@ export function writeWatermark(store: StoreHandle, watermark: Watermark): void {
  */
 export function recordImportWatermark(
   store: StoreHandle,
+  vault: string,
   input: {
     readonly stamps: Record<string, string>;
     readonly devices: Iterable<string>;
@@ -86,10 +109,10 @@ export function recordImportWatermark(
     readonly heldBack: number;
   },
 ): void {
-  const previous = readWatermark(store);
+  const previous = readWatermark(store, vault);
   const seen = new Set(previous?.devices ?? []);
   for (const device of input.devices) seen.add(device);
-  writeWatermark(store, {
+  writeWatermark(store, vault, {
     files: input.converged ? input.stamps : (previous?.files ?? {}),
     devices: [...seen].toSorted(),
     ...(input.heldBack > 0 ? { held_partitions: heldPartitions(store) } : {}),

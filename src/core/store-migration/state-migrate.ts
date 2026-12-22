@@ -64,10 +64,8 @@
  */
 
 import {
-  copyFileSync,
   existsSync,
   lstatSync,
-  mkdirSync,
   readFileSync,
   readdirSync,
   readlinkSync,
@@ -82,6 +80,8 @@ import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
+import { requireOwnerProtection, type OwnerProtection } from "../paths/index.ts";
+import { linkBelow, realpathInsideVault } from "../path-safety.ts";
 import { assertNoMigrationInProgress } from "../migration-gate.ts";
 import { DIGEST_ALGORITHM, digestVerifies, sealWithDigest, sha256Hex } from "../integrity/index.ts";
 import { isWriterLockHeld } from "../search/store/writer-lock.ts";
@@ -92,6 +92,7 @@ import {
   type StateInventoryInput,
   type StateSurfaceId,
 } from "../state/surfaces.ts";
+import { copyStateFile } from "./local-state.ts";
 
 // ----- Vocabularies ---------------------------------------------------------
 
@@ -140,6 +141,7 @@ export const ROLLBACK_REFUSAL = Object.freeze({
   digestMismatch: "digest_mismatch",
   missingAtDestination: "missing_at_destination",
   sourceDiverged: "source_diverged",
+  leadsOutside: "leads_outside",
   unreadable: "unreadable",
 } as const);
 
@@ -345,6 +347,42 @@ function vaultRelative(vault: string, path: string): string | null {
 /** Absolute path for a vault-relative POSIX path. */
 function absolute(root: string, rel: string): string {
   return join(root, ...rel.split("/"));
+}
+
+/** Whether a manifest path would leave the root it is joined to. */
+function leavesRoot(rel: unknown): boolean {
+  if (typeof rel !== "string" || isAbsolute(rel)) return true;
+  // Windows also takes `\\` as a separator and `C:` or `name:stream` as a place of its own.
+  if (process.platform === "win32" && /[\\:]/.test(rel)) return true;
+  return rel.split("/").some((part) => part === "" || part === "." || part === "..");
+}
+
+/**
+ * Whether `rel` below `root` is reached through a link: one at or below its
+ * canonical root (the migration refused every link there, so it came
+ * later), or one above it that leads out of `root`. Copying or deleting
+ * through it would touch files that are not this state's.
+ */
+function throughLink(root: string, rel: string, canonicalRoots: ReadonlyArray<string>): boolean {
+  const path = absolute(root, rel);
+  const canonical = canonicalRoots.find((top) => rel === top || rel.startsWith(`${top}/`));
+  const from = canonical === undefined ? root : dirname(absolute(root, canonical));
+  if (linkBelow(path, from)) return true;
+  try {
+    return !realpathInsideVault(path, root);
+  } catch {
+    return false; // it cannot be examined: the digest of the entry says so by name
+  }
+}
+
+/** The end of an entry's move that {@link throughLink} finds in the way, or null. */
+function linkedEnd(
+  plan: { readonly source: string; readonly destination: string },
+  rel: string,
+  canonicalRoots: ReadonlyArray<string>,
+): string | null {
+  const root = [plan.destination, plan.source].find((r) => throughLink(r, rel, canonicalRoots));
+  return root === undefined ? null : absolute(root, rel);
 }
 
 /** Drop every path that lies under another one in the same set, then sort. */
@@ -710,7 +748,11 @@ export interface MigrationResult {
  * both copies plus a manifest, which {@link planStateRollback} reads as
  * already-restored rather than as a conflict.
  */
-export function applyStateMigration(plan: MigrationPlan): MigrationResult {
+export function applyStateMigration(
+  plan: MigrationPlan,
+  protectToOwner: OwnerProtection,
+): MigrationResult {
+  requireOwnerProtection(protectToOwner);
   // Moving the per-vault state out is a write into it: refused while a store
   // migration of the vault holds this machine's gate (it is moving the same
   // state into the store).
@@ -724,6 +766,7 @@ export function applyStateMigration(plan: MigrationPlan): MigrationResult {
   }
 
   const landed: string[] = [];
+  const prepared = new Set<string>();
   try {
     for (const entry of plan.manifest.entries) {
       const target = absolute(plan.destination, entry.relative_path);
@@ -741,7 +784,6 @@ export function applyStateMigration(plan: MigrationPlan): MigrationResult {
             "nothing was copied onto it - move it aside, then plan and apply again",
         );
       }
-      mkdirSync(dirname(target), { recursive: true });
       // Recorded BEFORE the write rather than after the verify: the
       // unwind has to remove what this run WROTE, and a copy that failed
       // part way through, or landed with the wrong bytes, has still
@@ -749,7 +791,13 @@ export function applyStateMigration(plan: MigrationPlan): MigrationResult {
       // safe - nothing was at this path a moment ago, so whatever is
       // there now is ours to take back.
       landed.push(target);
-      copyFileSync(absolute(plan.source, entry.relative_path), target);
+      copyStateFile(
+        absolute(plan.source, entry.relative_path),
+        plan.destination,
+        entry.relative_path,
+        protectToOwner,
+        prepared,
+      );
       const digest = sha256Hex(readFileSync(target));
       if (digest !== entry.digest) {
         throw new StateMigrationError(
@@ -926,6 +974,15 @@ export function planStateRollback(input: RollbackPlanInput): RollbackPlan {
   for (const entry of manifest.entries) {
     const from = absolute(destination, entry.relative_path);
     const to = absolute(source, entry.relative_path);
+    const linked = linkedEnd(
+      { source, destination },
+      entry.relative_path,
+      manifest.canonical_roots,
+    );
+    if (linked !== null) {
+      refusals.push(leadsOutsideRefusal(entry.relative_path, linked));
+      continue;
+    }
     const atDestination = digestOf(from);
     if (atDestination.state === DIGEST_PROBE.unreadable) {
       refusals.push(unreadableRefusal(entry.relative_path, from, atDestination.reason));
@@ -1036,6 +1093,19 @@ function unreadableRefusal(relativePath: string, path: string, reason: string): 
   };
 }
 
+/** The one wording for an entry a link stands in the way of, plan or apply. */
+function leadsOutsideRefusal(relativePath: string, path: string): RollbackRefusal {
+  return {
+    code: ROLLBACK_REFUSAL.leadsOutside,
+    relative_path: relativePath,
+    path,
+    found: "the path goes through a symbolic link, so the file would be read or written elsewhere",
+    remedy:
+      "the copy at the destination is left in place; replace the link with a plain folder or " +
+      "file, or remove it, and roll back again",
+  };
+}
+
 /** The one wording for a source path something else has written. */
 function divergedRefusal(
   relativePath: string,
@@ -1091,6 +1161,15 @@ function readManifest(manifestPath: string): MigrationManifest {
       `the migration manifest at ${manifestPath} does not match its own digest, so what it ` +
         "binds is no longer what was measured; restore the manifest from a backup rather " +
         "than rolling back against an edited one",
+    );
+  }
+  const outside = [...manifest.canonical_roots, ...manifest.entries.map((e) => e.relative_path)];
+  const bad = outside.find(leavesRoot);
+  if (bad !== undefined) {
+    throw new StateMigrationError(
+      `the migration manifest at ${manifestPath} names ${JSON.stringify(bad)}, a path outside ` +
+        "the tree it was taken of, which no migration writes; nothing was restored - restore " +
+        "the manifest from a backup",
     );
   }
   return manifest;
@@ -1154,10 +1233,15 @@ export interface RollbackResult {
  * from either half. An incomplete rollback keeps it, because the refused
  * entries are still the only record of where those bytes came from.
  */
-export function applyStateRollback(plan: RollbackPlan): RollbackResult {
+export function applyStateRollback(
+  plan: RollbackPlan,
+  protectToOwner: OwnerProtection,
+): RollbackResult {
+  requireOwnerProtection(protectToOwner);
   assertNoMigrationInProgress(plan.source);
   const restored: string[] = [];
   const refused: RollbackRefusal[] = [...plan.refusals];
+  const prepared = new Set<string>();
   for (const entry of plan.restore) {
     const bound = plan.manifest.entries.find(
       (candidate) => candidate.relative_path === entry.relative_path,
@@ -1170,6 +1254,11 @@ export function applyStateRollback(plan: RollbackPlan): RollbackResult {
           "manifest that disagree",
       );
     }
+    const linked = linkedEnd(plan, entry.relative_path, plan.manifest.canonical_roots);
+    if (linked !== null) {
+      refused.push(leadsOutsideRefusal(entry.relative_path, linked));
+      continue;
+    }
     const atSource = digestOf(entry.to);
     if (atSource.state === DIGEST_PROBE.unreadable) {
       refused.push(unreadableRefusal(entry.relative_path, entry.to, atSource.reason));
@@ -1180,8 +1269,7 @@ export function applyStateRollback(plan: RollbackPlan): RollbackResult {
       continue;
     }
     if (atSource.state === DIGEST_PROBE.absent) {
-      mkdirSync(dirname(entry.to), { recursive: true });
-      copyFileSync(entry.from, entry.to);
+      copyStateFile(entry.from, plan.source, entry.relative_path, protectToOwner, prepared);
       const digest = sha256Hex(readFileSync(entry.to));
       if (digest !== bound.digest) {
         throw new StateMigrationError(

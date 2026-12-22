@@ -363,12 +363,12 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   // --- The record-lane page store (task 2.10 WP6) ----------------------
   "src/core/brain/secrets/owner-copy.ts": {
     categories: [C.archiveTransfer, C.metadataOnly],
-    calls: ["chmodSync", "copyFileSync"],
+    calls: ["chmodSync"],
     reason:
-      "the owner-only copy helper creates the destination directory and copies one custody " +
-      "file at a time (a keyfile being adopted into the machine store, a secret file being " +
-      "copied out of a legacy tree), restoring the owner-only modes the shared atomic " +
-      "writers cannot express; it overwrites nothing it did not just create or verify.",
+      "the owner-only copy helper creates the destination directory and restores the owner-only " +
+      "mode of every folder down to one custody file at a time (a keyfile being adopted into the " +
+      "machine store, a secret file being copied out of a legacy tree); the bytes go through " +
+      "the shared atomic writer, owner-only from the first one.",
   },
   "src/core/store/lane-pages.ts": {
     categories: [C.lifecycleMove, C.retentionDelete],
@@ -419,22 +419,14 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
   "src/core/store-migration/backup.ts": {
     categories: [C.archiveTransfer, C.machineArtifact, C.retentionDelete],
-    calls: ["copyFileSync", "rmSync", "writeFileSync"],
+    calls: ["chmodSync", "copyFileSync", "rmSync", "writeFileSync"],
     reason:
       "the migration backup copies the snapshot archive and every backup-class surface OUT of the " +
-      "vault into the device-local migration folder, writes its manifest and the unparseable-item " +
-      "archive there, and removes the scratch folder of its test restore; it reads the vault and " +
-      "never writes into it. The list of the sync conflict copies it keeps goes to the same " +
-      "folder through the shared atomic writer.",
-  },
-  "src/core/store-migration/local-state.ts": {
-    categories: [C.archiveTransfer, C.machineArtifact],
-    calls: ["copyFileSync"],
-    reason:
-      "the migration copies device-local and backup-class surfaces OUT of the vault into the " +
-      "device-local migration folder, and copies accepted skills from the legacy Brain/skills " +
-      "tree to the vault's own skills/ folder (files agents read, never store records), each " +
-      "copy verified by hash and never over a different file already there.",
+      "vault into the device-local migration folder, writes the unparseable-item archive there, " +
+      "and removes the scratch folder of its test restore. The manifest and the list of the sync " +
+      "conflict copies it keeps go to the same folder through the shared atomic writer. Only a " +
+      "rollback puts the backed-up files back into the vault, through that writer too, after " +
+      "it made their secret folders owner-only.",
   },
   // --- The shared writers themselves ------------------------------------
   "src/core/brain/log-append-io.ts": {
@@ -1175,14 +1167,11 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
 
   "src/core/store-migration/state-migrate.ts": {
     categories: [C.archiveTransfer, C.lifecycleMove, C.retentionDelete],
-    calls: ["copyFileSync", "rmSync", "rmdirSync"],
+    calls: ["rmSync", "rmdirSync"],
     reason:
-      "`o2b state migrate` moves the whole declared state tree to another filesystem, which is " +
-      "the one operation here that a shared writer would make WORSE rather than safer. Each file " +
-      "is copied byte-for-byte and re-digested at the destination against the digest the plan " +
-      "bound, so a torn copy is caught by the hash and unwound; `atomicWriteFileSync` takes a " +
-      "complete string, which for a multi-gigabyte SQLite index is the materialisation being " +
-      "avoided, and it would re-encode bytes this pass must not touch. The `rmSync` removes each " +
+      "`o2b state migrate` moves the whole declared state tree to another filesystem. Each file " +
+      "goes byte for byte through the shared atomic writer (`copyStateFile`) and is re-digested " +
+      "at the destination against the digest the plan bound. The `rmSync` removes each " +
       "source only after every copy landed AND verified, and removes the destination copies again " +
       "on the unwind - the same file list, in reverse. `rmdirSync` prunes only directories " +
       "`pruneIfEmpty` proved empty, so nothing that arrived beside the migration is ever removed. " +
@@ -1618,8 +1607,9 @@ const DIRECT_ROWS = ROWS.filter((row) => row.directCalls.length > 0);
  * 92 -> 93: machine-config directory mode metadata in `src/core/config.ts` is the only newly counted direct call.
  * 93 -> 94: the anticipatory refresh queue (`src/core/delivery/anticipatory-queue.ts`), the session capture hook's hand-off to its refresh worker: request files written to a `.tmp` and renamed, taken by an `unlinkSync`, all device-local state under the store state directory, never in a vault.
  * 94 -> 95: the shared MCP process (`src/core/serving/shared/server.ts`) removes its own socket in the user's runtime folder when it stops.
+ * 100 -> 99: `src/core/store-migration/local-state.ts` copies skills and state through the shared atomic writer, so a stopped copy leaves no cut file.
  */
-const DIRECT_WRITE_ROWS = 100;
+const DIRECT_WRITE_ROWS = 99;
 
 /**
  * Measured modules reaching a write through a shared helper. An equality.
@@ -1906,8 +1896,11 @@ const DIRECT_WRITE_ROWS = 100;
  * 126 -> 127: `src/core/rules/rule-subject-summary.ts` keeps the counts of
  * the rule subjects (change about-me) through the shared atomic writer in
  * the store's device-local state.
+ * 129 -> 131: `src/core/brain/secrets/owner-copy.ts` and
+ * `src/core/store-migration/local-state.ts` copy whole files through the
+ * shared atomic writer instead of `copyFileSync`.
  */
-const SHARED_HELPER_ROWS = 129;
+const SHARED_HELPER_ROWS = 131;
 
 // ----- Origin-channel coverage boundary (Unit C) ----------------------------
 
@@ -2047,8 +2040,9 @@ const STAMPED_PATHS: ReadonlySet<string> = new Set(
  * 93 -> 94: the shared MCP process's socket in the user's runtime folder (`src/core/serving/shared/server.ts`), machine state, no note.
  * 94 -> 95: the owner-only copy helper (`src/core/brain/secrets/owner-copy.ts`, cut-remaining-cycles
  * group 2) copies custody files with permission-restoring direct calls, custody state and no note.
+ * 99 -> 98: the migration's skill and device-local copies (`src/core/store-migration/local-state.ts`) go through the shared atomic writer.
  */
-const UNSTAMPED_DIRECT_ROWS = 99;
+const UNSTAMPED_DIRECT_ROWS = 98;
 
 /**
  * Shared-helper write sites the stamp does not reach, measured the same
@@ -2215,8 +2209,10 @@ const UNSTAMPED_DIRECT_ROWS = 99;
  * board export --out`, change task-board), an export file and no note.
  * 122 -> 123: the summary of the rule subjects (change about-me), counts in
  * device-local state and no note.
+ * 125 -> 127: the owner-only copy helper and the migration's skill and
+ * state copies, custody and machine state and no note.
  */
-const UNSTAMPED_SHARED_ROWS = 125;
+const UNSTAMPED_SHARED_ROWS = 127;
 
 describe("in-vault write-site census", () => {
   test("every direct-fs write site carries a written exclusion", () => {

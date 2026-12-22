@@ -41,7 +41,12 @@ import { deviceTokenStorePath } from "../brain/secrets/device-token-path.ts";
 import { restrictToOwner } from "./owner-acl.ts";
 import { tokenStorePath } from "../brain/secrets/store.ts";
 import { discoverConfig, privateConfigMode } from "../config.ts";
-import { atomicWriteFileSync, renameWithRetry } from "../fs-atomic.ts";
+import {
+  atomicCreateFileSyncExclusive,
+  atomicWriteFileSync,
+  isFileAlreadyExists,
+  renameWithRetry,
+} from "../fs-atomic.ts";
 
 const TOKEN_COPY_NOTE = "device-tokens.json";
 
@@ -51,11 +56,46 @@ const sha256 = (path: string): string =>
 /** What became of the vault's MCP token map. */
 export type DeviceTokenPlacement =
   | { readonly status: "none" }
-  | { readonly status: "copied" | "same" | "kept"; readonly path: string };
+  | {
+      readonly status: "copied" | "same" | "kept";
+      readonly path: string;
+      /** Where a device copy that could not be parsed was moved, when there was one. */
+      readonly set_aside?: string;
+    };
+
+/** Whether the token map at `path` parses as JSON. */
+function parses(path: string): boolean {
+  try {
+    JSON.parse(readFileSync(path, "utf8"));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Create `target` with the bytes of `source`, owner-only and whole or not
+ * at all. False when something is there already.
+ */
+function createOwnerOnly(source: string, target: string): boolean {
+  const bytes = readFileSync(source);
+  try {
+    atomicCreateFileSyncExclusive(target, bytes, { mode: 0o600 });
+  } catch (error) {
+    if (isFileAlreadyExists(error)) return false;
+    // A file system without hard links: a rename, once nothing is there.
+    if (existsSync(target)) return false;
+    atomicWriteFileSync(target, bytes, { mode: 0o600, expectBefore: null });
+  }
+  if (process.platform === "win32") restrictToOwner(target, "file");
+  return true;
+}
 
 /**
  * Copy `vault`'s MCP token map to the device-config copy (see the module
- * header). `kept`: a different device copy was already there and stays.
+ * header). `kept`: a different device copy was already there and stays. One
+ * that does not parse authenticates nobody (an earlier release stopped in
+ * the middle of this copy): it is set aside and the vault's map is copied.
  */
 export function placeDeviceTokens(
   vault: string,
@@ -65,20 +105,21 @@ export function placeDeviceTokens(
   const source = tokenStorePath(vault, restrictToOwner);
   if (!existsSync(source)) return { status: "none" };
   const target = deviceTokenStorePath(configPath);
-  try {
-    // Owner-only from its first byte, and exclusive: a device copy already
-    // there, or one a concurrent mint writes meanwhile, is never replaced.
-    writeFileSync(target, readFileSync(source), { mode: 0o600, flag: "wx" });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+  let aside: string | null = null;
+  if (existsSync(target) && !parses(target) && parses(source)) {
+    aside = `${target}.unreadable`;
+    renameWithRetry(target, aside);
+  }
+  // Owner-only from its first byte, and exclusive: a device copy already
+  // there, or one a concurrent mint writes meanwhile, is never replaced.
+  if (!createOwnerOnly(source, target)) {
     return { status: sha256(target) === sha256(source) ? "same" : "kept", path: target };
   }
-  if (process.platform === "win32") restrictToOwner(target, "file");
   atomicWriteFileSync(
     join(migrationDir, TOKEN_COPY_NOTE),
     `${JSON.stringify({ path: target, sha256: sha256(target) })}\n`,
   );
-  return { status: "copied", path: target };
+  return { status: "copied", path: target, ...(aside !== null ? { set_aside: aside } : {}) };
 }
 
 /** Replace `target` with the bytes of `source`, owner-only, through a temp name. */

@@ -2,7 +2,7 @@
 # One row per <file>::<function>::<primitive>, tab-separated: key, class, note, reviewed calls (the
 # number of calls of the primitive in the function when the row was reviewed; a call added later
 # fails the test until the row is reviewed again). Kept true by
-# Rows with no handler ancestor (no call chain from src/mcp/ is found above them; reviewed by hand, a call graph through the MCP registration tables is deferred): 256
+# Rows with no handler ancestor (no call chain from src/mcp/ is found above them; reviewed by hand, a call graph through the MCP registration tables is deferred): 261
 # lane-private-partition-reach-census.test.ts; the classes are listed there.
 src/core/audit/attestation/record.ts::writeAttestationRecord::atomicCreateFileSyncExclusive	no-lane-decision	-	1
 src/core/audit/attestation/record.ts::writeStoreAttestation::storeWrite	no-lane-decision	-	1
@@ -96,6 +96,7 @@ src/core/brain/runtime-notices.ts::pickUpdateLine::atomicWriteFileSync	no-lane-d
 src/core/brain/secrets/crypto.ts::ensureSyncExclusionMarker::writeFileSync	no-lane-decision	-	1
 src/core/brain/secrets/envelope.ts::wrapKeyfile::atomicWriteText	no-lane-decision	-	1
 src/core/brain/secrets/envelope.ts::writeRawKeyfileBytes::unlinkSync	no-lane-decision	-	1
+src/core/brain/secrets/owner-copy.ts::copyOwnerOnly::atomicWriteFileSync	no-lane-decision	copies one secret or key file whole and owner-only; no lane is read for it	1
 src/core/brain/secrets/store.ts::adoptVaultSecrets::renameSync	no-lane-decision	-	1
 src/core/brain/secrets/store.ts::adoptVaultSecrets::rmSync	no-lane-decision	-	2
 src/core/brain/secrets/store.ts::writeStore::writeFileSync	no-lane-decision	-	1
@@ -269,8 +270,9 @@ src/core/rules/signal.ts::writeJudgedSignal::storeWrite	b-fixed	written after br
 src/core/rules/signal.ts::writeVaultlessSignal::storeWrite	b-fixed	written after brain_feedback resolves the slug on the whole fold; a rule held in private under another slug is the fixed refusal before the signal (-identity-preference.test.ts)	1
 src/core/rules/standing-rules-write.ts::clearOperatorRules::removeLanePage	not-reachable	an operator command writer (o2b brain signal, o2b brain standing-rules); the MCP handlers import the rules door, which names it, but no tool calls it	1
 src/core/rules/standing-rules-write.ts::writeOperatorRules::writeLaneText	not-reachable	an operator command writer (o2b brain signal, o2b brain standing-rules); the MCP handlers import the rules door, which names it, but no tool calls it	1
+src/core/runtime/device-config.ts::createOwnerOnly::atomicCreateFileSyncExclusive	no-lane-decision	places the device copy of the MCP token map; no lane is read for it	1
+src/core/runtime/device-config.ts::createOwnerOnly::atomicWriteFileSync	no-lane-decision	the same placement on a file system without hard links; no lane is read for it	1
 src/core/runtime/device-config.ts::placeDeviceTokens::atomicWriteFileSync	no-lane-decision	-	1
-src/core/runtime/device-config.ts::placeDeviceTokens::writeFileSync	no-lane-decision	-	1
 src/core/runtime/device-config.ts::removeDeviceTokens::renameSync	no-lane-decision	-	1
 src/core/runtime/device-config.ts::removeDeviceTokens::rmSync	no-lane-decision	-	3
 src/core/runtime/device-config.ts::writeDeviceSettings::atomicWriteFileSync	no-lane-decision	-	1
@@ -392,7 +394,8 @@ src/core/store-migration/backup.ts::archiveSyncCopies::atomicWriteFileSync	no-la
 src/core/store-migration/backup.ts::archiveSyncCopies::rmSync	no-lane-decision	-	3
 src/core/store-migration/backup.ts::archiveUnparseable::writeFileSync	no-lane-decision	-	1
 src/core/store-migration/backup.ts::dropEarlierSnapshotCopies::rmSync	no-lane-decision	-	1
-src/core/store-migration/backup.ts::takeMigrationBackups::writeFileSync	no-lane-decision	-	1
+src/core/store-migration/backup.ts::restoreMigrationBackups::atomicWriteFileSync	no-lane-decision	puts every backed-up file back in a rollback, whichever lane it belongs to	1
+src/core/store-migration/backup.ts::takeMigrationBackups::atomicWriteFileSync	no-lane-decision	the backup's manifest in the device-local migration folder; no lane is read for it	1
 src/core/store-migration/backup.ts::verifyRestore::rmSync	no-lane-decision	-	2
 src/core/store-migration/brain-settings.ts::appendSchemaBaseline::appendRecord	no-lane-decision	-	1
 src/core/store-migration/brain-settings.ts::importBrainSettings::appendRecord	no-lane-decision	-	3
@@ -410,6 +413,8 @@ src/core/store-migration/journal.ts::clearRollbackRecord::rmSync	no-lane-decisio
 src/core/store-migration/journal.ts::writeMigrationState::atomicWriteFileSync	no-lane-decision	-	1
 src/core/store-migration/lane-id-repair.ts::repairLaneEntryIds::atomicWriteFileSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
 src/core/store-migration/lane-id-repair.ts::repairLaneEntryIds::storeWrite	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
+src/core/store-migration/local-state.ts::copyStateFile::atomicWriteFileSync	no-lane-decision	copies one file of the state tree whole; no lane is read for it	1
+src/core/store-migration/local-state.ts::placeVaultFiles::atomicWriteFileSync	no-lane-decision	copies an accepted skill into the vault's skills folder; no lane is read for it	1
 src/core/store-migration/migrate.ts::settingsRecord::appendRecord	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	1
 src/core/store-migration/move-into-vault.ts::clearState::rmSync	no-lane-decision	-	1
 src/core/store-migration/move-into-vault.ts::writeState::atomicWriteFileSync	no-lane-decision	-	1

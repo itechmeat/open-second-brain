@@ -825,6 +825,10 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     const cohort = plan.devices.cohort.map((d) => d.device);
     // A resumed run that already backed up reports the backup it took.
     let backup: MigrationBackup | null = state.backed_up ? readMigrationBackup(dir) : null;
+    // Its manifest is gone or cut (a power loss): without it no rollback is
+    // possible, and this machine has not switched, so the legacy tree is
+    // still the source and the backup is taken again.
+    if (backup === null) state = { ...state, backed_up: false };
     // The vault carries its identity marker before any journal mark names
     // it (`journal-scope.ts`): a path is a device's own, and the marker is
     // what a later machine of the same vault, which receives it by sync,
@@ -1057,7 +1061,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     options.hooks?.atStep?.(MIGRATION_STEP.deviceSwitched);
     // The automatic import's baseline: the tree as the final pass read it,
     // all of it imported (`transition-watermark.ts`).
-    recordImportWatermark(store, {
+    recordImportWatermark(store, vault, {
       stamps,
       devices: legacyDevices(store, [...last.devices]),
       converged: true,

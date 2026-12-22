@@ -190,7 +190,7 @@ export interface RenameRetrySeams {
  */
 export function atomicWriteFileSync(
   target: string,
-  contents: string,
+  contents: string | Uint8Array,
   opts: AtomicWriteOptions = {},
 ): boolean {
   const expected = opts.expectBefore;
@@ -219,10 +219,12 @@ export function atomicWriteFileSync(
  * True when `target` exists and already holds byte-identical `contents`. A
  * read error is treated as "changed" so a genuine write still proceeds.
  */
-function isUnchanged(target: string, contents: string): boolean {
+function isUnchanged(target: string, contents: string | Uint8Array): boolean {
   if (!existsSync(target)) return false;
   try {
-    return readFileSync(target, "utf8") === contents;
+    return typeof contents === "string"
+      ? readFileSync(target, "utf8") === contents
+      : readFileSync(target).equals(contents);
   } catch {
     return false;
   }
@@ -547,7 +549,7 @@ function findFileAlreadyExists(err: unknown, accept: (node: object) => boolean):
  */
 export function atomicCreateFileSyncExclusive(
   target: string,
-  contents: string,
+  contents: string | Uint8Array,
   opts: AtomicCreateExclusiveOptions = {},
 ): void {
   withTempFile(
@@ -594,7 +596,7 @@ export interface AtomicCreateExclusiveOptions {
  */
 function withTempFile(
   target: string,
-  contents: string,
+  contents: string | Uint8Array,
   commit: (tmpPath: string) => void,
   mode: number = 0o644,
   flushDir?: () => boolean,
@@ -615,7 +617,7 @@ function withTempFile(
   let committed = false;
   try {
     fd = openSync(tmpPath, "wx", mode);
-    const buf = Buffer.from(contents, "utf8");
+    const buf = typeof contents === "string" ? Buffer.from(contents, "utf8") : contents;
     let written = 0;
     while (written < buf.byteLength) {
       written += writeSync(fd, buf, written, buf.byteLength - written);

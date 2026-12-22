@@ -21,6 +21,7 @@
 
 import { createHash } from "node:crypto";
 import {
+  chmodSync,
   copyFileSync,
   lstatSync,
   mkdirSync,
@@ -33,6 +34,7 @@ import {
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
+import { linkBelow, realpathInsideVault } from "../path-safety.ts";
 
 import { requireOwnerProtection, type OwnerProtection } from "../brain/secrets/owner-protection.ts";
 import { WRITE_LANE } from "../brain/freeze-marker.ts";
@@ -52,7 +54,11 @@ import {
 } from "../state/layout.ts";
 import { rawLines } from "./legacy-scan.ts";
 import type { SyncCopyKept } from "./sync-leftovers.ts";
-import { copyOwnerOnly, ensureOwnerOnlyRoot } from "../brain/secrets/owner-only-copy.ts";
+import {
+  copyOwnerOnly,
+  ensureOwnerOnlyRoot,
+  secretFolderOf,
+} from "../brain/secrets/owner-only-copy.ts";
 
 /** A backup that could not be taken or did not verify. */
 export class MigrationBackupError extends Error {
@@ -317,7 +323,9 @@ export function takeMigrationBackups(
       );
     }
     const of = backupVaultOf(vault);
-    writeFileSync(
+    // Flushed and renamed: the run state that says "backed up" is, too, and
+    // must never outlive the manifest it speaks of.
+    atomicWriteFileSync(
       join(root, MANIFEST_FILE),
       `${JSON.stringify({ snapshot, files: rows, vault: of }, null, 2)}\n`,
     );
@@ -445,15 +453,38 @@ export function snapshotCopyIn(backup: MigrationBackup): string | null {
   }
 }
 
-/** Put every backed-up file back at its vault path, verified by hash. */
+/**
+ * Put every backed-up file back at its vault path, verified by hash before
+ * it replaces anything. A path that leads out of the vault, by a link in
+ * the tree or a manifest that names it, refuses the restore before its
+ * first file: secrets and signing keys are among them.
+ */
 export function restoreMigrationBackups(vault: string, backup: MigrationBackup): number {
+  for (const row of backup.files) {
+    const target = join(vault, ...row.path.split("/"));
+    if (linkBelow(target, vault) || !realpathInsideVault(target, vault)) {
+      throw new MigrationBackupError(
+        `the vault place of ${row.path} leads out of the vault by a link, so no backed-up file ` +
+          "was put back; replace the link with a plain folder or file, then roll back again",
+      );
+    }
+  }
   for (const row of backup.files) {
     const parts = row.path.split("/");
     const target = join(vault, ...parts);
-    copyInto(join(backup.dir, FILES_DIR, ...parts), target);
-    if (sha256File(target) !== row.sha256) {
-      throw new MigrationBackupError(`the restored ${row.path} does not match its backup`);
+    const bytes = readFileSync(join(backup.dir, FILES_DIR, ...parts));
+    if (createHash("sha256").update(bytes).digest("hex") !== row.sha256) {
+      throw new MigrationBackupError(`the backup of ${row.path} does not match its manifest`);
     }
+    const secret = secretFolderOf(row.path);
+    if (secret !== null) {
+      mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
+      if (process.platform !== "win32") chmodSync(join(vault, ...secret.split("/")), 0o700);
+    }
+    const present = secret === null ? lstatSync(target, { throwIfNoEntry: false }) : undefined;
+    atomicWriteFileSync(target, bytes, {
+      mode: present === undefined ? 0o600 : present.mode & 0o777,
+    });
   }
   return backup.files.length;
 }

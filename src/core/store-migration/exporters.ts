@@ -34,6 +34,7 @@
 import {
   appendFileSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   rmSync,
@@ -141,17 +142,23 @@ const BRAIN_PREFIX = `${BRAIN_ROOT_REL}/`;
 
 /**
  * The absolute path of the vault-relative `rel` (`Brain/...`), or null when
- * it is no record path or does not stay inside `<vault>/Brain/`.
+ * it is no record path or does not stay inside `<vault>/Brain/`. A link to
+ * a file that does not exist yet leads out as well: a write would make it.
  */
 function brainPath(vault: string, rel: unknown): string | null {
   if (typeof rel !== "string" || !rel.startsWith(BRAIN_PREFIX)) return null;
-  return containedRecordPath(join(vault, BRAIN_ROOT_REL), rel.slice(BRAIN_PREFIX.length));
+  const path = containedRecordPath(join(vault, BRAIN_ROOT_REL), rel.slice(BRAIN_PREFIX.length));
+  if (path === null || existsSync(path)) return path;
+  return lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true ? null : path;
 }
 
 function write(path: string, text: string): void {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, text);
 }
+
+/** The pinned page, vault-relative. */
+const PINNED_REL = `${BRAIN_PREFIX}${BRAIN_PINNED_FILE}`;
 
 /** A legacy day-shard date: the `YYYY-MM-DD` a log timestamp starts with. */
 const LOG_DAY_RE = /^\d{4}-\d{2}-\d{2}(?:$|T)/;
@@ -550,8 +557,10 @@ export function exportRecords(
       const id = String(record.body["preference"]);
       if (isPreferenceSlug(id)) prefs.add(id);
       else reason = "preference id is no slug";
-    } else if (PINNED_KINDS.has(record.kind)) pinned.push(record);
-    else if (LANE_KINDS.has(record.kind)) {
+    } else if (PINNED_KINDS.has(record.kind)) {
+      if (brainPath(vault, PINNED_REL) === null) reason = "pinned page leaves the brain tree";
+      else pinned.push(record);
+    } else if (LANE_KINDS.has(record.kind)) {
       const { lane, entry } = record.body;
       const key =
         typeof lane === "string" && LANE_NAME_RE.test(lane) && isLaneEntryId(entry)

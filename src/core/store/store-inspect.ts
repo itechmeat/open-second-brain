@@ -17,12 +17,21 @@ import {
   StoreOpenError,
   type StoreInspection,
 } from "../store-engine/index.ts";
-import { STORE_IDENTITY_FILE, STORE_PARTITIONS, type StorePartition } from "./constants.ts";
+import {
+  STORE_FORMAT_VERSION,
+  STORE_IDENTITY_FILE,
+  STORE_PARTITIONS,
+  type StorePartition,
+} from "./constants.ts";
 import { firstLinkedFolder, vaultStoreFolders } from "./safe-fs.ts";
 import { nativeStorePath, partitionDir, storesStateDir } from "./store-paths.ts";
 import { isUlid } from "./ulid.ts";
 
-/** The store id in a partition's identity file; `null` when the partition is not held. */
+/**
+ * The store id in a partition's identity file; `null` when the partition is
+ * not held. A format this release does not know is refused, as the engine
+ * refuses it (`store-engine/identity.ts`).
+ */
 export function readStoreId(dir: string): string | null {
   let text: string;
   try {
@@ -31,11 +40,19 @@ export function readStoreId(dir: string): string | null {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw err;
   }
-  let parsed: { store_id?: unknown };
+  let parsed: { store_id?: unknown; format?: unknown };
   try {
-    parsed = JSON.parse(text) as { store_id?: unknown };
+    parsed = JSON.parse(text) as { store_id?: unknown; format?: unknown };
   } catch {
     throw new StoreIdentityError(`${join(dir, STORE_IDENTITY_FILE)} is not valid JSON`);
+  }
+  const { format } = parsed;
+  if (format !== undefined && !(typeof format === "number" && format <= STORE_FORMAT_VERSION)) {
+    throw new StoreOpenError(
+      `${join(dir, STORE_IDENTITY_FILE)} names store format ${JSON.stringify(format)}, which this ` +
+        `release does not know (it knows format ${STORE_FORMAT_VERSION}), so the store is not ` +
+        "opened and nothing was written to it; update Open Second Brain on this machine",
+    );
   }
   if (!isUlid(parsed.store_id)) {
     throw new StoreIdentityError(`${join(dir, STORE_IDENTITY_FILE)} carries no valid store_id`);

@@ -2214,7 +2214,8 @@ the device-local state disk room for it, about the size of the journal.
 
 The legacy tree stays in the vault. If the run is interrupted,
 `o2b brain migrate-store --resume` continues without importing anything
-twice. If verification finds a gap, the legacy tree is left untouched and
+twice; when the backup the run took can no longer be read, it takes the
+backup again before it goes on. If verification finds a gap, the legacy tree is left untouched and
 the report names each missing item. If a run that is gone (a crash, a
 closed terminal) still holds the gate, writes stay refused and the refusal
 says so: the next start resumes an automatic migration, or run
@@ -2367,7 +2368,10 @@ rows written after the switch (idempotency receipts, continuity, truth
 claims and the other ledgers) are not written back either: they stay in
 the store only, so the old release does not see them, and the report
 warns with their count per ledger (`ledger_rows_kept` in `--json`). An
-interrupted rollback resumes without writing anything twice. Doctor on that
+interrupted rollback resumes without writing anything twice. When the
+place of a backed-up file in the vault is reached through a link, no
+backed-up file is put back and the rollback stops with the path: replace
+the link with a plain folder or file, then roll back again. Doctor on that
 machine reports `migration-available` again; to switch again, run
 `o2b brain migrate-store` once more.
 
@@ -3025,7 +3029,7 @@ that come from the store, the migration and the view:
 | `store-missing` | No store exists at the configured root. | Run `o2b init` (or `o2b store init`) on the first machine; on other machines check `store_root` and wait for sync. |
 | `store-outside-vault` | The store sits at the per-user folder where 2.0.0 put it, outside the vault, so no other machine can receive its records. Nothing moves it by itself. The last refusal of the move command, if any, is named too. | Close every agent session on the machine, then run `o2b store move-into-vault` (`--dry-run` first shows the plan). |
 | `store-late-writes` | After the store moved into the vault, a process of an older release wrote to the old folder; those records wait there. | Close every agent session on the machine, then run `o2b store move-into-vault --carry`. |
-| `store-root-invalid` | The store root cannot be used: it is inside the vault anywhere but the reserved `.open-second-brain-store/` folder, a partition's `store.json` does not parse, or it holds partitions of two different stores. A caller below local reach (a remote MCP client) sees only that the store could not be opened, without the file or the store ids. | Remove `store_root` (the vault folder is then used) or point it outside the vault, keep only one store's partitions under it, and restore a `store.json` that does not parse from sync or a backup. |
+| `store-root-invalid` | The store root cannot be used: it is inside the vault anywhere but the reserved `.open-second-brain-store/` folder, a partition's `store.json` does not parse or names a store format this release does not know, or it holds partitions of two different stores. A caller below local reach (a remote MCP client) sees only that the store could not be opened, without the file or the store ids. | Remove `store_root` (the vault folder is then used) or point it outside the vault, keep only one store's partitions under it, and restore a `store.json` that does not parse from sync or a backup. For an unknown store format, update Open Second Brain on this machine. |
 | `store-partition-lost` | A partition this machine has held (it opened or initialised it here) no longer shows its `store.json`. The store is not opened: every protection fails closed and every store write is refused, because the partition's records cannot be read. | Restore that partition's `store.json` from sync or a backup. To stop holding `private` on this machine on purpose, stop syncing its folder, remove the folder, then run `o2b store partition leave private` (it needs `shared/store.json`, so restore `shared` first when both are lost); `shared` can only be restored. |
 | `store-device-state-foreign` | The device-local state directory holds entries of other devices: it was put into a sync folder. | Remove it from the sync tool, sync only `shared/` and `private/`, then delete the other devices' entries in it. |
 | `machine-state-adopt-conflicts` | When this machine switched, two fresh vaults held a machine-state file with different bytes; the first vault's copy is live and the other is kept in the `adopt-conflicts/` folder the finding names, with the file count. | Compare each kept file with the live copy at the same path, copy over what is still needed, then delete the folder. |

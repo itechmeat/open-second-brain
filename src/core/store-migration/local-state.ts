@@ -12,15 +12,20 @@
  */
 
 import { createHash } from "node:crypto";
-import { copyFileSync, lstatSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { lstatSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, relative, sep } from "node:path";
 
 import { requireOwnerProtection, type OwnerProtection } from "../brain/secrets/owner-protection.ts";
 import type { CatalogueEntry } from "./catalogue.ts";
 import { DESTINATION_KIND } from "./destinations.ts";
 import { MIGRATION_LOCAL_DIR as LOCAL_DIR } from "../state/layout.ts";
-import { copyOwnerOnly, ensureOwnerOnlyRoot } from "../brain/secrets/owner-only-copy.ts";
-import { realpathInsideVault } from "../path-safety.ts";
+import {
+  copyOwnerOnly,
+  ensureOwnerOnlyRoot,
+  secretFolderOf,
+} from "../brain/secrets/owner-only-copy.ts";
+import { atomicWriteFileSync } from "../fs-atomic.ts";
+import { linkBelow, realpathInsideVault } from "../path-safety.ts";
 import { SWITCHED_SKILLS_DIR } from "../surface/skills-dir.ts";
 
 function filesBelow(path: string): string[] {
@@ -88,26 +93,39 @@ export function moveDeviceLocalState(
   return copied;
 }
 
+/**
+ * Copy one state file to `rel` below `root`, whole or not at all. Secrets
+ * and signing keys land readable by their owner alone whatever mode the
+ * original had; `prepared` holds the secret folders already restricted.
+ */
+export function copyStateFile(
+  from: string,
+  root: string,
+  rel: string,
+  protectToOwner: OwnerProtection,
+  prepared: Set<string>,
+): void {
+  const to = join(root, ...rel.split("/"));
+  const secret = secretFolderOf(rel);
+  if (secret === null) {
+    atomicWriteFileSync(to, readFileSync(from), { mode: statSync(from).mode & 0o777 });
+    return;
+  }
+  const folder = join(root, ...secret.split("/"));
+  if (!prepared.has(folder)) {
+    mkdirSync(dirname(folder), { recursive: true });
+    ensureOwnerOnlyRoot(folder, protectToOwner);
+    prepared.add(folder);
+  }
+  copyOwnerOnly(from, to, folder, protectToOwner);
+}
+
 /** What {@link placeVaultFiles} did with each legacy file. */
 export interface VaultFilesPlacement {
   /** Vault-relative paths written to their switched location. */
   readonly placed: ReadonlyArray<string>;
   /** Vault-relative paths left alone: the switched location already held a different file. */
   readonly kept: ReadonlyArray<string>;
-}
-
-/** Whether `target` or a folder between `vault` and it is a symbolic link (or junction). */
-function linkBelowVault(target: string, vault: string): boolean {
-  const root = resolve(vault);
-  for (let path = resolve(target); path !== root; path = dirname(path)) {
-    try {
-      if (lstatSync(path).isSymbolicLink()) return true;
-    } catch {
-      // Not there yet: nothing to follow.
-    }
-    if (dirname(path) === path) return false;
-  }
-  return false;
 }
 
 /**
@@ -146,13 +164,16 @@ export function placeVaultFiles(
         // must not carry these writes out of the vault. A dangling link
         // slips past the real-path walk (it "does not exist"), so every
         // entry between the vault and the target is checked for a link too.
-        if (linkBelowVault(target, vault) || !realpathInsideVault(target, vault)) {
+        if (linkBelow(target, vault) || !realpathInsideVault(target, vault)) {
           throw new LocalStateMoveError(
             `the vault place of ${rel} leads out of the vault by a link`,
           );
         }
-        mkdirSync(dirname(target), { recursive: true });
-        copyFileSync(file, target);
+        // Whole or not at all: a cut copy would be kept as the user's own.
+        atomicWriteFileSync(target, readFileSync(file), {
+          mode: lstatSync(file).mode & 0o777,
+          expectBefore: null,
+        });
         if (sha256(target) !== sha256(file)) {
           throw new LocalStateMoveError(`the vault copy of ${rel} does not match it`);
         }

@@ -154,7 +154,7 @@ function isUnchanged(target, contents) {
   if (!existsSync(target))
     return false;
   try {
-    return readFileSync(target, "utf8") === contents;
+    return typeof contents === "string" ? readFileSync(target, "utf8") === contents : readFileSync(target).equals(contents);
   } catch {
     return false;
   }
@@ -206,7 +206,7 @@ function withTempFile(target, contents, commit, mode = 420, flushDir) {
   let committed = false;
   try {
     fd = openSync(tmpPath, "wx", mode);
-    const buf = Buffer.from(contents, "utf8");
+    const buf = typeof contents === "string" ? Buffer.from(contents, "utf8") : contents;
     let written = 0;
     while (written < buf.byteLength) {
       written += writeSync(fd, buf, written, buf.byteLength - written);
@@ -5915,7 +5915,7 @@ var init_relocation = __esm(() => {
 });
 
 // src/core/store-engine/errors.ts
-var StoreOpenError, RelocatedStoreUnavailableError, LinkedVaultStoreFolderError, NoStoreError, StoreIdentityError, HeldPartitionLostError, PartitionUnavailableError, RecordTooLargeError, LockBusyError, StoreUnsafePathError, StoreClosedError;
+var StoreOpenError, RelocatedStoreUnavailableError, LinkedVaultStoreFolderError, StoreFormatError, NoStoreError, StoreIdentityError, HeldPartitionLostError, PartitionUnavailableError, RecordTooLargeError, LockBusyError, StoreUnsafePathError, StoreClosedError;
 var init_errors2 = __esm(() => {
   init_constants();
   init_relocation();
@@ -5940,6 +5940,12 @@ var init_errors2 = __esm(() => {
       super(`${path} ${VAULT_STORE_LINK_WHY}. To use the store, ${VAULT_STORE_LINK_REMEDY}`);
       this.path = path;
       this.name = "LinkedVaultStoreFolderError";
+    }
+  };
+  StoreFormatError = class StoreFormatError extends StoreOpenError {
+    constructor(path, format) {
+      super(`${path} names store format ${JSON.stringify(format)}, which this release does not know ` + `(it knows format ${STORE_FORMAT_VERSION}), so the store is not opened and nothing was ` + "written to it; update Open Second Brain on this machine");
+      this.name = "StoreFormatError";
     }
   };
   NoStoreError = class NoStoreError extends StoreOpenError {
@@ -6590,6 +6596,10 @@ function readStoreId(dir) {
     parsed = JSON.parse(text);
   } catch {
     throw new StoreIdentityError(`${join16(dir, STORE_IDENTITY_FILE)} is not valid JSON`);
+  }
+  const format = typeof parsed === "object" && parsed !== null ? Reflect.get(parsed, "format") : undefined;
+  if (format !== undefined && !(typeof format === "number" && format <= STORE_FORMAT_VERSION)) {
+    throw new StoreFormatError(join16(dir, STORE_IDENTITY_FILE), format);
   }
   const id = typeof parsed === "object" && parsed !== null ? Reflect.get(parsed, "store_id") : null;
   if (!isUlid(id)) {
@@ -9421,6 +9431,10 @@ function readStoreId2(dir) {
     parsed = JSON.parse(text);
   } catch {
     throw new StoreIdentityError(`${join25(dir, STORE_IDENTITY_FILE)} is not valid JSON`);
+  }
+  const { format } = parsed;
+  if (format !== undefined && !(typeof format === "number" && format <= STORE_FORMAT_VERSION)) {
+    throw new StoreOpenError(`${join25(dir, STORE_IDENTITY_FILE)} names store format ${JSON.stringify(format)}, which this ` + `release does not know (it knows format ${STORE_FORMAT_VERSION}), so the store is not ` + "opened and nothing was written to it; update Open Second Brain on this machine");
   }
   if (!isUlid(parsed.store_id)) {
     throw new StoreIdentityError(`${join25(dir, STORE_IDENTITY_FILE)} carries no valid store_id`);
@@ -16012,7 +16026,7 @@ var init_crypto = __esm(() => {
 });
 
 // src/core/brain/secrets/owner-copy.ts
-import { chmodSync as chmodSync5, copyFileSync as copyFileSync2, mkdirSync as mkdirSync25 } from "node:fs";
+import { chmodSync as chmodSync5, mkdirSync as mkdirSync25, readFileSync as readFileSync35 } from "node:fs";
 import { dirname as dirname34, relative as relative12, resolve as resolve26, sep as sep9 } from "node:path";
 function ensureOwnerOnlyRoot(root, protectToOwner) {
   requireOwnerProtection(protectToOwner);
@@ -16038,12 +16052,11 @@ function copyOwnerOnly(source, target, root, protectToOwner) {
     for (const folder of foldersFrom(root, dirname34(target)))
       chmodSync5(folder, DIR_MODE);
   }
-  copyFileSync2(source, target);
-  if (process.platform !== "win32")
-    chmodSync5(target, FILE_MODE);
+  atomicWriteFileSync(target, readFileSync35(source), { mode: FILE_MODE });
 }
 var DIR_MODE = 448, FILE_MODE = 384;
 var init_owner_copy = __esm(() => {
+  init_fs_atomic();
   init_owner_protection();
 });
 
@@ -16075,7 +16088,7 @@ import {
   chmodSync as chmodSync6,
   existsSync as existsSync13,
   readdirSync as readdirSync7,
-  readFileSync as readFileSync35,
+  readFileSync as readFileSync36,
   renameSync as renameSync4,
   rmSync,
   statSync as statSync26,
@@ -16346,7 +16359,7 @@ function readStore(vault, protectToOwner) {
 `);
     }
   }
-  const parsed = JSON.parse(readFileSync35(path, "utf8"));
+  const parsed = JSON.parse(readFileSync36(path, "utf8"));
   if (parsed === null || typeof parsed !== "object" || parsed.version !== SECRETS_SCHEMA_VERSION) {
     throw new Error(`secrets store is corrupt or from a newer version: ${path}`);
   }
@@ -16694,7 +16707,7 @@ function probeVaultDirectory(vault) {
 init_connection_context();
 
 // src/core/install/launcher-check.ts
-import { lstatSync as lstatSync15, readFileSync as readFileSync37 } from "node:fs";
+import { lstatSync as lstatSync15, readFileSync as readFileSync38 } from "node:fs";
 import { join as join52 } from "node:path";
 
 // src/core/install/installed-version.ts
@@ -16711,7 +16724,7 @@ import {
 import { basename as basename17, dirname as dirname36, isAbsolute as isAbsolute9, join as join49, relative as relative13, resolve as resolve28 } from "node:path";
 
 // src/core/install/origin.ts
-import { readFileSync as readFileSync36, realpathSync as realpathSync8 } from "node:fs";
+import { readFileSync as readFileSync37, realpathSync as realpathSync8 } from "node:fs";
 import { dirname as dirname35, join as join48, resolve as resolve27 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 var RUNNER_CACHE_PATHS = [["_npx"], ["install", "cache"]];
@@ -16738,7 +16751,7 @@ function packageRootFrom(start) {
   let current = resolve27(start);
   while (true) {
     try {
-      const manifest = JSON.parse(readFileSync36(join48(current, "package.json"), "utf8"));
+      const manifest = JSON.parse(readFileSync37(join48(current, "package.json"), "utf8"));
       if (manifest.name === "open-second-brain")
         return realpathSync8(current);
     } catch {}
@@ -16750,7 +16763,7 @@ function packageRootFrom(start) {
 }
 function installOrigin() {
   const root = packageRootFrom(dirname35(fileURLToPath2(import.meta.url)));
-  const manifest = JSON.parse(readFileSync36(join48(root, "package.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync37(join48(root, "package.json"), "utf8"));
   if (typeof manifest.version !== "string")
     throw new Error("Open Second Brain package version is missing");
   return { kind: classifyOrigin(root), root, version: manifest.version };
@@ -17393,7 +17406,7 @@ function statOf(path) {
 }
 function textOf(path) {
   try {
-    return readFileSync37(path, "utf8");
+    return readFileSync38(path, "utf8");
   } catch {
     return null;
   }
@@ -17501,7 +17514,7 @@ import {
   lstatSync as lstatSync16,
   mkdirSync as mkdirSync26,
   openSync as openSync17,
-  readFileSync as readFileSync38,
+  readFileSync as readFileSync39,
   rmSync as rmSync2,
   statSync as statSync27,
   writeSync as writeSync10,
@@ -18017,7 +18030,7 @@ function loadJsonManifest(path, name) {
   }
   let data;
   try {
-    data = JSON.parse(readFileSync38(path, "utf8"));
+    data = JSON.parse(readFileSync39(path, "utf8"));
   } catch (exc) {
     return {
       result: {
@@ -18143,7 +18156,7 @@ function checkHermesManifest(path) {
   }
   let text;
   try {
-    text = readFileSync38(path, "utf8");
+    text = readFileSync39(path, "utf8");
   } catch (exc) {
     return {
       name: "hermes_manifest",
@@ -18285,7 +18298,7 @@ function doctor(opts) {
 }
 
 // src/core/identity-reminder.ts
-import { readFileSync as readFileSync39 } from "node:fs";
+import { readFileSync as readFileSync40 } from "node:fs";
 import { dirname as dirname40, resolve as resolve32 } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 var TEMPLATE_PATH = resolve32(dirname40(fileURLToPath3(import.meta.url)), "..", "..", "templates", "identity-reminder.txt");
@@ -18305,7 +18318,7 @@ function loadReminderTemplate() {
   if (commonTemplateCache !== undefined)
     return commonTemplateCache;
   try {
-    commonTemplateCache = readFileSync39(TEMPLATE_PATH, "utf8").trimEnd();
+    commonTemplateCache = readFileSync40(TEMPLATE_PATH, "utf8").trimEnd();
     return commonTemplateCache;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -18323,7 +18336,7 @@ function tryReadTargetTemplate(target) {
     return cached;
   let body;
   try {
-    body = readFileSync39(PER_TARGET_PATHS[target], "utf8").trimEnd();
+    body = readFileSync40(PER_TARGET_PATHS[target], "utf8").trimEnd();
   } catch (err) {
     if (err.code !== "ENOENT")
       throw err;
