@@ -12,7 +12,8 @@
  * supervisor that cannot tell them apart retries the wrong one.
  */
 
-import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import {
   existsSync,
   mkdirSync,
@@ -156,6 +157,40 @@ describe("o2b state migrate", () => {
       "index-bytes",
     );
   });
+
+  for (const json of [false, true]) {
+    test(`a file edited while the move runs stays, is named and exits 1${json ? ", as JSON" : ""}`, async () => {
+      const vault = seedVault();
+      const dest = join(tempDir("o2b-state-dest-"), "moved");
+      const index = surfacePath(vault, STATE_SURFACE_ID.searchIndex);
+      const real = fs.renameSync;
+      // Every copy is made by the time the manifest lands, and nothing is removed yet.
+      const spy = spyOn(fs, "renameSync").mockImplementation((from, to) => {
+        real(from, to);
+        if (String(to) === join(dest, MIGRATION_MANIFEST_FILE)) writeFileSync(index, "edited");
+      });
+      const args = ["state", "migrate", "--vault", vault, "--to", dest, "--apply", "--yes"];
+      let r: Awaited<ReturnType<typeof runCli>>;
+      try {
+        r = await runCli(json ? [...args, "--json"] : args);
+      } finally {
+        spy.mockRestore();
+      }
+      expect(r.returncode).toBe(1);
+      const rel = ".open-second-brain/brain.sqlite";
+      if (json) {
+        const { result } = JSON.parse(r.stdout) as {
+          result: { kept: Array<{ relative_path: string }> };
+        };
+        expect(result.kept.map((k) => k.relative_path)).toEqual([rel]);
+      } else {
+        expect(r.stdout).toContain("moved 1 file(s)");
+        expect(r.stdout).toContain("1 file(s) changed while the move ran and were NOT deleted");
+        expect(r.stdout).toContain(`  - ${rel}: `);
+      }
+      expect(readFileSync(index, "utf8")).toBe("edited");
+    });
+  }
 });
 
 describe("o2b state rollback", () => {
