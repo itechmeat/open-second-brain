@@ -4,7 +4,7 @@
  * from the row machine's own init and step.
  */
 
-export type DreamRow = "convergence" | "gate" | "quiescence" | "handover";
+export type DreamRow = "convergence" | "gate" | "quiescence" | "handover" | "arrival";
 
 export interface ScheduledStep {
   readonly act: string;
@@ -179,5 +179,77 @@ export const SCHEDULES: ReadonlyArray<Schedule> = [
     step("gate", 0),
     step("deliver", 0, 2, 0),
     step("gate", 0),
+  ]),
+  schedule("gate", "forced-before-start", "fresh", 10, [
+    step("gate", 0),
+    step("gate", 0),
+    step("write", 1, 3),
+    step("deliver", 0, 1, 0),
+    step("startPass", 0),
+  ]),
+  schedule("quiescence", "split", "split", 10, [
+    step("deliver", 0, 1, 0),
+    step("deliver", 0, 2, 0),
+    step("look", 0),
+    step("deliver", 1, 0, 0),
+    step("deliver", 1, 2, 0),
+    step("deliver", 2, 0, 0),
+    step("deliver", 2, 1, 0),
+    step("look", 2),
+  ]),
+  schedule("handover", "coverage-only", "warm", 10, [
+    step("release", 0),
+    step("release", 0),
+    step("deliver", 1, 0, 0),
+    step("deliver", 1, 0, 0),
+    step("deliverReplay", 1, 1),
+    step("deliverShard", 1, 1),
+    step("runWindow", 1, 2),
+  ]),
+  schedule("handover", "forced-between-reads", "warm", 10, [
+    step("release", 0),
+    step("write", 1, 4),
+    step("deliver", 0, 1, 0),
+    step("release", 0),
+  ]),
+  schedule("handover", "unread-coverage", "warm", 10, [
+    step("setUnreadable", 0, 1),
+    step("release", 0),
+    step("release", 0),
+    step("setUnreadable", 0, 0),
+    step("release", 0),
+    step("release", 0),
+  ]),
+  schedule("arrival", "left", "a-first", 10, [
+    step("write", 1),
+    step("deliver", 1, 0, 0),
+    step("deliver", 2, 0, 0),
+    step("deliver", 2, 1, 0),
+  ]),
+  schedule("arrival", "right", "b-first", 10, [
+    step("write", 1),
+    step("deliver", 1, 0, 0),
+    step("deliver", 2, 0, 0),
+    step("deliver", 2, 1, 0),
+  ]),
+  schedule("arrival", "repeat", "b-first", 10, [
+    step("write", 1),
+    step("deliver", 1, 0, 0),
+    step("deliver", 2, 0, 0),
+    step("deliver", 2, 1, 0),
+    step("deliver", 2, 0, 1),
+    step("deliver", 1, 0, 1),
+  ]),
+  schedule("arrival", "witness", "a-first", 10, [
+    step("write", 1),
+    step("write", 1),
+    step("write", 2),
+    step("deliver", 1, 0, 0),
+    step("deliver", 1, 2, 0),
+    step("deliver", 1, 0, 0),
+    step("deliver", 2, 0, 0),
+    step("deliver", 2, 0, 0),
+    step("deliver", 2, 1, 0),
+    step("deliver", 2, 1, 0),
   ]),
 ];

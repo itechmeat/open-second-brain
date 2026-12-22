@@ -1,0 +1,10 @@
+--- a/src/core/dream/replay/transfer.ts
++++ b/src/core/dream/replay/transfer.ts
+@@ -193,6 +193,7 @@
+     if (own.device === device && compareWindows(window, covered.window) > 0) return null;
+   }
+   if (!state.coverage.has(covered.window)) {
++    return null;
+     return (
+       `this device became the dream owner after a release that names ${covered.window} as the ` +
+       `last covered window, and that window's coverage has not synced here yet; ${WAITS}`

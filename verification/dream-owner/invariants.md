@@ -1,7 +1,7 @@
 # Invariants of the dream owner
 
-The three accepted invariants, the candidate `convergence` and the one deferred
-property of the dream owner model of Open Second Brain. Each row has one sentence, its sources in
+The accepted invariants and the one deferred property of the dream owner model
+of Open Second Brain. Each row has one sentence, its sources in
 `source-packet.md`, a pair of hand-worked inputs that differ in one fact with
 both expected results, its status under rule 11 of
 [the verification rules](../../docs/verification.md) and its evidence keys:
@@ -9,15 +9,23 @@ the invariant check, its control and its witness in `checks.json`.
 
 ## Statuses
 
-Three rows are **accepted** and `convergence` is a **candidate** (below): each
-has a source, a pair, a negative control
+Every row is **accepted**: each has a source, a pair, a negative control
 that reports `FAIL` at the same bound and a reachable witness that reports
 `FAIL` at the same bound. Its traces are derived from the row machine and kept
-under `traces/`. The hand-over row has a second witness, `crashUnreached` in
-the check `handoverContinuity-crash`, which is false exactly when a crash fell
-between the read and the append of a release; every check uses the ten-step
-bound. Conformance through the door and seeded faults belong to the change
-that declares the module.
+under `traces/`. Some rows have a second control or further witnesses in
+`checks.json`, each named after the row it guards (`decisions.md`, "Controls
+and witnesses"); every check uses the ten-step bound.
+
+Convergence has two rows. `convergence` folds the held prefixes of every
+device in one fixed order, so that the order of arrival never enters the fold.
+`convergenceArrival` keeps the order in which the records reached each device,
+repeats included, and sorts them by the store's rule. Its control folds in the
+order of arrival.
+
+Conformance is shown by the replay of every kept trace through the door of
+`core/dream` and by generated histories with a fixed seed
+(`tests/verification/dream-owner/`). The seeded faults under `faults/` are
+each reported by one named trace.
 
 The exclusive live pass is **deferred**. Its reason is S5: the protocol allows
 two devices to pass the live gate at the same moment after a forced take, after
@@ -29,26 +37,22 @@ and `traces/gate-exclusive-request-race.json`. The follow-up change
 
 ## The rows
 
-| Definition | Sentence | Sources | Status | Control rule | Witness |
-| --- | --- | --- | --- | --- | --- |
-| `convergence` | Two devices whose folded owner-record sets are equal name the same owner, pending request and request outcomes. | S1, S7 | candidate | `DEVICE_ORDER` | `convergenceUnreached` |
-| `localGateSound` | A device passes the live gate only if its own fold names it owner, the look handed no pending request over, a non-forced claim waited one look, forced and unbound roles pass at once, and unreadable owner records refuse. | S2, S7 | accepted | `NO_CLAIM_SETTLE` | `localGateUnreached` |
-| `quiescentAgreement` | Once every owner record has arrived, every device the fold names owner has looked since and no request is pending, every device names the same owner and outcome, and one ownership period grants at most one request. | S1, S3, S7 | accepted | `GRANT_IMMEDIATE` | `quiescentUnreached` |
-| `handoverContinuity` | A device that became owner through a release runs no replay window until it holds the coverage the release names and the admission's shard offset; after a forced take it continues from the newest coverage it holds. | S4, S7 | accepted | `SKIP_WAIT_FOR_SYNC` | `handoverUnreached` |
+| Definition           | Sentence                                                                                                                                                                                                                    | Sources    | Status   | Control rule         | Witness                |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | -------- | -------------------- | ---------------------- |
+| `convergence`        | Two devices whose folded owner-record sets are equal name the same owner, pending request and request outcomes.                                                                                                             | S1, S7     | accepted | `DEVICE_ORDER`       | `convergenceUnreached` |
+| `localGateSound`     | A device passes the live gate only if its own fold names it owner, the look handed no pending request over, a non-forced claim waited one look, forced and unbound roles pass at once, and unreadable owner records refuse. | S2, S7     | accepted | `NO_CLAIM_SETTLE`    | `localGateUnreached`   |
+| `quiescentAgreement` | Once every owner record has arrived, every device the fold names owner has looked since and no request is pending, every device names the same owner and outcome, and one ownership period grants at most one request.      | S1, S3, S7 | accepted | `GRANT_IMMEDIATE`    | `quiescentUnreached`   |
+| `handoverContinuity` | A device that became owner through a release runs no replay window until it holds the coverage the release names and the admission's shard offset; after a forced take it continues from the newest coverage it holds.      | S4, S7     | accepted | `SKIP_WAIT_FOR_SYNC` | `handoverUnreached`    |
+| `convergenceArrival` | Two devices that hold the same set of owner records name the same owner, pending request and request outcomes, whatever the order in which the records reached them and whichever of them arrived twice.                    | S1, S7     | accepted | `ARRIVAL_ORDER`      | `arrivalUnreached`     |
+| `releaseSound`       | A device appends a release only if its fold under the pass lock still names it owner with that request pending, and only while it can read the coverage the release names.                                                  | S3, S4     | accepted | `SKIP_SECOND_READ`   | `releaseNoneUnreached` |
 
-| Deferred property | Sentence | Sources | Status | Witnesses | Follow-up |
-| --- | --- | --- | --- | --- | --- |
-| exclusiveLivePass | No two devices pass the live gate at the same moment. | S5 | deferred | `gate-exclusive-forced`, `gate-exclusive-claim-race`, `gate-exclusive-request-race` | `dream-owner-exclusive-pass` |
+| Deferred property | Sentence                                              | Sources | Status   | Witnesses                                                                           | Follow-up                    |
+| ----------------- | ----------------------------------------------------- | ------- | -------- | ----------------------------------------------------------------------------------- | ---------------------------- |
+| exclusiveLivePass | No two devices pass the live gate at the same moment. | S5      | deferred | `gate-exclusive-forced`, `gate-exclusive-claim-race`, `gate-exclusive-request-race` | `dream-owner-exclusive-pass` |
 
-`convergence` stays a candidate. The row folds the held prefixes of every
-device in one fixed order, so the order in which records arrived never enters
-the fold and the property holds by construction; `DEVICE_ORDER` replaces the
-fold function of two devices instead of weakening the store's ordering rule,
-and its witness is already reached at `init`. Rule 4 needs a row that keeps each device's
-arrival order and sorts it by the store's rule, which the declaring change
-`dream-door` brings. In the accepted rows, the forced half of
-`handoverContinuity` and the agreement half of `quiescentAgreement` hold by
-construction and have no control of their own (`decisions.md`, "Controls and witnesses").
+In `handoverContinuity` the forced half and in `quiescentAgreement` the
+agreement half hold by construction and have no control of their own
+(`decisions.md`, "Controls and witnesses").
 
 ## Pairs worked by hand
 
@@ -78,3 +82,15 @@ construction and have no control of their own (`decisions.md`, "Controls and wit
    offset the admission names. S4 allows a window only in the left state. Left:
    one replay window runs. Right: no window runs and the device reports that it
    waits for sync.
+5. `convergenceArrival`. Left: devices a and b both claimed; b holds its own
+   claim first and a's second, and a third device holds a's first and b's
+   second. Right: the same arrivals with **the claim of b carrying the lower
+   clock**. S1 orders by clock, device and id and says nothing of arrival.
+   Left: both name a. Right: both name b. A claim that reaches a device twice
+   changes neither side.
+6. `releaseSound`. Left: the owner reads a pending request, takes the pass lock
+   and reads the same fold again. Right: **a forced claim arrives** between the
+   two reads. S3 lets the device the fold names owner write the release. Left:
+   one release that names the request and the last covered window. Right: no
+   release. With the coverage unreadable at the second read there is no release
+   either, because S4 has it name that window, and the request stays pending.

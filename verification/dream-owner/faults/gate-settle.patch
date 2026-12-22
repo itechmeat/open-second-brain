@@ -1,0 +1,10 @@
+--- a/src/core/dream/owner/owner.ts
++++ b/src/core/dream/owner/owner.ts
+@@ -461,5 +461,5 @@
+   if (claimSeen(store, state) || state.since === null) return true;
+   mkdirSync(join(store.deviceStateDir, DREAM_OWNER_STATE_DIR), { recursive: true });
+   writeFileSync(claimSeenPath(store), `${JSON.stringify({ claim: state.since.id })}\n`);
+-  return false;
+-}
++  return true;
++}

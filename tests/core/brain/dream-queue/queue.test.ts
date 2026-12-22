@@ -546,6 +546,27 @@ describe("answerWork", () => {
     expect(after.generation).toBe(2);
   });
 
+  test("the live generation under another lease token is refused and changes nothing", () => {
+    const { id } = produceWork(q, spec("another-token"));
+    const lease = takeWork(q, { run: "r1" }).item!;
+    const answer = (lease_token: string) =>
+      answerWork(q, {
+        item: id,
+        generation: lease.generation,
+        lease_token,
+        value: "yes",
+        agent: "a",
+        model: "m",
+      });
+    const records = workRecords(a).length;
+    expect(answer(crypto.randomUUID())).toEqual({
+      status: "refused",
+      reason: "the lease token was replaced",
+    });
+    expect([stateOf(id).state, workRecords(a).length]).toEqual(["leased", records]);
+    expect(answer(lease.lease_token).status).toBe("accepted");
+  });
+
   test("a mismatched generation is refused without recording an attempt", () => {
     const { id } = produceWork(q, spec("mismatched-generation"));
     const first = takeWork(q, { run: "r1" }).item!;

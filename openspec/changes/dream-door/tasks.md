@@ -37,7 +37,7 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-graduatio
 ## 1. Safety properties (design Decision 2)
 
 - [x] 1.1 Run the tests of both corrections on the merged base before any code moves. They stay unchanged through every slice.
-- [ ] 1.2 Run each test named in the table of held properties alone, and once with its guard removed. Correct a row that names the wrong test.
+- [x] 1.2 Run each test named in the table of held properties alone, and once with its guard removed. Correct a row that names the wrong test.
 - [x] 1.3 G1: the interrupted pass on a brain without a store.
 - [x] 1.4 G2 and G3: the failed snapshot and the restore.
 - [x] 1.5 G4: the bundle applied and not archived, in `dream-stage-lifecycle.test.ts`.
@@ -60,6 +60,7 @@ Each of 3.4 to 3.6 begins with the failing rows of G6 for its port and brings th
 - [x] 3.4 D1 and D2 with `pass-operations.ts`; then every caller of a pass and of the scan, tests through one fixture. Write `tests/contract/dream-operations.test.ts`.
 - [x] 3.5 D3, D4, D5 and D7. Remove every ambient read the command of the context lists. Pass the configuration as a value through every call the second run of G5 names, among them those of `replay/window.ts`, `dream-report.ts` and `queue/decision-executor.ts`; add no use of `withConfigFile`. Exercise a live, a stopped and a reused process number.
 - [x] 3.6 D6 and the groups of the decision model in the two executors and the status. Compare prompts, limits, thresholds and records with the base through a fake provider and a fake launcher.
+- [x] 3.7 `requireDreamPass` in the group `pass`, called by the four entries of a live run before the closed questions are prepared, with a case for each in `tests/contract/dream-callers.test.ts`.
 
 ## 4. Refusals (design Decision 5)
 
@@ -84,12 +85,12 @@ Each of 3.4 to 3.6 begins with the failing rows of G6 for its port and brings th
 
 ## 7. Protocol evidence (design "Contract and tier 2 evidence")
 
-- [ ] 7.1 The convergence row with its control and witness; correct `invariants.md`, `decisions.md` and `checks.json`.
-- [ ] 7.2 The second variant of the quiescence row, the two added schedules, the delivery of coverage alone, and their controls and witnesses. Correct `mapping.md`.
-- [ ] 7.3 The adapter and the replay of the 24 traces and the added ones.
-- [ ] 7.4 The seeded faults of the design, their runner and the counters.
-- [ ] 7.5 The adapter imports the door only.
-- [ ] 7.6 Compare checks, bounds, controls and traces of the base with the head: none is missing or weaker.
+- [x] 7.1 The convergence row with its control and witness; correct `invariants.md`, `decisions.md` and `checks.json`.
+- [x] 7.2 The second variant of the quiescence row, the two added schedules, the delivery of coverage alone, and their controls and witnesses. Correct `mapping.md`.
+- [x] 7.3 The adapter and the replay of the 24 traces and the added ones.
+- [x] 7.4 The seeded faults of the design, their runner and the counters.
+- [x] 7.5 The adapter imports the door only.
+- [x] 7.6 Compare checks, bounds, controls and traces of the base with the head: none is missing or weaker.
 
 ## 8. Declaration (design Decision 8)
 
@@ -98,6 +99,6 @@ Each of 3.4 to 3.6 begins with the failing rows of G6 for its port and brings th
 
 ## 9. Acceptance
 
-- [ ] 9.1 Run the violations of Decision 1 in a disposable copy.
+- [x] 9.1 Run the violations of Decision 1 in a disposable copy.
 - [ ] 9.2 Run `bun run boundaries:check`, `bun run boundaries:measure -- --module core/dream --compare` against the saved base, `bun run fmt:check`, `bun run check:paths:strict`, `bun run catalog:check`, `openspec validate dream-door --strict`, the full suite, the Python plugin tests if a tool description changed, and `bun run verify:models --only dream-owner --json`.
 - [ ] 9.3 Compare the recorded reports. Remove the evidence folder and every temporary worktree.

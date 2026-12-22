@@ -140,3 +140,58 @@ No operation of a caller lies inside the others:
 | `trigger/record.ts` | `triggerStoreRoot`, `parseDreamTriggerRecord`, `readDreamTriggerRecord`, `unshowLine` | a root resolved from values, the record of the day |
 
 Outside the module the summary, the brief, the lane, the doctor, `ensure-current.ts`, the hook, the server and the executor of an agent session are covered by the lines on tasks 4.2 and 4.3 above and by the same pin.
+
+## Each guard removed once (tasks 1.2 and 9.1)
+
+Every removal was made alone in a disposable copy of the change, and the named tests ran with it. Without a removal the same files pass. One row had no test of its own: the check of the lease token was covered by the check of the generation, so `queue.test.ts` got a case with the live generation under another token. One row named the wrong tests: the floor of evidence is held in a pass by `retire-siblings.test.ts` and `dream-store-reads.test.ts`, while `dream-destructive-gate.test.ts` holds the function alone. The table in the design is corrected.
+
+| Removed | Fails |
+| --- | --- |
+| the refusal of a device that is not the owner | `gate.test.ts` 3, `gate-entry-points.test.ts` 10, promise 1 |
+| the second look a fresh claim waits for | `gate.test.ts` 10, promises 1 and 3 |
+| the lock of a pass | `pass-lock.test.ts` 2 |
+| the lock given back when a pass ends | `pass-lock.test.ts` 2, promises 1 and 3 |
+| the second check of the owner under the lock | `gate-entry-points.test.ts` 5 |
+| the wait of a new owner | `transfer.test.ts` 4, promise 3 |
+| the frozen plan of an interrupted pass | `commit.test.ts` 1, `rollup-resume.test.ts` 1 |
+| the rules written before their signals leave the inbox | promise 2 |
+| the stop at a gap | `admission.test.ts` 3 |
+| the instant of a replayed window | `equivalence-*.test.ts` 12 in five files |
+| the partition of a private plan | `privacy.test.ts` 3 |
+| the lease token of an answer | `queue.test.ts` 1, the added case |
+| the lease of another owner | `owner-moved.test.ts` 1 |
+| the state an apply asks for | `queue.test.ts` 1 |
+| the live worker of a claim | `check.test.ts` 1 |
+| the pin of a rule | `brain.dream.test.ts` 2 |
+| the floor of evidence | `retire-siblings.test.ts` 1, `dream-store-reads.test.ts` 1 |
+| the look for a removal during the pass | `dream-store-reads.test.ts` 1 |
+| the snapshot before the first effect | `snapshot-gate.test.ts` 4, `commit.test.ts` 2, promise 4 |
+| the check of a drifted bundle | `dream-stage-lifecycle.test.ts` 2, promise 5 |
+| the refusal of a bundle with windows behind it | `staged.test.ts` 4 |
+| the dry run | `dream-progress.test.ts` 1, `review-candidates.test.ts` 8, promises 5 and 6 |
+| the refusal of a preview filter in a live pass | `review-candidates.test.ts` 1 |
+| the strictest visibility of a draft | `dream-drafted-visibility.test.ts` 6 |
+| the reach of a hosted model | `decision-executor.test.ts` 1 |
+| the setting for private items of the agent | `agent-executor.test.ts` 1, `dream-private-not-allowed.test.ts` 3 |
+| the token, the expiry and the owner revision of a run, one at a time | `run-record.test.ts` 1 each |
+| the wait for the private part of an admission | `privacy.test.ts` 1 |
+| the three days of a gap | `admission.test.ts` 2 |
+| the refusal below local reach | `dream-reach.test.ts` 10 |
+| the claims kept apart by brain | `dream-two-vaults.test.ts` 1 |
+| the check of the members at the entry of `dream` | `dream-operations.test.ts` 2 |
+| `due.ts` left out of the look of the day | `dream-door.test.ts` 1 |
+| the door without values of its own | `dream-door.test.ts` 2 |
+
+The seventh promise, two brains in one process, fails with the claims not kept apart by brain. The seeded faults of the protocol are the same proof for its rows (section after the next).
+
+## Reports (tasks 0.3 and 9.3)
+
+The commands of the daily pass ran on the base and on the head with one fixed clock, on a new brain in files and on a new store: both forms of `brain dream` with `--dry-run`, `--step scan`, `--stage` and `--list-staged`, `dream run`, `dream status`, `dream owner`, `dream queue`, `dream agent`, `brain summary`, `brain maintenance status`, `brain doctor`, `brain settings set dream.auto`, and the rejection of a rule, over days with signals, a day with none and forty days later. 39 commands on files and 40 on the store print the same text, errors and exit codes. Compared without identifiers, times, hashes and durations. Both runs leave the same number of files (928 and 935). Files that differ were listed up to eight on each side: records and blobs that carry times, identifiers and hashes; their bodies were not compared field by field. Eight of the commands end in a refusal, the same on both sides, among them the staged forms: no staged bundle was applied in this run. `dream-stage-lifecycle.test.ts` and promise 5 hold that path.
+
+## The protocol (tasks 7.1 to 7.6)
+
+- All 13 checks of the base stand in `checks.json` with the same file, invariant, bound and kind; 11 are added, so 24. Every bound is ten steps. All 24 kept traces of the base are there with the same actions and choices; 21 of them hold more state variables, and the end state of `gate-second-before-release` differs because a release now names the device it is written to. Nine traces are added, so 33.
+- Every trace is replayed through the door and agrees with the code. No behaviour the model forbids was found.
+- Nine seeded faults, each a patch in `verification/dream-owner/faults/`, are each caught by a trace that is named; the copy without a patch agrees with the checkout.
+- The arrival row first ran out of its time. The checker copies the argument of a definition to every place that uses it, so the nested folds of five records grew with each record and the time went into that step, not into the search. The folds have names now. The row also follows two receivers instead of three, and each carries the lengths of the prefixes it holds.
+- `bun run verify:models --only dream-owner`: all 24 checks have their expected word. They took 803 seconds in sum and 128 at most, on a machine under a load of about 20 on 16 processors. The limits are 900 and 360.
