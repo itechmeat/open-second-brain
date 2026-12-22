@@ -63,9 +63,7 @@
 {"rule":"D1","file":"tests/core/brain/notes/revert.test.ts","target":"src/core/brain/notes/write-log.ts"}
 {"rule":"D1","file":"tests/core/brain/notes/revert.test.ts","target":"src/core/brain/notes/write-record.ts"}
 {"rule":"D1","file":"tests/core/brain/notes/rules-operations-required.test.ts","target":"src/core/brain/notes/create-note.ts"}
-{"rule":"D1","file":"tests/core/brain/notes/rules-operations-required.test.ts","target":"src/core/brain/notes/inline-scan.ts"}
 {"rule":"D1","file":"tests/core/brain/notes/rules-operations-required.test.ts","target":"src/core/brain/notes/marker-routing.ts"}
-{"rule":"D1","file":"tests/core/brain/notes/rules-operations-required.test.ts","target":"src/core/brain/notes/marker-writeback.ts"}
 {"rule":"D1","file":"tests/core/brain/notes/rules-operations-required.test.ts","target":"src/core/brain/notes/note-title-resolver.ts"}
 {"rule":"D1","file":"tests/core/brain/notes/rules-operations-required.test.ts","target":"src/core/brain/notes/note-walk.ts"}
 {"rule":"D1","file":"tests/core/brain/notes/rules-operations-required.test.ts","target":"src/core/brain/notes/pending/pending-lanes.ts"}

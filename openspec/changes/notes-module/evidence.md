@@ -141,7 +141,7 @@ The last three belong to the module and are not hot: they load the rules groups 
 
 ## Refusals of this part
 
-`tests/core/brain/notes/rules-operations-required.test.ts` holds a case per entry and member for 29 entries, and the widened `policy-operations-required.test.ts` the new members of the note writers; each compares every file under the temporary root before and after.
+`tests/core/brain/notes/rules-operations-required.test.ts` holds a case per entry and member for 27 entries, and the widened `policy-operations-required.test.ts` the new members of the note writers; each compares every file under the temporary root before and after.
 
 ## The reach census of this part
 

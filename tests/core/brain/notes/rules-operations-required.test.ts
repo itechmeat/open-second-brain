@@ -14,8 +14,6 @@ import { applyDedupCandidates } from "../../../../src/cli/brain/verbs/page-dedup
 import { retireDocumentCopies } from "../../../../src/core/brain/document-retire.ts";
 import { applyRepair } from "../../../../src/core/brain/doctor/repair.ts";
 import { runDoctor } from "../../../../src/core/brain/doctor/run.ts";
-import { applyMarkerWritebacks } from "../../../../src/core/brain/notes/marker-writeback.ts";
-import { scanInline } from "../../../../src/core/brain/notes/inline-scan.ts";
 import { resolveNoteRoots, tensionNoteWalk } from "../../../../src/core/brain/notes/note-walk.ts";
 import {
   applyPendingLane,
@@ -240,42 +238,6 @@ const ENTRIES: ReadonlyArray<Entry> = [
         configPath: defaultConfigPath(),
         platformDirsEnv: processDirsEnv(),
       } as never),
-  },
-  {
-    name: "applyMarkerWritebacks",
-    members: [
-      ...NOTE_WALK,
-      "loadGuardrailsConfigSafe",
-      "loadSchemaPack",
-      "governCallerNamedWritePath",
-      "GovernedPathWriteRefusedError",
-      "assignNoteAttribute",
-      "AttributeVocabularyError",
-      "readAttributes",
-      "validateAttributeAssignment",
-    ],
-    invoke: (policy) =>
-      applyMarkerWritebacks(vault, {
-        policy,
-        platformDirsEnv: processDirsEnv(),
-        files: ["Notes/Old.md"],
-        apply: true,
-        agent: "fixture-agent",
-        configPath: defaultConfigPath(),
-      }),
-  },
-  {
-    name: "scanInline",
-    members: [...new Set([...NOTE_WALK, "writeSignal", ...SIGNAL_WRITER, ...FACT_MARKERS])],
-    invoke: (policy) =>
-      scanInline(vault, {
-        policy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "fixture-agent",
-        paths: ["Notes"],
-        configPath: defaultConfigPath(),
-      }),
   },
   {
     name: "adviseIncomingFeedback",

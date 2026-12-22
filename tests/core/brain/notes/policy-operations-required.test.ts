@@ -23,6 +23,7 @@ import {
 } from "../../../../src/core/brain/link-graph/repair-lane.ts";
 import { openPolicy } from "../../../../src/core/brain/policy/index.ts";
 import { folderLifecycle } from "../../../../src/core/brain/notes/folder-lifecycle.ts";
+import { openNotes } from "../../../../src/core/brain/notes/index.ts";
 import {
   NOTE_LIFECYCLE_ACTION,
   noteLifecycle,
@@ -46,6 +47,9 @@ import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { NOTE_REFRESH_OPERATIONS } from "../../../../src/core/search/post-write-refresh.ts";
 import { NOTE_LIFECYCLE_EFFECTS } from "../../../helpers/destructive-effects.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+
+const { scanInline } = await openNotes().markerScan();
+const { applyMarkerWritebacks } = await openNotes().markerWriteback();
 
 const NOW = "2026-06-04T10:00:00.000Z";
 const GOOD = ["---", "kind: note", "---", "", "# Decision record", "", "We adopt it."].join("\n");
@@ -83,6 +87,17 @@ const BATCH_MEMBERS = [
   "isApplyEvidenceTargetPresent",
   "refuseDocumentDeny",
 ];
+const NOTE_WALK_MEMBERS = [
+  "loadVaultMap",
+  "resolveTokens",
+  "getBrainSettingAt",
+  "carryOverBrainSetting",
+  "loadNotesConfigSafe",
+  "resolveVaultScopeAt",
+  "matchScope",
+  "mayDescend",
+  "pathCovers",
+];
 const SCAFFOLD_MEMBERS = [
   ...WRITE_MEMBERS,
   "getBrainSettingAt",
@@ -94,9 +109,83 @@ const SCAFFOLD_MEMBERS = [
   "mayDescend",
   "pathCovers",
 ];
+const MARKER_WRITEBACK_MEMBERS = [
+  ...NOTE_WALK_MEMBERS,
+  "loadGuardrailsConfigSafe",
+  "loadSchemaPack",
+  "assignNoteAttribute",
+  "AttributeVocabularyError",
+  "readAttributes",
+  "validateAttributeAssignment",
+  "governCallerNamedWritePath",
+  "GovernedPathWriteRefusedError",
+];
+const SCAN_INLINE_MEMBERS = [
+  ...NOTE_WALK_MEMBERS,
+  "writeSignal",
+  "deriveFact",
+  "DeriveFactError",
+  "parseDeriveFactInput",
+  "resolvePreferenceSlug",
+  "writePreference",
+  "memoryPageExists",
+  "loadPermissionsDocumentFor",
+  "resolveWriteApprovalLane",
+  "appendDecisionLedger",
+  "loadIntegrityConfigForWrite",
+  "loadIntegrityConfigSafe",
+  "loadSchemaPack",
+  "mergeFrontmatterTiered",
+  "FrontmatterTierConflictError",
+];
+
+const POLICY_OPERATIONS_CONFIG = [
+  "schema_version: 1",
+  "primary_agent: null",
+  "dream:",
+  "  candidate_threshold: 3",
+  "  unconfirmed_window_days: 14",
+  "  contradiction_window_days: 14",
+  "retire:",
+  "  stale_evidence_days: 90",
+  "confidence:",
+  "  low_max_applied: 2",
+  "  medium_min: 0.40",
+  "  high_min: 0.75",
+  "snapshots:",
+  "  retention_count: 10",
+  "schema:",
+  "  page_types: [paper]",
+  "  attributes:",
+  "    - paper.status=reading status",
+  "notes:",
+  "  read_paths:",
+  "    - Notes",
+  "guardrails:",
+  "  marker_writeback: true",
+].join("\n");
 
 let tmp: string;
 let vault: string;
+
+/** A note with real work for both envelopes: a feedback marker and a set marker. */
+function seedPolicyOperationsWork(): void {
+  writeFileSync(join(vault, "Brain", "_brain.yaml"), `${POLICY_OPERATIONS_CONFIG}\n`, "utf8");
+  writeFileSync(
+    join(vault, "Notes", "Journal.md"),
+    [
+      "@o2b feedback positive topic=policy-check principle=p",
+      "@o2b set note=paper field=status value=queued",
+      "",
+    ].join("\n"),
+    "utf8",
+  );
+  writeFileSync(
+    join(vault, "Notes", "paper.md"),
+    ["---", "type: paper", "title: A Paper", "---", "", "# A Paper", "", "body", ""].join("\n"),
+    "utf8",
+  );
+}
 
 beforeEach(() => {
   tmp = mkdtempSync(join(tmpdir(), "o2b-policy-required-"));
@@ -243,6 +332,50 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
         target: "Notes/Ghost",
         apply: true,
         configPath: defaultConfigPath(),
+      }),
+  },
+  {
+    name: "applyMarkerWritebacks",
+    members: MARKER_WRITEBACK_MEMBERS,
+    prepare: () => {
+      seedPolicyOperationsWork();
+      return "";
+    },
+    invoke: (policy) =>
+      applyMarkerWritebacks(vault, {
+        policy: policy as Parameters<typeof applyMarkerWritebacks>[1]["policy"],
+        configPath: defaultConfigPath(),
+        platformDirsEnv: processDirsEnv(),
+        files: ["Notes/Journal.md"],
+        apply: true,
+        agent: "fixture-agent",
+        now: new Date(NOW),
+      }),
+  },
+  {
+    name: "scanInline",
+    members: SCAN_INLINE_MEMBERS,
+    prepare: () => {
+      seedPolicyOperationsWork();
+      return "";
+    },
+    invoke: (policy) =>
+      scanInline(vault, {
+        policy: policy as Parameters<typeof scanInline>[1]["policy"],
+        configPath: defaultConfigPath(),
+        platformDirsEnv: processDirsEnv(),
+        agent: "fixture-agent",
+        now: new Date(NOW),
+        dryRun: false,
+        paths: ["Notes"],
+        skillProposals: {
+          draft: () => {
+            throw new Error("scanInline policy check did not refuse first");
+          },
+          preview: () => {
+            throw new Error("scanInline policy check did not refuse first");
+          },
+        },
       }),
   },
   {
