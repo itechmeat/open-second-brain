@@ -40,6 +40,7 @@ import {
 } from "../../../src/core/store-migration/removal.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { moveNeverHeld } from "../../helpers/held-partitions.ts";
+import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import {
@@ -551,20 +552,17 @@ describe("a tree put back into the vault across volumes", () => {
       expect(readFileSync(at(replacedOf(r), INDEX), "utf8")).toBe(OLD);
     });
 
-    test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
-      "a folder that cannot be listed is named all the same",
-      () => {
-        const r = heldBack();
-        displace(r, PAGE);
-        unreadLine(r);
-        chmodSync(replacedOf(r), 0o000);
-        try {
-          expect(refusal(r)).toMatchObject({ replaced: replacedOf(r) });
-        } finally {
-          chmodSync(replacedOf(r), 0o700);
-        }
-      },
-    );
+    test.skipIf(CHMOD_CANNOT_DENY)("a folder that cannot be listed is named all the same", () => {
+      const r = heldBack();
+      displace(r, PAGE);
+      unreadLine(r);
+      chmodSync(replacedOf(r), 0o000);
+      try {
+        expect(refusal(r)).toMatchObject({ replaced: replacedOf(r) });
+      } finally {
+        chmodSync(replacedOf(r), 0o700);
+      }
+    });
 
     test("a folder that holds only an index, or another vault's, is not named", () => {
       const r = heldBack();
