@@ -41,11 +41,13 @@ needs longer on a slow machine, not a leg that grew.
    that is the default anyway. It becomes the cleaner form when a check needs
    a limit that is not the shared one, or when the shared limit has to
    drop.
-3. **The budget holds.** On the measured run the leg took 648 seconds as
-   a whole, with `mergeOnce` stopped at 180 seconds. If the check uses
-   the whole new limit, the leg takes at most 648 - 180 + 360 = 828
-   seconds, under the 900 seconds of rule 13. Every other check keeps
-   its measured time; the limit is a ceiling, not a duration.
+3. **The budget holds by estimate.** On the measured run the leg took 648
+   seconds with `mergeOnce` stopped at 180 seconds and the trace
+   rederivation skipped. If the check uses the whole new limit and every
+   other check keeps its measured time, the model checks end by 648 - 180
+   + 360 = 828 seconds; with the rederivation, 22 seconds on the
+   development machine, that is about 850 seconds, under the 900 seconds
+   of rule 13. The limit is a ceiling, not a duration.
 4. **The timeout keeps its meaning.** `wordOf` gives `INCONCLUSIVE` for
    a stopped checker, the run exits 1 and names the check, and the
    runner starts no check twice. The tests of that stay as they are.

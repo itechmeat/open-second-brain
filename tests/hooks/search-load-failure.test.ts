@@ -20,8 +20,12 @@ import { copyFixture, envFor, makeFixture, type Fixture } from "../helpers/rules
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
+type RunOptions = Parameters<typeof runWithRefusedLoad>[3];
+
 interface HookRow {
   readonly name: string;
+  /** Launches the hook with every group refused, naming its script by a literal path. */
+  readonly launch: (options: RunOptions) => Promise<RefusedLoadRun>;
   readonly event: string;
   /** The switch of the hook, for the hooks that have one. */
   readonly flag?: string;
@@ -32,23 +36,39 @@ interface HookRow {
 const HOOKS: ReadonlyArray<HookRow> = [
   {
     name: "neighbour-updates",
+    launch: (options) => runWithRefusedLoad("hooks/neighbour-updates.ts", [], ["*"], options),
     event: "UserPromptSubmit",
     flag: "OPEN_SECOND_BRAIN_NEIGHBOUR_UPDATES_ENABLED",
   },
   {
     name: "recall-inject",
+    launch: (options) => runWithRefusedLoad("hooks/recall-inject.ts", [], ["*"], options),
     event: "UserPromptSubmit",
     flag: "OPEN_SECOND_BRAIN_RECALL_INJECT_ENABLED",
   },
-  { name: "nav-inject", event: "UserPromptSubmit", flag: "OPEN_SECOND_BRAIN_NAV_TIER_ENABLED" },
+  {
+    name: "nav-inject",
+    launch: (options) => runWithRefusedLoad("hooks/nav-inject.ts", [], ["*"], options),
+    event: "UserPromptSubmit",
+    flag: "OPEN_SECOND_BRAIN_NAV_TIER_ENABLED",
+  },
   {
     name: "gap-promote",
+    launch: (options) => runWithRefusedLoad("hooks/gap-promote.ts", [], ["*"], options),
     event: "SessionEnd",
     flag: "OPEN_SECOND_BRAIN_GAP_LOOP_ENABLED",
     report: `gap-promote: gap loop failed [Error] ${REFUSED_LOAD}\n`,
   },
-  { name: "active-inject", event: "SessionStart" },
-  { name: "session-capture", event: "UserPromptSubmit" },
+  {
+    name: "active-inject",
+    launch: (options) => runWithRefusedLoad("hooks/active-inject.ts", [], ["*"], options),
+    event: "SessionStart",
+  },
+  {
+    name: "session-capture",
+    launch: (options) => runWithRefusedLoad("hooks/session-capture.ts", [], ["*"], options),
+    event: "UserPromptSubmit",
+  },
 ];
 
 let template: Fixture;
@@ -64,7 +84,7 @@ afterAll(() => {
 function run(hook: HookRow, enabled: boolean, payload?: string): Promise<RefusedLoadRun> {
   const f = copyFixture(template);
   fresh.push(f);
-  return runWithRefusedLoad(`hooks/${hook.name}.ts`, [], ["*"], {
+  return hook.launch({
     cwd: f.root,
     env: {
       ...homeEnv(f.root),

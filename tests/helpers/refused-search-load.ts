@@ -5,7 +5,7 @@
  * groups it asked for, how many process ceilings it armed and cancelled,
  * and how many interrupt listeners were left when it ended.
  */
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -13,69 +13,14 @@ import { CLI_SPAWN_BUDGET_MS } from "./cli-timeout.ts";
 import type { SearchGroupName } from "../../src/core/search/index.ts";
 
 const ROOT = resolve(import.meta.dir, "..", "..");
-const OPENER_EXPORT = 'export { openSearch } from "./open.ts";';
+/** The preload that refuses the groups; a file of the tree, so what a run launches can be read from its text. */
+const PRELOAD = join(ROOT, "tests", "helpers", "refused-search-preload.ts");
 
 /** The message a refused load carries. */
 export const REFUSED_LOAD = "the search group could not be loaded";
 
 /** A ceiling no other timer of the child uses, so its timers are told apart. */
 const CEILING_MS = 54_321;
-
-const REFUSING_OPENER = `
-import { openSearch as realOpenSearch } from "./open.ts";
-export const openSearch = () => new Proxy(realOpenSearch(), {
-  get: (handle, name) => async (...names) => {
-    if (globalThis.__searchLoadRefusal(name === "groups" ? names : [name])) {
-      throw new Error(${JSON.stringify(REFUSED_LOAD)});
-    }
-    return handle[name](...names);
-  },
-});
-`;
-
-const PRELOAD = `import { readFileSync, writeFileSync } from "node:fs";
-const refused = process.env["O2B_REFUSED_GROUPS"].split(",");
-const asked = [];
-globalThis.__searchLoadRefusal = (names) => {
-  asked.push(...names);
-  return refused.includes("*") || names.some((name) => refused.includes(name));
-};
-const armed = new Set();
-let ceilings = 0;
-const realSet = globalThis.setTimeout;
-const realClear = globalThis.clearTimeout;
-globalThis.setTimeout = Object.assign((fn, ms, ...rest) => {
-  const timer = realSet(fn, ms, ...rest);
-  if (ms === ${CEILING_MS}) {
-    ceilings += 1;
-    armed.add(timer);
-  }
-  return timer;
-}, realSet);
-globalThis.clearTimeout = (timer) => {
-  armed.delete(timer);
-  realClear(timer);
-};
-Bun.plugin({
-  name: "refused-search-load",
-  setup(build) {
-    build.onLoad({ filter: /core[\\\\/]search[\\\\/]index\\.ts$/ }, (args) => {
-      const text = readFileSync(args.path, "utf8");
-      const opener = ${JSON.stringify(OPENER_EXPORT)};
-      if (!text.includes(opener)) throw new Error("the search door changed its opener line");
-      return { loader: "ts", contents: text.replace(opener, () => ${JSON.stringify(REFUSING_OPENER)}) };
-    });
-  },
-});
-process.on("exit", () => {
-  writeFileSync(process.env["O2B_REFUSED_OUT"], JSON.stringify({
-    asked,
-    ceilings,
-    ceilingsLeft: armed.size,
-    interruptListeners: process.listenerCount("SIGINT") + process.listenerCount("SIGTERM"),
-  }));
-});
-`;
 
 /** What the child wrote down about itself. */
 interface Observation {
@@ -92,7 +37,11 @@ export interface RefusedLoadRun extends Observation {
   readonly stderr: string;
 }
 
-/** Run `script` with the named groups refused; `"*"` refuses every one. */
+/**
+ * Run `script` with the named groups refused; `"*"` refuses every one.
+ * Callers name the script by a literal path, so the test selection can tell
+ * which entry a test launches.
+ */
 export async function runWithRefusedLoad(
   script: string,
   args: ReadonlyArray<string>,
@@ -101,10 +50,8 @@ export async function runWithRefusedLoad(
 ): Promise<RefusedLoadRun> {
   const dir = mkdtempSync(join(tmpdir(), "o2b-refused-load-"));
   try {
-    const preload = join(dir, "preload.js");
     const out = join(dir, "observed.json");
-    writeFileSync(preload, PRELOAD, "utf8");
-    const child = Bun.spawn([process.execPath, "--preload", preload, join(ROOT, script), ...args], {
+    const child = Bun.spawn([process.execPath, "--preload", PRELOAD, join(ROOT, script), ...args], {
       cwd: options.cwd,
       env: {
         ...options.env,
@@ -113,6 +60,8 @@ export async function runWithRefusedLoad(
         OPEN_SECOND_BRAIN_HOOK_CEILING_MS: String(CEILING_MS),
         O2B_REFUSED_GROUPS: refused.join(","),
         O2B_REFUSED_OUT: out,
+        O2B_REFUSED_MESSAGE: REFUSED_LOAD,
+        O2B_REFUSED_CEILING_MS: String(CEILING_MS),
       },
       stdin: new Blob([options.input ?? ""]),
       stdout: "pipe",
