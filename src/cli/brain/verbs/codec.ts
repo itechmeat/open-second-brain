@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { compress, expand } from "../../../core/brain/portability/codec.ts";
+import { compress, expand } from "../../../core/text/index.ts";
 import { fail, parse } from "../helpers.ts";
 import { readStdinText } from "../../stdin.ts";
 

@@ -25,7 +25,7 @@ import {
   normalizeRelationTarget,
 } from "../../graph/frontmatter-relations.ts";
 import { BRAIN_ROOT_REL } from "../paths.ts";
-import { isoSecond } from "../time.ts";
+import { isoSecondAt } from "../../paths/index.ts";
 import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
 
 export const PAGE_CONTRACT_VERSION = "1";
@@ -97,7 +97,7 @@ function freshnessOf(meta: FrontmatterMap, absPath: string): string | null {
     if (stamp !== null) return stamp;
   }
   try {
-    return isoSecond(statSync(absPath).mtime);
+    return isoSecondAt({ nowMs: statSync(absPath).mtime.getTime() });
   } catch {
     // A page that listed but cannot be stat'd has no derivable freshness;
     // report null rather than fabricating a timestamp.

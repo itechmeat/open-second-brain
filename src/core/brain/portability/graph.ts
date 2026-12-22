@@ -190,10 +190,6 @@ function hasRedactedIdentity(node: GraphNodeInput): boolean {
   return node.title !== undefined && node.title.includes(REDACTION_PLACEHOLDER);
 }
 
-// The stub shape is a fact the scaffold verb of the notes reads as well;
-// it lives in `notes/stub-render.ts` and is re-exported here by name.
-export { renderStub } from "../notes/stub-render.ts";
-
 function readExisting(path: string): { links: string[]; relations: Record<string, string[]> } {
   const [meta, body] = parseFrontmatter(path);
   const links = extractWikilinks(body)

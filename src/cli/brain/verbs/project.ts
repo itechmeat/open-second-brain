@@ -7,11 +7,10 @@
 import { resolve } from "node:path";
 
 import { defaultConfigPath, resolveVault } from "../../../core/config.ts";
+import { findVaultPointer, readVaultPointer } from "../../../core/paths/index.ts";
 import {
-  findVaultPointer,
   linkedProjectsStatus,
   listLinkedProjects,
-  readVaultPointer,
   registerLinkedProject,
   removeVaultPointer,
   unregisterLinkedProject,

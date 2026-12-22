@@ -12,7 +12,7 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { signalPageRaw, storeMemoryPage } from "../../../src/core/rules/memory-pages.ts";
-import { compress, CODEC_VERSION } from "../../../src/core/brain/portability/codec.ts";
+import { compress, CODEC_VERSION } from "../../../src/core/text/index.ts";
 import { parseStoreSignal, writeSignal } from "../../../src/core/rules/signal.ts";
 import { signalRecord } from "../../../src/core/store/dual-write-records.ts";
 import { removeStoreSignal, storeSignal } from "../../../src/core/rules/signal-state.ts";

@@ -546,7 +546,7 @@ No hook and no route of another module SHALL load more files than before its ope
 #### Scenario: The pins
 
 - **WHEN** `tests/cli/notes-routes.test.ts` traces those commands in fresh processes
-- **THEN** they load at most 433, 538, 486, 428 and 404 files, against 431, 538, 514, 431 and 404 before
+- **THEN** they load at most 432, 535, 485, 427 and 402 files, against 430, 535, 512, 430 and 402 before
 
 #### Scenario: An operation that reads none of the values
 

@@ -79,19 +79,19 @@ const HOOKS: ReadonlyArray<HookPin> = [
   // Measured on the inline capture route: the fixture hook disables deferred
   // capture so no worker outlives the traced process, and the inline route
   // loads the same figure (663) as the default deferred route at its exit.
-  { name: "session-capture", event: "UserPromptSubmit", pin: 663 },
-  { name: "recall-inject", event: "UserPromptSubmit", pin: 559 },
-  { name: "nav-inject", event: "UserPromptSubmit", pin: 538 },
-  { name: "neighbour-updates", event: "UserPromptSubmit", pin: 571 },
-  { name: "counterparty-brief", event: "UserPromptSubmit", pin: 256 },
-  { name: "pulse-reply", event: "UserPromptSubmit", pin: 544 },
+  { name: "session-capture", event: "UserPromptSubmit", pin: 659 },
+  { name: "recall-inject", event: "UserPromptSubmit", pin: 556 },
+  { name: "nav-inject", event: "UserPromptSubmit", pin: 535 },
+  { name: "neighbour-updates", event: "UserPromptSubmit", pin: 568 },
+  { name: "counterparty-brief", event: "UserPromptSubmit", pin: 255 },
+  { name: "pulse-reply", event: "UserPromptSubmit", pin: 541 },
   { name: "reground-deliver", event: "UserPromptSubmit", pin: 162 },
   { name: "post-write-reminder", event: "PostToolUse", pin: 84 },
-  { name: "subagent-inject", event: "PostToolUse", pin: 681 },
+  { name: "subagent-inject", event: "PostToolUse", pin: 676 },
   {
     name: "subagent-inject",
     event: "SubagentStart",
-    pin: 719,
+    pin: 714,
     route: "sub-agent delivery",
     extra: { agent_id: "hook-load-pin-agent" },
     reaches: CLAIMS_DOOR,
@@ -103,7 +103,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "active-inject",
     event: "SessionStart",
-    pin: 980,
+    pin: 975,
     reaches: CLAIMS_DOOR,
     rendersMemory: true,
     indexed: true,
@@ -111,13 +111,13 @@ const HOOKS: ReadonlyArray<HookPin> = [
   { name: "gap-agenda", event: "SessionStart", pin: 240 },
   { name: "backlog-nudge", event: "SessionStart", pin: 173 },
   { name: "log-catchup", event: "SessionStart", pin: 226 },
-  { name: "view-render", event: "SessionStart", pin: 498 },
-  { name: "stop-log-guardrail", event: "Stop", pin: 522 },
+  { name: "view-render", event: "SessionStart", pin: 495 },
+  { name: "stop-log-guardrail", event: "Stop", pin: 519 },
   { name: "answer-quote-check", event: "Stop", pin: 268 },
   { name: "hygiene-digest", event: "Stop", pin: 162 },
   { name: "stop-advisory-deliver", event: "Stop", pin: 95 },
-  { name: "pulse-session-end", event: "SessionEnd", pin: 536 },
-  { name: "gap-promote", event: "SessionEnd", pin: 552 },
+  { name: "pulse-session-end", event: "SessionEnd", pin: 533 },
+  { name: "gap-promote", event: "SessionEnd", pin: 549 },
 ];
 
 const SESSION_ID = "hook-load-pin-session";

@@ -33,16 +33,9 @@ import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { isDir as isDirectory } from "../../fs-utils.ts";
 
 // The pointer read side (the file name, the probe, the walk) is a fact
-// of the kernel paths module (`core/paths/vault-pointer.ts`),
-// re-exported here by name so every importer keeps its path. The writer
-// below and the registry stay here.
-export {
-  findVaultPointer,
-  readVaultPointer,
-  VAULT_POINTER_FILE,
-  VAULT_POINTER_MAX_BYTES,
-} from "../../paths/index.ts";
-export type { PointerProbe, VaultPointer } from "../../paths/index.ts";
+// of the kernel paths module (`core/paths/vault-pointer.ts`); readers
+// take it from the paths door. The writer below and the registry stay
+// here.
 import { findVaultPointer, readVaultPointer, VAULT_POINTER_FILE } from "../../paths/index.ts";
 
 function assertNotInsideVault(projectDir: string, vault: string): void {

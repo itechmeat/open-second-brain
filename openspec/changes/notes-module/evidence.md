@@ -106,6 +106,24 @@ Measured with Bun 1.5.0 by the same scripts, against the tree that holds the pol
 
 `brain pending apply` of a `sig-` id is the one traced route that grew. The operations of `brain_trigger` and `brain_hygiene`, a stub write, a source ingest and a file context are traced with arguments they accept, each to a completed answer, except `dismiss`, which names an absent trigger. Each route also answers with the same standard output and exit code on both trees, apart from the times, record ids and index paths two runs differ by. The pins of the notes, rules and link graph routes and of every hook are set to the head figures.
 
+## On the portability seams
+
+The seams part of `portability-module` lowers the session codec and the knowledge pack stamp read into `core/text` and deletes five files. Measured again on the tree that holds both, against the tree with that part and without this one; the pins are set to these figures, and the tables above stay as the figures of the earlier base.
+
+| Route or hook | Base | Head |
+| --- | --- | --- |
+| CLI rules commands, in the order of `specs/rules-light-door/spec.md` | 536, 369, 398, 537, 527, 369, 538, 518, 339, 414, 548, 400, 532 | 531, 364, 394, 532, 515, 364, 522, 513, 336, 410, 543, 397, 515 |
+| MCP rules tools, in the same order | 1664, 1663, 1686, 1662, 1662, 1705, 1668, 1662 | 1659, 1658, 1681, 1657, 1657, 1700, 1663, 1657 |
+| CLI `brain note`; MCP `brain_note` | 461, 1660 | 458, 1655 |
+| CLI `note-lifecycle move`, `session submit`, `scan-inline`, `apply-markers`, `page-dedup --apply` | 704, 434, 535, 512, 402 | 696, 427, 535, 485, 402 |
+| CLI `pending list`, `pending list --lane notes`, `pending apply` of a page, of a `sig-` id, as a preview | 430, 430, 430, 430, 430 | 427, 403, 408, 432, 403 |
+| CLI `bridges accept`, `moc-audit`, `inbox-drain` | 701, 451, 624 | 686, 448, 607 |
+| MCP `brain_trigger` `list` and `scan`, `brain_hygiene` `scan` and `apply` | 1684, 1684, 1684, 1684 | 1655, 1681, 1655, 1681 |
+| MCP `brain_scaffold_stub` `write`, `brain_ingest_source`, `brain_file_context` | 1684, 1684, 1677 | 1682, 1679, 1675 |
+| Hooks `active-inject`, `session-capture`, `subagent-inject` (after a tool, at a sub-agent start) | 982, 663, 680, 727 | 975, 659, 676, 714 |
+
+`brain pending apply` of a `sig-` id stays the one traced route that grows, by 2 files. The opener names 77 files and its 20 groups hold 305 members: the 322 the rule lifecycle door exported or gained, without the ten and the two names lowered by the notes changes and without the five codec names.
+
 ## Times of this part
 
 Complete operation, interleaved runs of both trees against fresh copies of the fixture, median of 20 after 2 warm-up runs, two batches, in milliseconds.

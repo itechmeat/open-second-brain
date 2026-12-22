@@ -36,19 +36,19 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS * 3);
 
 /** The resolved files each route loads in a fresh process on this head. */
 const HEAD_PINS = {
-  noteMove: 699,
+  noteMove: 696,
   sessionSubmit: 427,
   sessionApprove: 427,
   panelSubmit: 427,
-  scanInline: 538,
-  applyMarkers: 486,
-  pendingList: 428,
+  scanInline: 535,
+  applyMarkers: 485,
+  pendingList: 427,
   pendingListNotes: 403,
   pendingApply: 408,
   pendingPreview: 403,
   pendingReject: 408,
-  pendingSignal: 433,
-  dedupApply: 404,
+  pendingSignal: 432,
+  dedupApply: 402,
 } as const;
 
 /**
@@ -61,15 +61,15 @@ const BASE_FIGURES = {
   sessionSubmit: 430,
   sessionApprove: 430,
   panelSubmit: 430,
-  scanInline: 538,
-  applyMarkers: 514,
-  pendingList: 431,
-  pendingListNotes: 431,
-  pendingApply: 431,
-  pendingPreview: 431,
-  pendingReject: 431,
-  pendingSignal: 431,
-  dedupApply: 404,
+  scanInline: 535,
+  applyMarkers: 512,
+  pendingList: 430,
+  pendingListNotes: 430,
+  pendingApply: 430,
+  pendingPreview: 430,
+  pendingReject: 430,
+  pendingSignal: 430,
+  dedupApply: 402,
 } as const;
 
 const RULES_DOOR = "src/core/rules/open.ts";

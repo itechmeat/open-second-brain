@@ -53,8 +53,8 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { operation: "list" },
     answer: DONE,
     readsRules: false,
-    pin: 1660,
-    base: 1689,
+    pin: 1655,
+    base: 1684,
   },
   {
     label: "brain_trigger history",
@@ -62,8 +62,8 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { operation: "history" },
     answer: DONE,
     readsRules: false,
-    pin: 1660,
-    base: 1689,
+    pin: 1655,
+    base: 1684,
   },
   {
     // An id the queue does not hold: the transition reads the queue and is refused.
@@ -72,8 +72,8 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { operation: "dismiss", id: "trg-absent" },
     answer: { isError: true, code: "trigger_transition_refused" },
     readsRules: false,
-    pin: 1660,
-    base: 1689,
+    pin: 1655,
+    base: 1684,
   },
   {
     label: "brain_trigger scan",
@@ -81,8 +81,8 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { operation: "scan" },
     answer: DONE,
     readsRules: true,
-    pin: 1686,
-    base: 1689,
+    pin: 1681,
+    base: 1684,
   },
   {
     label: "brain_hygiene archive_get",
@@ -90,8 +90,8 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { mode: "archive_get", hash: HASH },
     answer: DONE,
     readsRules: false,
-    pin: 1660,
-    base: 1689,
+    pin: 1655,
+    base: 1684,
   },
   {
     label: "brain_hygiene scan",
@@ -99,8 +99,8 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { mode: "scan" },
     answer: DONE,
     readsRules: false,
-    pin: 1660,
-    base: 1689,
+    pin: 1655,
+    base: 1684,
   },
   {
     label: "brain_hygiene refresh",
@@ -108,8 +108,8 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { mode: "refresh", dry_run: true },
     answer: DONE,
     readsRules: false,
-    pin: 1684,
-    base: 1689,
+    pin: 1679,
+    base: 1684,
   },
   {
     label: "brain_hygiene apply",
@@ -117,8 +117,8 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { mode: "apply", ids: ["absent"], dry_run: true },
     answer: DONE,
     readsRules: true,
-    pin: 1686,
-    base: 1689,
+    pin: 1681,
+    base: 1684,
   },
   {
     label: "brain_scaffold_stub list",
@@ -126,8 +126,8 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { action: "list" },
     answer: DONE,
     readsRules: false,
-    pin: 1660,
-    base: 1665,
+    pin: 1655,
+    base: 1660,
   },
   {
     label: "brain_scaffold_stub write",
@@ -135,8 +135,8 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { action: "write", target: "Ghost", apply: true },
     answer: DONE,
     readsRules: true,
-    pin: 1687,
-    base: 1689,
+    pin: 1682,
+    base: 1684,
   },
   {
     label: "brain_ingest_source",
@@ -149,8 +149,8 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     answer: DONE,
     readsRules: false,
-    pin: 1684,
-    base: 1689,
+    pin: 1679,
+    base: 1684,
   },
   {
     label: "brain_file_context",
@@ -158,8 +158,8 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { file_path: "source.md" },
     answer: DONE,
     readsRules: true,
-    pin: 1680,
-    base: 1682,
+    pin: 1675,
+    base: 1677,
   },
 ];
 
