@@ -473,10 +473,14 @@ function calledNames(
   return { plain, ns, port };
 }
 
+/** A block or line comment of an interface body. */
+const COMMENT = /\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
+
 /**
  * The claims operations a rule writer reads from its caller: the members
  * of `RuleClaimsPort` (`readonly <name>: Claims<Name>Group["<name>"];`),
- * none when the tree holds no such port.
+ * none when the tree holds no such port. A member written in any other
+ * form is refused, so no declaration drops an edge unseen.
  */
 function claimsPortOf(src: string): ReadonlySet<string> {
   let text: string;
@@ -485,14 +489,20 @@ function claimsPortOf(src: string): ReadonlySet<string> {
   } catch {
     return new Set();
   }
-  const body = /interface\s+RuleClaimsPort\s*\{([^}]*)\}/.exec(text)?.[1] ?? "";
-  return new Set(
-    [
-      ...body.matchAll(
-        /readonly\s+([A-Za-z0-9_$]+)\s*:\s*Claims[A-Za-z]+Group\[\s*"\1"\s*,?\s*\]\s*;/g,
-      ),
-    ].map((m) => m[1]!),
-  );
+  const port = /^export interface RuleClaimsPort \{\n([\s\S]*?)^\}/m.exec(text)?.[1] ?? "";
+  const members = new Set<string>();
+  for (const member of port.replace(COMMENT, "").split(";")) {
+    const declared = member.trim();
+    if (declared === "") continue;
+    const m = /^readonly\s+([A-Za-z0-9_$]+)\s*:\s*Claims[A-Za-z]+Group\[\s*"\1"\s*,?\s*\]$/.exec(
+      declared,
+    );
+    if (m === null) {
+      throw new Error(`the claims port member "${declared}" names no member the census can follow`);
+    }
+    members.add(m[1]!);
+  }
+  return members;
 }
 
 /** A policy operation a caller supplies: the policy file and the function it stands for. */
@@ -506,8 +516,11 @@ interface PolicyMember {
  * members of the operation groups of the policy handle that name their
  * function by type (`<member>: typeof import("./<file>").<name>;`), and the
  * members of `RulePolicyPort` that name a group member
- * (`readonly <member>: <Group>["<groupMember>"];`). Empty when the tree
- * holds no policy handle.
+ * (`readonly <member>: <Group>["<groupMember>"];`). A group member that
+ * wraps its function names it by its return type
+ * (`<member>: (...) => ReturnType<typeof import("./<file>").<name>>;`). A
+ * port member that resolves to no function is refused, so no declaration
+ * form drops an edge unseen. Empty when the tree holds no policy handle.
  */
 function policyPortOf(src: string): ReadonlyMap<string, PolicyMember> {
   const dir = join(src, "core", "brain", "policy");
@@ -523,11 +536,24 @@ function policyPortOf(src: string): ReadonlyMap<string, PolicyMember> {
   for (const m of declarations.matchAll(typed)) {
     out.set(m[1]!, { file: resolve(dir, m[2]!), name: m[3]! });
   }
-  const aliased =
-    /^\s+readonly\s+([A-Za-z0-9_$]+)\s*:\s*Policy[A-Za-z]*Group\["([A-Za-z0-9_$]+)"\]\s*;/gm;
-  for (const m of declarations.matchAll(aliased)) {
-    const target = out.get(m[2]!);
-    if (target !== undefined && !out.has(m[1]!)) out.set(m[1]!, target);
+  const wrapped =
+    /^\s+(?:readonly\s+)?([A-Za-z0-9_$]+)\s*:\s*\([^()]*\)\s*=>\s*ReturnType<\s*typeof\s+import\(\s*"(\.{1,2}\/[^"]+)"\s*\)\.([A-Za-z0-9_$]+)\s*>\s*;/gm;
+  for (const m of declarations.matchAll(wrapped)) {
+    out.set(m[1]!, { file: resolve(dir, m[2]!), name: m[3]! });
+  }
+  const port = /^export interface RulePolicyPort \{\n([\s\S]*?)^\}/m.exec(declarations)?.[1] ?? "";
+  const aliased = /^readonly\s+([A-Za-z0-9_$]+)\s*:\s*Policy[A-Za-z]*Group\["([A-Za-z0-9_$]+)"\]$/;
+  for (const member of port.replace(COMMENT, "").split(";")) {
+    const declared = member.trim();
+    if (declared === "") continue;
+    const m = aliased.exec(declared);
+    const target = m === null ? undefined : out.get(m[2]!);
+    if (m === null || target === undefined) {
+      throw new Error(
+        `the policy port member "${declared}" names no function the census can follow`,
+      );
+    }
+    if (!out.has(m[1]!)) out.set(m[1]!, target);
   }
   return out;
 }
@@ -542,7 +568,15 @@ interface NotesPort {
 const NOTES_PORT_PICK =
   /Pick<\s*(Rules|Claims)[A-Za-z]+Group\s*,\s*((?:\|?\s*"[A-Za-z0-9_$]+"\s*)+),?\s*>/g;
 
-/** The members the port types of `note-walk.ts` pick from a rules group or a claims group. */
+/** A rules group or a claims group, or the module of either door, named in the notes ports. */
+const NOTES_PORT_SOURCE =
+  /(?:Rules|Claims)[A-Za-z]+Group|import\(\s*"[^"]*\/(?:rules|claims)\/index\.ts"/;
+
+/**
+ * The members the port types of `note-walk.ts` pick from a rules group or
+ * a claims group. A group is named there by a `Pick` with literal member
+ * names only; any other form is refused, so none drops an edge unseen.
+ */
 function notesPortOf(src: string): NotesPort {
   const rules = new Set<string>();
   const claims = new Set<string>();
@@ -555,6 +589,14 @@ function notesPortOf(src: string): NotesPort {
   for (const m of declarations.matchAll(NOTES_PORT_PICK)) {
     const into = m[1] === "Claims" ? claims : rules;
     for (const member of m[2]!.matchAll(/"([A-Za-z0-9_$]+)"/g)) into.add(member[1]!);
+  }
+  const rest = declarations
+    .replace(COMMENT, "")
+    .replace(/^import type \{[^}]*\} from "[^"]+";$/gm, "")
+    .replace(NOTES_PORT_PICK, "");
+  const unread = NOTES_PORT_SOURCE.exec(rest);
+  if (unread !== null) {
+    throw new Error(`the notes ports name ${unread[0]} in a form the census does not follow`);
   }
   return { rules, claims };
 }
@@ -1047,6 +1089,17 @@ function callGraph(
   for (const file of modules) ensureFile(file);
   // The member blocks of each opener are read once, so a line the census cannot resolve fails it.
   for (const { open } of doors) if (modules.includes(open)) linkOf(open);
+  // Every member a port names is one its door forwards, whether a function reads it or not.
+  for (const [port, names, from] of [
+    ["notes", notesPort.rules, rules],
+    ["notes", notesPort.claims, claims],
+    ["claims", claimsPort, claims],
+  ] as const) {
+    for (const name of names) {
+      if (linkOf(from.open).reexports.has(name)) continue;
+      throw new Error(`the ${port} port member "${name}" names nothing its door forwards`);
+    }
+  }
   for (const file of modules) {
     // An opener names its members to forward them and calls none: a caller resolves through it to the file.
     if (openedBy(file) !== undefined) continue;

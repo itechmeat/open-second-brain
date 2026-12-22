@@ -48,7 +48,7 @@ import {
 import { userInfo } from "node:os";
 import { basename, dirname, resolve } from "node:path";
 
-import { findVaultPointer } from "../brain/portability/pointer.ts";
+import { findVaultPointer } from "../paths/index.ts";
 import { processStartIdentity } from "../runtime/process-identity.ts";
 import { pulseProjectAt } from "./identity.ts";
 

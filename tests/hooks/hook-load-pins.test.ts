@@ -78,20 +78,20 @@ interface HookOutput {
 const HOOKS: ReadonlyArray<HookPin> = [
   // Measured on the inline capture route: the fixture hook disables deferred
   // capture so no worker outlives the traced process, and the inline route
-  // loads the same figure (662) as the default deferred route at its exit.
-  { name: "session-capture", event: "UserPromptSubmit", pin: 662 },
-  { name: "recall-inject", event: "UserPromptSubmit", pin: 558 },
-  { name: "nav-inject", event: "UserPromptSubmit", pin: 537 },
-  { name: "neighbour-updates", event: "UserPromptSubmit", pin: 570 },
-  { name: "counterparty-brief", event: "UserPromptSubmit", pin: 255 },
-  { name: "pulse-reply", event: "UserPromptSubmit", pin: 542 },
+  // loads the same figure (658) as the default deferred route at its exit.
+  { name: "session-capture", event: "UserPromptSubmit", pin: 658 },
+  { name: "recall-inject", event: "UserPromptSubmit", pin: 555 },
+  { name: "nav-inject", event: "UserPromptSubmit", pin: 534 },
+  { name: "neighbour-updates", event: "UserPromptSubmit", pin: 567 },
+  { name: "counterparty-brief", event: "UserPromptSubmit", pin: 254 },
+  { name: "pulse-reply", event: "UserPromptSubmit", pin: 539 },
   { name: "reground-deliver", event: "UserPromptSubmit", pin: 162 },
   { name: "post-write-reminder", event: "PostToolUse", pin: 84 },
-  { name: "subagent-inject", event: "PostToolUse", pin: 680 },
+  { name: "subagent-inject", event: "PostToolUse", pin: 675 },
   {
     name: "subagent-inject",
     event: "SubagentStart",
-    pin: 683,
+    pin: 678,
     route: "sub-agent delivery",
     extra: { agent_id: "hook-load-pin-agent" },
     reaches: CLAIMS_DOOR,
@@ -103,7 +103,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "active-inject",
     event: "SessionStart",
-    pin: 948,
+    pin: 943,
     reaches: CLAIMS_DOOR,
     rendersMemory: true,
     indexed: true,
@@ -111,13 +111,13 @@ const HOOKS: ReadonlyArray<HookPin> = [
   { name: "gap-agenda", event: "SessionStart", pin: 239 },
   { name: "backlog-nudge", event: "SessionStart", pin: 173 },
   { name: "log-catchup", event: "SessionStart", pin: 225 },
-  { name: "view-render", event: "SessionStart", pin: 496 },
-  { name: "stop-log-guardrail", event: "Stop", pin: 520 },
+  { name: "view-render", event: "SessionStart", pin: 493 },
+  { name: "stop-log-guardrail", event: "Stop", pin: 517 },
   { name: "answer-quote-check", event: "Stop", pin: 267 },
   { name: "hygiene-digest", event: "Stop", pin: 162 },
   { name: "stop-advisory-deliver", event: "Stop", pin: 95 },
-  { name: "pulse-session-end", event: "SessionEnd", pin: 534 },
-  { name: "gap-promote", event: "SessionEnd", pin: 551 },
+  { name: "pulse-session-end", event: "SessionEnd", pin: 531 },
+  { name: "gap-promote", event: "SessionEnd", pin: 548 },
 ];
 
 const SESSION_ID = "hook-load-pin-session";

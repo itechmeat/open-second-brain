@@ -55,7 +55,11 @@ export async function labelsSuggest(
   }
   const dimensions = coerceStrList(args, "dimensions");
   const { LabelSuggestPrivateNoteError, LabelVocabularyError, loadSchemaPack, suggestNoteLabels } =
-    await (await import("../../core/claims/index.ts")).openClaims().groups("labels", "schemaPack");
+    await (
+      await import("../../core/claims/index.ts")
+    )
+      .openClaims()
+      .groups("labelSuggest", "labels", "schemaPack");
   try {
     const result = await suggestNoteLabels(
       absoluteVaultRoot(ctx.vault),

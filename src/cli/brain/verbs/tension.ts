@@ -90,7 +90,6 @@ export async function cmdBrainTension(argv: string[]): Promise<number> {
     listUnresolvedTensions,
     resolveTension,
     showTension,
-    verifyTensions,
   } = await (await import("../../../core/claims/index.ts")).openClaims().groups("tensions");
 
   const transitionArgs = () => ({
@@ -208,6 +207,11 @@ export async function cmdBrainTension(argv: string[]): Promise<number> {
         } else {
           records = listUnresolvedTensions(vault);
         }
+        const { verifyTensions } = await (
+          await import("../../../core/claims/index.ts")
+        )
+          .openClaims()
+          .groups("tensionVerdicts");
         const verified = await verifyTensions(vault, records, {
           policy: { ...(await openRulePolicy()), ...(await policyGroups("scope")) },
           noteWalk: tensionNoteWalk(await vaultMapOperations()),

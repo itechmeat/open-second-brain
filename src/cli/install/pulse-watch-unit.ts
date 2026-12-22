@@ -44,7 +44,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync } f
 import { dirname, isAbsolute, join, posix, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { findVaultPointer } from "../../core/brain/portability/pointer.ts";
+import { findVaultPointer } from "../../core/paths/index.ts";
 import { discoverConfig, machineConfiguredVault } from "../../core/config.ts";
 import { atomicWriteText } from "../../core/fs-atomic.ts";
 import { isDir as isDirectory } from "../../core/fs-utils.ts";

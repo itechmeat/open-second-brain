@@ -10,7 +10,7 @@ The importers on hot paths are the two hook entries `active-inject` and `subagen
 
 1. **The door** holds `export { openClaims } from "./open.ts"`, the types of the opener and the 37 type names of the inventory. It holds no value besides the opener, so its eager closure is the door and the opener.
 2. **The opener** takes no context: every claims operation receives its vault, store, identity and policy as parameters already, so the handle holds no state and needs no close. Each member is the identical binding of its file. The memos the contract page lists stay where they are, one per process, whatever handle reaches them.
-3. **Groups follow the callers.** A group is loaded whole, so it holds files its callers read together. The dead ends, the attributes, the derived facts, the design notes, the claim graph and the claim ledger are each a group of one operation file, because a caller reads them alone. `guards` holds the four small checks only the rule writers read, `entityScope` the three leaf files a bridge accept reads, and `entityIndex` stands apart from `entityLexicon` because the rule writers read the index and no lexicon.
+3. **Groups follow the callers.** A group is loaded whole, so it holds files its callers read together. The dead ends, the attributes, the derived facts, the design notes, the claim graph and the claim ledger are each a group of one operation file, because a caller reads them alone. `guards` holds the four small checks only the rule writers read, `entityScope` the three leaf files a bridge accept reads, and `entityIndex` stands apart from `entityLexicon` because the rule writers read the index and no lexicon. `labelSuggest` and `tensionVerdicts` are groups of their own because they alone load the decision model, as the extraction prefilter of the rules handle does. Their files import its door by name; inside a group loaded on demand that adds no file to a route which asks for no suggestion or verdict, and the test selection follows the names they read instead of the whole door.
 4. **Facts of a kernel.** Four values and one type the door exported are declared by `core/text` and `core/paths`. They are no member of a group: the label command and tool and the schema command take them from the kernel door. The files of the module do the same, so `schema-vocab.ts`, which only forwards, is loaded by no claims route.
 5. **Call sites.** One form: the groups of the names a site reads, `await (await import("<door>")).openClaims().groups(...)`, bound to `claims` or destructured. A handler loads a group where the operation reads it, after its arguments are accepted: each entity subcommand and each operation of the truth command and tool loads its own groups, an ingest of facts loads the ledger, an attribute read loads no schema pack, and a label read opens no handle, since its reader is a kernel fact. A bound group is never passed on whole.
    Two composers load more than one call may read, because they answer a contract that names every member up front: the caller value of the rule writers holds the 14 operations of `RuleClaimsPort`, and the submit of a write session holds the schema pack read before the kind of the session is known.
@@ -28,11 +28,13 @@ Each group method loads exactly its files. The figure after each file is the siz
 | `schemaAdmin` | `ClaimsSchemaAdminGroup` | 21 | `schema-admin.ts` 229, `schema-integrity.ts` 215, `schema-mutate.ts` 218, `schema-report.ts` 214 |
 | `deadEnds` | `ClaimsDeadEndsGroup` | 3 | `dead-ends.ts` 218 |
 | `attributes` | `ClaimsAttributesGroup` | 5 | `attributes.ts` 163 |
-| `labels` | `ClaimsLabelsGroup` | 5 | `labels.ts` 235, `label-suggest.ts` 237 |
+| `labels` | `ClaimsLabelsGroup` | 3 | `labels.ts` 235 |
+| `labelSuggest` | `ClaimsLabelSuggestGroup` | 2 | `label-suggest.ts` 288 |
 | `derivedFacts` | `ClaimsDerivedFactsGroup` | 3 | `derived-fact.ts` 162 |
 | `designNotes` | `ClaimsDesignNotesGroup` | 3 | `design-note.ts` 233 |
 | `claimGraph` | `ClaimsClaimGraphGroup` | 8 | `claim-graph.ts` 219 |
-| `tensions` | `ClaimsTensionsGroup` | 10 | `tensions.ts` 223, `tension-verdicts.ts` 219 |
+| `tensions` | `ClaimsTensionsGroup` | 9 | `tensions.ts` 223 |
+| `tensionVerdicts` | `ClaimsTensionVerdictsGroup` | 1 | `tension-verdicts.ts` 270 |
 | `ledger` | `ClaimsLedgerGroup` | 7 | `truth/store.ts` 210 |
 | `truth` | `ClaimsTruthGroup` | 10 | `truth/aggregate.ts` 24, `truth/claim-events-report.ts` 250, `truth/collision.ts` 1, `truth/conflicts.ts` 28, `truth/contamination.ts` 26, `truth/events-window.ts` 71, `truth/stated-claims.ts` 231 |
 | `guards` | `ClaimsGuardsGroup` | 5 | `truth/correction-policy.ts` 1, `truth/merge-guard.ts` 26, `truth/validity.ts` 1, `entities/frontmatter-tier-merge.ts` 70 |
@@ -49,7 +51,7 @@ Each group method loads exactly its files. The figure after each file is the siz
 ## Contract additions and removals
 
 - Removed from the door's exports: the 146 values. 142 stay reachable as a member of exactly one group under the same name, the identical binding; `readLabels`, `normalizeSchemaToken`, `SCHEMA_VOCAB_CATEGORIES` and `isKnownSchemaToken`, with the type `BrainSchemaVocabulary`, are reachable from the kernel door that declares each.
-- Added: the value `openClaims`; the types `ClaimsHandle`, `ClaimsGroups`, `ClaimsGroupName`, `ClaimsGroupsOf` and the 21 group interfaces.
+- Added: the value `openClaims`; the types `ClaimsHandle`, `ClaimsGroups`, `ClaimsGroupName`, `ClaimsGroupsOf` and the 23 group interfaces.
 - Notes: `submitToSession` and `dispatchSubmit` require `loadSchemaPack` in their policy value. `validateArtifactForSession`, which reads it, is private to its file: `submitToSession` was its one caller.
 
 ## Route pins
@@ -58,39 +60,43 @@ The route and hook tests pin each traced figure as a ceiling. Measured on the he
 
 | Route | Pin |
 | --- | --- |
-| CLI `claims`, `schema report`, `dead-end list`, `design-note`, `tension list` | 343, 661, 401, 482, 364 |
-| CLI `entity set`, `entity list`, `entity list --status`, `entity lexicon rebuild` | 420, 420, 421, 407 |
-| CLI `label --show`, `label` assign, `attr --show`, `attr` assign | 334, 420, 325, 378 |
-| CLI `truth ingest`, `sweep`; `slots`, `conflicts`, `aggregate`, `collisions`, `state`; `events` | 407, 407; 432 each; 491 |
-| CLI `facts decompose`, with `--ingest` | 352, 354 |
-| CLI `bridges accept`, `bridges list`, `moc-audit`, `inbox-drain` | 640, 637, 451, 573 |
+| CLI `bridges accept`, `bridges list`, `moc-audit`, `inbox-drain` | 637, 634, 447, 569 |
 | CLI `session submit`, `session approve`, `panel submit` | 427, 423, 423 |
-| CLI `scan-inline`, `apply-markers`, `note-lifecycle move`, `page-dedup --apply`, `note` | 485, 430, 698, 403, 459 |
-| CLI `pending list`, `pending list --lane notes`, `pending apply` of a `sig-` id, of a page, as a preview | 426, 401, 431, 406, 401 |
-| CLI `feedback`, `reject`, `merge`, `lifecycle`, `expire`, `extract-signals`, `lessons` | 481, 485, 466, 473, 463, 493, 468 |
-| CLI `apply-evidence`, `retention`, `audit`, `rules`, `standing-rules`, `signal` | 364, 395, 364, 335, 408, 398 |
-| MCP `brain_claims`, `brain_dead_ends`, `brain_tension`, `brain_entity`, `brain_labels` show | 1663, 1663, 1663, 1662, 1660 |
-| MCP `brain_truth` ingest; slots, conflicts, aggregate, collisions, state; events | 1662; 1667 each; 1673 |
-| MCP `brain_design_note`, `schema_inspect`, `brain_bridges` accept | 1669, 1665, 1663 |
-| MCP `brain_trigger` scan, `brain_hygiene` refresh, `brain_hygiene` apply, `brain_scaffold_stub` write, `brain_ingest_source` | 1670, 1668, 1670, 1671, 1668 |
-| MCP `brain_expire`, `brain_extract_signals` | 1670, 1689 |
-| Hooks `active-inject`, `subagent-inject` at a sub-agent start | 948, 683 |
-| The other 22 hook rows | 74 to 680, in `tests/hooks/hook-load-pins.test.ts` |
+| CLI `scan-inline`, `apply-markers`, `note-lifecycle move`, `page-dedup --apply` | 482, 429, 695, 401 |
+| CLI `pending list`, `pending list --lane notes`, `pending apply` of a `sig-` id, of a page, as a preview | 425, 401, 430, 406, 401 |
+| CLI `claims`, `schema report`, `dead-end list`, `design-note`, `tension list` | 342, 657, 401, 478, 363 |
+| CLI `entity set`, `entity list`, `entity list --status`, `entity lexicon rebuild` | 420, 420, 421, 407 |
+| CLI `label --show`, `label` assign, `attr --show`, `attr` assign | 334, 418, 325, 378 |
+| CLI `truth ingest`, `sweep`, `events` | 404, 404, 487 |
+| CLI `truth slots`, `conflicts`, `aggregate`, `collisions`, `state` | 429 each |
+| CLI `facts decompose`, with `--ingest` | 352, 354 |
+| CLI `feedback`, `reject`, `merge`, `lifecycle`, `expire`, `extract-signals`, `lessons` | 478, 482, 463, 470, 460, 491, 465 |
+| CLI `apply-evidence`, `retention`, `audit`, `rules`, `standing-rules`, `signal`, `note` | 363, 393, 363, 335, 408, 396, 457 |
+| MCP `brain_claims`, `brain_dead_ends`, `brain_tension`, `brain_entity`, `brain_labels` show | 1658, 1658, 1657, 1657, 1655 |
+| MCP `brain_truth` ingest, events | 1657, 1668 |
+| MCP `brain_truth` slots, conflicts, aggregate, collisions, state | 1662 each |
+| MCP `brain_design_note`, `schema_inspect` | 1664, 1660 |
+| MCP `brain_bridges` accept, list; `brain_moc_audit` | 1658, 1655, 1655 |
+| MCP `brain_trigger` scan, `brain_hygiene` refresh, `brain_hygiene` apply, `brain_scaffold_stub` write, `brain_ingest_source` | 1665, 1663, 1665, 1666, 1663 |
+| MCP `brain_expire`, `brain_extract_signals` | 1665, 1684 |
+| MCP `brain_feedback`, `brain_apply_evidence`, `brain_retention`, `brain_audit`, `brain_lifecycle`, `brain_rules`, `brain_note` | 1659, 1658, 1657, 1657, 1663, 1657, 1655 |
+| Hooks `active-inject`, `subagent-inject` at a sub-agent start, `subagent-inject` after a tool, `session-capture` | 943, 678, 675, 658 |
+| The other 20 hook rows | 74 to 567, in `tests/hooks/hook-load-pins.test.ts` |
 
 ## Load points
 
 The door's own load point gains `src/core/claims/open.ts` and loses 307 files: an accepted load (`accepted-loads.json`). The opener names 43 files by literal dynamic imports, each a new load point. No other load point gains a file.
 
-A route that opens the door gains the opener and loses every file of the groups it does not read. Since 15 files of the module were reachable through the door alone, in 12 different groups, and no route reads all of those groups, every such route loads fewer files than before.
+A route that opens the door gains the opener and loses every file of the groups it does not read. Since 15 files of the module were reachable through the door alone, in 14 different groups, and no route reads all of those groups, every such route loads fewer files than before.
 
 ## Censuses
 
-`tests/helpers/opener-forms.ts` reads the opener forms of any light door: a census names each door by its label, its opener and the test of its specifier, and every followed and refused form holds for each. It replaces the recogniser of the rules door alone.
+`tests/helpers/opener-forms.ts` reads the opener forms of any light door: a census names each door by its label, its opener and the test of its specifier, and every followed and refused form holds for each: the refusal of a chained, optional, asserted or computed use of a member or of its alias, of a pattern with a default or a rest element, and of one alias for two members included. It replaces the recogniser of the rules door alone.
 
 1. **Two doors in one file.** Both censuses resolve a name per file. A name bound through the openers of two doors would read the members of one through the other, so it is refused, whether it stands for a group, a handle, a member, an opener or the module of a door.
 2. **The door destructured in a second statement.** The visibility census followed `const door = await import("<claims door>"); const { a } = door;` for the claims door. The shared recogniser refuses a door read as a whole value, as it did for the rules door, so the form is refused now and no real file uses it.
 3. **An opener is no caller.** The opener names its members to forward them. The census of durable writes resolves a caller through the opener to the file that defines the member, and counts no call from the opener itself; otherwise a group of one file that holds a reader and a writer would list the opener as a reader above the write.
-4. **Ports.** A member of `RuleClaimsPort` is read as `Claims<Name>Group["<member>"]` and a pick of the notes ports as `Pick<Claims<Name>Group, "<member>">`. A member the claims opener does not forward fails the census.
+4. **Ports.** A member of `RuleClaimsPort` is read as `Claims<Name>Group["<member>"]` and a pick of the notes ports as `Pick<Claims<Name>Group, "<member>">`. A member the claims opener does not forward, one written in another form, and a claims group named in the notes ports outside a `Pick` of literal names fail the census, as those of the rules door and of `RulePolicyPort` do.
 
 The table, the populations and the registry are unchanged. Against the census of the base tree, no row loses a handler or a read, and 9 rows gain the handler `sessionSubmitOperations`, the composer of Decision 7.
 

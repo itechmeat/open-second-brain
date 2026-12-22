@@ -48,12 +48,13 @@ The handle `openRules()` returns SHALL have the method `groups` and one method p
 ### Requirement: Every rule operation is a member of one group
 
 Each group method SHALL load exactly the files pinned for its group and return their members, each member
-the identical binding its file declares. Each value the rule lifecycle door exported, except the twelve that
-left the module, and `storeSignal` of `signal-state.ts`, SHALL be a member of exactly one group: 310 members
-in all. The twelve are the page axes `PAGE_LIFECYCLE`, `isMergeResolved`, `mergePointerLookup` and
+the identical binding its file declares. Each value the rule lifecycle door exported, except the seventeen that
+left the module, and `storeSignal` of `signal-state.ts`, SHALL be a member of exactly one group: 305 members
+in all. The seventeen are the page axes `PAGE_LIFECYCLE`, `isMergeResolved`, `mergePointerLookup` and
 `readMergedInto` and the block markers `DEFAULT_BEGIN_MARKER`, `DEFAULT_END_MARKER`, `RULES_BLOCK_ID` and
-`RULES_BLOCK_MARKERS`, with `WriteRefusedError` and `OWNER_SCOPE_WRITES_KEY`, which the `core/paths` door exports, and `mirrorNote` and `mirrorReportFields`, which
-`src/core/brain/log.ts` exports; no group SHALL hold any of them. `groups` SHALL return the members of the
+`RULES_BLOCK_MARKERS`, with `WriteRefusedError` and `OWNER_SCOPE_WRITES_KEY`, which the `core/paths` door exports, `mirrorNote` and `mirrorReportFields`, which
+`src/core/brain/log.ts` exports, and the session codec `CODEC_VERSION`, `CODEC_ESC`, `CODEC_ESC_LITERAL`,
+`compress` and `expand`, which the `core/text` door exports; no group SHALL hold any of them. `groups` SHALL return the members of the
 named groups in one object.
 
 #### Scenario: A group is loaded
@@ -74,7 +75,7 @@ named groups in one object.
 #### Scenario: A lowered name
 
 - **WHEN** the groups `facts` and `mirror` resolve
-- **THEN** `facts` holds 41 members of 14 files and `mirror` holds `mirrorSignal` and `resolveSharedNamespace` only
+- **THEN** `facts` holds 36 members of 13 files and `mirror` holds `mirrorSignal` and `resolveSharedNamespace` only
 
 #### Scenario: The write refusal and the owner gate key
 
@@ -89,12 +90,12 @@ resolve tracer, and its output and exit code SHALL equal the captured ones.
 #### Scenario: The owned commands
 
 - **WHEN** the CLI commands `brain feedback`, `apply-evidence`, `retention`, `reject`, `merge`, `audit`, `lifecycle`, `expire`, `rules`, `standing-rules`, `extract-signals`, `signal` and `lessons` run against the route fixture
-- **THEN** they load no more than 534, 365, 396, 535, 518, 365, 525, 516, 336, 410, 545, 399 and 518 source files
+- **THEN** they load no more than 531, 364, 394, 532, 515, 364, 522, 513, 336, 410, 543, 397 and 515 source files
 
 #### Scenario: The owned tools
 
 - **WHEN** the MCP tools `brain_feedback`, `brain_apply_evidence`, `brain_expire`, `brain_retention`, `brain_audit`, `brain_extract_signals`, `brain_lifecycle` and `brain_rules` run in a fresh server process
-- **THEN** they load no more than 1664, 1663, 1686, 1662, 1662, 1705, 1668 and 1662 source files
+- **THEN** they load no more than 1659, 1658, 1681, 1657, 1657, 1700, 1663 and 1657 source files
 
 #### Scenario: A route loads more than its pin
 

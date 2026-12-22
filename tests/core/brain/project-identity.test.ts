@@ -14,10 +14,8 @@ import * as fs from "node:fs";
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import {
-  writeVaultPointer,
-  VAULT_POINTER_FILE,
-} from "../../../src/core/brain/portability/pointer.ts";
+import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
+import { VAULT_POINTER_FILE } from "../../../src/core/paths/index.ts";
 import {
   projectIdentityOf,
   projectKeyOf,

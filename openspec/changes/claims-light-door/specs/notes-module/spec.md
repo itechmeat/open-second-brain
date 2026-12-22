@@ -18,7 +18,7 @@ A file of the module SHALL read an operation of `core/rules` or `core/claims` on
 
 ### Requirement: The reach census follows the notes ports
 
-The lane-private partition reach census SHALL resolve a member of `policy` that a port of `note-walk.ts` picks from a rules group or from a claims group to the function the opener of that door forwards, whether the member is called or passed on as a value.
+The lane-private partition reach census SHALL resolve a member of `policy` that a port of `note-walk.ts` picks from a rules group or from a claims group to the function the opener of that door forwards, whether the member is called or passed on as a value. It SHALL refuse a picked member its opener does not forward, and a group or the module of either door named there in any other form than a `Pick` of literal names.
 
 #### Scenario: The handlers of the real tree
 

@@ -24,6 +24,16 @@
 
 import { basename } from "node:path";
 
+import {
+  CHOICE_MAX_OPTIONS,
+  LABELS_QUESTIONS,
+  advisoryDecisionConfig,
+  advisoryUseActive,
+  decisionModelModeFor,
+  estimateTokens,
+  mayLeaveMachine,
+  runDecision,
+} from "../decision-model/index.ts";
 import type {
   AdvisoryDecisionOptions,
   DecisionAnswer,
@@ -165,21 +175,20 @@ export async function suggestNoteLabels(
   opts: SuggestNoteLabelsOptions,
   configPath: string,
 ): Promise<LabelSuggestResult> {
-  const dm = await import("../decision-model/index.ts");
   const abs = resolveNotePathIn({ vaultRoot: vault }, relPath);
   const [meta, body] = parseFrontmatter(abs);
-  const cfg = dm.advisoryDecisionConfig(vault, opts, configPath);
-  if (!dm.advisoryUseActive(cfg, "labels")) {
+  const cfg = advisoryDecisionConfig(vault, opts, configPath);
+  if (!advisoryUseActive(cfg, "labels")) {
     return { available: false, reason: "decision_model_off", path: relPath };
   }
-  const mode = dm.decisionModelModeFor(cfg, "labels") as "shadow" | "enforce";
+  const mode = decisionModelModeFor(cfg, "labels") as "shadow" | "enforce";
 
   const dimensions = requestedDimensions(opts.pack, opts.dimensions);
   // The tokens fold in an informal privacy marker's reservation
   // (graph/privacy-markers.ts): a marker-only note resolves to no
   // caller-scope token at all, and without the fold `mayLeaveMachine`
   // would read it as public and send it.
-  if (!dm.mayLeaveMachine(remoteDenyVisibilityTokens(meta)))
+  if (!mayLeaveMachine(remoteDenyVisibilityTokens(meta)))
     throw new LabelSuggestPrivateNoteError(relPath);
 
   const labels = readLabels(meta);
@@ -193,13 +202,13 @@ export async function suggestNoteLabels(
     }
     // `none` is one more option; the route's own limit may be lower.
     if (
-      values.length > dm.LABELS_QUESTIONS.maxValues ||
-      values.length + 1 > (cfg!.maxChoiceOptions ?? dm.CHOICE_MAX_OPTIONS)
+      values.length > LABELS_QUESTIONS.maxValues ||
+      values.length + 1 > (cfg!.maxChoiceOptions ?? CHOICE_MAX_OPTIONS)
     ) {
       skipped.push({ dimension, reason: "too_many_values" });
       continue;
     }
-    let noneKey: string = dm.LABELS_QUESTIONS.noneOption;
+    let noneKey: string = LABELS_QUESTIONS.noneOption;
     while (values.includes(noneKey)) noneKey = `_${noneKey}`;
     asked.push({ dimension, values, noneKey, current: currentValue(labels, dimension) });
   }
@@ -213,24 +222,24 @@ export async function suggestNoteLabels(
       ? rawTitle.trim()
       : basename(relPath).replace(/\.md$/u, "");
   const state = {
-    title: clip(stripPrivateRegions(title), dm.LABELS_QUESTIONS.titleClipChars),
-    body: clip(stripPrivateRegions(body), dm.LABELS_QUESTIONS.bodyClipChars),
+    title: clip(stripPrivateRegions(title), LABELS_QUESTIONS.titleClipChars),
+    body: clip(stripPrivateRegions(body), LABELS_QUESTIONS.bodyClipChars),
   };
   const questions: Record<string, DecisionChoiceQuestion> = {};
   asked.forEach((a, i) => {
     const criteria: Record<string, string | null> = {};
     for (const value of a.values) criteria[value] = null;
-    questions[dm.LABELS_QUESTIONS.questionId(i)] = dm.LABELS_QUESTIONS.question(
+    questions[LABELS_QUESTIONS.questionId(i)] = LABELS_QUESTIONS.question(
       a.dimension,
       criteria,
       a.noneKey,
     );
   });
 
-  const result = await dm.runDecision<null>(
+  const result = await runDecision<null>(
     "labels",
     () =>
-      dm.estimateTokens({ state, questions }) > cfg!.maxStateTokens
+      estimateTokens({ state, questions }) > cfg!.maxStateTokens
         ? { kind: "budget" }
         : { kind: "ok", state, candidateCount: asked.length, context: null },
     () => questions,
@@ -249,9 +258,9 @@ export async function suggestNoteLabels(
             response === null
               ? null
               : readAnswer(
-                  response.answers[dm.LABELS_QUESTIONS.questionId(i)],
+                  response.answers[LABELS_QUESTIONS.questionId(i)],
                   a,
-                  dm.LABELS_QUESTIONS.suggestMin,
+                  LABELS_QUESTIONS.suggestMin,
                 );
           return {
             dimension: a.dimension,
@@ -283,9 +292,9 @@ export async function suggestNoteLabels(
       mode === "shadow"
         ? null
         : readAnswer(
-            response.answers[dm.LABELS_QUESTIONS.questionId(i)],
+            response.answers[LABELS_QUESTIONS.questionId(i)],
             a,
-            dm.LABELS_QUESTIONS.suggestMin,
+            LABELS_QUESTIONS.suggestMin,
           );
     return {
       dimension: a.dimension,

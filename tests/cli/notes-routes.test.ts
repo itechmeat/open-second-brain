@@ -37,19 +37,19 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS * 3);
 
 /** The resolved files each route loads in a fresh process on this head. */
 const HEAD_PINS = {
-  noteMove: 698,
+  noteMove: 695,
   sessionSubmit: 427,
   sessionApprove: 423,
   panelSubmit: 423,
-  scanInline: 485,
-  applyMarkers: 430,
-  pendingList: 426,
+  scanInline: 482,
+  applyMarkers: 429,
+  pendingList: 425,
   pendingListNotes: 401,
   pendingApply: 406,
   pendingPreview: 401,
   pendingReject: 406,
-  pendingSignal: 431,
-  dedupApply: 403,
+  pendingSignal: 430,
+  dedupApply: 401,
 } as const;
 
 /**
@@ -62,15 +62,15 @@ const BASE_FIGURES = {
   sessionSubmit: 430,
   sessionApprove: 430,
   panelSubmit: 430,
-  scanInline: 538,
-  applyMarkers: 514,
-  pendingList: 431,
-  pendingListNotes: 431,
-  pendingApply: 431,
-  pendingPreview: 431,
-  pendingReject: 431,
-  pendingSignal: 431,
-  dedupApply: 404,
+  scanInline: 535,
+  applyMarkers: 512,
+  pendingList: 430,
+  pendingListNotes: 430,
+  pendingApply: 430,
+  pendingPreview: 430,
+  pendingReject: 430,
+  pendingSignal: 430,
+  dedupApply: 402,
 } as const;
 
 const RULES_DOOR = "src/core/rules/open.ts";
@@ -119,8 +119,8 @@ function run(f: Fixture, args: ReadonlyArray<string>) {
   return traceCliRoute(args, envFor(f), f.root, ROUTE_NOW_ISO);
 }
 
-/** A session awaiting review, opened and submitted through the command line. */
-function parkedSession(f: Fixture): { readonly id: string; readonly body: string } {
+/** A session opened with review required, and the body file a test submits to it. */
+function openedSession(f: Fixture): { readonly id: string; readonly body: string } {
   const opened = run(f, [
     "brain",
     "session",
@@ -159,7 +159,7 @@ describe("the routes that load the operations of the notes files at their demand
 
   test("brain session submit loads within its pinned figure", () => {
     const f = newFixture();
-    const { id, body } = parkedSession(f);
+    const { id, body } = openedSession(f);
     const trace = run(f, ["brain", "session", "submit", id, "--file", body, "--json"]);
     expect(trace.exitCode).toBe(0);
     expect(JSON.parse(trace.stdout)).toMatchObject({ ok: true, status: "needs-review" });
@@ -169,7 +169,7 @@ describe("the routes that load the operations of the notes files at their demand
 
   test("brain session approve loads within its pinned figure", () => {
     const f = newFixture();
-    const { id, body } = parkedSession(f);
+    const { id, body } = openedSession(f);
     expect(run(f, ["brain", "session", "submit", id, "--file", body, "--json"]).exitCode).toBe(0);
     const trace = run(f, ["brain", "session", "approve", id, "--json"]);
     expect(trace.exitCode).toBe(0);

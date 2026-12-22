@@ -44,7 +44,7 @@ The claims door and the groups of its handle SHALL hold no name declared outside
 
 ### Requirement: The lane census reads port calls
 
-The lane census of durable writes SHALL resolve a call of a `RuleClaimsPort` member, declared `readonly <name>: Claims<Name>Group["<name>"]`, on the `policy` a function receives to the function the claims opener forwards under that name, so the decision reads of the rule writers stay listed. A member the opener does not forward SHALL fail the census.
+The lane census of durable writes SHALL resolve a call of a `RuleClaimsPort` member, declared `readonly <name>: Claims<Name>Group["<name>"]`, on the `policy` a function receives to the function the claims opener forwards under that name, so the decision reads of the rule writers stay listed. A member the opener does not forward, and one declared in any other form, SHALL fail the census.
 
 #### Scenario: A port call and a static import
 
@@ -53,5 +53,5 @@ The lane census of durable writes SHALL resolve a call of a `RuleClaimsPort` mem
 
 #### Scenario: A member the opener lacks
 
-- **WHEN** a fixture port names a member the claims opener does not forward and a handler calls it
-- **THEN** the census fails naming the file and the member
+- **WHEN** a fixture port names a member the claims opener does not forward, or declares one in another form
+- **THEN** the census fails naming the member, whether a function calls it or not

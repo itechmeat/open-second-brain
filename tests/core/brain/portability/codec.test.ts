@@ -11,7 +11,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { compress, expand, CODEC_VERSION } from "../../../../src/core/brain/portability/codec.ts";
+import { compress, expand, CODEC_VERSION } from "../../../../src/core/text/index.ts";
 
 const FIXTURES: ReadonlyArray<{ name: string; text: string }> = [
   { name: "empty", text: "" },

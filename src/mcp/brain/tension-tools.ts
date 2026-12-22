@@ -99,7 +99,6 @@ async function toolBrainTension(
     resolveTension,
     showTension,
     TensionError,
-    verifyTensions,
   } = await (await import("../../core/claims/index.ts")).openClaims().groups("tensions");
   const reads: TensionReads = { showTension: showTension, TensionError: TensionError };
   return wrapToolErrors(TOOL, [TensionError], async () => {
@@ -203,6 +202,11 @@ async function toolBrainTension(
         } else {
           records = visible(listUnresolvedTensions(vault));
         }
+        const { verifyTensions } = await (
+          await import("../../core/claims/index.ts")
+        )
+          .openClaims()
+          .groups("tensionVerdicts");
         const verified = await verifyTensions(vault, records, {
           policy: {
             ...(await openRulePolicy()),

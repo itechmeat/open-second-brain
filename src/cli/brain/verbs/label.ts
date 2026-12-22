@@ -111,14 +111,7 @@ export async function cmdBrainLabel(argv: string[]): Promise<number> {
     }
   }
 
-  const {
-    LabelSuggestPrivateNoteError,
-    LabelVocabularyError,
-    assignNoteLabel,
-    loadSchemaPack,
-    removeNoteLabel,
-    suggestNoteLabels,
-  } = await (
+  const { LabelVocabularyError, assignNoteLabel, loadSchemaPack, removeNoteLabel } = await (
     await import("../../../core/claims/index.ts")
   )
     .openClaims()
@@ -130,6 +123,11 @@ export async function cmdBrainLabel(argv: string[]): Promise<number> {
         .split(",")
         .map((d) => d.trim())
         .filter((d) => d.length > 0);
+      const { LabelSuggestPrivateNoteError, suggestNoteLabels } = await (
+        await import("../../../core/claims/index.ts")
+      )
+        .openClaims()
+        .groups("labelSuggest");
       const result = await suggestNoteLabels(
         noteRoot,
         relPath,
@@ -144,7 +142,15 @@ export async function cmdBrainLabel(argv: string[]): Promise<number> {
           configPath: config,
         },
         defaultConfigPath(),
-      );
+      ).catch((exc: unknown) => {
+        if (exc instanceof LabelSuggestPrivateNoteError) return exc;
+        throw exc;
+      });
+      if (result instanceof LabelSuggestPrivateNoteError) {
+        process.stderr.write(`brain label: ${result.message}\n`);
+        return 2;
+      }
+
       if (asJson) okJson({ ...result });
       else if (!result.available) ok(`label suggestions not available: ${result.reason}`);
       else {
@@ -199,7 +205,7 @@ export async function cmdBrainLabel(argv: string[]): Promise<number> {
     else ok(`labels: ${renderSet(result.labels)}${result.changed ? "" : " (unchanged)"}`);
     return 0;
   } catch (exc) {
-    if (exc instanceof LabelVocabularyError || exc instanceof LabelSuggestPrivateNoteError) {
+    if (exc instanceof LabelVocabularyError) {
       process.stderr.write(`brain label: ${exc.message}\n`);
       return 2;
     }

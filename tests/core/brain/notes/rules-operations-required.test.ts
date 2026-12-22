@@ -16,11 +16,7 @@ import { applyRepair } from "../../../../src/core/brain/doctor/repair.ts";
 import { runDoctor } from "../../../../src/core/brain/doctor/run.ts";
 import { applyMarkerWritebacks } from "../../../../src/core/brain/notes/marker-writeback.ts";
 import { scanInline } from "../../../../src/core/brain/notes/inline-scan.ts";
-import {
-  NOTE_WALK_POLICY_MEMBERS,
-  resolveNoteRoots,
-  tensionNoteWalk,
-} from "../../../../src/core/brain/notes/note-walk.ts";
+import { resolveNoteRoots, tensionNoteWalk } from "../../../../src/core/brain/notes/note-walk.ts";
 import {
   applyPendingLane,
   listPendingLane,
@@ -36,7 +32,6 @@ import {
   adviseUnroutableCapture,
 } from "../../../../src/core/brain/notes/write-advisory.ts";
 import {
-  WIKILINK_RETARGET_POLICY_MEMBERS,
   basenameCollides,
   retargetWikilinks,
 } from "../../../../src/core/brain/notes/wikilink-retarget.ts";
@@ -109,6 +104,27 @@ interface Entry {
   readonly invoke: (policy: never) => unknown;
 }
 
+// The members each entry reads, written out here rather than imported, so a
+// list in the source that omits one fails.
+const NOTE_WALK = [
+  "getBrainSettingAt",
+  "carryOverBrainSetting",
+  "loadNotesConfigSafe",
+  "loadVaultMap",
+  "resolveTokens",
+  "resolveVaultScopeAt",
+  "matchScope",
+  "mayDescend",
+  "pathCovers",
+];
+const LINK_RETARGET = [
+  "resolveVaultScopeAt",
+  "matchScope",
+  "mayDescend",
+  "pathCovers",
+  "rewriteStorePreference",
+  "storePreferencePages",
+];
 const ADVISORY_READS = [
   "signalPageRaw",
   "storePagesIn",
@@ -186,7 +202,7 @@ const routeContext = (policy: never) =>
 const ENTRIES: ReadonlyArray<Entry> = [
   {
     name: "retargetWikilinks",
-    members: WIKILINK_RETARGET_POLICY_MEMBERS,
+    members: LINK_RETARGET,
     invoke: (policy) =>
       retargetWikilinks(vault, defaultConfigPath(), [{ from: "pref-b", to: "pref-a" }], {
         policy,
@@ -201,12 +217,12 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     name: "mergePage",
-    members: WIKILINK_RETARGET_POLICY_MEMBERS,
+    members: LINK_RETARGET,
     invoke: (policy) => mergePage(vault, "pref-b", "pref-a", defaultConfigPath(), policy),
   },
   {
     name: "applyDedupCandidates",
-    members: WIKILINK_RETARGET_POLICY_MEMBERS,
+    members: LINK_RETARGET,
     invoke: (policy) =>
       applyDedupCandidates(
         vault,
@@ -217,7 +233,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     name: "retireDocumentCopies",
-    members: [...WIKILINK_RETARGET_POLICY_MEMBERS, ...SIGNAL_WRITER],
+    members: [...LINK_RETARGET, ...SIGNAL_WRITER],
     invoke: (policy) =>
       retireDocumentCopies(vault, [{ path: "Brain/x.md", canonical: "Brain/y.md" }], {
         policy,
@@ -228,7 +244,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
   {
     name: "applyMarkerWritebacks",
     members: [
-      ...NOTE_WALK_POLICY_MEMBERS,
+      ...NOTE_WALK,
       "loadGuardrailsConfigSafe",
       "loadSchemaPack",
       "governCallerNamedWritePath",
@@ -250,9 +266,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     name: "scanInline",
-    members: [
-      ...new Set([...NOTE_WALK_POLICY_MEMBERS, "writeSignal", ...SIGNAL_WRITER, ...FACT_MARKERS]),
-    ],
+    members: [...new Set([...NOTE_WALK, "writeSignal", ...SIGNAL_WRITER, ...FACT_MARKERS])],
     invoke: (policy) =>
       scanInline(vault, {
         policy,
@@ -304,7 +318,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     name: "buildTodayDashboard",
-    members: NOTE_WALK_POLICY_MEMBERS,
+    members: NOTE_WALK,
     invoke: (policy) =>
       buildTodayDashboard(vault, {
         policy,
@@ -345,9 +359,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     name: "applyHygienePlan",
-    members: [
-      ...new Set([...WIKILINK_RETARGET_POLICY_MEMBERS, ...PREFERENCE_MERGE, ...SIGNAL_WRITER]),
-    ],
+    members: [...new Set([...LINK_RETARGET, ...PREFERENCE_MERGE, ...SIGNAL_WRITER])],
     invoke: (policy) =>
       applyHygienePlan(
         vault,
@@ -378,7 +390,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     name: "resolveNoteTarget",
-    members: NOTE_WALK_POLICY_MEMBERS,
+    members: NOTE_WALK,
     invoke: (policy) =>
       resolveNoteTitle(vault, "[[Old]]", processDirsEnv(), defaultConfigPath(), policy),
   },

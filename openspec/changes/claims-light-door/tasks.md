@@ -6,7 +6,7 @@
 
 ## 2. Door and opener
 
-- [x] 2.1 `src/core/claims/open.ts` with the 21 groups, `groups(...)` and the types.
+- [x] 2.1 `src/core/claims/open.ts` with the 23 groups, `groups(...)` and the types.
 - [x] 2.2 `src/core/claims/index.ts` holds the opener and the types only; the facts a kernel door declares are gone.
 - [x] 2.3 The door test states the removals and additions, and holds each group to its files and each member to the binding of its file; the load test pins the eager closure and the literal group imports.
 

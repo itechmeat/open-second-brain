@@ -18,7 +18,7 @@ import { join } from "node:path";
 
 import { unsetBrainSetting } from "../../../src/core/brain/policy/settings-write.ts";
 import { loadVaultMap } from "../../../src/core/brain/portability/role-tokens.ts";
-import { VAULT_MAP_SETTING } from "../../../src/core/brain/portability/vault-map-document.ts";
+import { VAULT_MAP_SETTING } from "../../../src/core/paths/index.ts";
 import {
   SETTING_SET_KIND,
   SETTING_UNSET_KIND,
