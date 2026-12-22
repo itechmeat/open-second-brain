@@ -4,7 +4,7 @@
 
 ### Requirement: One declared custody boundary
 
-The unit `src/core/brain/secrets/` SHALL declare `core/brain/secrets` as domain tier 2 and reach the level declared. Its only door SHALL be `index.ts` with explicit named re-exports of local bindings and separate type exports. Verification SHALL pin both inventories. The value inventory SHALL include `resolveNamedSecret` from the resolver file, and `copyOwnerOnly` and `ensureOwnerOnlyRoot` from the owner-only copy.
+The unit `src/core/brain/secrets/` SHALL declare `core/brain/secrets` as domain tier 2 and reach the level declared. Its only door SHALL be `index.ts` with explicit named re-exports of local bindings and separate type exports. Verification SHALL pin both inventories. The value inventory SHALL include `resolveNamedSecret` from the resolver file, and `copyOwnerOnly` and `ensureOwnerOnlyRoot` from `owner-copy.ts`, the file that defines them.
 
 #### Scenario: The module is declared
 
@@ -39,5 +39,5 @@ The unit `src/core/brain/secrets/` SHALL declare `core/brain/secrets` as domain 
 
 #### Scenario: The composer of the migration takes the owner-only copies
 
-- **WHEN** the builder of the host record of the store migration resolves
+- **WHEN** the builder of the host record of the store migration or the applying form of the state move resolves
 - **THEN** its `copyOwnerOnly` and `ensureOwnerOnlyRoot` are the bindings the door exports, the door test lists both names, no file of the store migration imports the door for them, and the door loads no file it did not load before

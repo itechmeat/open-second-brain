@@ -36,7 +36,7 @@ The directory `src/core/store-migration/` SHALL be the declared module `core/sto
 
 ### Requirement: Every value is a member of a group
 
-`openStoreMigration()` SHALL return a handle with the method `groups` and one method for each group of the design. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. Opening the handle SHALL load no file and hold no state.
+`openStoreMigration()` SHALL return a handle with the method `groups` and one method for each of its 12 groups: `run`, `plan`, `rollback`, `removal`, `gate`, `worker`, `removalWorker`, `update`, `transition`, `relocation`, `state` and `report`. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. Opening the handle SHALL load no file and hold no state.
 
 #### Scenario: A group is loaded
 
@@ -68,7 +68,7 @@ No file of the module SHALL import a host module or a module after `core/store-m
 
 ### Requirement: A missing operation is refused by name
 
-Every operation of another module, every process fact and every resolved place the module uses SHALL come from its caller through a parameter that names only the members the function reads. No member SHALL have a default or be optional. An entry point SHALL refuse a missing member by its name before its first read or write. A resolved value such as the empty device id SHALL keep its present meaning.
+Every operation of another module, every process fact and every resolved place the module uses SHALL come from its caller through a parameter that names only the members the function reads. No member SHALL have a default or be optional. An entry point SHALL refuse a missing member by its name before its first read or write and before any early answer. A resolved value such as the empty device id SHALL keep its present meaning.
 
 #### Scenario: A missing member
 
@@ -80,6 +80,21 @@ Every operation of another module, every process fact and every resolved place t
 - **WHEN** the automatic worker, the update step, the late import, the legacy scan or the lane repair runs without an operation
 - **THEN** the refusal reaches the caller, and no outcome, problem line or absent result stands in its place
 
+#### Scenario: The refusals the module had before
+
+- **WHEN** the host record, the launcher, the owner protection or the platform folders are missing
+- **THEN** the refusal keeps its message and is a `MissingOperationError`
+
+#### Scenario: A skipped update
+
+- **WHEN** the update step is told to skip and lacks an operation
+- **THEN** it refuses by name and does not answer that it skipped
+
+#### Scenario: A diagnostic meets the defect of another module
+
+- **WHEN** the doctor, the status or the notices of a session have every member of this module and an operation of another module is missing below one block
+- **THEN** that block degrades as today and the others are shown
+
 #### Scenario: A failure that is absorbed today
 
 - **WHEN** one of those operations is present and fails for another reason
@@ -87,12 +102,22 @@ Every operation of another module, every process fact and every resolved place t
 
 ### Requirement: The composer passes the real operations
 
-The one builder of the host record SHALL take the owner-only copies from the secrets door, the preference bodies from the rules door and the owner protection from the host. No other shipped file SHALL build that record. `ensureVaultCurrent` SHALL call the builder on its foreground path only.
+The one builder of the host record SHALL take the owner-only copies from the secrets door, the preference bodies from the rules door and the owner protection from the host. No other shipped file SHALL build that record. Every other composer SHALL pass the bindings the design lists. `ensureVaultCurrent` SHALL refuse a missing builder at its entry and call it on its foreground path only.
 
 #### Scenario: A permissive copy
 
 - **WHEN** the builder passes a copy function that is not the binding of the secrets door
 - **THEN** the composer test fails and names the member
+
+#### Scenario: A permissive process check
+
+- **WHEN** a composer passes a process check that is not the binding of its owner
+- **THEN** the composer test fails and names the member and the composer
+
+#### Scenario: An opt-out
+
+- **WHEN** the configuration turns the automatic migration or removal off
+- **THEN** the module receives it as off, and no worker of that kind starts
 
 #### Scenario: A session start
 
@@ -127,29 +152,48 @@ At every traced hook and every route of another module the number of loaded file
 - **WHEN** `runtime-notices.ts` imports the removal notice from the file of the removal worker again
 - **THEN** the load test names the added files and fails
 
-### Requirement: Unknown and torn state is refused
+### Requirement: Unknown state is refused or taken as unreadable
 
-Every entry point SHALL refuse a store of an unknown format, a state move manifest of an unknown version and a run state with an unknown phase before its first write. A torn or missing backup manifest SHALL stop a resume before the switch and SHALL refuse a rollback. The run state SHALL be replaced whole.
+Every entry that opens the store SHALL refuse a store of an unknown format before it writes to the store or the vault. A state move manifest of an unknown version or source type SHALL be refused. A run state with an unknown phase SHALL never be read as finished. The run state SHALL be replaced whole. The tests of the capability `store-migration-interruption` and those of torn state files, restored paths and unknown formats SHALL pass unchanged.
 
 #### Scenario: A newer store
 
-- **WHEN** a migration, a resume, a rollback, a removal, a late import, a worker, an update, a move into the vault, a dry run or a lane repair meets a store of a newer format
-- **THEN** it refuses or reports that, and the vault, the store and the state folder are unchanged
+- **WHEN** a migration, a resume, a rollback, a removal, a late import, an update, a move into the vault or a lane repair meets a store of a newer format
+- **THEN** it refuses or reports that, and the vault and the store are unchanged
+
+#### Scenario: The automatic worker meets a newer store
+
+- **WHEN** the automatic worker meets a store of a newer format
+- **THEN** the vault and the store are unchanged, and at most its own record that it waits is written
+
+#### Scenario: A manifest of another version
+
+- **WHEN** a state move or its rollback reads a manifest whose `schema_version` or `source_type` it does not know
+- **THEN** it refuses, and neither root changes
 
 #### Scenario: An unknown phase
 
 - **WHEN** `state.json` holds a phase this release does not know
-- **THEN** no entry treats the run as finished and no removal starts
-
-#### Scenario: A torn backup manifest
-
-- **WHEN** the backup manifest is cut in the middle and a rollback runs
-- **THEN** it is refused and the legacy tree is unchanged
+- **THEN** no entry treats the run as finished, the automatic path takes the state as unreadable, and a manual run takes its own backup before it imports
 
 #### Scenario: A write that fails
 
 - **WHEN** the write of `state.json` fails before its rename
 - **THEN** the earlier state is read
+
+### Requirement: A run keeps the order of its steps
+
+A migration SHALL take the gate, record the run, take the snapshot and the backups, import, verify, import the settings, write `migration-done` on the first machine and `device-switched`, write the switch marker, bind the vault, settle the view writer and release the gate, in this order.
+
+#### Scenario: The steps are observed
+
+- **WHEN** a migration of the first machine runs with an observer at each step
+- **THEN** the steps arrive in this order, and at each one the state on disk is that of the steps before it
+
+#### Scenario: Two steps are exchanged
+
+- **WHEN** the switch is recorded before the verification
+- **THEN** the order test fails and names the step
 
 ### Requirement: A run of an earlier release is finished
 
@@ -260,11 +304,6 @@ In every reachable state each legacy item that a rebuild cannot recreate SHALL b
 - **WHEN** a rollback runs after the legacy tree left the vault
 - **THEN** it is refused and nothing changes
 
-#### Scenario: An archive on another volume
-
-- **WHEN** the archive lies on another volume than the vault, and the removal stops during the copy or during the deletion of the source and resumes
-- **THEN** at every stop each file is whole in the vault or in the archive, and after the resumed run each one is in the archive once
-
 ### Requirement: The legacy tree waits for the whole cohort
 
 The removal SHALL refuse while any cohort device has neither switched nor been retired by hand or by silence, or while a switched device's switch record or cut has not arrived. `--force` SHALL pass a pending device and SHALL NOT pass a store shard that cannot be read.
@@ -322,14 +361,9 @@ A rollback SHALL restore the whole legacy tree from the snapshot and the backups
 - **WHEN** the snapshot already holds a record
 - **THEN** the rollback does not write it back
 
-#### Scenario: A stop inside one file
-
-- **WHEN** a rollback stops while it restores a page and resumes
-- **THEN** the page equals the snapshot byte for byte, and the store gained no record from a half page
-
 ### Requirement: Vaults do not affect each other
 
-Operations of the module on one vault SHALL change nothing in another vault, its gate, its journal or its device-local migration state, and every handle the operations open SHALL be closed when they return.
+Operations of the module on one vault SHALL change nothing in another vault, its gate, its journal or its device-local migration state, and every handle the operations open SHALL be closed when they return. A machine holds one migration backup for each store, so a rollback of a vault whose backup it does not hold SHALL be refused.
 
 #### Scenario: Two vaults in one process
 
@@ -396,21 +430,30 @@ This change SHALL move no source file and SHALL create no relocation shim. Files
 #### Scenario: The diff holds no rename and no copy
 
 - **WHEN** the renames and copies of the change under `src` and `hooks` are listed against the merged base, with rename and copy detection on, and the forwarding files of the tree are counted on the base and on the result
-- **THEN** no rename and no copy is listed, and the two counts are equal
+- **THEN** no rename and no copy is listed, and the second count is not above the first
 
 #### Scenario: A file is moved with a forwarding file
 
 - **WHEN** a file of the module is moved to another directory and a forwarding file is left at its old path
 - **THEN** the check prints a copy line for the new path, the count of forwarding files grows by one, and acceptance fails
 
-### Requirement: The inventory row of the gate file is resolved
+### Requirement: The inventory rows of the storage files are resolved
 
-The row of the store remainder inventory that names `core/store-migration` SHALL name the storage owner of `src/core/migration-gate.ts` no later than the declaration, and that file SHALL stay in storage.
+The row of the store remainder inventory that names `core/store-migration` SHALL name the storage owner of `src/core/migration-gate.ts` no later than the declaration, and that file SHALL stay in storage. A name that moves into `src/core/store/constants.ts` SHALL join the storage row of that file in the same change.
 
 #### Scenario: The row would expire
 
 - **WHEN** the declaration is added while a row still names `core/store-migration` with a predicate the declaration makes true
 - **THEN** the inventory test of the store door fails and names the row
+
+### Requirement: The contract page states the promises
+
+`docs/modules/core/store-migration.md` SHALL have at most 80 lines, with the state on disk, the files appended in place, the exceptions and seven promises, each held by one test through the door. The unit SHALL carry no C2, C3 or L1 entry.
+
+#### Scenario: A promise without a test
+
+- **WHEN** the promise test of one number is removed
+- **THEN** the count of promises and tests differs, and acceptance fails
 
 ### Requirement: Every guard and promise has a disabled-behaviour run
 

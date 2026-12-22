@@ -25,12 +25,17 @@ The door SHALL expose only the named values and whole-statement types of the des
 
 ### Requirement: The policy handle has a read group for the settings import
 
-The policy handle SHALL have the further group `settingsImport`, which holds `brainConfigKey`, `brainKeyHome`, `BRAIN_YAML_KEYS`, `PERMISSIONS_DOCUMENT_REL`, `PERMISSIONS_DOCUMENT_SETTING`, `storedPermissionsText` and `legacyPermissionsConflict`. Its method SHALL import only the files that declare them: `settings-keys.ts` and, under `permissions/`, `document.ts`, `document-source.ts` and `legacy-conflict.ts`. Every member the handle had before SHALL stay in its group.
+The policy handle SHALL have the further group `settingsImport`, which holds `brainConfigKey`, `brainKeyHome`, `BRAIN_YAML_KEYS`, `PERMISSIONS_DOCUMENT_REL`, `PERMISSIONS_DOCUMENT_SETTING`, `storedPermissionsText`, `legacyPermissionsConflict` and `DEFAULT_BRAIN_CONFIG`. The door SHALL export its type `PolicySettingsImportGroup`. Every member the handle had before SHALL stay in its group.
 
 #### Scenario: A migration imports the settings
 
 - **WHEN** a caller loads the group `settingsImport` in a fresh process
-- **THEN** its method imports the four files alone, and the settings writer and the freeze writer are not loaded for it
+- **THEN** its method imports `settings-keys.ts`, `defaults.ts` and, under `permissions/`, `document.ts`, `document-source.ts` and `legacy-conflict.ts` alone, and the settings writer and the freeze writer are not loaded for it
+
+#### Scenario: A repeated member
+
+- **WHEN** the groups `settings` and `settingsImport` resolve
+- **THEN** `DEFAULT_BRAIN_CONFIG` is the same binding in both
 
 #### Scenario: The handle is closed
 
