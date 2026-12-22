@@ -10,7 +10,7 @@ Use temporary roots from `tests/helpers/temp-dir.ts` and synthetic inputs. Run c
 
 - [x] A0.1 Measure the base of the part: the static value closure of every entry, hook and literal dynamic target (the design listing), the traced figures of the 13 rules commands, `brain note`, the eight rules tools and `brain_note`, the 24 hook rows of `tests/hooks/hook-load-pins.test.ts`, and `bun run boundaries:measure -- --save` for the comparison of A5.
 - [x] A0.2 Record the decisions beyond the specification:
-  - Two pull requests. Part A needs no notes door and carries no declaration or door. Part B needs notes pull requests 2a and 2b merged. If the first measured count of part B exceeds 90 changed paths, the route moves of Decision 5 and the archive move whole to pull request 3c.
+  - Two pull requests. Part A needs no notes door and carries no declaration or door. Part B needs notes pull requests 2a and 2b merged.
   - No new source file except `src/core/brain/link-graph/index.ts`. The three format names go into the existing `src/core/text/plain-text.ts`; every new type, port or holder goes into an existing file. A new file in the text or paths closure costs every traced route one file; five new kernel files added five files to every route.
   - The load rule applies to every door edge. Before writing a static import of a door into a file, compare the static closure of every load point with and without the door (design Decision 4). Class 1, no load point grows, is allowed. Class 2, only owned routes of the link graph grow, is allowed and pinned. Class 3, a hook entry, an entry file or a route pinned by another module would rise above its pin, is forbidden; the remedy in order is to lower pure facts into an existing kernel file, put the members on a context the function already takes, composed by the caller at its async demand point, or stop and report. Class 4, only other unpinned routes or dynamic targets grow, is allowed as an accepted load listed exactly in `accepted-loads.json` with the reason "forced door edge (D6)".
   - Claims members travel through the options object of `acceptBridge`; policy members travel with the configuration read (design Decision 3).
@@ -42,7 +42,7 @@ Use temporary roots from `tests/helpers/temp-dir.ts` and synthetic inputs. Run c
 ### B0. Establish the base
 
 - [x] B0.1 Re-measure on the base of the part: the inventory of the door, every incoming and outgoing pair, the static closure of every load point, the traced figures of the owned commands and tools and of every foreign route that reads the graph, and the 24 hook rows.
-- [x] B0.2 Record the decisions beyond the specification: one light door instead of eager re-exports, the operations of rules, claims, notes and policy from the caller, one pull request, and the accepted growth of `brain orphan-repair` by at most four files.
+- [x] B0.2 Record the decisions beyond the specification: one light door instead of eager re-exports, the operations of rules, claims, notes and policy from the caller, one pull request whatever its number of paths, because a required member and the callers that fill it cannot land apart, and the accepted growth of `brain orphan-repair` by at most four files.
 
 ### B1. Ports and consumers
 

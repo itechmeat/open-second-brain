@@ -45,5 +45,5 @@ Median of 42 runs per side, in interleaved batches of seven.
 
 - The door has one value, 15 groups and 46 members, and its static closure is two files.
 - The declaration allows seven modules and has 34 exceptions. The sessions declaration loses its mining exception.
-- Three shipped inner imports stay recorded: `src/core/brain/index.ts`, `src/core/search/graph-prepass.ts` and `src/core/search/result-filters.ts` (design Decision 5). The other recorded pairs are test imports of private names.
+- Three shipped inner imports stay recorded: `src/core/brain/index.ts`, `src/core/search/graph-prepass.ts` and `src/core/search/result-filters.ts` (design Decision 5). Beside them 31 test imports from 26 files stay recorded, each of a file from which the test takes at least one name the door does not serve.
 - The table of the partition census keeps its bytes. Following the operations a function takes from its caller through the ports of this module restored one read of the repair plan of the doctor, which the census would otherwise have lost.

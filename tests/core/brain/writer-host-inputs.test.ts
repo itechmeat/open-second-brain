@@ -15,10 +15,7 @@ import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
 import { buildCaptureBoundary } from "../../../src/core/rules/capture-boundary.ts";
 import { ingestSource } from "../../../src/core/sources/ingest/ingest.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
-import {
-  REPAIR_CONFIRM_PHRASE,
-  runRepairLane,
-} from "../../../src/core/brain/link-graph/repair-lane.ts";
+import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import { appendBrainNote } from "../../../src/core/brain/notes/note.ts";
 import { createNote } from "../../../src/core/brain/notes/create-note.ts";
 import { applyNoteRevert } from "../../../src/core/brain/notes/revert.ts";
@@ -35,6 +32,8 @@ import { applyWriteBatch } from "../../../src/core/brain/notes/write-batch.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import { testPortabilityPolicy } from "../../helpers/portability-policy.ts";
+
+const { REPAIR_CONFIRM_PHRASE, runRepairLane } = await openLinkGraph().repairLane();
 
 const mkTemp = tempDirs();
 

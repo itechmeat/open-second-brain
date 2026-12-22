@@ -10,9 +10,11 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { buildBacklinkIndex } from "../../../src/core/brain/link-graph/backlinks.ts";
+import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
+
+const { buildBacklinkIndex } = await openLinkGraph().backlinks();
 
 let vault: string;
 
