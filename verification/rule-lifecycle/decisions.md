@@ -178,3 +178,14 @@ a development machine with a warm Apalache; the longest, the invariant
 kept traces took 22 seconds on the TypeScript simulator. The sum of the
 protocol is 329 seconds, within the 900 seconds rule 13 allows a leg of 30
 minutes.
+
+The same check is the slowest where the machine is slow: on one run of
+the leg it reached the limit of one check, 180 seconds at the time, and
+ended `INCONCLUSIVE`, while the next slowest check took 62 seconds. That
+limit is 360 seconds since the change `model-check-limit`, so the check
+has room on a slow machine. With it the leg stays within its budget:
+that run took 648 seconds as a whole with the check stopped at 180
+seconds, so the leg takes at most 828 seconds when the check uses the
+whole limit, under the 900 seconds of rule 13. No bound, model, trace,
+fault or verdict rule changed, and a check that reaches the limit still
+ends `INCONCLUSIVE` and fails the gate.
