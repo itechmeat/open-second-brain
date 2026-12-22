@@ -496,7 +496,10 @@ export function writeBoard(
   if (caller.authority === "agent" && callerGroup === null)
     return refusedWith(refused("no-group", NO_GROUP_MESSAGE));
   if (activeOperationPrivate()) return refusedWith(refused("invalid", PRIVATE_OPERATION_MESSAGE));
-  assertStoreNativeWrite(call.configPath !== undefined ? { configPath: call.configPath } : {});
+  const config = call.configPath !== undefined ? { configPath: call.configPath } : {};
+  assertStoreNativeWrite(config);
+  // The vault the caller serves may be another than the configured one: its stop holds too.
+  if (typeof call.vault === "string") assertStoreNativeWrite({ ...config, vault: call.vault });
   const agent = caller.agent ?? resolveAgentName(call.configPath);
   let done: WriteDone | Refused;
   try {
@@ -1123,7 +1126,12 @@ export function pulseRenumberDisplaced(store: StoreHandle, configPath?: string):
     };
     const tail = renumbersDue(() => view, "all", apply);
     if (tail.length === 0) return 0;
-    assertStoreNativeWrite(configPath !== undefined ? { configPath } : {});
+    // The configured vault speaks for the configured store alone: once the
+    // configuration names another store, the append's own check of `store` holds.
+    const named = openPulseStore(configPath).store;
+    if (named === null || named.storeId === store.storeId) {
+      assertStoreNativeWrite(configPath !== undefined ? { configPath } : {});
+    }
     storeWrite(
       () =>
         tail.map((r) => ({

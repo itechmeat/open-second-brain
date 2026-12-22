@@ -97,6 +97,7 @@ import {
 } from "../../config.ts";
 import { atomicWriteText } from "../../fs-atomic.ts";
 import { MigrationInProgressError } from "../../migration-gate.ts";
+import { isContentStop } from "../../store/content-write-gates.ts";
 import { VaultFrozenError } from "../../store/freeze-gate.ts";
 import { LockBusyError, withLocalLock, withLockWaitCap } from "../../store/local-lock.ts";
 import { StoreWriteError } from "../../store/store-write.ts";
@@ -241,6 +242,11 @@ export interface WatchTick {
    * runs, and the next check tries again.
    */
   readonly renumberProblem: string | null;
+  /**
+   * What tells one {@link renumberProblem} from another: the message of a
+   * running migration changes with its progress, the run does not.
+   */
+  readonly renumberProblemKey: string | null;
   /** Whether this machine writes the Markdown page; `null` when the settings cannot be read whole. */
   readonly writer: boolean | null;
   /** The last complete snapshot on disk, `null` when none was ever written. */
@@ -305,19 +311,27 @@ function hasDisplaced(snapshot: PulseSnapshot): boolean {
  * device, another store) is a fault of the machine and not one to wait out.
  */
 function isStoreRefusal(err: unknown): err is Error {
-  const cause = err instanceof StoreWriteError ? err.cause : err;
   return (
-    cause instanceof VaultFrozenError ||
-    cause instanceof MigrationInProgressError ||
+    isContentStop(err) ||
     (err instanceof StoreWriteError &&
       (err.reason === "partition-unavailable" || err.reason === "shared-only"))
   );
 }
 
+/** What one refusal of the store ({@link isStoreRefusal}) is told from another by. */
+function refusalKey(err: Error): string {
+  const cause = err instanceof StoreWriteError ? err.cause : err;
+  if (cause instanceof VaultFrozenError) return `frozen ${cause.frozen_at} ${cause.reason}`;
+  if (cause instanceof MigrationInProgressError) {
+    return `migration ${cause.gate.run_id} ${cause.holder} ${cause.fault?.kind ?? ""}`;
+  }
+  return err.message;
+}
+
 /**
  * One check of the board (see the module docblock). Throws what the
- * store's reads throw, and any failure of a renumber but these: a board lock
- * busy past its wait and a refusal of the store ({@link isStoreRefusal})
+ * store's reads throw, and any failure of a renumber but these: a lock busy
+ * past its wait (the board's or the append's) and a refusal of the store ({@link isStoreRefusal})
  * leave the renumbers to the next check.
  */
 export function runWatchTick(store: StoreHandle, options: WatchTickOptions): WatchTick {
@@ -337,6 +351,7 @@ export function runWatchTick(store: StoreHandle, options: WatchTickOptions): Wat
       rebuilt: false,
       renumbered: 0,
       renumberProblem: null,
+      renumberProblemKey: null,
       writer: pulseViewWriterRole(store),
       snapshot: readPulseSnapshot(store),
       change: null,
@@ -346,14 +361,20 @@ export function runWatchTick(store: StoreHandle, options: WatchTickOptions): Wat
   let changedAt = newestChange(result);
   let renumbered = 0;
   let renumberProblem: string | null = null;
+  let renumberProblemKey: string | null = null;
   if (hasDisplaced(result.snapshot)) {
     try {
       renumbered = pulseRenumberDisplaced(store, configPath);
     } catch (err) {
       // A refused append must not keep the board from the page: the reason
       // is the check's answer, and anything but a refusal of the store ends it.
-      if (isStoreRefusal(err)) renumberProblem = err.message;
-      else if (!(err instanceof LockBusyError)) throw err;
+      if (isStoreRefusal(err)) {
+        renumberProblem = err.message;
+        renumberProblemKey = refusalKey(err);
+        // The board's lock, or the append's own, which the store write wraps.
+      } else if (!((err instanceof StoreWriteError ? err.cause : err) instanceof LockBusyError)) {
+        throw err;
+      }
     }
     if (renumbered > 0) {
       const again = refreshPulse(store, refreshOptions);
@@ -364,6 +385,7 @@ export function runWatchTick(store: StoreHandle, options: WatchTickOptions): Wat
           rebuilt,
           renumbered,
           renumberProblem,
+          renumberProblemKey,
           writer: pulseViewWriterRole(store),
           snapshot: readPulseSnapshot(store),
           change: null,
@@ -393,6 +415,7 @@ export function runWatchTick(store: StoreHandle, options: WatchTickOptions): Wat
     rebuilt,
     renumbered,
     renumberProblem,
+    renumberProblemKey,
     writer,
     snapshot,
     change:
@@ -1086,7 +1109,7 @@ export async function startPulseWatch(
     }, 0);
 
   let previousWriter: boolean | null | undefined;
-  // Why the last check's renumbers wait, `null` when none does: logged when it changes.
+  // Why the renumbers wait (`renumberProblemKey`), `null` when none does: logged when it changes.
   let renumberProblem: string | null = null;
   // When the last check began, before it read the board.
   let checkedAt = Number.NEGATIVE_INFINITY;
@@ -1141,10 +1164,14 @@ export async function startPulseWatch(
             "complete page is kept and the next check tries again",
         );
       }
-      if (tick.renumberProblem !== null && tick.renumberProblem !== renumberProblem) {
+      if (tick.renumberProblem !== null && tick.renumberProblemKey !== renumberProblem) {
         log(`a displaced item keeps its number for now: ${tick.renumberProblem}`);
       }
-      if (tick.incomplete.length === 0) renumberProblem = tick.renumberProblem;
+      if (tick.renumberProblemKey !== null) renumberProblem = tick.renumberProblemKey;
+      // A check that met a busy lock says nothing of the store: the item is still displaced.
+      else if (tick.incomplete.length === 0 && !(tick.snapshot && hasDisplaced(tick.snapshot))) {
+        renumberProblem = null;
+      }
       if (tick.renumbered > 0) {
         log(`renumbered ${tick.renumbered} item(s) displaced by a collision`);
       }
