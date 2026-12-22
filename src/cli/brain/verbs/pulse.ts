@@ -115,11 +115,17 @@ const head = (text: string): string => text.slice(0, PULSE_TRIGGER_TEST_OUTPUT_C
 async function cmdTrigger(argv: ReadonlyArray<string>): Promise<number> {
   const [sub, ...rest] = argv;
   const configPath = defaultConfigPath();
+  const dispatcherHost = async () =>
+    (await import("../../../core/runtime/pulse-command.ts")).pulseDispatcherHost();
   if (sub === "run") {
     if (rest.length > 0) return usageError(TRIGGER_USAGE);
     const opened = openPulseStore(configPath);
     if (opened.store === null) return fail(`pulse trigger run: ${opened.cause}`);
-    return await runPulseDispatcher(opened.store, { configPath, now: Date.now });
+    return await runPulseDispatcher(opened.store, {
+      configPath,
+      now: Date.now,
+      host: await dispatcherHost(),
+    });
   }
   if (sub !== "test") return usageError(TRIGGER_USAGE);
   let parsed: ReturnType<typeof parse>;
@@ -133,7 +139,7 @@ async function cmdTrigger(argv: ReadonlyArray<string>): Promise<number> {
   const { flags, positional } = parsed;
   if (positional.length > 0) return usageError(TRIGGER_USAGE);
   const opened = openPulseStore(configPath);
-  const tested = await testPulseCommand(opened.store, configPath);
+  const tested = await testPulseCommand(opened.store, configPath, await dispatcherHost());
   if (tested.kind === "no-command") {
     return fail(
       `pulse trigger test: no pulse_command is set in the machine config (${configPath})`,

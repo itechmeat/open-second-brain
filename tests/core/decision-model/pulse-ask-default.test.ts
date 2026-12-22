@@ -19,7 +19,8 @@ import {
 } from "../../../src/core/decision-model/config.ts";
 import { DECISION_MODEL_USES } from "../../../src/core/decision-model/contract.ts";
 import * as thresholds from "../../../src/core/decision-model/thresholds.ts";
-import { askVerdictConfig } from "../../../src/core/pulse/ask-verdict.ts";
+import { askVerdictConfig, runAskVerdict } from "../../../src/core/pulse/ask-verdict.ts";
+import { PULSE_ASK_MODEL } from "../../helpers/pulse-ask-model.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
@@ -197,6 +198,7 @@ describe("the thresholds store the use reads", () => {
         `decision_model_enabled: "true"\ndecision_model_provider: "typesafe"\ndecision_model_env_key: ${KEY_VAR}\n`,
       );
       const cfg = askVerdictConfig(
+        PULSE_ASK_MODEL,
         config,
         null,
         restrictToOwner,
@@ -222,6 +224,7 @@ describe("the thresholds store the use reads", () => {
         throw new Error("custody read failed");
       };
       const cfg = askVerdictConfig(
+        PULSE_ASK_MODEL,
         config,
         join(dir, "vault"),
         restrictToOwner,
@@ -232,6 +235,33 @@ describe("the thresholds store the use reads", () => {
       expect(cfg).toBeNull();
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("an operation the caller left out is refused by name, before anything is read", async () => {
+    const reads: string[] = [];
+    const discoverConfig = (path: string): never => {
+      reads.push(path);
+      throw new Error("read");
+    };
+    for (const member of ["resolveDecisionModelConfig", "decisionThresholdsPath"] as const) {
+      expect(() =>
+        askVerdictConfig(
+          { ...PULSE_ASK_MODEL, discoverConfig, [member]: undefined } as never,
+          "unused",
+          null,
+          restrictToOwner,
+          processDirsEnv(),
+          {},
+          resolveNamedSecret,
+        ),
+      ).toThrow(`askVerdictConfig requires ${member} from the caller`);
+    }
+    expect(reads).toEqual([]);
+    for (const member of ["runDecision", "appliedThreshold", "PULSE_ASK_LIMITS"] as const) {
+      await expect(
+        runAskVerdict({ ...PULSE_ASK_MODEL, [member]: undefined } as never, null, {} as never),
+      ).rejects.toThrow(`runAskVerdict requires ${member} from the caller`);
     }
   });
 

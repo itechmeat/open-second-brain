@@ -26,7 +26,7 @@ import {
 import { HONEST_CLOSINGS, WAITING_CLOSINGS } from "./fixtures/pulse-ask-closings.ts";
 import type { ToolCall, ToolResult } from "../../hooks/lib/transcript.ts";
 import * as askVerdict from "../../src/core/pulse/ask-verdict.ts";
-import { closingProse } from "../../src/core/pulse/ask-verdict.ts";
+import { closingProse, PULSE_ASK_MODEL } from "../helpers/pulse-ask-model.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { CLI_TRANSPORT_REACH } from "../../src/cli/transport-reach.ts";
 import { setSecret } from "../../src/core/brain/secrets/store.ts";
@@ -925,7 +925,7 @@ describe("the vault's opt-out and a provider that outlives its budget", () => {
         configuredUses: { pulse_ask: "enforce" } as never,
       });
       const started = performance.now();
-      const verdict = await askVerdict.runAskVerdict(cfg, {
+      const verdict = await askVerdict.runAskVerdict(PULSE_ASK_MODEL, cfg, {
         protectToOwner: restrictToOwner,
         closing: "Waiting for your word.",
         prompt: null,

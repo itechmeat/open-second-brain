@@ -19,7 +19,7 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import { closingProse, openingProse } from "../../src/core/pulse/ask-verdict.ts";
+import { closingProse, openingProse } from "../helpers/pulse-ask-model.ts";
 
 /** Whole: no cut, so every line that survives is in the output. */
 const ALL = 1_000_000;

@@ -40,8 +40,6 @@ import { atomicWriteText } from "../fs-atomic.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { processAlive } from "../runtime/process-alive.ts";
-import { processStartIdentity } from "../runtime/process-identity.ts";
-import { holderLiveness, type HolderProbes } from "../store/holder-liveness.ts";
 import {
   PULSE_ITEM_KINDS,
   PULSE_REFRESH_LOCK,
@@ -57,6 +55,7 @@ import {
   PULSE_WAITING,
   pulseOneLine,
 } from "./constants.ts";
+import type { PulseDispatcherHost } from "./dispatcher-host.ts";
 import { PULSE_STRINGS, pulseGroupLabel, type PulseStrings } from "./i18n.ts";
 import type { PulseLaunchOperations } from "./view-operations.ts";
 import { parseSpelling, resolveSpelling } from "./resolver.ts";
@@ -83,12 +82,6 @@ import {
   type SnapshotDiffEntry,
   type SpellingIndex,
 } from "./types.ts";
-
-/** The two looks at a running process the liveness rule of storage judges a holder with. */
-const HOLDER_PROBES: HolderProbes = {
-  alive: (pid) => processAlive(pid),
-  identity: (pid, timeoutMs) => processStartIdentity(pid, timeoutMs),
-};
 
 /** The change command's files and the refresh lock beside them. */
 export interface PulseTriggerFiles {
@@ -996,14 +989,15 @@ export function dispatcherRuns(
 export function dispatcherTrulyRuns(
   holder: PulseTriggerHolder,
   now: number,
-  configPath?: string,
+  configPath: string | undefined,
+  host: Pick<PulseDispatcherHost, "alive" | "liveness">,
 ): boolean {
-  if (!processAlive(holder.pid)) return false;
+  if (!host.alive(holder.pid)) return false;
   const bound = freshBeatMs(configPath);
   const age = beatAge(holder, now);
   if (age <= bound) return true;
   if (age > 2 * bound) return false;
-  return holderLiveness(holder.pid, holder.started, HOLDER_PROBES) === "alive";
+  return host.liveness(holder.pid, holder.started) === "alive";
 }
 
 /** What {@link configuredPulseCommand} answers. */

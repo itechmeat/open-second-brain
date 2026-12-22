@@ -33,6 +33,7 @@ import { appendRecord } from "../../src/core/store/appender.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
 import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
 import { readPulseRecords, foldPulse } from "../../src/core/pulse/fold.ts";
+import { pulseDispatcherHost } from "../../src/core/runtime/pulse-command.ts";
 import {
   pulseRead,
   pulseWrite,
@@ -562,7 +563,9 @@ describe("writes equal to the board's function", () => {
     const before = treeBytes(join(a.storeRoot, "shared"));
     const result = await cli(a, ["trigger", "test", "--json"]);
     expect({ code: result.returncode, stderr: result.stderr }).toEqual({ code: 0, stderr: "" });
-    const direct = await withEnvAsync(b.env, () => testPulseCommand(b.handle, b.config));
+    const direct = await withEnvAsync(b.env, () =>
+      testPulseCommand(b.handle, b.config, pulseDispatcherHost()),
+    );
     expect(direct.kind).toBe("ran");
     if (direct.kind !== "ran") return;
     expect(JSON.parse(result.stdout)).toEqual({
@@ -595,7 +598,11 @@ describe("writes equal to the board's function", () => {
     expect({ code: result.returncode, stdout: result.stdout }).toEqual({ code: 0, stdout: "" });
     const { runPulseDispatcher } = await import("../../src/core/pulse/trigger-run.ts");
     const direct = await withEnvAsync(b.env, () =>
-      runPulseDispatcher(b.handle, { configPath: b.config, now: Date.now }),
+      runPulseDispatcher(b.handle, {
+        configPath: b.config,
+        now: Date.now,
+        host: pulseDispatcherHost(),
+      }),
     );
     expect(direct).toBe(0);
   });

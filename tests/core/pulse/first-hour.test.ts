@@ -29,6 +29,7 @@ import {
   PULSE_RENUMBER_KIND,
   PULSE_STREAM,
 } from "../../../src/core/pulse/constants.ts";
+import { pulseDispatcherHost } from "../../../src/core/runtime/pulse-command.ts";
 import { foldPulse, recordMs } from "../../../src/core/pulse/fold.ts";
 import { adoptPulseGroup } from "../../../src/core/pulse/adopt.ts";
 import { pulseWrite, type PulseCaller } from "../../../src/core/pulse/handler.ts";
@@ -190,7 +191,13 @@ const records = (): StoreRecord[] =>
 const entry = {
   dispatcher: async (): Promise<void> => {
     holdDispatcher();
-    expect(await runPulseDispatcher(handle, { configPath: config, now: Date.now })).toBe(0);
+    expect(
+      await runPulseDispatcher(handle, {
+        configPath: config,
+        now: Date.now,
+        host: pulseDispatcherHost(),
+      }),
+    ).toBe(0);
   },
   refresh: (): void => {
     holdDispatcher();

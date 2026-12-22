@@ -27,6 +27,7 @@ import {
   PULSE_STREAM,
   PULSE_TRANSITION_KIND,
 } from "../../../src/core/pulse/constants.ts";
+import { pulseDispatcherHost } from "../../../src/core/runtime/pulse-command.ts";
 import {
   pulseWrite,
   type PulseCaller,
@@ -1841,7 +1842,11 @@ describe("the change command's document", () => {
   });
 
   const dispatch = (): Promise<number> =>
-    runPulseDispatcher(commandHandle, { configPath: config, now: Date.now });
+    runPulseDispatcher(commandHandle, {
+      configPath: config,
+      now: Date.now,
+      host: pulseDispatcherHost(),
+    });
 
   test("a line change carries the sentence of its write: in the queue and in the document", async () => {
     writeWith({

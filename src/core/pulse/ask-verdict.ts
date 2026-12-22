@@ -24,25 +24,29 @@
  *
  * The mode is the use's (`decisionModel_uses`), `enforce` by default where
  * a decision model is enabled (`resolveDecisionModelConfig`); `shadow`
- * records the answer and changes nothing. Never throws.
+ * records the answer and changes nothing.
+ *
+ * The decision model comes from the caller (`model-operations.ts`); an
+ * operation it left out is refused by name. Nothing else throws.
  */
 
-import { discoverConfig } from "../config.ts";
-import { decisionModelModeFor, resolveDecisionModelConfig } from "../decision-model/config.ts";
-import type { ResolvedDecisionModelConfig } from "../decision-model/config-types.ts";
-import type { DecisionProvider } from "../decision-model/contract.ts";
-import { PULSE_ASK_LIMITS, PULSE_ASK_QUESTIONS } from "../decision-model/questions.ts";
-import { mayStartRequest } from "../decision-model/request-floor.ts";
-import { runDecision } from "../decision-model/run.ts";
-import { decisionThresholdsPath } from "../decision-model/thresholds.ts";
-import { appliedThreshold } from "../decision-model/use-thresholds.ts";
+import type {
+  DecisionProvider,
+  ResolvedDecisionModelConfig,
+  ResolveDecisionSecret,
+} from "../decision-model/index.ts";
 import {
-  closingParts,
-  closingProse as preparedClosing,
-  openingProse as preparedOpening,
-} from "./ask-prose.ts";
-import type { OwnerProtection, PlatformDirsEnv } from "../paths/index.ts";
-import type { ResolveDecisionSecret } from "../decision-model/index.ts";
+  MissingOperationError,
+  type OwnerProtection,
+  type PlatformDirsEnv,
+} from "../paths/index.ts";
+import { closingParts, openingProse } from "./ask-prose.ts";
+import type {
+  PulseModelAskOperations,
+  PulseModelConfigOperations,
+  PulseModelOperations,
+} from "./model-operations.ts";
+import { requireMembers } from "./required.ts";
 
 export { fencedLineMask } from "./ask-prose.ts";
 
@@ -70,29 +74,20 @@ export type AskVerdictFn = (input: AskVerdictInput) => Promise<AskVerdict | null
 
 const USE = "pulse_ask" as const;
 
+/** What one question reads, checked before any text is prepared or sent. */
+const ASK_MEMBERS = [
+  "decisionModelModeFor",
+  "appliedThreshold",
+  "mayStartRequest",
+  "runDecision",
+  "PULSE_ASK_LIMITS",
+  "PULSE_ASK_QUESTIONS",
+] as const;
+
 const clip = (text: string, max: number): string => {
   const points = [...text];
   return points.length <= max ? text : points.slice(0, max).join("");
 };
-
-/**
- * The prose a model may read of a last answer, only its closing part
- * (`src/core/pulse/ask-prose.ts`, where the preparation is described).
- */
-export function closingProse(
-  message: string,
-  maxChars: number = PULSE_ASK_LIMITS.answerClipChars,
-): string {
-  return preparedClosing(message, maxChars);
-}
-
-/** The prose a model may read of the owner's last message, only its head; null when none. */
-export function openingProse(
-  message: string | null,
-  maxChars: number = PULSE_ASK_LIMITS.promptClipChars,
-): string | null {
-  return preparedOpening(message, maxChars);
-}
 
 /**
  * How long the decision model may take for the end-of-turn check, in ms:
@@ -108,13 +103,14 @@ export const PULSE_ASK_DECISION_WAIT_MS = 1500;
  * measured rate is the hook's. Pure.
  */
 export function askVerdictInput(
+  model: Pick<PulseModelOperations, "PULSE_ASK_LIMITS">,
   answer: string,
   prompt: string | null,
   protectToOwner: OwnerProtection,
   env: Readonly<Record<string, string | undefined>>,
   resolveSecret: ResolveDecisionSecret,
 ): AskVerdictInput {
-  return askVerdictRequest(answer, prompt, protectToOwner, env, resolveSecret).input;
+  return askVerdictRequest(model, answer, prompt, protectToOwner, env, resolveSecret).input;
 }
 
 /**
@@ -123,17 +119,20 @@ export function askVerdictInput(
  * for an item's token), from one preparation of the answer. Pure.
  */
 export function askVerdictRequest(
+  model: Pick<PulseModelOperations, "PULSE_ASK_LIMITS">,
   answer: string,
   prompt: string | null,
   protectToOwner: OwnerProtection,
   env: Readonly<Record<string, string | undefined>>,
   resolveSecret: ResolveDecisionSecret,
 ): { readonly input: AskVerdictInput; readonly lastLine: string } {
-  const parts = closingParts(answer, PULSE_ASK_LIMITS.answerClipChars);
+  requireMembers("askVerdictRequest", model, ["PULSE_ASK_LIMITS"]);
+  const limits = model.PULSE_ASK_LIMITS;
+  const parts = closingParts(answer, limits.answerClipChars);
   return {
     input: {
       closing: parts.closing,
-      prompt: openingProse(prompt),
+      prompt: openingProse(prompt, limits.promptClipChars),
       remainingMs: PULSE_ASK_DECISION_WAIT_MS,
       protectToOwner,
       env,
@@ -144,30 +143,39 @@ export function askVerdictRequest(
 }
 
 /** Whether the use would run at all under `cfg`. */
-export function askVerdictMode(cfg: ResolvedDecisionModelConfig | null): string {
-  return decisionModelModeFor(cfg, USE);
+export function askVerdictMode(
+  model: Pick<PulseModelOperations, "decisionModelModeFor">,
+  cfg: ResolvedDecisionModelConfig | null,
+): string {
+  requireMembers("askVerdictMode", model, ["decisionModelModeFor"]);
+  return model.decisionModelModeFor(cfg, USE);
 }
 
 /**
  * The verdict of the `pulse_ask` use, or null when the model did not
  * answer in `enforce` (off, shadow, a degrade, a cut-off): the caller
- * then keeps the question-mark rule alone. Never throws.
+ * then keeps the question-mark rule alone. Throws only for an operation
+ * the caller left out.
  */
 export async function runAskVerdict(
+  model: PulseModelAskOperations,
   cfg: ResolvedDecisionModelConfig | null | undefined,
   input: AskVerdictInput,
 ): Promise<AskVerdict | null> {
+  requireMembers("runAskVerdict", model, ASK_MEMBERS);
+  const { PULSE_ASK_LIMITS, PULSE_ASK_QUESTIONS } = model;
   try {
     if (cfg === null || cfg === undefined) return null;
-    const mode = decisionModelModeFor(cfg, USE);
+    const mode = model.decisionModelModeFor(cfg, USE);
     if (mode === "off") return null;
     const budgetMs = Math.max(0, Math.min(cfg.hookBudgetMs, input.remainingMs));
-    if (budgetMs <= 0 || !mayStartRequest(0, input.remainingMs, cfg.hookBudgetMs)) return null;
+    if (budgetMs <= 0 || !model.mayStartRequest(0, input.remainingMs, cfg.hookBudgetMs))
+      return null;
     const closing = clip(input.closing, PULSE_ASK_LIMITS.answerClipChars);
     if (closing === "") return null;
     const prompt =
       input.prompt === null ? "" : clip(input.prompt, PULSE_ASK_LIMITS.promptClipChars);
-    const request = runDecision<null>(
+    const request = model.runDecision<null>(
       USE,
       () => ({ kind: "ok", state: { prompt, answer: closing }, candidateCount: 1, context: null }),
       () => ({ [PULSE_ASK_QUESTIONS.waitId]: PULSE_ASK_QUESTIONS.wait() }),
@@ -185,7 +193,12 @@ export async function runAskVerdict(
           verdict:
             response === null
               ? null
-              : modelVerdict(response.answers[PULSE_ASK_QUESTIONS.waitId], cfg, response.model),
+              : modelVerdict(
+                  model,
+                  response.answers[PULSE_ASK_QUESTIONS.waitId],
+                  cfg,
+                  response.model,
+                ),
         }),
       },
     );
@@ -202,6 +215,7 @@ export async function runAskVerdict(
     }
     if (result === "cutoff" || result.status !== "ok" || result.mode !== "enforce") return null;
     return modelVerdict(
+      model,
       result.response.answers[PULSE_ASK_QUESTIONS.waitId],
       cfg,
       result.response.model,
@@ -215,9 +229,11 @@ export async function runAskVerdict(
  * The verdict of the `pulse_ask` use on a raw last answer and the owner's
  * raw last message, prepared and bounded exactly as the end-of-turn check
  * prepares and bounds them (`askVerdictInput`): what a measuring run calls,
- * so its rate is the hook's. Never throws.
+ * so its rate is the hook's. Throws only for an operation the caller
+ * left out.
  */
 export function judgeAnswer(
+  model: PulseModelAskOperations,
   cfg: ResolvedDecisionModelConfig | null | undefined,
   answer: string,
   prompt: string | null,
@@ -228,22 +244,38 @@ export function judgeAnswer(
     readonly resolveSecret: ResolveDecisionSecret;
   },
 ): Promise<AskVerdict | null> {
-  return runAskVerdict(cfg, {
-    ...askVerdictInput(answer, prompt, options.protectToOwner, options.env, options.resolveSecret),
+  return runAskVerdict(model, cfg, {
+    ...askVerdictInput(
+      model,
+      answer,
+      prompt,
+      options.protectToOwner,
+      options.env,
+      options.resolveSecret,
+    ),
     ...options,
   });
 }
 
 /** The verdict of one valid answer under the use's threshold, else null. */
 function modelVerdict(
+  operations: Pick<PulseModelOperations, "appliedThreshold">,
   answer: { readonly valid: boolean; readonly value: number | string } | undefined,
   cfg: ResolvedDecisionModelConfig,
   model: string,
 ): AskVerdict | null {
   if (answer === undefined || answer.valid !== true || typeof answer.value !== "number")
     return null;
-  const min = appliedThreshold(cfg, USE, model, "wait_min");
+  const min = operations.appliedThreshold(cfg, USE, model, "wait_min");
   return answer.value >= min ? "waiting" : "complete";
+}
+
+/** The reader of the operator's config file. */
+export interface AskConfigReader {
+  readonly discoverConfig: (path: string) => {
+    readonly path: string;
+    readonly data: Readonly<Record<string, string>>;
+  };
 }
 
 /**
@@ -251,6 +283,7 @@ function modelVerdict(
  * unreadable file is no config (the use stays off).
  */
 export function askVerdictConfig(
+  operations: PulseModelConfigOperations & AskConfigReader,
   configPath: string,
   vault: string | null,
   protectToOwner: OwnerProtection,
@@ -258,24 +291,29 @@ export function askVerdictConfig(
   env: Readonly<Record<string, string | undefined>>,
   resolveSecret: ResolveDecisionSecret,
 ): ResolvedDecisionModelConfig | null {
+  requireMembers("askVerdictConfig", operations, [
+    "discoverConfig",
+    "resolveDecisionModelConfig",
+    "decisionThresholdsPath",
+  ]);
   if (env === null || typeof env !== "object") {
-    throw new TypeError("askVerdictConfig requires env from the caller");
+    throw new MissingOperationError("askVerdictConfig requires env from the caller");
   }
   if (markSource !== null && (markSource === undefined || typeof markSource !== "object")) {
-    throw new TypeError("askVerdictConfig requires markSource from the caller");
+    throw new MissingOperationError("askVerdictConfig requires markSource from the caller");
   }
   if (typeof resolveSecret !== "function") {
-    throw new TypeError("askVerdictConfig requires resolveSecret from the caller");
+    throw new MissingOperationError("askVerdictConfig requires resolveSecret from the caller");
   }
   if (typeof protectToOwner !== "function") {
-    throw new TypeError("askVerdictConfig requires protectToOwner from the caller");
+    throw new MissingOperationError("askVerdictConfig requires protectToOwner from the caller");
   }
   // The inputs are checked above; a configuration that cannot be read or
   // resolved (a custody read that fails, for one) leaves the use off, so
   // the question-mark rule of the caller still runs.
   try {
-    const discovered = discoverConfig(configPath);
-    return resolveDecisionModelConfig(
+    const discovered = operations.discoverConfig(configPath);
+    return operations.resolveDecisionModelConfig(
       {
         config: discovered.data,
         vault,
@@ -287,7 +325,7 @@ export function askVerdictConfig(
         // store; a plain key is unchanged.
         secretsVault: vault,
         // The thresholds store beside the configuration file discovered.
-        thresholdsPath: decisionThresholdsPath(discovered.path),
+        thresholdsPath: operations.decisionThresholdsPath(discovered.path),
       },
       configPath,
     );

@@ -21,6 +21,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { PULSE_CHILD_ROLE, SESSION_ROLE_ENV } from "../../../src/core/pulse/constants.ts";
+import { pulseDispatcherHost } from "../../../src/core/runtime/pulse-command.ts";
 import {
   pulseRead,
   pulseWrite,
@@ -438,7 +439,13 @@ function documentBoard(prefix: string) {
     owner: (input: PulseWriteInput) => run(owner, input),
     async send(): Promise<Document[]> {
       hold();
-      expect(await runPulseDispatcher(handle, { configPath: config, now: Date.now })).toBe(0);
+      expect(
+        await runPulseDispatcher(handle, {
+          configPath: config,
+          now: Date.now,
+          host: pulseDispatcherHost(),
+        }),
+      ).toBe(0);
       const calls = commandCalls(out) as unknown as Document[];
       const fresh = calls.slice(sent);
       sent = calls.length;

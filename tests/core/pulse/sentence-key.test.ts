@@ -23,6 +23,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { PULSE_STALE_MS, PULSE_TRIGGER_SCHEMA } from "../../../src/core/pulse/constants.ts";
+import { pulseDispatcherHost } from "../../../src/core/runtime/pulse-command.ts";
 import {
   pulseWrite,
   type PulseCaller,
@@ -380,7 +381,13 @@ function handlerBoard() {
     /** Send the queue; the changes of the document it sent. */
     async send(): Promise<Change[]> {
       hold();
-      expect(await runPulseDispatcher(handle, { configPath: config, now: Date.now })).toBe(0);
+      expect(
+        await runPulseDispatcher(handle, {
+          configPath: config,
+          now: Date.now,
+          host: pulseDispatcherHost(),
+        }),
+      ).toBe(0);
       const calls = commandCalls(out);
       const fresh = calls.slice(sent);
       sent = calls.length;
@@ -882,7 +889,7 @@ describe("every row of the per-op table, on a real change", () => {
     const { handle, config } = machineStore("o2b-sentence-sample-");
     const out = join(dirname(handle.root), "calls.jsonl");
     writeMachineConfig(config, { pulse_command: commandLine(out) });
-    const result = await testPulseCommand(handle, config);
+    const result = await testPulseCommand(handle, config, pulseDispatcherHost());
     expect(result.kind).toBe("ran");
     expectRow(rowOf("the sample of `trigger test`"), commandCalls(out)[0]!.changes[0]);
   });
@@ -952,7 +959,13 @@ describe("every row of the per-op table, on a real change", () => {
         beat_at: new Date().toISOString(),
       }),
     );
-    expect(await runPulseDispatcher(handle, { configPath: config, now: Date.now })).toBe(0);
+    expect(
+      await runPulseDispatcher(handle, {
+        configPath: config,
+        now: Date.now,
+        host: pulseDispatcherHost(),
+      }),
+    ).toBe(0);
     const document = commandCalls(out)[0]! as unknown as {
       project_changes: Change[];
     };
