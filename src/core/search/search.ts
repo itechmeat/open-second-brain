@@ -625,6 +625,7 @@ export async function runSearch(
           vault: effectiveConfig.vault,
           store,
           frontmatterCache,
+          snapshot: operations,
         });
       if (
         callerAdmitted &&
@@ -1070,6 +1071,7 @@ export async function runSearch(
         opts.transportReach,
       );
       const outcome = emptyOutcome({
+        operations,
         store,
         vault: effectiveConfig.vault,
         frontmatterCache,
@@ -1218,6 +1220,7 @@ export async function runSearch(
     const emit =
       postRank.decisionFallback === true || rerankUnavailable ? (o: SearchOutcome) => o : finalize;
     const built = buildSearchOutcome({
+      operations,
       store,
       config: effectiveConfig,
       opts,

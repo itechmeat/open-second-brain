@@ -286,6 +286,7 @@ describe("a withheld page appears in no answer shape", () => {
             vault,
             store,
             frontmatterCache: new Map(),
+            snapshot: undefined,
           },
         );
       for (const [name, shape] of Object.entries(shapes)) {
