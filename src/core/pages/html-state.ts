@@ -114,7 +114,7 @@ import type {
   BoardReadContext,
   BoardShowRequest,
 } from "../board/index.ts";
-import { BOARD_SLICES, REFUSAL_LOCAL_ONLY, REFUSAL_NEEDS_PRIVATE } from "../board/constants.ts";
+import { BOARD_SLICES, REFUSAL_LOCAL_ONLY, REFUSAL_NEEDS_PRIVATE } from "../board/index.ts";
 import { NEVER_OPENED, REFUSAL_HTML_REFUSED } from "../board/board-pages.ts";
 import { noDesktopReason } from "./desktop.ts";
 import { boardHtmlPath } from "./html-paths.ts";

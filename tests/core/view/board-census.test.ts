@@ -106,6 +106,8 @@ describe("the static census", () => {
     );
     expect(importers).toEqual(
       [
+        // The door names its two family types.
+        "src/core/board/index.ts",
         // Reads the vault board page's names for `open`; never writes (see above).
         "src/core/board/obsidian.ts",
         "src/core/board/provenance.ts",

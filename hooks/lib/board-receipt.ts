@@ -25,7 +25,7 @@
  * Only what the receipt records changes; the delivered payload does not.
  */
 
-import { BOARD_READY_HEADING, BOARD_READY_ORIGIN } from "../../src/core/board/constants.ts";
+import { BOARD_READY_HEADING, BOARD_READY_ORIGIN } from "../../src/core/board/index.ts";
 import { QUIET_NOTICE_HEAD } from "../../src/core/delivery/digest-brief.ts";
 import { BLOCK_SEPARATOR, SOURCE_SESSION_NOTICES } from "./active-context.ts";
 import type { BoardPayloadParts } from "./board-session.ts";

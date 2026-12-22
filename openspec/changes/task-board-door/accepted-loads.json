@@ -40,6 +40,7 @@
     "src/core/upkeep/maintenance/board-dream-work.ts"
   ],
   "src/cli/topic.ts": ["src/core/upkeep/maintenance/board-dream-work.ts"],
+  "src/core/pages/html-state.ts": ["src/core/board/open.ts"],
   "src/mcp/dream-executor.ts": [
     "src/core/project-history/git/reader.ts",
     "src/core/upkeep/maintenance/board-dream-work.ts"

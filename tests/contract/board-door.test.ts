@@ -37,7 +37,6 @@ const OPENER_TYPES: ReadonlyArray<string> = [
  * room for the door in their load, or register the work of the board.
  */
 const RECORDED_EDGES: Readonly<Record<string, string[]>> = {
-  "hooks/lib/board-receipt.ts": ["constants.ts"],
   "src/cli/store-partition.ts": ["departure.ts"],
   "src/core/brain/doctor/board-check.ts": ["capture-health.ts"],
   "src/core/brain/session-lifecycle.ts": ["read.ts", "session-paths.ts"],
@@ -56,7 +55,7 @@ const RECORDED_EDGES: Readonly<Record<string, string[]>> = {
     "session-block.ts",
   ],
   "src/core/delivery/digest.ts": ["dream-step.ts"],
-  "src/core/pages/html-state.ts": ["board-pages.ts", "constants.ts", "read.ts", "show-answer.ts"],
+  "src/core/pages/html-state.ts": ["board-pages.ts", "read.ts", "show-answer.ts"],
   "src/core/pages/opener.ts": ["machine-settings.ts"],
   "src/core/pages/render-html.ts": ["constants.ts", "render-text.ts"],
   "src/core/pulse/rename.ts": ["intake.ts", "provenance.ts"],
