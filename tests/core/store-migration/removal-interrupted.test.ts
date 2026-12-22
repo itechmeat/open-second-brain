@@ -17,20 +17,20 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, relative, sep } from "node:path";
 
 import { AUTO_STORE_MIGRATION_ENV } from "../../../src/core/config.ts";
+import type { OwnerProtection } from "../../../src/core/paths/index.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import {
   autoRemovalNoticeFor,
-  runAutoLegacyRemoval,
   type AutoRemovalState,
 } from "../../../src/core/store-migration/auto-removal.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import {
   LEGACY_ARCHIVE_DIR,
   readRemovalInProgress,
-  removeLegacyTree,
+  SECRET_STAGING,
   type RemovalResult,
 } from "../../../src/core/store-migration/removal.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
@@ -45,6 +45,7 @@ import {
   treeOf,
   type StoppedFs,
 } from "./fixtures/stopped-fs.ts";
+import { removeLegacyTree, runAutoLegacyRemoval } from "./fixtures/outcome.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -243,33 +244,104 @@ test("a removal across volumes stopped at points all through it, twice, then fin
   expect(reached).toBeGreaterThan(5);
 });
 
-describe("a tree put back into the vault across volumes", () => {
-  /** A removal that moved everything and then met a page it cannot import here. */
-  const heldBack = (): Ready => {
-    const r = ready();
-    for (const device of ["dev-b", "dev-c"]) {
-      appendRecord(r.a.store(), {
-        partition: "shared",
-        stream: "settings",
-        kind: "device-retire",
-        agent: "t",
-        body: { authority: "human", device },
-      });
-    }
-    moveNeverHeld(r.a.storeRoot, join(fleet!.parent, "private-aside"));
-    r.a.write(
-      LATE,
-      "---\nid: sig-secret\ntopic: secret\nprinciple: secret\nvisibility: private\n---\nRaw.\n",
-    );
-    const before = legacy(r.a.vault);
-    mkdirSync(r.archive, { recursive: true });
-    for (const top of ROOTS) {
-      if (existsSync(join(r.a.vault, top))) renameSync(join(r.a.vault, top), join(r.archive, top));
-    }
-    journal(r);
-    return { ...r, before };
-  };
+/** A removal that moved everything and then met a page it cannot import here. */
+const heldBack = (): Ready => {
+  const r = ready();
+  for (const device of ["dev-b", "dev-c"]) {
+    appendRecord(r.a.store(), {
+      partition: "shared",
+      stream: "settings",
+      kind: "device-retire",
+      agent: "t",
+      body: { authority: "human", device },
+    });
+  }
+  moveNeverHeld(r.a.storeRoot, join(fleet!.parent, "private-aside"));
+  r.a.write(
+    LATE,
+    "---\nid: sig-secret\ntopic: secret\nprinciple: secret\nvisibility: private\n---\nRaw.\n",
+  );
+  const before = legacy(r.a.vault);
+  mkdirSync(r.archive, { recursive: true });
+  for (const top of ROOTS) {
+    if (existsSync(join(r.a.vault, top))) renameSync(join(r.a.vault, top), join(r.archive, top));
+  }
+  journal(r);
+  return { ...r, before };
+};
 
+describe("secrets a removal copies across volumes", () => {
+  const FOLDERS = [".open-second-brain/secrets", ".open-second-brain/keys"];
+  const SECRETS = FOLDERS.map((folder) => `${folder}/made-up`);
+
+  /** Run the removal and name each restriction and each place a secret was copied to, in order. */
+  const order = (r: Ready): { log: string[]; result: RemovalResult } => {
+    const log: string[] = [];
+    const named = (path: string): string =>
+      relative(path.startsWith(r.archive) ? r.archive : r.a.vault, path)
+        .split(sep)
+        .join("/");
+    const protect = Object.assign(
+      (path: string, kind: string, _platform?: string, force?: boolean) => {
+        expect([kind, filesBelow(path)]).toEqual(["directory", []]);
+        // Made anew at a path this process may have restricted before.
+        expect(force).toBe(true);
+        log.push(`restrict ${named(path)}`);
+        return true;
+      },
+      { warn: () => {} },
+    ) as unknown as OwnerProtection;
+    faults = stopFs(0, [], r.a.vault, (name, paths) => {
+      const from = name === "cpSync" ? paths[0]! : "";
+      if (FOLDERS.some((folder) => named(from).startsWith(folder))) {
+        const copy = `copy ${named(dirname(paths[1]!))}`;
+        if (log.at(-1) !== copy) log.push(copy);
+      }
+    });
+    const result = removeLegacyTree(r.a.vault, r.a.store(), {
+      agent: "t",
+      force: true,
+      now: new Date(AT),
+      protectToOwner: protect,
+    });
+    return { log, result };
+  };
+  const wanted = FOLDERS.toSorted().flatMap((folder) => [`restrict ${folder}`, `copy ${folder}`]);
+
+  test("their folder is restricted before the first one is written into the archive", () => {
+    const r = ready();
+    for (const rel of SECRETS) r.a.write(rel, "made up\n");
+    const { log, result } = order(r);
+    expect(result.removed).toBe(true);
+    expect(log).toEqual(wanted);
+    for (const rel of SECRETS) expect(readFileSync(at(r.archive, rel), "utf8")).toBe("made up\n");
+  });
+
+  test("and before the first one is put back into the vault", () => {
+    const r = heldBack();
+    for (const rel of SECRETS) {
+      mkdirSync(dirname(at(r.archive, rel)), { recursive: true });
+      writeFileSync(at(r.archive, rel), "made up\n");
+    }
+    const { log, result } = order(r);
+    expect(result).toMatchObject({ removed: false, reason: "held-back" });
+    expect(log).toEqual(wanted);
+    for (const rel of SECRETS) expect(readFileSync(at(r.a.vault, rel), "utf8")).toBe("made up\n");
+  });
+
+  test("half a copy a stopped run left in the folder is not kept", () => {
+    const r = heldBack();
+    for (const root of [r.a.vault, r.archive]) {
+      const half = at(root, `${FOLDERS[0]}/${SECRET_STAGING}`);
+      mkdirSync(dirname(half), { recursive: true });
+      writeFileSync(half, "half");
+    }
+    expect(remove(r).result).toMatchObject({ removed: false, reason: "held-back" });
+    expect(filesBelow(r.a.vault).filter((path) => basename(path) === SECRET_STAGING)).toEqual([]);
+  });
+});
+
+describe("a tree put back into the vault across volumes", () => {
   test("stopped at points all through it, twice, then run again", () => {
     let reached = 0;
     for (let step = 1; ; step += STEP) {

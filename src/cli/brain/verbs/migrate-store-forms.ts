@@ -55,7 +55,7 @@ export function runRemoveLegacy(
 ): number {
   let result;
   try {
-    result = removeLegacy(vault, { configPath, force });
+    result = removeLegacy(vault, { configPath, force, protectToOwner: restrictToOwner });
   } catch (exc) {
     return failWith("remove the legacy tree", exc);
   }

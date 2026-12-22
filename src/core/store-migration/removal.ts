@@ -78,7 +78,17 @@ import { describeUnseen, migrationDir, unseenHeldShards } from "./journal.ts";
 import { claims } from "./legacy-claims.ts";
 import { recordMigrationGateProgress } from "../migration-gate.ts";
 import { holdGateFor, releaseGateAfter } from "./quiesce.ts";
-import { entriesOf, filesCutShort, readMigrationBackup, sameEntry, treeWithin } from "./backup.ts";
+import {
+  entriesOf,
+  filesCutShort,
+  prepareCopiesFolder,
+  readMigrationBackup,
+  sameEntry,
+  SECRET_FOLDERS,
+  secretFolderOf,
+  treeWithin,
+} from "./backup.ts";
+import { requireOwnerProtection, type OwnerProtection } from "../paths/index.ts";
 import { sameVaultPath } from "../rules/gates/legacy-archive.ts";
 import { writeRemovalMarker } from "../store/removal-marker.ts";
 import {
@@ -300,12 +310,27 @@ export function freeName(path: string): string {
  * `staging` is a free path on the file system of `to`. An entry `to` holds
  * otherwise than `from` is an earlier version, or half a copy an earlier
  * release left: it goes to the same path below `replaced`, never away.
+ *
+ * A folder of secrets is restricted to its owner before a file is copied
+ * into it, and its files are staged inside it: on Windows a file takes its
+ * access from the folder it is made in and keeps it through a rename.
  */
-function moveAcross(from: string, to: string, staging: string, replaced: string): void {
+function moveAcross(
+  from: string,
+  to: string,
+  staging: string,
+  replaced: string,
+  protectToOwner: OwnerProtection,
+): void {
   rmSync(staging, { recursive: true, force: true });
   for (const rel of entriesOf(from)) {
     const [source, target] = [join(from, rel), join(to, rel)];
-    if (sameEntry(source, target)) continue;
+    const inVault = [basename(to), ...rel.split(sep)].join("/");
+    const secrets = SECRET_FOLDERS.includes(inVault) && lstatSync(source).isDirectory();
+    if (sameEntry(source, target)) {
+      if (secrets) prepareCopiesFolder(target, protectToOwner);
+      continue;
+    }
     if (lstatSync(target, { throwIfNoEntry: false }) !== undefined) {
       const aside = freeName(join(replaced, rel));
       // The replaced version may be a secret whose folder is its owner's alone.
@@ -314,15 +339,18 @@ function moveAcross(from: string, to: string, staging: string, replaced: string)
     }
     const stat = lstatSync(source);
     if (stat.isDirectory()) {
-      mkdirSync(target, { recursive: true, mode: stat.mode | 0o700 });
+      if (secrets) prepareCopiesFolder(target, protectToOwner);
+      else mkdirSync(target, { recursive: true, mode: stat.mode | 0o700 });
       continue;
     }
-    cpSync(source, staging, { preserveTimestamps: true, verbatimSymlinks: true });
-    if (!sameEntry(source, staging)) {
-      rmSync(staging, { force: true });
+    const folder = secretFolderOf(inVault);
+    const staged = folder === null ? staging : secretStaging(dirname(to), folder);
+    cpSync(source, staged, { preserveTimestamps: true, verbatimSymlinks: true });
+    if (!sameEntry(source, staged)) {
+      rmSync(staged, { force: true });
       throw new Error(`the copy of ${source} does not match it; nothing was removed`);
     }
-    renameWithRetry(staging, target);
+    renameWithRetry(staged, target);
   }
   for (const rel of [...entriesOf(from)].toReversed()) {
     const source = join(from, rel);
@@ -383,22 +411,33 @@ export class RemovalStoppedError extends Error {
  * there: what a stopped move left is completed, never deleted, and a
  * rename onto it would fail on every run.
  */
-function moveTree(from: string, to: string, archive: string, staging: string): void {
+function moveTree(
+  from: string,
+  to: string,
+  archive: string,
+  staging: string,
+  protectToOwner: OwnerProtection,
+): void {
   const replaced = join(replacedBeside(archive), basename(to));
   if (lstatSync(to, { throwIfNoEntry: false }) !== undefined) {
-    moveAcross(from, to, staging, replaced);
+    moveAcross(from, to, staging, replaced, protectToOwner);
     return;
   }
   try {
     renameWithRetry(from, to);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
-    moveAcross(from, to, staging, replaced);
+    moveAcross(from, to, staging, replaced, protectToOwner);
   }
 }
 
 /** Where a file put back into the vault from another file system is copied first. */
 const putBackStaging = (vault: string): string => join(vault, ".open-second-brain-put-back.tmp");
+
+/** The same for a secret, inside its own folder: there it takes the folder's restriction. */
+export const SECRET_STAGING = ".being-moved.tmp";
+const secretStaging = (root: string, folder: string): string =>
+  join(root, ...folder.split("/"), SECRET_STAGING);
 
 /** Where a file moved into `archive` from another file system is copied first. */
 const archiveStaging = (archive: string): string => `${archive}.partial`;
@@ -465,6 +504,7 @@ function putBack(
   archive: string,
   journal: string,
   catalogue: ReturnType<typeof migrationCatalogue>,
+  protectToOwner: OwnerProtection,
 ): void {
   const blocked: string[] = [];
   const staging = putBackStaging(vault);
@@ -474,7 +514,7 @@ function putBack(
     // here when one side still holds all of the other: finishing it
     // overwrites nothing.
     if (!pathPresent(vault, to) || treeWithin(to, from) || treeWithin(from, to)) {
-      moveTree(from, to, archive, staging);
+      moveTree(from, to, archive, staging, protectToOwner);
     } else blocked.push(top);
   }
   if (blocked.length > 0) {
@@ -548,6 +588,8 @@ export interface RemovalOptions {
   readonly force?: boolean;
   readonly agent: string;
   readonly now?: Date;
+  /** Restricts the secret folders the removal copies to their owner (the host's). */
+  readonly protectToOwner: OwnerProtection;
   /** Convert hooks of the final import from the archive (crash and race tests). */
   readonly archiveImportHooks?: ConvertHooks;
   /** After the checks made before the gate, before the removal takes it (race tests). */
@@ -630,6 +672,7 @@ export function removeLegacyTree(
   store: StoreHandle,
   options: RemovalOptions,
 ): RemovalResult {
+  requireOwnerProtection(options.protectToOwner);
   const refused = removalChecks(store, options);
   if (refused !== null) return refused;
   refuseRecordsInFlight(vault, store, options);
@@ -693,7 +736,10 @@ function removeUnderGate(
   if (resumed !== null) {
     refuseCutShort(vault, resumed.archive, roots, catalogue);
     // Half a copy of a file, when the stopped run was in the middle of one.
-    for (const staging of [putBackStaging(vault), archiveStaging(resumed.archive)]) {
+    const secrets = [vault, resumed.archive].flatMap((root) =>
+      SECRET_FOLDERS.map((folder) => secretStaging(root, folder)),
+    );
+    for (const staging of [putBackStaging(vault), archiveStaging(resumed.archive), ...secrets]) {
       rmSync(staging, { force: true });
     }
   }
@@ -755,7 +801,8 @@ function removeUnderGate(
   // Held back: the item is in no store this machine writes, and the tree
   // would be its only copy. A resumed removal puts back what it moved.
   if (transition.held_back > 0) {
-    if (resumed !== null) putBack(vault, resumed.archive, journal, catalogue);
+    if (resumed !== null)
+      putBack(vault, resumed.archive, journal, catalogue, options.protectToOwner);
     return heldBackRefusal(
       store,
       transition.held_back,
@@ -779,7 +826,13 @@ function removeUnderGate(
     atomicWriteFileSync(journal, `${JSON.stringify(entry)}\n`);
   }
   for (const top of roots) {
-    moveTree(join(vault, top), join(archive, top), archive, archiveStaging(archive));
+    moveTree(
+      join(vault, top),
+      join(archive, top),
+      archive,
+      archiveStaging(archive),
+      options.protectToOwner,
+    );
   }
   // Every root in the archive, a resumed run's earlier moves included.
   const moved = readdirSync(archive).toSorted();
@@ -792,7 +845,7 @@ function removeUnderGate(
     ...(options.archiveImportHooks !== undefined ? { hooks: options.archiveImportHooks } : {}),
   });
   if (final.held_back > 0) {
-    putBack(vault, archive, journal, catalogue);
+    putBack(vault, archive, journal, catalogue, options.protectToOwner);
     return heldBackRefusal(
       store,
       final.held_back,
@@ -805,7 +858,7 @@ function removeUnderGate(
   // the removal now would leave what it wrote after the last pass only in
   // this machine's archive: the tree goes back, and the next run retries.
   if (!final.converged) {
-    putBack(vault, archive, journal, catalogue);
+    putBack(vault, archive, journal, catalogue, options.protectToOwner);
     throw new RemovalStoppedError(
       `the moved legacy tree kept changing through ${final.passes} import passes; it was put ` +
         "back. Run the removal again once the machines on the old release are quiet",

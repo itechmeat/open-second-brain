@@ -16068,10 +16068,9 @@ import { chmodSync as chmodSync6, mkdirSync as mkdirSync25 } from "node:fs";
 import { dirname as dirname34, relative as relative12, resolve as resolve26, sep as sep9 } from "node:path";
 function ensureOwnerOnlyRoot(root, protectToOwner) {
   requireOwnerProtection(protectToOwner);
-  mkdirSync25(root, { recursive: true, mode: DIR_MODE });
-  if (process.platform === "win32")
-    protectToOwner(root, "directory");
-  else
+  const made = mkdirSync25(root, { recursive: true, mode: DIR_MODE });
+  protectToOwner(root, "directory", process.platform, made !== undefined);
+  if (process.platform !== "win32")
     chmodSync6(root, DIR_MODE);
 }
 function foldersFrom(root, dir) {

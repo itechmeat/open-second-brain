@@ -1,6 +1,6 @@
 --- a/src/core/store-migration/removal.ts
 +++ b/src/core/store-migration/removal.ts
-@@ -778,6 +778,26 @@
+@@ -825,6 +825,26 @@
      };
      atomicWriteFileSync(journal, `${JSON.stringify(entry)}\n`);
    }
@@ -25,5 +25,5 @@
 +    },
 +  });
    for (const top of roots) {
-     moveTree(join(vault, top), join(archive, top), archive, archiveStaging(archive));
-   }
+     moveTree(
+       join(vault, top),

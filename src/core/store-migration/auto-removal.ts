@@ -44,6 +44,7 @@ import { STORE_VAULT_DIR } from "../store/constants.ts";
 import { cohortRecordsInFlight } from "./cohort-in-flight.ts";
 import { openMigrationStore, recordOwnSwitchCut, safeAgent } from "./migrate.ts";
 import { removeLegacy } from "./outcome.ts";
+import type { OwnerProtection } from "../paths/index.ts";
 import {
   legacyRootPresent,
   readRemovalInProgress,
@@ -428,6 +429,8 @@ function publishOwnSwitchCut(vault: string, options: RunAutoLegacyRemovalOptions
 export interface RunAutoLegacyRemovalOptions {
   readonly configPath?: string;
   readonly now?: Date;
+  /** Restricts the secret folders the removal copies to their owner (the host's). */
+  readonly protectToOwner: OwnerProtection;
   /** One-line progress for the worker log. */
   readonly progress?: (line: string) => void;
 }
@@ -460,7 +463,7 @@ function unfinishedRemoval(vault: string, configPath?: string): boolean {
  */
 export function runAutoLegacyRemoval(
   vault: string,
-  options: RunAutoLegacyRemovalOptions = {},
+  options: RunAutoLegacyRemovalOptions,
 ): AutoRemovalState | null {
   const now = options.now ?? new Date();
   let enabled: boolean;
@@ -507,6 +510,7 @@ export function runAutoLegacyRemoval(
         const result = removeLegacy(vault, {
           ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
           now,
+          protectToOwner: options.protectToOwner,
         });
         state = stateOf(result, at);
       }

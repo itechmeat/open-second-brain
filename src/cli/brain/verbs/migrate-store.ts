@@ -35,6 +35,7 @@ import {
   MigrationRefusedError,
   type MigrationResult,
 } from "../../../core/store-migration/migrate.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { migrateStore, type MigrateStoreOutcome } from "../../../core/store-migration/outcome.ts";
 import { storeMigrationHost } from "../../store-migration-host.ts";
 import type { SyncCopyReport } from "../../../core/store-migration/sync-leftovers.ts";
@@ -557,7 +558,11 @@ async function afterSwitch(
   };
   view();
   try {
-    runAutoLegacyRemoval(vault, { configPath, progress: log });
+    runAutoLegacyRemoval(vault, {
+      configPath,
+      protectToOwner: restrictToOwner,
+      progress: log,
+    });
   } catch (err) {
     log(`the automatic removal of the legacy tree failed: ${String(err)}`);
   }

@@ -156,6 +156,7 @@ export function removeLegacyEntry(
 ): removalModule.RemovalResult {
   return outcomeModule.removeLegacy(vault, {
     configPath,
+    protectToOwner: restrictToOwner,
     agent: "t",
     ...(extra.force === true ? { force: true } : {}),
     ...(extra.now !== undefined ? { now: extra.now } : {}),

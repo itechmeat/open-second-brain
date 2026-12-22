@@ -24,7 +24,6 @@ import { AUTO_LEGACY_REMOVAL_ENV, AUTO_STORE_MIGRATION_ENV } from "../../../src/
 import type { OwnerProtection } from "../../../src/core/paths/index.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { legacyArchivePath } from "../../../src/core/store/legacy-kept.ts";
-import { runAutoLegacyRemoval } from "../../../src/core/store-migration/auto-removal.ts";
 import { exportRecords } from "../../../src/core/store-migration/exporters.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import { rollback as realRollback } from "../../../src/core/store-migration/outcome.ts";
@@ -36,7 +35,7 @@ import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { runMigration } from "./fixtures/migrate.ts";
-import { removeLegacy, rollback } from "./fixtures/outcome.ts";
+import { removeLegacy, rollback, runAutoLegacyRemoval } from "./fixtures/outcome.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 

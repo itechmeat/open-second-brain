@@ -42,12 +42,17 @@ A skill, a token map, a state file or a restored file SHALL be published under i
 
 ### Requirement: A restore stays in the vault and keeps secrets private
 
-A state rollback and a store rollback SHALL refuse a place reached through a link, and a manifest path that leaves its root. The store rollback SHALL do so before it touches the tree. Restored secrets and signing keys SHALL be readable by their owner alone.
+A state rollback and a store rollback SHALL refuse a place reached through a link, and a manifest path that leaves its root. The store rollback SHALL do so before it touches the tree. Restored secrets and signing keys SHALL be readable by their owner alone. A command that copies secrets or keys, a removal that moves the tree to another drive or puts it back included, SHALL restrict their folder to its owner before the first of them is written there.
 
 #### Scenario: The secrets folder is a link
 
 - **WHEN** a store rollback would restore a secret through a link
 - **THEN** it refuses, names the place, and neither the tree nor the target of the link changes
+
+#### Scenario: A removal puts the tree back from another drive
+
+- **WHEN** a removal returns the tree to the vault and the archive is on another drive
+- **THEN** the secrets folder is restricted before a secret is copied into it, and no copy of one is made outside it
 
 ### Requirement: Vaults of one store keep their own records
 

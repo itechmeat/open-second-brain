@@ -57,12 +57,13 @@ export function cutInHalf(path: string): void {
 /**
  * Stop at the `at`-th change (from 1; 0 never stops) that touches one of
  * `watched`. With `volume`, a rename between it and anywhere else fails as
- * it does across file systems.
+ * it does across file systems. `made` hears of each change before it is made.
  */
 export function stopFs(
   at: number,
   watched: ReadonlyArray<string>,
   volume: string | null = null,
+  made: (name: string, paths: ReadonlyArray<string>) => void = () => {},
 ): StoppedFs {
   let seen = 0;
   let hit = false;
@@ -97,6 +98,7 @@ export function stopFs(
     ) {
       throw Object.assign(new Error("EXDEV: cross-device link not permitted"), { code: "EXDEV" });
     }
+    made(name, args.slice(0, 2).map(String));
     if (hit || !paths.some((path) => watched.some((root) => under(path, root)))) return call();
     seen += 1;
     if (seen !== at) return call();

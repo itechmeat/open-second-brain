@@ -41,12 +41,11 @@ import {
   migrationGatePath,
   readMigrationGate,
 } from "../../../src/core/migration-gate.ts";
-import { migrateStore, removeLegacy, rollback } from "./fixtures/outcome.ts";
+import { migrateStore, removeLegacy, rollback, removeLegacyTree } from "./fixtures/outcome.ts";
 import { MigrationGateBusyError } from "../../../src/core/store-migration/quiesce.ts";
 import {
   LEGACY_ARCHIVE_DIR,
   readRemovalInProgress,
-  removeLegacyTree,
 } from "../../../src/core/store-migration/removal.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import { readRemovalMarker, sameVaultPath } from "../../../src/core/rules/gates/legacy-archive.ts";

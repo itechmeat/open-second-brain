@@ -28,9 +28,10 @@ const FILE_MODE = 0o600;
  */
 export function ensureOwnerOnlyRoot(root: string, protectToOwner: OwnerProtection): void {
   requireOwnerProtection(protectToOwner);
-  mkdirSync(root, { recursive: true, mode: DIR_MODE });
-  if (process.platform === "win32") protectToOwner(root, "directory");
-  else chmodSync(root, DIR_MODE);
+  const made = mkdirSync(root, { recursive: true, mode: DIR_MODE });
+  // A folder made anew at a path this process restricted before is not restricted yet.
+  protectToOwner(root, "directory", process.platform, made !== undefined);
+  if (process.platform !== "win32") chmodSync(root, DIR_MODE);
 }
 
 /** Every folder from `root` (included) down to `dir` (included). */

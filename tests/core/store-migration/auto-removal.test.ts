@@ -26,12 +26,11 @@ import {
 } from "../../../src/core/config.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { runMigration } from "./fixtures/migrate.ts";
-import { migrateStore } from "./fixtures/outcome.ts";
+import { migrateStore, runAutoLegacyRemoval } from "./fixtures/outcome.ts";
 import {
   AUTO_REMOVAL_REFUSED_RETRY_MS,
   AUTO_REMOVAL_RETRY_MS,
   autoRemovalNoticeFor,
-  runAutoLegacyRemoval,
   shouldStartAutoLegacyRemoval,
   takeAutoRemovalNotice,
   type AutoRemovalState,

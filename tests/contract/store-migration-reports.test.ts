@@ -361,6 +361,7 @@ function runFixture(version: string): unknown {
       }
       snap("afterRollback");
       const rem = removeLegacy(vault, {
+        protectToOwner: restrictToOwner,
         configPath: config,
         agent: "t",
         now: REMOVAL_NOW,
@@ -432,6 +433,7 @@ function runLegacy(): unknown {
       res["reMigrateReport"] = normValue(mig2, fx.parent);
       snap("afterReMigrate");
       const rem = removeLegacy(fx.vault, {
+        protectToOwner: restrictToOwner,
         configPath: config,
         agent: "t",
         now: REMOVAL_NOW,

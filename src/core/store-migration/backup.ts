@@ -591,6 +591,8 @@ export function readSyncCopiesArchive(migrationDir: string): SyncCopiesArchive |
   }
 }
 
+export { SECRET_FOLDERS, secretFolderOf } from "../brain/secrets/owner-only-copy.ts";
+
 /** Make the folder of copies `dir`, open to its owner alone as every copy on this machine. */
 export function prepareCopiesFolder(dir: string, protectToOwner: OwnerProtection): void {
   ensureOwnerOnlyRoot(dir, protectToOwner);

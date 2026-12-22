@@ -230,12 +230,17 @@ export function removeLegacy(
     readonly force?: boolean;
     /** This machine's wall clock (the silence rule's cap and the archive's date). */
     readonly now?: Date;
-  } = {},
+    /** Restricts the secret folders the removal copies to their owner (the host's). */
+    readonly protectToOwner: OwnerProtection;
+  },
 ): RemovalResult {
+  // Refused before the store is opened: opening it may already write.
+  requireOwnerProtection(options.protectToOwner);
   const store = openMigrationStore(vault, options.configPath);
   const agent = options.agent ?? safeAgent(options.configPath);
   return removeLegacyTree(vault, store, {
     agent,
+    protectToOwner: options.protectToOwner,
     ...(options.force ? { force: true } : {}),
     ...(options.now !== undefined ? { now: options.now } : {}),
   });
