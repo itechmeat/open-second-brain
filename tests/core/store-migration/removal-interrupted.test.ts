@@ -400,6 +400,23 @@ describe("a tree put back into the vault across volumes", () => {
     expect(stopped.cause).toBe(fault);
   });
 
+  test("a file where the displaced versions' folder belongs is not named as one", () => {
+    const r = ready();
+    mkdirSync(r.archive, { recursive: true });
+    writeFileSync(join(r.archive, "Brain"), "taken\n");
+    const replaced = `${r.archive}.replaced`;
+    writeFileSync(replaced, "not a folder\n");
+    let error: unknown;
+    try {
+      removeLegacyTree(r.a.vault, r.a.store(), { agent: "t", force: true, now: new Date(AT) });
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(RemovalStoppedError);
+    expect((error as Error).message).not.toContain(`kept in ${replaced}`);
+  });
+
   test("a resumed removal names the versions it already replaced before a check stops it", () => {
     const r = heldBack();
     const replaced = `${r.archive}.replaced`;

@@ -352,13 +352,14 @@ function replacedKept(
   catalogue: ReturnType<typeof migrationCatalogue>,
 ): string | undefined {
   const replaced = replacedBeside(archive);
+  if (lstatSync(replaced, { throwIfNoEntry: false })?.isDirectory() !== true) return undefined;
   try {
-    if (existsSync(replaced)) dropRebuildable(vault, replaced, catalogue);
+    dropRebuildable(vault, replaced, catalogue);
   } catch {
     // Only tidying: the folder is named with the index still in it.
     return replaced;
   }
-  return existsSync(replaced) && !holdsNoFile(replaced) ? replaced : undefined;
+  return !holdsNoFile(replaced) ? replaced : undefined;
 }
 
 /** The clause that names the folder of versions a move replaced, or empty when none. */
