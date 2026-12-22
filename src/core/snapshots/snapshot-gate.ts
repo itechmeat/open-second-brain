@@ -55,7 +55,7 @@ import {
   DEFAULT_DESTRUCTIVE_BLAST_RADIUS,
   type DestructiveBlastRadius,
   type RecoverabilityVerdict,
-} from "../rules/gates/recoverability.ts";
+} from "../paths/index.ts";
 import { collisionCandidateName, validateRunId } from "../brain/paths.ts";
 import { snapshotPath } from "../state/machine-state-paths.ts";
 import {

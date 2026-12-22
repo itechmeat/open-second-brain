@@ -119,7 +119,7 @@ export interface MergePlan {
  * and merge guard it reads itself, the members of the preference writer
  * it rewrites the keep through, and the members of the digest render.
  */
-const MERGE_POLICY_MEMBERS: ReadonlyArray<keyof RuleCallerPort> = [
+export const MERGE_POLICY_MEMBERS: ReadonlyArray<keyof RuleCallerPort> = [
   "buildEntityIndex",
   "guardEntityMerge",
   ...PREFERENCE_POLICY_MEMBERS,

@@ -23,7 +23,7 @@ import {
 } from "../../../src/core/claims/tensions.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/graph/visibility.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
-import { TENSION_NOTE_WALK } from "../../../src/core/brain/notes/note-walk.ts";
+import { tensionNoteWalk } from "../../../src/core/brain/notes/note-walk.ts";
 
 let vault: string;
 
@@ -68,7 +68,7 @@ describe("detectTensionsInVault", () => {
     const res = detectTensionsInVault(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
-      noteWalk: TENSION_NOTE_WALK,
+      noteWalk: tensionNoteWalk(testRulePolicy),
       resolveAgentName,
       agent: "tester",
       configPath: defaultConfigPath(),
@@ -93,7 +93,7 @@ describe("detectTensionsInVault", () => {
     detectTensionsInVault(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
-      noteWalk: TENSION_NOTE_WALK,
+      noteWalk: tensionNoteWalk(testRulePolicy),
       resolveAgentName,
       agent: "tester",
       configPath: defaultConfigPath(),
@@ -101,7 +101,7 @@ describe("detectTensionsInVault", () => {
     const second = detectTensionsInVault(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
-      noteWalk: TENSION_NOTE_WALK,
+      noteWalk: tensionNoteWalk(testRulePolicy),
       resolveAgentName,
       agent: "tester",
       configPath: defaultConfigPath(),
@@ -128,7 +128,7 @@ describe("detectTensionsInVault", () => {
     const res = detectTensionsInVault(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
-      noteWalk: TENSION_NOTE_WALK,
+      noteWalk: tensionNoteWalk(testRulePolicy),
       resolveAgentName,
       agent: "tester",
       configPath: defaultConfigPath(),
@@ -147,7 +147,7 @@ describe("detectTensionsInVault", () => {
     const res = detectTensionsInVault(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
-      noteWalk: TENSION_NOTE_WALK,
+      noteWalk: tensionNoteWalk(testRulePolicy),
       resolveAgentName,
       agent: "tester",
       configPath: defaultConfigPath(),
@@ -164,7 +164,7 @@ describe("detectTensionsInVault", () => {
     const res = detectTensionsInVault(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
-      noteWalk: TENSION_NOTE_WALK,
+      noteWalk: tensionNoteWalk(testRulePolicy),
       resolveAgentName,
       agent: "tester",
       configPath: defaultConfigPath(),
@@ -186,7 +186,7 @@ describe("detectTensionsInVault", () => {
     const res = detectTensionsInVault(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
-      noteWalk: TENSION_NOTE_WALK,
+      noteWalk: tensionNoteWalk(testRulePolicy),
       resolveAgentName,
       agent: "tester",
       configPath: defaultConfigPath(),

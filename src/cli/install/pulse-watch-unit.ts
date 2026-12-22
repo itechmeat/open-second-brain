@@ -72,7 +72,7 @@ import {
 } from "../../core/pages/pulse/watch-state.ts";
 import { PULSE_WEB_PORT } from "../../core/pages/pulse/web-port.ts";
 import { readPulseWebSettings } from "../../core/pages/pulse/web-settings.ts";
-import { compareVersions } from "../../core/install/semver.ts";
+import { compareVersions } from "../../core/text/index.ts";
 import type { InstallStep } from "../../core/install/types.ts";
 import type { ConfigDiscovery } from "../../core/types.ts";
 import { STORE_ROOT_ENV } from "../../core/store/constants.ts";

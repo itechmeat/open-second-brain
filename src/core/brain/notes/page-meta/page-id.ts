@@ -26,13 +26,10 @@ import { matchFrontmatterBlock, parseFrontmatter } from "../../../vault.ts";
 import { authorityFromOrigin, type DualWriteRecord } from "../../../store/dual-write.ts";
 import { isPrivatePageFile, preferenceSetRecord } from "../../../store/dual-write-records.ts";
 import { withOperationPrivacy } from "../../../store/operation-scope.ts";
+import { readStoreEntities, type StorePreference } from "../../../store/read/store-entities.ts";
+import { isStoreOnly } from "../../../store/store-only.ts";
 import { routeWrite, storeWrite } from "../../../store/store-write.ts";
 import { brainDirs } from "../../paths.ts";
-import {
-  isRetiredEntry,
-  preferencesStoreOnly,
-  storePreferenceEntry,
-} from "../../../rules/preference-store.ts";
 import { assertVaultIdentityForWrite } from "../../vault-identity.ts";
 import { readMergedInto, type MergePointerLookup } from "../../../paths/index.ts";
 
@@ -102,7 +99,8 @@ export function pageIdToPath(vault: string, id: string): string | null {
  */
 function filePointerLookup(vault: string, configPath?: string): MergePointerLookup {
   // Store-only (task 2.10): the pointers are fields of the store's fold.
-  if (preferencesStoreOnly(vault, configPath)) return storePointerLookup(configPath);
+  if (isStoreOnly({ vault, ...(configPath !== undefined ? { configPath } : {}) }))
+    return storePointerLookup(configPath);
   return (id) => {
     const path = pageIdToPath(vault, id);
     if (path === null || !existsSync(path)) return null;
@@ -242,12 +240,14 @@ export function reportMergeChain(
     return { visited: walk.visited, outcome: walk.outcome, at: walk.at };
   }
   if (!isValidPageId(walk.at)) return { ...walk, outcome: "malformed" };
-  if (preferencesStoreOnly(vault, configPath)) {
+  if (isStoreOnly({ vault, ...(configPath !== undefined ? { configPath } : {}) })) {
     // Once switched there are no page files: the terminal exists when the
     // fold holds it in the life its prefix names (`pref-` active, `ret-`
     // retired), as the file of that name exists in the legacy tree.
     const entry = storeEntryOf(walk.at, configPath);
-    const exists = entry !== undefined && isRetiredEntry(entry) === walk.at.startsWith("ret-");
+    const exists =
+      entry !== undefined &&
+      (entry.state.fields["status"] === "retired") === walk.at.startsWith("ret-");
     return { ...walk, outcome: exists ? "resolved" : "dangling" };
   }
   const path = pageIdToPath(vault, walk.at);
@@ -333,7 +333,7 @@ export function setMergedInto(
   const secondaryPath = pageIdToPath(vault, secondaryId);
   // Store-only (task 2.10): the merge graph is the `merged_into` field of
   // the preferences the store's fold holds, and the write is one record.
-  if (preferencesStoreOnly(vault)) {
+  if (isStoreOnly({ vault })) {
     // `pref-x` and `ret-x` are one fold entry: pointing one at the other
     // would point the entry at itself.
     if (secondaryId.replace(/^(pref|ret)-/, "") === canonicalId.replace(/^(pref|ret)-/, "")) {
@@ -447,8 +447,11 @@ function mergedIntoRecord(
 }
 
 /** The preference a page id names, as the store's fold holds it. */
-function storeEntryOf(id: string, configPath?: string) {
-  return storePreferenceEntry(id.replace(/^(pref|ret)-/, ""), configPath);
+function storeEntryOf(id: string, configPath?: string): StorePreference | undefined {
+  const found = readStoreEntities(configPath)?.preferences.get(
+    `pref-${id.replace(/^(pref|ret)-/, "")}`,
+  );
+  return found !== undefined && found.state.exists ? found : undefined;
 }
 
 /** {@link MergePointerLookup} over the store's preference fold. */

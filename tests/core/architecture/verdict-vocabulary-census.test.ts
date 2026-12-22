@@ -447,7 +447,7 @@ import {
   isWriteRefusalCode,
   WRITE_REFUSAL_CODES,
   WRITE_REFUSAL_CODE_LIST,
-} from "../../../src/core/brain/notes/pending/pending-lanes.ts";
+} from "../../../src/core/paths/index.ts";
 import {
   isOriginReach,
   isOriginReachReason,

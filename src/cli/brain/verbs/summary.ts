@@ -15,7 +15,14 @@ import {
   buildOperatorSummary,
   renderOperatorSummaryMarkdown,
 } from "../../../core/rules/trust/operator-summary.ts";
-import { brainVerbContext, fail, okJson, parse, openRulePolicy } from "../helpers.ts";
+import {
+  brainVerbContext,
+  fail,
+  okJson,
+  parse,
+  openRulePolicy,
+  doctorReadOperations,
+} from "../helpers.ts";
 import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
@@ -31,7 +38,6 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
     "top-actions": { type: "string" },
   });
   const { vault } = brainVerbContext(flags);
-  const policy = await openRulePolicy();
 
   let topActionsN: number | undefined;
   const topRaw = flags["top-actions"] as string | undefined;
@@ -43,6 +49,7 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
     topActionsN = n;
   }
 
+  const policy = { ...(await openRulePolicy()), ...(await doctorReadOperations()) };
   let dreamSummary;
   let dreamError: string | undefined;
   if (!flags["skip-dream"]) {

@@ -73,6 +73,7 @@ import {
   resolveBrainAgent,
   usageError,
   openRulePolicy,
+  pendingSignalReads,
 } from "../helpers.ts";
 
 const USAGE =
@@ -118,7 +119,7 @@ interface RowView {
 function rowView(
   vault: string,
   record: DeadLetterRecord,
-  policy: import("../../../core/brain/policy/index.ts").RulePolicyPort,
+  policy: Parameters<typeof classifyDeadLetter>[2]["policy"],
 ): RowView {
   const c = classifyDeadLetter(
     vault,
@@ -188,7 +189,7 @@ async function deadLettersList(argv: string[]): Promise<number> {
   // a typed exit 1, never an uncaught crash.
   let views: ReturnType<typeof rowView>[];
   try {
-    const policy = await openRulePolicy();
+    const policy = { ...(await openRulePolicy()), ...(await pendingSignalReads()) };
     views = listDeadLetters(vault).map((record) => rowView(vault, record, policy));
   } catch (err) {
     if (err instanceof DeadLetterError) return refused(err.message, asJson);
@@ -249,7 +250,7 @@ async function deadLettersShow(argv: string[]): Promise<number> {
   if (record === null) {
     return unknownId(id);
   }
-  const policy = await openRulePolicy();
+  const policy = { ...(await openRulePolicy()), ...(await pendingSignalReads()) };
   const view = rowView(vault, record, policy);
 
   if (asJson) {
@@ -339,7 +340,7 @@ async function deadLettersRecover(argv: string[]): Promise<number> {
 
   try {
     if (!apply) {
-      const policy = await openRulePolicy();
+      const policy = { ...(await openRulePolicy()), ...(await pendingSignalReads()) };
       const plan = planRecovery(
         vault,
         record,
@@ -382,7 +383,7 @@ async function deadLettersRecover(argv: string[]): Promise<number> {
     // FIRST, before anything is written (the freeze names `o2b brain
     // unfreeze` as its exit).
     assertVaultIdentityForWrite(vault);
-    const policy = await openRulePolicy();
+    const policy = { ...(await openRulePolicy()), ...(await pendingSignalReads()) };
     const res = applyRecovery(
       vault,
       record,

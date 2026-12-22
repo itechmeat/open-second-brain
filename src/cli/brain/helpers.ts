@@ -37,6 +37,18 @@ import { noVaultRoot } from "../../core/runtime/platform-dirs.ts";
 import { servedVault, configuredVaultMissing } from "../../core/store/store-only.ts";
 import type { PolicyGroupName, PolicyGroupsOf } from "../../core/brain/policy/index.ts";
 import type { RuleCallerPort } from "../../core/rules/index.ts";
+import type {
+  BasenameReadPolicy,
+  MarkerScanPolicy,
+  NoteAttributePolicy,
+  NoteRootsPolicy,
+  NoteTargetPolicy,
+  PendingPageResolutionPolicy,
+  PendingResolutionPolicy,
+  PendingSignalReads,
+  RetiredReadPolicy,
+  WikilinkRetargetPolicy,
+} from "../../core/brain/notes/note-walk.ts";
 
 import { CliError, parseFlags, type FlagsSchema } from "../argparse.ts";
 import {
@@ -274,6 +286,141 @@ export async function policyGroups<K extends PolicyGroupName>(
 ): Promise<PolicyGroupsOf<K>> {
   const { openPolicy } = await import("../../core/brain/policy/index.ts");
   return openPolicy({ vault: null, configPath: "unused" }).groups(...names);
+}
+
+/** The view folder guard, the owner gate and the review disposition of a note write. */
+async function noteGateOperations() {
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("gates");
+  return {
+    viewFolderRefusalWith: rules.viewFolderRefusalWith,
+    refuseCrossOwnerWrite: rules.refuseCrossOwnerWrite,
+    decideWriteDisposition: rules.decideWriteDisposition,
+    refuseDocumentDeny: rules.refuseDocumentDeny,
+  };
+}
+
+/** The vault scope, write binding and gate operations a note write reads. */
+export async function noteWriteOperations() {
+  return { ...(await policyGroups("scope", "binding")), ...(await noteGateOperations()) };
+}
+
+/** The vault map readers a walk over the note roots reads. */
+export async function vaultMapOperations(): Promise<
+  Pick<NoteRootsPolicy, "loadVaultMap" | "resolveTokens">
+> {
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("vaultMap");
+  return { loadVaultMap: rules.loadVaultMap, resolveTokens: rules.resolveTokens };
+}
+
+/** The vault scope and the preference page writers a wikilink retarget reads. */
+export async function retargetOperations(): Promise<WikilinkRetargetPolicy> {
+  const scope = await policyGroups("scope");
+  const rules = await (
+    await import("../../core/rules/index.ts")
+  )
+    .openRules()
+    .groups("preferencePages");
+  return {
+    resolveVaultScopeAt: scope.resolveVaultScopeAt,
+    matchScope: scope.matchScope,
+    mayDescend: scope.mayDescend,
+    pathCovers: scope.pathCovers,
+    rewriteStorePreference: rules.rewriteStorePreference,
+    storePreferencePages: rules.storePreferencePages,
+  };
+}
+
+/** What a note or folder move reads: its targets and the retarget of the links to them. */
+export async function noteLifecycleOperations(): Promise<
+  NoteTargetPolicy & WikilinkRetargetPolicy
+> {
+  const policy = await policyGroups("scope", "binding");
+  const rules = await (
+    await import("../../core/rules/index.ts")
+  )
+    .openRules()
+    .groups("gates", "preferencePages");
+  return {
+    resolveVaultScopeAt: policy.resolveVaultScopeAt,
+    inspectPathAt: policy.inspectPathAt,
+    matchScope: policy.matchScope,
+    mayDescend: policy.mayDescend,
+    pathCovers: policy.pathCovers,
+    checkWriteBinding: policy.checkWriteBinding,
+    viewFolderRefusalWith: rules.viewFolderRefusalWith,
+    rewriteStorePreference: rules.rewriteStorePreference,
+    storePreferencePages: rules.storePreferencePages,
+  };
+}
+
+/** The record views of the rules module the doctor pass reads. */
+export async function doctorReadOperations(): Promise<BasenameReadPolicy & RetiredReadPolicy> {
+  const rules = await (
+    await import("../../core/rules/index.ts")
+  )
+    .openRules()
+    .groups("pages", "pageRecords", "preferences");
+  return {
+    storeRecordPages: rules.storeRecordPages,
+    UNSTAGED_STATES: rules.UNSTAGED_STATES,
+    storeRetiredRecords: rules.storeRetiredRecords,
+    parseRetired: rules.parseRetired,
+  };
+}
+
+/** The page view of the store records a basename index reads. */
+export async function basenameReadOperations(): Promise<BasenameReadPolicy> {
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("pages");
+  return { storeRecordPages: rules.storeRecordPages, UNSTAGED_STATES: rules.UNSTAGED_STATES };
+}
+
+/** The signal readers a listing of the staged signals reads. */
+export async function pendingSignalReads(): Promise<PendingSignalReads> {
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("signals");
+  return { parseSignal: rules.parseSignal, parseStoreSignal: rules.parseStoreSignal };
+}
+
+/** The ledger append an applied or rejected page of the queue reads. */
+export async function pendingPageOperations(): Promise<PendingPageResolutionPolicy> {
+  const { appendDecisionLedgerAt: appendDecisionLedger } = await policyGroups("ledger");
+  return { appendDecisionLedger };
+}
+
+/** The ledger append and the signal state writer an applied or rejected signal reads. */
+export async function pendingResolutionOperations(): Promise<PendingResolutionPolicy> {
+  const { appendDecisionLedger } = await pendingPageOperations();
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("signals");
+  return { appendDecisionLedger, routeSignalState: rules.routeSignalState };
+}
+
+/** The attribute operations of the claims door a marker write-back reads. */
+export async function noteAttributeOperations(): Promise<NoteAttributePolicy> {
+  const claims = await import("../../core/claims/index.ts");
+  return {
+    assignNoteAttribute: claims.assignNoteAttribute,
+    AttributeVocabularyError: claims.AttributeVocabularyError,
+    readAttributes: claims.readAttributes,
+    validateAttributeAssignment: claims.validateAttributeAssignment,
+  };
+}
+
+/** What an inline scan writes through: the signal writer and the routes of a fact marker. */
+export async function markerScanOperations(): Promise<MarkerScanPolicy> {
+  const claims = await import("../../core/claims/index.ts");
+  const rules = await (
+    await import("../../core/rules/index.ts")
+  )
+    .openRules()
+    .groups("pages", "preferences", "signals");
+  return {
+    deriveFact: claims.deriveFact,
+    DeriveFactError: claims.DeriveFactError,
+    parseDeriveFactInput: claims.parseDeriveFactInput,
+    memoryPageExists: rules.memoryPageExists,
+    resolvePreferenceSlug: rules.resolvePreferenceSlug,
+    writePreference: rules.writePreference,
+    writeSignal: rules.writeSignal,
+  };
 }
 
 /**

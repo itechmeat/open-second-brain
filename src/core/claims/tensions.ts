@@ -201,7 +201,7 @@ export type TensionWalkFilesPolicy = Pick<
 /**
  * The walk over the vault's note roots the tension scan reads. The note
  * walker belongs to the notes module, a later module, so the caller
- * supplies it (`TENSION_NOTE_WALK` of `notes/note-walk.ts`).
+ * supplies it (`tensionNoteWalk` of `notes/note-walk.ts`).
  */
 export interface TensionNoteWalk {
   /** `resolveNoteRoots(vault, platformDirsEnv, paths)`: the roots to walk; empty when none is configured. */

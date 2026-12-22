@@ -37,16 +37,26 @@ import { readdirSync, statSync, type Dirent } from "node:fs";
 import { join, sep } from "node:path";
 
 import { BRAIN_ROOT_REL } from "../paths.ts";
-import { loadVaultMap, resolveTokens } from "../../rules/gates/role-tokens.ts";
-import type { TensionNoteWalk } from "../../claims/tensions.ts";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import type { TensionNoteWalk } from "../../claims/index.ts";
+import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
 import type {
   PolicyBindingGroup,
   PolicyScopeGroup,
   RulePolicyPort,
   VaultScopeRules,
 } from "../policy/index.ts";
-import type { VaultMapPolicy } from "../../rules/gates/role-tokens.ts";
+import type {
+  RuleCallerPort,
+  RulesEvidenceGroup,
+  RulesGatesGroup,
+  RulesPageRecordsGroup,
+  RulesPagesGroup,
+  RulesPreferencePagesGroup,
+  RulesPreferencesGroup,
+  RulesSignalsGroup,
+  RulesVaultMapGroup,
+  WriteDispositionPolicy,
+} from "../../rules/index.ts";
 
 /**
  * The vault scope operations the notes walks and note targets read from
@@ -63,21 +73,100 @@ export type NotesBindingPort = Pick<
   "checkWriteBinding" | "governCallerNamedWritePath" | "GovernedPathWriteRefusedError"
 >;
 
+/** The view folder guard a note target resolution reads from its caller. */
+export type NoteViewGuardPolicy = Pick<RulesGatesGroup, "viewFolderRefusalWith">;
+
 /** The operations a note target resolution reads from its caller. */
 export type NoteTargetPolicy = Pick<NotesScopePort, "resolveVaultScopeAt" | "inspectPathAt"> &
-  Pick<NotesBindingPort, "checkWriteBinding">;
+  Pick<NotesBindingPort, "checkWriteBinding"> &
+  NoteViewGuardPolicy;
 
-/** The settings, permissions and ledger operations the note owner gate reads from its caller. */
+/** The operations the note owner gate reads from its caller. */
 export type NoteOwnerGatePolicy = Pick<
   RulePolicyPort,
   "loadIntegrityConfigSafe" | "loadPermissionsDocumentFor" | "appendDecisionLedger"
+> &
+  Pick<RulesGatesGroup, "refuseCrossOwnerWrite">;
+
+/**
+ * The operations a note write reads from its caller: its target, its
+ * owner gate, its review disposition and the vocabulary of a strict
+ * document.
+ */
+export type NoteWritePolicy = NoteTargetPolicy &
+  NoteOwnerGatePolicy &
+  WriteDispositionPolicy &
+  Pick<RulesGatesGroup, "decideWriteDisposition"> &
+  Pick<RuleCallerPort, "loadSchemaPack">;
+
+/** The evidence privacy judge a write batch reads from its caller. */
+export type NoteEvidencePrivacyPolicy = Pick<RulesEvidenceGroup, "applyEvidencePrivacy">;
+
+/** The operations a write batch reads from its caller. */
+export type NoteBatchPolicy = NoteWritePolicy &
+  NoteEvidencePrivacyPolicy &
+  Pick<RulesEvidenceGroup, "appendApplyEvidence" | "isApplyEvidenceTargetPresent"> &
+  Pick<RulesGatesGroup, "refuseDocumentDeny">;
+
+/** The record readers the feedback advisories read from their caller. */
+export type NoteAdvisoryPolicy = Pick<RulesPagesGroup, "signalPageRaw" | "storePagesIn"> &
+  Pick<RulesPreferencesGroup, "parsePreference" | "parsePreferenceMeta"> &
+  Pick<RulesSignalsGroup, "parseSignal" | "parseStoreSignal">;
+
+/** The scope operations a wikilink walk reads from its caller. */
+export type WikilinkWalkPolicy = Pick<
+  NotesScopePort,
+  "resolveVaultScopeAt" | "matchScope" | "mayDescend"
 >;
 
-/** The operations a note write reads from its caller. */
-export type NoteWritePolicy = NoteTargetPolicy & NoteOwnerGatePolicy;
+/** The operations a wikilink retarget reads from its caller. */
+export type WikilinkRetargetPolicy = WikilinkWalkPolicy &
+  Pick<NotesScopePort, "pathCovers"> &
+  Pick<RulesPreferencePagesGroup, "rewriteStorePreference" | "storePreferencePages">;
+
+/** The signal readers a listing of the staged signals reads from its caller. */
+export type PendingSignalReads = Pick<RulesSignalsGroup, "parseSignal" | "parseStoreSignal">;
+
+/** The operation an applied or rejected page of the queue reads from its caller. */
+export type PendingPageResolutionPolicy = Pick<RulePolicyPort, "appendDecisionLedger">;
+
+/** The operations an applied or rejected signal of the queue reads from its caller. */
+export type PendingResolutionPolicy = PendingPageResolutionPolicy &
+  Pick<RulesSignalsGroup, "routeSignalState">;
+
+/** The attribute operations of the claims door a marker write-back reads from its caller. */
+export type NoteAttributePolicy = Pick<
+  typeof import("../../claims/index.ts"),
+  | "assignNoteAttribute"
+  | "AttributeVocabularyError"
+  | "readAttributes"
+  | "validateAttributeAssignment"
+>;
+
+/** The derived-fact operations and the rule writers a routed fact marker reads from its caller. */
+export type FactMarkerPolicy = Pick<
+  typeof import("../../claims/index.ts"),
+  "deriveFact" | "DeriveFactError" | "parseDeriveFactInput"
+> &
+  Pick<RulesPreferencesGroup, "resolvePreferenceSlug" | "writePreference"> &
+  Pick<RulesPagesGroup, "memoryPageExists">;
+
+/** The operations an inline scan writes through: the routes of a fact marker and the signal writer. */
+export type MarkerScanPolicy = FactMarkerPolicy & Pick<RulesSignalsGroup, "writeSignal">;
+
+/** The page view of the store's records a basename universe reads from its caller. */
+export type BasenameReadPolicy = Pick<RulesPagesGroup, "storeRecordPages" | "UNSTAGED_STATES">;
+
+/** The readers of the retired records a caller supplies. */
+export type RetiredReadPolicy = Pick<RulesPageRecordsGroup, "storeRetiredRecords"> &
+  Pick<RulesPreferencesGroup, "parseRetired">;
 
 /** The operations {@link resolveNoteRoots} reads from its caller. */
-export type NoteRootsPolicy = VaultMapPolicy & Pick<RulePolicyPort, "loadNotesConfigSafe">;
+export type NoteRootsPolicy = Pick<
+  RulePolicyPort,
+  "getBrainSettingAt" | "carryOverBrainSetting" | "loadNotesConfigSafe"
+> &
+  Pick<RulesVaultMapGroup, "loadVaultMap" | "resolveTokens">;
 
 /** The operation {@link buildNoteWalkRules} reads from its caller. */
 export type NoteWalkRulesPolicy = Pick<NotesScopePort, "resolveVaultScopeAt">;
@@ -88,11 +177,18 @@ export type NoteWalkFilesPolicy = Pick<NotesScopePort, "matchScope" | "mayDescen
 /** The operations a whole note walk reads: its roots, its rules and its files. */
 export type NoteWalkPolicy = NoteRootsPolicy & NoteWalkRulesPolicy & NoteWalkFilesPolicy;
 
-/** The operations a whole note walk requires from its caller's policy value. */
-export const NOTE_WALK_POLICY_MEMBERS = Object.freeze([
+/** The operations {@link resolveNoteRoots} reads from its policy value. */
+const NOTE_ROOTS_POLICY_MEMBERS = Object.freeze([
   "getBrainSettingAt",
   "carryOverBrainSetting",
   "loadNotesConfigSafe",
+  "loadVaultMap",
+  "resolveTokens",
+] as const satisfies ReadonlyArray<keyof NoteRootsPolicy>);
+
+/** The operations a whole note walk reads from its policy value. */
+export const NOTE_WALK_POLICY_MEMBERS = Object.freeze([
+  ...NOTE_ROOTS_POLICY_MEMBERS,
   "resolveVaultScopeAt",
   "matchScope",
   "mayDescend",
@@ -149,12 +245,13 @@ export function resolveNoteRoots(
   policy: NoteRootsPolicy,
   explicitPaths?: ReadonlyArray<string>,
 ): string[] {
+  requirePolicyOperations(policy, NOTE_ROOTS_POLICY_MEMBERS, "resolveNoteRoots");
   const explicit = (explicitPaths ?? []).filter((p) => p.trim().length > 0);
-  const vaultMap = loadVaultMap(vault, platformDirsEnv, configPath, policy);
+  const vaultMap = policy.loadVaultMap(vault, platformDirsEnv, configPath, policy);
   const base =
     explicit.length > 0 ? explicit : [...policy.loadNotesConfigSafe(vault, configPath).read_paths];
   return base
-    .map((p) => resolveTokens(vaultMap, p))
+    .map((p) => policy.resolveTokens(vaultMap, p))
     .map(normalisePrefix)
     .filter((p) => p.length > 0);
 }
@@ -261,24 +358,46 @@ export function* walkMarkdownFiles(
 }
 
 /**
- * The note walk the tension scans read (`TensionNoteWalk` of
- * `../tensions.ts`): the roots of {@link resolveNoteRoots} and the files
+ * The note walk the tension scans read (`TensionNoteWalk` of the claims
+ * door): the roots of {@link resolveNoteRoots} and the files
  * {@link walkMarkdownFiles} yields under the rules of
- * {@link buildNoteWalkRules}, built when the walk is asked for.
+ * {@link buildNoteWalkRules}, built when the walk is asked for. The scan
+ * hands over its policy operations; the vault map readers, which the
+ * claims module never reads, come from the walk's own caller.
  */
-export const TENSION_NOTE_WALK: TensionNoteWalk = Object.freeze({
-  roots: (
-    vault: string,
-    configPath: string,
-    platformDirsEnv: PlatformDirsEnv,
-    policy: NoteRootsPolicy,
-    paths?: ReadonlyArray<string>,
-  ) => resolveNoteRoots(vault, configPath, platformDirsEnv, policy, paths),
-  files: (
-    vault: string,
-    configPath: string,
-    roots: ReadonlyArray<string>,
-    policy: NoteWalkRulesPolicy & NoteWalkFilesPolicy,
-    opts?: { readonly maxFileSizeBytes?: number },
-  ) => walkMarkdownFiles(vault, roots, buildNoteWalkRules(vault, configPath, policy), policy, opts),
-});
+export function tensionNoteWalk(
+  vaultMap: Pick<NoteRootsPolicy, "loadVaultMap" | "resolveTokens">,
+): TensionNoteWalk {
+  requirePolicyOperations(vaultMap, ["loadVaultMap", "resolveTokens"], "tensionNoteWalk");
+  const { loadVaultMap, resolveTokens } = vaultMap;
+  return Object.freeze({
+    roots: (
+      vault: string,
+      configPath: string,
+      platformDirsEnv: PlatformDirsEnv,
+      policy: Omit<NoteRootsPolicy, "loadVaultMap" | "resolveTokens">,
+      paths?: ReadonlyArray<string>,
+    ) =>
+      resolveNoteRoots(
+        vault,
+        configPath,
+        platformDirsEnv,
+        {
+          getBrainSettingAt: policy.getBrainSettingAt,
+          carryOverBrainSetting: policy.carryOverBrainSetting,
+          loadNotesConfigSafe: policy.loadNotesConfigSafe,
+          loadVaultMap,
+          resolveTokens,
+        },
+        paths,
+      ),
+    files: (
+      vault: string,
+      configPath: string,
+      roots: ReadonlyArray<string>,
+      policy: NoteWalkRulesPolicy & NoteWalkFilesPolicy,
+      opts?: { readonly maxFileSizeBytes?: number },
+    ) =>
+      walkMarkdownFiles(vault, roots, buildNoteWalkRules(vault, configPath, policy), policy, opts),
+  });
+}

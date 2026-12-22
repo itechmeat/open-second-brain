@@ -97,7 +97,8 @@ import { compositeScopeKey, scopeFromFrontmatter } from "../scope-key.ts";
 import { parseFrontmatterText } from "../vault.ts";
 import type { FrontmatterMap } from "../types.ts";
 import { memoryFromStore, storeMemoryRel } from "../store/read/memory-ids.ts";
-import { collectAllBasenames } from "../brain/notes/record-reads.ts";
+import { collectAllBasenames, requireBasenameReads } from "../brain/notes/record-reads.ts";
+import type { BasenameReadPolicy } from "../brain/notes/note-walk.ts";
 import { LINT_CONSOLIDATE_KIND } from "../brain/policy/signals/lint-kinds.ts";
 import {
   createMergedLinkResolver,
@@ -339,6 +340,8 @@ export type NearDuplicateWideningStatus = "used" | "index_unavailable";
 
 /** How one call to {@link lintWrittenPages} is bounded. */
 export interface LintWrittenPagesOptions {
+  /** The page view of the store records the basename index reads from its caller. */
+  readonly policy: BasenameReadPolicy;
   /**
    * The caller's reach. Required, never defaulted: a sibling page the
    * caller may not read is dropped before it is scored and before the
@@ -834,6 +837,8 @@ export function lintWrittenPages(
   pages: ReadonlyArray<string>,
   opts: LintWrittenPagesOptions,
 ): PageLintReport {
+  // A fault of the caller, refused before the report below could hold it as one more failure.
+  requireBasenameReads(opts?.policy, "lintWrittenPages");
   if (pages.length === 0) return emptyReport();
   let ctx: LintContext;
   try {
@@ -843,7 +848,7 @@ export function lintWrittenPages(
       collectNearDuplicateCandidates(vault, pages, opts.readable),
     );
     ctx = {
-      basenames: collectAllBasenames(vault),
+      basenames: collectAllBasenames(vault, opts.policy),
       vocabulary: loadSchemaPack(vault).vocabulary,
       mergedLinks: createMergedLinkResolver(vault),
       nearDuplicateCandidates: nearDuplicates.index,

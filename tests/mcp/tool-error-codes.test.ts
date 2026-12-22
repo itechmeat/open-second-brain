@@ -47,10 +47,8 @@ import {
   VaultBindingMismatchError,
   VaultBindingsUnreadableError,
 } from "../../src/core/vault-adapter/index.ts";
-import {
-  PENDING_STAGE_CONFLICT_CODE,
-  WRITE_REFUSAL_CODES,
-} from "../../src/core/brain/notes/pending/pending-lanes.ts";
+import { PENDING_STAGE_CONFLICT_CODE } from "../../src/core/brain/notes/pending/pending-lanes.ts";
+import { WRITE_REFUSAL_CODES } from "../../src/core/paths/index.ts";
 import {
   MIGRATION_IN_PROGRESS_REFUSAL,
   VAULT_FROZEN_REFUSAL,

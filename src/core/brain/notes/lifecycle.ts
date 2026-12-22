@@ -158,7 +158,7 @@ import { dirname, join, posix } from "node:path";
 
 import { isFileAlreadyExists, renameWithRetry } from "../../fs-atomic.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
-import type { NoteTargetPolicy, NotesScopePort } from "./note-walk.ts";
+import type { NoteTargetPolicy, WikilinkRetargetPolicy } from "./note-walk.ts";
 import { assertExpectedCount } from "../count-guard.ts";
 import {
   DERIVATION_SCAN_SCOPE,
@@ -168,15 +168,22 @@ import {
 import { BRAIN_LOG_REL, BRAIN_ROOT_REL } from "../path-constants.ts";
 import {
   classifyRecoverability,
+  type PlatformDirsEnv,
   type RecoverabilityVerdict,
-} from "../../rules/gates/recoverability.ts";
-import { retargetWikilinks, type WikilinkRetarget } from "./wikilink-retarget.ts";
+  requireOwnerProtection,
+  requirePlatformDirsEnv,
+  requirePolicyOperations,
+} from "../../paths/index.ts";
+import {
+  WIKILINK_RETARGET_POLICY_MEMBERS,
+  retargetWikilinks,
+  type WikilinkRetarget,
+} from "./wikilink-retarget.ts";
 import { minimalSpellingFor } from "./minimal-spelling.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../types.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import {
   NOTE_TARGET_POLICY_MEMBERS,
-  requirePolicyOperations,
   resolveNoteTarget,
   type ResolvedNoteTarget,
 } from "./create-note.ts";
@@ -306,11 +313,13 @@ import {
   type NoteRefreshOperations,
   requireNoteRefreshOperations,
 } from "./index-refresh.ts";
-import { type OwnerProtection, requireOwnerProtection } from "../secrets/owner-protection.ts";
-import { type PlatformDirsEnv, requirePlatformDirsEnv } from "../../paths/index.ts";
+import type { OwnerProtection } from "../secrets/index.ts";
 
 /** The operations a note lifecycle reads from its policy value. */
-const LIFECYCLE_POLICY_MEMBERS = Object.freeze([...NOTE_TARGET_POLICY_MEMBERS, "pathCovers"]);
+const LIFECYCLE_POLICY_MEMBERS = Object.freeze([
+  ...NOTE_TARGET_POLICY_MEMBERS,
+  ...WIKILINK_RETARGET_POLICY_MEMBERS,
+]);
 
 /**
  * What a lifecycle call did to the vault's inbound references, and on
@@ -449,7 +458,7 @@ export class NoteLifecycleError extends Error {
 
 export interface NoteLifecycleInput {
   /** The vault scope and write binding operations, supplied by host or entry code. */
-  readonly policy: NoteTargetPolicy & Pick<NotesScopePort, "pathCovers">;
+  readonly policy: NoteTargetPolicy & WikilinkRetargetPolicy;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string /** The post-write index operations, supplied by host or entry code. */;
   readonly refresh: NoteRefreshOperations;
@@ -1006,7 +1015,7 @@ export async function noteLifecycle(
     vault,
     input.configPath,
     spellingsOf(source.relPath).map((from) => ({ from })),
-    { root: VAULT_ROOT_REL, apply: false },
+    { policy: input.policy, root: VAULT_ROOT_REL, apply: false },
   );
   const reported = (rel: string): boolean => input.readable?.(rel) ?? true;
   const basename =
@@ -1031,7 +1040,7 @@ export async function noteLifecycle(
           vault,
           input.configPath,
           repairs.map((r) => ({ from: r.from })),
-          { root: VAULT_ROOT_REL, apply: false },
+          { policy: input.policy, root: VAULT_ROOT_REL, apply: false },
         ).matched
       : [];
   const matched = [...new Set([...probe.matched, ...repairMatched])].toSorted();
@@ -1182,12 +1191,14 @@ export async function noteLifecycle(
     const repairPass =
       repairs.length > 0
         ? retargetWikilinks(vault, input.configPath, repairs, {
+            policy: input.policy,
             root: VAULT_ROOT_REL,
             apply: true,
             neverRewrite: APPEND_ONLY_REL,
           })
         : null;
     const mainPass = retargetWikilinks(vault, input.configPath, mainRetargets, {
+      policy: input.policy,
       root: VAULT_ROOT_REL,
       apply: true,
       neverRewrite: APPEND_ONLY_REL,

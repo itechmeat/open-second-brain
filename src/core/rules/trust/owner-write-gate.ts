@@ -44,14 +44,13 @@
  * responsible for the warn-side ledger row.
  */
 
-import { normalizeAgentArgument } from "../../agent-identity.ts";
-import { normalizeAgentScope } from "../../graph/agent-scope.ts";
+import { normalizeAgentArgument } from "../../paths/index.ts";
+import { normalizeAgentScope } from "../../paths/index.ts";
 import { GATE_MODE, type GateMode } from "../../integrity/index.ts";
 import type { PermissionSubject, PermissionsDocument } from "../../paths/index.ts";
-import { resolvePermission } from "../../paths/index.ts";
+import { OWNER_SCOPE_WRITES_KEY, resolvePermission } from "../../paths/index.ts";
 
-/** The operator key that makes the resolved identity authoritative for writes. */
-export const OWNER_SCOPE_WRITES_KEY = "integrity.owner_scope_writes";
+export { OWNER_SCOPE_WRITES_KEY } from "../../paths/index.ts";
 
 /** One caller's request to write under a named owner. */
 export interface CrossOwnerWriteInput {

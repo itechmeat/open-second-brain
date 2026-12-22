@@ -5,7 +5,7 @@ import {
   buildOperatorSnapshot,
   renderOperatorSnapshot,
 } from "../../../core/brain/temporal/operator-snapshot.ts";
-import { brainVerbContext, fail, parse, openRulePolicy } from "../helpers.ts";
+import { brainVerbContext, fail, parse, openRulePolicy, doctorReadOperations } from "../helpers.ts";
 import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
@@ -28,7 +28,7 @@ export async function cmdBrainStatus(argv: string[]): Promise<number> {
 
   let snapshot;
   try {
-    const policy = await openRulePolicy();
+    const policy = { ...(await openRulePolicy()), ...(await doctorReadOperations()) };
     snapshot = await buildOperatorSnapshot(vault, {
       policy,
       platformDirsEnv: processDirsEnv(),

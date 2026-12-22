@@ -1,11 +1,16 @@
 # Spec Delta
 
+## RENAMED Requirements
+
+- FROM: `### Requirement: The handle has eighteen groups`
+- TO: `### Requirement: The handle has twenty groups`
+
 ## MODIFIED Requirements
 
 ### Requirement: The door holds the opener and the types
 
 `src/core/rules/index.ts` SHALL export the value `openRules` and type names only: the opener types
-`RulesHandle`, `RulesGroups`, `RulesGroupName`, `RulesGroupsOf` and the 18 group interfaces, 75 type
+`RulesHandle`, `RulesGroups`, `RulesGroupName`, `RulesGroupsOf` and the 20 group interfaces, 75 type
 names of the rule lifecycle door and `WriteDispositionPolicy`, each forwarded from the file that declares
 it. The types `MergePointerLookup`, `PageLifecycle` and `RulesBlockId` SHALL be exports of the `core/paths`
 door and the type `MirrorOutcome` an export of `src/core/brain/log.ts`, never of this door. No value the rule
@@ -27,15 +32,29 @@ lifecycle door exported SHALL be an export of the door. Loading the door SHALL l
 - **WHEN** the static closure of the door is computed
 - **THEN** it holds `src/core/rules/index.ts` and `src/core/rules/open.ts`
 
+### Requirement: The handle has twenty groups
+
+The handle `openRules()` returns SHALL have the method `groups` and one method per group, 20 in all: `facts`,
+`signals`, `preferencePages`, `preferences`, `pages`, `pageRecords`, `gates`, `checks`, `vaultMap`, `subjects`,
+`evidence`, `lifecycle`, `expiry`, `digests`, `capture`, `extraction`, `standing`, `trust`, `mirror` and
+`prefilter`, each typed by the group interface of its name, `RulesFactsGroup` to `RulesPrefilterGroup`.
+`vaultMap` SHALL load `gates/role-tokens.ts` alone and `pageRecords` SHALL load `memory-page-records.ts` alone.
+
+#### Scenario: The handle is opened
+
+- **WHEN** `openRules()` returns
+- **THEN** its keys are the 20 group names and `groups`, each a function
+
 ### Requirement: Every rule operation is a member of one group
 
 Each group method SHALL load exactly the files pinned for its group and return their members, each member
-the identical binding its file declares. Each value the rule lifecycle door exported, except the ten that
-left the module, and `storeSignal` of `signal-state.ts`, SHALL be a member of exactly one group: 312 members
-in all. The ten are the page axes `PAGE_LIFECYCLE`, `isMergeResolved`, `mergePointerLookup` and
+the identical binding its file declares. Each value the rule lifecycle door exported, except the seventeen that
+left the module, and `storeSignal` of `signal-state.ts`, SHALL be a member of exactly one group: 305 members
+in all. The seventeen are the page axes `PAGE_LIFECYCLE`, `isMergeResolved`, `mergePointerLookup` and
 `readMergedInto` and the block markers `DEFAULT_BEGIN_MARKER`, `DEFAULT_END_MARKER`, `RULES_BLOCK_ID` and
-`RULES_BLOCK_MARKERS`, which the `core/paths` door exports, and `mirrorNote` and `mirrorReportFields`, which
-`src/core/brain/log.ts` exports; no group SHALL hold any of them. `groups` SHALL return the members of the
+`RULES_BLOCK_MARKERS`, with `WriteRefusedError` and `OWNER_SCOPE_WRITES_KEY`, which the `core/paths` door exports, `mirrorNote` and `mirrorReportFields`, which
+`src/core/brain/log.ts` exports, and the session codec `CODEC_VERSION`, `CODEC_ESC`, `CODEC_ESC_LITERAL`,
+`compress` and `expand`, which the `core/text` door exports; no group SHALL hold any of them. `groups` SHALL return the members of the
 named groups in one object.
 
 #### Scenario: A group is loaded
@@ -56,7 +75,12 @@ named groups in one object.
 #### Scenario: A lowered name
 
 - **WHEN** the groups `facts` and `mirror` resolve
-- **THEN** `facts` holds 41 members of 14 files and `mirror` holds `mirrorSignal` and `resolveSharedNamespace` only
+- **THEN** `facts` holds 36 members of 13 files and `mirror` holds `mirrorSignal` and `resolveSharedNamespace` only
+
+#### Scenario: The write refusal and the owner gate key
+
+- **WHEN** the group `gates` resolves
+- **THEN** it holds 8 members, and neither `WriteRefusedError` nor `OWNER_SCOPE_WRITES_KEY` is among them
 
 ### Requirement: Owned routes stay within their pins
 
@@ -66,12 +90,12 @@ resolve tracer, and its output and exit code SHALL equal the captured ones.
 #### Scenario: The owned commands
 
 - **WHEN** the CLI commands `brain feedback`, `apply-evidence`, `retention`, `reject`, `merge`, `audit`, `lifecycle`, `expire`, `rules`, `standing-rules`, `extract-signals`, `signal` and `lessons` run against the route fixture
-- **THEN** they load no more than 539, 370, 400, 540, 530, 370, 541, 521, 339, 414, 550, 402 and 535 source files
+- **THEN** they load no more than 531, 364, 394, 532, 515, 364, 522, 513, 336, 410, 543, 397 and 515 source files
 
 #### Scenario: The owned tools
 
 - **WHEN** the MCP tools `brain_feedback`, `brain_apply_evidence`, `brain_expire`, `brain_retention`, `brain_audit`, `brain_extract_signals`, `brain_lifecycle` and `brain_rules` run in a fresh server process
-- **THEN** they load no more than 1669, 1668, 1691, 1667, 1667, 1710, 1673 and 1667 source files
+- **THEN** they load no more than 1659, 1658, 1681, 1657, 1657, 1700, 1663 and 1657 source files
 
 #### Scenario: A route loads more than its pin
 

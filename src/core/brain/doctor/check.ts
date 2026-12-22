@@ -14,9 +14,14 @@ import type { UncertainEntry } from "../../integrity/index.ts";
 import type { MarkdownNeutralizeMode } from "../text/neutralize-markdown.ts";
 import type { BrainConfig, DoctorIssue } from "../types.ts";
 import type { LogRecord, UnreadableLogDay } from "../notes/record-reads.ts";
+import type { BasenameReadPolicy, RetiredReadPolicy } from "../notes/note-walk.ts";
+import type { RuleCallerPort } from "../../rules/index.ts";
 import type { PreferenceRecord } from "./records.ts";
 import type { OwnerProtection } from "../secrets/owner-protection.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
+
+/** What the pass reads from its caller: the policy and claims operations, and the record views. */
+export type DoctorPolicy = RuleCallerPort & BasenameReadPolicy & RetiredReadPolicy;
 
 /**
  * Everything the checks read, resolved once per pass.
@@ -27,7 +32,7 @@ import type { PlatformDirsEnv } from "../../paths/index.ts";
  */
 export interface DoctorCheckContext {
   /** The policy operations the checks read from their caller. */
-  readonly policy: import("../../rules/index.ts").RuleCallerPort;
+  readonly policy: DoctorPolicy;
   readonly vault: string;
   /** Wall clock for the age-based lints, so tests can pin it. */
   readonly now: Date;

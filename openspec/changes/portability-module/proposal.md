@@ -25,7 +25,7 @@ Portability carries a brain out of a vault and back in: preference exports, bank
 
 - `kernel-doors`: the text door holds the read half of the knowledge pack stamp and the session codec, lowered in part 2a.
 - `rule-lifecycle-module`: the rules door no longer exports the session codec, which the text door declares (part 2a).
-- `rules-light-door`: the groups of the rules handle hold 307 members, `facts` 36 of 13 files, and the owned routes keep the pins measured after part 2a.
+- `rules-light-door`: the groups of the rules handle hold 305 members, `facts` 36 of 13 files, and the owned routes keep the measured pins. The requirement is worded as in the delta of `notes-module`, which modifies it too, so the order in which the two are archived does not matter.
 
 ## Impact
 

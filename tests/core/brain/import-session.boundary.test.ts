@@ -173,3 +173,31 @@ describe("fact extraction at import", () => {
     expect(result.signals_created).toBe(0);
   });
 });
+
+describe("the policy operations an import hands to its writers", () => {
+  for (const member of [
+    "loadBrainConfigDetailedAt",
+    "loadPermissionsDocumentFor",
+    "resolveWriteApprovalLane",
+    "appendDecisionLedger",
+  ] as const) {
+    test(`an import without ${member} is refused by name, not collected as an error`, async () => {
+      const path = writeClaudeSession("partial.jsonl", ["ping ada@example.com"]);
+      const { [member]: _gone, ...partial } = testRulePolicy;
+      await expect(
+        importSession(vault, path, {
+          policy: partial as typeof testRulePolicy,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          agent: "tester",
+          now: NOW,
+          format: "claude",
+          platformDirsEnv: processDirsEnv(),
+        }),
+      ).rejects.toThrow(
+        new TypeError(`importSession requires the policy operation ${member} from the caller`),
+      );
+      expect(inboxSignals()).toEqual([]);
+    });
+  }
+});

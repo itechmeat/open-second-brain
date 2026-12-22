@@ -64,6 +64,7 @@ import {
 } from "../rules/extract-signals.ts";
 import { classifyDurability, resolveDurabilityDenylist } from "../rules/gates/durability.ts";
 import { listPending, resolveWriteApprovalEnabled } from "../brain/pending.ts";
+import type { PendingSignalReads } from "../brain/notes/note-walk.ts";
 import { assertResponseCheck } from "../brain/response-checks.ts";
 import {
   EXTRACTED_SIGNALS_SHAPE,
@@ -407,7 +408,7 @@ export function classifyDeadLetter(
   record: DeadLetterRecord,
   opts: {
     readonly platformDirsEnv: PlatformDirsEnv;
-    readonly policy: import("../brain/policy/index.ts").RulePolicyPort;
+    readonly policy: import("../brain/policy/index.ts").RulePolicyPort & PendingSignalReads;
   },
   configPath: string,
 ): DeadLetterClassification {
@@ -509,7 +510,7 @@ export function classifyDeadLetter(
     });
   }
 
-  const staged = listPending(vault).filter(
+  const staged = listPending(vault, opts.policy).filter(
     (entry) => entry.signal.session_ref === record.reference,
   );
   if (staged.length > 0 && staged[0] !== undefined) {
@@ -614,7 +615,7 @@ function replayItems(
 /** Test and caller seams for {@link planRecovery}, mirroring the commit's own options. */
 export interface PlanRecoveryOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../brain/policy/index.ts").RulePolicyPort;
+  readonly policy: import("../brain/policy/index.ts").RulePolicyPort & PendingSignalReads;
   /** Pre-compiled durability denylist; resolved from config when omitted. */
   readonly durabilityDenylist?: ReadonlyArray<RegExp>;
   /** Write-approval toggle; resolved from config when omitted. */
@@ -702,7 +703,7 @@ export function planRecovery(
 
 export interface ApplyRecoveryOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../brain/policy/index.ts").RulePolicyPort;
+  readonly policy: import("../brain/policy/index.ts").RulePolicyPort & PendingSignalReads;
   /** Acting agent name for the re-run commit. */
   readonly agent: string;
   readonly now: Date;

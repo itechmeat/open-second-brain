@@ -963,6 +963,12 @@ function userBinDir(source) {
 function noVaultRootFrom(source) {
   return join2(stateRootDir(source), "no-vault");
 }
+function requireOwnerProtection(protectToOwner) {
+  if (typeof protectToOwner !== "function" || typeof protectToOwner.warn !== "function") {
+    throw new Error("owner protection is required: supply the current-user restriction from host or entry code");
+  }
+  return protectToOwner;
+}
 var APP_DIR_NAME = "open-second-brain", XDG_VARIABLE, POSIX_DEFAULT;
 var init_platform_dirs = __esm(() => {
   XDG_VARIABLE = Object.freeze({
@@ -1745,7 +1751,18 @@ var init_vault_map_document = __esm(() => {
 });
 
 // src/core/paths/policy-errors.ts
-var init_policy_errors = () => {};
+var WRITE_REFUSAL_CODES, WRITE_REFUSAL_CODE_LIST;
+var init_policy_errors = __esm(() => {
+  init_text();
+  WRITE_REFUSAL_CODES = Object.freeze({
+    documentDeny: "write-refused",
+    forceConfirmedRequiresAllow: "force-confirmed-requires-allow"
+  });
+  WRITE_REFUSAL_CODE_LIST = Object.freeze([
+    WRITE_REFUSAL_CODES.documentDeny,
+    WRITE_REFUSAL_CODES.forceConfirmedRequiresAllow
+  ]);
+});
 
 // src/core/paths/permission-resolve.ts
 var init_permission_resolve = () => {};
@@ -1854,12 +1871,9 @@ var init_secret_ref = __esm(() => {
 });
 
 // src/core/brain/secrets/owner-protection.ts
-function requireOwnerProtection(protectToOwner) {
-  if (typeof protectToOwner !== "function") {
-    throw new Error("owner protection is required: supply the current-user restriction from host or entry code");
-  }
-  return protectToOwner;
-}
+var init_owner_protection = __esm(() => {
+  init_paths();
+});
 
 // node_modules/graceful-fs/polyfills.js
 var require_polyfills = __commonJS(function(exports, module) {
@@ -4302,6 +4316,7 @@ var init_config = __esm(() => {
   init_platform_dirs2();
   init_secret_ref();
   init_paths();
+  init_owner_protection();
   init_paths();
   init_paths();
   init_paths();
@@ -12083,16 +12098,6 @@ var init_fold_preferences = __esm(() => {
   ]);
 });
 
-// src/core/graph/privacy-markers.ts
-var init_privacy_markers2 = __esm(() => {
-  init_paths();
-});
-
-// src/core/graph/visibility.ts
-var init_visibility2 = __esm(() => {
-  init_paths();
-});
-
 // src/core/brain/wikilink.ts
 import { basename as basename14 } from "node:path";
 function normaliseWikilinkTarget(value) {
@@ -12401,8 +12406,8 @@ function isPrivatePageFile(path) {
   return isPrivateFrontmatter(frontmatter);
 }
 var init_private_page = __esm(() => {
-  init_privacy_markers2();
-  init_visibility2();
+  init_paths();
+  init_paths();
   init_integrity();
   init_vault();
 });
@@ -15883,6 +15888,7 @@ var KEYFILE_ENVELOPE_SCHEMA_VERSION = 1, KDF_ALGO = "scrypt", WRAP_KEY_BYTES = 3
 var init_envelope3 = __esm(() => {
   init_fs_atomic();
   init_value_cipher();
+  init_owner_protection();
   SCRYPT_N = 2 ** 15;
   SCRYPT_MAXMEM = 128 * 1024 * 1024;
   SCRYPT_N_MAX = 2 ** 18;
@@ -16001,6 +16007,7 @@ var KEY_BYTES = 32, SYNC_EXCLUSION_CONTENT = `*
 `;
 var init_crypto = __esm(() => {
   init_envelope3();
+  init_owner_protection();
   init_value_cipher();
 });
 
@@ -16036,7 +16043,9 @@ function copyOwnerOnly(source, target, root, protectToOwner) {
     chmodSync5(target, FILE_MODE);
 }
 var DIR_MODE = 448, FILE_MODE = 384;
-var init_owner_copy = () => {};
+var init_owner_copy = __esm(() => {
+  init_owner_protection();
+});
 
 // src/core/brain/secrets/store.ts
 var exports_store = {};
@@ -16394,6 +16403,7 @@ var init_store = __esm(() => {
   init_vault_identity();
   init_crypto();
   init_envelope3();
+  init_owner_protection();
   init_owner_copy();
   init_machine_state();
   init_path_constants();
@@ -16587,6 +16597,7 @@ function redactConfigMapping(data, policy = {}) {
 }
 
 // src/core/brain/secrets/secret-resolver.ts
+init_owner_protection();
 init_secret_ref();
 init_secret_ref();
 import { existsSync as existsSync14 } from "node:fs";
@@ -16745,10 +16756,9 @@ function installOrigin() {
   return { kind: classifyOrigin(root), root, version: manifest.version };
 }
 
-// src/core/install/semver.ts
-init_text();
-
 // src/core/install/installed-version.ts
+init_text();
+init_text();
 var PACKAGE_NAME = "open-second-brain";
 var RECORD_NAME = "installed_plugins.json";
 var RECORD_MAX_BYTES = 1024 * 1024;

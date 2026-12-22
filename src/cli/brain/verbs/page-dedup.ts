@@ -11,13 +11,15 @@
  * run exits 1 when any failure was collected.
  */
 
+import type { WikilinkRetargetPolicy } from "../../../core/brain/notes/note-walk.ts";
 import type { DedupCandidate } from "../../../core/upkeep/page-dedup.ts";
 import {
   findDuplicateCandidates,
   mergePage,
   PatchWikilinksError,
+  requireRetargetOperations,
 } from "../../../core/upkeep/page-dedup.ts";
-import { brainVerbContext, fail, okJson, parse } from "../helpers.ts";
+import { brainVerbContext, fail, okJson, parse, retargetOperations } from "../helpers.ts";
 
 /**
  * One merge attempt that refused to land: the cluster's dedup key, the
@@ -62,14 +64,17 @@ export function applyDedupCandidates(
   vault: string,
   candidates: ReadonlyArray<DedupCandidate>,
   configPath: string,
+  policy: WikilinkRetargetPolicy,
 ): DedupApplyReport {
+  // Asked before the loop: a missing operation is a fault of the caller, never a collected failure.
+  requireRetargetOperations(policy, "applyDedupCandidates");
   let mergedCount = 0;
   let wikilinksTouched = 0;
   const failures: DedupApplyFailure[] = [];
   for (const c of candidates) {
     for (const s of c.secondaries) {
       try {
-        const res = mergePage(vault, s.id, c.canonical.id, configPath);
+        const res = mergePage(vault, s.id, c.canonical.id, configPath, policy);
         mergedCount++;
         wikilinksTouched += res.wikilinksUpdated;
       } catch (err) {
@@ -139,7 +144,12 @@ export async function cmdBrainPageDedup(argv: string[]): Promise<number> {
     return 0;
   }
 
-  const applied = applyDedupCandidates(vault, report.candidates, config);
+  // The scope and the page writers of the link rewrite load only when a
+  // merge will run them.
+  const applied =
+    report.candidates.length === 0
+      ? { merged: 0, wikilinksUpdated: 0, failures: [] }
+      : applyDedupCandidates(vault, report.candidates, config, await retargetOperations());
   // Collected failures are an honest non-zero exit, not a crash: every
   // merge that could land did land, and the failures name what did not.
   const exitCode = applied.failures.length > 0 ? 1 : 0;

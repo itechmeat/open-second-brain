@@ -509,13 +509,18 @@ describe("the guard fires on Brain write paths", () => {
     {
       name: "applyPending",
       seed: (v) => void stagePendingSignal(v, SIGNAL_INPUT, processDirsEnv(), testRulePolicy),
-      write: (v) => void applyPending(v, "sig-2026-07-26-guard-topic", SNAPSHOT_GATE),
+      write: (v) =>
+        void applyPending(v, "sig-2026-07-26-guard-topic", SNAPSHOT_GATE, {
+          policy: testRulePolicy,
+        }),
     },
     {
       name: "rejectPending",
       seed: (v) => void stagePendingSignal(v, SIGNAL_INPUT, processDirsEnv(), testRulePolicy),
       write: (v) =>
-        void rejectPending(v, "sig-2026-07-26-guard-topic", "not durable", SNAPSHOT_GATE),
+        void rejectPending(v, "sig-2026-07-26-guard-topic", "not durable", SNAPSHOT_GATE, {
+          policy: testRulePolicy,
+        }),
     },
     {
       name: "regenerateActive",
@@ -1141,7 +1146,7 @@ function snapshotVaultTree(vaultRoot: string): Record<string, string> {
  */
 describe("the guard stays off read paths", () => {
   const READS: ReadonlyArray<{ name: string; read: (vault: string) => void }> = [
-    { name: "listPending", read: (v) => void listPending(v) },
+    { name: "listPending", read: (v) => void listPending(v, testRulePolicy) },
     {
       name: "runDoctor",
       read: (v) =>
@@ -1333,8 +1338,8 @@ describe("writeSignal review gate", () => {
     expect(existsSync(join(brainDirs(vault).inbox, `${res.id}.md`))).toBe(false);
     // The gate lives below the queue: the staged document is listed by the
     // ordinary pending listing and apply consumes it unchanged.
-    expect(listPending(vault).map((entry) => entry.id)).toEqual([res.id]);
-    const applied = applyPending(vault, res.id, SNAPSHOT_GATE);
+    expect(listPending(vault, testRulePolicy).map((entry) => entry.id)).toEqual([res.id]);
+    const applied = applyPending(vault, res.id, SNAPSHOT_GATE, { policy: testRulePolicy });
     expect(applied.path.startsWith(brainDirs(vault).inbox)).toBe(true);
   });
 

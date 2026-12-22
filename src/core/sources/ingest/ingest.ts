@@ -95,7 +95,7 @@ import {
 import { REVIEW_LANE } from "../../brain/policy/write-gate.ts";
 import {
   assertStagedTargetsAtReach,
-  listPendingLane,
+  listPendingPages,
   stageForReview,
 } from "../../brain/notes/pending/pending-lanes.ts";
 import { decideWriteDisposition, type WriteSubject } from "../../rules/write-disposition.ts";
@@ -602,7 +602,7 @@ export function ingestSource(
     // source whose summary is still staged re-renders the same page and
     // used to refuse with a staged-target conflict. The open entry IS the
     // staged summary - it is reused, never duplicated.
-    const open = listPendingLane(vault, REVIEW_LANE.ingest).entries.find(
+    const open = listPendingPages(vault, REVIEW_LANE.ingest).entries.find(
       (entry) => entry.publishTarget === summaryPath,
     );
     stagedFields = {

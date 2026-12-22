@@ -32,10 +32,11 @@ import {
   resolveBrainVault,
   openRulePolicy,
   policyGroups,
+  vaultMapOperations,
 } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
-import { TENSION_NOTE_WALK } from "../../../core/brain/notes/note-walk.ts";
+import { tensionNoteWalk } from "../../../core/brain/notes/note-walk.ts";
 
 const USAGE_ERROR_EXIT = 2;
 
@@ -117,7 +118,7 @@ export async function cmdBrainTension(argv: string[]): Promise<number> {
         const res = detectTensionsInVault(vault, {
           policy: { ...(await openRulePolicy()), ...(await policyGroups("scope")) },
           platformDirsEnv: processDirsEnv(),
-          noteWalk: TENSION_NOTE_WALK,
+          noteWalk: tensionNoteWalk(await vaultMapOperations()),
           resolveAgentName,
           ...(jaccard !== undefined ? { jaccard } : {}),
           ...(explicitAgent ? { agent: explicitAgent } : {}),
@@ -210,7 +211,7 @@ export async function cmdBrainTension(argv: string[]): Promise<number> {
         }
         const verified = await verifyTensions(vault, records, {
           policy: { ...(await openRulePolicy()), ...(await policyGroups("scope")) },
-          noteWalk: TENSION_NOTE_WALK,
+          noteWalk: tensionNoteWalk(await vaultMapOperations()),
           markSource: processDirsEnv(),
           protectToOwner: restrictToOwner,
           configPath: config,

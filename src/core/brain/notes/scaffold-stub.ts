@@ -30,6 +30,7 @@
  * instead of returning nothing, live in `core/search/dangling-targets.ts`.
  */
 
+import { NOTE_WALK_POLICY_MEMBERS } from "./note-walk.ts";
 import { statSync } from "node:fs";
 import { join, posix } from "node:path";
 
@@ -38,7 +39,6 @@ import { renderStub } from "./stub-render.ts";
 import {
   NOTE_WRITE_POLICY_MEMBERS,
   createNote,
-  requirePolicyOperations,
   type CreateNoteIfExists,
   type CreateNoteInput,
   type CreateNoteOutcome,
@@ -47,7 +47,7 @@ import {
   NoteTitleResolutionError,
   resolveNoteTarget as resolveNoteTitle,
 } from "./note-title-resolver.ts";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { type PlatformDirsEnv, requirePolicyOperations } from "../../paths/index.ts";
 
 // ----- Materialising one target ---------------------------------------------
 
@@ -247,12 +247,7 @@ function assertSourcesExist(
 /** The operations a stub scaffold reads: the note write's and those of the title lookup's walk. */
 const SCAFFOLD_POLICY_MEMBERS = Object.freeze([
   ...NOTE_WRITE_POLICY_MEMBERS,
-  "getBrainSettingAt",
-  "carryOverBrainSetting",
-  "loadNotesConfigSafe",
-  "matchScope",
-  "mayDescend",
-  "pathCovers",
+  ...NOTE_WALK_POLICY_MEMBERS,
 ] as const satisfies ReadonlyArray<keyof ScaffoldStubInput["policy"]>);
 
 /**

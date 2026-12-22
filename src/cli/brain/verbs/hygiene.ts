@@ -28,7 +28,14 @@ import {
   type HygieneScanReport,
 } from "../../../core/upkeep/hygiene/types.ts";
 import { loadBrainConfig } from "../../../core/brain/policy/config-exports.ts";
-import { brainVerbContext, fail, parse, resolveBrainAgent, openRulePolicy } from "../helpers.ts";
+import {
+  brainVerbContext,
+  fail,
+  parse,
+  resolveBrainAgent,
+  openRulePolicy,
+  retargetOperations,
+} from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { resolveDeviceId } from "../../../core/config.ts";
@@ -197,7 +204,7 @@ export async function cmdBrainHygiene(argv: string[]): Promise<number> {
   let result;
   try {
     result = await applyHygienePlan(vault, plan, {
-      policy: await openRulePolicy(),
+      policy: { ...(await openRulePolicy()), ...(await retargetOperations()) },
       configPath: config,
       dryRun: Boolean(flags["dry-run"]),
       platformDirsEnv: processDirsEnv(),

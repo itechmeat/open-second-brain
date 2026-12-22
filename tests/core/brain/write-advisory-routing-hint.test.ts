@@ -109,7 +109,7 @@ describe("adviseUnroutableCapture", () => {
     signal("sources", "research");
     signal("more-code", "coding");
 
-    const hint = adviseUnroutableCapture(vault, ADVICE);
+    const hint = adviseUnroutableCapture(vault, { policy: testRulePolicy, ...ADVICE });
 
     expect(hint).not.toBeNull();
     expect(hint!.missing_signal).toBe(ROUTING_SIGNAL_FIELD);
@@ -126,7 +126,7 @@ describe("adviseUnroutableCapture", () => {
     pref("drafts", "drafting", BRAIN_PREFERENCE_STATUS.unconfirmed);
     pref("tone", "writing");
 
-    const hint = adviseUnroutableCapture(vault, ADVICE);
+    const hint = adviseUnroutableCapture(vault, { policy: testRulePolicy, ...ADVICE });
 
     expect(hint!.candidates.map((c) => c.scope)).toEqual(["writing"]);
   });
@@ -135,13 +135,21 @@ describe("adviseUnroutableCapture", () => {
     // A scope-less signal is corpus, but it declares no scope, so there
     // is nothing to suggest and the hint stays silent.
     signal("unscoped-thought");
-    expect(adviseUnroutableCapture(vault, ADVICE)).toBeNull();
+    expect(adviseUnroutableCapture(vault, { policy: testRulePolicy, ...ADVICE })).toBeNull();
   });
 
   test("returns null when the capture already resolved an effective scope", () => {
     pref("tabs", "coding");
-    expect(adviseUnroutableCapture(vault, { ...ADVICE, scope: "coding" })).toBeNull();
-    expect(adviseUnroutableCapture(vault, { ...ADVICE, scope: "brand-new-scope" })).toBeNull();
+    expect(
+      adviseUnroutableCapture(vault, { policy: testRulePolicy, ...ADVICE, scope: "coding" }),
+    ).toBeNull();
+    expect(
+      adviseUnroutableCapture(vault, {
+        policy: testRulePolicy,
+        ...ADVICE,
+        scope: "brand-new-scope",
+      }),
+    ).toBeNull();
   });
 
   test("degrades to a visible warning (returns null) when the preferences dir is unreadable", () => {
@@ -157,7 +165,7 @@ describe("adviseUnroutableCapture", () => {
       return true;
     }) as typeof process.stderr.write;
     try {
-      expect(adviseUnroutableCapture(vault, ADVICE)).toBeNull();
+      expect(adviseUnroutableCapture(vault, { policy: testRulePolicy, ...ADVICE })).toBeNull();
       expect(captured).toContain("capture routing hint computation failed");
     } finally {
       process.stderr.write = originalStderrWrite;
@@ -168,7 +176,7 @@ describe("adviseUnroutableCapture", () => {
     pref("tabs", "coding");
     pref("tone", "writing");
 
-    adviseUnroutableCapture(vault, ADVICE);
+    adviseUnroutableCapture(vault, { policy: testRulePolicy, ...ADVICE });
 
     const events = readAllLogEntries(vault).filter(
       (e) => e.eventType === BRAIN_LOG_EVENT_KIND.captureRoutingHint,
@@ -183,9 +191,9 @@ describe("adviseUnroutableCapture", () => {
   test("records nothing when the hint stays silent", () => {
     // A vault with no corpus, then a routable capture: neither is a
     // hint, so neither may leave a countable event behind.
-    adviseUnroutableCapture(vault, ADVICE);
+    adviseUnroutableCapture(vault, { policy: testRulePolicy, ...ADVICE });
     pref("tabs", "coding");
-    adviseUnroutableCapture(vault, { ...ADVICE, scope: "coding" });
+    adviseUnroutableCapture(vault, { policy: testRulePolicy, ...ADVICE, scope: "coding" });
     const events = readAllLogEntries(vault).filter(
       (e) => e.eventType === BRAIN_LOG_EVENT_KIND.captureRoutingHint,
     );
@@ -196,7 +204,7 @@ describe("adviseUnroutableCapture", () => {
     pref("tone", "writing");
     writeFileSync(join(brainDirs(vault).inbox, "sig-2026-07-27-broken.md"), "not a signal file\n");
 
-    const hint = adviseUnroutableCapture(vault, ADVICE);
+    const hint = adviseUnroutableCapture(vault, { policy: testRulePolicy, ...ADVICE });
 
     expect(hint!.candidates.map((c) => c.scope)).toEqual(["writing"]);
   });
@@ -240,7 +248,7 @@ describe("a signal the ranking could not read is reported, not dropped", () => {
     }) as typeof process.stderr.write;
     let hint;
     try {
-      hint = adviseUnroutableCapture(vault, ADVICE);
+      hint = adviseUnroutableCapture(vault, { policy: testRulePolicy, ...ADVICE });
     } finally {
       process.stderr.write = originalStderrWrite;
     }
@@ -258,7 +266,7 @@ describe("a signal the ranking could not read is reported, not dropped", () => {
 describe("both machine surfaces spell the hint the same way", () => {
   test("the composer names the key and resolves the exit once", () => {
     pref("tabs", "coding");
-    const hint = adviseUnroutableCapture(vault, ADVICE);
+    const hint = adviseUnroutableCapture(vault, { policy: testRulePolicy, ...ADVICE });
     expect(hint).not.toBeNull();
 
     const field = captureRoutingHintField(hint) as Record<string, Record<string, unknown>>;

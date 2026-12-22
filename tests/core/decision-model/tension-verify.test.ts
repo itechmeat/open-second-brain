@@ -39,7 +39,7 @@ import { treeEntries } from "../../helpers/vault-digest.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
-import { TENSION_NOTE_WALK } from "../../../src/core/brain/notes/note-walk.ts";
+import { tensionNoteWalk } from "../../../src/core/brain/notes/note-walk.ts";
 
 let server: FakeSystemOne;
 let root: string;
@@ -210,7 +210,7 @@ describe("tension verify privacy and writes", () => {
     const provider = new FakeChoiceProvider(() => ({ choice: "contradicts", p: 0.9 }));
     const out = await verifyTensions(vault, listTensions(vault), {
       policy: testRulePolicy,
-      noteWalk: TENSION_NOTE_WALK,
+      noteWalk: tensionNoteWalk(testRulePolicy),
       configPath: defaultConfigPath(),
       markSource: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -232,7 +232,7 @@ describe("tension verify privacy and writes", () => {
     const provider = new FakeChoiceProvider(() => ({ choice: "contradicts", p: 0.9 }));
     const out = await verifyTensions(vault, listTensions(vault), {
       policy: testRulePolicy,
-      noteWalk: TENSION_NOTE_WALK,
+      noteWalk: tensionNoteWalk(testRulePolicy),
       configPath: defaultConfigPath(),
       markSource: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -260,7 +260,7 @@ describe("tension verify privacy and writes", () => {
     const provider = new FakeChoiceProvider(() => ({ choice: "contradicts", p: 0.9 }));
     const out = await verifyTensions(vault, listTensions(vault), {
       policy: testRulePolicy,
-      noteWalk: TENSION_NOTE_WALK,
+      noteWalk: tensionNoteWalk(testRulePolicy),
       configPath: defaultConfigPath(),
       markSource: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -283,7 +283,7 @@ describe("tension verify privacy and writes", () => {
       });
       const out = await verifyTensions(vault, listTensions(vault), {
         policy: testRulePolicy,
-        noteWalk: TENSION_NOTE_WALK,
+        noteWalk: tensionNoteWalk(testRulePolicy),
         configPath: defaultConfigPath(),
         markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -318,7 +318,7 @@ describe("tension verify privacy and writes", () => {
     const provider = new FakeChoiceProvider(() => ({ choice: "contradicts", p: 0.9 }));
     const out = await verifyTensions(vault, listTensions(vault), {
       policy: testRulePolicy,
-      noteWalk: TENSION_NOTE_WALK,
+      noteWalk: tensionNoteWalk(testRulePolicy),
       configPath: defaultConfigPath(),
       markSource: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -338,7 +338,7 @@ describe("tension verify privacy and writes", () => {
     const provider = new FakeChoiceProvider(() => ({ choice: "unrelated", p: 0.99 }));
     const out = await verifyTensions(vault, listTensions(vault), {
       policy: testRulePolicy,
-      noteWalk: TENSION_NOTE_WALK,
+      noteWalk: tensionNoteWalk(testRulePolicy),
       configPath: defaultConfigPath(),
       markSource: processDirsEnv(),
       protectToOwner: restrictToOwner,

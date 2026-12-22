@@ -48,8 +48,10 @@ import { dirname, join, posix, sep, win32 } from "node:path";
 
 import {
   BrainConfigError,
+  OWNER_SCOPE_WRITES_KEY,
   REVIEW_LANE,
   requirePlatformDirsEnv,
+  requirePolicyOperations,
   resolveAgentNameWith,
   type PlatformDirsEnv,
 } from "../../paths/index.ts";
@@ -69,19 +71,8 @@ import { contentClassCreationStamp, withoutCallerContentClass } from "./content-
 import { isFileAlreadyExists } from "../../fs-atomic.ts";
 import { formatFrontmatter, writeFrontmatterAtomic } from "../../vault.ts";
 import type { InspectResult, VaultScope } from "../policy/index.ts";
-import {
-  BRAIN_CONFIG_FILE,
-  BRAIN_ROOT_REL,
-  isUnderBrainRoot,
-  requirePolicyOperations,
-} from "../paths.ts";
-import { viewFolderRefusalWith } from "../../rules/gates/view-guard.ts";
+import { BRAIN_CONFIG_FILE, BRAIN_ROOT_REL, isUnderBrainRoot } from "../paths.ts";
 import { requireNextStep } from "../next-step.ts";
-import {
-  OWNER_SCOPE_WRITES_KEY,
-  refuseCrossOwnerWrite,
-} from "../../rules/trust/owner-write-gate.ts";
-import { loadSchemaPack } from "../../claims/schema-pack.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import type { NoteOwnerGatePolicy, NoteTargetPolicy, NoteWritePolicy } from "./note-walk.ts";
 import { validateArtifact } from "./write-session/validate.ts";
@@ -97,12 +88,7 @@ import { withOperationPrivacy } from "../../store/operation-scope.ts";
 import { createNotePrivacy } from "./create-note-privacy.ts";
 import { ROUTE_STAGE, timeStageSync } from "../../route-scope.ts";
 import { assertStagedTargetsAtReach, stageForReview } from "./pending/pending-lanes.ts";
-import {
-  decideWriteDisposition,
-  substrateSubject,
-  type WriteDispositionPolicy,
-  type WriteSubject,
-} from "../../rules/write-disposition.ts";
+import { substrateSubject, type WriteSubject } from "../../audit/receipts/types.ts";
 
 /** The run memo of a caller that reuses the binding and settings reads across one run. */
 type PolicyReadMemo = NonNullable<Parameters<NoteTargetPolicy["checkWriteBinding"]>[3]>;
@@ -164,7 +150,7 @@ export type CreateNoteIfExists = (typeof CREATE_NOTE_IF_EXISTS)[number];
 
 export interface CreateNoteInput {
   /** The policy operations the module reads from its caller. */
-  readonly policy: WriteDispositionPolicy & NoteWritePolicy;
+  readonly policy: NoteWritePolicy;
   /** Platform directories of the host, for the agent, config and view reads. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** Vault-relative target path; must end in `.md`. */
@@ -418,21 +404,25 @@ export const NOTE_TARGET_POLICY_MEMBERS = Object.freeze([
   "resolveVaultScopeAt",
   "inspectPathAt",
   "checkWriteBinding",
+  "viewFolderRefusalWith",
 ] as const satisfies ReadonlyArray<keyof NoteTargetPolicy>);
 
-/**
- * The operations a note write reads from its policy value: its target,
- * its owner gate and its write disposition.
- */
-export const NOTE_WRITE_POLICY_MEMBERS = Object.freeze([
-  ...NOTE_TARGET_POLICY_MEMBERS,
+/** The operations the owner gate of a note reads from its policy value. */
+export const NOTE_OWNER_GATE_POLICY_MEMBERS = Object.freeze([
   "loadIntegrityConfigSafe",
   "loadPermissionsDocumentFor",
   "appendDecisionLedger",
-  "resolveWriteApprovalLane",
-] as const satisfies ReadonlyArray<keyof CreateNoteInput["policy"]>);
+  "refuseCrossOwnerWrite",
+] as const satisfies ReadonlyArray<keyof NoteOwnerGatePolicy>);
 
-export { requirePolicyOperations };
+/** The operations a note write reads from its policy value (`NoteWritePolicy`). */
+export const NOTE_WRITE_POLICY_MEMBERS = Object.freeze([
+  ...NOTE_TARGET_POLICY_MEMBERS,
+  ...NOTE_OWNER_GATE_POLICY_MEMBERS,
+  "resolveWriteApprovalLane",
+  "decideWriteDisposition",
+  "loadSchemaPack",
+] as const satisfies ReadonlyArray<keyof NoteWritePolicy>);
 
 /**
  * Resolve and safety-check a vault-relative note path - the exact
@@ -530,7 +520,7 @@ export function resolveNoteTarget(
   // writer's: a page edited there is read back with human authority
   // (`core/view/vault-guard.ts`), so a note tool must not write it.
   for (const rel of new Set([relPath, landsAt])) {
-    const viewRefusal = viewFolderRefusalWith(vault, rel, "the note tools", platformDirsEnv);
+    const viewRefusal = policy.viewFolderRefusalWith(vault, rel, "the note tools", platformDirsEnv);
     if (viewRefusal !== null) throw new CreateNoteError("excluded", viewRefusal);
   }
 
@@ -627,12 +617,17 @@ function resolveBody(input: CreateNoteInput): string {
  * warnings into an exit code, here it is a pre-write gate. The two never
  * meet, because no command-line verb reaches this primitive.
  */
-function assertValidDocument(vault: string, frontmatter: FrontmatterMap, body: string): void {
+function assertValidDocument(
+  vault: string,
+  frontmatter: FrontmatterMap,
+  body: string,
+  policy: Pick<NoteWritePolicy, "loadSchemaPack">,
+): void {
   const declaredType = frontmatter["type"];
   const schemaType = typeof declaredType === "string" ? declaredType : null;
   const violations = validateArtifact(formatFrontmatter(frontmatter, body), {
     schemaType,
-    vocabulary: loadSchemaPack(vault).vocabulary,
+    vocabulary: policy.loadSchemaPack(vault).vocabulary,
   });
   if (violations.length > 0) {
     throw new CreateNoteError(
@@ -704,6 +699,7 @@ export function noteOwnerGateVerdict(
   subject?: WriteSubject,
   warn?: ((path: string, field: string, message: string) => void) | undefined,
 ): NoteOwnerGateOutcome {
+  requirePolicyOperations(policy, NOTE_OWNER_GATE_POLICY_MEMBERS, "noteOwnerGateVerdict");
   const claim = frontmatter?.[NOTE_OWNER_FRONTMATTER_KEY];
   if (claim === undefined || claim === null) {
     return { refused: false, watch: false, named: "", resolvedIdentity: "" };
@@ -715,7 +711,7 @@ export function noteOwnerGateVerdict(
   const resolved = subject?.agent ?? resolveAgentNameWith(platformDirsEnv, configPath);
   const gateMode = policy.loadIntegrityConfigSafe(vault, configPath).owner_scope_writes;
   const { document } = policy.loadPermissionsDocumentFor(vault, configPath, warn ?? (() => {}));
-  const verdict = refuseCrossOwnerWrite({
+  const verdict = policy.refuseCrossOwnerWrite({
     frontmatterOwner: named,
     resolvedIdentity: resolved,
     gateMode,
@@ -888,7 +884,9 @@ function createNoteInScope(
   // frontmatter block, and a server-derived key merged first would
   // satisfy it on every document, silently retiring a refusal that
   // exists.
-  if (input.strict === true) assertValidDocument(vault, callerFrontmatter, body);
+  if (input.strict === true) {
+    assertValidDocument(vault, callerFrontmatter, body, input.policy);
+  }
 
   // The server-derived stamps (Unit C, and the content class beside it)
   // go on LAST, so a caller that supplied a key of either name loses to
@@ -932,7 +930,7 @@ function createNoteInScope(
   // document exactly. Under a permissions document the document alone
   // decides for the caller the write record would have named, and a deny
   // refuses here as a typed WriteRefusedError before any byte exists.
-  const decided = decideWriteDisposition(
+  const decided = input.policy.decideWriteDisposition(
     vault,
     REVIEW_LANE.notes,
     input.platformDirsEnv,

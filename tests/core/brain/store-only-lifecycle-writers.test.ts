@@ -210,17 +210,19 @@ describe("signal lifecycle once switched", () => {
       testRulePolicy,
     );
     const before = brainOutsideLog(env.vault);
-    expect(listPending(env.vault).map((e) => e.id)).toEqual([a.id, b.id]);
-    applyPending(env.vault, a.id, SNAPSHOT_GATE);
-    rejectPending(env.vault, b.id, "not a rule", SNAPSHOT_GATE);
+    expect(listPending(env.vault, testRulePolicy).map((e) => e.id)).toEqual([a.id, b.id]);
+    applyPending(env.vault, a.id, SNAPSHOT_GATE, { policy: testRulePolicy });
+    rejectPending(env.vault, b.id, "not a rule", SNAPSHOT_GATE, { policy: testRulePolicy });
     expect(brainOutsideLog(env.vault)).toEqual(before);
-    expect(listPending(env.vault)).toEqual([]);
+    expect(listPending(env.vault, testRulePolicy)).toEqual([]);
     const states = readSignals({ vault: env.vault }, { states: "all" }).map((s) => [s.id, s.state]);
     expect(states).toEqual([
       [a.id, "active"],
       [b.id, "rejected"],
     ]);
-    expect(() => applyPending(env!.vault, b.id, SNAPSHOT_GATE)).toThrow();
+    expect(() =>
+      applyPending(env!.vault, b.id, SNAPSHOT_GATE, { policy: testRulePolicy }),
+    ).toThrow();
   });
 });
 
@@ -494,10 +496,16 @@ describe("a wikilink retarget once switched", () => {
     });
     const retarget = [{ from: "old-note", to: "new-note" }];
     const before = partitionRecords(env.storeRoot, "shared").length;
-    const counted = retargetWikilinks(env.vault, defaultConfigPath(), retarget, { apply: false });
+    const counted = retargetWikilinks(env.vault, defaultConfigPath(), retarget, {
+      policy: testRulePolicy,
+      apply: false,
+    });
     expect(counted.matched).toEqual(["Brain/preferences/pref-linker.md"]);
     expect(partitionRecords(env.storeRoot, "shared")).toHaveLength(before);
-    const applied = retargetWikilinks(env.vault, defaultConfigPath(), retarget, { apply: true });
+    const applied = retargetWikilinks(env.vault, defaultConfigPath(), retarget, {
+      policy: testRulePolicy,
+      apply: true,
+    });
     expect(applied.matched).toEqual(counted.matched);
     expect(applied.rewritten).toEqual(["Brain/preferences/pref-linker.md"]);
   });
@@ -540,7 +548,7 @@ describe("unswitched machines keep the legacy tree", () => {
       processDirsEnv(),
       testRulePolicy,
     );
-    applyPending(env.vault, id, SNAPSHOT_GATE);
+    applyPending(env.vault, id, SNAPSHOT_GATE, { policy: testRulePolicy });
     expect(existsSync(join(env.vault, "Brain", "inbox", `${id}.md`))).toBe(true);
     expect(records(env, SIGNAL_STATE_KIND).map((r) => r.body["state"])).toEqual(["approved"]);
   });

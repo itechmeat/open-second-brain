@@ -15,6 +15,8 @@ import {
   resolveBrainAgent,
   openRulePolicy,
   policyGroups,
+  vaultMapOperations,
+  markerScanOperations,
 } from "../helpers.ts";
 import { DECLARED_SKILL_PROPOSALS } from "../../../core/surface/skill-proposals.ts";
 
@@ -35,7 +37,12 @@ export async function cmdBrainScanInline(argv: string[]): Promise<number> {
   try {
     result = await scanInline(vault, {
       configPath: defaultConfigPath(),
-      policy: { ...(await openRulePolicy()), ...(await policyGroups("scope")) },
+      policy: {
+        ...(await openRulePolicy()),
+        ...(await policyGroups("scope")),
+        ...(await vaultMapOperations()),
+        ...(await markerScanOperations()),
+      },
       platformDirsEnv: processDirsEnv(),
       warn: permissionWarningSinkFor(vault, config),
       skillProposals: DECLARED_SKILL_PROPOSALS,

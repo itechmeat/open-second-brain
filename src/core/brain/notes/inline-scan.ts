@@ -42,9 +42,9 @@
  * is not a preview.
  */
 
-import type { RuleCallerPort } from "../../rules/index.ts";
+import type { RuleCallerPort, RulesSignalsGroup } from "../../rules/index.ts";
 import { readFileSync } from "node:fs";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
 import { relative, sep } from "node:path";
 
 import { emitIngestDedupReport, type IngestDedupSourceCount } from "../../audit/dedup-telemetry.ts";
@@ -53,46 +53,31 @@ import { loadDedupIndex } from "../../audit/dedup-telemetry.ts";
 import { discoverMarkersDetailed, isFeedbackMarker } from "./inline.ts";
 import { rewriteMarkers, type RewriteOp } from "./inline-rewrite.ts";
 import {
+  FACT_MARKER_POLICY_MEMBERS,
   previewCaptureMarker,
   routeCaptureMarker,
   ROUTED_MARKER_KINDS,
   type SkillProposalQueue,
 } from "./marker-routing.ts";
 import {
-  buildNoteWalkRules,
   NOTE_WALK_POLICY_MEMBERS,
+  buildNoteWalkRules,
   resolveNoteRoots,
   walkMarkdownFiles,
+  type MarkerScanPolicy,
   type NoteWalkPolicy,
 } from "./note-walk.ts";
-import { writeSignal } from "../../rules/signal.ts";
 import { isoDate, isoSecond } from "../time.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "../types.ts";
-import { requirePolicyOperations } from "../paths.ts";
 
 const MAX_FILE_SIZE_BYTES = 1_048_576; // 1 MiB
 
-/** The rules-language operations a marker write reads from the caller's policy value. */
-const INLINE_SCAN_RULES_POLICY_MEMBERS = Object.freeze([
-  "loadPermissionsDocumentFor",
-  "resolveWriteApprovalLane",
-  "appendDecisionLedger",
-  "loadIntegrityConfigForWrite",
-  "loadIntegrityConfigSafe",
-  "loadSchemaPack",
-  "mergeFrontmatterTiered",
-  "FrontmatterTierConflictError",
-] as const satisfies ReadonlyArray<keyof RuleCallerPort>);
-
-/** The operations {@link scanInline} requires from its caller's policy value. */
-const INLINE_SCAN_POLICY_MEMBERS = Object.freeze([
-  ...NOTE_WALK_POLICY_MEMBERS,
-  ...INLINE_SCAN_RULES_POLICY_MEMBERS,
-] as const satisfies ReadonlyArray<keyof ScanInlineOptions["policy"]>);
-
 export interface ScanInlineOptions {
-  /** The policy operations the module reads from its caller. */
-  readonly policy: RuleCallerPort & NoteWalkPolicy;
+  /**
+   * The operations the scan reads from its caller: the note walk, the
+   * signal writer, the routes of a fact marker and what those writers read.
+   */
+  readonly policy: RuleCallerPort & NoteWalkPolicy & MarkerScanPolicy;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
   /** Platform directories of the host, forwarded to the signal writer. */
@@ -116,6 +101,29 @@ export interface ScanInlineOptions {
    */
   readonly skillProposals: SkillProposalQueue;
 }
+
+/** What the signal writer reads of the policy value handed on to it. */
+type SignalWriterPolicy = Parameters<RulesSignalsGroup["writeSignal"]>[2]["policy"];
+
+const SIGNAL_WRITER_POLICY_MEMBERS = Object.freeze(
+  Object.keys({
+    loadPermissionsDocumentFor: true,
+    resolveWriteApprovalLane: true,
+    appendDecisionLedger: true,
+  } satisfies Record<keyof SignalWriterPolicy, true>) as Array<keyof SignalWriterPolicy>,
+);
+
+/**
+ * The operations the scan reads and the ones its writers read. A refusal of
+ * a writer is one collected error of the scan, so a missing operation of a
+ * writer is asked for here, before any marker is read.
+ */
+const SCAN_INLINE_POLICY_MEMBERS = Object.freeze([
+  ...NOTE_WALK_POLICY_MEMBERS,
+  "writeSignal",
+  ...SIGNAL_WRITER_POLICY_MEMBERS,
+  ...FACT_MARKER_POLICY_MEMBERS,
+] as const satisfies ReadonlyArray<keyof ScanInlineOptions["policy"]>);
 
 export interface ScanInlineErrorEntry {
   readonly path: string;
@@ -187,7 +195,7 @@ export async function scanInline(
       "scanInline requires the skill proposal queue (skillProposals) from the entry",
     );
   }
-  requirePolicyOperations(opts?.policy, INLINE_SCAN_POLICY_MEMBERS, "scanInline");
+  requirePolicyOperations(opts.policy, SCAN_INLINE_POLICY_MEMBERS, "scanInline");
   const now = opts.now ?? new Date();
   const errors: ScanInlineErrorEntry[] = [];
   const filesWithMarkers: ScanInlineFileSummary[] = [];
@@ -319,7 +327,7 @@ export async function scanInline(
         ? [...marker.source, `[[${vaultRelSource}]]`]
         : [`[[${vaultRelSource}]]`];
       try {
-        const res = writeSignal(
+        const res = opts.policy.writeSignal(
           vault,
           {
             topic: marker.topic,

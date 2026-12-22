@@ -32,7 +32,7 @@ import {
 import { existsSync, readdirSync, unlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { compareVersions } from "../core/install/semver.ts";
+import { compareVersions } from "../core/text/index.ts";
 export interface SharedMcpOps {
   readonly control: (
     socketPath: string,

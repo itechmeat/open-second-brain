@@ -56,7 +56,7 @@ import {
   okJson,
   parse,
   resolveBrainVault,
-  policyGroups,
+  noteLifecycleOperations,
 } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
@@ -318,9 +318,9 @@ export async function cmdBrainNoteLifecycle(argv: string[]): Promise<number> {
   const vault = resolveBrainVault(flags["vault"] as string | undefined, config);
 
   try {
-    // The vault scope and write binding the note and folder targets read,
-    // loaded here, where the command runs.
-    const policy = await policyGroups("scope", "binding");
+    // What the note and folder targets and the link retarget read, loaded
+    // here, where the command runs.
+    const policy = await noteLifecycleOperations();
     // The surface owns the dispatch: one vocabulary, two machines. A
     // folder action sent to the file module would be refused
     // `wrong_action` - the action exists and the caller named it

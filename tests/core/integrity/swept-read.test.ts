@@ -27,6 +27,7 @@ import {
   readAllRetiredRecords,
 } from "../../../src/core/brain/notes/record-reads.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 
 const mkTemp = tempDirs();
 
@@ -46,12 +47,12 @@ function vaultWithFileForRetired(): string {
 
 describe("the sweep reads", () => {
   test("a read without a sweep sink throws, as before", () => {
-    expect(() => readAllRetiredRecords(vaultWithFileForRetired())).toThrow();
+    expect(() => readAllRetiredRecords(vaultWithFileForRetired(), testRulePolicy)).toThrow();
   });
 
   test("the same read with a sink names the subtree and goes on", () => {
     const sink = swept();
-    expect(readAllRetiredRecords(vaultWithFileForRetired(), sink)).toEqual([]);
+    expect(readAllRetiredRecords(vaultWithFileForRetired(), testRulePolicy, sink)).toEqual([]);
     expect(sink.uncertain.map((entry) => entry.code)).toEqual([SKIPPED]);
     expect(sink.uncertain[0]!.message).toEndWith(`${CLAUSE_SEP}${sink.consequence}`);
   });

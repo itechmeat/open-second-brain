@@ -47,7 +47,10 @@ const BRIEF_VIEW_HANDLERS: Readonly<
   monthly: toolBrainMonthlyReview,
   // The operator view runs the doctor pass, bound here beside the view.
   operator: async (ctx, args, onProgress) => {
-    const policy = await openRulePolicy();
+    const policy = {
+      ...(await openRulePolicy()),
+      ...(await (await import("../rule-claims-operations.ts")).doctorReadOperations()),
+    };
     return toolBrainOperatorSummary(
       (target, options) =>
         runDoctor(

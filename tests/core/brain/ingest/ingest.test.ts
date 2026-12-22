@@ -35,8 +35,8 @@ import { computePlanId, readCheckpoint } from "../../../../src/core/sources/inge
 import {
   applyPendingLane,
   listPendingLane,
-  WriteRefusedError,
 } from "../../../../src/core/brain/notes/pending/pending-lanes.ts";
+import { WriteRefusedError } from "../../../../src/core/paths/index.ts";
 import { REVIEW_LANE } from "../../../../src/core/brain/policy/write-gate.ts";
 import { entityPath } from "../../../../src/core/brain/paths.ts";
 import { canonicalNotePath } from "../../../../src/core/path-safety.ts";
@@ -712,7 +712,7 @@ describe("ingestSource under the ingest review gate", () => {
     // other registration row of this write - a staged ingest must not
     // record itself as done while its output awaits review.
     expect(listEntities(vault, { category: "concept" })).toHaveLength(0);
-    const notesEntries = listPendingLane(vault, REVIEW_LANE.notes).entries;
+    const notesEntries = listPendingLane(vault, REVIEW_LANE.notes, testRulePolicy).entries;
     expect(notesEntries.map((e) => e.publishTarget).toSorted()).toEqual(
       res.entitiesCreated.map((id) => canonicalPage("concept", id)).toSorted(),
     );
@@ -732,7 +732,9 @@ describe("ingestSource under the ingest review gate", () => {
       join(vault, "Brain/pending/ingest", `${res.pendingId}.md`),
       "utf8",
     );
-    const applied = applyPendingLane(vault, res.pendingId!, SNAPSHOT_GATE);
+    const applied = applyPendingLane(vault, res.pendingId!, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
+    });
     expect(applied.path).toBe(join(vault, res.summaryPath));
     expect(readFileSync(applied.path, "utf8")).toBe(stagedBytes);
   });
@@ -748,9 +750,9 @@ describe("ingestSource under the ingest review gate", () => {
     });
     // A staged ingest queues the summary AND its created entity pages, so
     // "already published" means the operator applied every staged entry.
-    applyPendingLane(vault, first.pendingId!, SNAPSHOT_GATE);
-    for (const entry of listPendingLane(vault, REVIEW_LANE.notes).entries) {
-      applyPendingLane(vault, entry.id, SNAPSHOT_GATE);
+    applyPendingLane(vault, first.pendingId!, SNAPSHOT_GATE, { policy: testRulePolicy });
+    for (const entry of listPendingLane(vault, REVIEW_LANE.notes, testRulePolicy).entries) {
+      applyPendingLane(vault, entry.id, SNAPSHOT_GATE, { policy: testRulePolicy });
     }
     const second = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       policy: testRulePolicy,
@@ -839,8 +841,8 @@ describe("ingestSource under the ingest review gate", () => {
     // The deferral surfaces on the ingest result for the publish flow.
     expect(res.deferredRelations).toEqual([{ from: "Anchor", relation: "related", to: "Fresh" }]);
     // One open entry per publish target: the summary and the one entity page.
-    expect(listPendingLane(vault, REVIEW_LANE.ingest).entries).toHaveLength(1);
-    expect(listPendingLane(vault, REVIEW_LANE.notes).entries).toHaveLength(1);
+    expect(listPendingLane(vault, REVIEW_LANE.ingest, testRulePolicy).entries).toHaveLength(1);
+    expect(listPendingLane(vault, REVIEW_LANE.notes, testRulePolicy).entries).toHaveLength(1);
   });
 
   test("a re-ingest while the first is still pending dedupes the pending entries", () => {
@@ -860,8 +862,8 @@ describe("ingestSource under the ingest review gate", () => {
       platformDirsEnv: processDirsEnv(),
     });
     // No duplicate entries: still one summary entry and one entity entry.
-    expect(listPendingLane(vault, REVIEW_LANE.ingest).entries).toHaveLength(1);
-    expect(listPendingLane(vault, REVIEW_LANE.notes).entries).toHaveLength(1);
+    expect(listPendingLane(vault, REVIEW_LANE.ingest, testRulePolicy).entries).toHaveLength(1);
+    expect(listPendingLane(vault, REVIEW_LANE.notes, testRulePolicy).entries).toHaveLength(1);
     // The re-ingest reports the SAME open entries, not new ones.
     expect(second.pendingId).toBe(first.pendingId);
     // The published page is still clean, and the re-created duplicate left
@@ -880,9 +882,9 @@ describe("ingestSource under the ingest review gate", () => {
       platformDirsEnv: processDirsEnv(),
     });
     const freshId = first.entitiesCreated[0]!;
-    applyPendingLane(vault, first.pendingId!, SNAPSHOT_GATE);
-    for (const entry of listPendingLane(vault, REVIEW_LANE.notes).entries) {
-      applyPendingLane(vault, entry.id, SNAPSHOT_GATE);
+    applyPendingLane(vault, first.pendingId!, SNAPSHOT_GATE, { policy: testRulePolicy });
+    for (const entry of listPendingLane(vault, REVIEW_LANE.notes, testRulePolicy).entries) {
+      applyPendingLane(vault, entry.id, SNAPSHOT_GATE, { policy: testRulePolicy });
     }
     // Both endpoints are published now: the same extraction applies the
     // edge instead of deferring it.

@@ -130,11 +130,18 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
   ],
   [
     "doctor/records readAllRetiredRecords",
-    (vault) => readAllRetiredRecords(vault).map((r) => ({ path: r.path, retired: r.retired })),
+    (vault) =>
+      readAllRetiredRecords(vault, testRulePolicy).map((r) => ({
+        path: r.path,
+        retired: r.retired,
+      })),
   ],
   [
     "doctor/records collectAllBasenames",
-    (vault) => [...collectAllBasenames(vault)].filter((n) => /^(pref|ret|sig)-/.test(n)).toSorted(),
+    (vault) =>
+      [...collectAllBasenames(vault, testRulePolicy)]
+        .filter((n) => /^(pref|ret|sig)-/.test(n))
+        .toSorted(),
   ],
   [
     "doctor issues",
@@ -197,7 +204,8 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
   ],
   [
     "write-advisory adviseUnroutableCapture",
-    (vault) => adviseUnroutableCapture(vault, { agent: "claude", now: FIXTURE_NOW }),
+    (vault) =>
+      adviseUnroutableCapture(vault, { policy: testRulePolicy, agent: "claude", now: FIXTURE_NOW }),
   ],
   [
     "hygiene runHygieneScan (dedup, usefulness)",
@@ -293,10 +301,10 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
   [
     "stale-dependency auditStaleDependencies",
     (vault) => {
-      const report = auditStaleDependencies(vault, { now: FIXTURE_NOW }) as unknown as Record<
-        string,
-        unknown
-      >;
+      const report = auditStaleDependencies(vault, {
+        policy: testRulePolicy,
+        now: FIXTURE_NOW,
+      }) as unknown as Record<string, unknown>;
       return report["states"] ?? report;
     },
   ],
@@ -568,7 +576,7 @@ describe("legacy record listing order", () => {
         return {
           listed: [readdirSync(dirs.preferences), readdirSync(dirs.retired)],
           preferences: readAllPreferenceRecords(env.vault).map((r) => r.pref.id),
-          retired: readAllRetiredRecords(env.vault).map((r) => r.retired.id),
+          retired: readAllRetiredRecords(env.vault, testRulePolicy).map((r) => r.retired.id),
         };
       },
       { seed: false },
