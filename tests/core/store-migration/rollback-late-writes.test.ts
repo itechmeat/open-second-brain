@@ -22,7 +22,7 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const MAIN = join(import.meta.dir, "..", "..", "..", "src", "cli", "main.ts");
 const LATE_WRITER = join(import.meta.dir, "fixtures", "late-writer.ts");
-const KILL_CHILD = join(import.meta.dir, "fixtures", "kill-child.ts");
+const KILL_CHILD = join(import.meta.dir, "fixtures", "rollback-late-child.ts");
 
 let fleet: Fleet | null = null;
 afterEach(() => {
@@ -258,7 +258,7 @@ describe("a rollback stopped in its second read", () => {
     for (const past of [1, 2]) {
       const a = switched();
       const child = Bun.spawnSync(
-        [process.execPath, KILL_CHILD, "rollback-late", a.vault, String(plain.count + past), MAIN],
+        [process.execPath, KILL_CHILD, a.vault, String(plain.count + past), MAIN],
         { env: { ...process.env }, stderr: "pipe" },
       );
       expect([child.exitCode === 3, child.success]).toEqual([false, false]);
