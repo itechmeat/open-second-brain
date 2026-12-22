@@ -325,19 +325,28 @@ function moveAcross(from: string, to: string, staging: string, replaced: string)
     }
     renameWithRetry(staging, target);
   }
-  for (const rel of [...entriesOf(from)].toReversed()) {
-    const source = join(from, rel);
-    // A folder a file appeared in refuses the delete, and the next run moves that file.
-    if (lstatSync(source).isDirectory()) {
-      unlinkWithRetry(source, { unlink: (path) => rmdirSync(path) });
-      continue;
-    }
-    // Compared again before each attempt: sync may replace the file while Windows holds it.
-    unlinkWithRetry(source, {}, () => {
-      if (sameEntry(source, join(to, rel))) return;
-      throw new Error(`${source} changed while it was moved; run the removal again`);
-    });
+  removeMoved(from, to);
+}
+
+/**
+ * Delete each entry of `from` that `to` holds in the same form, children
+ * before the folder that holds them: a file sync adds to a folder while it
+ * is being emptied makes `rmdir` refuse that folder, and the next run
+ * moves that file. Walks one folder at a time, so memory follows the depth
+ * of the tree, not the number of its entries.
+ */
+function removeMoved(from: string, to: string, rel = ""): void {
+  const source = join(from, rel);
+  if (lstatSync(source).isDirectory()) {
+    for (const name of readdirSync(source).toSorted()) removeMoved(from, to, join(rel, name));
+    unlinkWithRetry(source, { unlink: (path) => rmdirSync(path) });
+    return;
   }
+  // Compared again before each attempt: sync may replace the file while Windows holds it.
+  unlinkWithRetry(source, {}, () => {
+    if (sameEntry(source, join(to, rel))) return;
+    throw new Error(`${source} changed while it was moved; run the removal again`);
+  });
 }
 
 /** Where the versions a move of `archive` replaces are kept: beside it. */
