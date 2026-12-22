@@ -60,6 +60,7 @@ import {
   archiveUnparseable,
   backupVaultMismatch,
   journalScopeFor,
+  backupUsable,
   readMigrationBackup,
   takeMigrationBackups,
   takeMigrationSnapshot,
@@ -825,9 +826,11 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     const cohort = plan.devices.cohort.map((d) => d.device);
     // A resumed run that already backed up reports the backup it took.
     let backup: MigrationBackup | null = state.backed_up ? readMigrationBackup(dir) : null;
-    // Its manifest is gone or cut (a power loss): without it no rollback is
-    // possible, and this machine has not switched, so the legacy tree is
-    // still the source and the backup is taken again.
+    // Its manifest or a file it lists is gone or cut (a power loss, a folder
+    // tidied by hand), or it is another vault's: no rollback of this vault is
+    // possible from it, and this machine has not switched, so the legacy tree
+    // is still the source and the backup is taken again.
+    if (backup !== null && !backupUsable(backup, vault)) backup = null;
     if (backup === null) state = { ...state, backed_up: false };
     // The vault carries its identity marker before any journal mark names
     // it (`journal-scope.ts`): a path is a device's own, and the marker is

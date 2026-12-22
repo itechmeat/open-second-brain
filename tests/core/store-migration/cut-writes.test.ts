@@ -82,8 +82,8 @@ function placedAt(a: Machine, config: string, dir: string): string {
 }
 
 describe("a run resumed without a readable backup", () => {
-  for (const damage of ["cut", "missing"] as const) {
-    test(`a ${damage} manifest: the backup is taken again and a rollback works`, () => {
+  for (const damage of ["cut", "missing", "{}", "no rows", "another vault", "no copies"] as const) {
+    test(`manifest or copies damaged (${damage}): the backup is taken again and a rollback works`, () => {
       const a = machine();
       const kill = join(import.meta.dir, "fixtures", "kill-child.ts");
       spawnSync(process.execPath, [kill, "migrate", a.vault, "1"], { env: process.env });
@@ -91,7 +91,19 @@ describe("a run resumed without a readable backup", () => {
       const manifest = join(migrationDir(a.store()), "backup", "manifest.json");
       expect(existsSync(manifest)).toBe(true);
       if (damage === "cut") truncateSync(manifest, 40);
-      else rmSync(manifest);
+      else if (damage === "missing") rmSync(manifest);
+      else if (damage === "{}") writeFileSync(manifest, "{}\n");
+      else if (damage === "no copies") {
+        const root = dirname(manifest);
+        rmSync(join(root, readdirSync(join(root, "files")).length > 0 ? "files" : "snapshot"), {
+          recursive: true,
+        });
+      } else {
+        const parsed = JSON.parse(readFileSync(manifest, "utf8")) as Record<string, unknown>;
+        const changed =
+          damage === "no rows" ? { files: [{}] } : { vault: { vault_id: "other", path: "/other" } };
+        writeFileSync(manifest, JSON.stringify({ ...parsed, ...changed }));
+      }
 
       const resumed = runMigration(a.vault, { ...FAST, resume: true });
       expect(resumed.ok).toBe(true);

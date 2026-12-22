@@ -417,22 +417,54 @@ export function archiveUnparseable(
   return path;
 }
 
-/** What a migration's backup holds, as its manifest says; null without a backup. */
+/** Whether a parsed manifest holds what every release writes; `vault` may be missing. */
+function isManifest(parsed: unknown): parsed is {
+  readonly snapshot: string | null;
+  readonly files: BackupManifestRow[];
+  readonly vault?: { readonly vault_id?: unknown; readonly path?: unknown } | null;
+} {
+  const { snapshot, files } = (parsed ?? {}) as { snapshot?: unknown; files?: unknown };
+  return (
+    (snapshot === null || typeof snapshot === "string") &&
+    Array.isArray(files) &&
+    files.every(
+      (row: Partial<BackupManifestRow> | null) =>
+        typeof row?.path === "string" && typeof row.sha256 === "string",
+    )
+  );
+}
+
+/**
+ * Whether `backup` can still be rolled back to: it names `vault`, and the
+ * copy of its snapshot and every file it lists are there, the files intact.
+ */
+export function backupUsable(backup: MigrationBackup, vault: string): boolean {
+  if (backupVaultMismatch(backup, vault) !== null || snapshotCopyIn(backup) === null) return false;
+  try {
+    return backup.files.every(
+      (row) => sha256HexOfFile(join(backup.dir, FILES_DIR, ...row.path.split("/"))) === row.sha256,
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * What a migration's backup holds, as its manifest says; null without a
+ * backup, or with a manifest that is none.
+ */
 export function readMigrationBackup(migrationDir: string): MigrationBackup | null {
   const root = join(migrationDir, BACKUP_DIR);
   try {
-    const parsed = JSON.parse(readFileSync(join(root, MANIFEST_FILE), "utf8")) as {
-      snapshot?: unknown;
-      files?: unknown;
-      vault?: { vault_id?: unknown; path?: unknown } | null;
-    };
+    const parsed = JSON.parse(readFileSync(join(root, MANIFEST_FILE), "utf8")) as unknown;
+    if (!isManifest(parsed)) return null;
     const of = parsed.vault;
     return {
       dir: root,
-      snapshot: typeof parsed.snapshot === "string" ? parsed.snapshot : null,
-      files: Array.isArray(parsed.files) ? (parsed.files as BackupManifestRow[]) : [],
+      snapshot: parsed.snapshot,
+      files: parsed.files,
       vault:
-        of !== null && typeof of === "object" && typeof of.path === "string"
+        of !== null && of !== undefined && typeof of.path === "string"
           ? { vault_id: typeof of.vault_id === "string" ? of.vault_id : null, path: of.path }
           : null,
     };
