@@ -45,7 +45,7 @@
  */
 
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
 import { basename, join } from "node:path";
 
 import { normalizeAgentArgument } from "../../agent-identity.ts";
@@ -812,6 +812,12 @@ function repairRefs(item: RepairItem): ReadonlyArray<string> {
   return [page, ...extractWikilinkRichBodies(item.detail).map((b) => parseWikilinkRich(b).target)];
 }
 
+/** The readers of the retired pages the pass behind a repair calls, asserted at the entry. */
+const REPAIR_RETIRED_MEMBERS = Object.freeze([
+  "storeRetiredRecords",
+  "parseRetired",
+] as const satisfies ReadonlyArray<keyof import("./check.ts").DoctorPolicy>);
+
 /**
  * Run the guarded repair. `dryRun: true` returns exactly what would be
  * applied and writes nothing; `dryRun: false` performs each applicable
@@ -820,6 +826,7 @@ function repairRefs(item: RepairItem): ReadonlyArray<string> {
  */
 export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutcome {
   requireKnownBasenames(opts?.policy, "applyRepair");
+  requirePolicyOperations(opts.policy, REPAIR_RETIRED_MEMBERS, "applyRepair");
   // Vault-identity write guard (context-integrity-gates, Unit J), placed
   // per the one rule the three appliers now share: at the entry point,
   // before any other work, and only when the call will write. A dry run
