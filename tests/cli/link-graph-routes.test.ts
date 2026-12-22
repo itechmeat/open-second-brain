@@ -48,7 +48,7 @@ const OWNED: ReadonlyArray<{
     name: "moc-audit",
     args: ["brain", "moc-audit", "hub", "--json"],
     exitCode: 1,
-    pin: 431,
+    pin: 410,
     base: 445,
   },
   {
@@ -71,7 +71,7 @@ const OWNED: ReadonlyArray<{
     name: "backlinks",
     args: ["brain", "backlinks", "pref-hub", "--json"],
     exitCode: 0,
-    pin: 451,
+    pin: 430,
     base: 465,
   },
   {
@@ -114,28 +114,28 @@ const OWNED: ReadonlyArray<{
     name: "repair-lane",
     args: ["brain", "repair-lane", "--json"],
     exitCode: 0,
-    pin: 477,
+    pin: 457,
     base: 505,
   },
   {
     name: "synthesise",
     args: ["brain", "synthesise", "pref-hub", "--json"],
     exitCode: 0,
-    pin: 384,
+    pin: 363,
     base: 398,
   },
   {
     name: "unlinked",
     args: ["brain", "unlinked", "pref-hub", "--json"],
     exitCode: 0,
-    pin: 375,
+    pin: 354,
     base: 387,
   },
 ];
 
 /** The unowned command at the same demand point, pinned at its measured figure. */
 const INBOX_DRAIN_ARGS = ["brain", "inbox-drain", "--json"] as const;
-const INBOX_DRAIN_PIN = 542;
+const INBOX_DRAIN_PIN = 527;
 /** Its figure before the link graph door. */
 const INBOX_DRAIN_BASE = 564;
 

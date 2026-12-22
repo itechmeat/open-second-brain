@@ -64,3 +64,19 @@ The recorded edges past the door are 60 in 30 shipped files, by reason in `RECOR
 The declaration lists 7 modules and 60 exceptions, equal to the lines of the measurement; no `inner`, `later`, `host`, `shim` or carried line is left of the 77. Of the conditions of graduation, 60 exceptions, 60 entries of the baseline and one exception on the contract page are open.
 
 Against the saved base the measurement reports 665 load points, 41 files that arrive, all of them in `accepted-loads.json`, and no finding. The totals fall or stay at every point but `src/mcp/rule-claims-operations.ts`, which has 3 files in place of 1.
+
+## Pins of the commands, and times (task 6.5)
+
+`tests/cli/dream-routes.test.ts` pins 22 commands. Each loads as many files as before or fewer: a pass 825 in place of 829, the status of the owner 725 in place of 804, a change of the primary agent 374 in place of 407, a note 383 in place of 409. The two pins of `brain doctor` and `brain health` still hold the plan file, because the check of rule hygiene takes one function of it by a recorded edge.
+
+The pins of the other modules that had slack are lowered to the measured figure in 15 files; none was exceeded. The tools of the server load 41 files fewer than their pins allowed at most.
+
+Median of 20 runs, base and head by turns on one machine, each run on a fresh copy of the fixture, in milliseconds:
+
+| Entry | Base | Head |
+| --- | --- | --- |
+| `active-inject` at a session start | 252 | 257 |
+| `brain dream` | 1873 | 1883 |
+| `dream run` | 1850 | 1865 |
+
+The differences are 5, 10 and 15 milliseconds, at most 2 percent. The machine ran other work at the time.

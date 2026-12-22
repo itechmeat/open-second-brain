@@ -57,10 +57,10 @@ const COMMANDS: ReadonlyArray<{
   { args: ["attr", "alpha.md", "status=open", "--json"], exitCode: 1, pin: 364, base: 463 },
   { args: ["attr", "alpha.md", "--show", "--json"], pin: 311, base: 414 },
   { args: ["dead-end", "list", "--json"], pin: 388, base: 474 },
-  { args: ["design-note", "Route pin", "--json"], pin: 458, base: 525 },
+  { args: ["design-note", "Route pin", "--json"], pin: 437, base: 525 },
   { args: ["tension", "list", "--json"], pin: 346, base: 436 },
-  { args: ["truth", "slots", "--json"], pin: 413, base: 469 },
-  { args: ["truth", "slots", "--entity", "Route pin", "--json"], pin: 413, base: 469 },
+  { args: ["truth", "slots", "--json"], pin: 393, base: 469 },
+  { args: ["truth", "slots", "--entity", "Route pin", "--json"], pin: 393, base: 469 },
   {
     args: [
       "truth",
@@ -76,13 +76,13 @@ const COMMANDS: ReadonlyArray<{
       "--json",
     ],
     without: TRUTH_ONLY,
-    pin: 388,
+    pin: 368,
     base: 469,
   },
-  { args: ["truth", "conflicts", "--json"], pin: 413, base: 469 },
-  { args: ["truth", "aggregate", "--json"], pin: 413, base: 469 },
-  { args: ["truth", "collisions", "--json"], pin: 413, base: 469 },
-  { args: ["truth", "events", "--json"], pin: 471, base: 518 },
+  { args: ["truth", "conflicts", "--json"], pin: 393, base: 469 },
+  { args: ["truth", "aggregate", "--json"], pin: 393, base: 469 },
+  { args: ["truth", "collisions", "--json"], pin: 393, base: 469 },
+  { args: ["truth", "events", "--json"], pin: 451, base: 518 },
   {
     args: [
       "truth",
@@ -99,10 +99,10 @@ const COMMANDS: ReadonlyArray<{
       "alpha.md",
       "--json",
     ],
-    pin: 413,
+    pin: 393,
     base: 469,
   },
-  { args: ["truth", "sweep", "--json"], without: TRUTH_ONLY, exitCode: 1, pin: 388, base: 469 },
+  { args: ["truth", "sweep", "--json"], without: TRUTH_ONLY, exitCode: 1, pin: 368, base: 469 },
   {
     args: [
       "facts",
