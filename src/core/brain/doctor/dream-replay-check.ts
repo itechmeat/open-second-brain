@@ -96,9 +96,18 @@ export const dreamReplayCheck: StoreSideDoctorCheck = {
           `${admission.body.rebased.seen} record(s) could not be told apart and were taken as seen`,
       });
     }
-    const waiting = replayWaitsForSync(ctx.vault, state, ctx.configPath);
-    if (waiting !== null) {
-      out.uncertain.push({ code: DREAM_REPLAY_WAITING_SYNC_CODE, message: waiting });
+    try {
+      const waiting = replayWaitsForSync(ctx.vault, state, ctx.configPath);
+      if (waiting !== null) {
+        out.uncertain.push({ code: DREAM_REPLAY_WAITING_SYNC_CODE, message: waiting });
+      }
+    } catch (error) {
+      if (!(error instanceof DreamReplayUnreadableError)) throw error;
+      out.issues.push({
+        severity: "warning",
+        code: DREAM_REPLAY_GAP_CODE,
+        message: `whether dream waits for sync is unknown here: ${error.message}`,
+      });
     }
     if (state.bootstrap !== null && state.bootstrap.unrecoverable > 0) {
       out.uncertain.push({

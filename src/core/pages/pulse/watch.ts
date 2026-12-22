@@ -94,6 +94,8 @@ import {
   resolveVault,
 } from "../../config.ts";
 import { atomicWriteText } from "../../fs-atomic.ts";
+import { MigrationInProgressError } from "../../migration-gate.ts";
+import { VaultFrozenError } from "../../store/freeze-gate.ts";
 import { LockBusyError, withLocalLock, withLockWaitCap } from "../../store/local-lock.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
 import { processStartIdentity } from "../../runtime/process-identity.ts";
@@ -289,8 +291,8 @@ function hasDisplaced(snapshot: PulseSnapshot): boolean {
 
 /**
  * One check of the board (see the module docblock). Throws what the
- * store's reads throw; a board lock busy past its wait leaves the
- * renumbers to the next check.
+ * store's reads throw; a board lock busy past its wait, a freeze or a
+ * running migration leaves the renumbers to the next check.
  */
 export function runWatchTick(store: StoreHandle, options: WatchTickOptions): WatchTick {
   const view = requirePulseViewOperations(options.view, "runWatchTick");
@@ -320,7 +322,12 @@ export function runWatchTick(store: StoreHandle, options: WatchTickOptions): Wat
     try {
       renumbered = pulseRenumberDisplaced(store, configPath);
     } catch (err) {
-      if (!(err instanceof LockBusyError)) throw err;
+      // A stopped brain leaves the number for a later check; the page follows the board.
+      const waits =
+        err instanceof LockBusyError ||
+        err instanceof VaultFrozenError ||
+        err instanceof MigrationInProgressError;
+      if (!waits) throw err;
     }
     if (renumbered > 0) {
       const again = refreshPulse(store, refreshOptions);

@@ -30,7 +30,7 @@ rg -n '\bcatch\b' src/core/board
 git grep -n '"core/board/' -- 'src/**/module.json'
 ```
 
-**Preconditions.** The correction `dream-one-brain` before the slices of section 3, because it changes what a tool writes and this change must be able to state that no result changes. The change `dream-door` before section 4. `MissingOperationError` is on the base.
+**Preconditions.** The correction `dream-one-brain` and the correction of topics and freeze are on the base of the slices of section 3: they change what a tool writes and what a stop refuses, and this change must be able to state that no result changes. The change `dream-door` before section 4. `MissingOperationError` is on the base.
 
 **What changed since this design was first written, and why.**
 
@@ -99,8 +99,8 @@ The ports alone would leave a half-changed module, and the tests and names are t
 | G2 | The reads made for one store are not applied to an item of another | a case in `dream-operations.test.ts` with reads of a second store |
 | G3 | A pledge or an obligation that a repair holds in quarantine is not on the board; a lane whose state cannot be read hides nothing silently | `projection-quarantine.test.ts`. The second half records what happens today, an empty quarantine list |
 | G4 | One configuration decides every read and write | `tests/contract/board-one-configuration.test.ts`: the environment names a decoy brain that must stay byte-identical and must not appear in an answer, for each action of the tool, the capture tool, the session block, the briefs, the doctor and the reads of the pass. It runs again in a copy where the scope of the correction only calls its argument (Decision 4) |
-| G5 | On a brain served from the store a freeze refuses every board write and every part of the pass, and nothing is written | `write-stops.test.ts` |
-| G6 | A held migration gate and a freeze on a brain that still keeps its pages: completing a pledge is refused; the writes of cards and placements go to the store | the same file, as a record of today's behaviour (open question 1) |
+| G5 | On a brain served from the store a freeze refuses every board write and every part of the pass, and nothing is written; a gate left by a finished migration refuses nothing | `write-stops.test.ts` |
+| G6 | On a brain that still keeps its pages a freeze and a held migration gate refuse every board write, the completion of a pledge and the board's part of the pass | the same file. The correction of topics and freeze decided this and tests the writer; the cases here go through the action |
 | G7 | A missing operation is refused by name before the first read or write | one case for each entry and member (Decision 4), extending `host-inputs-required.test.ts` |
 | G8 | Two brains in one process do not affect each other, the memory of unreachable items included | `tests/contract/board-two-vaults.test.ts` |
 
@@ -254,7 +254,7 @@ A group exists only for a caller that moves now. The briefs, the pulse board, th
 | `dream-pass-steps.ts`; `lane-tasks.ts` for the registration | The step of a synchronous pass, and work at load | 3 |
 | `rename.ts` of the pulse board; six files of `src/core/view/`; `html-state.ts`, `opener.ts`, `render-html.ts` of `src/core/pages/` | Synchronous readers of undeclared modules | 3 |
 | `session-lifecycle.ts`; `discover.ts` of the sessions module | Synchronous, and two files more would pass the base of `session-capture` | 3 |
-| The registration by side effect: `dream.ts`, `note.ts`, `topic.ts`, `queue.ts`, `run.ts`, `status.ts` of the commands; `dream-tools.ts`, `evidence-tools.ts`, `topic-tools.ts`, `dream-executor.ts`, `resources-topic-readers.ts` of the tools | The order of registration is the order in which work is served | 5, open question 2 |
+| The registration by side effect: `dream.ts`, `note.ts`, `topic.ts`, `queue.ts`, `run.ts`, `status.ts` of the commands; `dream-tools.ts`, `evidence-tools.ts`, `topic-tools.ts`, `dream-executor.ts`, `resources-topic-readers.ts` of the tools | The order of registration is the order in which work is served | 5, open question 1 |
 
 `dream-operations.ts` keeps its one value edge into the dream for the same reason; it stays a D1 entry of the baseline. `tests/contract/board-door.test.ts` pins the list of recorded edges, and the test of the registry pins the set and order of the operations at each surface.
 
@@ -301,5 +301,4 @@ The exceptions:
 
 ## Open questions
 
-1. **Freeze and migration on a brain that keeps its pages (2026-12-22, by 2027-01-31).** There `o2b brain freeze` and a held gate stop the pages, and pledges with them, but not the records of the store: cards, placements, topics and the board's part of a pass are written (M). The command reference says that a freeze stops every content write in the vault. No loss was shown: a rollback keeps and counts what has no older form. Topics behave the same way, so the answer belongs to storage and not to one module. Assumption: today's behaviour stays and G6 records it.
-2. **Registration at load (2026-12-22, by 2027-03-31).** Assumption: it stays until the dream takes its operations as a list.
+1. **Registration at load (2026-12-22, by 2027-03-31).** Assumption: it stays until the dream takes its operations as a list.

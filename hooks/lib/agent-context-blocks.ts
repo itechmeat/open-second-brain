@@ -37,6 +37,7 @@ import type { DecisionProvider } from "../../src/core/decision-model/contract.ts
 import { runHeadSelect } from "../../src/core/delivery/agent-context/head-select.ts";
 import {
   buildHeadsBlock,
+  unreadHeadsBlock,
   candidateTopicHeads,
 } from "../../src/core/delivery/agent-context/heads.ts";
 import { budgetCutLine } from "../../src/core/delivery/agent-context/budget-line.ts";
@@ -231,7 +232,18 @@ async function buildHeads(
     const store = configuredStore(options.configPath);
     if (store === null) return { block: "", dropped: 0 };
     const read = readTopicsOf(store);
-    if (read.unreadable.length > 0) return { block: "", dropped: 0 };
+    if (read.unreadable.length > 0) {
+      const text = unreadHeadsBlock(options.limits.topicHeadsMaxChars, options.measure);
+      if (text !== "") {
+        options.meter.sources.push({
+          name: "topic-heads",
+          text,
+          lane: LANE_BUDGETED,
+          outsideBoundary: false,
+        });
+      }
+      return { block: text, dropped: 0 };
+    }
     const candidates = candidateTopicHeads(read.fold, project);
     if (candidates.length === 0) return { block: "", dropped: 0 };
     // The decision use reorders the candidates in `enforce`; the

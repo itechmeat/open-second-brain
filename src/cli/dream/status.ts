@@ -29,7 +29,8 @@ import {
   dreamDayStatus,
   dreamDayStatusJson,
 } from "../../core/dream/trigger/status.ts";
-import { CliError, parseFlags } from "../argparse.ts";
+import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
+import { withConfigFile } from "../../core/paths/index.ts";
 import { sortedReplacer } from "../helpers.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
@@ -38,11 +39,18 @@ export const DREAM_STATUS_USAGE =
   "usage: o2b dream status [--vault <path>] [--config <file>] [--json]";
 
 export function cmdStatus(argv: ReadonlyArray<string>): number {
-  const { flags, positional } = parseFlags(argv, {
+  const parsed = parseFlags(argv, {
     vault: { type: "string" },
     config: { type: "string" },
     json: { type: "boolean" },
   });
+  // Every read and write below, the default ones too, is of this config's brain.
+  return withConfigFile(parsed.flags["config"] as string | undefined, () =>
+    statusUnderConfig(parsed),
+  );
+}
+
+function statusUnderConfig({ flags, positional }: ParsedArgs): number {
   if (positional.length > 0) throw new CliError(`unexpected argument: ${positional[0]}`);
   const configPath = (flags["config"] as string | undefined) ?? defaultConfigPath();
   const configOpt = { configPath };

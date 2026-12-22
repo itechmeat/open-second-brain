@@ -102,7 +102,9 @@ function apply(
     written_by_item: item.id,
   };
   const fields = item.partition === "private" ? { ...authored, visibility: "private" } : authored;
-  if (target.split("/").includes("..") || !target.startsWith("Brain/rollups/")) {
+  // A backslash separates folders on Windows, so there `..\` climbs too; no
+  // path the pass writes carries one.
+  if (/(?:^|\/)\.\.(?:\/|$)|\\/.test(target) || !target.startsWith("Brain/rollups/")) {
     throw new Error("rollup-summary: the target path is not under Brain/rollups/");
   }
   const vault = laneVaultRoot(context.vault);
@@ -146,13 +148,21 @@ function factIndex(context: DreamWorkContext): Map<string, boolean> {
   );
 }
 
+/** The input of an item a private fact or a private lower item stands behind now. */
+const MADE_PRIVATE = Object.freeze({ partition: "private" as const });
+
 function currentInput(item: DreamWorkItem, context: DreamWorkContext) {
   const rung = item.body.payload["tier"];
   if (rung === "fact") {
     const facts = factIndex(context);
     const kept = item.body.evidence.filter((id) => facts.has(id));
     if (kept.length === 0) return null;
-    return { input_hash: dreamWorkInputHash(kept), evidence: kept };
+    // A fact made private after the item was produced makes the note private.
+    return {
+      input_hash: dreamWorkInputHash(kept),
+      evidence: kept,
+      ...(kept.some((id) => facts.get(id)) ? MADE_PRIVATE : {}),
+    };
   }
   const state = readDreamWork(context.store);
   const resolve = (id: string): string => {
@@ -169,13 +179,17 @@ function currentInput(item: DreamWorkItem, context: DreamWorkContext) {
   };
   const evidence = [...new Set(item.body.evidence.map(resolve))];
   if (evidence.length === 0) return null;
+  // A lower rung's item that was replaced by a private one makes this one private.
+  const made = evidence.some((id) => state.items.get(id)?.partition === "private")
+    ? MADE_PRIVATE
+    : {};
   if (
     evidence.length === item.body.evidence.length &&
     evidence.every((id, i) => id === item.body.evidence[i])
   ) {
-    return { input_hash: item.body.input_hash };
+    return { input_hash: item.body.input_hash, ...made };
   }
-  return { input_hash: dreamWorkInputHash(evidence), evidence };
+  return { input_hash: dreamWorkInputHash(evidence), evidence, ...made };
 }
 
 registerDreamWorkOperation({

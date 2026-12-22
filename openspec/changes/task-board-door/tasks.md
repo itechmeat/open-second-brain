@@ -30,7 +30,7 @@ File names without a folder are files of `src/core/board/`.
 
 Two lines run side by side: 2.1, 2.3, 3.1 and 2.2, 2.4. They meet in `src/core/paths/index.ts`, where each adds its own statement, and in `src/core/pages/html-state.ts`, where each changes its own import. 3.2 follows both. The tests of section 1 run beside all of them, and each precedes the slice that changes its file.
 
-**Wait for the correction `dream-one-brain`:** 3.3 and the second run of 1.4. The correction changes `src/mcp/server.ts`, the commands under `src/cli/dream/`, `lane-tasks.ts` and the doctor's checks of the dream.
+**After the corrections `dream-one-brain` and of topics and freeze, which are on this base:** 3.3 and the second run of 1.4.
 
 **Wait for `dream-door`:** section 4 and the last step of 5.2. Shared with it: `src/cli/brain/verbs/dream.ts`, `src/cli/dream/run.ts`, `src/mcp/brain/dream-tools.ts`, `src/mcp/dream-executor.ts`, `lane-tasks.ts`, `dream-pass-steps.ts`, `hooks/active-inject.ts`, `session-lifecycle.ts` and the queue files under `src/core/dream/`. Slice 3.3 touches `lane-tasks.ts`, `hooks/active-inject.ts` and `session-lifecycle.ts` too: its part in these three files follows `dream-door`.
 
@@ -49,7 +49,7 @@ Two lines run side by side: 2.1, 2.3, 3.1 and 2.2, 2.4. They meet in `src/core/p
 - [ ] 1.1 G1: `tests/core/board/below-reach.test.ts`, one case for each function of the row, each run once with its guard removed. `boardHeldHere` gains its guard.
 - [ ] 1.2 G2: reads of a second store in the apply of an answer.
 - [ ] 1.3 G3: `tests/core/board/projection-quarantine.test.ts`, for a pledge, an obligation and a lane whose state cannot be read.
-- [ ] 1.4 G4: `tests/contract/board-one-configuration.test.ts`. Before the correction is on the base it runs with one configuration in both places, and the decoy cases are added with the correction. The second run, without the scope, lists the calls that lack a parameter; at the end of section 4 it is green but for the calls the contract page lists.
+- [ ] 1.4 G4: `tests/contract/board-one-configuration.test.ts`. The second run, without the scope, lists the calls that lack a parameter; at the end of section 4 it is green but for the calls the contract page lists.
 - [ ] 1.5 G5 and G6: `tests/core/board/write-stops.test.ts`, for both forms of a brain and both stops.
 - [ ] 1.6 G8: `tests/contract/board-two-vaults.test.ts`. The case of the memory of unreachable items is written with 3.1, failing first.
 - [ ] 1.7 Run each test of the table of held properties alone. Correct a row that names the wrong test.

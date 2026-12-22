@@ -295,11 +295,11 @@ The actions `show`, `open`, `why`, `check` and `export` SHALL append no record t
 
 ### Requirement: Freeze and migration keep their present effect
 
-On a brain served from the store a freeze SHALL refuse every board write and every part of a pass, and nothing SHALL be written. On a brain that still keeps its pages a freeze or a held migration gate SHALL refuse the completion of a pledge. An export SHALL not enter a vault whose migration gate is held. This change SHALL alter none of these answers.
+A freeze SHALL refuse every board write and the board's part of a pass, on a brain served from the store and on one that keeps its pages, and nothing SHALL be written. A held migration gate SHALL refuse the same on a brain that keeps its pages, and nothing on one served from the store, where it is a leftover. An export SHALL not enter a vault whose migration gate is held. This change SHALL alter none of these answers.
 
 #### Scenario: A frozen store
 
-- **WHEN** a capture, a move and a pass run on a frozen brain served from the store
+- **WHEN** a capture, a move and a pass run on a frozen brain of either form
 - **THEN** each is refused or reports no change, and the store is byte-identical
 
 #### Scenario: A pledge during a migration

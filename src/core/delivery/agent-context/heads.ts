@@ -98,6 +98,19 @@ export const TOPIC_HEADS_HINT =
 /** The untrusted-fence origin of the heads block: agents wrote the topic text. */
 export const TOPIC_HEADS_ORIGIN = "topic-heads";
 
+/** The one line of the block when the topics could not be read in full. */
+export const TOPIC_HEADS_UNREAD =
+  "The topics could not be read in full, so none are listed; run `o2b brain doctor`.";
+
+/** The block of topics that could not be read in full, "" when it does not fit `maxChars`. */
+export function unreadHeadsBlock(maxChars: number, measure?: (text: string) => number): string {
+  const text = fenceUntrustedContent(
+    [TOPIC_HEADS_HEADING, "", TOPIC_HEADS_UNREAD].join("\n"),
+    TOPIC_HEADS_ORIGIN,
+  );
+  return (measure ?? ((t: string) => t.length))(text) <= maxChars ? text : "";
+}
+
 /**
  * Select, order, render and cut the head lines (task 4.2 item 6). Heads
  * are cut whole, lowest-ranked first, never mid-line; the dropped count
