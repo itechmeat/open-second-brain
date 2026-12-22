@@ -15,7 +15,7 @@ Measured with Bun 1.5.0 on the head of this change against its base, the tree th
 | CLI `scan-inline`, `apply-markers`, `note-lifecycle move`, `page-dedup --apply` | 535, 485, 696, 402 | 482, 429, 695, 401 |
 | CLI `pending list`, `pending list --lane notes`, `pending apply` of a `sig-` id, of a page, as a preview | 427, 403, 432, 408, 403 | 425, 401, 430, 406, 401 |
 | CLI `claims`, `schema report`, `dead-end list`, `design-note`, `tension list` | 420, 695, 474, 525, 436 | 342, 657, 401, 478, 363 |
-| CLI `entity set`, `entity list`, `entity list --status`, `entity lexicon rebuild` | 476 each | 420, 420, 421, 407 |
+| CLI `entity set`, `entity list`, `entity list --status`, `entity lexicon rebuild`, `entity merge --dry-run` | 476 each | 420, 420, 421, 407, 413 |
 | CLI `label --show`, `label` assign, `attr --show`, `attr` assign | 426, 475, 414, 463 | 334, 418, 325, 378 |
 | CLI `truth ingest`, `sweep`, `events` | 469, 469, 518 | 404, 404, 487 |
 | CLI `truth slots`, `conflicts`, `aggregate`, `collisions`, `state` | 469 each | 429 each |
@@ -43,7 +43,7 @@ No route and no hook loads more files than on the base. Every pin is set to its 
 
 ## Time
 
-Complete processes, interleaved runs of both trees against fresh copies of the fixture, median of 30 after 3 warm-up rounds, three batches, in milliseconds. A start is the command refused at its arguments: `brain claims` opens the door before it reads them, `brain bridges` opens no door.
+Complete processes, interleaved runs of both trees against fresh copies of the fixture, median of 30 after 3 warm-up rounds, three batches, in milliseconds. A start is the command refused at its arguments: on the base `brain claims` opens the door before it reads them, on the head it reads them first and opens no door; `brain bridges` opens no door on either tree.
 
 | Run | Base | Head |
 | --- | --- | --- |

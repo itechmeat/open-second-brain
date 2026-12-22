@@ -69,7 +69,7 @@ A name that a kernel door declares SHALL be neither an export of the claims door
 
 ### Requirement: Claims routes load only the groups they read
 
-A handler that loads the claims door SHALL load only the groups whose members it reads, at the point where it needs them, and SHALL pass no bound group on whole. No route and no hook SHALL load more source files than on the base, and outputs, exit codes, registrations, schemas and stored bytes SHALL not change.
+A handler that loads the claims door SHALL load only the groups whose members it reads, at the point where it needs them, and SHALL pass no bound group on whole. A composer that answers a port naming every member up front SHALL load the groups of that port. No route and no hook SHALL load more source files than on the base, and outputs, exit codes, registrations, schemas and stored bytes SHALL not change.
 
 #### Scenario: The owned commands and tools
 
@@ -98,7 +98,7 @@ A handler that loads the claims door SHALL load only the groups whose members it
 
 ### Requirement: The submit of a write session takes the schema pack from its caller
 
-`submitToSession` and `dispatchSubmit` SHALL read `loadSchemaPack` from the `policy` value they take, and SHALL refuse a missing value, or one without `loadSchemaPack` or `checkWriteBinding`, with a `TypeError` naming the member before any read or write. The validation of an artifact against the vocabulary SHALL be reached through these two functions alone. The command and the tool that submit SHALL load the operation from the group `schemaPack` where they run.
+`submitToSession` and `dispatchSubmit` SHALL read `loadSchemaPack` from the `policy` value they take, and SHALL refuse a missing value, or one without `loadSchemaPack` or `checkWriteBinding`, with a `TypeError` naming the member before any read or write. The validation of a write session's artifact against the vocabulary SHALL be reached through these two functions alone. The command and the tool that submit SHALL load the operation from the group `schemaPack` where they run.
 
 #### Scenario: A value without the schema pack
 
