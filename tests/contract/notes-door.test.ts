@@ -63,7 +63,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     values: ["buildNoteWalkRules", "resolveNoteRoots", "tensionNoteWalk", "walkMarkdownFiles"],
     types: [
       "BasenameReadPolicy",
-      "FactMarkerPolicy",
+      "MarkerScanPolicy",
       "NoteAttributePolicy",
       "NoteBatchPolicy",
       "NoteRootsPolicy",

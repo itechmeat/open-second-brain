@@ -24,7 +24,7 @@ import type {
 } from "../../src/core/brain/link-graph/index.ts";
 import type { RuleCallerPort } from "../../src/core/rules/index.ts";
 import type {
-  FactMarkerPolicy,
+  MarkerScanPolicy,
   NoteAdvisoryPolicy,
   NoteAttributePolicy,
   NoteBatchPolicy,
@@ -37,7 +37,6 @@ import type {
 } from "../../src/core/brain/notes/note-walk.ts";
 import type { NotesGroupsOf } from "../../src/core/brain/notes/index.ts";
 import type { MarkerGrammarPort } from "../../src/core/brain/text/neutralize-markdown.ts";
-import type { RulesSignalsGroup } from "../../src/core/rules/index.ts";
 import type { RecordReads } from "../../src/core/search/query.ts";
 import { recordReads } from "./search-ports.ts";
 import { refuseDocumentDeny } from "../../src/core/rules/write-disposition.ts";
@@ -131,13 +130,12 @@ type NotesCallerOperations = NoteBatchPolicy &
   NoteAdvisoryPolicy &
   NoteAttributePolicy &
   NoteWalkPolicy &
-  FactMarkerPolicy &
+  MarkerScanPolicy &
   BasenameReadPolicy &
   PendingResolutionPolicy &
   PendingSignalReads &
   RetiredReadPolicy &
-  WikilinkRetargetPolicy &
-  Pick<RulesSignalsGroup, "writeSignal">;
+  WikilinkRetargetPolicy;
 
 /** The policy and claims operations, as a caller passes them. */
 export const testRulePolicy: RuleCallerPort &

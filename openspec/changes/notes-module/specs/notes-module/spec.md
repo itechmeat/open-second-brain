@@ -183,12 +183,12 @@ A function of another module that reads a notes operation synchronously SHALL ta
 
 #### Scenario: A member is missing
 
-- **WHEN** the open loop scan, the citation scan, the dashboard of today, the merged link pass, the maintenance collector, the digest, the page merge, the document retirement or the hygiene apply runs without one of its members
+- **WHEN** the open loop scan, the citation scan, the dashboard of today, the merged link pass, the maintenance collector, the digest, the page merge, the document retirement, the hygiene apply, the classification of a dead letter or the forecast of its recovery runs without one of its members
 - **THEN** it raises a `TypeError` naming that member, and no file changes
 
 #### Scenario: The marker grammar is missing
 
-- **WHEN** a capture, a distillation or a poll for captures runs without `markerGrammar`, or with one that lacks a reader
+- **WHEN** a capture, a distillation, a poll for captures or the plan of the planted rows runs without `markerGrammar`, or with one that lacks a reader
 - **THEN** it raises a `TypeError` naming what is missing, whatever the mode of the neutralizing gate, and nothing is fetched or written
 
 #### Scenario: A pass that absorbs failures
@@ -205,6 +205,11 @@ A function of another module that reads a notes operation synchronously SHALL ta
 
 - **WHEN** a program calls `createBrain(vault)` with the vault alone and then `createNote`
 - **THEN** the note is written synchronously, as before
+
+#### Scenario: The ingest of the SDK without a queue operation
+
+- **WHEN** a program passes `createBrain` a review queue operation or the marker grammar with no value and then calls `ingestSource`
+- **THEN** it raises a `TypeError` naming what is missing, and no source page is written
 
 #### Scenario: The review queue is missing
 

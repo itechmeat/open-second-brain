@@ -394,6 +394,19 @@ function measureDelivery(
 /** The listing of the staged signals and the signal readers it takes from its caller. */
 export type StagedSignalsPort = PendingSignalReads & Pick<NotesPendingGroup, "listPendingLane">;
 
+/** The members a classification reads. */
+const CLASSIFY_POLICY_MEMBERS = Object.freeze([
+  "listPendingLane",
+  "parseSignal",
+  "parseStoreSignal",
+] as const satisfies ReadonlyArray<keyof StagedSignalsPort>);
+
+/** The members a forecast reads: those of the classification and the write approval lane. */
+const PLAN_POLICY_MEMBERS = Object.freeze([
+  ...CLASSIFY_POLICY_MEMBERS,
+  "resolveWriteApprovalLane",
+] as const);
+
 // ----- Classification -------------------------------------------------------
 
 /**
@@ -414,11 +427,7 @@ export function classifyDeadLetter(
   },
   configPath: string,
 ): DeadLetterClassification {
-  requirePolicyOperations(
-    opts?.policy,
-    ["listPendingLane", "parseSignal", "parseStoreSignal"],
-    "classifyDeadLetter",
-  );
+  requirePolicyOperations(opts?.policy, CLASSIFY_POLICY_MEMBERS, "classifyDeadLetter");
   if (!isDeadLetterLane(record.lane)) {
     return Object.freeze({
       category: DEAD_LETTER_RECOVERY_CATEGORY.notRecoverable,
@@ -650,6 +659,7 @@ export function planRecovery(
   opts: PlanRecoveryOptions,
   configPath: string,
 ): DeadLetterRecoveryPlan {
+  requirePolicyOperations(opts?.policy, PLAN_POLICY_MEMBERS, "planRecovery");
   const classification = classifyDeadLetter(vault, record, opts, configPath);
   if (classification.category !== DEAD_LETTER_RECOVERY_CATEGORY.recover) {
     // Worded without assuming why: a resolved or not_recoverable v2

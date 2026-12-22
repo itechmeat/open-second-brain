@@ -1,6 +1,6 @@
 # Evidence
 
-The first part of this page is the policy context of notes (tasks 2.1 to 2.5 and 2.9 to 2.16), the second the rules and claims operations of notes (tasks 1.2, 2.6 and 2.17 to 2.25), the third the light door and the declaration, each measured against its own base.
+The first part of this page is the policy context of notes (tasks 2.1 to 2.5 and 2.9 to 2.16), the second the rules and claims operations of notes (tasks 1.2, 2.6, 2.17 to 2.25 and 2.27 to 2.29), the third the light door and the declaration, each measured against its own base.
 
 # The policy context of notes
 
@@ -137,7 +137,7 @@ Complete operation, interleaved runs of both trees against fresh copies of the f
 | `brain pending list` | 76.0, 75.7 | 78.2, 78.1 |
 | `brain pending apply --dry-run` | 73.3, 73.7 | 77.2, 77.5 |
 
-The last three belong to the module and are not hot: they load the rules groups at the demand point, about 2 to 4 milliseconds.
+The last three belong to the module and are not hot. `scan-inline` and `pending list` load the rules groups at the demand point, 2.2 to 3.6 milliseconds. The preview of `pending apply` loads no group and fewer files than the base (403 against 430); the cause of its 4 milliseconds was not isolated.
 
 ## Refusals of this part
 
@@ -264,3 +264,5 @@ Measured against the tree that holds the first two groups and the changes `link-
 | MCP `brain_trigger` list, `o2b://status` | 1585, 1593 | 1582, 1590 |
 
 The other hook entries load the same number of files as on the base. In 120 interleaved runs each, the median processor time of the whole hook is 309.1 milliseconds for an ordinary prompt against 308.6 on the base (95 percent intervals 308.8 to 309.7 and 308.0 to 309.5) and 333.9 for a marked prompt against 334.3. Every event leaves the same number of store records as on the base. The route tests pin the hook, command and tool routes above, and the pins of the notes, link graph and portability route tests are lowered to the figures of this tree.
+
+`brain dead-letters recover`, as a forecast of one letter whose item can still be written, and `brain doctor --repair --apply` are pinned as well: 437 files against 440, and 1065 against 1068, where the base is the tree before the second group. The poll of `brain telegram-capture` has no traced pin, because one pass of its loop asks the network for updates; it takes its marker grammar through the same helper as `brain capture`, which is pinned, and `tests/core/brain/notes/marker-grammar-required.test.ts` holds its refusal. Each row of `tests/hooks/hook-load-pins.test.ts` now also names its figure before this group, and no pin lies above it.

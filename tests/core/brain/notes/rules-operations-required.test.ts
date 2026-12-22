@@ -64,7 +64,10 @@ import {
   operatorSummaryMaintenance,
 } from "../../../../src/core/upkeep/maintenance/collect.ts";
 import { mergePage, patchWikilinks } from "../../../../src/core/upkeep/page-dedup.ts";
-import { classifyDeadLetter } from "../../../../src/core/upkeep/dead-letter-recovery.ts";
+import {
+  classifyDeadLetter,
+  planRecovery,
+} from "../../../../src/core/upkeep/dead-letter-recovery.ts";
 import { lintWrittenPages } from "../../../../src/core/upkeep/page-lint.ts";
 import { drainInbox } from "../../../../src/core/sources/capture/inbox-drain.ts";
 import { ingestSource } from "../../../../src/core/sources/ingest/ingest.ts";
@@ -103,7 +106,7 @@ afterEach(() => {
   rmSync(tmp, { recursive: true, force: true });
 });
 
-/** Every file under the temporary root with its bytes, in path order. */
+/** Every folder and every file with its bytes under the temporary root, in path order. */
 function tree(): string {
   const out: string[] = [];
   const walk = (dir: string): void => {
@@ -111,8 +114,12 @@ function tree(): string {
       a.name.localeCompare(b.name),
     )) {
       const abs = join(dir, entry.name);
-      if (entry.isDirectory()) walk(abs);
-      else out.push(`${relative(tmp, abs)} ${readFileSync(abs, "utf8")}`);
+      if (entry.isDirectory()) {
+        out.push(`${relative(tmp, abs)}/`);
+        walk(abs);
+      } else {
+        out.push(`${relative(tmp, abs)} ${readFileSync(abs, "utf8")}`);
+      }
     }
   };
   walk(tmp);
@@ -127,17 +134,14 @@ interface Entry {
 
 // The members each entry reads, written out here rather than imported, so a
 // list in the source that omits one fails.
-const NOTE_WALK = [
+const NOTE_ROOTS = [
   "getBrainSettingAt",
   "carryOverBrainSetting",
   "loadNotesConfigSafe",
   "loadVaultMap",
   "resolveTokens",
-  "resolveVaultScopeAt",
-  "matchScope",
-  "mayDescend",
-  "pathCovers",
 ];
+const NOTE_WALK = [...NOTE_ROOTS, "resolveVaultScopeAt", "matchScope", "mayDescend", "pathCovers"];
 const LINK_RETARGET = [
   "resolveVaultScopeAt",
   "matchScope",
@@ -319,7 +323,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     name: "resolveNoteRoots",
-    members: ["loadNotesConfigSafe", "loadVaultMap", "resolveTokens"],
+    members: NOTE_ROOTS,
     invoke: (policy) =>
       resolveNoteRoots(vault, defaultConfigPath(), processDirsEnv(), policy, ["Notes"]),
   },
@@ -420,7 +424,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     name: "applyRepair",
-    members: KNOWN_BASENAMES,
+    members: [...KNOWN_BASENAMES, ...RETIRED_READS],
     invoke: (policy) => applyRepair(vault, { policy } as never),
   },
   {
@@ -479,6 +483,23 @@ const ENTRIES: ReadonlyArray<Entry> = [
         vault,
         { lane: "unknown" } as never,
         { policy, platformDirsEnv: processDirsEnv() },
+        defaultConfigPath(),
+      ),
+  },
+  {
+    name: "planRecovery",
+    members: ["listPendingLane", "parseSignal", "parseStoreSignal", "resolveWriteApprovalLane"],
+    // The same letter: the refusal comes before its classification ends the plan.
+    invoke: (policy) =>
+      planRecovery(
+        vault,
+        { lane: "unknown", missing: [] } as never,
+        {
+          policy,
+          configPath: defaultConfigPath(),
+          env: {},
+          platformDirsEnv: processDirsEnv(),
+        },
         defaultConfigPath(),
       ),
   },

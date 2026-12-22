@@ -49,6 +49,12 @@ interface HookPin {
   readonly name: string;
   readonly event: string;
   readonly pin: number;
+  /**
+   * The figure the pin may not pass: the one before the session capture took
+   * its marker readers through the notes door, and for the routes added with
+   * the search ports the one before those ports.
+   */
+  readonly base: number;
   /** A row of its own when one entry is pinned on more than one route. */
   readonly route?: string;
   /** Payload fields beyond the minimal payload of the event. */
@@ -98,6 +104,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
     name: "session-capture",
     event: "UserPromptSubmit",
     pin: 509,
+    base: 647,
     decisionPin: 522,
     reaches: NOTES_DOOR,
   },
@@ -105,6 +112,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
     name: "session-capture",
     event: "UserPromptSubmit",
     pin: 509,
+    base: 647,
     route: "marked prompt",
     extra: { prompt: '@o2b feedback positive topic=pins principle="Pin every route"' },
     reaches: NOTES_DOOR,
@@ -113,6 +121,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
     name: "session-capture",
     event: "PostToolUse",
     pin: 524,
+    base: 661,
     route: "replayed feedback call",
     extra: {
       tool_name: "brain_feedback",
@@ -124,72 +133,78 @@ const HOOKS: ReadonlyArray<HookPin> = [
     name: "session-capture",
     event: "SessionEnd",
     pin: 511,
+    base: 647,
     route: "handoff note",
     extra: { transcript_path: TRANSCRIPT },
     env: { OPEN_SECOND_BRAIN_SESSION_HANDOFF: "true" },
     reaches: "src/core/delivery/handoff.ts",
   },
-  { name: "recall-inject", event: "UserPromptSubmit", pin: 482 },
+  { name: "recall-inject", event: "UserPromptSubmit", pin: 482, base: 543 },
   {
     name: "recall-inject",
     event: "UserPromptSubmit",
     pin: 542,
+    base: 567,
     route: "enabled",
     env: { OPEN_SECOND_BRAIN_RECALL_INJECT_ENABLED: "true" },
     reaches: "src/core/search/search.ts",
     indexed: true,
     decisionPin: 544,
   },
-  { name: "nav-inject", event: "UserPromptSubmit", pin: 292 },
+  { name: "nav-inject", event: "UserPromptSubmit", pin: 292, base: 525 },
   {
     name: "nav-inject",
     event: "UserPromptSubmit",
     pin: 336,
+    base: 527,
     route: "enabled",
     env: { OPEN_SECOND_BRAIN_NAV_TIER_ENABLED: "true" },
     reaches: "src/core/search/search-config.ts",
     indexed: true,
     decisionPin: 349,
   },
-  { name: "neighbour-updates", event: "UserPromptSubmit", pin: 369, decisionPin: 371 },
-  { name: "counterparty-brief", event: "UserPromptSubmit", pin: 249 },
-  { name: "pulse-reply", event: "UserPromptSubmit", pin: 533 },
-  { name: "reground-deliver", event: "UserPromptSubmit", pin: 160 },
-  { name: "post-write-reminder", event: "PostToolUse", pin: 84 },
-  { name: "subagent-inject", event: "PostToolUse", pin: 500, decisionPin: 500 },
+  { name: "neighbour-updates", event: "UserPromptSubmit", pin: 369, base: 558, decisionPin: 371 },
+  { name: "counterparty-brief", event: "UserPromptSubmit", pin: 249, base: 249 },
+  { name: "pulse-reply", event: "UserPromptSubmit", pin: 533, base: 533 },
+  { name: "reground-deliver", event: "UserPromptSubmit", pin: 160, base: 160 },
+  { name: "post-write-reminder", event: "PostToolUse", pin: 84, base: 84 },
+  { name: "subagent-inject", event: "PostToolUse", pin: 500, base: 666, decisionPin: 500 },
   {
     name: "subagent-inject",
     event: "SubagentStart",
     pin: 509,
+    base: 669,
     decisionPin: 522,
     route: "sub-agent delivery",
     extra: { agent_id: "hook-load-pin-agent" },
     reaches: CLAIMS_DOOR,
     rendersMemory: true,
   },
-  { name: "pretool-orient", event: "PreToolUse", pin: 213 },
-  { name: "pretool-host-backup", event: "PreToolUse", pin: 74 },
-  { name: "pulse-gate", event: "PreToolUse", pin: 76 },
+  { name: "pretool-orient", event: "PreToolUse", pin: 213, base: 213 },
+  { name: "pretool-host-backup", event: "PreToolUse", pin: 74, base: 74 },
+  { name: "pulse-gate", event: "PreToolUse", pin: 76, base: 76 },
   {
     name: "active-inject",
     event: "SessionStart",
     pin: 853,
+    base: 930,
     decisionPin: 855,
     reaches: CLAIMS_DOOR,
     rendersMemory: true,
     indexed: true,
   },
-  { name: "gap-agenda", event: "SessionStart", pin: 235 },
-  { name: "backlog-nudge", event: "SessionStart", pin: 171 },
-  { name: "log-catchup", event: "SessionStart", pin: 223 },
-  { name: "view-render", event: "SessionStart", pin: 487 },
-  { name: "stop-log-guardrail", event: "Stop", pin: 511 },
-  { name: "answer-quote-check", event: "Stop", pin: 265 },
-  { name: "hygiene-digest", event: "Stop", pin: 160 },
+  { name: "gap-agenda", event: "SessionStart", pin: 235, base: 235 },
+  { name: "backlog-nudge", event: "SessionStart", pin: 171, base: 171 },
+  { name: "log-catchup", event: "SessionStart", pin: 223, base: 223 },
+  { name: "view-render", event: "SessionStart", pin: 487, base: 487 },
+  { name: "stop-log-guardrail", event: "Stop", pin: 511, base: 511 },
+  { name: "answer-quote-check", event: "Stop", pin: 265, base: 265 },
+  { name: "hygiene-digest", event: "Stop", pin: 160, base: 160 },
   {
     name: "hygiene-digest",
     event: "Stop",
     pin: 504,
+    base: 590,
     route: "full digest",
     env: { OPEN_SECOND_BRAIN_HYGIENE_DIGEST_ENABLED: "true" },
     reaches: "src/core/search/link-ratchet.ts",
@@ -197,9 +212,9 @@ const HOOKS: ReadonlyArray<HookPin> = [
     wroteNote: true,
     decisionPin: 517,
   },
-  { name: "stop-advisory-deliver", event: "Stop", pin: 92 },
-  { name: "pulse-session-end", event: "SessionEnd", pin: 525 },
-  { name: "gap-promote", event: "SessionEnd", pin: 470, decisionPin: 470 },
+  { name: "stop-advisory-deliver", event: "Stop", pin: 92, base: 92 },
+  { name: "pulse-session-end", event: "SessionEnd", pin: 525, base: 525 },
+  { name: "gap-promote", event: "SessionEnd", pin: 470, base: 536, decisionPin: 470 },
 ];
 
 const SESSION_ID = "hook-load-pin-session";
@@ -359,6 +374,7 @@ describe("the load pins of the hook entries", () => {
           );
         }
         expect(files.length).toBeLessThanOrEqual(pin);
+        expect(pin).toBeLessThanOrEqual(hook.base);
       },
       timeout,
     );
