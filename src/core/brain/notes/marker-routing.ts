@@ -24,15 +24,8 @@
  * vocabulary, nothing touched.
  */
 
-import type { RuleCallerPort } from "../../rules/index.ts";
-import { resolvePreferenceSlug, writePreference } from "../../rules/preference.ts";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
-import {
-  DeriveFactError,
-  deriveFact,
-  parseDeriveFactInput,
-  type DeriveFactInput,
-} from "../../claims/derived-fact.ts";
+import type { RuleCallerPort, RulesPreferencesGroup } from "../../rules/index.ts";
+import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
 import {
   isFactMarker,
   isSkillMarker,
@@ -41,7 +34,7 @@ import {
   type ParsedMarker,
   type SkillMarker,
 } from "./inline.ts";
-import { memoryPageExists } from "../../rules/memory-pages.ts";
+import type { FactMarkerPolicy } from "./note-walk.ts";
 import { preferencePath, vaultRelative } from "../paths.ts";
 
 /**
@@ -52,10 +45,41 @@ import { preferencePath, vaultRelative } from "../paths.ts";
  */
 export const ROUTED_MARKER_KINDS: ReadonlySet<MarkerKind> = new Set<MarkerKind>(["fact", "skill"]);
 
+/** The parsed input of a derived fact. */
+type DeriveFactInput = ReturnType<FactMarkerPolicy["parseDeriveFactInput"]>;
+
+/** What the preference writer reads of the policy value handed on to it. */
+type PreferenceWriterPolicy = Parameters<RulesPreferencesGroup["writePreference"]>[2]["policy"];
+
+/**
+ * Every operation of a fact marker: the ones its route reads and the ones
+ * the preference writer reads. The route runs inside the fail-soft marker
+ * loop of its caller, so all of them are asked for before that loop.
+ */
+export const FACT_MARKER_POLICY_MEMBERS = Object.freeze(
+  Object.keys({
+    deriveFact: true,
+    DeriveFactError: true,
+    parseDeriveFactInput: true,
+    resolvePreferenceSlug: true,
+    writePreference: true,
+    memoryPageExists: true,
+    loadIntegrityConfigForWrite: true,
+    loadIntegrityConfigSafe: true,
+    loadPermissionsDocumentFor: true,
+    appendDecisionLedger: true,
+    loadSchemaPack: true,
+    mergeFrontmatterTiered: true,
+    FrontmatterTierConflictError: true,
+  } satisfies Record<keyof (FactMarkerPolicy & PreferenceWriterPolicy), true>) as Array<
+    keyof (FactMarkerPolicy & PreferenceWriterPolicy)
+  >,
+);
+
 /** Where the marker was found, and the clock to stamp the artifact with. */
 export interface CaptureRouteContext {
-  /** The policy operations the preference write reads from its caller. */
-  readonly policy: RuleCallerPort;
+  /** The operations of a fact marker: the derived fact, the rule writers and what they read. */
+  readonly policy: RuleCallerPort & FactMarkerPolicy;
   /** Platform directories of the host, for a fact marker's preference write. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** Wikilink to the source note, e.g. `[[Daily/2026-07-27]]`. */
@@ -129,6 +153,7 @@ export function routeCaptureMarker(
   ctx: CaptureRouteContext,
   configPath: string,
 ): CaptureRouteResult {
+  requirePolicyOperations(ctx?.policy, FACT_MARKER_POLICY_MEMBERS, "routeCaptureMarker");
   if (isFactMarker(marker)) return routeFactMarker(vault, marker, ctx, configPath);
   if (isSkillMarker(marker)) return routeSkillMarker(vault, marker, ctx);
   throw new Error(`no capture route for marker kind: ${marker.kind}`);
@@ -147,7 +172,8 @@ export function previewCaptureMarker(
   marker: ParsedMarker,
   ctx: CaptureRouteContext,
 ): CaptureRouteResult {
-  if (isFactMarker(marker)) return previewFactMarker(vault, marker);
+  requirePolicyOperations(ctx?.policy, FACT_MARKER_POLICY_MEMBERS, "previewCaptureMarker");
+  if (isFactMarker(marker)) return previewFactMarker(vault, marker, ctx.policy);
   if (isSkillMarker(marker)) {
     return skillRouteResult(ctx.skillProposals.preview(vault, skillInput(marker, ctx)));
   }
@@ -173,14 +199,17 @@ function routeFactMarker(
   ctx: CaptureRouteContext,
   configPath: string,
 ): CaptureRouteResult {
-  const result = deriveFact(
+  const result = ctx.policy.deriveFact(
     vault,
-    factInput(vault, marker),
+    factInput(vault, marker, ctx.policy),
     {
       now: ctx.now,
       platformDirsEnv: ctx.platformDirsEnv,
       policy: ctx.policy,
-      host: { memoryPageExists, writePreference },
+      host: {
+        memoryPageExists: ctx.policy.memoryPageExists,
+        writePreference: ctx.policy.writePreference,
+      },
       unconfirmedWindowDays: ctx.unconfirmedWindowDays,
     },
     configPath,
@@ -221,13 +250,17 @@ function skillRouteResult(result: CaptureRouteResult): CaptureRouteResult {
  * meets the destination's own vocabulary check on both paths, instead of
  * being cast into the type and validated only where a write follows.
  */
-function factInput(vault: string, marker: FactMarker): DeriveFactInput {
-  return parseDeriveFactInput({
+function factInput(
+  vault: string,
+  marker: FactMarker,
+  policy: Pick<FactMarkerPolicy, "parseDeriveFactInput" | "resolvePreferenceSlug">,
+): DeriveFactInput {
+  return policy.parseDeriveFactInput({
     // Letters of any script stay; a topic whose rule an older release
     // filed under the Latin-only slug keeps that slug, so a re-recorded
     // fact meets its rule (and is refused as existing) instead of minting
     // a second one beside it.
-    slug: resolvePreferenceSlug(vault, marker.topic),
+    slug: policy.resolvePreferenceSlug(vault, marker.topic),
     topic: marker.topic,
     principle: marker.principle,
     premises: [...marker.premise],
@@ -246,17 +279,21 @@ function factInput(vault: string, marker: FactMarker): DeriveFactInput {
  * fixtures: a precondition that drifts out of `derived-fact.ts` fails
  * there rather than turning a preview into a comfortable lie.
  */
-function previewFactMarker(vault: string, marker: FactMarker): CaptureRouteResult {
-  const input = factInput(vault, marker);
+function previewFactMarker(
+  vault: string,
+  marker: FactMarker,
+  policy: Omit<FactMarkerPolicy, "deriveFact" | "writePreference">,
+): CaptureRouteResult {
+  const input = factInput(vault, marker, policy);
   for (const premise of input.premises) {
     const slug = premiseSlug(premise);
-    if (!slug) throw new DeriveFactError("premise id must not be empty");
-    if (!memoryPageExists(vault, vaultRelative(preferencePath(vault, slug), vault))) {
-      throw new DeriveFactError(`premise preference not found: ${JSON.stringify(premise)}`);
+    if (!slug) throw new policy.DeriveFactError("premise id must not be empty");
+    if (!policy.memoryPageExists(vault, vaultRelative(preferencePath(vault, slug), vault))) {
+      throw new policy.DeriveFactError(`premise preference not found: ${JSON.stringify(premise)}`);
     }
   }
-  if (memoryPageExists(vault, vaultRelative(preferencePath(vault, input.slug), vault))) {
-    throw new DeriveFactError(`a preference already exists for slug: ${input.slug}`);
+  if (policy.memoryPageExists(vault, vaultRelative(preferencePath(vault, input.slug), vault))) {
+    throw new policy.DeriveFactError(`a preference already exists for slug: ${input.slug}`);
   }
   return { id: `pref-${input.slug}`, outcome: "created" };
 }

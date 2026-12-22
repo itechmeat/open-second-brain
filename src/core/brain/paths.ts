@@ -85,29 +85,6 @@ export { ensureInsideVault, vaultRelative } from "../path-safety.ts";
 /** Shape of a sha256 digest as {@link writeImagePath} spells its file names. */
 export const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 
-/**
- * Refuse, before any read or write, a policy value that lacks an
- * operation the caller's envelope reads. A missing value, or one without
- * a member, fails here with a `TypeError` naming the member, never later
- * as a client refusal, a default or a permissive verdict.
- */
-export function requirePolicyOperations(
-  policy: unknown,
-  members: ReadonlyArray<string>,
-  consumer: string,
-): void {
-  if (policy === null || typeof policy !== "object") {
-    throw new TypeError(
-      `${consumer} requires its policy operations from the caller; missing the policy value`,
-    );
-  }
-  for (const member of members) {
-    if (typeof (policy as Readonly<Record<string, unknown>>)[member] !== "function") {
-      throw new TypeError(`${consumer} requires the policy operation ${member} from the caller`);
-    }
-  }
-}
-
 // The canonical vault-relative names live in their own leaf module so
 // `vault-identity.ts` can locate the marker without importing the
 // builders that guard on it. Re-exported wholesale: every constant this

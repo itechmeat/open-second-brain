@@ -1,6 +1,8 @@
 /**
  * The record readers a check and a feature share: the retired records,
  * the log snapshot and the wikilink basename universe of the Brain store.
+ * The record views of the rules module they read arrive from the caller,
+ * which takes them from the rules door.
  *
  * Each reader takes an optional sweep sink. WITH one - the doctor pass,
  * which resolves its context before any check runs and therefore before
@@ -26,12 +28,12 @@ import {
   type SweptPath,
 } from "../../integrity/index.ts";
 
-import { memoryFromStore, storeRecordPages, UNSTAGED_STATES } from "../../rules/memory-pages.ts";
-import { storeRetiredRecords } from "../../rules/memory-page-records.ts";
+import { requirePolicyOperations } from "../../paths/index.ts";
+import { memoryFromStore } from "../../store/read/memory-ids.ts";
+import type { BasenameReadPolicy, RetiredReadPolicy } from "./note-walk.ts";
 import { storeLogDays } from "../log-days.ts";
 import { listLogDates, readLogDay } from "../log-jsonl.ts";
 import { brainDirs } from "../paths.ts";
-import { parseRetired } from "../../rules/preference.ts";
 
 export interface RetiredRecord {
   readonly path: string;
@@ -72,6 +74,23 @@ export function listRecordDir(dir: string, swept: SweptPath | undefined): Dirent
   return entries === null ? null : entries.toSorted((a, b) => compareCodeUnits(a.name, b.name));
 }
 
+/** The readers a retired snapshot reads from its policy value. */
+export const RETIRED_READ_MEMBERS = Object.freeze([
+  "storeRetiredRecords",
+  "parseRetired",
+] as const satisfies ReadonlyArray<keyof RetiredReadPolicy>);
+
+/**
+ * Refuse by name, before any read, a policy value without the page view
+ * the basename universe of a store-only machine is read from.
+ */
+export function requireBasenameReads(policy: unknown, consumer: string): void {
+  requirePolicyOperations(policy, ["storeRecordPages"], consumer);
+  if (!((policy as { readonly UNSTAGED_STATES?: unknown }).UNSTAGED_STATES instanceof Set)) {
+    throw new TypeError(`${consumer} requires the policy value UNSTAGED_STATES from the caller`);
+  }
+}
+
 /** The read context of the machine config the doctor was started against. */
 export function contextOf(configPath: string | undefined): { readonly configPath?: string } {
   return configPath !== undefined ? { configPath } : {};
@@ -95,14 +114,18 @@ export function contextOf(configPath: string | undefined): { readonly configPath
  */
 export function readAllRetiredRecords(
   vault: string,
+  policy: RetiredReadPolicy,
   swept?: SweptPath,
   configPath?: string,
 ): ReadonlyArray<RetiredRecord> {
+  requirePolicyOperations(policy, RETIRED_READ_MEMBERS, "readAllRetiredRecords");
   if (memoryFromStore(vault, configPath)) {
-    return storeRetiredRecords(vault, contextOf(configPath)).records.map(({ path, retired }) => ({
-      path,
-      retired,
-    }));
+    return policy
+      .storeRetiredRecords(vault, contextOf(configPath))
+      .records.map(({ path, retired }) => ({
+        path,
+        retired,
+      }));
   }
   const dirs = brainDirs(vault);
   const entries = listRecordDir(dirs.retired, swept);
@@ -113,7 +136,7 @@ export function readAllRetiredRecords(
     if (!name.endsWith(MARKDOWN_EXT) || !name.startsWith(RETIRED_FILE_PREFIX)) continue;
     const path = join(dirs.retired, name);
     try {
-      out.push({ path, retired: parseRetired(path) });
+      out.push({ path, retired: policy.parseRetired(path) });
     } catch {
       // schema error — reported by the retired record check
     }
@@ -224,12 +247,18 @@ function listLogDatesSwept(vault: string, swept: SweptPath | undefined): Readonl
  * link to one still resolves); the `Brain/` root and the log folder are
  * still listed, as they are not memory records.
  */
-export function collectAllBasenames(vault: string, swept?: SweptPath): ReadonlySet<string> {
+export function collectAllBasenames(
+  vault: string,
+  policy: BasenameReadPolicy,
+  swept?: SweptPath,
+): ReadonlySet<string> {
+  requireBasenameReads(policy, "collectAllBasenames");
   const out = new Set<string>();
   const dirs = brainDirs(vault);
   const fromStore = memoryFromStore(vault);
   if (fromStore) {
-    for (const page of storeRecordPages(vault, { signalStates: UNSTAGED_STATES })) out.add(page.id);
+    for (const page of policy.storeRecordPages(vault, { signalStates: policy.UNSTAGED_STATES }))
+      out.add(page.id);
   }
   const listed = fromStore
     ? [dirs.brain, dirs.log]

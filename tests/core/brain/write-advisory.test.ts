@@ -77,6 +77,7 @@ describe("adviseIncomingFeedback", () => {
   test("returns an advisory naming a conflicting confirmed same-scope preference", () => {
     confirmPref("tabs", "always indent source with tabs not spaces", "coding");
     const advisory = adviseIncomingFeedback(vault, {
+      policy: testRulePolicy,
       principle: "always indent source with tabs not spaces",
       scope: "coding",
       agent: "test-agent",
@@ -91,6 +92,7 @@ describe("adviseIncomingFeedback", () => {
   test("returns null for a non-conflicting incoming principle", () => {
     confirmPref("tabs", "always indent source with tabs not spaces", "coding");
     const advisory = adviseIncomingFeedback(vault, {
+      policy: testRulePolicy,
       principle: "prefer semantic HTML over generic containers",
       scope: "coding",
       agent: "test-agent",
@@ -102,6 +104,7 @@ describe("adviseIncomingFeedback", () => {
   test("does not fire across scopes", () => {
     confirmPref("tabs", "always indent source with tabs not spaces", "coding");
     const advisory = adviseIncomingFeedback(vault, {
+      policy: testRulePolicy,
       principle: "always indent source with tabs not spaces",
       scope: "writing",
       agent: "test-agent",
@@ -113,6 +116,7 @@ describe("adviseIncomingFeedback", () => {
   test("logs a write-conflict-advisory event when it fires", () => {
     confirmPref("tabs", "always indent source with tabs not spaces", "coding");
     adviseIncomingFeedback(vault, {
+      policy: testRulePolicy,
       principle: "always indent source with tabs not spaces",
       scope: "coding",
       agent: "test-agent",
@@ -145,6 +149,7 @@ describe("adviseIncomingFeedback", () => {
     }) as typeof process.stderr.write;
     try {
       const advisory = adviseIncomingFeedback(vault, {
+        policy: testRulePolicy,
         principle: "always indent source with tabs not spaces",
         scope: "coding",
         agent: "test-agent",
@@ -209,6 +214,7 @@ describe("adviseIncomingFeedback - scored through the shared kernel", () => {
   test("the advisory and its log line are byte-identical to the shipped shape", () => {
     confirmPref("tabs", PRINCIPLE, "coding");
     const advisory = adviseIncomingFeedback(vault, {
+      policy: testRulePolicy,
       principle: PRINCIPLE,
       scope: "coding",
       agent: "test-agent",
@@ -234,7 +240,12 @@ describe("adviseIncomingFeedback - scored through the shared kernel", () => {
   test("an unscoped principle compares against the unscoped bucket only", () => {
     confirmPref("tabs", PRINCIPLE);
     confirmPref("scoped", PRINCIPLE, "coding");
-    const advisory = adviseIncomingFeedback(vault, { principle: PRINCIPLE, agent: "a", now: NOW });
+    const advisory = adviseIncomingFeedback(vault, {
+      policy: testRulePolicy,
+      principle: PRINCIPLE,
+      agent: "a",
+      now: NOW,
+    });
     expect(advisory).toEqual({ scope: null, conflicts: [{ pref_id: "pref-tabs", jaccard: 1 }] });
   });
 
@@ -255,6 +266,7 @@ describe("adviseIncomingFeedback - scored through the shared kernel", () => {
     expect(short.split(" ").length).toBeLessThan(NEAR_DUPLICATE_MIN_TOKENS);
     confirmPref("short", short, "coding");
     const advisory = adviseIncomingFeedback(vault, {
+      policy: testRulePolicy,
       principle: short,
       scope: "coding",
       agent: "test-agent",
@@ -275,6 +287,7 @@ describe("adviseIncomingFeedback - stage timing", () => {
     const scope = createRouteScope();
     await scope.run(async () =>
       adviseIncomingFeedback(vault, {
+        policy: testRulePolicy,
         principle: "always indent source with tabs not spaces",
         scope: "coding",
         agent: "test-agent",
@@ -290,6 +303,7 @@ describe("adviseIncomingFeedback - stage timing", () => {
   test("with no scope open the advisory is unchanged", () => {
     confirmPref("tabs", "always indent source with tabs not spaces", "coding");
     const advisory = adviseIncomingFeedback(vault, {
+      policy: testRulePolicy,
       principle: "always indent source with tabs not spaces",
       scope: "coding",
       agent: "test-agent",

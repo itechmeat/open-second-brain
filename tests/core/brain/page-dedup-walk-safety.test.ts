@@ -45,6 +45,7 @@ import { join } from "node:path";
 
 import { retargetWikilinks } from "../../../src/core/upkeep/page-dedup.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 
 let vault: string;
 let outside: string;
@@ -84,6 +85,7 @@ describe("a symlink that leaves the vault", () => {
     note("Projects/Old.md", "x\n");
 
     const report = retargetWikilinks(vault, defaultConfigPath(), RENAME, {
+      policy: testRulePolicy,
       root: "",
       apply: false,
     });
@@ -98,7 +100,11 @@ describe("a symlink that leaves the vault", () => {
     symlinkSync(outside, join(vault, "linked"));
     note("Projects/Old.md", "x\n");
 
-    const report = retargetWikilinks(vault, defaultConfigPath(), RENAME, { root: "", apply: true });
+    const report = retargetWikilinks(vault, defaultConfigPath(), RENAME, {
+      policy: testRulePolicy,
+      root: "",
+      apply: true,
+    });
 
     expect(readFileSync(secret, "utf8")).toBe("see [[Projects/Old]]\n");
     expect(report.rewritten).toEqual([]);
@@ -110,7 +116,11 @@ describe("a symlink that leaves the vault", () => {
     mkdirSync(join(vault, "Notes"), { recursive: true });
     symlinkSync(secret, join(vault, "Notes", "alias.md"));
 
-    const report = retargetWikilinks(vault, defaultConfigPath(), RENAME, { root: "", apply: true });
+    const report = retargetWikilinks(vault, defaultConfigPath(), RENAME, {
+      policy: testRulePolicy,
+      root: "",
+      apply: true,
+    });
 
     expect(report.files).not.toContain("Notes/alias.md");
     expect(readFileSync(secret, "utf8")).toBe("see [[Projects/Old]]\n");
@@ -120,7 +130,11 @@ describe("a symlink that leaves the vault", () => {
     note("Real/Ref.md", "see [[Projects/Old]]\n");
     symlinkSync(join(vault, "Real"), join(vault, "Alias"));
 
-    const report = retargetWikilinks(vault, defaultConfigPath(), RENAME, { root: "", apply: true });
+    const report = retargetWikilinks(vault, defaultConfigPath(), RENAME, {
+      policy: testRulePolicy,
+      root: "",
+      apply: true,
+    });
 
     // One inode, one entry: the alias is not an escape and is not
     // dropped, but reporting the same bytes under two spellings is the
@@ -141,7 +155,11 @@ describe("a symlink cycle", () => {
     // descends Loop/self/self/self/... until the kernel gives up.
     symlinkSync(join(vault, "Loop"), join(vault, "Loop", "self"));
 
-    const report = retargetWikilinks(vault, defaultConfigPath(), RENAME, { root: "", apply: true });
+    const report = retargetWikilinks(vault, defaultConfigPath(), RENAME, {
+      policy: testRulePolicy,
+      root: "",
+      apply: true,
+    });
 
     expect(report.files.filter((rel) => rel.endsWith("Ref.md"))).toEqual(["Loop/Ref.md"]);
     expect(report.rewritten).toEqual(["Loop/Ref.md"]);
@@ -163,7 +181,11 @@ describe("vault scope", () => {
     note("Private/Journal.md", "see [[Projects/Old]]\n");
     note("Public/Ref.md", "see [[Projects/Old]]\n");
 
-    const report = retargetWikilinks(vault, defaultConfigPath(), RENAME, { root: "", apply: true });
+    const report = retargetWikilinks(vault, defaultConfigPath(), RENAME, {
+      policy: testRulePolicy,
+      root: "",
+      apply: true,
+    });
 
     expect(report.files).not.toContain("Private/Journal.md");
     expect(report.matched).toEqual(["Public/Ref.md"]);
@@ -179,7 +201,11 @@ describe("vault scope", () => {
     note("Public/Ref.md", "see [[Projects/Old]]\n");
     note("Elsewhere/Ref.md", "see [[Projects/Old]]\n");
 
-    const report = retargetWikilinks(vault, defaultConfigPath(), RENAME, { root: "", apply: true });
+    const report = retargetWikilinks(vault, defaultConfigPath(), RENAME, {
+      policy: testRulePolicy,
+      root: "",
+      apply: true,
+    });
 
     expect(report.rewritten).toEqual(["Public/Ref.md"]);
     expect(read("Elsewhere/Ref.md")).toBe("see [[Projects/Old]]\n");
@@ -192,7 +218,11 @@ describe("vault scope", () => {
     declareIgnored("Private");
     note(".git/objects/Ref.md", "see [[Projects/Old]]\n");
 
-    const report = retargetWikilinks(vault, defaultConfigPath(), RENAME, { root: "", apply: true });
+    const report = retargetWikilinks(vault, defaultConfigPath(), RENAME, {
+      policy: testRulePolicy,
+      root: "",
+      apply: true,
+    });
 
     expect(report.files).toEqual([]);
     expect(read(".git/objects/Ref.md")).toBe("see [[Projects/Old]]\n");
@@ -203,7 +233,11 @@ describe("code regions", () => {
   test("a wikilink inside a fenced block is neither counted nor rewritten", () => {
     note("Docs/Tutorial.md", "How to link:\n\n```\nsee [[Projects/Old]]\n```\n");
 
-    const report = retargetWikilinks(vault, defaultConfigPath(), RENAME, { root: "", apply: true });
+    const report = retargetWikilinks(vault, defaultConfigPath(), RENAME, {
+      policy: testRulePolicy,
+      root: "",
+      apply: true,
+    });
 
     expect(report.matched).toEqual([]);
     expect(report.rewritten).toEqual([]);
@@ -213,7 +247,11 @@ describe("code regions", () => {
   test("a wikilink inside an inline code span is left alone", () => {
     note("Docs/Readme.md", "Write `[[Projects/Old]]` to link there.\n");
 
-    const report = retargetWikilinks(vault, defaultConfigPath(), RENAME, { root: "", apply: true });
+    const report = retargetWikilinks(vault, defaultConfigPath(), RENAME, {
+      policy: testRulePolicy,
+      root: "",
+      apply: true,
+    });
 
     expect(report.rewritten).toEqual([]);
     expect(read("Docs/Readme.md")).toBe("Write `[[Projects/Old]]` to link there.\n");
@@ -225,7 +263,11 @@ describe("code regions", () => {
       "live [[Projects/Old]]\n\n```md\nquoted [[Projects/Old]]\n```\n\nalso [[Projects/Old]]\n",
     );
 
-    const report = retargetWikilinks(vault, defaultConfigPath(), RENAME, { root: "", apply: true });
+    const report = retargetWikilinks(vault, defaultConfigPath(), RENAME, {
+      policy: testRulePolicy,
+      root: "",
+      apply: true,
+    });
 
     expect(report.rewritten).toEqual(["Docs/Mixed.md"]);
     expect(read("Docs/Mixed.md")).toBe(
@@ -246,7 +288,11 @@ describe("a write that fails", () => {
 
     let report;
     try {
-      report = retargetWikilinks(vault, defaultConfigPath(), RENAME, { root: "", apply: true });
+      report = retargetWikilinks(vault, defaultConfigPath(), RENAME, {
+        policy: testRulePolicy,
+        root: "",
+        apply: true,
+      });
     } finally {
       chmodSync(join(vault, "Z"), 0o700);
     }
@@ -265,6 +311,7 @@ describe("neverRewrite", () => {
     note("Notes/Ref.md", "see [[Projects/Old]]\n");
 
     const report = retargetWikilinks(vault, defaultConfigPath(), RENAME, {
+      policy: testRulePolicy,
       root: "",
       apply: true,
       neverRewrite: ["Brain/log"],
@@ -279,6 +326,7 @@ describe("neverRewrite", () => {
     note("Brain/log-archive/2026-08-15.md", "see [[Projects/Old]]\n");
 
     const report = retargetWikilinks(vault, defaultConfigPath(), RENAME, {
+      policy: testRulePolicy,
       root: "",
       apply: true,
       neverRewrite: ["Brain/log"],

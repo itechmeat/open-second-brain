@@ -61,7 +61,7 @@
 import { createHash } from "node:crypto";
 import { statSync } from "node:fs";
 
-import { compareVersions, parseVersion } from "../install/semver.ts";
+import { compareVersions, parseVersion } from "../text/index.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../version.ts";
 import type { StoreRecord } from "../store/envelope.ts";
 import { compareRecords } from "../store/envelope.ts";

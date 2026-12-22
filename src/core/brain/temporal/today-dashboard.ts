@@ -24,7 +24,8 @@
  * every nested array are frozen.
  */
 
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
+import { NOTE_WALK_POLICY_MEMBERS } from "../notes/note-walk.ts";
 import { COLUMN_DONE, COLUMN_INBOX } from "../../board/constants.ts";
 import { buildBoard } from "../../board/projection.ts";
 import { boardHeld, configuredBoardStore } from "../../board/read.ts";
@@ -536,6 +537,9 @@ function renderDashboardText(
  * computation.
  */
 export function buildTodayDashboard(vault: string, opts: TodayDashboardOptions): TodayDashboard {
+  // Asked before the sections: a section that fails is reported empty,
+  // which a missing operation of the caller must never read as.
+  requirePolicyOperations(opts?.policy, NOTE_WALK_POLICY_MEMBERS, "buildTodayDashboard");
   const { lookbackDays, limit } = resolveWindowOptions(opts);
   const errors: TodayDashboardSectionError[] = [];
 

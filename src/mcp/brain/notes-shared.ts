@@ -6,14 +6,12 @@
  * failure into an MCP error. Split from `notes-tools.ts`.
  */
 
+import { WriteRefusedError } from "../../core/paths/index.ts";
 import type { FrontmatterMap, FrontmatterValue } from "../../core/types.ts";
 import { NOTE_CONFIG_INVALID_CODE } from "../../core/brain/notes/create-note.ts";
 import { WriteBatchError } from "../../core/brain/notes/write-batch.ts";
 import { nextCommandField } from "../../core/brain/next-step.ts";
-import {
-  PendingStageConflictError,
-  WriteRefusedError,
-} from "../../core/brain/notes/pending/pending-lanes.ts";
+import { PendingStageConflictError } from "../../core/brain/notes/pending/pending-lanes.ts";
 import { WRITE_BINDING_REFUSED_CODE } from "../../core/brain/policy/write-binding/index.ts";
 import { isFrontmatterKey } from "../../core/vault.ts";
 import { rethrowVaultFrozen } from "../frozen-refusal.ts";

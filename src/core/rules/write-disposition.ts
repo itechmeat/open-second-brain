@@ -8,9 +8,7 @@
  * typed {@link WriteRefusedError}, an ask stages, and every stage or
  * refuse lands exactly one decision-ledger row naming the rule.
  *
- * A LEAF below the pending queue on purpose. The queue's engine
- * (`pending/pending-lanes.ts`) re-exports everything here so the
- * historical import surface holds, and the signals chokepoint
+ * A LEAF below the pending queue on purpose. The signals chokepoint
  * (`signal.ts`) imports this module directly: the queue reads the signal
  * parser back when it lists its lane, so a disposition that lived in the
  * queue could not be consulted from the parser without closing an import
@@ -44,7 +42,6 @@ export type WriteDispositionPolicy = Pick<
 import { substrateSubject, type WriteSubject } from "../audit/receipts/types.ts";
 
 export { substrateSubject, type WriteSubject } from "../audit/receipts/types.ts";
-import { WRITE_REFUSAL_NEXT_COMMAND } from "../text/index.ts";
 import {
   REVIEW_LANE,
   WRITE_APPROVAL_ENABLED_CONFIG_KEY,
@@ -53,95 +50,19 @@ import {
   WRITE_APPROVAL_INGEST_ENV_KEY,
   WRITE_APPROVAL_NOTES_CONFIG_KEY,
   WRITE_APPROVAL_NOTES_ENV_KEY,
+  WriteRefusedError,
 } from "../paths/index.ts";
 
 // ----- Typed refusals -------------------------------------------------------
 
-/**
- * The closed vocabulary of write-side trust refusals (Task 12). Both are
- * registered in `./diagnostics.ts`, so every surface that carries one
- * resolves the same next command; the census pins the trio.
- */
-export const WRITE_REFUSAL_CODES = Object.freeze({
-  /** A permissions document rule denied the write itself. */
-  documentDeny: "write-refused",
-  /** `force_confirmed` requires an allow verdict; the document said ask or deny. */
-  forceConfirmedRequiresAllow: "force-confirmed-requires-allow",
-} as const);
-
-/** Closed union over {@link WRITE_REFUSAL_CODES}. */
-export type WriteRefusalCode = (typeof WRITE_REFUSAL_CODES)[keyof typeof WRITE_REFUSAL_CODES];
-
-/** Membership list, in the order the checks are made. */
-export const WRITE_REFUSAL_CODE_LIST: ReadonlyArray<WriteRefusalCode> = Object.freeze([
-  WRITE_REFUSAL_CODES.documentDeny,
-  WRITE_REFUSAL_CODES.forceConfirmedRequiresAllow,
-]);
-
-/** Narrow a refusal token read back off a wire or out of an error payload. */
-export function isWriteRefusalCode(value: unknown): value is WriteRefusalCode {
-  return (
-    typeof value === "string" && (WRITE_REFUSAL_CODE_LIST as ReadonlyArray<string>).includes(value)
-  );
-}
-
-/**
- * The registered exit a document-deny refusal names, read straight from
- * the leaf the diagnostics registry builds its own entries from: this
- * module sits inside the diagnostics import cycle (`next-step.ts` reads
- * `diagnostics.ts`, which reaches the doctor checks that reach the
- * signals parser and this module back), so resolving through
- * `requireNextStep` - at module scope OR on first refusal - would either
- * crash on the registry's initialization order or paper over the cycle
- * the graph ratchet refuses. The leaf keeps the string at one
- * definition; the census pins the codes against it.
- */
-const WRITE_REFUSED_EXIT = WRITE_REFUSAL_NEXT_COMMAND;
-
-/** The fields a document-deny refusal carries beside its message. */
-export interface WriteRefusedFields {
-  readonly agent: string;
-  readonly via: WriteSubject["via"];
-  readonly action: PermissionAction;
-  /** The deciding rule: `entry:<id>` | `agent:<name>` | `role:<name>` | `default`. */
-  readonly rule: string;
-  readonly target: string;
-}
-
-/**
- * A permissions document rule DENIED one write (write-side trust,
- * Task 12). Names the principal, the action, the rule that decided and
- * the registered exit, so a refused agent can tell its operator exactly
- * what to review instead of guessing at a policy it cannot read.
- */
-export class WriteRefusedError extends Error {
-  /** Always {@link WRITE_REFUSAL_CODES.documentDeny}. */
-  readonly code: WriteRefusalCode;
-  readonly agent: string;
-  readonly via: WriteSubject["via"];
-  readonly action: PermissionAction;
-  readonly rule: string;
-  readonly target: string;
-  /** The registered exit: the operator command that inspects the policy. */
-  readonly nextCommand: string;
-
-  constructor(fields: WriteRefusedFields) {
-    super(
-      `write refused (${WRITE_REFUSAL_CODES.documentDeny}): agent ` +
-        `${JSON.stringify(fields.agent)} (via ${fields.via}) may not ${fields.action} ` +
-        `${JSON.stringify(fields.target)} - rule ${fields.rule} denied it. ` +
-        `The operator can review the policy: ${WRITE_REFUSED_EXIT}`,
-    );
-    this.name = "WriteRefusedError";
-    this.code = WRITE_REFUSAL_CODES.documentDeny;
-    this.agent = fields.agent;
-    this.via = fields.via;
-    this.action = fields.action;
-    this.rule = fields.rule;
-    this.target = fields.target;
-    this.nextCommand = WRITE_REFUSED_EXIT;
-  }
-}
+/** The refusal vocabulary and error lie in the paths kernel; importers of this file keep their path. */
+export {
+  isWriteRefusalCode,
+  WRITE_REFUSAL_CODE_LIST,
+  WRITE_REFUSAL_CODES,
+  WriteRefusedError,
+} from "../paths/index.ts";
+export type { WriteRefusalCode, WriteRefusedFields } from "../paths/index.ts";
 
 // ----- Dispositions ---------------------------------------------------------
 
@@ -260,6 +181,15 @@ export function requireRulePolicyMembers(
     }
   }
 }
+
+/** The policy members the disposition resolver requires of its caller. */
+export const WRITE_DISPOSITION_POLICY_MEMBERS = Object.freeze(
+  Object.keys({
+    loadPermissionsDocumentFor: true,
+    resolveWriteApprovalLane: true,
+    appendDecisionLedger: true,
+  } satisfies Record<keyof WriteDispositionPolicy, true>) as Array<keyof WriteDispositionPolicy>,
+);
 
 function documentActionFor(lane: ReviewLane): PermissionAction {
   return lane === REVIEW_LANE.ingest ? "ingest" : "write";

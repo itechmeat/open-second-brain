@@ -349,7 +349,7 @@ describe("routeExtractedFacts - ambient TTL", () => {
     expect(result.created).toBe(2);
     expect(result.ambientWithheld).toBe(0);
     expect(inboxSignalNames().length).toBe(0);
-    const pending = listPending(vault);
+    const pending = listPending(vault, testRulePolicy);
     expect(pending.length).toBe(2);
     for (const entry of pending) {
       expect(parseSignal(entry.path).expiration_date).toBe(NOW_PLUS_30D);
@@ -359,8 +359,8 @@ describe("routeExtractedFacts - ambient TTL", () => {
   test("expiration survives apply verbatim", () => {
     writeVaultGuardrails("ambient_ttl_days: 30");
     route(DURABLE_FACTS, new Map(), { writeApprovalEnabled: true });
-    const pending = listPending(vault).toSorted((a, b) => a.id.localeCompare(b.id));
-    const applied = applyPending(vault, pending[0]!.id, SNAPSHOT_GATE);
+    const pending = listPending(vault, testRulePolicy).toSorted((a, b) => a.id.localeCompare(b.id));
+    const applied = applyPending(vault, pending[0]!.id, SNAPSHOT_GATE, { policy: testRulePolicy });
     expect(applied.path.startsWith(brainDirs(vault).inbox)).toBe(true);
     expect(parseSignal(applied.path).expiration_date).toBe(NOW_PLUS_30D);
   });

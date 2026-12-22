@@ -6,6 +6,7 @@
 - [x] 1.2 Add the 13 values and 6 types to `tests/contract/kernel-doors.test.ts` and run it.
 - [x] 1.3 Name the lowered facts in `docs/modules/core/paths.md`.
 - [x] 1.4 Write this proposal, this task list and the `kernel-doors` delta, and run `openspec validate notes-kernel-facts --strict`.
+- [x] 1.5 Lower the write refusal facts, the owner gate key and the two caller checks into `policy-errors.ts`, `policy-vocabulary.ts` and `platform-dirs.ts`, with the inventory test, the page and the second requirement of the delta.
 
 ## 2. Archive
 

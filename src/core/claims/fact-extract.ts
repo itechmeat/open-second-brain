@@ -25,12 +25,17 @@
 
 import type { RulePolicyPort } from "../brain/policy/index.ts";
 import { createHash } from "node:crypto";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import {
+  isoDateAt,
+  isoSecondAt,
+  type PlatformDirsEnv,
+  requirePolicyOperations,
+  REVIEW_LANE,
+} from "../paths/index.ts";
 
 import { appendLogEvent } from "../brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_SIGNAL_SOURCE_TYPE } from "../brain/types.ts";
 import { sanitiseTextField } from "../redactor.ts";
-import { resolveWriteApprovalEnabled } from "../brain/pending.ts";
 import { brainDirsForWrite } from "../brain/paths.ts";
 import type { DedupIndexEntry } from "../brain/dedup-hash.ts";
 import { buildEntityIndex } from "./entities/index-builder.ts";
@@ -45,7 +50,6 @@ import {
 } from "./entities/canonical.ts";
 import { resolveEntityLexicon } from "./entities/lexicon.ts";
 import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "./entities/status-scope.ts";
-import { isoSecondAt, isoDateAt } from "../paths/index.ts";
 
 export type FactFamily = "url" | "email" | "quantity";
 
@@ -472,6 +476,13 @@ function unionAnchors(
   return out;
 }
 
+/** The policy members the lane read and the signal writer read of a routed fact. */
+const FACT_ROUTE_POLICY_MEMBERS = Object.freeze([
+  "loadPermissionsDocumentFor",
+  "resolveWriteApprovalLane",
+  "appendDecisionLedger",
+] as const satisfies ReadonlyArray<keyof RulePolicyPort>);
+
 /**
  * Write extracted facts as `source_type: extracted` signals. Facts
  * that name a registered canonical entity (or alias) carry the
@@ -494,6 +505,7 @@ export function routeExtractedFacts(
     );
   }
   if (input.facts.length === 0) {
+    requirePolicyOperations(input.policy, FACT_ROUTE_POLICY_MEMBERS, "routeExtractedFacts");
     return { created: 0, withheld: 0, deduped: 0, durabilityRejected: 0, ambientWithheld: 0 };
   }
   // The write-approval toggle below is resolved from the caller's config
@@ -530,6 +542,9 @@ export function routeExtractedFacts(
   if (typeof input.ambientTtlDays !== "number" || !Number.isFinite(input.ambientTtlDays)) {
     throw new TypeError("routeExtractedFacts requires ambientTtlDays from the caller");
   }
+  // Asked before any write: the lane read below falls back to "off" and a refused signal
+  // write is only counted, which a missing operation must never look like.
+  requirePolicyOperations(input.policy, FACT_ROUTE_POLICY_MEMBERS, "routeExtractedFacts");
   const ambientWriteback = input.ambientWriteback;
   const ambientTtlDays = input.ambientTtlDays;
 
@@ -595,7 +610,11 @@ export function routeExtractedFacts(
   let writeApprovalEnabled = input.writeApprovalEnabled ?? false;
   if (input.writeApprovalEnabled === undefined && !input.dryRun) {
     try {
-      writeApprovalEnabled = resolveWriteApprovalEnabled(input.configPath, input.env);
+      writeApprovalEnabled = input.policy.resolveWriteApprovalLane(
+        REVIEW_LANE.signals,
+        input.configPath,
+        input.env,
+      );
     } catch {
       writeApprovalEnabled = false;
     }

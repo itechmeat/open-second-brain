@@ -75,8 +75,8 @@ import {
   PREFERENCE_DENY_REASON,
   type ExportedPreferenceRow,
 } from "./export.ts";
-import type { RecoverabilityVerdict } from "../../rules/gates/recoverability.ts";
-import { classifyRecoverability } from "../../rules/gates/recoverability.ts";
+import type { RecoverabilityVerdict } from "../../paths/index.ts";
+import { classifyRecoverability } from "../../paths/index.ts";
 import {
   BRAIN_PREFERENCES_REL,
   BRAIN_ROOT_REL,

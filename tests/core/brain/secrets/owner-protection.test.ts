@@ -46,7 +46,9 @@ const CTX = { agent: "tester", now: NOW };
 
 /** A stand-in restriction, branded the way only tests may brand one. */
 function stand(restriction: OwnerRestriction): OwnerProtection {
-  return restriction as OwnerProtection;
+  return Object.assign((...args: Parameters<OwnerRestriction>) => restriction(...args), {
+    warn: () => {},
+  }) as unknown as OwnerProtection;
 }
 
 /** A protection that restricts nothing and reports success. */
@@ -96,6 +98,19 @@ afterEach(() => {
 describe("requireOwnerProtection", () => {
   test("an absent protection refuses by name", () => {
     expect(() => requireOwnerProtection(undefined)).toThrow(/owner protection is required/);
+  });
+
+  test("a plain function without the warning channel neither type-checks nor passes", () => {
+    const plain: OwnerRestriction = () => true;
+    // @ts-expect-error a plain function carries no brand
+    expect(() => requireOwnerProtection(plain)).toThrow(/owner protection is required/);
+  });
+
+  test("a warning channel without the brand is refused by the types alone", () => {
+    // @ts-expect-error a warning channel alone is no brand
+    const unbranded: OwnerProtection = Object.assign(() => true, { warn: () => {} });
+    // The brand has no run-time value, so the check sees the channel only.
+    expect(requireOwnerProtection(unbranded)).toBe(unbranded);
   });
 
   test("a supplied protection is returned as itself", () => {

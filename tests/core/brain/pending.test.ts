@@ -252,14 +252,14 @@ describe("listPending", () => {
       processDirsEnv(),
       testRulePolicy,
     );
-    const items = listPending(vault);
+    const items = listPending(vault, testRulePolicy);
     expect(items.length).toBe(1);
     expect(items[0]!.id).toBe("sig-2026-07-18-fact-url");
     expect(items[0]!.signal.principle).toBe("https://techmeat.dev");
   });
 
   test("empty (or absent) pending dir lists nothing", () => {
-    expect(listPending(vault)).toEqual([]);
+    expect(listPending(vault, testRulePolicy)).toEqual([]);
   });
 });
 
@@ -285,7 +285,7 @@ describe("applyPending", () => {
     );
     const before = readFileSync(staged.path, "utf8");
 
-    const applied = applyPending(vault, staged.id, SNAPSHOT_GATE);
+    const applied = applyPending(vault, staged.id, SNAPSHOT_GATE, { policy: testRulePolicy });
     expect(applied.id).toBe(staged.id);
     expect(applied.path.startsWith(brainDirs(vault).inbox)).toBe(true);
 
@@ -298,9 +298,9 @@ describe("applyPending", () => {
   });
 
   test("applying a missing id is a typed error, not a no-op", () => {
-    expect(() => applyPending(vault, "sig-2026-07-18-nope", SNAPSHOT_GATE)).toThrow(
-      PendingSignalNotFoundError,
-    );
+    expect(() =>
+      applyPending(vault, "sig-2026-07-18-nope", SNAPSHOT_GATE, { policy: testRulePolicy }),
+    ).toThrow(PendingSignalNotFoundError);
   });
 
   test("applying twice is a typed error the second time", () => {
@@ -318,8 +318,10 @@ describe("applyPending", () => {
       processDirsEnv(),
       testRulePolicy,
     );
-    applyPending(vault, staged.id, SNAPSHOT_GATE);
-    expect(() => applyPending(vault, staged.id, SNAPSHOT_GATE)).toThrow(PendingSignalNotFoundError);
+    applyPending(vault, staged.id, SNAPSHOT_GATE, { policy: testRulePolicy });
+    expect(() => applyPending(vault, staged.id, SNAPSHOT_GATE, { policy: testRulePolicy })).toThrow(
+      PendingSignalNotFoundError,
+    );
   });
 });
 
@@ -339,7 +341,10 @@ describe("rejectPending", () => {
       processDirsEnv(),
       testRulePolicy,
     );
-    const rejected = rejectPending(vault, staged.id, "not useful", SNAPSHOT_GATE, { now: NOW });
+    const rejected = rejectPending(vault, staged.id, "not useful", SNAPSHOT_GATE, {
+      policy: testRulePolicy,
+      now: NOW,
+    });
     expect(existsSync(staged.path)).toBe(false);
     expect(rejected.path.startsWith(brainDirs(vault).retired)).toBe(true);
 
@@ -352,8 +357,8 @@ describe("rejectPending", () => {
   });
 
   test("rejecting a missing id is a typed error", () => {
-    expect(() => rejectPending(vault, "sig-2026-07-18-nope", "x", SNAPSHOT_GATE)).toThrow(
-      PendingSignalNotFoundError,
-    );
+    expect(() =>
+      rejectPending(vault, "sig-2026-07-18-nope", "x", SNAPSHOT_GATE, { policy: testRulePolicy }),
+    ).toThrow(PendingSignalNotFoundError);
   });
 });

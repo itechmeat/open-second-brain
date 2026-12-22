@@ -26,7 +26,7 @@ import { accessSync, constants, existsSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import type { CheckResult } from "../core/types.ts";
-import { compareVersions } from "../core/install/semver.ts";
+import { compareVersions } from "../core/text/index.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
 export interface SharedMcpOps {
   readonly control: (

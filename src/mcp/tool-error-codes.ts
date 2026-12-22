@@ -25,6 +25,7 @@
  * no vault path reaches a log at remote reach.
  */
 
+import { WRITE_REFUSAL_CODES } from "../core/paths/index.ts";
 import { BrainPreferenceNotFoundError } from "../core/rules/apply-evidence.ts";
 import { CountGuardError } from "../core/brain/count-guard.ts";
 import { QuoteCheckError } from "../core/sources/distill/quote-verdict.ts";
@@ -82,10 +83,7 @@ import {
   VaultBindingMismatchError,
   VaultBindingsUnreadableError,
 } from "../core/vault-adapter/index.ts";
-import {
-  WRITE_REFUSAL_CODES,
-  PENDING_STAGE_CONFLICT_CODE,
-} from "../core/brain/notes/pending/pending-lanes.ts";
+import { PENDING_STAGE_CONFLICT_CODE } from "../core/brain/notes/pending/pending-lanes.ts";
 import { MIGRATION_IN_PROGRESS_REFUSAL, VAULT_FROZEN_REFUSAL } from "./frozen-refusal.ts";
 import { OWNER_SCOPE_REFUSALS } from "./owner-scope-refusal.ts";
 import {

@@ -21,7 +21,15 @@ import {
   EGRESS_REDACTION_NOTICE,
   redactForEgress,
 } from "../../../core/egress/guard.ts";
-import { brainVerbContext, fail, info, ok, parse, openRulePolicy } from "../helpers.ts";
+import {
+  brainVerbContext,
+  fail,
+  info,
+  ok,
+  parse,
+  openRulePolicy,
+  doctorReadOperations,
+} from "../helpers.ts";
 import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
@@ -132,7 +140,7 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
   if (!/^\d+$/.test(portRaw) || !Number.isFinite(port) || port < 1 || port > 65535)
     return fail(`invalid --port value: ${portRaw}`);
 
-  const policy = await openRulePolicy();
+  const policy = { ...(await openRulePolicy()), ...(await doctorReadOperations()) };
   let server: LiveServerHandle;
   try {
     server = buildLiveServer(vault, port, {

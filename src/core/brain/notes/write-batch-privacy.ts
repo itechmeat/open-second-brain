@@ -20,7 +20,7 @@
  * verdict:
  *
  *  - `apply_evidence`: the evidence call's own verdict
- *    (`applyEvidencePrivacy`): its preference is private or cannot be
+ *    (`applyEvidencePrivacy` of the policy value): its preference is private or cannot be
  *    judged, or its event names a private page or carries a region; a call
  *    that would be refused cannot be judged and counts as private;
  *  - `append_log_line`: the note event's own verdict (`brainNotePrivacy`);
@@ -36,8 +36,8 @@
  * store through the batch's log events and receipt.
  */
 
-import type { NoteTargetPolicy } from "./note-walk.ts";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import type { NoteEvidencePrivacyPolicy, NoteTargetPolicy } from "./note-walk.ts";
+import { type PlatformDirsEnv, requirePolicyOperations } from "../../paths/index.ts";
 import { existsSync } from "node:fs";
 
 import { isPrivateFrontmatter, isPrivatePageFile } from "../../store/dual-write-records.ts";
@@ -49,13 +49,9 @@ import {
   type OperationPrivacy,
   type PrivacyVerdict,
 } from "../../store/operation-privacy.ts";
-import { applyEvidencePrivacy, type AppendApplyEvidenceInput } from "../../rules/apply-evidence.ts";
+import type { AppendApplyEvidenceInput } from "../../rules/index.ts";
 import { brainNotePrivacy } from "./note.ts";
-import {
-  NOTE_TARGET_POLICY_MEMBERS,
-  requirePolicyOperations,
-  resolveNoteTarget,
-} from "./create-note.ts";
+import { NOTE_TARGET_POLICY_MEMBERS, resolveNoteTarget } from "./create-note.ts";
 import { createNotePrivacy, type JudgedCreate } from "./create-note-privacy.ts";
 
 /** The run memo the note target resolver takes: one per batch, owned by the batch. */
@@ -96,12 +92,16 @@ export function writeBatchPrivacy(
   readable: ((rel: string) => boolean) | undefined,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
-  policy: NoteTargetPolicy,
+  policy: NoteTargetPolicy & NoteEvidencePrivacyPolicy,
   memo?: PolicyReadMemo,
 ): OperationPrivacy {
   // A missing or partial policy value fails here, by name, before any
   // read: the page reads below count any fault as private.
-  requirePolicyOperations(policy, NOTE_TARGET_POLICY_MEMBERS, "writeBatchPrivacy");
+  requirePolicyOperations(
+    policy,
+    [...NOTE_TARGET_POLICY_MEMBERS, "applyEvidencePrivacy"],
+    "writeBatchPrivacy",
+  );
   // Nothing is read from the operations until a record is written: the
   // batch validates every operation first, and a malformed one must
   // surface as its indexed batch error, not as whatever reading it here
@@ -132,12 +132,12 @@ function operationVerdict(
   readable: ((rel: string) => boolean) | undefined,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
-  policy: NoteTargetPolicy,
+  policy: NoteTargetPolicy & NoteEvidencePrivacyPolicy,
   memo?: PolicyReadMemo,
 ): PrivacyVerdict {
   switch (op.kind) {
     case "apply_evidence":
-      return applyEvidencePrivacy(vault, op.input, readable);
+      return policy.applyEvidencePrivacy(vault, op.input, readable);
     case "append_log_line":
       return brainNotePrivacy(vault, op.input);
     case "create_note":

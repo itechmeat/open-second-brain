@@ -87,7 +87,7 @@ import {
   classifyRecoverability,
   type DestructiveBlastRadius,
   type RecoverabilityVerdict,
-} from "../rules/gates/recoverability.ts";
+} from "../paths/index.ts";
 import type { SourceCleanupEffects } from "../brain/notes/destructive-effects.ts";
 import { withRuleState } from "../rules/rule-state-place.ts";
 import { stringArrayField, wikilinkTarget } from "./source-links.ts";

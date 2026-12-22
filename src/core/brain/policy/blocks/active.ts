@@ -16,7 +16,7 @@ import {
   STANDING_RULES_MAX_CHARS_DEFAULT,
   STANDING_RULES_MAX_CHARS_MAX,
   STANDING_RULES_MAX_CHARS_MIN,
-} from "../rule-caps.ts";
+} from "../../../paths/index.ts";
 import {
   SCOPED_RULES_MAX_CHARS_DEFAULT,
   SCOPED_RULES_MAX_CHARS_MAX,

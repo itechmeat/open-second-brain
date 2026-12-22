@@ -54,16 +54,40 @@ const GOOD = ["---", "kind: note", "---", "", "# Decision record", "", "We adopt
 
 // The members each envelope reads, written out here rather than imported,
 // so a list in the source that omits one fails.
-const TARGET_MEMBERS = ["resolveVaultScopeAt", "inspectPathAt", "checkWriteBinding"];
-const LIFECYCLE_MEMBERS = [...TARGET_MEMBERS, "pathCovers"];
+const TARGET_MEMBERS = [
+  "resolveVaultScopeAt",
+  "inspectPathAt",
+  "checkWriteBinding",
+  "viewFolderRefusalWith",
+];
+const LIFECYCLE_MEMBERS = [
+  ...TARGET_MEMBERS,
+  "matchScope",
+  "mayDescend",
+  "pathCovers",
+  "rewriteStorePreference",
+  "storePreferencePages",
+];
 const WRITE_MEMBERS = [
   ...TARGET_MEMBERS,
   "loadIntegrityConfigSafe",
   "loadPermissionsDocumentFor",
   "appendDecisionLedger",
+  "refuseCrossOwnerWrite",
   "resolveWriteApprovalLane",
+  "decideWriteDisposition",
+  "loadSchemaPack",
+];
+const BATCH_MEMBERS = [
+  ...WRITE_MEMBERS,
+  "applyEvidencePrivacy",
+  "appendApplyEvidence",
+  "isApplyEvidenceTargetPresent",
+  "refuseDocumentDeny",
 ];
 const NOTE_WALK_MEMBERS = [
+  "loadVaultMap",
+  "resolveTokens",
   "getBrainSettingAt",
   "carryOverBrainSetting",
   "loadNotesConfigSafe",
@@ -77,6 +101,8 @@ const SCAFFOLD_MEMBERS = [
   "getBrainSettingAt",
   "carryOverBrainSetting",
   "loadNotesConfigSafe",
+  "loadVaultMap",
+  "resolveTokens",
   "matchScope",
   "mayDescend",
   "pathCovers",
@@ -84,11 +110,23 @@ const SCAFFOLD_MEMBERS = [
 const MARKER_WRITEBACK_MEMBERS = [
   ...NOTE_WALK_MEMBERS,
   "loadGuardrailsConfigSafe",
+  "loadSchemaPack",
+  "assignNoteAttribute",
+  "AttributeVocabularyError",
+  "readAttributes",
+  "validateAttributeAssignment",
   "governCallerNamedWritePath",
   "GovernedPathWriteRefusedError",
 ];
 const SCAN_INLINE_MEMBERS = [
   ...NOTE_WALK_MEMBERS,
+  "writeSignal",
+  "deriveFact",
+  "DeriveFactError",
+  "parseDeriveFactInput",
+  "resolvePreferenceSlug",
+  "writePreference",
+  "memoryPageExists",
   "loadPermissionsDocumentFor",
   "resolveWriteApprovalLane",
   "appendDecisionLedger",
@@ -222,7 +260,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
   },
   {
     name: "applyWriteBatch",
-    members: WRITE_MEMBERS,
+    members: BATCH_MEMBERS,
     invoke: (policy) =>
       applyWriteBatch(vault, [{ kind: "create_note", path: "Notes/New.md", content: "x" }], {
         policy: policy as Parameters<typeof applyWriteBatch>[2]["policy"],
@@ -232,7 +270,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
   },
   {
     name: "writeBatchPrivacy",
-    members: TARGET_MEMBERS,
+    members: [...TARGET_MEMBERS, "applyEvidencePrivacy"],
     invoke: (policy) =>
       writeBatchPrivacy(
         vault,

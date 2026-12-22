@@ -63,7 +63,9 @@ import {
   receiptsDir,
 } from "../commitments/decisions/receipts.ts";
 import { memoryFromStore, storePagesIn } from "../rules/memory-pages.ts";
-import { readAllRetiredRecords } from "../brain/notes/record-reads.ts";
+import { requirePolicyOperations } from "../paths/index.ts";
+import type { RetiredReadPolicy } from "../brain/notes/note-walk.ts";
+import { readAllRetiredRecords, RETIRED_READ_MEMBERS } from "../brain/notes/record-reads.ts";
 import {
   joinStaleDependencies,
   STALE_DEPENDENCY_CONSUMER,
@@ -112,6 +114,8 @@ const DIR_ABSENT_ERRNO = "ENOENT";
 // ----- Public shapes --------------------------------------------------------
 
 export interface StaleDependencyOptions {
+  /** The readers of the retired records, from the caller. */
+  readonly policy: RetiredReadPolicy;
   /** Wall clock; tests pin it. Defaults to now. */
   readonly now?: Date;
   /** Consumer window in days; defaults to {@link STALE_DEPENDENCY_LOOKBACK_DAYS}. */
@@ -185,8 +189,9 @@ export interface StaleDependencyReport {
  */
 export function auditStaleDependencies(
   vault: string,
-  opts: StaleDependencyOptions = {},
+  opts: StaleDependencyOptions,
 ): StaleDependencyReport {
+  requirePolicyOperations(opts?.policy, RETIRED_READ_MEMBERS, "auditStaleDependencies");
   const now = opts.now ?? new Date();
   const lookbackDays = Math.max(1, Math.floor(opts.lookbackDays ?? STALE_DEPENDENCY_LOOKBACK_DAYS));
   const windowSince = new Date(now.getTime() - lookbackDays * MS_PER_DAY).toISOString();
@@ -202,7 +207,7 @@ export function auditStaleDependencies(
   const allArtifacts = walkBrainArtifacts(vault);
   const artifacts =
     readable === undefined ? allArtifacts : allArtifacts.filter((a) => isReadable(a.path));
-  const allStates = collectStates(vault, artifacts, now.getTime());
+  const allStates = collectStates(vault, artifacts, now.getTime(), opts.policy);
   // Retired records are read from their own folder rather than from the
   // walk, so the states are bounded as well.
   const states = readable === undefined ? allStates : allStates.filter((s) => isReadable(s.path));
@@ -448,6 +453,7 @@ function collectStates(
   vault: string,
   artifacts: ReadonlyArray<BrainArtifactFile>,
   nowMs: number,
+  policy: RetiredReadPolicy,
 ): ReadonlyArray<StaleDependencyState> {
   const out: StaleDependencyState[] = [];
   const push = (
@@ -464,7 +470,7 @@ function collectStates(
 
   let retired;
   try {
-    retired = readAllRetiredRecords(vault);
+    retired = readAllRetiredRecords(vault, policy);
   } catch (err) {
     throw new StaleDependencyReadError("retired record read failed", brainDirs(vault).retired, err);
   }

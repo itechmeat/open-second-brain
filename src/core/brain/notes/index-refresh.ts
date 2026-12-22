@@ -9,7 +9,7 @@
  * ({@link requireNoteRefreshOperations}).
  */
 
-import type { OwnerProtection } from "../secrets/owner-protection.ts";
+import type { OwnerProtection } from "../secrets/index.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 // ----- How stale the derived index is ---------------------------------------

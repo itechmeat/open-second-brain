@@ -43,7 +43,7 @@ export async function cmdBrainFeedback(argv: string[]): Promise<number> {
     await import("../../../core/rules/index.ts")
   )
     .openRules()
-    .groups("expiry", "mirror", "preferences", "signals", "subjects");
+    .groups("expiry", "mirror", "pages", "preferences", "signals", "subjects");
   const { flags } = parse(argv, {
     vault: { type: "string" },
     topic: { type: "string" },
@@ -239,7 +239,16 @@ export async function cmdBrainFeedback(argv: string[]): Promise<number> {
 
   // Write-time conflict advisory (A4): non-blocking, computed BEFORE any
   // force-confirmed write so it never matches the pref this call creates.
+  const advisoryReads = {
+    signalPageRaw: rules.signalPageRaw,
+    storePagesIn: rules.storePagesIn,
+    parsePreference: rules.parsePreference,
+    parsePreferenceMeta: rules.parsePreferenceMeta,
+    parseSignal: rules.parseSignal,
+    parseStoreSignal: rules.parseStoreSignal,
+  };
   const advisory = adviseIncomingFeedback(vault, {
+    policy: advisoryReads,
     principle: String(flags["principle"]),
     ...(effectiveScope !== undefined ? { scope: effectiveScope } : {}),
     agent,
@@ -250,6 +259,7 @@ export async function cmdBrainFeedback(argv: string[]): Promise<number> {
   // with no scope, so no scoped recall reaches it. Non-blocking, and
   // silent unless this vault already uses scopes to suggest.
   const routingHint = adviseUnroutableCapture(vault, {
+    policy: advisoryReads,
     ...(effectiveScope !== undefined ? { scope: effectiveScope } : {}),
     agent,
     now,

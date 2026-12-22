@@ -127,6 +127,7 @@ const WIDE_LOOKBACK_DAYS = 3650;
 
 function audit(overrides: { readonly maxConsumersPerState?: number } = {}) {
   return auditStaleDependencies(vault, {
+    policy: testRulePolicy,
     now: NOW,
     lookbackDays: WIDE_LOOKBACK_DAYS,
     ...overrides,
@@ -369,8 +370,14 @@ describe("auditStaleDependencies", () => {
     const issues: DoctorIssue[] = [];
     const uncertain: DoctorUncertainEntry[] = [];
     makeStaleDependencyCheck((v, opts) =>
-      auditStaleDependencies(v, { ...opts, lookbackDays: WIDE_LOOKBACK_DAYS }),
-    ).run({ vault, now: NOW } as unknown as DoctorCheckContext, { issues, uncertain });
+      auditStaleDependencies(v, {
+        ...opts,
+        lookbackDays: WIDE_LOOKBACK_DAYS,
+      }),
+    ).run({ vault, now: NOW, policy: testRulePolicy } as unknown as DoctorCheckContext, {
+      issues,
+      uncertain,
+    });
 
     // The computed half reaches the issue stream...
     expect(issues.map((issue) => issue.target)).toEqual(["alpha"]);
@@ -390,8 +397,14 @@ describe("auditStaleDependencies", () => {
     const issues: DoctorIssue[] = [];
     const uncertain: DoctorUncertainEntry[] = [];
     makeStaleDependencyCheck((v, opts) =>
-      auditStaleDependencies(v, { ...opts, lookbackDays: WIDE_LOOKBACK_DAYS }),
-    ).run({ vault, now: NOW } as unknown as DoctorCheckContext, { issues, uncertain });
+      auditStaleDependencies(v, {
+        ...opts,
+        lookbackDays: WIDE_LOOKBACK_DAYS,
+      }),
+    ).run({ vault, now: NOW, policy: testRulePolicy } as unknown as DoctorCheckContext, {
+      issues,
+      uncertain,
+    });
 
     expect(uncertain.filter((item) => item.code === STALE_DEPENDENCY_CODE)).toEqual([]);
     expect(issues.length).toBeGreaterThan(0);

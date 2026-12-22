@@ -56,7 +56,7 @@ import {
   clearOriginChannel,
   setOriginChannel,
 } from "../../../src/core/origin-channel.ts";
-import { WriteRefusedError } from "../../../src/core/brain/notes/pending/pending-lanes.ts";
+import { WriteRefusedError } from "../../../src/core/paths/index.ts";
 import { queryDecisionLedger } from "../../../src/core/brain/policy/permissions/ledger.ts";
 import * as ledger from "../../../src/core/brain/idempotency-ledger.ts";
 import {
@@ -1483,7 +1483,9 @@ describe("applyWriteBatch staged creates (review gate)", () => {
       join(vault, "Brain/pending/notes", `${only.pending_id}.md`),
       "utf8",
     );
-    const applied = applyPendingLane(vault, only.pending_id, SNAPSHOT_GATE);
+    const applied = applyPendingLane(vault, only.pending_id, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
+    });
     expect(readFileSync(applied.path, "utf8")).toBe(stagedBytes);
     expect(applied.path).toBe(join(vault, "Notes/Round.md"));
   });

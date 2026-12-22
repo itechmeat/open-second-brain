@@ -40,9 +40,9 @@ import {
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 import { underPluginCache } from "./origin.ts";
-import { compareVersions, parseVersion } from "./semver.ts";
+import { compareVersions, parseVersion } from "../text/index.ts";
 
-export { compareVersions, parseVersion, type SemVer } from "./semver.ts";
+export { compareVersions, parseVersion, type SemVer } from "../text/index.ts";
 
 const PACKAGE_NAME = "open-second-brain";
 /** The host's record of its installs, beside the `cache` folder it describes. */

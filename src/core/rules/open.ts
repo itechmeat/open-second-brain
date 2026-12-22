@@ -144,48 +144,45 @@ export interface RulesPreferencesGroup
     Pick<typeof import("./preference-body.ts"), "preferencePageProse"> {}
 
 /** The pages operation group. */
-export interface RulesPagesGroup
-  extends
-    Pick<
-      typeof import("./memory-pages.ts"),
-      | "INBOX_FOLDER_STATES"
-      | "UNSTAGED_STATES"
-      | "legacyMemoryPage"
-      | "memoryFolderPages"
-      | "memoryFromStore"
-      | "memoryPageExists"
-      | "memoryPageNamed"
-      | "memoryRecordReads"
-      | "memorySource"
-      | "signalPageRaw"
-      | "storeMemoryPage"
-      | "storeMemoryPageAt"
-      | "storeMemoryPages"
-      | "storeMemoryRead"
-      | "storePageInPreferenceFolders"
-      | "storePagesIn"
-      | "storeRecordPages"
-    >,
-    Pick<
-      typeof import("./memory-page-records.ts"),
-      "storePreferenceRecords" | "storeRetiredRecords" | "storeSignalRecords"
-    > {}
+export interface RulesPagesGroup extends Pick<
+  typeof import("./memory-pages.ts"),
+  | "INBOX_FOLDER_STATES"
+  | "UNSTAGED_STATES"
+  | "legacyMemoryPage"
+  | "memoryFolderPages"
+  | "memoryFromStore"
+  | "memoryPageExists"
+  | "memoryPageNamed"
+  | "memoryRecordReads"
+  | "memorySource"
+  | "signalPageRaw"
+  | "storeMemoryPage"
+  | "storeMemoryPageAt"
+  | "storeMemoryPages"
+  | "storeMemoryRead"
+  | "storePageInPreferenceFolders"
+  | "storePagesIn"
+  | "storeRecordPages"
+> {}
+
+/** The pageRecords operation group. */
+export interface RulesPageRecordsGroup extends Pick<
+  typeof import("./memory-page-records.ts"),
+  "storePreferenceRecords" | "storeRetiredRecords" | "storeSignalRecords"
+> {}
 
 /** The gates operation group. */
 export interface RulesGatesGroup
   extends
     Pick<
       typeof import("./write-disposition.ts"),
-      "WriteRefusedError" | "decideWriteDisposition" | "refuseDocumentDeny" | "substrateSubject"
+      "decideWriteDisposition" | "refuseDocumentDeny" | "substrateSubject"
     >,
     Pick<
       typeof import("./gates/view-guard.ts"),
       "inVault" | "isInViewFolder" | "viewFolderRefusalFor" | "viewFolderRefusalWith"
     >,
-    Pick<
-      typeof import("./trust/owner-write-gate.ts"),
-      "OWNER_SCOPE_WRITES_KEY" | "refuseCrossOwnerWrite"
-    > {}
+    Pick<typeof import("./trust/owner-write-gate.ts"), "refuseCrossOwnerWrite"> {}
 
 /** The checks operation group. */
 export interface RulesChecksGroup
@@ -199,15 +196,17 @@ export interface RulesChecksGroup
       "classifyDurability" | "resolveDurabilityDenylist"
     >,
     Pick<typeof import("./gates/legacy-archive.ts"), "readRemovalMarker" | "sameVaultPath">,
-    Pick<
-      typeof import("./gates/role-tokens.ts"),
-      "DEFAULT_ROLE_TOKENS" | "loadVaultMap" | "resolveRoleToken" | "resolveTokens"
-    >,
     Pick<typeof import("./commitment.ts"), "readCommitmentTier" | "validateCommitmentTier">,
     Pick<
       typeof import("./confidence.ts"),
       "BAND_RANK" | "computeConfidence" | "rebandConfidence"
     > {}
+
+/** The vault map operation group. */
+export interface RulesVaultMapGroup extends Pick<
+  typeof import("./gates/role-tokens.ts"),
+  "DEFAULT_ROLE_TOKENS" | "loadVaultMap" | "resolveRoleToken" | "resolveTokens"
+> {}
 
 /** The subjects operation group. */
 export interface RulesSubjectsGroup
@@ -472,8 +471,10 @@ export interface RulesGroups {
   readonly preferencePages: RulesPreferencePagesGroup;
   readonly preferences: RulesPreferencesGroup;
   readonly pages: RulesPagesGroup;
+  readonly pageRecords: RulesPageRecordsGroup;
   readonly gates: RulesGatesGroup;
   readonly checks: RulesChecksGroup;
+  readonly vaultMap: RulesVaultMapGroup;
   readonly subjects: RulesSubjectsGroup;
   readonly evidence: RulesEvidenceGroup;
   readonly lifecycle: RulesLifecycleGroup;
@@ -504,8 +505,10 @@ export interface RulesHandle {
   preferencePages(): Promise<RulesPreferencePagesGroup>;
   preferences(): Promise<RulesPreferencesGroup>;
   pages(): Promise<RulesPagesGroup>;
+  pageRecords(): Promise<RulesPageRecordsGroup>;
   gates(): Promise<RulesGatesGroup>;
   checks(): Promise<RulesChecksGroup>;
+  vaultMap(): Promise<RulesVaultMapGroup>;
   subjects(): Promise<RulesSubjectsGroup>;
   evidence(): Promise<RulesEvidenceGroup>;
   lifecycle(): Promise<RulesLifecycleGroup>;
@@ -674,10 +677,7 @@ export function openRules(): RulesHandle {
       };
     },
     async pages(): Promise<RulesPagesGroup> {
-      const [memoryPages, memoryPageRecords] = await Promise.all([
-        import("./memory-pages.ts"),
-        import("./memory-page-records.ts"),
-      ]);
+      const memoryPages = await import("./memory-pages.ts");
       return {
         INBOX_FOLDER_STATES: memoryPages.INBOX_FOLDER_STATES,
         UNSTAGED_STATES: memoryPages.UNSTAGED_STATES,
@@ -696,6 +696,11 @@ export function openRules(): RulesHandle {
         storePageInPreferenceFolders: memoryPages.storePageInPreferenceFolders,
         storePagesIn: memoryPages.storePagesIn,
         storeRecordPages: memoryPages.storeRecordPages,
+      };
+    },
+    async pageRecords(): Promise<RulesPageRecordsGroup> {
+      const memoryPageRecords = await import("./memory-page-records.ts");
+      return {
         storePreferenceRecords: memoryPageRecords.storePreferenceRecords,
         storeRetiredRecords: memoryPageRecords.storeRetiredRecords,
         storeSignalRecords: memoryPageRecords.storeSignalRecords,
@@ -708,7 +713,6 @@ export function openRules(): RulesHandle {
         import("./trust/owner-write-gate.ts"),
       ]);
       return {
-        WriteRefusedError: writeDisposition.WriteRefusedError,
         decideWriteDisposition: writeDisposition.decideWriteDisposition,
         refuseDocumentDeny: writeDisposition.refuseDocumentDeny,
         substrateSubject: writeDisposition.substrateSubject,
@@ -716,26 +720,18 @@ export function openRules(): RulesHandle {
         isInViewFolder: gatesViewGuard.isInViewFolder,
         viewFolderRefusalFor: gatesViewGuard.viewFolderRefusalFor,
         viewFolderRefusalWith: gatesViewGuard.viewFolderRefusalWith,
-        OWNER_SCOPE_WRITES_KEY: trustOwnerWriteGate.OWNER_SCOPE_WRITES_KEY,
         refuseCrossOwnerWrite: trustOwnerWriteGate.refuseCrossOwnerWrite,
       };
     },
     async checks(): Promise<RulesChecksGroup> {
-      const [
-        gatesRecoverability,
-        gatesDurability,
-        gatesLegacyArchive,
-        gatesRoleTokens,
-        commitment,
-        confidence,
-      ] = await Promise.all([
-        import("./gates/recoverability.ts"),
-        import("./gates/durability.ts"),
-        import("./gates/legacy-archive.ts"),
-        import("./gates/role-tokens.ts"),
-        import("./commitment.ts"),
-        import("./confidence.ts"),
-      ]);
+      const [gatesRecoverability, gatesDurability, gatesLegacyArchive, commitment, confidence] =
+        await Promise.all([
+          import("./gates/recoverability.ts"),
+          import("./gates/durability.ts"),
+          import("./gates/legacy-archive.ts"),
+          import("./commitment.ts"),
+          import("./confidence.ts"),
+        ]);
       return {
         DEFAULT_DESTRUCTIVE_BLAST_RADIUS: gatesRecoverability.DEFAULT_DESTRUCTIVE_BLAST_RADIUS,
         classifyRecoverability: gatesRecoverability.classifyRecoverability,
@@ -743,15 +739,20 @@ export function openRules(): RulesHandle {
         resolveDurabilityDenylist: gatesDurability.resolveDurabilityDenylist,
         readRemovalMarker: gatesLegacyArchive.readRemovalMarker,
         sameVaultPath: gatesLegacyArchive.sameVaultPath,
-        DEFAULT_ROLE_TOKENS: gatesRoleTokens.DEFAULT_ROLE_TOKENS,
-        loadVaultMap: gatesRoleTokens.loadVaultMap,
-        resolveRoleToken: gatesRoleTokens.resolveRoleToken,
-        resolveTokens: gatesRoleTokens.resolveTokens,
         readCommitmentTier: commitment.readCommitmentTier,
         validateCommitmentTier: commitment.validateCommitmentTier,
         BAND_RANK: confidence.BAND_RANK,
         computeConfidence: confidence.computeConfidence,
         rebandConfidence: confidence.rebandConfidence,
+      };
+    },
+    async vaultMap(): Promise<RulesVaultMapGroup> {
+      const gatesRoleTokens = await import("./gates/role-tokens.ts");
+      return {
+        DEFAULT_ROLE_TOKENS: gatesRoleTokens.DEFAULT_ROLE_TOKENS,
+        loadVaultMap: gatesRoleTokens.loadVaultMap,
+        resolveRoleToken: gatesRoleTokens.resolveRoleToken,
+        resolveTokens: gatesRoleTokens.resolveTokens,
       };
     },
     async subjects(): Promise<RulesSubjectsGroup> {

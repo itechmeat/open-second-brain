@@ -18,10 +18,10 @@ import { join, posix, relative, sep } from "node:path";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { realpathInsideVault } from "../../path-safety.ts";
 import { formatFrontmatter, parseFrontmatterText } from "../../vault.ts";
-import { rewriteStorePreference, storePreferencePages } from "../../rules/preference-page-write.ts";
-import { preferencesStoreOnly } from "../../rules/preference-store.ts";
-import { matchScope, mayDescend, resolveVaultScope } from "../policy/vault-scope/index.ts";
-import { pathCovers, type VaultScopeRules } from "../policy/vault-scope/defaults.ts";
+import { requirePolicyOperations } from "../../paths/index.ts";
+import type { VaultScopeRules } from "../policy/index.ts";
+import type { WikilinkRetargetPolicy, WikilinkWalkPolicy } from "./note-walk.ts";
+import { isStoreOnly } from "../../store/store-only.ts";
 import { BRAIN_ROOT_REL } from "../paths.ts";
 import { codeRegions } from "../wikilink.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
@@ -93,6 +93,8 @@ export interface WikilinkRetargetReport {
 }
 
 export interface RetargetWikilinksOptions {
+  /** The scope operations and the preference page writers the pass reads from its caller. */
+  readonly policy: WikilinkRetargetPolicy;
   /**
    * Vault-relative directory to walk. Defaults to the Brain root, which
    * is where this function's first caller (the page merge) lives.
@@ -107,7 +109,7 @@ export interface RetargetWikilinksOptions {
   readonly apply?: boolean;
   /**
    * Vault-relative POSIX prefixes this pass READS and REPORTS but never
-   * writes, matched segment-wise via {@link pathCovers}.
+   * writes, matched segment-wise via `pathCovers` of the policy value.
    *
    * The note-file lifecycle passes `Brain/log` here. That tree is an
    * append-only record of what an agent said at an instant, so a rename
@@ -133,6 +135,31 @@ export interface RetargetWikilinksOptions {
    * pages it cannot see. Absent, every walked file may be read.
    */
   readonly readable?: (rel: string) => boolean;
+}
+
+/** The operations a wikilink walk reads from its policy value. */
+const WIKILINK_WALK_POLICY_MEMBERS = Object.freeze([
+  "resolveVaultScopeAt",
+  "matchScope",
+  "mayDescend",
+] as const satisfies ReadonlyArray<keyof WikilinkWalkPolicy>);
+
+/** The operations a wikilink retarget reads from its policy value. */
+export const WIKILINK_RETARGET_POLICY_MEMBERS = Object.freeze([
+  ...WIKILINK_WALK_POLICY_MEMBERS,
+  "pathCovers",
+  "rewriteStorePreference",
+  "storePreferencePages",
+] as const satisfies ReadonlyArray<keyof WikilinkRetargetPolicy>);
+
+/**
+ * Refuse by name, before any read or write, a policy value without an
+ * operation a retarget reads. A caller that collects the failures of a
+ * batch asks this first, so a missing operation is never one more
+ * collected failure.
+ */
+export function requireRetargetOperations(policy: unknown, consumer: string): void {
+  requirePolicyOperations(policy, WIKILINK_RETARGET_POLICY_MEMBERS, consumer);
 }
 
 /**
@@ -267,13 +294,18 @@ function realpathOrNull(target: string): string | null {
  *     inflated the carrier count the bare-basename decision is made
  *     from until one note read as two.
  *   - `vault.ignore_paths` / `vault.include_paths` are obeyed, through
- *     the {@link matchScope} / {@link mayDescend} pair every other
+ *     the `matchScope` / `mayDescend` pair of the policy value every other
  *     walker in this project uses. A path the operator declared out of
  *     scope must not be rewritten, and must not be NAMED in a report
  *     that crosses a tool boundary either: the filenames inside an
  *     excluded directory are exactly what the exclusion was for.
  */
-function markdownFilesUnder(vault: string, dir: string, rules: VaultScopeRules): WalkedFile[] {
+function markdownFilesUnder(
+  vault: string,
+  dir: string,
+  rules: VaultScopeRules,
+  policy: Pick<WikilinkWalkPolicy, "matchScope" | "mayDescend">,
+): WalkedFile[] {
   const out: WalkedFile[] = [];
   const stack: WalkedFile[] = [{ abs: dir, rel: relOf(vault, dir) }];
   const walkedDirs = new Set<string>();
@@ -304,7 +336,7 @@ function markdownFilesUnder(vault: string, dir: string, rules: VaultScopeRules):
       }
       if (info.isDirectory()) {
         if (RETARGET_SKIP_DIRS.has(entry.name)) continue;
-        if (!mayDescend(rel, rules)) continue;
+        if (!policy.mayDescend(rel, rules)) continue;
         const real = realpathOrNull(abs);
         if (real === null || walkedDirs.has(real)) continue;
         walkedDirs.add(real);
@@ -313,7 +345,7 @@ function markdownFilesUnder(vault: string, dir: string, rules: VaultScopeRules):
       }
       if (!info.isFile()) continue;
       if (!entry.name.endsWith(".md")) continue;
-      if (!matchScope(rel, rules).inScope) continue;
+      if (!policy.matchScope(rel, rules).inScope) continue;
       out.push({ abs, rel });
     }
   }
@@ -352,8 +384,10 @@ export function retargetWikilinks(
   vault: string,
   configPath: string,
   retargets: ReadonlyArray<WikilinkRetarget>,
-  opts: RetargetWikilinksOptions = {},
+  opts: RetargetWikilinksOptions,
 ): WikilinkRetargetReport {
+  const policy = opts?.policy;
+  requireRetargetOperations(policy, "retargetWikilinks");
   const apply = opts.apply !== false;
   // Vault-identity write guard (context-integrity-gates, Unit J). A
   // counting pass writes nothing, so it asserts nothing: refusing to
@@ -375,10 +409,10 @@ export function retargetWikilinks(
   // rewritten instead, each as the fields the rewrite changes.
   // A counting pass reads the same side the applying pass writes, so its
   // blast radius matches; only the writes are gated on `apply`.
-  const storeOnly = preferencesStoreOnly(vault, configPath);
+  const storeOnly = isStoreOnly({ vault, configPath });
   if (!existsSync(abs) && !storeOnly) return empty;
 
-  const rules = resolveVaultScope(vault, configPath).rules;
+  const rules = policy.resolveVaultScopeAt(vault, configPath).rules;
   const neverRewrite = opts.neverRewrite ?? [];
   const readable = opts.readable;
   const ordered = [...retargets].toSorted((a, b) => b.from.length - a.from.length);
@@ -399,7 +433,9 @@ export function retargetWikilinks(
       .join("");
   };
   const storePages = storeOnly
-    ? storePreferencePages(vault).filter((page) => root === "" || pathCovers(root, page.rel))
+    ? policy
+        .storePreferencePages(vault)
+        .filter((page) => root === "" || policy.pathCovers(root, page.rel))
     : [];
   for (const page of storePages) {
     if (readable !== undefined && !readable(page.rel)) {
@@ -412,10 +448,11 @@ export function retargetWikilinks(
     if (next === null) continue;
     matched.push(page.rel);
     if (!apply) continue;
-    if (neverRewrite.some((prefix) => pathCovers(prefix, page.rel)) || next === raw) continue;
+    if (neverRewrite.some((prefix) => policy.pathCovers(prefix, page.rel)) || next === raw)
+      continue;
     try {
       const [nextMeta, nextBody] = parseFrontmatterText(next);
-      if (rewriteStorePreference(vault, page, nextMeta, undefined, nextBody)) {
+      if (policy.rewriteStorePreference(vault, page, nextMeta, undefined, nextBody)) {
         rewritten.push(page.rel);
       }
     } catch (err) {
@@ -423,9 +460,9 @@ export function retargetWikilinks(
     }
   }
 
-  for (const file of existsSync(abs) ? markdownFilesUnder(vault, abs, rules) : []) {
+  for (const file of existsSync(abs) ? markdownFilesUnder(vault, abs, rules, policy) : []) {
     // The legacy tree is read-only once switched (see above).
-    if (storeOnly && pathCovers(BRAIN_ROOT_REL, file.rel)) continue;
+    if (storeOnly && policy.pathCovers(BRAIN_ROOT_REL, file.rel)) continue;
     // Asked BEFORE the read, so a file the caller may not read contributes
     // nothing - not its bytes, not a match, not a rewrite, not its name.
     if (readable !== undefined && !readable(file.rel)) {
@@ -445,7 +482,7 @@ export function retargetWikilinks(
       matched.push(file.rel);
     }
     if (!apply) continue;
-    if (neverRewrite.some((prefix) => pathCovers(prefix, file.rel))) continue;
+    if (neverRewrite.some((prefix) => policy.pathCovers(prefix, file.rel))) continue;
     const next = segments
       .map((segment) => (segment.code ? segment.text : ordered.reduce(rewriteOne, segment.text)))
       .join("");
@@ -488,13 +525,15 @@ export function basenameCollides(
   configPath: string,
   basename: string,
   excludeRel: string,
+  policy: WikilinkWalkPolicy,
   opts: Pick<RetargetWikilinksOptions, "root"> = {},
 ): boolean {
+  requirePolicyOperations(policy, WIKILINK_WALK_POLICY_MEMBERS, "basenameCollides");
   const root = opts.root === undefined ? BRAIN_ROOT_REL : opts.root;
   const abs = root === "" ? vault : join(vault, root);
   if (!existsSync(abs)) return false;
-  const rules = resolveVaultScope(vault, configPath).rules;
-  for (const file of markdownFilesUnder(vault, abs, rules)) {
+  const rules = policy.resolveVaultScopeAt(vault, configPath).rules;
+  for (const file of markdownFilesUnder(vault, abs, rules, policy)) {
     if (file.rel === excludeRel) continue;
     const name = file.rel.split("/").at(-1) ?? "";
     if (name.replace(/\.md$/, "") === basename) return true;

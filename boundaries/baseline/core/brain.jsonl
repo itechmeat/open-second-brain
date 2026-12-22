@@ -17,7 +17,6 @@
 {"rule":"D1","file":"src/core/brain/diarization.ts","target":"src/core/claims/entities/registry.ts"}
 {"rule":"D1","file":"src/core/brain/diarization.ts","target":"src/core/claims/entities/types.ts"}
 {"rule":"D1","file":"src/core/brain/document-retire.ts","target":"src/core/brain/policy/write-gate.ts"}
-{"rule":"D1","file":"src/core/brain/document-retire.ts","target":"src/core/rules/gates/recoverability.ts"}
 {"rule":"D1","file":"src/core/brain/document-retire.ts","target":"src/core/rules/write-disposition.ts"}
 {"rule":"D1","file":"src/core/brain/explorer.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/brain/explorer.ts","target":"src/core/brain/secrets/secret-ref.ts"}

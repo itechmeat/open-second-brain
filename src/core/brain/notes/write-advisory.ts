@@ -43,16 +43,11 @@ import { ROUTE_STAGE, timeStageSync } from "../../route-scope.ts";
 import { appendLogEvent } from "../log.ts";
 import { nextCommandField, requireNextStep, type NextCommandField } from "../next-step.ts";
 import { brainDirsOf } from "../paths.ts";
-import {
-  memoryFromStore,
-  signalPageRaw,
-  type StoreMemoryPage,
-  storePagesIn,
-} from "../../rules/memory-pages.ts";
-import { parsePreference, parsePreferenceMeta } from "../../rules/preference.ts";
-import { parseSignal, parseStoreSignal } from "../../rules/signal.ts";
+import type { StoreMemoryPage } from "../../rules/index.ts";
+import { memoryFromStore } from "../../store/read/memory-ids.ts";
+import type { NoteAdvisoryPolicy } from "./note-walk.ts";
 import { isoSecond } from "../time.ts";
-import { BRAIN_HEALTH_DEFAULTS } from "../../paths/index.ts";
+import { BRAIN_HEALTH_DEFAULTS, requirePolicyOperations } from "../../paths/index.ts";
 import {
   findNearDuplicates,
   READ_ALL_REFS,
@@ -189,6 +184,8 @@ export interface WriteConflictAdvisory {
 }
 
 export interface AdviseIncomingFeedbackParams {
+  /** The record readers the comparison reads from its caller. */
+  readonly policy: NoteAdvisoryPolicy;
   /** The incoming feedback principle to compare. */
   readonly principle: string;
   /** The signal's effective scope (already resolved against the default). */
@@ -204,6 +201,16 @@ export interface AdviseIncomingFeedbackParams {
    */
   readonly readable?: ReadablePath;
 }
+
+/** The record readers an advisory reads from its policy value. */
+const NOTE_ADVISORY_POLICY_MEMBERS = Object.freeze([
+  "signalPageRaw",
+  "storePagesIn",
+  "parsePreference",
+  "parsePreferenceMeta",
+  "parseSignal",
+  "parseStoreSignal",
+] as const satisfies ReadonlyArray<keyof NoteAdvisoryPolicy>);
 
 /** A vault-relative path test bound to one caller. */
 type ReadablePath = (rel: string) => boolean;
@@ -237,9 +244,11 @@ function readableMemoryFiles(
   vault: string | null,
   dir: string,
   readable: ReadablePath | undefined,
+  policy: Pick<NoteAdvisoryPolicy, "storePagesIn">,
 ): ReadonlyArray<{ readonly path: string; readonly page: StoreMemoryPage | null }> {
   if (vault === null || memoryFromStore(vault)) {
-    return storePagesIn(vault, dir)
+    return policy
+      .storePagesIn(vault, dir)
       .filter((page) => readable === undefined || readable(page.rel))
       .map((page) => ({ path: page.path, page }));
   }
@@ -257,13 +266,15 @@ function readableMemoryFiles(
 function loadConfirmedPrefs(
   vault: string | null,
   readable: ReadablePath | undefined,
+  policy: NoteAdvisoryPolicy,
 ): PreferenceForContradiction[] {
   const dir = brainDirsOf(vault).preferences;
   const out: PreferenceForContradiction[] = [];
-  for (const { path, page } of readableMemoryFiles(vault, dir, readable)) {
+  for (const { path, page } of readableMemoryFiles(vault, dir, readable, policy)) {
     let pref;
     try {
-      pref = page === null ? parsePreference(path) : parsePreferenceMeta(page.meta, path);
+      pref =
+        page === null ? policy.parsePreference(path) : policy.parsePreferenceMeta(page.meta, path);
     } catch {
       continue;
     }
@@ -282,9 +293,10 @@ function loadConfirmedScopePrefs(
   vault: string | null,
   scope: string | undefined,
   readable: ReadablePath | undefined,
+  policy: NoteAdvisoryPolicy,
 ): PreferenceForContradiction[] {
   const bucketKey = scope ?? UNSCOPED_BUCKET;
-  return loadConfirmedPrefs(vault, readable).filter(
+  return loadConfirmedPrefs(vault, readable, policy).filter(
     (pref) => (pref.scope ?? UNSCOPED_BUCKET) === bucketKey,
   );
 }
@@ -294,13 +306,16 @@ function loadConfirmedScopePrefs(
  * feedback signal. Returns the advisory when a confirmed same-scope
  * preference resembles the incoming principle, otherwise `null`.
  *
- * Never throws: any failure is reported as a stderr warning and returns
- * `null`, so the surrounding feedback write is never affected.
+ * Never throws for a failure of its own reads: it is reported as a stderr
+ * warning and returns `null`, so the surrounding feedback write is never
+ * affected. A policy value without a member it reads is a fault of the
+ * caller and is refused by name before anything is read.
  */
 export function adviseIncomingFeedback(
   vault: string | null,
   params: AdviseIncomingFeedbackParams,
 ): WriteConflictAdvisory | null {
+  requirePolicyOperations(params?.policy, NOTE_ADVISORY_POLICY_MEMBERS, "adviseIncomingFeedback");
   try {
     // Loading the comparison pool and scoring it is the near-duplicate
     // lookup of the feedback route; the log append below is its own stage.
@@ -308,7 +323,7 @@ export function adviseIncomingFeedback(
       adviseOnIncoming(
         params.principle,
         params.scope,
-        loadConfirmedScopePrefs(vault, params.scope, params.readable),
+        loadConfirmedScopePrefs(vault, params.scope, params.readable, params.policy),
       ),
     );
     if (advisory === null) return null;
@@ -429,6 +444,8 @@ export function captureRoutingHintField(hint: CaptureRoutingHint | null): Captur
 }
 
 export interface AdviseUnroutableCaptureParams {
+  /** The record readers the scope count reads from its caller. */
+  readonly policy: NoteAdvisoryPolicy;
   /**
    * The capture's effective scope (already resolved against
    * `feedback.default_scope`). Absent / blank is the unroutable case.
@@ -463,6 +480,7 @@ export interface AdviseUnroutableCaptureParams {
 function countScopeDocuments(
   vault: string | null,
   readable: ReadablePath | undefined,
+  policy: NoteAdvisoryPolicy,
 ): ReadonlyMap<string, number> {
   const counts = new Map<string, number>();
   const tally = (scope: string | undefined): void => {
@@ -470,13 +488,15 @@ function countScopeDocuments(
     if (!slug) return;
     counts.set(slug, (counts.get(slug) ?? 0) + 1);
   };
-  for (const pref of loadConfirmedPrefs(vault, readable)) tally(pref.scope);
+  for (const pref of loadConfirmedPrefs(vault, readable, policy)) tally(pref.scope);
   const inbox = brainDirsOf(vault).inbox;
-  for (const { path, page } of readableMemoryFiles(vault, inbox, readable)) {
+  for (const { path, page } of readableMemoryFiles(vault, inbox, readable, policy)) {
     try {
       tally(
-        (page === null ? parseSignal(path) : parseStoreSignal(path, page.meta, signalPageRaw(page)))
-          .scope,
+        (page === null
+          ? policy.parseSignal(path)
+          : policy.parseStoreSignal(path, page.meta, policy.signalPageRaw(page))
+        ).scope,
       );
     } catch (err) {
       process.stderr.write(
@@ -495,16 +515,19 @@ function countScopeDocuments(
  * corpus to suggest from - an empty candidate list would be prose that
  * names nothing, which is the dead end this unit removes rather than adds.
  *
- * Never throws: any failure is reported as a stderr warning and returns
- * `null`, so the surrounding feedback write is never affected.
+ * Never throws for a failure of its own reads: it is reported as a stderr
+ * warning and returns `null`, so the surrounding feedback write is never
+ * affected. A policy value without a member it reads is a fault of the
+ * caller and is refused by name before anything is read.
  */
 export function adviseUnroutableCapture(
   vault: string | null,
   params: AdviseUnroutableCaptureParams,
 ): CaptureRoutingHint | null {
+  requirePolicyOperations(params?.policy, NOTE_ADVISORY_POLICY_MEMBERS, "adviseUnroutableCapture");
   if (params.scope?.trim()) return null;
   try {
-    const candidates = [...countScopeDocuments(vault, params.readable)]
+    const candidates = [...countScopeDocuments(vault, params.readable, params.policy)]
       .map(([scope, documents]) => Object.freeze({ scope, documents }))
       .toSorted((a, b) => b.documents - a.documents || a.scope.localeCompare(b.scope));
     if (candidates.length === 0) return null;

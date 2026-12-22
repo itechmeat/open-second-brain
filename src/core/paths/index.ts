@@ -88,14 +88,22 @@ export {
   describeBaseDir,
   isWindows,
   noVaultRootFrom,
+  requireOwnerProtection,
   requirePlatformDirsEnv,
+  requirePolicyOperations,
   stateBaseDir,
   stateRootDir,
   userBinDir,
   windowsLocalAppData,
   windowsRoamingAppData,
 } from "./platform-dirs.ts";
-export type { BaseKind, PlatformDirsEnv } from "./platform-dirs.ts";
+export type {
+  BaseKind,
+  OwnerProtection,
+  OwnerRestriction,
+  OwnerWarning,
+  PlatformDirsEnv,
+} from "./platform-dirs.ts";
 export {
   ConfigReadError,
   discoverConfigAt,
@@ -333,6 +341,7 @@ export {
   REVIEW_LANE,
   REVIEW_LANES,
   isReviewLane,
+  OWNER_SCOPE_WRITES_KEY,
 } from "./policy-vocabulary.ts";
 export {
   VAULT_MAP_SETTING,
@@ -340,8 +349,20 @@ export {
   parseVaultMapText,
   invalidVaultMapValue,
 } from "./vault-map-document.ts";
-export { BrainConfigError, BrainSettingsUnreadableError } from "./policy-errors.ts";
-export type { BrainConfigLoadWarning } from "./policy-errors.ts";
+export {
+  BrainConfigError,
+  BrainSettingsUnreadableError,
+  WRITE_REFUSAL_CODE_LIST,
+  WRITE_REFUSAL_CODES,
+  WriteRefusedError,
+  isWriteRefusalCode,
+} from "./policy-errors.ts";
+export type {
+  BrainConfigLoadWarning,
+  WriteRefusalCode,
+  WriteRefusalVia,
+  WriteRefusedFields,
+} from "./policy-errors.ts";
 export type {
   DestructiveBlastRadius,
   RecoverabilityBlocker,

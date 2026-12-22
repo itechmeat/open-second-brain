@@ -63,7 +63,7 @@ import { type DegradationNotice, formatDegradationNotice } from "../integrity/in
 import { isCompressionEvidenceEvent, type SessionLineage } from "../audit/lineage/types.ts";
 import { refreshAnticipatoryCache } from "../delivery/anticipatory-cache.ts";
 import type { OwnerProtection } from "./secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import { requirePolicyOperations, type PlatformDirsEnv } from "../paths/index.ts";
 
 export interface CaptureSessionLifecycleOptions {
   /** The policy operations the module reads from its caller. */
@@ -278,11 +278,21 @@ export function lifecycleEventNeedsDedup(payload: unknown): boolean {
   return extractFacts(text).length > 0;
 }
 
+/** The policy members a capture reads in its boundary and through the signal writer. */
+const CAPTURE_POLICY_MEMBERS = Object.freeze([
+  "loadBrainConfigDetailedAt",
+  "loadPermissionsDocumentFor",
+  "resolveWriteApprovalLane",
+  "appendDecisionLedger",
+] as const satisfies ReadonlyArray<keyof import("./policy/index.ts").RulePolicyPort>);
+
 export async function captureSessionLifecycleEvent(
   vault: string,
   payload: unknown,
   opts: CaptureSessionLifecycleOptions,
 ): Promise<CaptureSessionLifecycleResult> {
+  // The capture steps below are fail-soft: a missing operation refuses the call instead.
+  requirePolicyOperations(opts?.policy, CAPTURE_POLICY_MEMBERS, "captureSessionLifecycleEvent");
   const now = opts.now ?? new Date();
   const normalized = normalizePayload(payload);
   // The dedup index is a walk of every `Brain/inbox/sig-*.md` (a read and

@@ -16,7 +16,7 @@ import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 export interface RunDoctorOptions {
   /** The policy operations the checks read from their caller. */
-  readonly policy: import("../../rules/index.ts").RuleCallerPort;
+  readonly policy: import("./check.ts").DoctorPolicy;
   /**
    * Reserved for future per-check toggles. Today the doctor reports
    * every check it knows; CLI `--strict` only changes the exit code,

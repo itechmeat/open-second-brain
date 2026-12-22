@@ -19,6 +19,7 @@ export type {
   RulesGatesGroup,
   RulesLifecycleGroup,
   RulesMirrorGroup,
+  RulesPageRecordsGroup,
   RulesPagesGroup,
   RulesPreferencePagesGroup,
   RulesPreferencesGroup,
@@ -27,6 +28,7 @@ export type {
   RulesStandingGroup,
   RulesSubjectsGroup,
   RulesTrustGroup,
+  RulesVaultMapGroup,
 } from "./open.ts";
 export type { BodyCut, BudgetedBody } from "./active-budget.ts";
 export type {

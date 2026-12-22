@@ -267,7 +267,8 @@ async function toolBrainWriteBatch(
   const baseOpts = {
     policy: {
       ...(await openRulePolicy()),
-      ...(await (await import("../rule-claims-operations.ts")).policyGroups("scope", "binding")),
+      ...(await (await import("../rule-claims-operations.ts")).noteWriteOperations()),
+      ...(await (await import("../rule-claims-operations.ts")).noteBatchOperations()),
     },
     platformDirsEnv: processDirsEnv(),
     warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),

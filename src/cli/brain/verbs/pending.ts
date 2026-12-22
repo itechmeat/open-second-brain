@@ -16,11 +16,13 @@
 import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
 import {
   applyPendingLane,
+  laneOfId,
   listPendingLane,
+  listPendingPages,
   PendingSignalNotFoundError,
   rejectPendingLane,
 } from "../../../core/brain/notes/pending/pending-lanes.ts";
-import { REVIEW_LANES, isReviewLane } from "../../../core/brain/policy/write-gate.ts";
+import { REVIEW_LANE, REVIEW_LANES, isReviewLane } from "../../../core/brain/policy/write-gate.ts";
 import {
   brainVerbContext,
   fail,
@@ -29,6 +31,9 @@ import {
   okJson,
   parse,
   usageError,
+  pendingSignalReads,
+  pendingPageOperations,
+  pendingResolutionOperations,
 } from "../helpers.ts";
 
 /** The `--lane` values, in registry order plus the all-lane wildcard. */
@@ -59,7 +64,7 @@ export async function cmdBrainPending(argv: string[]): Promise<number> {
   }
 }
 
-function pendingList(argv: string[]): number {
+async function pendingList(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
     vault: { type: "string" },
     lane: { type: "string" },
@@ -71,7 +76,10 @@ function pendingList(argv: string[]): number {
   }
   const { vault } = brainVerbContext(flags);
   try {
-    const listing = listPendingLane(vault, lane ?? "all");
+    const listing =
+      lane === REVIEW_LANE.notes || lane === REVIEW_LANE.ingest
+        ? listPendingPages(vault, lane)
+        : listPendingLane(vault, lane ?? "all", await pendingSignalReads());
     if (flags["json"]) {
       okJson({
         pending: listing.entries.map((e) => ({
@@ -118,7 +126,16 @@ function pendingList(argv: string[]): number {
   }
 }
 
-function pendingApply(argv: string[]): number {
+/** The writes of one resolution, loaded for its lane only; a preview writes nothing. */
+async function resolutionWrites(id: string, dryRun: boolean) {
+  if (dryRun) return { dryRun: true } as const;
+  const signal = laneOfId(id) === REVIEW_LANE.signals;
+  return {
+    policy: signal ? await pendingResolutionOperations() : await pendingPageOperations(),
+  };
+}
+
+async function pendingApply(argv: string[]): Promise<number> {
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     "dry-run": { type: "boolean" },
@@ -128,7 +145,12 @@ function pendingApply(argv: string[]): number {
   const { vault } = brainVerbContext(flags);
   const dryRun = flags["dry-run"] === true;
   try {
-    const res = applyPendingLane(vault, positional[0]!, defaultConfigSnapshotGate(), { dryRun });
+    const res = applyPendingLane(
+      vault,
+      positional[0]!,
+      defaultConfigSnapshotGate(),
+      await resolutionWrites(positional[0]!, dryRun),
+    );
     // `status` is the one field that distinguishes the preview from the
     // move, so a caller reading JSON cannot mistake one for the other.
     if (flags["json"]) {
@@ -151,7 +173,7 @@ function pendingApply(argv: string[]): number {
   }
 }
 
-function pendingReject(argv: string[]): number {
+async function pendingReject(argv: string[]): Promise<number> {
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     reason: { type: "string" },
@@ -165,7 +187,7 @@ function pendingReject(argv: string[]): number {
   const dryRun = flags["dry-run"] === true;
   try {
     const res = rejectPendingLane(vault, positional[0]!, reason, defaultConfigSnapshotGate(), {
-      dryRun,
+      ...(await resolutionWrites(positional[0]!, dryRun)),
       now: new Date(),
     });
     if (flags["json"]) {

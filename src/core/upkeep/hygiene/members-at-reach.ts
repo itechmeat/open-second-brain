@@ -25,6 +25,7 @@
  * files, nothing is read and the action runs as before.
  */
 
+import type { WikilinkRetargetPolicy } from "../../brain/notes/note-walk.ts";
 import { isAbsolute, join } from "node:path";
 
 import { privateWithheld, withPrivateShown } from "../../store/caller-reach.ts";
@@ -99,6 +100,7 @@ function retireMembers(
   configPath: string,
   finding: HygieneFinding,
   now: Date,
+  policy: WikilinkRetargetPolicy,
 ): ActionMembers {
   const canonical = finding.evidence["canonical"];
   const named = [...finding.targets, ...(typeof canonical === "string" ? [canonical] : [])];
@@ -110,7 +112,7 @@ function retireMembers(
       vault,
       configPath,
       copies.map((copy) => ({ from: linkTarget(copy), to: linkTarget(canonical) })),
-      { apply: false },
+      { policy, apply: false },
     );
     const slugOf = new Map(storePreferencePages(vault).map((page) => [page.rel, page.slug]));
     for (const rel of report.matched) {
@@ -139,7 +141,7 @@ function findingMembers(
   finding: HygieneFinding,
   now: Date,
   configPath: string,
-  policy: import("../../brain/policy/index.ts").RulePolicyPort,
+  policy: import("../../brain/policy/index.ts").RulePolicyPort & WikilinkRetargetPolicy,
 ): ActionMembers {
   switch (finding.proposed_action) {
     case "merge":
@@ -155,7 +157,7 @@ function findingMembers(
     case "forget":
       return { pages: finding.targets.slice(0, 1), preferences: [] };
     case "retire":
-      return retireMembers(vault, configPath, finding, now);
+      return retireMembers(vault, configPath, finding, now, policy);
     default:
       return NONE;
   }
@@ -190,7 +192,7 @@ export function assertHygieneActionAtReach(
   finding: HygieneFinding,
   now: Date,
   configPath: string,
-  policy: import("../../brain/policy/index.ts").RulePolicyPort,
+  policy: import("../../brain/policy/index.ts").RulePolicyPort & WikilinkRetargetPolicy,
 ): void {
   assertMembersAtReach(
     vault,

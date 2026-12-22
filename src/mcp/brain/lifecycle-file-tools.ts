@@ -203,10 +203,10 @@ async function toolBrainNoteLifecycle(
   const { expect, strict } = readCountGuardArgs(args);
 
   try {
-    // The vault scope and write binding the note and folder targets read,
-    // loaded here, where the tool runs.
-    const { policyGroups } = await import("../rule-claims-operations.ts");
-    const policy = await policyGroups("scope", "binding");
+    // What the note and folder targets and the link retarget read, loaded
+    // here, where the tool runs.
+    const { noteLifecycleOperations } = await import("../rule-claims-operations.ts");
+    const policy = await noteLifecycleOperations();
     // The surface owns the dispatch: one vocabulary, two machines. A
     // folder action sent to the file module would be refused
     // `wrong_action` - the action exists and the caller named it
@@ -490,7 +490,8 @@ async function toolBrainScaffoldStub(
     const res = scaffoldStub(ctx.vault, {
       policy: {
         ...(await openRulePolicy()),
-        ...(await (await import("../rule-claims-operations.ts")).policyGroups("scope", "binding")),
+        ...(await (await import("../rule-claims-operations.ts")).noteWriteOperations()),
+        ...(await (await import("../rule-claims-operations.ts")).vaultMapOperations()),
       },
       ...(readable !== undefined ? { readable } : {}),
       platformDirsEnv: processDirsEnv(),
