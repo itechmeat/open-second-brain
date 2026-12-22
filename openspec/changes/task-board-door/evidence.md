@@ -55,3 +55,9 @@ The morning brief and the digest no longer show it. `completeObligation` and `li
 
 - Each part of the source was left out once at each of the 20 entries that take it, below local reach and at it, in `store-source-order.test.ts`; the entry refuses it by name while every other part fails the test when asked.
 - Load sets of the 43 points after the store source: `src/core/runtime/board-store.ts` arrives at the command of the board, the digest, the three briefs, the doctor, the health, the tools and the session start, and nowhere else. No other file arrives, and no total stands above the base. The session hook stands at 865 of 868 files.
+
+## Door
+
+- Load sets of the 43 points after the door and the first two steps of its importers: `index.ts` and `open.ts` arrive at the command of the board and at the tools, and nowhere else. The command of the board stands at 481 files, 4 below the base; the board tool at 1494, 2 below; every other tool 13 below, because the actions load at the call.
+- A leave of the partition that succeeds loads 540 files through the door against 538 on the base, so it keeps its edge.
+- The board tool answers as a promise since the groups load at the call. Its tests await it; what they expect is unchanged.

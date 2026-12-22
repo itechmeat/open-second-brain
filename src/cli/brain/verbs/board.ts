@@ -35,24 +35,19 @@ import { homedir } from "node:os";
 
 import { boardStoreSource } from "../../../core/runtime/board-store.ts";
 import {
-  boardHeldHere,
-  boardNotHeldAnswer,
-  runBoardAction,
+  BOARD_ACTIONS,
+  BOARD_FENCE_ORIGIN,
+  COLUMN_WAITING,
+  openBoard,
+  REFUSAL_LOCAL_ONLY,
+  type BoardAction,
   type BoardActionAnswer,
   type BoardActionContext,
   type BoardActionRequest,
-} from "../../../core/board/actions.ts";
-import { CAPTURE_MANUAL } from "../../../core/board/capture.ts";
+  type BoardActionsGroup,
+  type ExportFormat,
+} from "../../../core/board/index.ts";
 import { boardPages } from "../../../core/pages/html-state.ts";
-import {
-  BOARD_ACTIONS,
-  BOARD_FENCE_ORIGIN,
-  type BoardAction,
-  COLUMN_WAITING,
-  REFUSAL_LOCAL_ONLY,
-} from "../../../core/board/constants.ts";
-import { exportSlice, type ExportFormat } from "../../../core/board/export.ts";
-import { resolveBoardProject } from "../../../core/board/project-resolver.ts";
 import { fenceUntrustedContent } from "../../../core/brain/policy/untrusted-source.ts";
 import { privateWithheld } from "../../../core/store/caller-reach.ts";
 import {
@@ -278,7 +273,10 @@ export async function cmdBrainBoard(argv: string[]): Promise<number> {
       request[property] = value;
     }
   }
-  if (capture) request["items"] = [captureItemOf(subcommand, flags, positional)];
+  if (capture) {
+    const { CAPTURE_MANUAL } = await openBoard().capture();
+    request["items"] = [captureItemOf(subcommand, flags, positional, CAPTURE_MANUAL)];
+  }
   if (ITEM_ACTIONS.has(action) && request["id"] === undefined && positional[0] !== undefined) {
     request["id"] = positional[0];
   }
@@ -306,17 +304,18 @@ export async function cmdBrainBoard(argv: string[]): Promise<number> {
       json,
     );
   }
+  const board = await openBoard().groups("actions", "project");
   const { config, vault } = brainVerbContext(flags, { vault: "optional" });
   const source = boardStoreSource(config);
   try {
     // Without the private partition: the refusal before the working directory is resolved (L2).
-    if (!boardHeldHere(source, BOARD_HOST.view))
-      return refusedRun(boardNotHeldAnswer(action), json);
+    if (!board.boardHeldHere(source, BOARD_HOST.view))
+      return refusedRun(board.boardNotHeldAnswer(action), json);
     // The current project of this run: its working directory, resolved now (D27.5);
     // a capture resolves it itself, right before it writes (D29 I3).
     const resolved = capture
       ? null
-      : resolveBoardProject(process.cwd(), vault, {
+      : board.resolveBoardProject(process.cwd(), vault, {
           reach: "local",
           homeDir: homeDir(),
           boardHost: BOARD_HOST,
@@ -336,8 +335,9 @@ export async function cmdBrainBoard(argv: string[]): Promise<number> {
       ...(capture ? { directory: process.cwd(), homeDir: homeDir() } : {}),
     };
     const typed = request as unknown as BoardActionRequest;
-    if (action === "export") return deliverExport(vault, typed, context, outPath, json);
-    const answer = runBoardAction(vault, typed, context);
+    if (action === "export")
+      return await deliverExport(board.runBoardAction, vault, typed, context, outPath, json);
+    const answer = board.runBoardAction(vault, typed, context);
     if (answer.refusal !== null) return refusedRun(answer, json);
     // A capture any of whose items was refused exits 1; the text names each (lead ruling 7 on the review of WP9).
     const refused = capture ? refusedItems(answer) : "none";
@@ -363,6 +363,7 @@ function captureItemOf(
   subcommand: string,
   flags: Readonly<Record<string, unknown>>,
   positional: ReadonlyArray<string>,
+  manualKind: string,
 ): Record<string, unknown> {
   const item: Record<string, unknown> = {};
   for (const [flag, field] of ITEM_FLAGS) {
@@ -370,7 +371,7 @@ function captureItemOf(
   }
   if (subcommand === "add") {
     // A person's own card: their words are its title unless they give a quote.
-    item["kind"] = CAPTURE_MANUAL;
+    item["kind"] = manualKind;
     item["title"] = positional[0];
     if (item["quote"] === undefined) item["quote"] = positional[0];
   }
@@ -399,13 +400,15 @@ function refusedRun(answer: BoardActionAnswer, json: boolean): number {
  * guard, then rendered and delivered to standard output or to `outPath`.
  * A refused verdict writes nothing; a redaction is named on stderr.
  */
-function deliverExport(
+async function deliverExport(
+  runBoardAction: BoardActionsGroup["runBoardAction"],
   vault: string | null,
   request: BoardActionRequest,
   context: BoardActionContext,
   outPath: string | undefined,
   json: boolean,
-): number {
+): Promise<number> {
+  const { exportSlice } = await openBoard().export();
   const shown = runBoardAction(vault, { ...request, action: "show" }, context);
   if (shown.refusal !== null || shown.answer === null) {
     return refusedRun({ ...shown, action: request.action }, json);

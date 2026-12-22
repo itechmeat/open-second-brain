@@ -31,26 +31,23 @@ import { homedir } from "node:os";
 import { isAbsolute } from "node:path";
 
 import {
-  boardHeldHere,
-  boardNotHeldAnswer,
-  runBoardAction,
-  type BoardActionAnswer,
-  type BoardActionRequest,
-} from "../../core/board/actions.ts";
-import {
   BOARD_ACTIONS,
   BOARD_SLICES,
+  openBoard,
   type BoardAction,
+  type BoardActionAnswer,
+  type BoardActionRequest,
+  type BoardCaptureProject,
+  type BoardCurrentProject,
+  type BoardProjectGroup,
   CLOSE_REASONS,
   COLUMN_DOING,
   COLUMN_TODO,
   COLUMN_WAITING,
   ORIGIN_KINDS,
   WAITING_ON,
-} from "../../core/board/constants.ts";
+} from "../../core/board/index.ts";
 import { boardPages } from "../../core/pages/html-state.ts";
-import { resolveBoardProject } from "../../core/board/project-resolver.ts";
-import type { BoardCaptureProject, BoardCurrentProject } from "../../core/board/projection.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
@@ -169,6 +166,7 @@ export function boardCallWorkspace(request: {
  * an absolute path of an existing directory on one line.
  */
 export function boardCallContext(
+  resolveBoardProject: BoardProjectGroup["resolveBoardProject"],
   ctx: ServerContext,
   request: { readonly workspace?: string; readonly session?: string },
 ): BoardCallContext {
@@ -283,10 +281,10 @@ function agentOf(ctx: ServerContext): string {
   return ctx.agentName ?? resolveAgentName(ctx.configPath ?? undefined);
 }
 
-function toolBrainBoard(
+async function toolBrainBoard(
   ctx: ServerContext,
   args: Record<string, unknown>,
-): Record<string, unknown> {
+): Promise<Record<string, unknown>> {
   const action = coerceStr(args, "action", true)!;
   if (!(BOARD_ACTIONS as ReadonlyArray<string>).includes(action)) {
     throw unknownOperationError(`${TOOL}: 'action' must be one of ${BOARD_ACTIONS.join(", ")}`);
@@ -296,10 +294,11 @@ function toolBrainBoard(
     throw new MCPError(INVALID_PARAMS, BOARD_LOCAL_REACH_ONLY);
   }
   const request = requestOf(args, action as BoardAction);
+  const board = await openBoard().groups("actions", "project");
   // Without the private partition: the refusal before the workspace is resolved (L2).
   const source = boardStoreSource(ctx.configPath ?? undefined);
-  if (!boardHeldHere(source, BOARD_HOST.view)) {
-    return serializeBoardAnswer(boardNotHeldAnswer(request.action));
+  if (!board.boardHeldHere(source, BOARD_HOST.view)) {
+    return serializeBoardAnswer(board.boardNotHeldAnswer(request.action));
   }
   let call: BoardCallContext;
   try {
@@ -307,7 +306,7 @@ function toolBrainBoard(
     call =
       request.action === "capture"
         ? { workspace: boardCallWorkspace(request), project: null, captureProject: null }
-        : boardCallContext(ctx, request);
+        : boardCallContext(board.resolveBoardProject, ctx, request);
   } catch (err) {
     if (!(err instanceof BoardWorkspaceError)) throw err;
     return serializeBoardAnswer({
@@ -319,7 +318,7 @@ function toolBrainBoard(
     });
   }
   const session = request.session?.trim();
-  const answer = runBoardAction(contextVault(ctx), request, {
+  const answer = board.runBoardAction(contextVault(ctx), request, {
     readable: readableAtContextReach(ctx),
     authority: "agent",
     agent: agentOf(ctx),

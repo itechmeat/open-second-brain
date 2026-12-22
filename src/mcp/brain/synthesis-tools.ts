@@ -40,9 +40,13 @@ import {
   type ToolDefinition,
   openRulePolicy,
 } from "../tool-contract.ts";
-import { captureItems } from "../../core/board/capture.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
-import { BOARD_NEEDS_PRIVATE, REFUSAL_NEEDS_PRIVATE } from "../../core/board/constants.ts";
+import {
+  BOARD_NEEDS_PRIVATE,
+  openBoard,
+  REFUSAL_NEEDS_PRIVATE,
+  type BoardCaptureGroup,
+} from "../../core/board/index.ts";
 import { boardCallWorkspace, boardHomeDir } from "./board-tools.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { readableAtContextReach } from "./reach-readable.ts";
@@ -242,7 +246,12 @@ const BOARD_SKIPPED_ALREADY_RECORDED = Object.freeze({ skipped: "already-recorde
  * capture right before it writes; never the record origin). The answer's
  * `board` field: the results, or why no card was written.
  */
-function checkpointBoardStep(ctx: ServerContext, sessionId: string, agent: string) {
+function checkpointBoardStep(
+  captureItems: BoardCaptureGroup["captureItems"],
+  ctx: ServerContext,
+  sessionId: string,
+  agent: string,
+) {
   return (steps: ReadonlyArray<string>): Readonly<Record<string, unknown>> => {
     const answer = captureItems(
       contextVault(ctx),
@@ -327,6 +336,7 @@ async function toolBrainSessionCheckpoint(
 
   // Below local reach the board step does not run and nothing of the board is read (L3).
   const local = contextReach(ctx) === TRANSPORT_REACH.local;
+  const boardCapture = await openBoard().capture();
   try {
     const result = saveSessionCheckpoint(
       ctx.vault,
@@ -336,7 +346,16 @@ async function toolBrainSessionCheckpoint(
           ...(await (await import("../rule-claims-operations.ts")).logNoteOperation()),
         },
         platformDirsEnv: processDirsEnv(),
-        ...(local ? { boardStep: checkpointBoardStep(ctx, sessionIdRaw.trim(), agent) } : {}),
+        ...(local
+          ? {
+              boardStep: checkpointBoardStep(
+                boardCapture.captureItems,
+                ctx,
+                sessionIdRaw.trim(),
+                agent,
+              ),
+            }
+          : {}),
         sessionId: sessionIdRaw.trim(),
         agent,
         signals,

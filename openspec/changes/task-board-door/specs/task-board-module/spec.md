@@ -41,7 +41,7 @@ The directory `src/core/board/` SHALL be the declared module `core/board`, with 
 
 ### Requirement: Every operation is a member of a group
 
-`openBoard()` SHALL return a handle with the method `groups` and one method for each of its 8 groups: `actions`, `capture`, `project`, `export`, `dreamLogs`, `session`, `settings` and `departure`. Each group method SHALL load the files pinned for it by literal relative dynamic imports and return the identical bindings those files declare. Opening the handle SHALL load no file and hold no state.
+`openBoard()` SHALL return a handle with the method `groups` and one method for each of its 7 groups: `actions`, `capture`, `project`, `export`, `dreamLogs`, `session` and `settings`. Each group method SHALL load the files pinned for it by literal relative dynamic imports and return the identical bindings those files declare. Opening the handle SHALL load no file and hold no state.
 
 #### Scenario: A group is loaded
 
@@ -50,8 +50,8 @@ The directory `src/core/board/` SHALL be the declared module `core/board`, with 
 
 #### Scenario: The partition is left
 
-- **WHEN** the group `departure` resolves in a fresh process
-- **THEN** no action, fold or capture file is loaded for it
+- **WHEN** `o2b store partition leave` runs in a fresh process
+- **THEN** its load stays within the base, and no action, fold or capture file is loaded for it
 
 ### Requirement: Code reaches the board through its door or a recorded edge
 

@@ -32,7 +32,6 @@ import {
 import { discoverConfig, defaultConfigPath } from "../../../core/config.ts";
 import { currentRuntime } from "../../../core/maintenance/o2b-command.ts";
 import { noDesktopReason } from "../../../core/pages/desktop.ts";
-import { boardMachineSettings } from "../../../core/board/machine-settings.ts";
 import { openerProgram, openTarget } from "../../../core/pages/opener.ts";
 import { openPulseStore } from "../../../core/pulse/handler.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
@@ -346,6 +345,12 @@ export async function cmdPulseOpen(argv: ReadonlyArray<string>): Promise<number>
   }
   const address = status.web_address;
   ok(`pulse open: ${address}`);
+  // Loaded here: the other commands of the pulse board load no door of the task board.
+  const { boardMachineSettings } = await (
+    await import("../../../core/board/index.ts")
+  )
+    .openBoard()
+    .settings();
   const settings = readPulseWebSettings(configPath);
   // With an access token the page answers under its prefix only.
   const target = settings.token === null ? address : `${address}${settings.token}/`;

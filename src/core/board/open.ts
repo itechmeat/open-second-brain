@@ -1,0 +1,149 @@
+/**
+ * The task board handle: the operations of the board in groups loaded on
+ * demand.
+ *
+ * `openBoard()` is synchronous, reads nothing and holds no state. Every
+ * group is loaded through literal dynamic imports of its own files, so
+ * loading the door loads only the door, its constants and this opener; a
+ * caller loads the group it needs before its first read and passes the
+ * members down. Each member is the function or value its file declares,
+ * unchanged: the store, the host and the time of an operation arrive from
+ * the caller.
+ */
+
+/** The actions operation group. */
+export interface BoardActionsGroup extends Pick<
+  typeof import("./actions.ts"),
+  "boardHeldHere" | "boardNotHeldAnswer" | "runBoardAction"
+> {}
+
+/** The capture operation group. */
+export interface BoardCaptureGroup extends Pick<
+  typeof import("./capture.ts"),
+  "CAPTURE_MANUAL" | "captureItems"
+> {}
+
+/** The project operation group. */
+export interface BoardProjectGroup extends Pick<
+  typeof import("./project-resolver.ts"),
+  "resolveBoardProject"
+> {}
+
+/** The export operation group. */
+export interface BoardExportGroup extends Pick<typeof import("./export.ts"), "exportSlice"> {}
+
+/** The dreamLogs operation group. */
+export interface BoardDreamLogsGroup extends Pick<
+  typeof import("./dream-reads.ts"),
+  "readBoardDreamLogs"
+> {}
+
+/** The session operation group. */
+export interface BoardSessionGroup
+  extends
+    Pick<typeof import("./quiet-notice-day.ts"), "recordQuietNoticeDay">,
+    Pick<
+      typeof import("./session-block.ts"),
+      "boardSessionBlock" | "boardSessionStore" | "sessionBoardSource"
+    > {}
+
+/** The settings operation group. */
+export interface BoardSettingsGroup extends Pick<
+  typeof import("./machine-settings.ts"),
+  "boardMachineSettings"
+> {}
+
+/** The groups of the handle by name. */
+export interface BoardGroups {
+  readonly actions: BoardActionsGroup;
+  readonly capture: BoardCaptureGroup;
+  readonly project: BoardProjectGroup;
+  readonly export: BoardExportGroup;
+  readonly dreamLogs: BoardDreamLogsGroup;
+  readonly session: BoardSessionGroup;
+  readonly settings: BoardSettingsGroup;
+}
+
+/** The name of a group of the handle. */
+export type BoardGroupName = keyof BoardGroups;
+
+type Intersection<U> = (U extends unknown ? (u: U) => void : never) extends (i: infer I) => void
+  ? I
+  : never;
+
+/** The members of several groups in one object. */
+export type BoardGroupsOf<K extends BoardGroupName> = Intersection<BoardGroups[K]>;
+
+/** The board handle: one loader per group, and the members of several groups at once. */
+export interface BoardHandle {
+  actions(): Promise<BoardActionsGroup>;
+  capture(): Promise<BoardCaptureGroup>;
+  project(): Promise<BoardProjectGroup>;
+  export(): Promise<BoardExportGroup>;
+  dreamLogs(): Promise<BoardDreamLogsGroup>;
+  session(): Promise<BoardSessionGroup>;
+  settings(): Promise<BoardSettingsGroup>;
+  /** Load the named groups together and return their members in one object. */
+  groups<K extends BoardGroupName>(...names: ReadonlyArray<K>): Promise<BoardGroupsOf<K>>;
+}
+
+export function openBoard(): BoardHandle {
+  const handle: BoardHandle = {
+    async actions(): Promise<BoardActionsGroup> {
+      const actions = await import("./actions.ts");
+      return {
+        boardHeldHere: actions.boardHeldHere,
+        boardNotHeldAnswer: actions.boardNotHeldAnswer,
+        runBoardAction: actions.runBoardAction,
+      };
+    },
+    async capture(): Promise<BoardCaptureGroup> {
+      const capture = await import("./capture.ts");
+      return {
+        CAPTURE_MANUAL: capture.CAPTURE_MANUAL,
+        captureItems: capture.captureItems,
+      };
+    },
+    async project(): Promise<BoardProjectGroup> {
+      const projectResolver = await import("./project-resolver.ts");
+      return {
+        resolveBoardProject: projectResolver.resolveBoardProject,
+      };
+    },
+    async export(): Promise<BoardExportGroup> {
+      const exporting = await import("./export.ts");
+      return {
+        exportSlice: exporting.exportSlice,
+      };
+    },
+    async dreamLogs(): Promise<BoardDreamLogsGroup> {
+      const dreamReads = await import("./dream-reads.ts");
+      return {
+        readBoardDreamLogs: dreamReads.readBoardDreamLogs,
+      };
+    },
+    async session(): Promise<BoardSessionGroup> {
+      const [quietNoticeDay, sessionBlock] = await Promise.all([
+        import("./quiet-notice-day.ts"),
+        import("./session-block.ts"),
+      ]);
+      return {
+        recordQuietNoticeDay: quietNoticeDay.recordQuietNoticeDay,
+        boardSessionBlock: sessionBlock.boardSessionBlock,
+        boardSessionStore: sessionBlock.boardSessionStore,
+        sessionBoardSource: sessionBlock.sessionBoardSource,
+      };
+    },
+    async settings(): Promise<BoardSettingsGroup> {
+      const machineSettings = await import("./machine-settings.ts");
+      return {
+        boardMachineSettings: machineSettings.boardMachineSettings,
+      };
+    },
+    async groups<K extends BoardGroupName>(...names: ReadonlyArray<K>): Promise<BoardGroupsOf<K>> {
+      const loaded = await Promise.all(names.map((name) => handle[name]()));
+      return Object.assign({}, ...loaded) as BoardGroupsOf<K>;
+    },
+  };
+  return handle;
+}

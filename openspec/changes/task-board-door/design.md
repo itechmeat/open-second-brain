@@ -223,11 +223,11 @@ No pin is raised, and a pin with slack is lowered. D: `index.ts` and `open.ts` o
 | `brain doctor`, `brain health`, `brain summary`, `brain status` | 993, 958, 1003, 1038; 25 each | 2 | S |
 | `topic list`, `brain note`, `brain pulse show` | 422, 24; 409, 24; 471, 20 | 3 | none |
 | `brain settings list`, `status`, `view render` | 360, 1; 576, 1; 433, 16 | 2, 1, 2 | none |
-| `store partition leave` | 538, 5 | 1 | D, with the total of the base as the limit |
+| `store partition leave` | 538, 5 | 1 | none |
 | every MCP tool | 1496 to 1524, 54 | 3 or 4 | D, S |
 | start of the launcher | 122, 0 | none | none |
 
-`store partition leave` has one file less than the door needs, and the measured form was a refused one. If a traced form that succeeds does not fit, that importer keeps its edge. `active-inject` has no file to spare: a further file stops the slice.
+`store partition leave` keeps its edge to `departure.ts`: a leave that succeeds would load 540 files through the door, two above the base (M), because the door brings its constants as well. `active-inject` has no file to spare: a further file stops the slice.
 
 The door is admitted by rule D6. `open.ts` and `board-store.ts` are not, so `accepted-loads.json` names them for each point, and nothing else, once the door exists. The `route` figure of each load point that gains a dynamic importer is recorded with it.
 
@@ -244,9 +244,8 @@ The door is admitted by rule D6. `open.ts` and `board-store.ts` are not, so `acc
 | `dreamLogs` | `dream-reads.ts`: `readBoardDreamLogs` | `brain dream`, `dream run`, `brain_dream`, the lane |
 | `session` | `session-block.ts`: `boardSessionBlock`, `boardSessionStore`, `sessionBoardSource`; `quiet-notice-day.ts`: `recordQuietNoticeDay` | the session hook |
 | `settings` | `machine-settings.ts`: `boardMachineSettings` | `brain pulse open` |
-| `departure` | `departure.ts`: `boardDeparture` | `store partition leave` |
 
-A group exists only for a caller that moves now. The briefs, the pulse board, the view and the pages get theirs when their own modules are declared, as stated additions. An asynchronous handler awaits its groups before its first read and passes members down; the session hook awaits `session` and `project` inside the guard that surrounds the block today. Two synchronous functions become asynchronous, `buildBoard` of the session hook and the handler of `store partition leave`; the callers of both are asynchronous already. `recordNoticeDelivered` stays synchronous and receives the member that keeps the day.
+A group exists only for a caller that moves now. The briefs, the pulse board, the view and the pages get theirs when their own modules are declared, as stated additions. An asynchronous handler awaits its groups before its first read and passes members down; the session hook awaits `session` and `project` inside the guard that surrounds the block today. One synchronous function becomes asynchronous, `buildBoard` of the session hook, whose caller is asynchronous already. `brain pulse open` loads the door at the point of use, so that `brain pulse show` does not load it. `recordNoticeDelivered` stays synchronous and receives the member that keeps the day.
 
 **Recorded edges.** An importer that does not move keeps its edge with one disposition of `docs/module-graduation.md`. Type imports move to the door in every case.
 
@@ -256,7 +255,8 @@ A group exists only for a caller that moves now. The briefs, the pulse board, th
 | `morning-brief.ts`, `today-dashboard.ts`, `weekly-brief.ts`; `digest.ts`, `digest-brief.ts` | Synchronous texts of undeclared modules | 3, the door when its own module is declared |
 | `board-check.ts`, `dream-queue-check.ts` of the doctor | Synchronous checks | 3 |
 | `dream-pass-steps.ts`; `lane-tasks.ts` for the registration | The step of a synchronous pass, and work at load | 3 |
-| `rename.ts` of the pulse board; six files of `src/core/view/`; `html-state.ts`, `opener.ts`, `render-html.ts` of `src/core/pages/` | Synchronous readers of undeclared modules | 3 |
+| `rename.ts` of the pulse board; seven files of `src/core/view/`; `html-state.ts`, `opener.ts`, `render-html.ts` of `src/core/pages/` | Synchronous readers of undeclared modules | 3 |
+| `store-partition.ts` of the commands | The door would pass the base of its load | 3 |
 | `session-lifecycle.ts`; `discover.ts` of the sessions module | Synchronous, and two files more would pass the base of `session-capture` | 3 |
 | The registration by side effect: `dream.ts`, `note.ts`, `topic.ts`, `queue.ts`, `run.ts`, `status.ts` of the commands; `dream-tools.ts`, `evidence-tools.ts`, `topic-tools.ts`, `dream-executor.ts`, `resources-topic-readers.ts` of the tools | The order of registration is the order in which work is served | 5, open question 1 |
 

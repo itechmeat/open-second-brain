@@ -78,8 +78,8 @@ Each of 3.2 and 3.3 begins with the failing rows of G7 for its members and bring
 
 ## 5. Door and consumers (design Decision 7)
 
-- [ ] 5.1 Write `index.ts`, `open.ts`, `tests/helpers/board-groups.ts` and `tests/contract/board-door.test.ts`; teach the opener to `tests/helpers/opener-forms.ts`.
-- [ ] 5.2 Move the importers in this order: the command of the board, the leave of the partition and the opener of the pulse page; the board tool and the capture tool; the hooks; last the two commands and the tool that run a pass, and the lane. Compare load sets after each step.
+- [x] 5.1 Write `index.ts`, `open.ts`, `tests/helpers/board-groups.ts` and `tests/contract/board-door.test.ts`; teach the opener to `tests/helpers/opener-forms.ts`.
+- [ ] 5.2 Move the importers in this order: the command of the board and the opener of the pulse page (done; the leave of the partition keeps its edge); the board tool and the capture tool (done); the hooks, with `hooks/active-inject.ts` after `dream-door`; last the two commands and the tool that run a pass, and the lane. Compare load sets after each step.
 - [ ] 5.3 Turn the type imports of recorded importers to the door. Pin the recorded edges.
 - [ ] 5.4 Write `tests/contract/board-loads.test.ts` and `tests/cli/board-routes.test.ts`. Write `accepted-loads.json` and the `route` figures. Lower the pins with slack.
 

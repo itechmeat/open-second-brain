@@ -65,8 +65,8 @@ const ctxOf = (e: StoreEnv): ServerContext => ({
   reach: TRANSPORT_REACH.local,
   agentName: "agent-a",
 });
-const call = (e: StoreEnv, args: Record<string, unknown>): Answer =>
-  handler(ctxOf(e), { action: "capture", ...args }) as unknown as Answer;
+const call = (e: StoreEnv, args: Record<string, unknown>): Promise<Answer> =>
+  handler(ctxOf(e), { action: "capture", ...args }) as unknown as Promise<Answer>;
 const item = (title: string) => ({ kind: "next-step", title, quote: title });
 
 function setup(prefix: string) {
@@ -79,13 +79,13 @@ function setup(prefix: string) {
 }
 
 describe("capture over MCP (design D27.5, D27.6)", () => {
-  test("a server started in the repository tools, no workspace: no project, and nothing names tools", () => {
+  test("a server started in the repository tools, no workspace: no project, and nothing names tools", async () => {
     const { e, sb } = setup("o2b-board-capture-tool-start-");
     process.chdir(sb.repo("tools"));
     const resolve = spyOn(resolver, "resolveBoardProject");
     let answer: Answer;
     try {
-      answer = call(e, { session: "s-1", items: [item("buy a birthday present")] });
+      answer = await call(e, { session: "s-1", items: [item("buy a birthday present")] });
       // No directory is known: nothing is resolved, the start directory least of all.
       expect(resolve).toHaveBeenCalledTimes(0);
     } finally {
@@ -98,19 +98,19 @@ describe("capture over MCP (design D27.5, D27.6)", () => {
     expect(JSON.stringify(privateBoard(e.storeRoot))).not.toContain("tools");
   });
 
-  test("a session that named a worktree of app captures there, also in a later call naming no workspace", () => {
+  test("a session that named a worktree of app captures there, also in a later call naming no workspace", async () => {
     const { e, sb } = setup("o2b-board-capture-tool-workspace-");
     sb.repo("app");
     sb.git("app", "worktree", "add", "-q", join(sb.root, "app-feature"));
     const worktree = join(sb.root, "app-feature");
     process.chdir(sb.repo("tools"));
-    const first = call(e, {
+    const first = await call(e, {
       session: "s-app",
       workspace: worktree,
       items: [item("Fix the parser")],
     });
-    const later = call(e, { session: "s-app", items: [item("Fix the lexer")] });
-    const other = call(e, { session: "s-other", items: [item("Fix the docs")] });
+    const later = await call(e, { session: "s-app", items: [item("Fix the lexer")] });
+    const other = await call(e, { session: "s-other", items: [item("Fix the docs")] });
     expect(
       [first, later, other].map((a) => [
         a.answer?.results[0]?.project,
@@ -123,9 +123,9 @@ describe("capture over MCP (design D27.5, D27.6)", () => {
     ]);
   });
 
-  test("an item carrying privacy is refused, naming the field; nothing written", () => {
+  test("an item carrying privacy is refused, naming the field; nothing written", async () => {
     const { e } = setup("o2b-board-capture-tool-privacy-");
-    const answer = call(e, {
+    const answer = await call(e, {
       session: "s-1",
       items: [{ ...item("Buy a present"), privacy: "private" }],
     });
@@ -167,15 +167,15 @@ describe("no surface takes turns from its caller (lead ruling 11)", () => {
     expect(TURN_FIELDS.filter((f) => f in checkpoint.properties)).toEqual([]);
   });
 
-  test("a capture sent with turns beside its items or inside an item: the item field is refused, the request's is never read", () => {
+  test("a capture sent with turns beside its items or inside an item: the item field is refused, the request's is never read", async () => {
     const { e } = setup("o2b-board-capture-tool-turns-");
     const turns = [{ index: 0, role: "user", text: "ship the beta now" }];
-    const inside = call(e, {
+    const inside = await call(e, {
       session: "s-1",
       items: [{ ...item("Ship the beta"), turns }],
     });
     expect(inside.refusal?.code).toBe("unknown-field");
-    const beside = call(e, {
+    const beside = await call(e, {
       session: "s-1",
       transcript: { turns, lineageRoot: "root-a" },
       items: [item("Ship the beta")],
@@ -191,13 +191,13 @@ describe("no surface takes turns from its caller (lead ruling 11)", () => {
 });
 
 describe("the waiting fields through the tool (lead ruling 7 on the review of WP9)", () => {
-  test("waiting_for or waiting_on on a next step is that item's refusal naming the field; the other item stands", () => {
+  test("waiting_for or waiting_on on a next step is that item's refusal naming the field; the other item stands", async () => {
     const { e } = setup("o2b-board-capture-tool-waiting-");
     for (const [field, value] of [
       ["waiting_for", "the access key from ops"],
       ["waiting_on", "other"],
     ] as const) {
-      const answer = call(e, {
+      const answer = await call(e, {
         session: `s-${field}`,
         items: [{ ...item("Write the notes"), [field]: value }, item(`Ship the beta ${field}`)],
       });
