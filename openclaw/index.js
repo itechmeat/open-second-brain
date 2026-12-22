@@ -12382,6 +12382,7 @@ function extractId(linkOrId) {
 }
 var ANCHORED_WIKILINK_RE, EXACT_WIKILINK_RE, BRAIN_ID_PREFIX_RE, MEDIA_EXTENSIONS, LINK_REASON_RE, ID_PREFIX_RE;
 var init_wikilink = __esm(() => {
+  init_text();
   ANCHORED_WIKILINK_RE = /^\[\[([^\]]+)\]\]/;
   EXACT_WIKILINK_RE = /^\[\[([^\]]+)\]\]$/;
   BRAIN_ID_PREFIX_RE = /^(?:pref-|ret-)/;

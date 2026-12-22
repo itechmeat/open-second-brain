@@ -36,6 +36,7 @@ import {
 import {
   buildPayloadInventory,
   findOversizedContinuityRows,
+  isNameablePlace,
 } from "../../upkeep/payload-inventory.ts";
 import type { DoctorIssue } from "../types.ts";
 import { withholdsPrivate } from "./store-check.ts";
@@ -70,7 +71,7 @@ export const payloadRegistryCheck: DoctorCheck = {
     // own state is not told of, and neither is it counted.
     const unread = local
       ? inventory.unread
-      : inventory.unread.filter((gap) => gap.place === "vault" || gap.place === "shared");
+      : inventory.unread.filter((gap) => isNameablePlace(gap.place));
     if (unread.length > 0) {
       const first = unread[0]!;
       const rest = unread.length - 1;
@@ -106,7 +107,7 @@ export const payloadRegistryCheck: DoctorCheck = {
         // machine's own state is counted or named.
         const referrers = local
           ? missing.referrers
-          : missing.referrers.filter((r) => r.place === "vault" || r.place === "shared");
+          : missing.referrers.filter((r) => isNameablePlace(r.place));
         const first = referrers[0];
         if (first === undefined) return [];
         return [

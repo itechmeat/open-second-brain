@@ -1,5 +1,13 @@
 import { test, expect, beforeEach, afterEach, spyOn } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -232,8 +240,9 @@ test("a successor that cannot be changed safely leaves the predecessor untouched
 /** Fail the write of `succ` after running `before`; other pages write for real. */
 function failSuccessorWrite(succ: string, before: () => void = () => {}) {
   const real = vaultModule.writeEditedPage;
+  const refused = realpathSync(succ);
   return spyOn(vaultModule, "writeEditedPage").mockImplementation(((path, raw, next) => {
-    if (path === succ) {
+    if (realpathSync(path) === refused) {
       before();
       throw new vaultModule.FrontmatterEditError("successor refused");
     }
