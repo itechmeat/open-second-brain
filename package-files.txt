@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9088275 bytes
-# Maximum unpacked size: 31128245 bytes
+# Maximum packed size: 9088821 bytes
+# Maximum unpacked size: 31132368 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -1264,6 +1264,7 @@ src/core/install/host-probe.ts
 src/core/install/hygiene/hardcoded-paths.ts
 src/core/install/hygiene/scan-repo.ts
 src/core/install/identity.ts
+src/core/install/init-store.ts
 src/core/install/init.ts
 src/core/install/installed-version.ts
 src/core/install/instruction-block.ts
@@ -2192,7 +2193,6 @@ src/core/upkeep/hygiene/session-recall-search.ts
 src/core/upkeep/hygiene/stale-dependency-join.ts
 src/core/upkeep/hygiene/types.ts
 src/core/upkeep/index.ts
-src/core/upkeep/init-store.ts
 src/core/upkeep/lint-consolidate.ts
 src/core/upkeep/maintenance/action-scorer.ts
 src/core/upkeep/maintenance/collect.ts

@@ -33,7 +33,6 @@ const openerTypes = [
 const NO_ROOM = "the route has no room for the door and the opener";
 const DELIVERY = "a synchronous reader; ends when `core/delivery` is declared";
 const DOCTOR = "ends when the doctor receives the group from its caller";
-const STORE_CREATION = "ends when the creation of a store moves to `core/install`";
 
 /** Every edge of a shipped file past the door, with its disposition. */
 const RECORDED: Readonly<Record<string, string>> = {
@@ -44,8 +43,6 @@ const RECORDED: Readonly<Record<string, string>> = {
   "src/cli/brain/verbs/storage.ts -> storage/forecast.ts": NO_ROOM,
   "src/cli/brain/verbs/storage.ts -> storage/report.ts": NO_ROOM,
   "src/cli/brain/verbs/watchdog.ts -> watchdog.ts": NO_ROOM,
-  "src/cli/dispatch.ts -> init-store.ts": STORE_CREATION,
-  "src/cli/store-migration-host.ts -> init-store.ts": STORE_CREATION,
   "src/core/brain/doctor/payload-checks.ts -> payload-inventory.ts": DOCTOR,
   "src/core/brain/doctor/run.ts -> stale-dependency.ts": DOCTOR,
   "src/core/brain/doctor/stale-dependency-check.ts -> hygiene/stale-dependency-join.ts": DOCTOR,
@@ -57,7 +54,6 @@ const RECORDED: Readonly<Record<string, string>> = {
   "src/core/delivery/digest-collect.ts -> lint-consolidate.ts": DELIVERY,
   "src/core/delivery/digest-collect.ts -> maintenance/collect.ts": DELIVERY,
   "src/core/delivery/digest.ts -> maintenance/collect.ts": DELIVERY,
-  "src/core/install/init.ts -> init-store.ts": STORE_CREATION,
   "src/mcp/brain/recall-bench-tools.ts -> dead-weight.ts": NO_ROOM,
   "src/mcp/resources-digest-readers.ts -> maintenance/collect.ts": DELIVERY,
 };

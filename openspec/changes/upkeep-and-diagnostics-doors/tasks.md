@@ -103,8 +103,8 @@ The tests extend files that exist where one fits, so that one isolated test edit
 - [x] 3.3 Pass `resolveConflict` and `snapshotGate` from the callers.
 - [x] 3.4 Convert the three shared files and `custom-tasks.ts`, and pass the runner and `maintenanceEmbeddings` from the maintenance command and tool. The tests of the custom commands keep their assertions on names, limits, environment and redaction, and run through the host file.
 - [x] 3.5.1 Extend the composers for commands and tools. The module listing shows no carried line of C2 or C3 for upkeep, and one `inner` and one `host` line.
-- [ ] 3.5.2 Neither line is left: the `inner` line (`src/core/search/paths.ts`) ends with 2.1.2, the `host` line (`src/core/config.ts`, imported by `init-store.ts`) with 3.6.
-- [ ] 3.6 Move `init-store.ts` to `src/core/install/` with `bun scripts/relocate.ts direct` and a plan, preview first, then `verify`. Run its regeneration commands in the order it prints. `boundaries:measure -- --compare` with `--exact` shows equal load sets.
+- [ ] 3.5.2 Neither line is left. The `host` line (`src/core/config.ts`, imported by `init-store.ts`) ended with 3.6; the `inner` line (`src/core/search/paths.ts`) ends with 2.1.2.
+- [x] 3.6 Take the move of `init-store.ts` to `src/core/install/` from the merged change `init-store-home`, and measure the module after it: no `host` line is left.
 
 ## 4. Refusals of upkeep (Decision 5)
 
@@ -117,7 +117,7 @@ The tests extend files that exist where one fits, so that one isolated test edit
 
 - [x] 5.1 Write the door test and see it fail. Write `open.ts` and `index.ts`. Measure the closure of each group.
 - [x] 5.2.1 Put the contents of `probe.ts` into the watchdog, remove the file and its row.
-- [ ] 5.2.2 Write `module.json` from the measured lines and update the catalogue row. The gate accepts it only without the two lines of 3.5.2, so it comes after 2.1.2 and 3.6.
+- [ ] 5.2.2 Write `module.json` from the measured lines and update the catalogue row. The gate accepts it only without the `inner` line of 3.5.2, so it comes after 2.1.2.
 - [ ] 5.3 With the declaration, run `bun run boundaries:update -- --base origin/main`, `boundaries:check`, `boundaries:catalogue` and `boundaries:cycles`.
 - [x] 5.4 Move the commands and the hook of design Decision 7, one group for each action, and trace each. An importer that raises a total goes back to its recorded edge, and the design says so.
 - [x] 5.5 Move the tools and the library importers. Trace one tool that uses the module and one that does not.

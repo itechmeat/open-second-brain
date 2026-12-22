@@ -174,7 +174,7 @@ A name goes to a file its door loads already. No route gains a file.
 - `src/core/reliability/probe.ts` has one importer, `src/core/upkeep/watchdog.ts`, which may not import the later doctor. Its status list, three types and helper go into the watchdog, and the file is removed.
 - `src/core/store/state-digest-check.ts` has one importer, `src/core/brain/doctor/store-check.ts`, and imports storage only. Its contents go into the new file `src/core/brain/doctor/state-digest.ts`, and the old one is removed.
 
-**The creation of a store moves to `core/install`.** `src/core/upkeep/init-store.ts` has three importers: `src/core/install/init.ts` and two files of the command line, `src/cli/dispatch.ts` and `src/cli/store-migration-host.ts`. No file of upkeep imports it, and it reads the device, the agent and the vault from the configuration, which a host module may do. A recorded edge from install into upkeep could not stay once both are declared (D1, M2). It cannot go lower, because it claims the roles of the dream and of the view. So it becomes `src/core/install/init-store.ts` by the direct relocation of the repository's own tool, before upkeep is declared, with its text unchanged but for import paths. The edges of the two entry files then lead to install and are its to record.
+**The creation of a store moves to `core/install`.** `src/core/upkeep/init-store.ts` has three importers: `src/core/install/init.ts` and two files of the command line, `src/cli/dispatch.ts` and `src/cli/store-migration-host.ts`. No file of upkeep imports it, and it reads the device, the agent and the vault from the configuration, which a host module may do. A recorded edge from install into upkeep could not stay once both are declared (D1, M2). It cannot go lower, because it claims the roles of the dream and of the view. So it becomes `src/core/install/init-store.ts` by the direct relocation of the repository's own tool, before upkeep is declared, with its text unchanged but for import paths. The change `init-store-home` made this move. The edges of the two entry files then lead to install and are its to record.
 
 ## Decision 4. Ports
 
@@ -404,7 +404,7 @@ The door tests pin the members and the files of each group. Names that only test
 | `src/core/delivery/digest-collect.ts` | `lint-consolidate.ts`, `maintenance/collect.ts` | 3: a synchronous reader, when `core/delivery` is declared |
 | `src/core/delivery/digest.ts`, `src/mcp/resources-digest-readers.ts` | `maintenance/collect.ts` | 3: the same |
 | `payload-checks.ts`, `run.ts`, `stale-dependency-check.ts` and `storage-capacity.ts` of the doctor | `payload-inventory.ts`, `stale-dependency.ts`, `hygiene/stale-dependency-join.ts`, `storage/forecast.ts`, `storage/usage.ts` | the doctor receives the groups `payloads`, `storage` and `staleDependencies` from its caller in the second pull request |
-| `src/cli/dispatch.ts`, `src/cli/store-migration-host.ts`, `src/core/install/init.ts` | `init-store.ts` | end with the move of the creation of a store to `core/install` |
+| `src/cli/dispatch.ts`, `src/cli/store-migration-host.ts`, `src/core/install/init.ts` | `init-store.ts` | ended with the move of the creation of a store to `core/install` |
 
 ## Decision 8. Declarations, records and contract pages
 
