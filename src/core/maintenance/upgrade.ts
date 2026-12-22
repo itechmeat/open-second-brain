@@ -299,8 +299,8 @@ export function applyUpgrade(vault: string, opts: ApplyUpgradeOptions): UpgradeA
   if (escapingLinks.length > 0) {
     process.stderr.write(
       `warning: the snapshot of this upgrade records symbolic links that escape the Brain tree ` +
-        `(${escapingLinks.join(", ")}); a rollback of this run will refuse the archive until they ` +
-        "are replaced. The upgrade replaces each such link with a regular file.\n",
+        `(${escapingLinks.join(", ")}); a rollback of this run will refuse the archive. ` +
+        "The upgrade replaces each named link with a regular file.\n",
     );
   }
   // Through the gate, not `createSnapshot` directly: the gate is what
@@ -415,27 +415,31 @@ function managedTarget(vault: string, file: UpgradeFilePlan): string {
   return lstatSync(target, { throwIfNoEntry: false })?.isFile() === true ? target : path;
 }
 
-/** Whether the snapshot's symlink check would refuse `path` on restore. */
+/**
+ * Whether the restore refuses the snapshot for `path` or for a link its
+ * chain passes through. Every link is judged as the restore judges it: by
+ * its text, resolved in a tree that is not this vault. A link in an entry
+ * the snapshot leaves out is not judged.
+ */
 function snapshotRefusesLink(vault: string, path: string): boolean {
-  if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() !== true) return false;
-  const recorded = readlinkSync(path);
-  if (isAbsolute(recorded)) return true;
   const brain = resolve(brainDirs(vault).brain);
-  let depth = relative(brain, dirname(path))
-    .split(sep)
-    .filter((part) => part !== "" && part !== ".").length;
-  for (const part of linkTargetParts(recorded)) {
-    if (part === "" || part === ".") continue;
-    if (part === "..") {
-      depth -= 1;
-      if (depth < 0) return true;
-    } else {
-      depth += 1;
-    }
+  // No folder can be called this, so a target that climbs out of `Brain/`
+  // and back in by name does not land in the tree; the restore refuses it too.
+  const extracted = resolve(sep, "\0");
+  const seen = new Set<string>();
+  let at = path;
+  while (!seen.has(at)) {
+    seen.add(at);
+    const rel = relative(brain, at);
+    if (isSnapshotExcludedEntry(rel.split(sep)[0]!)) return false;
+    if (lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink() !== true) break;
+    const inTree = relative(extracted, resolve(extracted, dirname(rel), readlinkSync(at)));
+    if (inTree === ".." || inTree.startsWith(`..${sep}`) || isAbsolute(inTree)) return true;
+    at = join(brain, inTree);
   }
   try {
-    const target = realpathSync(path);
-    return !target.startsWith(`${realpathSync(brain)}${sep}`);
+    // A folder on the way may be a link of its own.
+    return !realpathSync(at).startsWith(`${realpathSync(brain)}${sep}`);
   } catch {
     return false;
   }
