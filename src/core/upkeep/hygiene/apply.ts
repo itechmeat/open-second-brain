@@ -45,7 +45,7 @@ import { archivePage, executeRecompile, planRecompile } from "../../brain/recomp
 import { LaneEntryWithheldError } from "../../store/lane-reach-guard.ts";
 import { appendClaimEvent, type ResolveClaimDeviceId } from "../../claims/truth/store.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
-import { type WriteSubject } from "../../rules/write-disposition.ts";
+import type { WriteSubject } from "../../rules/write-disposition.ts";
 import { assertHygieneActionAtReach } from "./members-at-reach.ts";
 import { defaultConfigSnapshotGate } from "../../snapshots/snapshot-gate.ts";
 import type { HygienePlan } from "./plan.ts";
