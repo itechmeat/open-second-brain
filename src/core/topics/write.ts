@@ -78,7 +78,7 @@ export function topicRefusalCode(reason: TopicWriteFailure): TopicRefusalCode {
   return `topic_${reason}`;
 }
 
-/** A topic write refused before anything was written. */
+/** A topic write refused before anything was written, or a topic that could not be read. */
 export class TopicWriteError extends Error {
   readonly reason: TopicWriteFailure;
   constructor(reason: TopicWriteFailure, message: string) {
@@ -86,6 +86,20 @@ export class TopicWriteError extends Error {
     this.name = "TopicWriteError";
     this.reason = reason;
   }
+}
+
+/**
+ * The refusal of a topic whose stream could not be read in full: what the
+ * read did not find is unknown, not absent. Below local reach the shards
+ * are not named, since they may be private ones.
+ */
+export function topicsUnreadable(unreadable: ReadonlyArray<string>): TopicWriteError {
+  const named = privateWithheld() ? "" : ` (${unreadable.join(", ")})`;
+  return new TopicWriteError(
+    "unreadable",
+    `the topics stream cannot be read in full${named}; run ` +
+      "`o2b brain doctor` and retry once sync has delivered it",
+  );
 }
 
 export interface WriteTopicOptions extends DualWriteContext {
@@ -210,15 +224,7 @@ export function writeTopicEvents(
   // whatever the caller's reach: a remote caller's event for a private
   // topic still belongs in `private`.
   const read = withPrivateShown(() => readTopics(options.configPath));
-  if (read.unreadable.length > 0) {
-    // Below local reach the shards are not named: they may be private ones.
-    const named = privateWithheld() ? "" : ` (${read.unreadable.join(", ")})`;
-    throw new TopicWriteError(
-      "unreadable",
-      `the topics stream cannot be read in full${named}; run ` +
-        "`o2b brain doctor` and retry once sync has delivered it",
-    );
-  }
+  if (read.unreadable.length > 0) throw topicsUnreadable(read.unreadable);
   const created = new Map(
     events.filter((e) => e.kind === TOPIC_CREATE_KIND).map((e) => [e.topic, e] as const),
   );

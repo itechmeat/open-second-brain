@@ -51,7 +51,7 @@ import {
 } from "./held-records.ts";
 import { readDecisionEvents, withHeldDecisions } from "./held-decisions.ts";
 import { configuredStore } from "../store/read/store-entities.ts";
-import { createTopicEvent, writeTopicEvents, type TopicEvent } from "./write.ts";
+import { createTopicEvent, topicsUnreadable, writeTopicEvents, type TopicEvent } from "./write.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { SESSION_FIELD } from "../text/index.ts";
 import { SETTING_TOPIC_QUIET_DAYS } from "../store/constants.ts";
@@ -427,11 +427,30 @@ function withHeldDecisionsOf(
   };
 }
 
+/**
+ * What an answer built from `read` says of a read that was not whole:
+ * nothing for a whole one. Below local reach the shards are not named.
+ */
+function unreadNotice(read: TopicRead): Record<string, unknown> {
+  if (read.unreadable.length === 0) return {};
+  return { incomplete: true, ...(privateWithheld() ? {} : { unreadable: read.unreadable }) };
+}
+
+/**
+ * The refusal of an id `read` does not hold: absent after a whole read,
+ * unreadable after a partial one, which may have missed it.
+ */
+function notFound(read: TopicRead, message: string): Error {
+  return read.unreadable.length > 0
+    ? topicsUnreadable(read.unreadable)
+    : new TopicActionError(message);
+}
+
 /** The topic `id` names after merges, if the caller can see it. */
 function visibleTopic(read: TopicRead, id: string): TopicState {
   const canonical = read.fold.canonical(id);
   const topic = canonical === null ? undefined : read.fold.topics.get(canonical);
-  if (topic === undefined) throw new TopicActionError(`no topic with id ${id}`);
+  if (topic === undefined) throw notFound(read, `no topic with id ${id}`);
   return topic;
 }
 
@@ -593,7 +612,7 @@ function eventsOf(
       // "no such record". Its topic may be gone (an undone create): undoing
       // that undo brings the topic back.
       if (topic === undefined) {
-        throw new TopicActionError(`no topic record with id ${record}`);
+        throw notFound(read, `no topic record with id ${record}`);
       }
       return [event(TOPIC_UNDO_KIND, topic, { record })];
     }
@@ -658,6 +677,7 @@ export function runTopicShow(
   const rules = shownRules(read, shownTopic, context.configPath);
   const answer: Record<string, unknown> = {
     action: "show",
+    ...unreadNotice(read),
     ...(derived.incomplete ? { decisions_incomplete: true } : {}),
     topic: topicDetail(shownTopic, held, rules?.sources),
     ...(input.held === true ? heldListing(read, topic, context.configPath) : {}),
@@ -690,16 +710,19 @@ export function runTopicAction(
   const read = readTopics(context.configPath);
   switch (input.action) {
     case "list":
-      return { action: "list", topics: listJson(read.fold, input.listScope) };
+      return {
+        action: "list",
+        ...unreadNotice(read),
+        topics: listJson(read.fold, input.listScope),
+      };
     case "review": {
       // A fold over a partial read may miss topics: no proposal is made from it.
       if (read.unreadable.length > 0) {
         return {
           action: "review",
-          incomplete: true,
           merges: [],
           quiet: [],
-          ...(privateWithheld() ? {} : { unreadable: read.unreadable }),
+          ...unreadNotice(read),
         };
       }
       const store = configuredStore(context.configPath);
