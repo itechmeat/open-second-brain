@@ -137,7 +137,7 @@ Complete operation, interleaved runs of both trees against fresh copies of the f
 | `brain pending list` | 76.0, 75.7 | 78.2, 78.1 |
 | `brain pending apply --dry-run` | 73.3, 73.7 | 77.2, 77.5 |
 
-The last three belong to the module and are not hot. `scan-inline` and `pending list` load the rules groups at the demand point, about 2 to 3 milliseconds. The preview of `pending apply` loads no group and fewer files than the base (403 against 430); the cause of its 4 milliseconds was not isolated.
+The last three belong to the module and are not hot. `scan-inline` and `pending list` load the rules groups at the demand point, 2.2 to 3.6 milliseconds. The preview of `pending apply` loads no group and fewer files than the base (403 against 430); the cause of its 4 milliseconds was not isolated.
 
 ## Refusals of this part
 
