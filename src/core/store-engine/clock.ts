@@ -15,7 +15,16 @@ import { basename, dirname, join } from "node:path";
 import { STORE_CLOCK_DIR } from "../store/constants.ts";
 import { renameOver } from "./atomic.ts";
 import { StoreClockDamagedError } from "./errors.ts";
-import { compareHlc, formatHlc, HLC_ZERO, parseHlc, receiveHlc, sendHlc, type Hlc } from "./hlc.ts";
+import {
+  compareHlc,
+  formatHlc,
+  HLC_ZERO,
+  parseHlc,
+  receiveHlc,
+  sendHlc,
+  unusableStamp,
+  type Hlc,
+} from "./hlc.ts";
 import type { ResourceState } from "./resources.ts";
 import type { StoreLockServices } from "./types.ts";
 
@@ -47,7 +56,8 @@ export function readSavedClock(deviceStateDir: string, device: string): Hlc | nu
 function parseClock(text: string): Hlc | null {
   try {
     const parsed = JSON.parse(text) as { hlc?: unknown } | null;
-    return typeof parsed?.hlc === "string" ? parseHlc(parsed.hlc) : null;
+    const clock = typeof parsed?.hlc === "string" ? parseHlc(parsed.hlc) : null;
+    return clock !== null && unusableStamp(clock) === null ? clock : null;
   } catch {
     return null;
   }
@@ -133,6 +143,10 @@ export function reserveStamps(
       at = sendHlc(at, wall);
       out.push(at);
     }
+    // The last stamp is the highest: when it can be read back, all can.
+    const fault = unusableStamp(at);
+    if (fault !== null)
+      throw new RangeError(`no record can be stamped: ${fault}; nothing was written`);
     replaceClock(path, `${JSON.stringify({ hlc: formatHlc(at) })}\n`, lock.processId);
     entry = at;
   });

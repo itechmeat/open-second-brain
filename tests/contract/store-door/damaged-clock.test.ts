@@ -153,3 +153,44 @@ describe("what counts as no clock", () => {
     expect(typeof (err as NodeJS.ErrnoException).code).toBe("string");
   });
 });
+
+describe("the end of the counter and of the calendar", () => {
+  const LARGEST = 9_999_999_999;
+  const save = (where: Place, hlc: string): void => {
+    writeFileSync(clockPath(where), JSON.stringify({ hlc }));
+  };
+
+  test("after the largest counter the clock goes to the next millisecond", () => {
+    const where = seeded("o2b-door-counter-end-");
+    save(where, `${LAST + 5}.${LARGEST}`);
+    expect(appendFresh(where, LAST)).toBe(`${LAST + 6}.0`);
+    expect(appendFresh(where, LAST)).toBe(`${LAST + 6}.1`);
+  });
+
+  test("a batch that crosses the largest counter is stamped in order, each stamp readable", () => {
+    const where = seeded("o2b-door-counter-batch-");
+    save(where, `${LAST + 5}.${LARGEST - 1}`);
+    expect(appendFresh(where, LAST, 3)).toBe(`${LAST + 6}.1`);
+    const saved = readSavedClock(join(where.storesStateDir, STORE_A), "dev-a");
+    expect(saved).toEqual({ physical: LAST + 6, counter: 1 });
+  });
+
+  test("a stamp past the last year a shard is named by is neither saved nor written", () => {
+    const where = seeded("o2b-door-year-end-");
+    const before = snapshot(where.root);
+    const saved = readFileSync(clockPath(where), "utf8");
+    const pastEnd = Date.UTC(10_000, 0, 1);
+    expect(() => appendFresh(where, pastEnd)).toThrow(/year 9999/);
+    expect(snapshot(where.root)).toEqual(before);
+    expect(readFileSync(clockPath(where), "utf8")).toBe(saved);
+    save(where, `${pastEnd - 1}.${LARGEST}`);
+    expect(() => appendFresh(where, LAST)).toThrow(/year 9999/);
+    expect(snapshot(where.root)).toEqual(before);
+  });
+
+  test("a saved clock past that year is damaged", () => {
+    const where = seeded("o2b-door-year-damaged-");
+    save(where, `${Date.UTC(10_000, 0, 1)}.0`);
+    expect(thrownBy(() => appendFresh(where, LAST))).toBeInstanceOf(StoreClockDamagedError);
+  });
+});

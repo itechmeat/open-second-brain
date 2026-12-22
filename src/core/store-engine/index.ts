@@ -33,6 +33,7 @@ export {
   receiveHlc,
   receiveRaises,
   sendHlc,
+  unusableStamp,
 } from "./hlc.ts";
 export { isUlid } from "./ids.ts";
 export { initPreflight, initStore } from "./init.ts";

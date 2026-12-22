@@ -12,9 +12,9 @@
 -import { renameOver } from "./atomic.ts";
 +import { renameOver, sleepSyncMs } from "./atomic.ts";
  import { StoreClockDamagedError } from "./errors.ts";
- import { compareHlc, formatHlc, HLC_ZERO, parseHlc, receiveHlc, sendHlc, type Hlc } from "./hlc.ts";
- import type { ResourceState } from "./resources.ts";
-@@ -125,8 +125,23 @@
+ import {
+   compareHlc,
+@@ -135,8 +135,23 @@
    if (count <= 0) return out;
    const path = clockFilePath(deviceStateDir, device);
    let entry: Hlc = HLC_ZERO;

@@ -82,6 +82,7 @@ const VALUES = [
   "sendHlc",
   "shardRelPath",
   "verifiedPrefixStats",
+  "unusableStamp",
   "verifyEnvelope",
   "writeBlob",
 ];
@@ -180,6 +181,7 @@ const SIGNATURES: Record<string, string> = {
     "(path: string, options: ShardFileOptions, onRecord: (record: ReadRecord) => void) => ShardScan",
   sendHlc: "(local: Hlc, wallMs: number) => Hlc",
   shardRelPath: "(ref: StreamRef, device: string, month: string) => string",
+  unusableStamp: "(clock: Hlc) => string | null",
   verifiedPrefixStats: "(resources: StoreResources) => VerifiedPrefixStats",
   verifyEnvelope: "(value: unknown) => EnvelopeCheck",
   writeBlob: "(partitionRoot: string, text: string, options: WriteBlobOptions) => WrittenBlob",
