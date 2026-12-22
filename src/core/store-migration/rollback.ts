@@ -373,8 +373,17 @@ function replayJournal(dir: string): {
     const text = readFileSync(join(dir, ROLLBACK_JOURNAL), "utf8");
     cut = text !== "" && !text.endsWith("\n");
     lines = text.replaceAll(STARTED_PREFIX, `\n${STARTED_PREFIX}`).split("\n").filter(Boolean);
-  } catch {
-    // no journal: a fresh run
+  } catch (error) {
+    // None is a fresh run. Any other failure is not: taken for one, every
+    // record an earlier run wrote back would be written again.
+    const { code, message } = error as NodeJS.ErrnoException;
+    if (code !== "ENOENT") {
+      throw new RollbackRefusedError(
+        `the record of what an earlier run wrote back cannot be read (${join(dir, ROLLBACK_JOURNAL)}: ` +
+          `${message}), so nothing more was written. Make it a file you can read, never delete ` +
+          "it, then run the rollback again",
+      );
+    }
   }
   const done = new Set<string>();
   const started = new Map<string, StartMark>();
@@ -840,13 +849,44 @@ function keepLegacyTree(
   return first;
 }
 
+/** The parts of `path` below the vault; refuses a path outside it. */
+function vaultParts(vault: string, path: string): string[] {
+  const rel = relative(vault, path);
+  if (rel === "" || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+    throw new Error(`the replaced ${path} is outside the vault`);
+  }
+  return rel.split(sep);
+}
+
+/**
+ * Copies a file of the vault to `dir/rollback-kept`, by its path in the
+ * vault so that no two files share a copy, and notes the folder the report
+ * names (`first` when an earlier copy is named already) before the file is
+ * replaced, so that a run stopped here names it too.
+ */
+function keptCopies(
+  dir: string,
+  first: () => string | null,
+  note: (first: string) => void,
+  protectToOwner: OwnerProtection,
+): (path: string, rel: ReadonlyArray<string>) => void {
+  let into: string | null = null;
+  return (path, rel) => {
+    const named = first() ?? keptPath(dir);
+    into ??= freeName(named);
+    const copy = join(into, ...rel);
+    prepareCopiesFolder(join(dir, ROLLBACK_KEPT_DIR), protectToOwner);
+    mkdirSync(dirname(copy), { recursive: true });
+    cpSync(path, copy);
+    note(named);
+  };
+}
+
 /**
  * What a resumed rollback does before its replay replaces a page of the
  * tree an earlier run restored: a page that holds neither the bytes of the
  * snapshot nor what the replay writes is an edit made in between, and is
- * copied to `dir/rollback-kept` first, by its path in the vault so that no two
- * pages share a copy, and noted before it is replaced so that a run stopped
- * here names it too. The version of the store is written back.
+ * copied aside first ({@link keptCopies}). The version of the store is written back.
  * The snapshot is extracted once a page needs it; `close` removes it.
  */
 function keepEdited(
@@ -862,7 +902,15 @@ function keepEdited(
 } {
   let state = restored;
   let snapshot: ReturnType<typeof extractSnapshotToTemp> | null = null;
-  let into: string | null = null;
+  const keep = keptCopies(
+    dir,
+    () => state.legacy_tree_kept ?? null,
+    (first) => {
+      state = { ...state, legacy_tree_kept: first };
+      writeState(dir, state);
+    },
+    protectToOwner,
+  );
   const seen = new Set<string>();
   const beforeReplace = (path: string, next: string | null): void => {
     // Replaced again by this run, now or after its second read of the store:
@@ -871,29 +919,13 @@ function keepEdited(
     seen.add(path);
     if (entryAt(path)?.isFile() !== true) return;
     if (next !== null && readFileSync(path, "utf8") === next) return;
-    const relPath = relative(vault, path);
-    if (
-      relPath === "" ||
-      relPath === ".." ||
-      relPath.startsWith(`..${sep}`) ||
-      isAbsolute(relPath)
-    ) {
-      throw new Error(`the replaced ${path} is outside the vault`);
-    }
-    const rel = relPath.split(sep);
+    const rel = vaultParts(vault, path);
     // A page outside Brain has no snapshot entry to compare with.
     if (rel[0] === BRAIN_ROOT_REL) {
       snapshot ??= extract();
       if (sameEntry(path, join(snapshot.brainRoot, ...rel.slice(1)))) return;
     }
-    const first = state.legacy_tree_kept ?? keptPath(dir);
-    into ??= freeName(first);
-    const copy = join(into, ...rel);
-    prepareCopiesFolder(join(dir, ROLLBACK_KEPT_DIR), protectToOwner);
-    mkdirSync(dirname(copy), { recursive: true });
-    cpSync(path, copy);
-    state = { ...state, legacy_tree_kept: first };
-    writeState(dir, state);
+    keep(path, rel);
   };
   return { state: () => state, beforeReplace, close: () => snapshot?.cleanup() };
 }
@@ -1047,6 +1079,7 @@ export function rollbackMigration(
     const scope = journalScopeFor(vault, store.device, dir, vaultId);
     let state = readState(dir, () => deviceSwitchedHere(store, store.device));
     const resumed = state?.restored === true;
+    const journal = replayJournal(dir);
     if (state === null || !state.restored) {
       // Late legacy writes first, as the removal does (design D11a): what a
       // machine on the old release wrote into this tree since the last
@@ -1092,12 +1125,30 @@ export function rollbackMigration(
         );
         noted = writeRestoreRecord(dir, { ...noted, legacy_tree_kept: legacyTreeKept });
         const restored_files = restoreBrain(vault, extracted.brainRoot);
-        const restored_backups = restoreMigrationBackups(vault, backup, options.protectToOwner);
+        // A file outside Brain/ is in no snapshot and no import: one changed
+        // since the switch is copied aside, and the copy noted, first.
+        const keep = keptCopies(
+          dir,
+          () => noted.legacy_tree_kept,
+          (first) => {
+            noted = writeRestoreRecord(dir, { ...noted, legacy_tree_kept: first });
+          },
+          options.protectToOwner,
+        );
+        const restored_backups = restoreMigrationBackups(
+          vault,
+          backup,
+          options.protectToOwner,
+          (path) => {
+            const rel = vaultParts(vault, path);
+            if (rel[0] !== BRAIN_ROOT_REL) keep(path, rel);
+          },
+        );
         state = {
           restored: true,
           restored_files,
           restored_backups,
-          legacy_tree_kept: legacyTreeKept,
+          legacy_tree_kept: noted.legacy_tree_kept,
         };
         writeState(dir, state);
       } finally {
@@ -1135,7 +1186,6 @@ export function rollbackMigration(
     function* exported(of: ReplayPlan): IterableIterator<StoreRecord> {
       for (const { record } of of.absent()) if (EXPORTED_KINDS.has(record.kind)) yield record;
     }
-    const journal = replayJournal(dir);
     let lead = journal.cut ? "\n" : "";
     const journalLine = (line: string): void => {
       appendFileSync(join(dir, ROLLBACK_JOURNAL), `${lead}${line}\n`);

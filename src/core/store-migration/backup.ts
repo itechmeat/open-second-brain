@@ -475,11 +475,13 @@ export function refuseLinkedPlaces(vault: string, places: ReadonlyArray<string>)
  * stop leaves each file whole, as the restored tree holds it. The secret
  * folders are restricted to their owner before a secret lands; any other
  * file keeps the mode it has, since the backup is readable by its owner only.
+ * `beforeReplace` is called with each file that differs from its backup.
  */
 export function restoreMigrationBackups(
   vault: string,
   backup: MigrationBackup,
   protectToOwner: OwnerProtection,
+  beforeReplace?: (path: string) => void,
 ): number {
   requireOwnerProtection(protectToOwner);
   refuseLinkedPlaces(
@@ -499,9 +501,12 @@ export function restoreMigrationBackups(
     }
     const secret = secretFolderOf(row.path) !== null;
     if (secret) mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
-    const present = secret ? undefined : lstatSync(target, { throwIfNoEntry: false });
+    const present = lstatSync(target, { throwIfNoEntry: false })?.isFile() === true;
+    if (present && beforeReplace !== undefined && sha256HexOfFile(target) !== row.sha256) {
+      beforeReplace(target);
+    }
     atomicCopyFileSync(source, target, {
-      mode: present?.isFile() === true ? present.mode & 0o777 : 0o600,
+      mode: present && !secret ? lstatSync(target).mode & 0o777 : 0o600,
       exactMode: true,
     });
   }

@@ -2381,6 +2381,8 @@ Once the tree is restored, a resumed rollback only writes the store's records
 back: pages you added in between stay, a page you deleted may come back, and
 a page you edited that a record of the store has to replace is copied to the
 same place first, by its path in the vault, and named the same way.
+So is a backed-up file outside `Brain/`, such as a key, that was changed or made
+again since the switch, before its backup replaces it.
 When the place of a
 backed-up file in the vault is reached through a link, no backed-up file is
 put back and the rollback stops with the path: replace the link with a plain

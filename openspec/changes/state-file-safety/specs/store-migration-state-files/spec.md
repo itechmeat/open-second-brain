@@ -21,6 +21,11 @@ A command that finds the backup manifest, the removal marker, the removal journa
 - **WHEN** the rollback is run again
 - **THEN** it finishes without restoring the tree a second time
 
+#### Scenario: The rollback journal is there and cannot be read
+
+- **WHEN** a stopped rollback is run again
+- **THEN** it refuses, names the journal, and writes no record a second time
+
 #### Scenario: The restore record is cut
 
 - **WHEN** a rollback stopped during its restore is run again and its restore record cannot be read
@@ -53,6 +58,11 @@ A state rollback and a store rollback SHALL refuse a place reached through a lin
 
 - **WHEN** a removal returns the tree to the vault and the archive is on another drive
 - **THEN** the secrets folder is restricted before a secret is copied into it, and no copy of one is made outside it
+
+#### Scenario: A backed-up file outside `Brain/` was changed since the switch
+
+- **WHEN** a store rollback puts its backup back
+- **THEN** the changed file is first copied, by its path in the vault, into the folder the report names
 
 ### Requirement: Vaults of one store keep their own records
 

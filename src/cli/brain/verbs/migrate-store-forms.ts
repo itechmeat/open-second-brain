@@ -215,7 +215,7 @@ export function runRollback(vault: string, configPath: string, json: boolean): n
         ? []
         : [
             "warning: some legacy files could not be read, an interrupted rollback had left " +
-              "them cut short, or they were edited before it was resumed; what stood there is " +
+              "them cut short, or they were changed since; what stood there is " +
               `kept in ${result.legacy_tree_kept} ` +
               "(a later copy, if one was needed, is beside it with a number added)",
           ]),

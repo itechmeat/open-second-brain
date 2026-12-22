@@ -105,7 +105,7 @@ export function copyStateFile(
   const to = join(root, ...rel.split("/"));
   const secret = secretFolderOf(rel);
   if (secret === null) {
-    atomicCopyFileSync(from, to, { mode: statSync(from).mode & 0o777 });
+    atomicCopyFileSync(from, to, { mode: statSync(from).mode & 0o777, exactMode: true });
     return;
   }
   const folder = join(root, ...secret.split("/"));
@@ -169,6 +169,7 @@ export function placeVaultFiles(
         // Whole or not at all: a cut copy would be kept as the user's own.
         atomicCopyFileSync(file, target, {
           mode: lstatSync(file).mode & 0o777,
+          exactMode: true,
           expectBefore: null,
         });
         if (sha256HexOfFile(target) !== sha256HexOfFile(file)) {

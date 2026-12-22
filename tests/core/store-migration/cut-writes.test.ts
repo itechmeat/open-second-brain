@@ -4,8 +4,9 @@
  * way back, and a skill, a token map or a restored state file whose write
  * the disk refused part way is never taken for the user's own version.
  */
-import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { spawnSync } from "node:child_process";
+import * as fs from "node:fs";
 import {
   existsSync,
   mkdirSync,
@@ -23,7 +24,7 @@ import { placeDeviceTokens } from "../../../src/core/runtime/device-config.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { migrationCatalogue } from "../../../src/core/store-migration/catalogue.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
-import { placeVaultFiles } from "../../../src/core/store-migration/local-state.ts";
+import { copyStateFile, placeVaultFiles } from "../../../src/core/store-migration/local-state.ts";
 import {
   applyStateMigration,
   applyStateRollback,
@@ -163,6 +164,54 @@ describe("a copy the disk cut part way", () => {
     expect(placed).toEqual({ status: "copied", path: target, set_aside: `${target}.unreadable` });
     expect(readFileSync(target, "utf8")).toBe(body);
     expect(readFileSync(`${target}.unreadable`, "utf8")).toBe(body.slice(0, 100));
+  });
+
+  test("a cut token map another process sets aside first does not stop this one", () => {
+    const a = machine();
+    const body = JSON.stringify({ t: "x".repeat(400) });
+    a.write(TOKENS, body);
+    const dir = join(dirname(a.vault), "migration");
+    mkdirSync(dir);
+    const config = defaultConfigPath();
+    const target = placedAt(a, config, dir);
+    writeFileSync(target, body.slice(0, 100));
+    const real = fs.renameSync;
+    const spy = spyOn(fs, "renameSync").mockImplementation(((
+      ...args: Parameters<typeof fs.renameSync>
+    ) => {
+      // The other process gets there between the check and this rename.
+      if (args[1] === `${target}.unreadable`) real(...args);
+      return real(...args);
+    }) as never);
+    try {
+      expect(placeDeviceTokens(a.vault, config, dir)).toEqual({ status: "copied", path: target });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(readFileSync(target, "utf8")).toBe(body);
+    expect(readFileSync(`${target}.unreadable`, "utf8")).toBe(body.slice(0, 100));
+  });
+
+  test.skipIf(IS_WINDOWS)("a skill and a state file keep their mode whatever the umask", () => {
+    const a = machine();
+    const skill = "Brain/skills/shared/SKILL.md";
+    a.write(skill, "# Shared\n");
+    const from = join(a.vault, ...skill.split("/"));
+    fs.chmodSync(from, 0o664);
+    const root = join(dirname(a.vault), "state");
+    const umask = process.umask(0o077);
+    try {
+      placeVaultFiles(a.vault, migrationCatalogue(a.vault));
+      copyStateFile(from, root, "plain/SKILL.md", restrictToOwner, new Set());
+    } finally {
+      process.umask(umask);
+    }
+    for (const copy of [
+      join(a.vault, "skills", "shared", "SKILL.md"),
+      join(root, "plain", "SKILL.md"),
+    ]) {
+      expect(fs.statSync(copy).mode & 0o777).toBe(0o664);
+    }
   });
 
   test("a readable token map of this device still stays", () => {

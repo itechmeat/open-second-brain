@@ -300,6 +300,55 @@ for (const torn of ["", '{"run_id":"mig', "null"]) {
   });
 }
 
+/** The copies of the vault file `rel` below `rollback-kept`, whichever run made them. */
+function keptCopies(m: Migrated, rel: string): string[] {
+  const root = join(migrationDir(m.a.store()), "rollback-kept");
+  return fs
+    .readdirSync(root)
+    .map((run) => join(root, run, ...rel.split("/")))
+    .filter((copy) => existsSync(copy))
+    .map((copy) => readFileSync(copy, "utf8"));
+}
+
+test("a file changed outside Brain since the switch is kept and named before its backup replaces it", () => {
+  for (const stopped of [false, true]) {
+    const m = migrated((vault) => {
+      writeFileSync(join(vault, ".open-second-brain", "secrets", "second"), "unchanged\n");
+    });
+    const outside = readMigrationBackup(migrationDir(m.a.store()))!
+      .files.map((row) => row.path)
+      .filter((path) => !path.startsWith("Brain/"));
+    expect(outside.length).toBeGreaterThan(1);
+    const [changed, same] = outside as [string, string];
+    const text = readFileSync(join(m.a.vault, ...changed.split("/")), "utf8");
+    m.a.write(changed, "changed since the switch\n");
+    if (stopped) {
+      // Every file is back in place, and the run stops before it notes that.
+      const real = fs.renameSync;
+      const spy = spyOn(fs, "renameSync").mockImplementation(((
+        ...args: Parameters<typeof fs.renameSync>
+      ) => {
+        if (basename(String(args[1])) === ROLLBACK_STATE_FILE) throw new Error(STOPPED);
+        return real(...args);
+      }) as never);
+      try {
+        expect(() => rollback(m.a.vault)).toThrow(/stopped by the test.*kept in .*rollback-kept/);
+      } finally {
+        spy.mockRestore();
+      }
+    }
+    const result = rollback(m.a.vault);
+    expect(readFileSync(join(m.a.vault, ...changed.split("/")), "utf8")).toBe(text);
+    expect(keptCopies(m, changed)).toEqual(["changed since the switch\n"]);
+    expect(keptCopies(m, same)).toEqual([]);
+    expect(dirname(result.legacy_tree_kept!)).toBe(
+      join(migrationDir(m.a.store()), "rollback-kept"),
+    );
+    fleet!.cleanup();
+    fleet = null;
+  }
+});
+
 test("a stop while a backed-up file is put back leaves the file that was there", () => {
   const m = migrated();
   const backup = readMigrationBackup(migrationDir(m.a.store()))!;

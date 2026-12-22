@@ -108,7 +108,13 @@ export function placeDeviceTokens(
   let aside: string | null = null;
   if (existsSync(target) && !parses(target) && parses(source)) {
     aside = `${target}.unreadable`;
-    renameWithRetry(target, aside);
+    try {
+      renameWithRetry(target, aside);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      // Another process set it aside first.
+      aside = null;
+    }
   }
   // Owner-only from its first byte, and exclusive: a device copy already
   // there, or one a concurrent mint writes meanwhile, is never replaced.

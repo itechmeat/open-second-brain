@@ -216,6 +216,33 @@ describe("the records of a rollback", () => {
     expect(existsSync(inMigration(a, "rollback.json"))).toBe(false);
   });
 
+  test("a journal that is there and cannot be read refuses, and writes nothing twice", () => {
+    const a = switched();
+    logNote(a, "first note", 1);
+    logNote(a, "second note", 2);
+    killedRollback(a, 2);
+    const journal = inMigration(a, "rollback-journal.jsonl");
+    const text = readFileSync(journal, "utf8");
+    // A folder in its place fails the read on every system, for every user.
+    rmSync(journal);
+    mkdirSync(journal);
+    const before = logText(a);
+    let refusal: unknown;
+    try {
+      rollback(a.vault);
+    } catch (error) {
+      refusal = error;
+    }
+    expect(refusal).toBeInstanceOf(RollbackRefusedError);
+    expect(String(refusal)).toContain(journal);
+    expect(logText(a)).toBe(before);
+    rmSync(journal, { recursive: true });
+    writeFileSync(journal, text);
+    rollback(a.vault);
+    expect(timesIn(logText(a), "first note")).toBe(1);
+    expect(timesIn(logText(a), "second note")).toBe(1);
+  });
+
   test("a line after a cut journal line stands on its own", () => {
     const a = switched();
     for (const [i, name] of ["one", "two", "three", "four"].entries()) signal(a, name, i + 1);
