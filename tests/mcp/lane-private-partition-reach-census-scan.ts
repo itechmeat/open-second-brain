@@ -551,6 +551,23 @@ function calledNames(
 const COMMENT = /\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
 
 /**
+ * The members the interface `name` declares in `text`, comments removed.
+ * A file that holds the port in another form is refused, so no change of
+ * the declaration empties the port unseen.
+ */
+function portMembers(text: string, name: string): string[] {
+  const body = new RegExp(`^export interface ${name} \\{\\n([\\s\\S]*?)^\\}`, "m").exec(text)?.[1];
+  if (body === undefined) {
+    throw new Error(`no "export interface ${name} {" the census can follow`);
+  }
+  return body
+    .replace(COMMENT, "")
+    .split(";")
+    .map((member) => member.trim())
+    .filter((member) => member !== "");
+}
+
+/**
  * The claims operations a rule writer reads from its caller: the members
  * of `RuleClaimsPort` (`readonly <name>: Claims<Name>Group["<name>"];`),
  * none when the tree holds no such port. A member written in any other
@@ -563,11 +580,8 @@ function claimsPortOf(src: string): ReadonlySet<string> {
   } catch {
     return new Set();
   }
-  const port = /^export interface RuleClaimsPort \{\n([\s\S]*?)^\}/m.exec(text)?.[1] ?? "";
   const members = new Set<string>();
-  for (const member of port.replace(COMMENT, "").split(";")) {
-    const declared = member.trim();
-    if (declared === "") continue;
+  for (const declared of portMembers(text, "RuleClaimsPort")) {
     const m = /^readonly\s+([A-Za-z0-9_$]+)\s*:\s*Claims[A-Za-z]+Group\[\s*"\1"\s*,?\s*\]$/.exec(
       declared,
     );
@@ -615,11 +629,8 @@ function policyPortOf(src: string): ReadonlyMap<string, PolicyMember> {
   for (const m of declarations.matchAll(wrapped)) {
     out.set(m[1]!, { file: resolve(dir, m[2]!), name: m[3]! });
   }
-  const port = /^export interface RulePolicyPort \{\n([\s\S]*?)^\}/m.exec(declarations)?.[1] ?? "";
   const aliased = /^readonly\s+([A-Za-z0-9_$]+)\s*:\s*Policy[A-Za-z]*Group\["([A-Za-z0-9_$]+)"\]$/;
-  for (const member of port.replace(COMMENT, "").split(";")) {
-    const declared = member.trim();
-    if (declared === "") continue;
+  for (const declared of portMembers(declarations, "RulePolicyPort")) {
     const m = aliased.exec(declared);
     const target = m === null ? undefined : out.get(m[2]!);
     if (m === null || target === undefined) {
@@ -687,7 +698,7 @@ function pickedNames(list: string): string[] | null {
 }
 
 /** The members the text `declarations` picks from a group, refusing a group named in any other form; `named` admits the indexed form. */
-function portMembers(
+function pickPortMembers(
   label: string,
   declarations: string,
   into: Map<keyof LightDoors, Set<string>>,
@@ -731,7 +742,7 @@ function notesPortOf(src: string): CallerPort {
   } catch {
     // A tree with no notes module has no notes port.
   }
-  portMembers("notes", declarations, members, false);
+  pickPortMembers("notes", declarations, members, false);
   return { label: "notes", members };
 }
 
@@ -745,7 +756,7 @@ function portabilityPortOf(src: string): CallerPort {
   const dir = join(src, "core", "brain", "portability");
   for (const file of existsSync(dir) ? tsFiles(dir) : []) {
     if (["index.ts", "open.ts"].includes(basename(file))) continue;
-    portMembers("portability", readFileSync(file, "utf8"), members, false);
+    pickPortMembers("portability", readFileSync(file, "utf8"), members, false);
   }
   return { label: "portability", members };
 }
@@ -769,7 +780,7 @@ function linkGraphPortOf(src: string): CallerPort {
   for (const file of files) {
     if (file === join(dir, "open.ts") || file === join(dir, "index.ts")) continue;
     const declarations = readFileSync(file, "utf8");
-    portMembers("link graph", declarations, members, true);
+    pickPortMembers("link graph", declarations, members, true);
     for (const m of declarations.replace(COMMENT, "").matchAll(PORT_OWN)) own.add(m[1]!);
   }
   members.set("linkGraph", own);
@@ -1038,12 +1049,17 @@ interface ModuleLinks {
   readonly reexports: Map<string, { file: string; name: string }>;
   /** Modules re-exported whole (`export * from`). */
   readonly stars: string[];
-  /** A member of an opener called inline in this file, with its door and its 0-based line. */
-  readonly inline: ReadonlyArray<{
-    readonly door: LightDoor;
-    readonly member: string;
-    readonly line: number;
-  }>;
+  /** Every member of an opener called inline in this file. */
+  readonly inline: ReadonlyArray<OpenerMemberUse>;
+  /** Every member of an opener read on a bound group or destructured from one, called or not. */
+  readonly memberReads: ReadonlyArray<OpenerMemberUse>;
+}
+
+/** One use of a member of an opener, with its door and its 0-based line. */
+interface OpenerMemberUse {
+  readonly door: LightDoor;
+  readonly member: string;
+  readonly line: number;
 }
 
 /** Bind the names of one import or re-export list of `target` into `into`. */
@@ -1202,7 +1218,10 @@ function linksOf(file: string, doors: ReadonlyArray<LightDoor>): ModuleLinks {
   const inline = followed.flatMap((door, i) =>
     forms[i]!.inlineMembers.map((call) => ({ door, ...call })),
   );
-  return { imports, namespaces, reexports, stars, inline };
+  const memberReads = followed.flatMap((door, i) =>
+    forms[i]!.memberReads.map((read) => ({ door, ...read })),
+  );
+  return { imports, namespaces, reexports, stars, inline, memberReads };
 }
 
 /** One function of the graph. */
@@ -1305,6 +1324,9 @@ function callGraph(
     if (openedBy(file) !== undefined) continue;
     const lines = source(file).split("\n");
     const l = linkOf(file);
+    // A member read as a value or never used makes no call edge, and still names a member of its opener.
+    for (const use of [...l.memberReads, ...l.inline])
+      forwarded(use.door, file, use.line, use.member);
     for (const node of ensureFile(file).values()) {
       for (const n of node) {
         const called = calledNames(lines, n.fn);

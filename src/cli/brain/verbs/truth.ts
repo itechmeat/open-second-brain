@@ -188,13 +188,18 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
         return 0;
       }
       case "slots": {
-        const { computeTruthStateWithConflicts, normalizeEntityName, readClaimEvents } =
-          await claimsHandle.groups("entityNames", "ledger", "truth");
+        const { computeTruthStateWithConflicts, readClaimEvents } = await claimsHandle.groups(
+          "ledger",
+          "truth",
+        );
         const state = computeTruthStateWithConflicts(readClaimEvents(vault).events);
         const entityFilter = flags["entity"] as string | undefined;
-        const slots = state.slots.filter(
-          (s) => entityFilter === undefined || s.entity === normalizeEntityName(entityFilter),
-        );
+        let slots = state.slots;
+        if (entityFilter !== undefined) {
+          const { normalizeEntityName } = await claimsHandle.entityNames();
+          const entity = normalizeEntityName(entityFilter);
+          slots = slots.filter((s) => s.entity === entity);
+        }
         if (asJson) {
           okJson({ events: state.events, slots });
         } else {
