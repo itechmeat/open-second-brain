@@ -44,6 +44,9 @@ import { REMOTE_DENY_VISIBILITY_TOKEN, normToken, pageVisibility } from "../../g
 
 export const BRAIN_EXPORT_SCHEMA_VERSION = 1 as const;
 
+/** The schema version of the bank bundle, one for its export and its import. */
+export const BANK_BUNDLE_SCHEMA_VERSION = "1";
+
 /**
  * Why the collector denied a preference from the shared lanes. One value
  * today, matching `pageBlockReason`'s vocabulary in

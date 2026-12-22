@@ -38,6 +38,7 @@ import {
   redactForEgress,
 } from "../../../core/egress/guard.ts";
 import {
+  assertDestinationOutsideView,
   brainVerbContext,
   fail,
   info,
@@ -63,7 +64,7 @@ export async function cmdBrainKnowledgePack(argv: string[]): Promise<number> {
   try {
     switch (sub) {
       case "export":
-        return exportPack(rest);
+        return await exportPack(rest);
       case "preview":
         return previewPack(rest);
       case "install":
@@ -81,7 +82,7 @@ export async function cmdBrainKnowledgePack(argv: string[]): Promise<number> {
   }
 }
 
-function exportPack(argv: string[]): number {
+async function exportPack(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
     vault: { type: "string" },
     name: { type: "string" },
@@ -99,6 +100,7 @@ function exportPack(argv: string[]): number {
   }
   // A destination the caller names is no way past a migration gate.
   assertDestinationOutsideGatedVault(out);
+  await assertDestinationOutsideView(out, "folder");
   const select = (flags["select"] as string[] | undefined) ?? [];
 
   const selected = selectKnowledgePack(vault, select);

@@ -22,7 +22,8 @@ import {
 import { appendBrainNote } from "../../../src/core/brain/notes/note.ts";
 import { createNote } from "../../../src/core/brain/notes/create-note.ts";
 import { applyNoteRevert } from "../../../src/core/brain/notes/revert.ts";
-import { exportBankBundle, importBankBundle } from "../../../src/core/brain/portability/bundle.ts";
+import { exportBankBundle } from "../../../src/core/brain/portability/bundle.ts";
+import { importBankBundle } from "../../../src/core/brain/portability/bundle-import.ts";
 import { exportVaultGraph, importVaultGraph } from "../../../src/core/brain/portability/graph.ts";
 import { restorePreferences } from "../../../src/core/brain/portability/preference-restore.ts";
 import { writePreference } from "../../../src/core/rules/preference.ts";

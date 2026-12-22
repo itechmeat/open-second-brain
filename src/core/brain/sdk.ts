@@ -18,6 +18,7 @@
 import { permissionWarningSinkFor } from "../runtime/permission-warnings.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import type { DestructiveSnapshotGate } from "./types.ts";
+import type { NoteViewGuardPolicy } from "./notes/note-walk.ts";
 import type { CreateNoteInput, CreateNoteResult } from "./notes/create-note.ts";
 import { createNote } from "./notes/create-note.ts";
 import type { ExportedPreferencesJson, LlmsTxtExport } from "./portability/export.ts";
@@ -26,12 +27,8 @@ import {
   exportPreferencesLlmsTxt,
   exportPreferencesLlmsTxtDetailed,
 } from "./portability/export.ts";
-import {
-  type BankBundle,
-  type BankImportResult,
-  exportBankBundle,
-  importBankBundle,
-} from "./portability/bundle.ts";
+import { type BankBundle, exportBankBundle } from "./portability/bundle.ts";
+import { type BankImportResult, importBankBundle } from "./portability/bundle-import.ts";
 import {
   type GraphImportMode,
   type GraphImportResult,
@@ -124,7 +121,7 @@ export function createBrain(
   vault: string,
   configPath: string,
   snapshotGateForCall: () => DestructiveSnapshotGate,
-  policy: import("../rules/index.ts").RuleCallerPort,
+  policy: import("../rules/index.ts").RuleCallerPort & NoteViewGuardPolicy,
 ): BrainSdk {
   return {
     vault,

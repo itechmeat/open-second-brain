@@ -77,6 +77,7 @@ import type { McpSignalDrainHandle } from "./mcp-drain.ts";
 import { installMcpFaultGuard } from "./mcp-fault-guard.ts";
 import { callerCwd } from "../core/runtime/connection-context.ts";
 import {
+  assertDestinationOutsideView,
   NoVaultConfiguredError,
   normalizeFlagString,
   requireVault,
@@ -902,6 +903,7 @@ async function cmdExportConfig(argv: string[]): Promise<number> {
   const output = String(flags["output"]);
   // A destination the caller names is no way past a migration gate.
   assertDestinationOutsideGatedVault(output);
+  await assertDestinationOutsideView(output);
   try {
     mkdirSync(resolve(output, ".."), { recursive: true });
     writeFileSync(output, JSON.stringify(verdict.payload, sortedReplacer, 2) + "\n", "utf8");

@@ -24,6 +24,7 @@
  */
 
 import { existsSync } from "node:fs";
+import { isViewPageFile } from "../../fs-atomic.ts";
 import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../../paths/index.ts";
 import { join, relative } from "node:path";
 
@@ -99,6 +100,8 @@ export type RepairAction =
   | "skip-missing-source"
   | "skip-missing-target"
   | "skip-unsafe-path"
+  /** The source is a page of the human view, which only the view writer changes. */
+  | "skip-view-page"
   | "skip-null-endpoint-key"
   | "skip-ambiguous"
   /**
@@ -307,6 +310,10 @@ export function runRepairLane(
     }
     if (!existsSync(sourceAbs)) {
       decide("skip-missing-source");
+      continue;
+    }
+    if (isViewPageFile(sourceAbs)) {
+      decide("skip-view-page");
       continue;
     }
     const targetAbs = noteAbsPath(vault, candidate.target);

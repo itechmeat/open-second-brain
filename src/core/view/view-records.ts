@@ -46,7 +46,8 @@ import {
   type AppendInput,
 } from "../store/appender.ts";
 import { writeBlob } from "../store/blobs.ts";
-import { STORE_TMP_DIR, type StorePartition } from "../store/constants.ts";
+import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
+import { DAY_MS, STORE_TMP_DIR, type StorePartition } from "../store/constants.ts";
 import { canonicalBodyText, compareRecords, type StoreRecord } from "../store/envelope.ts";
 import { callerInput, opaqueFields, operationPrivacy } from "../store/operation-privacy.ts";
 import { withOperationPrivacy } from "../store/operation-scope.ts";
@@ -131,6 +132,31 @@ export function ingestedSinceLastRender(
   );
 }
 
+/** How long the same bytes met again after one render count as the version already kept. */
+const SAME_VERSION_MS = DAY_MS;
+
+/**
+ * Whether the bytes of checksum `sum`, met on `page` now, are the version
+ * of it already kept: no render stood since, or one did, no other version
+ * came after it and it is less than a day old (a second delivery around
+ * one render). The same bytes met later are the owner's again: they are
+ * kept again, so recover lists them for its full time.
+ */
+export function keptAlready(read: ViewCatchUp, page: string, sum: string, nowMs: number): boolean {
+  const versions = replacedVersions(read, page);
+  const newest = versions.findLast((v) => v.record.body["sum"] === sum);
+  if (newest === undefined) return false;
+  const renders = rendersOf(read, page).filter(
+    (r) => compareRecords(r.record, newest.record) > 0,
+  ).length;
+  if (renders === 0) return true;
+  return (
+    renders === 1 &&
+    versions.at(-1) === newest &&
+    nowMs - parseHlc(newest.record.hlc)!.physical < SAME_VERSION_MS
+  );
+}
+
 /**
  * The versions of `page` kept for recovery only (`recovery_only`, which
  * {@link ingestVersion} writes on every version not read into records),
@@ -194,6 +220,20 @@ export interface RecordOptions {
   readonly now?: () => number;
   /** The vault whose page references the privacy verdict resolves (none: regions only). */
   readonly vault: string | null;
+  /** The machine config the caller was started with (none: the machine's own). */
+  readonly configPath?: string;
+}
+
+/**
+ * Refuse to take an edit while the brain is stopped, in the words any
+ * content write is refused with: on a machine that keeps its pages the
+ * store's door does not see the freeze marker of the vault.
+ */
+export function assertEditsAdmitted(options: RecordOptions): void {
+  assertStoreNativeWrite({
+    vault: options.vault,
+    ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
+  });
 }
 
 /** Whether an edited text must stay out of `shared`. */
@@ -229,6 +269,9 @@ export function ingestVersion(
   const isPrivate = editIsPrivate(text, options.vault);
   const partition: StorePartition = isPrivate ? "private" : "shared";
   if (!store.partitions.has(partition)) throw new PartitionUnavailableError(partition, store.root);
+  // A stopped brain takes no edit: the page keeps it for the first pass
+  // after the stop. A version kept for recovery is no content write.
+  if (edits.length > 0) assertEditsAdmitted(options);
   const now = options.now !== undefined ? { now: options.now } : {};
   return withOperationPrivacy(isPrivate, () => {
     const blob = writeBlob(

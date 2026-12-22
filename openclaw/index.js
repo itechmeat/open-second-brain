@@ -137,12 +137,29 @@ function withWindowsSharingRetry(op, seams, beforeAttempt) {
     }
   }
 }
+function isViewPageText(text) {
+  return VIEW_PAGE_LINE_RE.test(text);
+}
+function isViewPageFile(path) {
+  if (!path.toLowerCase().endsWith(".md"))
+    return false;
+  try {
+    return isViewPageText(readFileSync(path, "utf8"));
+  } catch {
+    return false;
+  }
+}
+function assertNotViewPage(target) {
+  if (isViewPageFile(target))
+    throw new ViewPageWriteError(target);
+}
 function atomicWriteFileSync(target, contents, opts = {}) {
   const expected = opts.expectBefore;
   if (expected !== undefined)
     assertExpectedBefore(target, expected);
   if (opts.skipIfUnchanged && isUnchanged(target, contents))
     return false;
+  assertNotViewPage(target);
   withTempFile(target, contents, (tmpPath) => {
     if (expected !== undefined)
       assertExpectedBefore(target, expected);
@@ -183,6 +200,7 @@ function atomicWriteText(targetPath, candidate, opts = {}) {
   if (opts.skipIfUnchanged && isUnchanged(targetPath, candidate))
     return false;
   const deadline = opts.deadline;
+  assertNotViewPage(targetPath);
   withTempFile(targetPath, candidate, (tmpPath) => {
     if (deadline === undefined) {
       renameWithRetry(tmpPath, targetPath);
@@ -240,9 +258,19 @@ function withTempFile(target, contents, commit, mode = 420, flushDir) {
     throw err;
   }
 }
-var WINDOWS_TRANSIENT_RENAME_CODES, WINDOWS_RENAME_RETRY_BUDGET_MS = 2000, FILE_DRIFT_CODE = "FILE_DRIFT", FileDriftError;
+var WINDOWS_TRANSIENT_RENAME_CODES, WINDOWS_RENAME_RETRY_BUDGET_MS = 2000, VIEW_PAGE_LINE_RE, ViewPageWriteError, FILE_DRIFT_CODE = "FILE_DRIFT", FileDriftError;
 var init_fs_atomic = __esm(() => {
   WINDOWS_TRANSIENT_RENAME_CODES = new Set(["EPERM", "EACCES", "EBUSY"]);
+  VIEW_PAGE_LINE_RE = /^\uFEFF?[ \t]*<!-- open-second-brain-view store=\S+ page=/mu;
+  ViewPageWriteError = class ViewPageWriteError extends Error {
+    code = "VIEW_PAGE";
+    path;
+    constructor(path) {
+      super(`${basename(path)} is a page of the human view, written by the view writer only: ` + "a change there would count as the owner's edit. The write was refused and the page " + "left as it is; record the change with the tool of what the page shows");
+      this.name = "ViewPageWriteError";
+      this.path = path;
+    }
+  };
   FileDriftError = class FileDriftError extends Error {
     code = FILE_DRIFT_CODE;
     path;

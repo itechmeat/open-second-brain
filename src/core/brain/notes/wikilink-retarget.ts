@@ -15,7 +15,7 @@ import {
 } from "node:fs";
 import { join, posix, relative, sep } from "node:path";
 
-import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { atomicWriteFileSync, isViewPageText } from "../../fs-atomic.ts";
 import { realpathInsideVault } from "../../path-safety.ts";
 import { formatFrontmatter, parseFrontmatterText } from "../../vault.ts";
 import { requirePolicyOperations } from "../../paths/index.ts";
@@ -124,6 +124,14 @@ export interface RetargetWikilinksOptions {
    * under a new name rather than a different subject.
    */
   readonly neverRewrite?: ReadonlyArray<string>;
+  /**
+   * Whether a vault-relative path is a page of the human view whose edits
+   * count as the owner's. Such a page, and any
+   * file that holds the id line of one, is read and listed but never
+   * matched nor rewritten: the view renders it from the records, and a
+   * link changed on the page would be read back as the owner's edit.
+   */
+  readonly viewPage?: (rel: string) => boolean;
   /**
    * The vault-relative paths the caller may read. A file the predicate
    * refuses is never opened, never matched, never rewritten and never
@@ -476,11 +484,12 @@ export function retargetWikilinks(
       continue;
     }
     files.push(file.rel);
+    if (isViewPageText(raw)) continue;
     const segments = segmentCode(raw);
     const prose = segments.filter((segment) => !segment.code);
-    if (ordered.some((retarget) => prose.some((s) => mentionsIn(s.text, retarget.from)))) {
-      matched.push(file.rel);
-    }
+    if (!ordered.some((retarget) => prose.some((s) => mentionsIn(s.text, retarget.from)))) continue;
+    if (opts.viewPage?.(file.rel) === true) continue;
+    matched.push(file.rel);
     if (!apply) continue;
     if (neverRewrite.some((prefix) => policy.pathCovers(prefix, file.rel))) continue;
     const next = segments
