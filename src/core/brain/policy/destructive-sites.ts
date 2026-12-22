@@ -804,10 +804,10 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         "removes or renames aside the device token copy only when its recorded hash matches or the vault copy has the expected bytes, and clears its own temp file; custody state is outside Brain.",
     },
     "src/core/store-migration/exporters.ts": {
-      calls: ["rmSync"],
+      calls: ["renameSync", "rmSync"],
       recovery: UNARCHIVED_BRAIN,
       reason:
-        "rollback exporters write the legacy tree from the verified store fold and delete only a signal or lane page whose fold removed it; the migration backup and rollback journal stay until rollback completes.",
+        "rollback exporters write the legacy tree from the verified store fold, each page staged and renamed over its place, and delete only a signal or lane page whose fold removed it; the migration backup and rollback journal stay until rollback completes.",
     },
     "src/core/store-migration/journal.ts": {
       calls: ["rmSync"],

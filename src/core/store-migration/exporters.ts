@@ -33,16 +33,19 @@
 
 import {
   appendFileSync,
+  chmodSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   realpathSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { atomicWriteFileSync } from "../fs-atomic.ts";
+import { renameWithRetry } from "../fs-atomic.ts";
 import { canonicalJson } from "../integrity/index.ts";
 import { containedRecordPath } from "../record-path.ts";
 
@@ -156,12 +159,32 @@ function brainPath(vault: string, rel: unknown): string | null {
  */
 export type BeforeReplace = (path: string, next: string | null) => void;
 
-/** Atomic: a stop leaves the page as it was or as `text`. A link and the file's mode are kept. */
+/**
+ * Write the page whole: a stop leaves it as it was or as `text`. It is
+ * staged beside its place under a short name of an atomic write in flight,
+ * so a page whose name fills the file system's limit is written too, and
+ * takes the mode of the file it replaces. A link stays a link.
+ */
 function write(path: string, text: string, before?: BeforeReplace): void {
   before?.(path, text);
+  mkdirSync(dirname(path), { recursive: true });
   const there = statSync(path, { throwIfNoEntry: false });
-  if (there === undefined) atomicWriteFileSync(path, text);
-  else atomicWriteFileSync(realpathSync(path), text, { mode: there.mode & 0o777 });
+  const linked = lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true;
+  if (linked && there === undefined) {
+    // A link whose file is gone: written through it, no page is there to cut short.
+    writeFileSync(path, text);
+    return;
+  }
+  const target = linked ? realpathSync(path) : path;
+  const staged = join(dirname(target), `.page.${process.pid}.${Date.now()}.0.tmp`);
+  try {
+    writeFileSync(staged, text);
+    if (there !== undefined) chmodSync(staged, there.mode & 0o777);
+    renameWithRetry(staged, target);
+  } catch (error) {
+    rmSync(staged, { force: true });
+    throw error;
+  }
 }
 
 function remove(path: string, before: BeforeReplace | undefined): void {

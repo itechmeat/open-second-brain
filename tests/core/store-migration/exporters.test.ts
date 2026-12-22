@@ -4,7 +4,17 @@
  * events of a fresh run stay two rows.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
@@ -154,5 +164,73 @@ describe("exportRecords, signal pages", () => {
       expect(existsSync(moved)).toBe(false);
       expect(existsSync(join(vault, "Brain", "inbox", "x.md"))).toBe(!forgotten);
     });
+  }
+});
+
+describe("exportRecords, how a page is written", () => {
+  const signalAt = (path: string): StoreRecord =>
+    appendRecord(
+      openStore({ root: store.root, device: "dev-a" }),
+      {
+        partition: "shared",
+        stream: "events",
+        kind: "signal",
+        agent: "t",
+        body: {
+          authority: "human",
+          id: "sig-mine",
+          topic: "mine",
+          path,
+          frontmatter: { id: "sig-mine" },
+        },
+      },
+      { now: () => Date.UTC(2026, 10, 8, 9) },
+    ).record;
+  const inbox = (): string => join(vault, "Brain", "inbox");
+  const write = (name: string): void => {
+    const record = signalAt(`Brain/inbox/${name}`);
+    mkdirSync(inbox(), { recursive: true });
+    exportRecords(vault, "dev-a", { records: [record], all: [record] }, journal());
+  };
+
+  test("a page whose name fills the limit of the file system is written, and nothing beside it", () => {
+    const name = `${"n".repeat(240)}.md`;
+    write(name);
+    write(name);
+    expect(readdirSync(inbox())).toEqual([name]);
+    expect(readFileSync(join(inbox(), name), "utf8")).toContain("sig-mine");
+  });
+
+  test.skipIf(process.platform === "win32")(
+    "the page keeps its mode under a narrower umask",
+    () => {
+      mkdirSync(inbox(), { recursive: true });
+      const page = join(inbox(), "x.md");
+      writeFileSync(page, "old\n");
+      chmodSync(page, 0o664);
+      const umask = process.umask(0o077);
+      try {
+        write("x.md");
+      } finally {
+        process.umask(umask);
+      }
+      expect(readFileSync(page, "utf8")).toContain("sig-mine");
+      expect(statSync(page).mode & 0o777).toBe(0o664);
+    },
+  );
+
+  for (const gone of [false, true]) {
+    test.skipIf(process.platform === "win32")(
+      `a linked page stays a link, its file ${gone ? "gone" : "there"}`,
+      () => {
+        mkdirSync(inbox(), { recursive: true });
+        const file = join(vault, "Brain", "linked.md");
+        if (!gone) writeFileSync(file, "old\n");
+        symlinkSync("../linked.md", join(inbox(), "x.md"));
+        write("x.md");
+        expect(lstatSync(join(inbox(), "x.md")).isSymbolicLink()).toBe(true);
+        expect(readFileSync(file, "utf8")).toContain("sig-mine");
+      },
+    );
   }
 });

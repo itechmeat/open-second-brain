@@ -264,11 +264,23 @@ function writeRestoreRecord(dir: string, record: RestoreRecord): RestoreRecord {
   return record;
 }
 
-/** Where the unfinished rollback of `runId` copied the tree or its edited pages, or null. */
-function keptSoFar(dir: string, runId: string): string | null {
-  return (
-    readState(dir)?.legacy_tree_kept ?? readRestoreRecord(dir, runId)?.legacy_tree_kept ?? null
-  );
+/**
+ * What the error of a stopped rollback of `runId` adds: where the tree or
+ * its edited pages were copied, since the run may never be resumed. A
+ * record that cannot be read never hides why the run stopped.
+ */
+function keptNote(dir: string, runId: string): string {
+  let kept: string | null;
+  try {
+    kept =
+      readState(dir)?.legacy_tree_kept ?? readRestoreRecord(dir, runId)?.legacy_tree_kept ?? null;
+  } catch (unread) {
+    return `; where the legacy tree was copied cannot be read: ${(unread as Error).message}`;
+  }
+  return kept === null
+    ? ""
+    : `; what stood in the legacy tree is kept in ${kept} (a later copy, if one was needed, ` +
+        "is beside it with a number added)";
 }
 
 /** The journal line a record gets before its write; its id alone follows the write. */
@@ -976,12 +988,8 @@ export function rollbackMigration(
       legacy_tree_kept: kept.state().legacy_tree_kept ?? null,
     };
   } catch (error) {
-    // The run may never be resumed: what it copied aside is named now.
-    const kept = keptSoFar(dir, checked.migration.run_id);
-    if (kept !== null && error instanceof Error) {
-      error.message += `; what stood in the legacy tree is kept in ${kept}`;
-    }
     failure = { error };
+    if (error instanceof Error) error.message += keptNote(dir, checked.migration.run_id);
     throw error;
   } finally {
     edits?.close();

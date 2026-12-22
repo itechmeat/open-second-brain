@@ -443,29 +443,17 @@ describe("a rollback stopped after the tree was restored", () => {
 
   test("a stop in the middle of writing a page back leaves the page whole", () => {
     const m = changedSince();
-    const writeFile = fs.writeFileSync;
-    const write = fs.writeSync;
-    const half = (text: string): string => text.slice(0, Math.floor(text.length / 2));
-    // Whichever call writes the page: half of it reaches the disk, then the run stops.
-    const spies = [
-      spyOn(fs, "writeFileSync").mockImplementation(((file: string, data: string) => {
-        if (!String(data).includes(STORED)) return writeFile(file, data);
-        writeFile(file, half(data));
-        throw new Error(STOPPED);
-      }) as never),
-      spyOn(fs, "writeSync").mockImplementation(((fd: number, data: Buffer, ...rest: number[]) => {
-        const text = Buffer.from(data).toString("utf8");
-        if (!text.startsWith("---") || !text.includes(STORED)) {
-          return (write as (...a: unknown[]) => number)(fd, data, ...rest);
-        }
-        write(fd, half(text));
-        throw new Error(STOPPED);
-      }) as never),
-    ];
+    const real = fs.writeFileSync;
+    // Half of the page reaches the disk, then the run stops.
+    const spy = spyOn(fs, "writeFileSync").mockImplementation(((file: string, data: string) => {
+      if (!String(data).includes(STORED)) return real(file, data);
+      real(file, data.slice(0, Math.floor(data.length / 2)));
+      throw new Error(STOPPED);
+    }) as never);
     try {
       expect(() => rollback(m.a.vault)).toThrow(STOPPED);
     } finally {
-      for (const spy of spies) spy.mockRestore();
+      spy.mockRestore();
     }
     expect(text(m, PAGE)).toBe(m.before.get(PAGE)!);
     const result = rollback(m.a.vault);
