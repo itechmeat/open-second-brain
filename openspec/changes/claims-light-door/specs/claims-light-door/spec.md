@@ -69,7 +69,7 @@ A name that a kernel door declares SHALL be neither an export of the claims door
 
 ### Requirement: Claims routes load only the groups they read
 
-A handler that loads the claims door SHALL load only the groups whose members it reads, at the point where it needs them, and SHALL pass no bound group on whole. A composer that answers a port naming every member up front SHALL load the groups of that port. No route and no hook SHALL load more source files than on the base, and outputs, exit codes, registrations, schemas and stored bytes SHALL not change.
+A handler that loads the claims door SHALL load only the groups whose members it reads, at the point where it needs them, and SHALL pass no bound group on whole. The tension command and tool and `brain_claims`, whose operations share one group (`tensions` and `claimGraph`), MAY load that group before they check the operation name; a `verify` of tensions SHALL load `tensionVerdicts` in its own branch. A composer that answers a port naming every member up front SHALL load the groups of that port. No route and no hook SHALL load more source files than on the base, and outputs, exit codes, registrations, schemas and stored bytes SHALL not change.
 
 #### Scenario: The owned commands and tools
 
