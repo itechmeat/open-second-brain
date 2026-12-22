@@ -29,6 +29,7 @@ import { machineConfiguredVault, resolveVault } from "../../config.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { stateRootDir, isoDateAt } from "../../paths/index.ts";
 import { STORE_IDENTITY_FILE, STORE_PARTITIONS } from "../../store/constants.ts";
+import { withLocalLock } from "../../store/local-lock.ts";
 import { resolveStoreRoot, StoreRootInsideVaultError } from "../../store/store-paths.ts";
 import type { ConfigDiscovery } from "../../types.ts";
 import {
@@ -262,7 +263,6 @@ export function adoptLegacyDreamTriggerRecord(
     if (!existsSync(legacyPath)) return;
     if (triggerStoreRoot(config, env, machineConfiguredVault(config)) !== storeRoot) return;
     if (existsSync(dreamTriggerClaimPath(legacyPath))) return;
-    const { withLocalLock } = require("../../store/local-lock.ts") as LocalLockModule;
     withLocalLock(legacyPath, () => {
       const legacy = readDreamTriggerRecord(legacyPath, legacyRoot);
       if (legacy === null) return;
@@ -399,8 +399,6 @@ export function writeDreamTriggerRecord(path: string, record: DreamTriggerRecord
   atomicWriteFileSync(path, `${JSON.stringify(record, null, 2)}\n`);
 }
 
-type LocalLockModule = typeof import("../../store/local-lock.ts");
-
 /**
  * Change the record of `storeRoot` at `path` under its device-local lock:
  * `change` gets the record as it is now (an empty one when unknown) and
@@ -412,9 +410,6 @@ export function updateDreamTriggerRecord(
   storeRoot: string,
   change: (current: DreamTriggerRecord) => DreamTriggerRecord | null,
 ): DreamTriggerRecord | null {
-  // Loaded here: the closed-day path never writes and must not pay for
-  // the lock modules.
-  const { withLocalLock } = require("../../store/local-lock.ts") as LocalLockModule;
   return withLocalLock(path, () => {
     const current = readDreamTriggerRecord(path, storeRoot) ?? emptyDreamTriggerRecord(storeRoot);
     const next = change(current);

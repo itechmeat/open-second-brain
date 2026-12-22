@@ -9,7 +9,7 @@
  */
 
 import { BAND_RANK, computeConfidence, rebandConfidence } from "../rules/confidence.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import { classifyFreshnessTrend, type PlatformDirsEnv } from "../paths/index.ts";
 import type { PlanState, ScanResult } from "./dream-plan.ts";
 import {
   BRAIN_LOG_EVENT_KIND,
@@ -22,7 +22,6 @@ import { preferencesStoreOnly, storePreferenceEntry } from "../rules/preference-
 import { countersForShared } from "../store/read/store-entities.ts";
 import { isPinned } from "./pin.ts";
 import { wouldRewritePreference } from "../rules/preference.ts";
-import { classifyFreshnessTrend } from "./freshness-trend.ts";
 import { parseWikilink, renderPrefLink } from "../brain/wikilink.ts";
 import {
   BRAIN_APPLY_RESULT,

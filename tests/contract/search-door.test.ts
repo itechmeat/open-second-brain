@@ -502,7 +502,6 @@ const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<st
   },
   table: { "src/mcp/search-tools.ts": ["search-options-descriptor.ts"] },
   forwarder: {
-    "src/core/dream/freshness-trend.ts": ["freshness-trend.ts"],
     "src/core/brain/temporal/render/activity-line.ts": ["activity-line.ts"],
   },
   "start path": {

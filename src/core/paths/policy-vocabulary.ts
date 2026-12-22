@@ -590,3 +590,6 @@ export const DREAM_REPLAY_BEHIND_CODE = "dream_replay_behind";
 export const DEFAULT_FACT_ROLLUP_THRESHOLD = 20;
 /** New fact-rollups since the last rollup that trigger a rollup -> identity step. */
 export const DEFAULT_ROLLUP_IDENTITY_THRESHOLD = 5;
+
+/** How alike two rules read before the digest suggests to merge them, and the floor of a cross-topic promotion. */
+export const JACCARD_MERGE_SUGGEST_THRESHOLD = 0.6;

@@ -8,8 +8,12 @@
  * carries none of these signals ranks bit-identically.
  */
 
-import { PAGE_TIER_DEFAULT, readTier, type PageTier } from "../../paths/index.ts";
-import { parseFreshnessTrend } from "../freshness-trend.ts";
+import {
+  PAGE_TIER_DEFAULT,
+  parseFreshnessTrend,
+  readTier,
+  type PageTier,
+} from "../../paths/index.ts";
 import { observedReuseRates } from "../../audit/observed-use.ts";
 import { effectiveActivation, halfLifeDays, resolveActivationKind } from "../activation/decay.ts";
 import { CO_ACCESS_MIN_COUNT, readActivationState } from "../activation/store.ts";

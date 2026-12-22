@@ -13,7 +13,6 @@
 {"rule":"D1","file":"src/core/dream/dream-apply.ts","target":"src/core/rules/rule-state-place.ts"}
 {"rule":"D1","file":"src/core/dream/dream-apply.ts","target":"src/core/rules/signal-state.ts"}
 {"rule":"D1","file":"src/core/dream/dream-outcome.ts","target":"src/core/rules/retire-siblings.ts"}
-{"rule":"D1","file":"src/core/dream/dream-plan-cross-topic.ts","target":"src/core/rules/merge-candidates.ts"}
 {"rule":"D1","file":"src/core/dream/dream-plan-topics.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/core/dream/dream-plan-topics.ts","target":"src/core/rules/expiration.ts"}
 {"rule":"D1","file":"src/core/dream/dream-plan-topics.ts","target":"src/core/rules/trust/self-approval-guardrail.ts"}
@@ -32,7 +31,6 @@
 {"rule":"D1","file":"src/core/dream/dream.ts","target":"src/core/rules/active.ts"}
 {"rule":"D1","file":"src/core/dream/dream.ts","target":"src/core/rules/lessons.ts"}
 {"rule":"D1","file":"src/core/dream/dream.ts","target":"src/core/rules/signal-archive.ts"}
-{"rule":"D1","file":"src/core/dream/freshness-trend.ts","target":"src/core/search/freshness-trend.ts"}
 {"rule":"D1","file":"src/core/dream/owner/status.ts","target":"src/core/brain/policy/load.ts"}
 {"rule":"D1","file":"src/core/dream/queue/agent-executor.ts","target":"src/core/decision-model/config.ts"}
 {"rule":"D1","file":"src/core/dream/queue/decision-executor.ts","target":"src/core/decision-model/config-types.ts"}
@@ -56,4 +54,3 @@
 {"rule":"D1","file":"src/core/dream/salience-gate.ts","target":"src/core/rules/confidence.ts"}
 {"rule":"D1","file":"src/core/dream/salience-gate.ts","target":"src/core/rules/lessons.ts"}
 {"rule":"L1","file":"src/core/dream/trigger/check.ts","count":1}
-{"rule":"L1","file":"src/core/dream/trigger/record.ts","count":2}

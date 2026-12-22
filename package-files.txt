@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9030559 bytes
-# Maximum unpacked size: 30905023 bytes
+# Maximum packed size: 9030746 bytes
+# Maximum unpacked size: 30910614 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -918,7 +918,6 @@ src/core/brain/temporal/citations.ts
 src/core/brain/temporal/daily-brief.ts
 src/core/brain/temporal/event-at-reach.ts
 src/core/brain/temporal/foresight.ts
-src/core/brain/temporal/freshness-trend.ts
 src/core/brain/temporal/monthly-review.ts
 src/core/brain/temporal/morning-brief.ts
 src/core/brain/temporal/operator-snapshot.ts
@@ -1153,7 +1152,6 @@ src/core/dream/dream-summary.ts
 src/core/dream/dream-types.ts
 src/core/dream/dream-workrun.ts
 src/core/dream/dream.ts
-src/core/dream/freshness-trend.ts
 src/core/dream/owner/constants.ts
 src/core/dream/owner/create.ts
 src/core/dream/owner/fold.ts
@@ -1662,7 +1660,6 @@ src/core/search/feedback-capture.ts
 src/core/search/feedback.ts
 src/core/search/file-recall.ts
 src/core/search/freshen.ts
-src/core/search/freshness-trend.ts
 src/core/search/fts-match-mode.ts
 src/core/search/fts-safety.ts
 src/core/search/fts.ts

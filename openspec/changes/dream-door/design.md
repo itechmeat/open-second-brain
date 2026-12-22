@@ -139,7 +139,8 @@ A name goes to a file of the kernel or of storage that already holds its subject
 | `DREAM_WORK_TAKE`, `DREAM_WORK_ANSWER`, `DREAM_WORK_FINISH`, `DREAM_EXECUTOR_TOOLS`, `DREAM_EXECUTOR_SERVER_NAME` | the same file; the executor server reads them while it loads |
 | `DREAM_OWNER_STATE_DIR`, `DREAM_PASS_LOCK` | `src/core/paths/device-state.ts`; both modules import them from the door |
 | `DREAM_STEP`, `DREAM_STEP_RUNNABLE`, `DREAM_GATE`, `DREAM_GATE_NAMES`, `DREAM_NOT_OWNER_CODE`, `DREAM_REPLAY_BEHIND_CODE`, `DEFAULT_FACT_ROLLUP_THRESHOLD`, `DEFAULT_ROLLUP_IDENTITY_THRESHOLD` | `src/core/paths/policy-vocabulary.ts`, exported by the door. Tool schemas, usage lines, the error table and `src/core/brain/config-template.ts` read them while they load |
-| `freshness-trend.ts` of the unit | it only forwards names of search. `dream-refresh.ts` gets `classifyFreshnessTrend` as a member of D1 and the types from the door of search, and `src/core/brain/temporal/freshness-trend.ts` reads the declaring file by its recorded edge. The file is removed in the slice of D1, not before |
+| `classifyFreshnessTrend` with its types, and the other names of `src/core/search/freshness-trend.ts` | `src/core/paths/time.ts`, exported by the door. The classifier is a pure function of the instant and the evidence, and it has three readers in three units: the refresh of a pass, the ranking of a search and `src/core/brain/temporal/belief-evolution.ts`. A group of the search handle would make the commands of the last one load the search door, and the forwarder under `temporal/` has no recorded edge to the declaring file. The declaring file and both forwarders are removed |
+| `JACCARD_MERGE_SUGGEST_THRESHOLD` | `src/core/paths/policy-vocabulary.ts`, exported by the door; `dream-plan-cross-topic.ts` reads it while it loads |
 
 The names go into files of the declared kernel module and not into the flat files `types.ts` and `path-constants.ts`, which no module has claimed yet. The doors of `core/paths` and `core/text` are pinned, so the change has a delta for `kernel-doors`, and the contract pages and the inventory of `tests/contract/kernel-doors.test.ts` change with it. Task 2.2 compares the load set of every point that loads one of these names.
 
@@ -167,7 +168,7 @@ There is no common container. A function declares a `Pick` of what it reads. `dr
 | secrets | type `OwnerProtection` | Decision 3 |
 | policy | `loadBrainConfig`, `resolveGuardrails` | D1, from the new read group `dreamSettings`. No group holds `resolveGuardrails` today, so it is a new member of the handle; `owner/status.ts` takes the first name as a member of its own port |
 | notes | `linkCandidateSchemaHint`, `buildLinkCandidateManifest` | D1, from the group of the notes handle that holds them, or their kernel home. They are moving; task 0.2 finds their owner |
-| search | `classifyFreshnessTrend` | D1, from the new read group `trendReads`; the group `text` that holds it loads a dozen files beside its own |
+| search | `classifyFreshnessTrend` | Decision 3 |
 | rules | `preferencePageProse` of `queue/rollup-work.ts` | a member of `dreamPass`; the context of a work operation carries it to the pass and to the executor alike |
 | store migration | `repairLaneEntryIds` | D1, from the new group `laneRepair` |
 | store migration | `beginWorkerLogAttempt`, `workerLogAttemptHeader` | its group `worker`, awaited by the caller of the due step |
@@ -187,7 +188,7 @@ The new groups are needed because the existing ones are too wide: for the pass t
 
 1. The port carries the value. D4 holds the configuration path, each function of the unit takes it from its caller and hands it to everything it calls, and no file of the unit asks for a default.
 2. The scope is the safety net only. It stays where the correction put it, at the entries, for readers of other units deep below a pass.
-3. No new code relies on the scope alone. No slice adds a call of `withConfigFile` or `operationConfigPath`; the door test pins their present callers. A lower function that takes no configuration gets a parameter, or is listed with its owner as a call only the scope covers.
+3. No new code relies on the scope alone. No slice adds a call of `withConfigFile` or `operationConfigPath`, with one exception: the listing of the staged bundles was the one entry the correction left outside the scope, and G5 found it reading the decoy store. The door test pins the present callers. A lower function that takes no configuration gets a parameter, or is listed with its owner as a call only the scope covers.
 4. The proof is the second run of G5, in a copy where the scope does nothing: it must stay green for every call of the unit. An `AsyncLocalStorage` scope also does not reach another process, so the launched worker and the agent keep getting the path by argument and environment.
 
 **Synchronous callers.** A group is awaited by the nearest asynchronous caller and its members are passed down. No synchronous function becomes asynchronous except where this table says so:

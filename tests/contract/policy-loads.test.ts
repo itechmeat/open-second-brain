@@ -31,6 +31,7 @@ const GROUPS = [
   "binding",
   "settingReads",
   "checkpoint",
+  "dreamSettings",
 ] as const;
 
 const STATIC_POLICY_FILES = [
@@ -114,8 +115,13 @@ describe("the load shape of the policy door", () => {
     const { importsByMethod } = openerFacts(OPEN);
     expect(importsByMethod.get("settingReads")).toEqual(["./load.ts", "./settings-source.ts"]);
     expect(importsByMethod.get("checkpoint")).toEqual(["./safeguard.ts"]);
+    expect(importsByMethod.get("dreamSettings")).toEqual(["./load.ts", "./blocks/guardrails.ts"]);
     const reached = new Set<string>();
-    const queue = ["src/core/brain/policy/load.ts", "src/core/brain/policy/settings-source.ts"];
+    const queue = [
+      "src/core/brain/policy/load.ts",
+      "src/core/brain/policy/settings-source.ts",
+      "src/core/brain/policy/blocks/guardrails.ts",
+    ];
     for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
       if (reached.has(file)) continue;
       reached.add(file);

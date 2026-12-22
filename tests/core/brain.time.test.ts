@@ -2,12 +2,12 @@
  * Brain time helpers.
  */
 
-import { compactRunStampAt, isoDateAt, isoSecondAt } from "../../src/core/paths/index.ts";
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
-import { isoSecond, relativeAge } from "../../src/core/brain/time.ts";
+import { compactRunStamp, isoDate, isoSecond, relativeAge } from "../../src/core/brain/time.ts";
+import { compactRunStampAt, isoDateAt, isoSecondAt } from "../../src/core/paths/index.ts";
 import { lexCode } from "../helpers/source-lexer.ts";
 import { SOURCE_SCAN_BUDGET_MS } from "../helpers/source-scan-timeout.ts";
 

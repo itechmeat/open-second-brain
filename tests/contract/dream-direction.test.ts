@@ -47,7 +47,6 @@ const EDGES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "src/core/rules/lifecycle/signal-records.ts",
     "src/core/rules/lifecycle/tombstone-read.ts",
     "src/core/rules/memory-pages.ts",
-    "src/core/rules/merge-candidates.ts",
     "src/core/rules/preference-body.ts",
     "src/core/rules/preference-store.ts",
     "src/core/rules/preference-txn.ts",
@@ -58,7 +57,6 @@ const EDGES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "src/core/rules/signal-state.ts",
     "src/core/rules/signal.ts",
     "src/core/rules/trust/self-approval-guardrail.ts",
-    "src/core/search/freshness-trend.ts",
   ],
   later: ["src/core/commitments/decisions/receipts.ts"],
 };

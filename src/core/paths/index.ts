@@ -82,7 +82,11 @@ export {
   skillBenchmarkRelPath,
 } from "./skill-benchmark-path.ts";
 export {
+  DEFAULT_TREND_WINDOWS,
+  FRESHNESS_TRENDS,
   MS_PER_DAY,
+  classifyFreshnessTrend,
+  parseFreshnessTrend,
   VALID_FROM_KEY,
   VALID_UNTIL_KEY,
   boundaryToMs,
@@ -90,7 +94,14 @@ export {
   isValidAt,
   msToWholeDays,
 } from "./time.ts";
-export type { ValidityBounds } from "./time.ts";
+export type {
+  ClassifyFreshnessTrendInput,
+  FreshnessTrend,
+  FreshnessTrendReport,
+  TrendEvidenceEvent,
+  TrendWindows,
+  ValidityBounds,
+} from "./time.ts";
 export {
   APP_DIR_NAME,
   cacheBaseDir,
@@ -496,6 +507,7 @@ export type {
 export {
   DEFAULT_FACT_ROLLUP_THRESHOLD,
   DEFAULT_ROLLUP_IDENTITY_THRESHOLD,
+  JACCARD_MERGE_SUGGEST_THRESHOLD,
   DREAM_GATE,
   DREAM_GATE_NAMES,
   DREAM_NOT_OWNER_CODE,
