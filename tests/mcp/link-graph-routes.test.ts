@@ -137,6 +137,7 @@ describe("the link graph tools with a door at their demand point", () => {
         env,
         ROUTE_NOW_ISO,
       );
+      expect(tool.pin).toBeLessThan(tool.base);
       expect(trace.exitCode).toBe(0);
       expect(JSON.parse(trace.stdout)).toEqual(tool.answer);
       console.log(`${tool.label} loads ${trace.files.length} src files (before ${tool.base})`);

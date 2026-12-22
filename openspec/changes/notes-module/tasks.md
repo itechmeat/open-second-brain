@@ -109,7 +109,7 @@ Sections 0, 8 and 9 hold for every part and are ticked for every part, the follo
 - [x] 7.16 First group of the follow-up: the marker grammar, the note walk, the merged links and the link rewrite reach their seven synchronous importers from the caller, and nine recorded edges end (design Decision 14).
 - [x] 7.17 Second group of the follow-up: the doctor pass, the page lint, the stale dependency audit, the ingest and the intake take the record reads, the merge chain, the marker grammar and the review queue from the caller, `src/core/brain/pending.ts` is removed, and 15 recorded edges end (design Decision 15).
 - [x] 7.18 Third group of the follow-up: the in-process SDK, the session checkpoint and the session capture take the note writers and the marker readers through the door, and the last three recorded edges end (design Decision 16).
-- [x] 7.14 The follow-up part: the 23 synchronous importers under `src/core/` take their notes operations from a value they already receive, with the required members checked first by a `TypeError` naming the member, and their recorded edges end (design Decision 13 item 9). The archive of 7.11 follows it.
+- [x] 7.14 The follow-up part: the 21 synchronous importers under `src/core/` take their notes operations from a value they already receive, with the required members checked first by a `TypeError` naming the member, and their recorded edges end (design Decision 13 item 9). The archive of 7.11 follows it.
 
 ## 8. Gates for every part
 
