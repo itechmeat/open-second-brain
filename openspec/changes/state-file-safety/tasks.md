@@ -10,4 +10,6 @@
 - [x] 8. `docs/brain-store.md`, declared write sites and seeded faults
 - [x] 9. Copies, hashes and comparisons in steps
 - [x] 10. A snapshot that survives a vanished lock and misses no renamed page
-- [ ] 11. Archive the change
+- [x] 11. A running process that follows a store created, a switch or a rollback made beside it
+- [x] 12. A rollback that writes back or names what another process recorded while it ran
+- [ ] 13. Archive the change

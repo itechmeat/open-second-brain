@@ -56,6 +56,8 @@ import { dirname, join, relative, sep } from "node:path";
 import { BRAIN_ROOT_REL, DERIVED_STORE_DIR } from "../brain/path-constants.ts";
 
 import { ensureInsideVault } from "../path-safety.ts";
+import { switchMarkerStamp } from "../store/store-only.ts";
+import { configuredStoreStamp } from "../store/store-paths.ts";
 import {
   configuredStoreId,
   deviceStateDir,
@@ -169,13 +171,48 @@ export function machineStateLocation(
   vault: string | null,
   configPath?: string,
 ): MachineStateLocation {
-  const layout = stateLayout(vault, configPath);
+  return settled(stateLayout(vault, configPath));
+}
+
+function settled(layout: StateLayout): MachineStateLocation {
   for (const step of settleSteps(layout)) {
     if (step.kind === "adopt") adoptOnce(step.from, step.to);
     else if (step.kind === "seed") seedFromVaultOnce(step.vault, step.root);
     else restoreBackupOnce(step.local);
   }
   return locationOf(layout);
+}
+
+/** A location with what it was found under ({@link rememberedStateLocation}). */
+interface RememberedLocation {
+  readonly location: MachineStateLocation;
+  readonly foundUnder: string;
+  /** Found because the vault holds no `Brain/`, so that is looked at again. */
+  readonly fresh: boolean;
+}
+const REMEMBERED = new Map<string, RememberedLocation>();
+
+/**
+ * {@link machineStateLocation} of `vault` for a check made before every
+ * write: a device-local location is kept while the switch marker and the
+ * machine config are the files it was found under, which costs two stats
+ * (three for a fresh vault). Another process may create a store, switch
+ * the machine or roll it back while this one runs, so nothing is kept
+ * before a store exists or for an unswitched machine.
+ */
+export function rememberedStateLocation(vault: string): MachineStateLocation {
+  // Taken before the lookup: a change during it makes the next call look again.
+  const foundUnder = `${switchMarkerStamp()}\u0000${configuredStoreStamp()}`;
+  const kept = REMEMBERED.get(vault);
+  if (kept?.foundUnder === foundUnder && !(kept.fresh && existsSync(join(vault, BRAIN_ROOT_REL)))) {
+    return kept.location;
+  }
+  const layout = stateLayout(vault, undefined);
+  const location = settled(layout);
+  if (layout.kind !== "vault" && layout.storeId !== null) {
+    REMEMBERED.set(vault, { location, foundUnder, fresh: layout.kind === "fresh" });
+  } else REMEMBERED.delete(vault);
+  return location;
 }
 
 /** One move of the settling lookup, in the order it makes them. */
@@ -404,6 +441,7 @@ function subfolders(dir: string): string[] {
 /** Forget what this process cached. For tests that recreate stores and state dirs. */
 export function forgetMachineStateCache(): void {
   forgetStateLayoutCache();
+  REMEMBERED.clear();
   RESTORED.clear();
   ADOPTED.clear();
 }

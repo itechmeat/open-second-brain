@@ -1563,6 +1563,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
         "view-writer-claim": 1,
         "dream-owner-claim": 1,
       },
+      only_in_store: [],
       ledger_rows_kept: {},
       refused: [],
       unswitched: "<id>",

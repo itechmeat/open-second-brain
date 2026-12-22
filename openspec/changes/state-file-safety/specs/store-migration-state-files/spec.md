@@ -63,6 +63,34 @@ The removal marker, the import watermark and the import throttle SHALL be kept p
 - **WHEN** the legacy trees of two vaults of one store are removed on one machine
 - **THEN** each vault still finds its own archive
 
+### Requirement: A running process follows this machine's state
+
+Where this machine's state lives, and that the machine is switched, SHALL be remembered by a process only while the switch marker, the machine configuration and the vault are as they were when it was found. A process started before a store was created, the machine was switched or a migration was rolled back SHALL follow the change at its next write, and SHALL honour a freeze set after it.
+
+#### Scenario: A server was running before the store existed
+
+- **WHEN** another process creates the store and freezes the vault
+- **THEN** the server refuses the next write and names the freeze
+
+#### Scenario: A server was running before a rollback
+
+- **WHEN** another process rolls the machine back to the legacy tree
+- **THEN** the server writes the vault again, not the store
+
+### Requirement: A rollback loses no record written beside it
+
+A rollback SHALL write back into the legacy tree, once, each record another process adds to the store before the machine's switch is cleared, and SHALL name in its report each record of this machine added after its last read of the store.
+
+#### Scenario: A note is written while the rollback runs
+
+- **WHEN** another process records a note after the rollback read the store and before the switch is cleared
+- **THEN** the note stands once in the legacy log, and nothing written back before it is written again
+
+#### Scenario: The rollback stops while it writes such records back
+
+- **WHEN** the rollback is stopped after the switch was cleared and is run again
+- **THEN** it writes back the records still missing, each once, and does not say that the machine stays switched
+
 ### Requirement: An unknown store format is refused before any write
 
 A release that finds a store format it does not know SHALL refuse to open the store and SHALL ask for an update. A store with no format field or a known one SHALL open as before.

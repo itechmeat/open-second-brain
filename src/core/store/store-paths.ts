@@ -25,12 +25,12 @@
  * running process.
  */
 
-import { existsSync, lstatSync } from "node:fs";
+import { existsSync, lstatSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, normalize, posix, resolve, win32 } from "node:path";
 
 import { defaultConfigPath, discoverConfig, resolveVault } from "../config.ts";
-import { isPathInside, isPathInsideResolved, resolveLinks } from "../fs/index.ts";
+import { isPathInside, isPathInsideResolved, resolveLinks, stampKey } from "../fs/index.ts";
 
 export { isPathInside, isPathInsideResolved };
 import {
@@ -365,6 +365,24 @@ export function resolveConfiguredStoreRoot(
     configPath: path,
     vault: vault === undefined ? resolveVault(path) : vault,
   });
+}
+
+/**
+ * What {@link resolveConfiguredStoreRoot} reads by default, as it is now:
+ * the environment that names a store, and the stamp of the machine config.
+ * Equal answers mean the same store is configured.
+ */
+export function configuredStoreStamp(): string {
+  const path = defaultConfigPath();
+  const readAtMs = Date.now();
+  let stat;
+  try {
+    stat = statSync(path, { bigint: true, throwIfNoEntry: false });
+  } catch {
+    stat = undefined;
+  }
+  const key = stat === undefined ? "absent" : stampKey(stat, readAtMs);
+  return `${processDirsEnv().env[STORE_ROOT_ENV] ?? ""}\u0000${path}\u0000${key}`;
 }
 
 /** The device-local directory holding every store's state: `<state base>/open-second-brain/stores`. */

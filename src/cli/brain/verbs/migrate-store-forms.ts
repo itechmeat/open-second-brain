@@ -127,6 +127,24 @@ function ledgerWarning(kept: Readonly<Record<string, number>>): string[] {
   ];
 }
 
+/** The records a rollback could only name: another process wrote them after its last read. */
+export function onlyInStoreWarning(
+  records: ReadonlyArray<{ readonly id: string; readonly kind: string }> | null,
+): string[] {
+  if (records === null) {
+    return [
+      "warning: the store could not be read once more to look for records written while the " +
+        "rollback finished; one written then is in the brain store only",
+    ];
+  }
+  if (records.length === 0) return [];
+  return [
+    `warning: ${records.length} record(s) written while the rollback finished are in the brain ` +
+      `store only: ${summariseList(records.map((r) => `${r.id} ${r.kind}`))}. Write them again, ` +
+      "or run `o2b brain migrate-store`, which reads the brain from the store again",
+  ];
+}
+
 type KeptResult = Extract<ReturnType<typeof removeLegacy>, { readonly removed: false }>;
 
 /** Why the legacy tree stayed, one sentence per reason; a new reason fails the type check. */
@@ -192,6 +210,7 @@ export function runRollback(vault: string, configPath: string, json: boolean): n
       `refused (a path that leaves the brain tree): ${result.refused.length} record(s)`,
       ...result.refused.map((r) => `  ${r.id} ${r.kind}: ${r.reason}`),
       ...ledgerWarning(result.ledger_rows_kept),
+      ...onlyInStoreWarning(result.only_in_store),
       ...(result.legacy_tree_kept === null
         ? []
         : [

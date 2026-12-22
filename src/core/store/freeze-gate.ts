@@ -46,12 +46,11 @@ import {
   type DegradationNotice,
 } from "../integrity/index.ts";
 import { BRAIN_INTERNAL_STATE_REL } from "../brain/path-constants.ts";
-import type { MachineStateLocation } from "../state/layout.ts";
 import {
-  machineStateLocation,
   machineStatePathIn,
   pendingStateSources,
   pendingStoreStateSources,
+  rememberedStateLocation,
 } from "../state/machine-state.ts";
 
 /** Marker schema version. Bumped only on an incompatible field change. */
@@ -222,10 +221,9 @@ interface MarkerStamp {
 const MARKER_STAMPS = new Map<string, MarkerStamp>();
 
 /**
- * Resolved marker path per root, kept only once it is the device-local
- * one: a switch is sticky, so that answer holds for the process, while an
- * unswitched machine resolves again on every read (another process may
- * switch it, and the marker then lives in the device-local state).
+ * Marker path per device-local state root, so its containment is checked
+ * once. Which root a vault's state lives in is never kept here: it changes
+ * while a process runs (`machine-state.ts` `rememberedStateLocation`).
  */
 const MARKER_PATHS = new Map<string, string>();
 
@@ -277,31 +275,6 @@ function parseMarker(path: string): FreezeMarker {
   });
 }
 
-/**
- * The freeze marker for `vault`, or `null` when the vault is not frozen,
- * resolved through `locate`.
- *
- * A present-but-unparseable marker returns {@link UNREADABLE_MARKER} -
- * that is, a freeze - never `null`.
- */
-function readMarker(
-  vault: string,
-  locate: (vault: string) => MachineStateLocation,
-): FreezeMarker | null {
-  const root = resolve(vault);
-  let path = MARKER_PATHS.get(root);
-  if (path === undefined) {
-    // Only a relocated path is cached: a switch never goes back without a
-    // rollback, while an unswitched answer can change under this process
-    // (another process switches the machine), and the guarded write
-    // resolves the mode for itself anyway.
-    const location = locate(root);
-    path = markerPathIn(location.root);
-    if (location.relocated) MARKER_PATHS.set(root, path);
-  }
-  return markerAt(path);
-}
-
 /** The marker at `path`, or `null` when no file is there; parsed bytes are kept by stamp. */
 function markerAt(path: string): FreezeMarker | null {
   // `throwIfNoEntry: false` for the same reason `currentVaultId` uses it:
@@ -333,13 +306,21 @@ function markerAt(path: string): FreezeMarker | null {
 }
 
 /**
- * The freeze marker for `vault`, settled: a pending bare-vault, all-store
+ * The freeze marker for `vault`, or `null` when the vault is not frozen. A
+ * present marker that does not parse returns {@link UNREADABLE_MARKER},
+ * that is, a freeze, never `null`. Settled: a pending bare-vault, all-store
  * or backup copy of the marker is adopted or restored first, so it still
  * blocks the write. The settling lookup can move files, which the write
  * above the door already does on its way in.
  */
 export function readFreezeMarker(vault: string): FreezeMarker | null {
-  return readMarker(vault, (root) => machineStateLocation(root));
+  const location = rememberedStateLocation(resolve(vault));
+  let path = MARKER_PATHS.get(location.root);
+  if (path === undefined) {
+    path = markerPathIn(location.root);
+    if (location.relocated) MARKER_PATHS.set(location.root, path);
+  }
+  return markerAt(path);
 }
 
 /**

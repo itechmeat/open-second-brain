@@ -2367,8 +2367,11 @@ migration records) stay in the store, and the report lists them. Ledger
 rows written after the switch (idempotency receipts, continuity, truth
 claims and the other ledgers) are not written back either: they stay in
 the store only, so the old release does not see them, and the report
-warns with their count per ledger (`ledger_rows_kept` in `--json`). An
-interrupted rollback resumes without writing anything twice, whatever point
+warns with their count per ledger (`ledger_rows_kept` in `--json`). A
+record another process writes while the rollback runs is written back too.
+One that arrives in the last moment stays in the store: the report names it
+(`only_in_store` in `--json`), and you write it again or run the migration
+again. An interrupted rollback resumes without writing anything twice, whatever point
 of the restore it stopped at. Files that a rollback of 2.6.4 or earlier left
 half copied are taken out and restored whole from the snapshot; the tree as
 it stood is kept first, and the report names the copy (`legacy_tree_kept`

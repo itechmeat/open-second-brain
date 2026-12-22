@@ -47,6 +47,12 @@
  * in part): a record in one would never be written back once the switch
  * is cleared. That is checked before anything is touched, and again over
  * the records the replay uses, before the restore.
+ *
+ * Other processes of the machine write to the store until its switch is
+ * cleared, so the store is read a second time after that, under the gate,
+ * and what the first read had not seen is written back too. A process that
+ * chose the store before the switch was cleared may append even later; a
+ * last count names such a record in the report.
  */
 
 import { pathPresent } from "../vault-unexaminable.ts";
@@ -54,6 +60,7 @@ import {
   appendFileSync,
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -80,6 +87,7 @@ import { parseHlc } from "../store-engine/index.ts";
 import { gcHint } from "../store/gc-hint.ts";
 import { clearSwitchMarker, deviceSwitchedHere } from "../store/store-only.ts";
 import { unbindVaultFromStore } from "../vault-adapter/vault-binding.ts";
+import { partitionDir } from "../store/store-paths.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import {
   backupVaultMismatch,
@@ -178,6 +186,8 @@ export interface RollbackHooks {
    * an unfinished rollback on the legacy layout.
    */
   readonly afterSwitchCleared?: () => void;
+  /** After the second read of the store was written back, before the last count. */
+  readonly afterLastRead?: () => void;
 }
 
 export interface RollbackResult {
@@ -201,6 +211,12 @@ export interface RollbackResult {
    * a synced peer can write any body (`exporters.ts`).
    */
   readonly refused: ReadonlyArray<RefusedRecord>;
+  /**
+   * Records another process of this machine appended after the rollback read
+   * the store for the last time: in the store only. Null when the store
+   * could not be read to look for them.
+   */
+  readonly only_in_store: ReadonlyArray<{ readonly id: string; readonly kind: string }> | null;
   readonly unswitched: string;
   /**
    * The device-config MCP token map the migration copied, set aside
@@ -671,12 +687,19 @@ function foldEntityOf(record: StoreRecord): string | null {
  * scratch in fold order, so the rollback's memory does not grow with the
  * records written after the switch. The unmarked records consume the
  * tree's contents in fold order, as before.
+ *
+ * `judged` keeps the answer per record id. The first read of a run passes no
+ * `written`; a later one passes the ids written back so far, and its plan
+ * holds only the records no earlier read judged: the records written back
+ * changed the tree, so an earlier answer is never asked again.
  */
 function recordsToReplay(
   vault: string,
   scope: JournalScope,
   store: StoreHandle,
   scratch: MigrationScratch,
+  judged: SpillMap,
+  written: ReadonlySet<string> | null,
   done: string,
 ): ReplayPlan {
   const { items, contents } = restoredIdentity(vault, scratch);
@@ -686,6 +709,11 @@ function recordsToReplay(
   const unmarked = scratch.map();
   const entities = scratch.map();
   const folded: StoreRecord[] = [];
+  const settle = (key: string, id: string, held: string, inTree: boolean): void => {
+    if (written !== null && judged.has(id)) return;
+    judged.set(id, inTree ? IN_TREE : ABSENT);
+    if (!inTree) absent.set(key, held);
+  };
   let seq = 0;
   const unseen = forEachHeldRecord(store, (_partition, record, _pending, shard) => {
     seq += 1;
@@ -700,22 +728,24 @@ function recordsToReplay(
     const mark = migratedMark(record);
     if (mark !== null) {
       const own = sameJournalVault(markVault(scope, mark.vault, record), scope.vault);
-      if (!own || !items.has(`${mark.key}\u0000${mark.sum}`)) absent.set(key, held);
+      settle(key, record.id, held, own && items.has(`${mark.key}\u0000${mark.sum}`));
       return;
     }
     if (copyNamesOtherVault(scope, record)) {
-      absent.set(key, held);
+      settle(key, record.id, held, false);
       return;
     }
     unmarked.set(key, held);
   });
-  refuseUnseen(unseen, done);
+  refuseUnseen(unseen, done, deviceSwitchedHere(store, store.device));
   for (const [key, held] of unmarked.sortedEntries()) {
     const [, record] = JSON.parse(held) as [string | null, StoreRecord];
     const content = contentKey(record.kind, record.body);
     const left = Number(contents.get(content) ?? "0");
-    if (left > 0) contents.set(content, String(left - 1));
-    else absent.set(key, held);
+    // One judged absent is in the tree's contents only once it was written back.
+    const takes = judged.get(record.id) !== ABSENT || written?.has(record.id) !== false;
+    if (left > 0 && takes) contents.set(content, String(left - 1));
+    settle(key, record.id, held, left > 0);
   }
   // The folds need only the entries and preferences an absent record names.
   const named = new Set<string>();
@@ -739,14 +769,18 @@ function recordsToReplay(
   };
 }
 
+/** What {@link recordsToReplay} judged: the restored tree holds the record, or not. */
+const IN_TREE = "+";
+const ABSENT = "-";
+
 /** Refuse while a held shard's records cannot all be seen, naming the shards. */
-function refuseUnseen(unseen: UnseenShards, done: string): void {
+function refuseUnseen(unseen: UnseenShards, done: string, switched = true): void {
   const named = describeUnseen(unseen);
   if (named === null) return;
   throw new RollbackRefusedError(
     `${named}; a record in one would never be written back, so ${done} and this machine ` +
-      "stays switched. Let sync finish, fix their permissions or repair the shard, then run " +
-      "the rollback again",
+      `${switched ? "stays switched" : "is back on the legacy layout without it"}. Let sync ` +
+      "finish, fix their permissions or repair the shard, then run the rollback again",
   );
 }
 
@@ -951,7 +985,9 @@ function rollbackChecks(vault: string, store: StoreHandle, dir: string): Rollbac
   // whose records this machine cannot all see refuses the rollback before
   // anything is touched: the switch would be cleared over a legacy tree
   // that lacks them, and nothing would write them back later.
-  refuseUnseen(unseenHeldShards(store), "nothing was restored");
+  // An unfinished rollback may have cleared the switch already.
+  if (switched()) refuseUnseen(unseenHeldShards(store), "nothing was restored");
+  else refuseUnseen(unseenHeldShards(store), "the rollback is not finished", false);
   return {
     vaultId,
     migration,
@@ -975,6 +1011,8 @@ export function rollbackMigration(
   holdGateFor(vault, gateRun);
   recordMigrationGateProgress(gateRun, "restoring the legacy tree from the migration snapshot");
   let failure: { readonly error: unknown } | null = null;
+  let finished: Omit<RollbackResult, "only_in_store"> | null = null;
+  let lastCount: (() => RollbackResult["only_in_store"]) | null = null;
   let edits: ReturnType<typeof keepEdited> | null = null;
   // The maps with an entry per legacy item (the restored tree's items and
   // contents) move to a temporary file once they grow (`spill-map.ts`).
@@ -1053,12 +1091,18 @@ export function rollbackMigration(
       }
     }
 
+    // The records this run saw. A resumed run needs no list of an earlier
+    // one: it reads the whole store again, and the journal names what was
+    // written back.
+    const judged = scratch.map();
     // A resumed rollback reads them now; the tree it restored waits.
     const plan = recordsToReplay(
       vault,
       scope,
       store,
       scratch,
+      judged,
+      null,
       "the restored tree waits for a resumed rollback",
     );
     const replayed: string[] = [];
@@ -1074,8 +1118,8 @@ export function rollbackMigration(
     );
     edits = kept;
     // Read back from the scratch in fold order, one record at a time.
-    function* exported(): IterableIterator<StoreRecord> {
-      for (const { record } of plan.absent()) if (EXPORTED_KINDS.has(record.kind)) yield record;
+    function* exported(of: ReplayPlan): IterableIterator<StoreRecord> {
+      for (const { record } of of.absent()) if (EXPORTED_KINDS.has(record.kind)) yield record;
     }
     const journal = replayJournal(dir);
     let lead = journal.cut ? "\n" : "";
@@ -1083,38 +1127,42 @@ export function rollbackMigration(
       appendFileSync(join(dir, ROLLBACK_JOURNAL), `${lead}${line}\n`);
       lead = "";
     };
-    const refused = exportRecords(
-      vault,
-      store.device,
-      { records: exported(), all: plan.folded },
-      {
-        done: journal.done,
-        started: journal.started,
-        ...(resumed ? { beforeReplace: kept.beforeReplace } : {}),
-        onStart: (record, tail) => {
-          journalLine(`${STARTED_PREFIX}${record.id} ${tail ?? NO_TAIL}`);
-        },
-        onRecord: (record) => {
-          journalLine(record.id);
-          replayed.push(record.id);
-          options.hooks?.afterReplayed?.(replayed.length);
-        },
-      },
-    );
-
+    const refused: RefusedRecord[] = [];
     // Absent from the restored tree with no exporter: they stay in the store.
     const noLegacy: Record<string, number> = {};
     const ledgerKept: Record<string, number> = {};
-    for (const { record, ledger } of plan.absent()) {
-      if (EXPORTED_KINDS.has(record.kind)) continue;
-      noLegacy[record.kind] = (noLegacy[record.kind] ?? 0) + 1;
-      if (record.kind === LEDGER_ROW_KIND) {
-        const name = ledger ?? "unknown";
-        ledgerKept[name] = (ledgerKept[name] ?? 0) + 1;
-      }
-    }
-
     let unswitched = "";
+    const writeBack = (of: ReplayPlan): void => {
+      const left = exportRecords(
+        vault,
+        store.device,
+        { records: exported(of), all: of.folded },
+        {
+          done: journal.done,
+          started: journal.started,
+          ...(resumed ? { beforeReplace: kept.beforeReplace } : {}),
+          onStart: (record, tail) => {
+            journalLine(`${STARTED_PREFIX}${record.id} ${tail ?? NO_TAIL}`);
+          },
+          onRecord: (record) => {
+            journalLine(record.id);
+            replayed.push(record.id);
+            options.hooks?.afterReplayed?.(replayed.length);
+          },
+        },
+      );
+      refused.push(...left);
+      for (const { record, ledger } of of.absent()) {
+        if (EXPORTED_KINDS.has(record.kind) || record.id === unswitched) continue;
+        noLegacy[record.kind] = (noLegacy[record.kind] ?? 0) + 1;
+        if (record.kind === LEDGER_ROW_KIND) {
+          const name = ledger ?? "unknown";
+          ledgerKept[name] = (ledgerKept[name] ?? 0) + 1;
+        }
+      }
+    };
+    writeBack(plan);
+
     if (deviceSwitchedHere(store, store.device)) {
       unswitched = appendRecord(store, {
         partition: "shared",
@@ -1126,6 +1174,38 @@ export function rollbackMigration(
     }
     clearSwitchMarker(store.root, store.device);
     options.hooks?.afterSwitchCleared?.();
+    // Until the switch was cleared, other processes wrote to the store. What
+    // the first read did not see is written back now: with the switch cleared
+    // and the gate held, no process starts such a write any more.
+    const lateRecords = (): ReplayPlan =>
+      recordsToReplay(
+        vault,
+        scope,
+        store,
+        scratch,
+        judged,
+        new Set([...journal.done, ...replayed]),
+        "the rollback is not finished",
+      );
+    const sizes = shardSizes(store);
+    let late = false;
+    const unseen = forEachHeldRecord(store, (_partition, record) => {
+      late ||= record.id !== unswitched && !judged.has(record.id);
+    });
+    refuseUnseen(unseen, "the rollback is not finished", false);
+    if (late) {
+      writeBack(lateRecords());
+    }
+    options.hooks?.afterLastRead?.();
+    // A process that chose the store before the switch was cleared may
+    // append after that read; it is only named.
+    lastCount = () => {
+      if (shardSizes(store) === sizes) return [];
+      return [...lateRecords().absent()]
+        .map(({ record }) => record)
+        .filter((record) => record.device === store.device && record.id !== unswitched)
+        .map(({ id, kind }) => ({ id, kind }));
+    };
     unbindVaultFromStore(store.root);
     const tokensAside = removeDeviceTokens(dir, vault);
     writeMigrationState(dir, {
@@ -1134,7 +1214,7 @@ export function rollbackMigration(
       updated_at: new Date().toISOString(),
     });
     clearRollbackRecord(dir);
-    return {
+    finished = {
       device: store.device,
       restored_files: state.restored_files,
       restored_backups: state.restored_backups,
@@ -1156,7 +1236,37 @@ export function rollbackMigration(
     throw error;
   } finally {
     edits?.close();
-    scratch.close();
-    releaseGateAfter(vault, gateRun, failure);
+    let counts = false;
+    try {
+      releaseGateAfter(vault, gateRun, failure);
+      counts = failure === null;
+    } finally {
+      // The last count below reads the store through the scratch once more.
+      if (!counts) scratch.close();
+    }
   }
+  let only_in_store: RollbackResult["only_in_store"] = null;
+  try {
+    only_in_store = lastCount!();
+  } catch {
+    // The rollback is finished; that nobody could look is reported.
+  } finally {
+    scratch.close();
+  }
+  return { ...finished!, only_in_store };
+}
+
+/** The size of every shard file of the held partitions: equal means nothing was appended. */
+function shardSizes(store: StoreHandle): string {
+  return [...store.partitions]
+    .flatMap((partition) => {
+      const root = partitionDir(store.root, partition);
+      if (!existsSync(root)) return [];
+      return readdirSync(root, { recursive: true })
+        .map((rel) => join(root, String(rel)))
+        .filter((path) => path.endsWith(".jsonl"))
+        .toSorted()
+        .map((path) => `${path}:${lstatSync(path, { throwIfNoEntry: false })?.size}`);
+    })
+    .join("\n");
 }
