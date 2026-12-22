@@ -34,7 +34,11 @@ anything.
    once; on another device it records a request that the owner's device
    hands over the next time it looks (a pass, `o2b dream owner`, a session
    start). `--here --force` takes the role at once when the old owner is
-   lost; `--release` gives it up.
+   lost; `--release` gives it up. A release names the last day this
+   device covered, so it is refused while a file of that coverage cannot
+   be read: the refusal names the file, a pending request stays pending,
+   and `o2b dream owner` and doctor say why. Restore or sync the file, or
+   take the role on the other device with `--here --force`.
 4. **Any agent on the owner's device** may start the pass; the gate is the
    device. The pass summary names the owner and the agent that started it.
 
@@ -186,6 +190,14 @@ with the same id inside, and the log and the rules name them that way. A
 retirement that cannot be written leaves the rule active and is reported as a
 `retire-failed` warning with the reason. A signal that cannot be renamed
 stops the pass with an error that names it, before any rule is written.
+
+### When nothing may be written
+
+While the vault is frozen (`o2b brain freeze`), or a store migration, its
+rollback or the removal of the legacy tree holds this machine, a pass is
+refused before its first write, and so are a staged pass and a single step
+that writes. No model is asked. Answers already accepted in the queue wait
+and are applied by the first pass after that.
 
 ### The state of the day
 

@@ -44,6 +44,7 @@ import { dream, type DreamOptions, type DreamRunSummary } from "./dream.ts";
 import { requireDreamHost, type DreamHost } from "./dream-types.ts";
 import { assertNoWindowsBehind } from "./replay/behind.ts";
 import {
+  assertDreamMayWrite,
   assertDreamOwner,
   recheckDreamOwner,
   recheckUnboundDreamOwner,
@@ -210,6 +211,7 @@ export interface DreamStageOptions {
  * like a live pass, before anything is read or written.
  */
 function assertStagedOwner(vault: string, configPath: string | undefined): DreamOwnerGate {
+  assertDreamMayWrite(vault);
   return assertDreamOwner(vault, {
     live: true,
     ...(configPath !== undefined ? { configPath } : {}),

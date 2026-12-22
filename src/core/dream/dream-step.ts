@@ -41,7 +41,12 @@
 
 import { scanBrain } from "./dream.ts";
 import { DREAM_PHASE, type DreamPhase } from "./dream-phases.ts";
-import { assertDreamOwner, recheckDreamOwner, recheckUnboundDreamOwner } from "./owner/gate.ts";
+import {
+  assertDreamMayWrite,
+  assertDreamOwner,
+  recheckDreamOwner,
+  recheckUnboundDreamOwner,
+} from "./owner/gate.ts";
 import { withDreamPassLock } from "./owner/owner.ts";
 import { vaultRelative } from "../brain/paths.ts";
 import { requireHealEnrichment, type DreamHealEnrichment } from "./dream-types.ts";
@@ -205,6 +210,7 @@ export function runDreamStep(
     }
     case DREAM_STEP.healEnrich: {
       const healEnrichment = requireHealEnrichment(opts.healEnrichment);
+      assertDreamMayWrite(vault);
       // The writing step is a live pass for the dream owner gate (design D2).
       const gate = assertDreamOwner(vault, {
         live: true,

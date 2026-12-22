@@ -53,6 +53,11 @@ that names the request pass at once. A release names the last covered window
 and its admission; the next owner waits for that coverage, that admission and
 the shard offset the admission records.
 
+A release the owner's device refuses, because it cannot read its own coverage
+whole, appends no record and is no action of the model: the request stays
+pending as it does under a held pass lock. The reads behind it are held by
+`tests/core/brain/dream-owner/release-coverage.test.ts`.
+
 ## Reproduction
 
 ```sh

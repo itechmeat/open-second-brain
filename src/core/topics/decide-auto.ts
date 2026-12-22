@@ -22,7 +22,7 @@
 import { readDeviceId, resolveAgentName } from "../config.ts";
 import { runAgentExecutor } from "../dream/queue/agent-executor.ts";
 import { runDecisionExecutor } from "../dream/queue/decision-executor.ts";
-import { assertDreamOwner } from "../dream/owner/gate.ts";
+import { assertDreamMayWrite, assertDreamOwner } from "../dream/owner/gate.ts";
 import { dreamQueueOn } from "../dream/queue/queue.ts";
 import type { ClosedQuestionsRun } from "../dream/dream-types.ts";
 import { loadBrainConfig } from "../brain/policy/config-exports.ts";
@@ -106,6 +106,8 @@ export async function prepareClosedQuestions(
   try {
     const configPath = options.configPath;
     const configOpt = { configPath };
+    // No question is produced and no model asked for a pass that is refused.
+    assertDreamMayWrite(vault);
     const gate = assertDreamOwner(vault, { live: true, ...configOpt });
     if (gate.status !== "owner") return undefined;
     if (readDeviceId(options.configPath) === null) return undefined;

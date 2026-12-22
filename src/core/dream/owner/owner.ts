@@ -24,7 +24,8 @@
  *    forced claim reaches it.
  */
 
-import { lastCoveredWindow } from "../replay/transfer.ts";
+import { DreamReplayUnreadableError } from "../replay/fold.ts";
+import { lastCoveredWindow, type CoveredWindow } from "../replay/transfer.ts";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -43,6 +44,7 @@ import { partitionDir } from "../../store/store-paths.ts";
 import {
   DREAM_OWNER_CLAIM_KIND,
   DREAM_OWNER_CLAIM_SEEN_FILE,
+  DREAM_OWNER_HERE_COMMAND,
   DREAM_OWNER_RELEASED_KIND,
   DREAM_OWNER_REQUEST_KIND,
   DREAM_OWNER_STATE_DIR,
@@ -299,7 +301,49 @@ export type DreamOwnerReleaseResult =
   | { readonly status: "released" }
   | { readonly status: "not-owner"; readonly owner: { device: string; agent: string } | null };
 
-/** Give the role up with no successor (`o2b dream owner --release`). */
+/**
+ * The owner cannot read its own coverage whole, so it cannot name the window
+ * the next owner has to wait for: no release is written.
+ */
+export class DreamOwnerCoverageUnreadableError extends Error {
+  constructor(cause: DreamReplayUnreadableError) {
+    super(
+      "this device cannot release the dream owner role: it cannot read which windows it covered " +
+        `(${cause.shards.join(", ")}). Restore or sync that file and release again, or take the ` +
+        `role on the other device with \`${DREAM_OWNER_HERE_COMMAND} --force\`, which ` +
+        "continues from the windows it holds there",
+      { cause },
+    );
+    this.name = "DreamOwnerCoverageUnreadableError";
+  }
+}
+
+/** The last covered window a release names; throws when it cannot be known. */
+function releasedCoverage(store: StoreHandle): CoveredWindow | null {
+  try {
+    return lastCoveredWindow(store.root);
+  } catch (err) {
+    if (err instanceof DreamReplayUnreadableError) throw new DreamOwnerCoverageUnreadableError(err);
+    throw err;
+  }
+}
+
+/** Why this device, the owner, cannot grant a pending request, or `null`. */
+export function releaseBlocked(store: StoreHandle, state: DreamOwnerState): string | null {
+  if (state.owner?.device !== store.device || state.pending === null) return null;
+  try {
+    releasedCoverage(store);
+    return null;
+  } catch (err) {
+    if (err instanceof DreamOwnerCoverageUnreadableError) return err.message;
+    throw err;
+  }
+}
+
+/**
+ * Give the role up with no successor (`o2b dream owner --release`). Throws
+ * {@link DreamOwnerCoverageUnreadableError} when the coverage cannot be read.
+ */
 export function releaseDreamOwner(
   store: StoreHandle,
   options: Pick<DreamOwnerWriteOptions, "writer" | "now">,
@@ -320,7 +364,7 @@ export function releaseDreamOwner(
         DREAM_OWNER_RELEASED_KIND,
         // The last window this device covered, for the next owner (dream
         // replay design D8).
-        { request: null, device: store.device, to: null, covered: lastCoveredWindow(store.root) },
+        { request: null, device: store.device, to: null, covered: releasedCoverage(store) },
         options,
       );
       return { status: "released" };
@@ -358,7 +402,7 @@ export function releaseIfRequested(
             request: pending.id,
             device: store.device,
             to: pending.device,
-            covered: lastCoveredWindow(store.root),
+            covered: releasedCoverage(store),
           },
           options,
         );
@@ -367,7 +411,8 @@ export function releaseIfRequested(
       options.now !== undefined ? { now: options.now } : {},
     );
   } catch (err) {
-    if (isLockContention(err)) return null;
+    // Unread coverage leaves the request pending: the status says why.
+    if (isLockContention(err) || err instanceof DreamOwnerCoverageUnreadableError) return null;
     throw err;
   }
 }

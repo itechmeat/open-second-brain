@@ -29,9 +29,21 @@ export interface CoveredWindow {
   readonly admission: string;
 }
 
-/** The last covered window of the store at `root`, for a release record. */
+/**
+ * The last covered window of the store at `root`, for a release record. The
+ * next owner waits for exactly this window, so a part of the stream that
+ * cannot be read throws: an earlier window would let it start too soon.
+ */
 export function lastCoveredWindow(root: string): CoveredWindow | null {
   const read = readStreamRecords(root, "shared", { stream: DREAM_REPLAY_STREAM });
+  if (read.unreadable.length > 0) {
+    throw new DreamReplayUnreadableError(read.unreadable.map((shard) => `shared/${shard}`));
+  }
+  if (read.skippedPending) {
+    throw new DreamReplayUnreadableError([
+      `shared/${DREAM_REPLAY_STREAM}: the body of a record has not arrived`,
+    ]);
+  }
   const state = foldDreamReplay(read.records);
   if (state.lastCovered === null) return null;
   let newest: CoveredWindow | null = null;

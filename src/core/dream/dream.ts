@@ -78,7 +78,12 @@ import {
 } from "./dream-plan-cross-topic.ts";
 import { planRefresh, scanApplyEvidence } from "./dream-refresh.ts";
 import { writeDreamLog } from "./dream-report.ts";
-import { assertDreamOwner, recheckDreamOwner, recheckUnboundDreamOwner } from "./owner/gate.ts";
+import {
+  assertDreamMayWrite,
+  assertDreamOwner,
+  recheckDreamOwner,
+  recheckUnboundDreamOwner,
+} from "./owner/gate.ts";
 import { withDreamPassLock } from "./owner/owner.ts";
 import { dreamOwnerGateOptions, withOwnerTag, type DreamOwnerTag } from "./owner/pass-record.ts";
 import { scanBrain } from "./dream-scan.ts";
@@ -249,6 +254,7 @@ function ownedDream(
   host: DreamHost | undefined,
 ): DreamRunSummary {
   const passHost = opts.dryRun === true ? null : requireDreamHost(host);
+  if (opts.dryRun !== true) assertDreamMayWrite(vault);
   // The dream owner gate (dream-owner/gate.ts) comes first, before the
   // tail wrappers and the lane-id repair write: a live pass on a device
   // that is not the owner writes nothing. The owner's live pass holds the

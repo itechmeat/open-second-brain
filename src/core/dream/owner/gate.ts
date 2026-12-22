@@ -21,6 +21,8 @@
  */
 
 import { readDeviceId, resolveAgentName, VIEW_TARGET_HOST } from "../../config.ts";
+import { assertNoMigrationInProgress } from "../../migration-gate.ts";
+import { assertStoreContentWrite } from "../../store/content-write-gates.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { purgeLostBoardHtml } from "../../store/partition-leave.ts";
 import {
@@ -222,6 +224,20 @@ function unknownOwner(err: unknown, device: string): unknown {
     return new DreamNotOwnerError("unreadable", null, device, false, err.state);
   }
   return err;
+}
+
+/**
+ * The first check of everything a live pass writes: a frozen vault, and a
+ * store migration, its rollback or the removal of its legacy tree holding
+ * this machine's gate, refuse before the first write
+ * (`VaultFrozenError`, `MigrationInProgressError`). The writers below check
+ * again, but on a brain served from the store the first of them to ask the
+ * migration gate is the apply step, after the window's admission and plan,
+ * the snapshot and the accepted answers of the queue were written.
+ */
+export function assertDreamMayWrite(vault: string | null): void {
+  if (vault !== null) assertNoMigrationInProgress(vault);
+  assertStoreContentWrite(vault);
 }
 
 /**
