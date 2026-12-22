@@ -412,6 +412,31 @@ describe("a consumed signal whose name is taken in processed/", () => {
     expect(inboxPages()).toEqual([]);
   });
 
+  test("a claimed name that cannot be removed does not keep the page from being restored", () => {
+    const again = secondSignalOfTheDay();
+    const before = readFileSync(again, "utf8");
+    const claimed = join(brainDirs(vault).inbox, "sig-2026-05-14-a-2.md");
+    const { renameSync: rename, unlinkSync: unlink } = fs;
+    const refuse = (what: string) => {
+      throw Object.assign(new Error(`no ${what}`), { code: "EIO" });
+    };
+    const renaming = spyOn(fs, "renameSync").mockImplementation((from, to) =>
+      to === claimed ? refuse("rename") : rename(from, to),
+    );
+    const unlinking = spyOn(fs, "unlinkSync").mockImplementation((path) =>
+      path === claimed ? refuse("unlink") : unlink(path),
+    );
+    try {
+      expect(() => pass("2026-05-15")).toThrow(
+        "no rename; the rename could not be rolled back: no unlink",
+      );
+    } finally {
+      renaming.mockRestore();
+      unlinking.mockRestore();
+    }
+    expect(readFileSync(again, "utf8")).toBe(before);
+  });
+
   test("the same page twice is one signal and keeps its name", () => {
     const again = secondSignalOfTheDay();
     writeFileSync(again, readFileSync(processedSignalPath(vault, "2026-05-14", "a"), "utf8"));
