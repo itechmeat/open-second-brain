@@ -11,7 +11,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -218,6 +218,20 @@ describe("session start digest topic heads", () => {
     // Exactly the one active topic is shown.
     const headLines = context.split("\n").filter((line) => /^- .*\[/.test(line));
     expect(headLines).toHaveLength(1);
+  });
+
+  test("topics that could not be read in full are named as such, not left out", async () => {
+    writeActive("Memory body line.\n");
+    seedTopics(2, "project:o2b");
+    const dir = join(storeRoot, "shared", "topics", TEST_DEVICE_ID);
+    const shard = join(dir, readdirSync(dir)[0]!);
+    writeFileSync(shard, `{broken\n${readFileSync(shard, "utf8")}`);
+    const result = await runHook(hookPayload());
+    expect(result.exit).toBe(0);
+    const context = injected(result.stdout);
+    expect(context).toContain("## Topics in this project");
+    expect(context).toContain("The topics could not be read in full");
+    expect(context).not.toContain("Topic number");
   });
 
   test("a merged topic is resolved to its target, not shown twice", async () => {

@@ -96,6 +96,8 @@ import {
   resolveVault,
 } from "../../config.ts";
 import { atomicWriteText } from "../../fs-atomic.ts";
+import { MigrationInProgressError } from "../../migration-gate.ts";
+import { VaultFrozenError } from "../../store/freeze-gate.ts";
 import { LockBusyError, withLocalLock, withLockWaitCap } from "../../store/local-lock.ts";
 import { StoreWriteError } from "../../store/store-write.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
@@ -298,8 +300,9 @@ function hasDisplaced(snapshot: PulseSnapshot): boolean {
 
 /**
  * One check of the board (see the module docblock). Throws what the
- * store's reads throw; a board lock busy past its wait, or a store that
- * takes no write, leaves the renumbers to the next check.
+ * store's reads throw; a board lock busy past its wait, a freeze, a running
+ * migration or a store that takes no write leaves the renumbers to the next
+ * check.
  */
 export function runWatchTick(store: StoreHandle, options: WatchTickOptions): WatchTick {
   const view = requirePulseViewOperations(options.view, "runWatchTick");
@@ -333,7 +336,12 @@ export function runWatchTick(store: StoreHandle, options: WatchTickOptions): Wat
     } catch (err) {
       // A refused append must not keep the board from the page: the reason
       // is the check's answer, and anything but a refusal of the store ends it.
-      if (err instanceof StoreWriteError) renumberProblem = err.message;
+      if (
+        err instanceof StoreWriteError ||
+        err instanceof VaultFrozenError ||
+        err instanceof MigrationInProgressError
+      )
+        renumberProblem = err.message;
       else if (!(err instanceof LockBusyError)) throw err;
     }
     if (renumbered > 0) {

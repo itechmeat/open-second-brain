@@ -54,7 +54,7 @@ let configPath: string;
 const saved: Record<string, string | undefined> = {};
 const NOW = new Date("2026-11-20T12:00:00Z");
 
-function seed(slug: string): void {
+function seed(slug: string, visibility?: ReadonlyArray<string>): void {
   writePreference(
     vault,
     {
@@ -70,8 +70,10 @@ function seed(slug: string): void {
       violated_count: 0,
       last_evidence_at: "2026-11-10T00:00:00Z",
       confidence: "medium",
+      ...(visibility !== undefined ? { visibility } : {}),
     },
     {
+      ...(visibility !== undefined ? { overwrite: true } : {}),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
@@ -445,6 +447,35 @@ describe("produceRollupWork", () => {
         .toSorted(),
     ).toEqual(ids.toSorted());
   }, 60_000);
+
+  test("a fact made private after its item was produced makes the item and the one above it private", () => {
+    seed("a");
+    seed("b");
+    const q = queue();
+    produceRollupWork(q, {
+      plan: plan(["fact", "rollup"], 1),
+      admittedIds: ["pref-a", "pref-b"],
+      day: "2026-11-20",
+    });
+    const [fact, identity] = items();
+    expect([fact!.partition, identity!.partition]).toEqual(["shared", "shared"]);
+    seed("b", ["private"]);
+    const taken = takeWork(q, {
+      run: "hosted",
+      filter: (item) => item.partition !== "private",
+    });
+    expect(taken.item).toBeNull();
+    const replaced = items().find((item) => item.id === fact!.id)!.closed!.successor!;
+    expect(items().find((item) => item.id === replaced)!.partition).toBe("private");
+    expect(
+      dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.currentInput(identity!, {
+        store: store(),
+        vault,
+        configPath,
+        now: NOW.getTime(),
+      }),
+    ).toMatchObject({ evidence: [replaced], partition: "private" });
+  });
 
   test("the identity rung names the fact rung's items as evidence and the unfinished in after", () => {
     const result = produceRollupWork(queue(), {

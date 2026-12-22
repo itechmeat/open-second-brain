@@ -58,6 +58,7 @@ import { join } from "node:path";
 import { resolveAgentName, readDeviceId } from "../config.ts";
 import { buildRecord, type StoreRecord } from "../store/envelope.ts";
 import { observeClock } from "../store/clock-store.ts";
+import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import type { DualWriteContext, DualWriteRecord } from "../store/dual-write.ts";
 import { prepareRecords } from "../store/fold.ts";
 import { parseHlc } from "../store-engine/index.ts";
@@ -495,6 +496,7 @@ export function writeBoard(
   if (caller.authority === "agent" && callerGroup === null)
     return refusedWith(refused("no-group", NO_GROUP_MESSAGE));
   if (activeOperationPrivate()) return refusedWith(refused("invalid", PRIVATE_OPERATION_MESSAGE));
+  assertStoreNativeWrite(call.configPath !== undefined ? { configPath: call.configPath } : {});
   const agent = caller.agent ?? resolveAgentName(call.configPath);
   let done: WriteDone | Refused;
   try {
@@ -1121,6 +1123,7 @@ export function pulseRenumberDisplaced(store: StoreHandle, configPath?: string):
     };
     const tail = renumbersDue(() => view, "all", apply);
     if (tail.length === 0) return 0;
+    assertStoreNativeWrite(configPath !== undefined ? { configPath } : {});
     storeWrite(
       () =>
         tail.map((r) => ({
@@ -1215,6 +1218,7 @@ function sessionEnd(unsettled: PulseCall): PulseSessionEndOutcome {
     block = (fold.groups.get(group)?.sessions ?? []).some((b) => b.session === session);
   }
   if (!block) return "nothing";
+  assertStoreNativeWrite(call.configPath !== undefined ? { configPath: call.configPath } : {});
   const newest = refreshed.fold?.newest ?? null;
   if (newest !== null) observeClock(store.deviceStateDir, store.device, parseHlc(newest.hlc)!);
   const agent = caller.agent ?? resolveAgentName(call.configPath);
