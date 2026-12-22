@@ -212,10 +212,12 @@ describe("payload gc on a machine that keeps its memory in the store", () => {
     switchMachine();
     const missing = "d".repeat(64);
     append("shared", missing);
+    symlinkSync(join(env.parent, "gone"), join(env.vault, "Away"));
 
     const inventory = buildPayloadInventory(env.vault, env.configPath);
 
     expect(inventory.stored).toEqual([]);
+    expect(inventory.unread).toEqual([]);
     expect(inventory.missing.map((entry) => entry.sha256)).toEqual([missing]);
   });
 

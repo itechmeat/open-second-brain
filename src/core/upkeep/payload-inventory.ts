@@ -103,7 +103,7 @@ import {
   vaultRelative,
 } from "../brain/paths.ts";
 import { STORE_VAULT_DIR } from "../fs/index.ts";
-import { outsideReferences, type OutsideReferences } from "./payload-store-references.ts";
+import { outsideReferences } from "./payload-store-references.ts";
 import { payloadPath, payloadsDir } from "../state/machine-state-paths.ts";
 import {
   PAYLOAD_GC_GRACE_MS,
@@ -266,15 +266,13 @@ export interface PayloadReferenceScan {
  * Every payload ref this machine holds, keyed by digest, with the files
  * (and ledger rows) that hold it - transitive through the store - and every
  * place that could not be read. `configPath` names the machine config the
- * brain store is found by (default: the discovered one). With `vaultOnly`
- * neither the store nor the machine's own state is read. An unread place
+ * brain store is found by (default: the discovered one). An unread place
  * named in `ignoreUnread`, or below one named there, is not reported; what
  * can be read still counts.
  */
 export function scanPayloadReferences(
   vault: string,
   configPath?: string,
-  vaultOnly = false,
   ignoreUnread: ReadonlyArray<string> = [],
 ): PayloadReferenceScan {
   const refs = new Map<string, PayloadReferrer[]>();
@@ -294,9 +292,7 @@ export function scanPayloadReferences(
     if (unread.length >= MAX_UNREAD_LISTED) unlisted++;
     else unread.push(Object.freeze({ path, reason, ignorable }));
   };
-  const outside: OutsideReferences = vaultOnly
-    ? { folders: [], gaps: [] }
-    : outsideReferences(vault, configPath);
+  const outside = outsideReferences(vault, configPath);
   for (const gap of outside.gaps) miss(gap.path, gap.reason, gap.ignorable === true);
 
   const walks: ReferenceWalk[] = [];
@@ -409,9 +405,11 @@ export function buildPayloadInventory(
   const files = listStoredPayloadFiles(vault, configPath);
   // Reference discovery scans the store, state and bound vaults even when
   // the payload store is empty: a ref to a missing payload can live there.
-  const scan = scanPayloadReferences(vault, configPath, false, ignoreUnread);
+  const scan = scanPayloadReferences(vault, configPath, ignoreUnread);
   const { refs } = scan;
-  const unread = scan.unread;
+  // With no payload stored there is none to keep or to remove, so a place
+  // that cannot be read withholds nothing.
+  const unread = files.length === 0 ? Object.freeze([]) : scan.unread;
   const storedSet = new Set(files.map((file) => file.sha256));
   const stored = files.map((file) => {
     const referrers = refs.get(file.sha256) ?? [];
