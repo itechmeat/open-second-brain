@@ -3068,9 +3068,10 @@ What they do not do:
 Every device keeps a clock in its device-local state, so that a new record
 orders after every record it wrote or read before, also when the wall clock
 steps back. When that file no longer reads as a clock, writes on that
-machine stop with an error that names the file. Reads and hooks go on, and
-nothing in the store is changed. Do not delete the file: a machine without
-it starts from the wall clock alone.
+machine stop with an error that names the file. Reads and hooks go on, with
+one line on the error stream, and nothing in the store is changed. A pending
+hand-over of the dream owner role waits, and the view is not rendered. Do
+not delete the file: a machine without it starts from the wall clock alone.
 
 Run `o2b store clock restore`. It reads every shard this machine holds and
 sets the clock to the newest of three: this device's own records, the
@@ -3080,7 +3081,20 @@ clock. The damaged file is kept beside the new one as
 
 The command changes nothing while a shard cannot be read whole, since a
 later record may be in it: repair or deliver the shard it names and run it
-again. `--force` sets the clock without it and names what was not counted.
+again. The same goes for a record of this device whose stamp belongs to
+another month than its shard, which is a damaged stamp. `--force` sets the
+clock without them and names what was not counted.
+
+The answer also names:
+
+- records of other devices that were left out because they are stamped more
+  than a day ahead of this machine's date. Check the date; if it is behind,
+  correct it, and the clock follows;
+- a clock that now stands more than a day ahead of this machine's date,
+  because a record of this device does. New records carry that date until the
+  machine reaches it;
+- a line an earlier release stamped past the largest counter. No reader
+  accepts it; the clock goes past it and the line stays.
 
 What the records cannot tell: a record of this device that is on no shard
 here (a partition this machine does not hold, a lost shard, a quarantined
