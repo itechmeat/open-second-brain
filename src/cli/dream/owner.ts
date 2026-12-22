@@ -42,7 +42,8 @@ import {
 } from "../../core/dream/owner/status.ts";
 import { StoreOpenError } from "../../core/store/store-open.ts";
 import { isLockContention } from "../../core/store/local-lock.ts";
-import { CliError, parseFlags } from "../argparse.ts";
+import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
+import { withConfigFile } from "../../core/paths/index.ts";
 import { sortedReplacer } from "../helpers.ts";
 import { cmdQueue, DREAM_QUEUE_USAGE } from "./queue.ts";
 import {
@@ -129,7 +130,7 @@ export function dreamOwnerStatusJson(status: DreamOwnerStatus): Record<string, u
 }
 
 function cmdOwner(argv: ReadonlyArray<string>): number {
-  const { flags, positional } = parseFlags(argv, {
+  const parsed = parseFlags(argv, {
     here: { type: "boolean" },
     agent: { type: "string" },
     force: { type: "boolean" },
@@ -138,6 +139,13 @@ function cmdOwner(argv: ReadonlyArray<string>): number {
     config: { type: "string" },
     json: { type: "boolean" },
   });
+  // Every read and write below, the default ones too, is of this config's brain.
+  return withConfigFile(parsed.flags["config"] as string | undefined, () =>
+    ownerUnderConfig(parsed),
+  );
+}
+
+function ownerUnderConfig({ flags, positional }: ParsedArgs): number {
   if (positional.length > 0) throw new CliError(`unexpected argument: ${positional[0]}`);
   const here = flags["here"] === true;
   const release = flags["release"] === true;

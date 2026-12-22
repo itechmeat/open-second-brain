@@ -22,6 +22,17 @@ import {
   type DreamCoverageBody,
 } from "./records.ts";
 
+/** Records the replay is read from could not all be read: it does not guess (unknown is not empty). */
+export class DreamReplayUnreadableError extends Error {
+  constructor(
+    readonly shards: ReadonlyArray<string>,
+    stream = "dream-replay",
+  ) {
+    super(`dream replay: the ${stream} stream is incomplete here (${shards.join(", ")})`);
+    this.name = "DreamReplayUnreadableError";
+  }
+}
+
 export interface FoldedRecord<Body> {
   readonly id: string;
   readonly device: string;
