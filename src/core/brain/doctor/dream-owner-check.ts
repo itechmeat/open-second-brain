@@ -15,7 +15,8 @@
  *    normal state of all but one machine, and a finding there would keep
  *    every second machine's doctor from ever being clean.
  *  - `dream-owner-pending`: a transfer waits for the owner's device; on
- *    the owner's device it says this device must release it.
+ *    the owner's device it says this device must release it, or why it
+ *    cannot.
  *  - `dream-owner-agent-differs`: the declared `primary_agent` is not the
  *    owner's agent.
  *
@@ -66,9 +67,11 @@ export const dreamOwnerCheck: StoreSideDoctorCheck = {
         message:
           `A transfer of the dream owner role to ${status.pending.device} (agent ` +
           `${status.pending.agent}) is pending. ` +
-          (status.isOwner
-            ? `This device must release it: run \`${DREAM_OWNER_COMMAND}\` here, or start a session.`
-            : `It completes when ${owner.device} next looks at the role.`),
+          (status.releaseBlocked !== null
+            ? `It stays pending: ${status.releaseBlocked}.`
+            : status.isOwner
+              ? `This device must release it: run \`${DREAM_OWNER_COMMAND}\` here, or start a session.`
+              : `It completes when ${owner.device} next looks at the role.`),
       });
     }
     if (status.declaredPrimaryAgent !== null && status.declaredPrimaryAgent !== owner.agent) {

@@ -23,7 +23,12 @@ import { forgetDreamOwnerCheck } from "../../core/dream/trigger/forget.ts";
 import { replayStatus, replayStatusJson } from "../../core/dream/replay/status-view.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { openDreamOwnerStore } from "../../core/dream/owner/gate.ts";
-import { releaseDreamOwner, takeDreamOwner } from "../../core/dream/owner/owner.ts";
+import {
+  DreamOwnerCoverageUnreadableError,
+  releaseDreamOwner,
+  takeDreamOwner,
+  type DreamOwnerReleaseResult,
+} from "../../core/dream/owner/owner.ts";
 import {
   configuredAgentName,
   describeDreamOwnerStatus,
@@ -78,6 +83,7 @@ async function toolBrainDreamOwner(
       owner: status.owner,
       is_owner: status.isOwner,
       pending: status.pending,
+      release_blocked: status.releaseBlocked,
       own_request: status.ownRequest,
       released_to: status.releasedTo,
       unsettled: status.unsettled,
@@ -143,7 +149,13 @@ async function toolBrainDreamOwner(
   const writer = { writer: caller ?? "agent", authority: "agent" as const };
 
   if (operation === "release") {
-    const result = releaseDreamOwner(store, writer);
+    let result: DreamOwnerReleaseResult;
+    try {
+      result = releaseDreamOwner(store, writer);
+    } catch (err) {
+      if (!(err instanceof DreamOwnerCoverageUnreadableError)) throw err;
+      throw new MCPError(INVALID_PARAMS, `brain_dream_owner: ${err.message}`);
+    }
     if (result.status === "not-owner") {
       throw new MCPError(
         INVALID_PARAMS,

@@ -26,8 +26,8 @@
 import { legacyVaultOf } from "../brain/no-vault.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import type { Authority } from "../store/constants.ts";
-import { existsSync, mkdirSync } from "node:fs";
-import { basename } from "node:path";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
 
 import { openReceiptBatch } from "../commitments/decisions/receipts.ts";
 import { preferenceSlug, type PlanState } from "./dream-plan.ts";
@@ -37,6 +37,7 @@ import {
   type Safeguard,
 } from "../brain/policy/index.ts";
 import type { RefreshResult } from "./dream-refresh.ts";
+import { sameFile } from "./dream-scan.ts";
 import type { DreamGatedRetireEntry, DreamHealEnrichment } from "./dream-types.ts";
 import { WORKRUN_PHASE, type WorkrunHandle } from "./dream-workrun.ts";
 import { CHAIN_DECAY_STALE_DAYS } from "./decay.ts";
@@ -64,8 +65,8 @@ import {
   type BrainPreference,
   type BrainRetiredReason,
 } from "../brain/types.ts";
-import { renameWithRetry } from "../fs-atomic.ts";
-import { parseFrontmatter } from "../vault.ts";
+import { atomicWriteFileSync, renameWithRetry } from "../fs-atomic.ts";
+import { parseFrontmatter, parseFrontmatterText } from "../vault.ts";
 import {
   routeSignalState,
   signalsStoreOnly,
@@ -137,6 +138,15 @@ export interface DreamApplyInput {
   readonly effectWindow?: string;
 }
 
+/** One planned retire the apply step could not write. */
+export interface FailedRetire {
+  readonly slug: string;
+  readonly reason: string;
+}
+
+/** What the retire step did. */
+type RetireOutcome = Pick<DreamApplyResult, "gatedRetires" | "failedRetires" | "retiredIds">;
+
 export interface DreamApplyResult {
   /** Signal ids actually moved into `processed/`. */
   readonly moved: string[];
@@ -144,6 +154,10 @@ export interface DreamApplyResult {
   readonly archived: string[];
   /** Retires the destructive-from-confirmed gate declined. */
   readonly gatedRetires: DreamGatedRetireEntry[];
+  /** Retires that could not be written, with why; the rules stay active. */
+  readonly failedRetires: ReadonlyArray<FailedRetire>;
+  /** `ret-*` ids by slug, where the retired page took another name than `ret-<slug>`. */
+  readonly retiredIds: ReadonlyMap<string, string>;
   /** User pages the opt-in heal phase enriched. */
   readonly healEnriched: number;
 }
@@ -173,6 +187,8 @@ export function applyDreamPlan(input: DreamApplyInput): DreamApplyResult {
   // With no vault the store writes check the store identity (D14 item 13).
   if (vault !== null) assertVaultIdentityForWrite(vault);
 
+  settleSignalNames(vault, plan);
+
   // Each rewrite's confidence receipt is written right after it, so a pass
   // stopped at its deadline between two rewrites still leaves the receipt
   // of every band change it wrote (the next pass sees the new band and
@@ -189,7 +205,7 @@ export function applyDreamPlan(input: DreamApplyInput): DreamApplyResult {
   workrun?.checkpoint(WORKRUN_PHASE.promoteComplete);
   workrun?.checkpoint(WORKRUN_PHASE.synthesizeComplete);
 
-  const gatedRetires = executeRetires(
+  const retires = executeRetires(
     vault,
     cfg,
     now,
@@ -214,7 +230,7 @@ export function applyDreamPlan(input: DreamApplyInput): DreamApplyResult {
   // of the two, so it is never a claim about work still to come.
   workrun?.checkpoint(WORKRUN_PHASE.healComplete);
 
-  return { moved, archived, gatedRetires, healEnriched };
+  return { moved, archived, ...retires, healEnriched };
 }
 
 /**
@@ -484,11 +500,13 @@ function executeRetires(
   window: WindowContext<WindowEvidence>,
   safeguard?: Safeguard,
   effectWindow?: string,
-): DreamGatedRetireEntry[] {
+): RetireOutcome {
   // v0.12.0 Brain Integrity Suite: declined retires accumulate here.
   // Always an array (even when no gate is configured) so the eventual
   // DreamRunSummary.gated_retires field is consistently shaped.
   const gatedRetires: DreamGatedRetireEntry[] = [];
+  const failedRetires: FailedRetire[] = [];
+  const retiredIds = new Map<string, string>();
   const gateThreshold = cfg.retire.confirmed_evidence_min_threshold;
   // The store's fold is read once for the whole loop, not once per retire:
   // a retire changes only its own preference, and that one is noted here,
@@ -569,8 +587,9 @@ function executeRetires(
         (entry) => entry.pref.id === `pref-${r.slug}`,
       )?.pref.created_at;
       const evidence = window.evidence.lookup(r.slug, { sinceIso: createdAt ?? "" });
-      moveToRetired(vault, fromPath, r.reason, {
+      const { id } = moveToRetired(vault, fromPath, r.reason, {
         now,
+        keepRetired: true,
         authority: DREAM_AUTHORITY,
         retired_by: wikilinkToRun,
         evidenceApplied: evidence.applied,
@@ -579,6 +598,7 @@ function executeRetires(
         ...(storeEntry !== undefined ? { storeEntry } : {}),
       });
       retiredHere.add(r.slug);
+      if (id !== `ret-${r.slug}`) retiredIds.set(r.slug, id);
       // Belief lifecycle suite (A4): record the accelerated retirement of
       // a low-recall superseded ancestor as a dedicated audit event.
       if (r.chainDecay) {
@@ -586,34 +606,31 @@ function executeRetires(
           timestamp: isoSecond(now),
           eventType: BRAIN_LOG_EVENT_KIND.chainDecay,
           body: {
-            preference: `[[ret-${r.slug}]]`,
+            preference: `[[${id}]]`,
             reason: r.reason,
             stale_days: String(CHAIN_DECAY_STALE_DAYS),
             ...(effectWindow !== undefined
               ? {
                   window: effectWindow,
-                  effect: effectId(
-                    effectWindow,
-                    BRAIN_LOG_EVENT_KIND.chainDecay,
-                    `[[ret-${r.slug}]]`,
-                  ),
+                  effect: effectId(effectWindow, BRAIN_LOG_EVENT_KIND.chainDecay, `[[${id}]]`),
                 }
               : {}),
           },
         });
       }
     } catch (err) {
-      // A retire failure is logged via the `skip-corrupted-frontmatter`
-      // pathway only if it stemmed from a parse error during the
-      // plan; here the file may have been moved already (rare race).
-      // Surface the cause so an operator chasing a missing retire can
-      // see which slug tripped.
+      // The rule is still active: the run reports the retire as failed,
+      // with the cause, and never as done. A retire that landed and only
+      // lost its chain-decay event is done.
+      if (!retiredHere.has(r.slug)) {
+        failedRetires.push({ slug: r.slug, reason: (err as Error).message });
+      }
       process.stderr.write(
         `warning: retire stale pref ${r.slug} failed: ${(err as Error).message}\n`,
       );
     }
   }
-  return gatedRetires;
+  return { gatedRetires, failedRetires, retiredIds };
 }
 
 /**
@@ -638,6 +655,51 @@ function heldPreferences(vault: string | null): HeldPreferences | null {
 interface HeldPreferences {
   readonly entries: ReadonlyMap<string, StorePreference>;
   readonly mark: EventsMark | null;
+}
+
+/** The page with its `id` line naming `id`; every other byte of the text stays. */
+function withSignalId(text: string, id: string): string {
+  const renamed = text.replace(/^id:[^\r\n]*/m, () => `id: ${id}`);
+  if (parseFrontmatterText(renamed)[0]["id"] !== id) {
+    throw new Error("its frontmatter has no id line that can be changed");
+  }
+  return renamed;
+}
+
+/**
+ * Give each planned signal the scan named afresh (`withFreeSignalIds`) its
+ * new page in the inbox, id and file name alike, before a rule cites it.
+ * The id changes first, then the name, each in one step: a pass stopped
+ * between the two leaves one page, and the next one moves it by its id.
+ * A page that cannot be renamed stops the pass here, before any rule is
+ * written: a rule must not cite an id no signal has.
+ */
+function settleSignalNames(vault: string | null, plan: PlanState): void {
+  if (vault === null || signalsStoreOnly(vault)) return;
+  const settle = <T extends { readonly id: string; readonly path: string }>(
+    moves: Map<string, T>,
+  ): void => {
+    for (const [key, sig] of moves) {
+      if (basename(sig.path) === `${sig.id}.md`) continue;
+      try {
+        const text = readFileSync(sig.path, "utf8");
+        // A page renamed by hand carries the planned id already.
+        if (parseFrontmatterText(text)[0]["id"] === sig.id) continue;
+        const path = join(brainDirs(vault).inbox, `${sig.id}.md`);
+        if (existsSync(path)) throw new Error("the name was taken since the scan");
+        atomicWriteFileSync(sig.path, withSignalId(text, sig.id), { expectBefore: text });
+        renameWithRetry(sig.path, path);
+        moves.set(key, { ...sig, path });
+      } catch (err) {
+        throw new Error(
+          `dream: signal ${basename(sig.path)} could not be renamed to ${sig.id}: ${(err as Error).message}`,
+          { cause: err },
+        );
+      }
+    }
+  };
+  settle(plan.signalsToMove);
+  settle(plan.signalsToArchive);
 }
 
 /**
@@ -677,7 +739,14 @@ function moveConsumedSignals(vault: string | null, plan: PlanState): string[] {
         state: "consumed",
         authority: DREAM_AUTHORITY,
         legacyFrontmatter: meta,
-        legacy: () => renameWithRetry(sig.path, dest()),
+        legacy: () => {
+          // Another device's page that arrived since the scan: the next
+          // pass finds a free name; this one replaces nothing.
+          if (existsSync(dest()) && !sameFile(sig.path, dest())) {
+            throw new Error(`${basename(dest())} holds another signal; left in the inbox`);
+          }
+          renameWithRetry(sig.path, dest());
+        },
       });
       moved.push(sig.id);
     } catch (err) {

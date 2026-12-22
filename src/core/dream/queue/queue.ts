@@ -40,7 +40,7 @@ import { DREAM_OWNER_KINDS, type DreamOwner } from "../owner/fold.ts";
 import { foldSettings, settingValue } from "../../store/fold-settings.ts";
 import { DREAM_OWNER_HERE_COMMAND } from "../owner/constants.ts";
 import type { BoardHost } from "../../paths/index.ts";
-import { assertDreamOwnerOn, recheckDreamOwner } from "../owner/gate.ts";
+import { assertDreamMayWrite, assertDreamOwnerOn, recheckDreamOwner } from "../owner/gate.ts";
 import { withDreamPassLock } from "../owner/owner.ts";
 import {
   DREAM_QUEUE_LOCK,
@@ -357,12 +357,15 @@ function entry<T>(
   fn: (step: Step) => T,
   budgetMs: number = DREAM_WORK_LOCK_BUDGET_MS,
 ): T {
+  assertDreamMayWrite(queue.vault);
   const initialOwner = gate(queue);
   const target = join(queue.store.deviceStateDir, DREAM_QUEUE_STATE_DIR, DREAM_QUEUE_LOCK);
   const mutate = () =>
     withQueueLock(
       target,
       () => {
+        // Both may have changed while the locks were waited for.
+        assertDreamMayWrite(queue.vault);
         const owner = recheckDreamOwner(
           {
             status: "owner",
