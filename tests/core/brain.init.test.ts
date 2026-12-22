@@ -18,7 +18,7 @@ import { brainDirs } from "../../src/core/brain/paths.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../src/core/brain/config-template.ts";
 import { runDoctor } from "../../src/core/brain/doctor/run.ts";
 import { GITIGNORE_GUARD_IGNORE_LINE } from "../../src/core/brain/doctor/git-tracked-state-check.ts";
-import { GIT_TRACKED_DERIVED_STATE_CODE } from "../../src/core/brain/policy/signals/check-codes.ts";
+import { GIT_TRACKED_DERIVED_STATE_CODE } from "../../src/core/paths/index.ts";
 import { DEFAULT_BEGIN_MARKER, DEFAULT_END_MARKER } from "../../src/core/install/managed-block.ts";
 import { cmdBrainInit } from "../../src/cli/brain/verbs/init.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";

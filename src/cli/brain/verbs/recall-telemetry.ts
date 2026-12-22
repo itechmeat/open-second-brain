@@ -7,7 +7,8 @@ import {
   RECALL_TELEMETRY_STATUSES,
   type RecallTelemetryFilter,
 } from "../../../core/audit/continuity/telemetry-facts.ts";
-import { computeDeadWeight, DEAD_WEIGHT_MAX_LIMIT } from "../../../core/upkeep/dead-weight.ts";
+import { DEAD_WEIGHT_MAX_LIMIT } from "../../../core/paths/index.ts";
+import { computeDeadWeight } from "../../../core/upkeep/dead-weight.ts";
 import {
   listGateTelemetry,
   summarizeGateTelemetry,

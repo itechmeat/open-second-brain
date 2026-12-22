@@ -21,11 +21,10 @@ import { detectFrontmatterTags } from "./detectors/frontmatter-tags.ts";
 import { detectSlugCollisions } from "./detectors/slug-collisions.ts";
 import { detectTags } from "./detectors/tags.ts";
 import { detectUsefulness } from "./detectors/usefulness.ts";
+import { DEFAULT_SCAN_IDS, HYGIENE_DETECTOR_IDS } from "../../paths/index.ts";
+import type { HygieneDetectorId } from "../../paths/index.ts";
 import {
-  DEFAULT_SCAN_IDS,
-  HYGIENE_DETECTOR_IDS,
   type HygieneDetector,
-  type HygieneDetectorId,
   type HygieneFinding,
   type HygieneScanError,
   type HygieneScanReport,

@@ -21,12 +21,9 @@ import { buildHygienePlan } from "../../../core/upkeep/hygiene/plan.ts";
 import { assertExpectedCount } from "../../../core/brain/count-guard.ts";
 import { resolveConflictFindings } from "../../../core/upkeep/hygiene/resolve-conflicts.ts";
 import { runHygieneScan } from "../../../core/upkeep/hygiene/scan.ts";
-import {
-  HYGIENE_DETECTOR_IDS,
-  isHygieneDetectorId,
-  type HygieneDetectorId,
-  type HygieneScanReport,
-} from "../../../core/upkeep/hygiene/types.ts";
+import { HYGIENE_DETECTOR_IDS, isHygieneDetectorId } from "../../../core/paths/index.ts";
+import type { HygieneDetectorId } from "../../../core/paths/index.ts";
+import { type HygieneScanReport } from "../../../core/upkeep/hygiene/types.ts";
 import { loadBrainConfig } from "../../../core/brain/policy/config-exports.ts";
 import {
   brainVerbContext,

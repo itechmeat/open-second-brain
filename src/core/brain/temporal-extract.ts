@@ -22,7 +22,7 @@
  * No ISO token -> `{}`. The function never throws.
  */
 
-import { isoSecond } from "./time.ts";
+import { isoSecondAt } from "../paths/index.ts";
 
 export interface TemporalConstraints {
   readonly valid_from?: string;
@@ -63,12 +63,12 @@ export function extractTemporalConstraints(text: string, opts: { now: Date }): T
       const startIso = `${lone[1]}T00:00:00Z`;
       return {
         valid_from: startIso,
-        valid_until: isoSecond(addDuration(new Date(startIso), duration)),
+        valid_until: isoSecondAt({ nowMs: addDuration(new Date(startIso), duration).getTime() }),
       };
     }
     return {
-      valid_from: isoSecond(opts.now),
-      valid_until: isoSecond(addDuration(opts.now, duration)),
+      valid_from: isoSecondAt({ nowMs: opts.now.getTime() }),
+      valid_until: isoSecondAt({ nowMs: addDuration(opts.now, duration).getTime() }),
     };
   }
 

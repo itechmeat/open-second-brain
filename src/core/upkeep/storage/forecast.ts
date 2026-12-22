@@ -52,27 +52,16 @@
  */
 
 import { appendMetric, listMetrics, type MetricRecord } from "../../audit/metrics.ts";
-import { measureStorageUsage, type StorageUnmeasuredSurface, type StorageUsage } from "./usage.ts";
-
-/** The metric surface one usage sample rides. */
-export const STORAGE_USAGE_METRIC_SURFACE = "storage_usage";
-
-/**
- * The warn boundary, as percent of cap. Inclusive: exactly 80 warns.
- */
 import {
   STORAGE_CRITICAL_DAYS_DEFAULT,
   STORAGE_CRITICAL_PERCENT_DEFAULT,
   STORAGE_WARN_DAYS_DEFAULT,
   STORAGE_WARN_PERCENT_DEFAULT,
-} from "../../brain/policy/blocks/storage.ts";
+} from "../../paths/index.ts";
+import { measureStorageUsage, type StorageUnmeasuredSurface, type StorageUsage } from "./usage.ts";
 
-export {
-  STORAGE_CRITICAL_DAYS_DEFAULT,
-  STORAGE_CRITICAL_PERCENT_DEFAULT,
-  STORAGE_WARN_DAYS_DEFAULT,
-  STORAGE_WARN_PERCENT_DEFAULT,
-};
+/** The metric surface one usage sample rides. */
+export const STORAGE_USAGE_METRIC_SURFACE = "storage_usage";
 
 /** Stored samples needed before the newest stored point may stand in for a census. */
 const MIN_TREND_SAMPLES = 2;

@@ -4,7 +4,7 @@
 
 ### Requirement: The claims handle has read groups for upkeep and diagnostics
 
-The claims handle SHALL have the further groups `upkeepScan`, `upkeepReads`, `upkeepWork` and `diagnosticReads`, which hold the members the design lists. Each SHALL load only files its first route loads on the base. Every member the handle had before SHALL stay in its group.
+The claims handle SHALL have the further groups `upkeepScan`, `upkeepReads` and `diagnosticReads`, which hold the members the design lists. Each SHALL load only files its first route loads on the base. Every member the handle had before SHALL stay in its group.
 
 #### Scenario: A hygiene scan
 

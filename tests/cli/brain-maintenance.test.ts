@@ -27,16 +27,15 @@ import {
   maintenanceExitCode,
   renderTaskLine,
 } from "../../src/cli/brain/verbs/maintenance.ts";
+import { LANE_TASKS, MAINTENANCE_JOURNAL_CAP } from "../../src/core/paths/index.ts";
 import {
   LANE_TASK,
-  LANE_TASKS,
   type MaintenanceSpendReceipt,
   type MaintenanceTaskResult,
 } from "../../src/core/upkeep/maintenance/lane.ts";
 import {
   appendJournal,
   listJournal,
-  MAINTENANCE_JOURNAL_CAP,
   MAINTENANCE_SPEND_METRIC,
   MAINTENANCE_VERDICT,
 } from "../../src/core/upkeep/maintenance/journal.ts";

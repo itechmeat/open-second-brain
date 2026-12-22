@@ -3,6 +3,8 @@ import {
   WriteRefusedError,
   PENDING_STAGED_DIAGNOSTIC_CODE,
   PendingStageConflictError,
+  STORAGE_CAPACITY_CRITICAL_CODE,
+  StorageCapacityError,
 } from "../../core/paths/index.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
@@ -21,12 +23,8 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { PLAN_ID_LABEL } from "../../core/sources/ingest/checkpoint.ts";
 import { assertCheckpointId } from "../../core/brain/checkpoint-store.ts";
-import { STORAGE_CAPACITY_CRITICAL_CODE } from "../../core/brain/policy/signals/check-codes.ts";
-import { MAINTENANCE_CAPACITY_REMEDY } from "../../core/upkeep/maintenance/lane.ts";
-import {
-  StorageCapacityError,
-  type StorageErrorCode,
-} from "../../core/upkeep/storage/capacity-error.ts";
+import { MAINTENANCE_CAPACITY_REMEDY } from "../../core/sources/capture/capacity-remedy.ts";
+import type { StorageErrorCode } from "../../core/paths/index.ts";
 import {
   CAPACITY_GATE_DECISION,
   evaluateCapacityGate,

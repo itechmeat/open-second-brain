@@ -28,6 +28,7 @@ import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
 import type { StorageForecastTier } from "../storage/forecast.ts";
 import type { HostPressureUnmeasurableReason } from "./host-pressure.ts";
 import { isCustomLaneTask } from "./custom-task-id.ts";
+import { MAINTENANCE_JOURNAL_CAP } from "../../paths/index.ts";
 import { renameWithRetry } from "../../fs-atomic.ts";
 import { MAINTENANCE_JOURNAL_STEM } from "../../state/layout-names.ts";
 import { readLedgerRows } from "../../store/read/ledger-rows.ts";
@@ -35,8 +36,6 @@ import { isStoreOnly } from "../../store/store-only.ts";
 import { routeWrite } from "../../store/store-write.ts";
 import { DUAL_WRITE_LEDGERS, ledgerRowRecord } from "../../store/dual-write-records.ts";
 import { rowNamesPrivatePage } from "../../store/reference-privacy.ts";
-
-export const MAINTENANCE_JOURNAL_CAP = 500;
 
 /**
  * What one journal row records.

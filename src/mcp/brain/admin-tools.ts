@@ -20,10 +20,8 @@ import { currentLease } from "../../core/upkeep/maintenance/lease.ts";
 import {
   journalEntryWithoutCapacityReading,
   listJournal,
-  MAINTENANCE_JOURNAL_CAP,
 } from "../../core/upkeep/maintenance/journal.ts";
 import {
-  CUSTOM_TASK_MAX,
   customTasksOffNotice,
   resolveCustomTasks,
 } from "../../core/upkeep/maintenance/custom-tasks.ts";
@@ -37,9 +35,13 @@ import {
   MAINTENANCE_BUSY_MINUTES_MAX,
   MAINTENANCE_BUSY_THRESHOLD,
   MAINTENANCE_BUSY_THRESHOLD_MAX,
+  MAINTENANCE_JOURNAL_CAP,
+  CUSTOM_TASK_MAX,
+} from "../../core/paths/index.ts";
+import type { LaneTask } from "../../core/paths/index.ts";
+import {
   runMaintenance,
   type DailyWindow,
-  type LaneTask,
   type LaneTaskId,
 } from "../../core/upkeep/maintenance/lane.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";

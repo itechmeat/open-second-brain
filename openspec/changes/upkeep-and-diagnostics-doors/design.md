@@ -135,12 +135,12 @@ Rows proved by a run with the guard removed (`evidence.md`): a removal takes a r
 | G10 | Each missing member is refused by name before the first effect | not held: a hygiene detector files it as one error row, and nine other places hide it (Decision 5) |
 | G11 | Two vaults in one process do not affect each other, the running commands of both lanes included | not probed |
 | G12 | A frozen vault gets no content write from any entry of both units | holds for the entries probed (M); a forced maintenance run still writes its lease database before it is refused, by design of the lock |
-| G13 | A whole pass of the doctor and a hygiene scan change no byte of the vault, the store or the state folder | held for single findings only (`doctor-store-migration.test.ts`) |
+| G13 | A whole pass of the doctor and a hygiene scan change no byte of the vault or the store. In the state folder only the bookkeeping of a pass may change: the pointer to the store, the marker of a switched machine and the notes of the shards a scan has read | held for single findings only (`doctor-store-migration.test.ts`) |
 
 What the tests of section 1 found beyond this table:
 
 - **G7 is red in one case.** When a folder that holds a planned entry is replaced by a link to another folder of the same vault before the write, the entry is changed through the link: the check looks at the last part of the path only, and the check of the vault's border lets a target inside the vault pass. The file loses the rights of the group and of others, its content stays. The repair belongs to the correction; task 1.4.2 adds the test with it.
-- **G13 holds for the vault and the store, and not to the letter for the state folder.** A first pass of the doctor may note there where the index belongs and that the machine is switched; a hygiene scan also notes the shards it has read, as every reader does. The pass of the doctor records no shard as seen. The test names these files and allows no other.
+- **G13 names the bookkeeping of a pass.** A first pass of the doctor may note in the state folder where the index belongs (`index/store-root`) and that the machine is switched (`store-only.json`); a hygiene scan also notes the shards it has read (`seen-shards-*.json`), as every reader does. The pass of the doctor records no shard as seen. The test names these files and allows no other.
 - **G3 and G4 each have a second guard.** The recovery point refuses a vault with another identity, and a fold with a lost shard is never the same read twice. Each test fails when both are removed.
 
 G9 and G10 turn green with Decisions 4 and 5 and are merged only green. A row that turns out red for another reason is a fault: it is added to the correction, not repaired silently here.
@@ -184,19 +184,22 @@ Each function declares a `Pick` of the port, holding only what its run uses. The
 
 | Handle | New group | Holds | Taken by |
 | --- | --- | --- | --- |
-| policy | `upkeepSettings` | `loadBrainConfig`, `loadBrainConfigDetailed`, `resolveHealth`, `resolveStorage`, `loadMaintenanceConfigSafe`, `loadStorageConfigSafe`, `brainSettingsFromStore`, and what the strict read of the storage block needs | lane, storage, admission, baseline, watchdog |
+| policy | `upkeepSettings` | `loadBrainConfig`, `loadBrainConfigDetailedAt`, `resolveHealth`, `resolveStorage`, `loadMaintenanceConfigSafe`, `loadStorageConfigSafe`, `readSettingsInStore`, `capOutput`, and what the strict read of the storage block needs | lane, storage, admission, baseline, watchdog |
 | policy | `diagnosticSettings` | the readers of the configuration, of the permissions document and of the signal registry the checks call | the doctor |
-| claims | `upkeepReads`, `upkeepWork` | the entity names, index, lexicon, scope and claim readers; `appendClaimEvent` | lint, vitals, the lane; apply and the link repair |
+| claims | `upkeepReads` | the entity names, index, lexicon and status scope | lint, vitals, apply, the lane |
 | claims | `upkeepScan` | `computeTruthStateWithConflicts`, `readClaimEvents`, `ENTITY_STATUS_SCOPE`, `entityStatusInScope`, `BRAIN_ENTITY_KIND` | the hygiene scan |
 | claims | `diagnosticReads` | the entity index, aliases, label and person checks, schema audit folder | the doctor |
 | rules | `upkeepScan` | `memoryFromStore`, `storePagesIn`, `parsePreference`, `parsePreferenceMeta`, `findMergeCandidates`, `readRuleSubjects`, `ruleSummaryOf`, `classifyRetrievalTrust` | the hygiene scan |
-| rules | `upkeepRecords` | the readers of `memory-pages.ts`, `preference.ts` and `memory-page-records.ts`, and the preference page writers | lint, page duplicates, vitals, forget plan |
-| rules | `upkeepWork` | merge, capture boundary, durability, extraction, dead letter lanes | apply, recovery |
+| rules | `upkeepRecords` | `memoryFromStore`, `parsePreference`, `storePreferenceRecords` | vitals |
+| rules | `upkeepWork` | `mergePreferences` with its member list, `storePreferencePages`, `storePreferenceEntry` | apply |
+| rules | `upkeepRecovery` | the capture boundary, durability, the commit of extracted signals, the dead letter lanes | the recovery of a dead letter |
 | rules | `diagnosticReads`, `diagnosticWork` | the readers the checks call; the writers a repair and a remediation call | the doctor |
 | search | `diagnostics` | the sunset surveys, the chunk and vector counts, `extractEntities`, `readFreshenState`, the endpoint check | the doctor |
 
 - **The scan has groups of its own because of the hook.** With merge and extraction in the same group the hygiene hook loads 38 files more than its base, with `upkeepScan` and the removals of Decision 3 none (T, Decision 6).
-- `upkeepRecords` and `upkeepWork` are two groups because the lint and duplicate commands load only the files of the first.
+- `upkeepRecords`, `upkeepWork` and `upkeepRecovery` are three groups because each route loads only the files of its own: with the recovery in one group with the merge an apply gains 23 files and a recovery 36 (M).
+- **Groups that exist serve where they add no file.** `appendClaimEvent` comes from the claims group `ledger`, `buildAnchorables` from `extraction`, the schema pack of the page lint from `schemaPack`. `brain lint --consolidate` takes the rules group `preferencePages`; page duplicates, the forget plan and the stale dependencies take `pages`; the link repair also takes `signals`.
+- **Two policy members have the name of the function that takes its place as an argument**, `readSettingsInStore` and `loadBrainConfigDetailedAt`, because the handle has members of the shorter names that take none. For the same reason the existing groups gain `walkVaultScopePaths`, `setBrainSettingAt` and `unsetBrainSettingAt`, which the dead weight report and the health baseline call.
 - The existing groups `advisory`, `verdicts` and `questions` of the decision model serve both units. They are opened only on a run that asks for verdicts.
 - The doctor takes three upkeep groups, `payloads`, `storage` and `staleDependencies`, through the same port, since `runDoctor` is synchronous.
 - **Who composes.** The commands compose in `src/cli/brain/helpers.ts`, the tools in `src/mcp/rule-claims-operations.ts`, which hold such functions already, and every command and tool loads them. The hook `hooks/hygiene-digest.ts` composes for itself, after its gates and beside the search operations it composes today: the two `upkeepScan` groups. `src/core/brain/temporal/operator-snapshot.ts` receives the scan and its operations from the three files that build a snapshot (`verbs/status.ts`, `verbs/explorer.ts`, `src/mcp/brain/health-tools.ts`), as it receives the pass of the doctor today. `DoctorPolicy` in `check.ts` stays the one type of the doctor's operations and grows; `dream-door` adds its members to the same type.

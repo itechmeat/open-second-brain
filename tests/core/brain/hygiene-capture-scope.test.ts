@@ -43,7 +43,7 @@ import {
   hasUntrustedSourceMarker,
 } from "../../../src/core/rules/trust/untrusted-provenance.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
-import { DEFAULT_SCAN_IDS, HYGIENE_DETECTOR_IDS } from "../../../src/core/upkeep/hygiene/types.ts";
+import { DEFAULT_SCAN_IDS, HYGIENE_DETECTOR_IDS } from "../../../src/core/paths/index.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;

@@ -15,7 +15,8 @@ import {
 } from "../../core/audit/gate-telemetry.ts";
 import { computeMemoryCostMeter } from "../../core/audit/memory-cost-meter.ts";
 import { observedReuseRates } from "../../core/audit/observed-use.ts";
-import { computeDeadWeight, DEAD_WEIGHT_MAX_LIMIT } from "../../core/upkeep/dead-weight.ts";
+import { DEAD_WEIGHT_MAX_LIMIT } from "../../core/paths/index.ts";
+import { computeDeadWeight } from "../../core/upkeep/dead-weight.ts";
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import {

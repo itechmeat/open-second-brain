@@ -26,7 +26,8 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 
 import { attestationKeyPaths, attestationKeysDir } from "./attestation-paths.ts";
-import { requireOwnerProtection, type OwnerProtection } from "./owner-protection.ts";
+import { requireOwnerProtection } from "../../paths/index.ts";
+import type { OwnerProtection } from "../../paths/index.ts";
 import { secretsDir } from "./store.ts";
 
 /** The marker Syncthing keeps at the root of every synced folder. */

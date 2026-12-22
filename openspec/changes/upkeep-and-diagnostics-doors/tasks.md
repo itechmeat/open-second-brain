@@ -88,10 +88,10 @@ The tests extend files that exist where one fits, so that one isolated test edit
 
 - [x] 2.1.1 Move `src/core/search/brain-store/location.ts` with the three constants of the location to `src/core/store/index-location.ts`, point its importers at it and remove it. The location tests keep every assertion. Trace `brain storage`, `brain watchdog` and one search.
 - [ ] 2.1.2 Move the contents of `src/core/search/paths.ts` to the same file, point the importers at it and remove it. Its importer `src/core/snapshots/snapshot.ts` is changed by the corrections `host-file-and-history-guards` and `migration-torn-files`, so this step follows their merge, and with it the comment of `src/core/state/surfaces.ts` that names the former file. The snapshot tests keep every assertion. Trace the same three routes.
-- [ ] 2.2 Move the names of Decision 3 into the three files of `core/paths` and export them. A test compares each value with the one used before. Remove the files Decision 3 names.
-- [ ] 2.3 Point the help text, the hook library and the table of tool errors at the door. Trace `brain help`, the hygiene hook both stopped at a gate and past every gate, and one tool.
-- [ ] 2.4 Remove the forwarders of the policy errors and of the repairs, point the value importers of the owner protection at the door, take the time names from the door in the eight files Decision 3 lists, and point `vault-scope/index.ts` at `load.ts`. Trace `brain help`, `brain page-dedup`, `brain doctor` and the hygiene hook past its gates: each total falls.
-- [ ] 2.5 Add the read groups with their types. For each group a test shows the files it loads and that each member is identical to its owner's export. A trace of its first route shows that no file but the door and the opener arrives.
+- [x] 2.2 Move the names of Decision 3 into the three files of `core/paths` and export them. A test compares each value with the one used before. Remove the files Decision 3 names.
+- [x] 2.3 Point the help text, the hook library and the table of tool errors at the door. Trace `brain help`, the hygiene hook both stopped at a gate and past every gate, and one tool.
+- [x] 2.4 Remove the forwarders of the policy errors and of the repairs, point the value importers of the owner protection at the door, take the time names from the door in the eight files Decision 3 lists, and point `vault-scope/index.ts` at `load.ts`. Trace `brain help`, `brain page-dedup`, `brain doctor` and the hygiene hook past its gates: each total falls.
+- [x] 2.5 Add the read groups with their types. For each group a test shows the files it loads and that each member is identical to its owner's export. A trace of its first route shows that no file but the door and the opener arrives.
 
 ## 3. Ports of upkeep (Decision 4)
 

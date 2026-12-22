@@ -28,12 +28,14 @@ import { join } from "node:path";
 
 import { appendMetric, listMetrics, metricsDir } from "../../../src/core/audit/metrics.ts";
 import {
-  MIN_TREND_DAYS,
   STORAGE_CRITICAL_DAYS_DEFAULT,
   STORAGE_CRITICAL_PERCENT_DEFAULT,
-  STORAGE_USAGE_METRIC_SURFACE,
   STORAGE_WARN_DAYS_DEFAULT,
   STORAGE_WARN_PERCENT_DEFAULT,
+} from "../../../src/core/paths/index.ts";
+import {
+  MIN_TREND_DAYS,
+  STORAGE_USAGE_METRIC_SURFACE,
   TREND_WINDOW_DAYS,
   forecastStorageUsage,
   sampleStorageUsage,

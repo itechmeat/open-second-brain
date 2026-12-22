@@ -27,7 +27,7 @@ import {
 } from "./paths.ts";
 import { snapshotsDir } from "../state/machine-state-paths.ts";
 import { productTransientKind } from "../snapshots/snapshot-transient.ts";
-import { isoSecond } from "./time.ts";
+import { isoSecondAt } from "../paths/index.ts";
 import { isBrainSnapshotReason, type BrainConfig, type BrainSnapshotReason } from "./types.ts";
 import type { WriteLane } from "./freeze-marker.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
@@ -233,7 +233,7 @@ export interface BuildManifestOptions {
  * rather than being rediscovered here.
  */
 export function buildManifest(brainRoot: string, opts: BuildManifestOptions = {}): BrainManifest {
-  const generated_at = isoSecond();
+  const generated_at = isoSecondAt({ nowMs: Date.now() });
   const collected = new Map<string, BrainManifestEntry>();
 
   if (!existsSync(brainRoot)) {

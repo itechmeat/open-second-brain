@@ -106,12 +106,20 @@ A shipped importer outside the module SHALL use the door. An inner edge that has
 
 ### Requirement: A pass is read-only and ordered
 
-A pass SHALL run each check once, in the order of the registry, with the installation checks at their places, and SHALL write nothing. Two passes over the same content SHALL give the same findings in the same order.
+A pass SHALL run each check once, in the order of the registry, with the installation checks at their places, and SHALL write nothing into the vault or the store. In the state folder it MAY write only the bookkeeping of a pass: the pointer to the store (`index/store-root`) and the marker of a switched machine (`store-only.json`). It SHALL record no shard as seen. Two passes over the same content SHALL give the same findings in the same order.
 
 #### Scenario: A pass over a vault and a store
 
 - **WHEN** `brain doctor` runs
-- **THEN** no byte of the vault, the store or the state folder changes
+- **THEN** no byte of the vault or the store changes
+- **AND** in the state folder no file changes but the pointer to the store and the marker of a switched machine
+- **AND** no shard is recorded as seen
+
+#### Scenario: A hygiene scan over a vault and a store
+
+- **WHEN** `brain hygiene scan` runs
+- **THEN** no byte of the vault or the store changes
+- **AND** in the state folder only those two files and the notes of the shards the scan has read (`seen-shards-*.json`) change
 
 #### Scenario: The order
 

@@ -32,7 +32,7 @@ import { fileURLToPath } from "node:url";
 
 import { RACY_WINDOW_MS } from "../../../src/core/fs/index.ts";
 import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
-import { STORE_SHARD_CORRUPT_LINE_CODE } from "../../../src/core/brain/policy/signals/check-codes.ts";
+import { STORE_SHARD_CORRUPT_LINE_CODE } from "../../../src/core/paths/index.ts";
 import { buildOperatorSnapshot } from "../../../src/core/brain/temporal/operator-snapshot.ts";
 import { appendRecords } from "../../../src/core/store/appender.ts";
 import { readShard } from "../../../src/core/store/reader.ts";

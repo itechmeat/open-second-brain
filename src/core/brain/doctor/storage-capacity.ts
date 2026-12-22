@@ -46,7 +46,7 @@ import {
   STORAGE_CAPACITY_CRITICAL_CODE,
   STORAGE_CAPACITY_UNMEASURED_CODE,
   STORAGE_CAPACITY_WARN_CODE,
-} from "../policy/signals/check-codes.ts";
+} from "../../paths/index.ts";
 
 /** The command both issue codes point at: the report surface. */
 const STORAGE_NEXT_COMMAND = "o2b brain storage";

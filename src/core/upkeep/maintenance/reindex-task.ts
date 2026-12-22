@@ -28,7 +28,7 @@ import { resolveMaintenanceEmbeddings } from "../../config.ts";
 import { appendMetric } from "../../audit/metrics.ts";
 import type { ProgressSink } from "../../brain/progress.ts";
 import type { Safeguard } from "../../brain/policy/index.ts";
-import { isoSecond } from "../../brain/time.ts";
+import { isoSecondAt } from "../../paths/index.ts";
 import { MAINTENANCE_SPEND_METRIC, type MaintenanceSpendReceipt } from "./journal.ts";
 import { LANE_TASK, type MaintenanceTask, type MaintenanceTaskResult } from "./lane.ts";
 
@@ -138,7 +138,7 @@ export function createLaneReindex(
         try {
           appendMetric(opts.vault, {
             surface: MAINTENANCE_SPEND_METRIC,
-            runAt: isoSecond(opts.now),
+            runAt: isoSecondAt({ nowMs: opts.now.getTime() }),
             payload: {
               task: LANE_TASK.reindex,
               model: receipt.model,

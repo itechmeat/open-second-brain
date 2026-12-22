@@ -11,8 +11,16 @@ import { join, resolve } from "node:path";
 
 import { openSearch } from "../../src/core/search/index.ts";
 import { measureTree } from "../../scripts/boundaries/measure-save.ts";
-import { SEARCH_GROUP_FILES as GROUP_FILES } from "../helpers/search-groups.ts";
+import { SEARCH_GROUP_FILES, SEARCH_READ_GROUPS } from "../helpers/search-groups.ts";
 import { OUTSIDE_A_METHOD, openerFacts } from "../helpers/opener-facts.ts";
+
+/** Every group with its files, the read group for the checks of a brain included. */
+const GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
+  ...SEARCH_GROUP_FILES,
+  ...Object.fromEntries(
+    Object.entries(SEARCH_READ_GROUPS).map(([group, byFile]) => [group, Object.keys(byFile)]),
+  ),
+};
 
 setDefaultTimeout(60_000);
 

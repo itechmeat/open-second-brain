@@ -13,7 +13,7 @@ import { join, resolve } from "node:path";
 import ts from "typescript";
 
 import { openSearch } from "../../src/core/search/index.ts";
-import { SEARCH_GROUP_FILES } from "../helpers/search-groups.ts";
+import { SEARCH_GROUP_FILES, SEARCH_READ_GROUPS } from "../helpers/search-groups.ts";
 
 setDefaultTimeout(60_000);
 const REPO = resolve(import.meta.dir, "..", "..");
@@ -528,7 +528,7 @@ const OPENER_TYPES: ReadonlyArray<string> = [
   "SearchGroups",
   "SearchGroupsOf",
   "SearchHandle",
-  ...Object.keys(SEARCH_GROUP_FILES).map(
+  ...Object.keys({ ...SEARCH_GROUP_FILES, ...SEARCH_READ_GROUPS }).map(
     (group) => `Search${group[0]!.toUpperCase()}${group.slice(1)}Group`,
   ),
 ];
@@ -672,6 +672,27 @@ describe("the door of core/search", () => {
       openSearch().lines(),
     ])) as unknown as ReadonlyArray<Record<string, unknown>>;
     expect(merged).toEqual({ ...focus, ...lines });
+  });
+
+  test("the group for the checks of a brain holds its pinned members, each the value its file declares", async () => {
+    const handle = openSearch() as unknown as Record<string, () => Promise<object>>;
+    const [members] = await Promise.all(
+      Object.keys(SEARCH_READ_GROUPS).map((group) => handle[group]!()),
+    );
+    const byFile = Object.values(SEARCH_READ_GROUPS)[0]!;
+    expect(sorted(Object.keys(members!))).toEqual(sorted(Object.values(byFile).flat()));
+    const modules = (await Promise.all(
+      Object.keys(byFile).map((file) => import(join(REPO, "src", "core", "search", file))),
+    )) as ReadonlyArray<Record<string, unknown>>;
+    for (const [index, names] of Object.values(byFile).entries()) {
+      for (const name of names) {
+        expect(modules[index]![name]).toBeDefined();
+        expect([
+          name,
+          (members as Record<string, unknown>)[name] === modules[index]![name],
+        ]).toEqual([name, true]);
+      }
+    }
   });
 
   test("the configuration resolver file declares every value it exports", () => {

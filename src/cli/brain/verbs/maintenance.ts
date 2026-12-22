@@ -40,15 +40,17 @@ import {
   MAINTENANCE_BUSY_MINUTES_MAX,
   MAINTENANCE_BUSY_THRESHOLD,
   MAINTENANCE_BUSY_THRESHOLD_MAX,
+  MAINTENANCE_JOURNAL_CAP,
+} from "../../../core/paths/index.ts";
+import type { LaneTask } from "../../../core/paths/index.ts";
+import {
   runMaintenance,
   type DailyWindow,
-  type LaneTask,
   type LaneTaskId,
   type MaintenanceTaskResult,
 } from "../../../core/upkeep/maintenance/lane.ts";
 import {
   listJournal,
-  MAINTENANCE_JOURNAL_CAP,
   recordedPriceSource,
   type MaintenanceSpendReceipt,
 } from "../../../core/upkeep/maintenance/journal.ts";

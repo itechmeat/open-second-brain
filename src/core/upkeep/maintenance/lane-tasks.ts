@@ -25,7 +25,7 @@ import { defaultConfigSnapshotGate } from "../../snapshots/snapshot-gate.ts";
 import { appendMetric } from "../../audit/metrics.ts";
 import type { ProgressSink } from "../../brain/progress.ts";
 import type { Safeguard } from "../../brain/policy/index.ts";
-import { isoSecond } from "../../brain/time.ts";
+import { isoSecondAt } from "../../paths/index.ts";
 import type { EmbeddingSpendPreview, ResolvedSearchConfig } from "../../search/index.ts";
 import {
   createCustomLaneTask,
@@ -35,14 +35,13 @@ import {
 import {
   LANE_TASK,
   MaintenanceTaskSkipped,
-  type LaneTask,
   type LaneTaskId,
   type MaintenanceTask,
 } from "./lane.ts";
 import { createLaneReindex, type LaneReindex } from "./reindex-task.ts";
 import { runRelinkAnchors, type RelinkAnchorsReport } from "./relink-anchors-task.ts";
 import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
-import type { BoardHost, PlatformDirsEnv } from "../../paths/index.ts";
+import type { BoardHost, PlatformDirsEnv, LaneTask } from "../../paths/index.ts";
 import type { DreamHost } from "../../dream/dream-types.ts";
 import type { SearchGroupsOf } from "../../search/index.ts";
 
@@ -256,7 +255,7 @@ export function buildLaneTasks(
           try {
             appendMetric(vault, {
               surface: "bridge_discovery",
-              runAt: isoSecond(now),
+              runAt: isoSecondAt({ nowMs: now.getTime() }),
               payload: {
                 proposals: report.proposals.length,
                 scanned_candidates: report.scannedCandidates,
@@ -296,7 +295,7 @@ export function buildLaneTasks(
           try {
             appendMetric(vault, {
               surface: "communities",
-              runAt: isoSecond(now),
+              runAt: isoSecondAt({ nowMs: now.getTime() }),
               payload: {
                 communities: communities.length,
                 sizes: communities.map((c) => c.size),

@@ -103,7 +103,6 @@ import type {
   NotesPageIdsGroup,
   NotesRecordReadsGroup,
 } from "../brain/notes/index.ts";
-import { LINT_CONSOLIDATE_KIND } from "../brain/policy/signals/lint-kinds.ts";
 import {
   createMergedLinkResolver,
   MERGED_LINK_POLICY_MEMBERS,
@@ -136,7 +135,11 @@ import {
   isLiveWikilinkSpan,
   normaliseWikilinkTarget,
 } from "../brain/wikilink.ts";
-import { ARTIFACT_MAX_BYTES, requirePolicyOperations } from "../paths/index.ts";
+import {
+  ARTIFACT_MAX_BYTES,
+  requirePolicyOperations,
+  LINT_CONSOLIDATE_KIND,
+} from "../paths/index.ts";
 import { PAGE_LINT_MAX_FINDINGS } from "../sources/distill/quote-verdict.ts";
 
 /** The additive JSON key every write surface carries the report in. */

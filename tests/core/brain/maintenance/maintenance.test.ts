@@ -24,11 +24,11 @@ import {
   runMaintenance,
   type MaintenanceTask,
 } from "../../../../src/core/upkeep/maintenance/lane.ts";
+import { MAINTENANCE_JOURNAL_CAP } from "../../../../src/core/paths/index.ts";
 import {
   appendJournal,
   consecutiveTaskFailures,
   listJournal,
-  MAINTENANCE_JOURNAL_CAP,
   MAINTENANCE_VERDICT,
   sweepJournal,
 } from "../../../../src/core/upkeep/maintenance/journal.ts";

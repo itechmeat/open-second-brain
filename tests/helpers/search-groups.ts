@@ -103,3 +103,36 @@ export const SEARCH_GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>>
   registries: ["./embeddings/registry.ts", "./embeddings/presets.ts", "./rerank/registry.ts"],
   weights: ["./feedback.ts", "./feedback-capture.ts"],
 };
+
+/**
+ * The members of the read group for the checks of a brain, by the file that
+ * declares each. A member another group holds as well is the same binding.
+ */
+export const SEARCH_READ_GROUPS: Readonly<
+  Record<string, Readonly<Record<string, ReadonlyArray<string>>>>
+> = {
+  diagnostics: {
+    "./embedding-spend.ts": ["chunkHoldExclusion"],
+    "./embeddings/http-util.ts": ["assertHttpEgressEndpoint"],
+    "./embeddings/signature.ts": ["LOCAL_EMBEDDING_MODEL"],
+    "./embeddings/sunset.ts": [
+      "EMBEDDING_SUNSET",
+      "EMBEDDING_SUNSET_SOURCE",
+      "EMBEDDING_SUNSET_SURVEY",
+      "EMBEDDING_SUNSET_SURVEY_HORIZON_DAYS",
+      "EMBEDDING_SUNSET_UNDETERMINED_REASON",
+      "classifyEmbeddingSunset",
+    ],
+    "./entities.ts": ["extractEntities"],
+    "./freshen.ts": ["readFreshenState"],
+    "./indexer.ts": ["readPendingVectorCensus"],
+    "./recall-telemetry.ts": ["summarizeRecallTelemetry"],
+    "./rerank/registry.ts": ["loadRerankRegistry"],
+    "./rerank/sunset.ts": ["RERANK_SUNSET_SURVEY", "classifyRerankSunset"],
+    "./search-config.ts": ["resolveSearchConfig"],
+    "./store/chunks.ts": ["heldChunkDocCensus"],
+    "./store/counts.ts": ["staleBaseline"],
+    "./store/state.ts": ["LAST_INDEXED_AT_STATE_KEY", "withReadonlyIndex"],
+    "./store/vectors.ts": ["staleEmbeddings"],
+  },
+};

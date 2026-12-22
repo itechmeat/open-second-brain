@@ -21,7 +21,7 @@ import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 
 import { runHygieneScan } from "../../../src/core/upkeep/hygiene/scan.ts";
-import { HYGIENE_DETECTOR_IDS } from "../../../src/core/upkeep/hygiene/types.ts";
+import { HYGIENE_DETECTOR_IDS } from "../../../src/core/paths/index.ts";
 import type { HygieneFinding } from "../../../src/core/upkeep/hygiene/types.ts";
 import { hygieneFindingId } from "../../../src/core/upkeep/hygiene/detectors/id.ts";
 import { detectTags } from "../../../src/core/upkeep/hygiene/detectors/tags.ts";

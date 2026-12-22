@@ -12,11 +12,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { buildLaneTasks } from "../../../helpers/dream-assembly.ts";
-import {
-  LANE_TASK,
-  LANE_TASKS,
-  type LaneTask,
-} from "../../../../src/core/upkeep/maintenance/lane.ts";
+import { LANE_TASKS } from "../../../../src/core/paths/index.ts";
+import type { LaneTask } from "../../../../src/core/paths/index.ts";
+import { LANE_TASK } from "../../../../src/core/upkeep/maintenance/lane.ts";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import {
   createSafeguard,

@@ -41,7 +41,7 @@ import { join } from "node:path";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { DIAGNOSTIC_SIGNALS } from "../../../../src/core/brain/policy/signals/registry.ts";
-import { ENTITY_QUOTE_VARIANT_COLLISION_CODE } from "../../../../src/core/brain/policy/signals/check-codes.ts";
+import { ENTITY_QUOTE_VARIANT_COLLISION_CODE } from "../../../../src/core/paths/index.ts";
 import { entityRegistryCheck } from "../../../../src/core/brain/doctor/entity-checks.ts";
 import {
   archiveEntity,

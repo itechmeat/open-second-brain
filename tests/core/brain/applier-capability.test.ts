@@ -33,7 +33,7 @@ import {
 import { REPAIR_FIXER_CODES, applyRepair } from "../../../src/core/brain/doctor/repair.ts";
 import { REPAIR_CODE } from "../../../src/core/brain/policy/signals/codes.ts";
 import { PRIVACY_MARKER_UNSTAMPED_CODE } from "../../../src/core/brain/doctor/privacy-marker-check.ts";
-import { LINT_CONSOLIDATE_KIND } from "../../../src/core/brain/policy/signals/lint-kinds.ts";
+import { LINT_CONSOLIDATE_KIND } from "../../../src/core/paths/index.ts";
 import { applyHygienePlan } from "../../../src/core/upkeep/hygiene/apply.ts";
 import {
   UNATTENDED_EXCLUDED_ACTIONS,

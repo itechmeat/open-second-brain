@@ -66,7 +66,7 @@ import {
 import {
   STORE_SHARD_CORRUPT_LINE_CODE,
   STORE_MISSING_CODE,
-} from "../../../src/core/brain/policy/signals/check-codes.ts";
+} from "../../../src/core/paths/index.ts";
 import type { DoctorFindings } from "../../../src/core/brain/doctor/check.ts";
 import { addQuarantine } from "../../../src/core/store/shard-quarantine-write.ts";
 import {

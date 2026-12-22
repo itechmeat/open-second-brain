@@ -1904,7 +1904,7 @@ var init_stance = __esm(() => {
 var init_signal_sign = () => {};
 
 // src/core/paths/policy-vocabulary.ts
-var RECOVERABILITY_STATE, RECOVERABILITY_STATES, RECOVERY_COVERAGE, RECOVERY_COVERAGES, RECOVERABILITY_BLOCKER, RECOVERABILITY_BLOCKERS, NOTHING_AT_RISK, DEFAULT_DESTRUCTIVE_BLAST_RADIUS, BRAIN_GUARDRAIL_DEFAULTS, BRAIN_SESSIONS_DEFAULTS, LESSONS_PROMOTION_SCOPES_ORIGIN, REVIEW_LANE, REVIEW_LANES, CREATE_NOTE_IF_EXISTS, NOTE_LIFECYCLE_ACTION, NOTE_LIFECYCLE_ACTIONS, WRITE_BATCH_RECEIPT_STATUS, NOTE_WRITE_OP, NOTE_WRITE_OPS, INDEX_EVIDENCE, INDEX_EVIDENCE_STATES, INDEX_REFRESH, INDEX_REFRESHES;
+var RECOVERABILITY_STATE, RECOVERABILITY_STATES, RECOVERY_COVERAGE, RECOVERY_COVERAGES, RECOVERABILITY_BLOCKER, RECOVERABILITY_BLOCKERS, NOTHING_AT_RISK, DEFAULT_DESTRUCTIVE_BLAST_RADIUS, BRAIN_GUARDRAIL_DEFAULTS, BRAIN_SESSIONS_DEFAULTS, LESSONS_PROMOTION_SCOPES_ORIGIN, REVIEW_LANE, REVIEW_LANES, CREATE_NOTE_IF_EXISTS, NOTE_LIFECYCLE_ACTION, NOTE_LIFECYCLE_ACTIONS, WRITE_BATCH_RECEIPT_STATUS, NOTE_WRITE_OP, NOTE_WRITE_OPS, INDEX_EVIDENCE, INDEX_EVIDENCE_STATES, INDEX_REFRESH, INDEX_REFRESHES, DEFAULT_SCAN_IDS, LANE_TASKS, MAINTENANCE_BUSY_MINUTES_MAX, LINT_CONSOLIDATE_KIND;
 var init_policy_vocabulary = __esm(() => {
   RECOVERABILITY_STATE = Object.freeze({
     covered: "covered",
@@ -2016,6 +2016,26 @@ var init_policy_vocabulary = __esm(() => {
     notClaimed: "not_claimed"
   });
   INDEX_REFRESHES = Object.freeze(Object.values(INDEX_REFRESH));
+  DEFAULT_SCAN_IDS = Object.freeze([
+    "conflicts",
+    "dedup",
+    "freshness",
+    "usefulness",
+    "slug-collisions",
+    "capture-scope"
+  ]);
+  LANE_TASKS = Object.freeze([
+    "dream",
+    "reindex",
+    "bridges",
+    "clusters",
+    "relink"
+  ]);
+  MAINTENANCE_BUSY_MINUTES_MAX = 24 * 60;
+  LINT_CONSOLIDATE_KIND = Object.freeze({
+    mergedLink: "fix-merged-link",
+    staleStableDemotion: "demote-stale-stable"
+  });
 });
 
 // src/core/paths/vault-map-document.ts
@@ -2091,6 +2111,8 @@ var init_paths = __esm(() => {
   init_policy_vocabulary();
   init_visibility();
   init_host_memory_facts();
+  init_policy_vocabulary();
+  init_policy_errors();
 });
 
 // src/core/runtime/platform-dirs.ts
@@ -2154,16 +2176,6 @@ var init_secret_ref = __esm(() => {
   init_paths();
   SECRET_REFERENCE_RE = /^\$secret:([A-Za-z0-9_][A-Za-z0-9_-]*)$/;
 });
-
-// src/core/brain/secrets/owner-protection.ts
-var init_owner_protection = __esm(() => {
-  init_paths();
-});
-// src/core/brain/policy/errors.ts
-var init_errors = __esm(() => {
-  init_paths();
-});
-
 // src/core/brain/path-constants.ts
 import { posix as posix5 } from "node:path";
 var BRAIN_INBOX_REL, BRAIN_PROCESSED_REL, BRAIN_ARCHIVED_SIGNALS_REL, BRAIN_PENDING_REL, BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL, BRAIN_SKILL_PROPOSALS_REL, BRAIN_SKILL_PROPOSALS_PENDING_REL, BRAIN_SKILL_PROPOSALS_ACCEPTED_REL, BRAIN_SKILL_PROPOSALS_REJECTED_REL, BRAIN_SKILL_ACCEPT_JOURNAL_REL, BRAIN_PROCEDURES_REL, BRAIN_PROCEDURAL_MEMORY_REL, BRAIN_ATTENTION_REL, BRAIN_OBLIGATIONS_REL, BRAIN_PLEDGES_REL, BRAIN_THESES_REL, BRAIN_DECISIONS_REL, BRAIN_GAP_TASKS_REL, BRAIN_TENSIONS_REL, BRAIN_LOG_DIR = "log", BRAIN_LOG_REL, BRAIN_CAPTURES_REL, BRAIN_CAPTURES_PROCESSED_REL, BRAIN_ENTITIES_REL, BRAIN_STATE_REL, BRAIN_INTERNAL_STATE_DIR = ".state", BRAIN_INTERNAL_STATE_REL, BRAIN_ANTICIPATORY_DIR = "anticipatory", BRAIN_ANTICIPATORY_REL, BRAIN_BASES_REL, BRAIN_SOURCES_REL, BRAIN_REPORTS_REL, BRAIN_DISTILLATIONS_REL, BRAIN_SNAPSHOTS_DIR = ".snapshots", BRAIN_SNAPSHOTS_REL, BRAIN_ARTIFACTS_DIR = ".artifacts", BRAIN_ARTIFACTS_REL, BRAIN_ARCHIVES_DIR = ".archives", BRAIN_ARCHIVES_REL, BRAIN_PAYLOADS_DIR = ".payloads", BRAIN_PAYLOADS_REL, BRAIN_WRITE_IMAGES_DIR = "write-images", BRAIN_WRITE_IMAGES_REL, BRAIN_SNAPSHOT_EXCLUDED_ENTRIES, DERIVED_STORE_DIR = ".open-second-brain", BENCH_RUNS_REL, JSONL_LEDGER_EXT = "jsonl", BRAIN_ACTIVE_FILE = "active.md", BRAIN_LESSONS_FILE = "lessons.md", BRAIN_COMPILED_DIGEST_RELS, BRAIN_INDEX_FILE = "_INDEX.md", BRAIN_INDEX_REL, BRAIN_PAGE_LANES_REL;
@@ -2323,7 +2335,7 @@ var init_constants = __esm(() => {
   ]);
 });
 
-// node_modules/graceful-fs/polyfills.js
+// ../../../../../../projects/tools/open-second-brain-worktrees/s13/node_modules/graceful-fs/polyfills.js
 var require_polyfills = __commonJS(function(exports, module) {
   var constants = __require("constants");
   var origCwd = process.cwd;
@@ -2626,7 +2638,7 @@ var require_polyfills = __commonJS(function(exports, module) {
   }
 });
 
-// node_modules/graceful-fs/legacy-streams.js
+// ../../../../../../projects/tools/open-second-brain-worktrees/s13/node_modules/graceful-fs/legacy-streams.js
 var require_legacy_streams = __commonJS(function(exports, module) {
   var Stream = __require("stream").Stream;
   module.exports = legacy;
@@ -2723,7 +2735,7 @@ var require_legacy_streams = __commonJS(function(exports, module) {
   }
 });
 
-// node_modules/graceful-fs/clone.js
+// ../../../../../../projects/tools/open-second-brain-worktrees/s13/node_modules/graceful-fs/clone.js
 var require_clone = __commonJS(function(exports, module) {
   module.exports = clone;
   var getPrototypeOf = Object.getPrototypeOf || function(obj) {
@@ -2743,7 +2755,7 @@ var require_clone = __commonJS(function(exports, module) {
   }
 });
 
-// node_modules/graceful-fs/graceful-fs.js
+// ../../../../../../projects/tools/open-second-brain-worktrees/s13/node_modules/graceful-fs/graceful-fs.js
 var require_graceful_fs = __commonJS(function(exports, module) {
   var fs = __require("fs");
   var polyfills = require_polyfills();
@@ -3101,7 +3113,7 @@ GFS4: `);
   }
 });
 
-// node_modules/retry/lib/retry_operation.js
+// ../../../../../../projects/tools/open-second-brain-worktrees/s13/node_modules/retry/lib/retry_operation.js
 var require_retry_operation = __commonJS(function(exports, module) {
   function RetryOperation(timeouts, options) {
     if (typeof options === "boolean") {
@@ -3230,7 +3242,7 @@ var require_retry_operation = __commonJS(function(exports, module) {
   };
 });
 
-// node_modules/retry/lib/retry.js
+// ../../../../../../projects/tools/open-second-brain-worktrees/s13/node_modules/retry/lib/retry.js
 var require_retry = __commonJS(function(exports) {
   var RetryOperation = require_retry_operation();
   exports.operation = function(options) {
@@ -3314,7 +3326,7 @@ var require_retry = __commonJS(function(exports) {
   };
 });
 
-// node_modules/signal-exit/signals.js
+// ../../../../../../projects/tools/open-second-brain-worktrees/s13/node_modules/signal-exit/signals.js
 var require_signals = __commonJS(function(exports, module) {
   module.exports = [
     "SIGABRT",
@@ -3331,7 +3343,7 @@ var require_signals = __commonJS(function(exports, module) {
   }
 });
 
-// node_modules/signal-exit/index.js
+// ../../../../../../projects/tools/open-second-brain-worktrees/s13/node_modules/signal-exit/index.js
 var require_signal_exit = __commonJS(function(exports, module) {
   var process2 = global.process;
   var processOk = function(process2) {
@@ -3484,7 +3496,7 @@ var require_signal_exit = __commonJS(function(exports, module) {
   var processEmit;
 });
 
-// node_modules/proper-lockfile/lib/mtime-precision.js
+// ../../../../../../projects/tools/open-second-brain-worktrees/s13/node_modules/proper-lockfile/lib/mtime-precision.js
 var require_mtime_precision = __commonJS(function(exports, module) {
   var cacheSymbol = Symbol();
   function probe(file, fs, callback) {
@@ -3523,7 +3535,7 @@ var require_mtime_precision = __commonJS(function(exports, module) {
   exports.getMtime = getMtime;
 });
 
-// node_modules/proper-lockfile/lib/lockfile.js
+// ../../../../../../projects/tools/open-second-brain-worktrees/s13/node_modules/proper-lockfile/lib/lockfile.js
 var require_lockfile = __commonJS(function(exports, module) {
   var path = __require("path");
   var fs = require_graceful_fs();
@@ -3748,7 +3760,7 @@ var require_lockfile = __commonJS(function(exports, module) {
   exports.getLocks = getLocks;
 });
 
-// node_modules/proper-lockfile/lib/adapter.js
+// ../../../../../../projects/tools/open-second-brain-worktrees/s13/node_modules/proper-lockfile/lib/adapter.js
 var require_adapter = __commonJS(function(exports, module) {
   var fs = require_graceful_fs();
   function createSyncFs(fs) {
@@ -3810,7 +3822,7 @@ var require_adapter = __commonJS(function(exports, module) {
   };
 });
 
-// node_modules/proper-lockfile/index.js
+// ../../../../../../projects/tools/open-second-brain-worktrees/s13/node_modules/proper-lockfile/index.js
 var require_proper_lockfile = __commonJS(function(exports, module) {
   var lockfile = require_lockfile();
   var { toPromise, toSync, toSyncOptions } = require_adapter();
@@ -4520,11 +4532,9 @@ var init_config = __esm(() => {
   init_platform_dirs2();
   init_secret_ref();
   init_paths();
-  init_owner_protection();
   init_paths();
   init_paths();
   init_paths();
-  init_errors();
   init_path_constants();
   init_text();
   init_constants();
@@ -6118,7 +6128,7 @@ var init_relocation = __esm(() => {
 
 // src/core/store-engine/errors.ts
 var StoreOpenError, RelocatedStoreUnavailableError, LinkedVaultStoreFolderError, NoStoreError, StoreIdentityError, HeldPartitionLostError, PartitionUnavailableError, RecordTooLargeError, LockBusyError, StoreUnsafePathError, StoreClosedError;
-var init_errors2 = __esm(() => {
+var init_errors = __esm(() => {
   init_constants();
   init_relocation();
   init_safe_fs();
@@ -6308,7 +6318,7 @@ function openShardForAppend(path) {
 var STORE_DIR_MODE = 448, STORE_FILE_MODE = 384, NO_FOLLOW2;
 var init_write_fs = __esm(() => {
   init_fs();
-  init_errors2();
+  init_errors();
   init_safe_fs();
   NO_FOLLOW2 = constants5.O_NOFOLLOW ?? 0;
 });
@@ -6839,7 +6849,7 @@ function lostHeldPartitions(storesStateDir, root, held) {
 }
 var init_identity = __esm(() => {
   init_constants();
-  init_errors2();
+  init_errors();
   init_ids();
   init_atomic();
   init_layout();
@@ -7092,7 +7102,7 @@ function appendedByThisProcess(resources, path, from, to) {
 var OWN_APPENDS_MAX = 64;
 var init_resources = __esm(() => {
   init_atomic();
-  init_errors2();
+  init_errors();
   init_hlc();
   init_ids();
   init_location();
@@ -7310,7 +7320,7 @@ function openStore(context) {
 }
 var TRUST_MODES, DEVICE_MESSAGE = "; set device_id in the machine config or O2B_DEVICE_ID to lowercase letters, digits and hyphens";
 var init_open = __esm(() => {
-  init_errors2();
+  init_errors();
   init_format();
   init_identity();
   init_ids();
@@ -7627,7 +7637,7 @@ var init_append = __esm(() => {
   init_clock();
   init_envelope();
   init_record_build();
-  init_errors2();
+  init_errors();
   init_identity();
   init_hlc();
   init_layout();
@@ -7643,7 +7653,7 @@ var init_init = __esm(() => {
   init_constants();
   init_atomic();
   init_blob_write();
-  init_errors2();
+  init_errors();
   init_format();
   init_identity();
   init_ids();
@@ -8529,7 +8539,7 @@ function readShardFile(path, options) {
 }
 var init_reads = __esm(() => {
   init_constants();
-  init_errors2();
+  init_errors();
   init_hlc();
   init_layout();
   init_location();
@@ -8883,7 +8893,7 @@ function readStreamRecords(handle, partition, ref, options = {}) {
 var NO_LOCK;
 var init_stream = __esm(() => {
   init_constants();
-  init_errors2();
+  init_errors();
   init_hlc();
   init_layout();
   init_open();
@@ -8904,7 +8914,7 @@ var init_store_engine = __esm(() => {
   init_append();
   init_blob_write();
   init_envelope();
-  init_errors2();
+  init_errors();
   init_hlc();
   init_ids();
   init_init();
@@ -16142,7 +16152,7 @@ var KEYFILE_ENVELOPE_SCHEMA_VERSION = 1, KDF_ALGO = "scrypt", WRAP_KEY_BYTES = 3
 var init_envelope3 = __esm(() => {
   init_fs_atomic();
   init_value_cipher();
-  init_owner_protection();
+  init_paths();
   SCRYPT_N = 2 ** 15;
   SCRYPT_MAXMEM = 128 * 1024 * 1024;
   SCRYPT_N_MAX = 2 ** 18;
@@ -16261,7 +16271,7 @@ var KEY_BYTES = 32, SYNC_EXCLUSION_CONTENT = `*
 `;
 var init_crypto = __esm(() => {
   init_envelope3();
-  init_owner_protection();
+  init_paths();
   init_value_cipher();
 });
 
@@ -16298,7 +16308,7 @@ function copyOwnerOnly(source, target, root, protectToOwner) {
 }
 var DIR_MODE = 448, FILE_MODE = 384;
 var init_owner_copy = __esm(() => {
-  init_owner_protection();
+  init_paths();
 });
 
 // src/core/brain/secrets/store.ts
@@ -16657,7 +16667,6 @@ var init_store = __esm(() => {
   init_vault_identity();
   init_crypto();
   init_envelope3();
-  init_owner_protection();
   init_owner_copy();
   init_machine_state();
   init_path_constants();
@@ -16851,7 +16860,7 @@ function redactConfigMapping(data, policy = {}) {
 }
 
 // src/core/brain/secrets/secret-resolver.ts
-init_owner_protection();
+init_paths();
 init_secret_ref();
 init_secret_ref();
 import { existsSync as existsSync14 } from "node:fs";

@@ -22,7 +22,8 @@
 
 import { existsSync } from "node:fs";
 
-import { requireOwnerProtection, type OwnerProtection } from "./owner-protection.ts";
+import { requireOwnerProtection } from "../../paths/index.ts";
+import type { OwnerProtection } from "../../paths/index.ts";
 import {
   isSecretReferenceValue,
   parseSecretReference,

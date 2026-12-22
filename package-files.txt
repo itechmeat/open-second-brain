@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9063393 bytes
-# Maximum unpacked size: 31019108 bytes
+# Maximum packed size: 9063705 bytes
+# Maximum unpacked size: 31023613 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -780,7 +780,6 @@ src/core/brain/policy/config-exports.ts
 src/core/brain/policy/defaults.ts
 src/core/brain/policy/destructive-sites.ts
 src/core/brain/policy/embedding-sunset.ts
-src/core/brain/policy/errors.ts
 src/core/brain/policy/field-checks.ts
 src/core/brain/policy/freeze.ts
 src/core/brain/policy/index.ts
@@ -808,10 +807,8 @@ src/core/brain/policy/settings-source.ts
 src/core/brain/policy/settings-store-commit.ts
 src/core/brain/policy/settings-write.ts
 src/core/brain/policy/settings-yaml-edit.ts
-src/core/brain/policy/signals/check-codes.ts
 src/core/brain/policy/signals/codes.ts
 src/core/brain/policy/signals/consent.ts
-src/core/brain/policy/signals/lint-kinds.ts
 src/core/brain/policy/signals/naming.ts
 src/core/brain/policy/signals/registry.ts
 src/core/brain/policy/signals/signal.ts
@@ -1463,7 +1460,6 @@ src/core/repairs/kill-switch.ts
 src/core/repairs/local-state.ts
 src/core/repairs/records.ts
 src/core/repairs/registry.ts
-src/core/repairs/requirement-gate.ts
 src/core/repairs/requirements.ts
 src/core/repairs/rules/leaked-test-samples.ts
 src/core/repairs/rules/obsolete-local-files.ts
@@ -2217,7 +2213,6 @@ src/core/upkeep/payload-inventory.ts
 src/core/upkeep/payload-store-references.ts
 src/core/upkeep/stale-dependency.ts
 src/core/upkeep/staleness.ts
-src/core/upkeep/storage/capacity-error.ts
 src/core/upkeep/storage/forecast.ts
 src/core/upkeep/storage/gate-config.ts
 src/core/upkeep/storage/gate.ts

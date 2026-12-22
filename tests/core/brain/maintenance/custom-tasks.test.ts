@@ -21,9 +21,9 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { CUSTOM_TASK_MAX } from "../../../../src/core/paths/index.ts";
 import {
   createCustomLaneTask,
-  CUSTOM_TASK_MAX,
   CUSTOM_TASK_TOTAL_TIMEOUT_BUDGET_SECONDS,
   CUSTOM_TASKS_ENV_OFF_NOTICE,
   CUSTOM_TASKS_OFF_NOTICE,

@@ -89,6 +89,12 @@ import {
 } from "./journal.ts";
 import { HOST_PRESSURE, measureHostPressure, type HostPressureReading } from "./host-pressure.ts";
 import type { CustomLaneTask } from "./custom-task-id.ts";
+import {
+  LANE_TASKS,
+  MAINTENANCE_BUSY_MINUTES,
+  MAINTENANCE_BUSY_THRESHOLD,
+  type LaneTask,
+} from "../../paths/index.ts";
 import { MAINTENANCE_CAPACITY_REMEDY } from "../../sources/capture/capacity-remedy.ts";
 
 /** The persisted model-spend receipt; defined beside the row it rides. */
@@ -96,26 +102,6 @@ export type { MaintenanceSpendReceipt } from "./journal.ts";
 
 /** Default lease TTL: generous enough for a full reindex + dream. */
 export const MAINTENANCE_LEASE_TTL_MS = 30 * 60 * 1000;
-/** Default busy gate: this many queries in the window means busy. */
-export const MAINTENANCE_BUSY_THRESHOLD = 5;
-/** Default busy lookback window in minutes. */
-export const MAINTENANCE_BUSY_MINUTES = 10;
-/**
- * Ceilings for the two busy-gate knobs, beside the defaults they bound
- * rather than in whichever surface first needed them.
- *
- * A day is the longest lookback that still describes "recent interactive
- * use"; past that the gate answers a different question than the one it
- * was built for. Ten thousand queries in that day is well past any real
- * traffic and is the point at which a number stops being a threshold and
- * starts being a typo.
- *
- * They live here because BOTH front doors have to refuse the same
- * values. They were an MCP-only constant, so `--busy-minutes 100000` was
- * accepted on the CLI and refused over MCP - one lane, two contracts.
- */
-export const MAINTENANCE_BUSY_MINUTES_MAX = 24 * 60;
-export const MAINTENANCE_BUSY_THRESHOLD_MAX = 10_000;
 
 export interface DailyWindow {
   /** Local hour [0..23] the window opens (inclusive). */
@@ -228,22 +214,7 @@ export const LANE_TASK = Object.freeze({
   bridges: OPERATION.bridges,
   clusters: OPERATION.clusters,
   relink: OPERATION.relink,
-} as const);
-
-export type LaneTask = (typeof LANE_TASK)[keyof typeof LANE_TASK];
-
-/**
- * Membership list for {@link isLaneTask}, in the order the surfaces
- * register their tasks and the order a refusal lists them. The lane
- * itself runs them stale-first, so this is a vocabulary, not a schedule.
- */
-export const LANE_TASKS: ReadonlyArray<LaneTask> = Object.freeze([
-  LANE_TASK.dream,
-  LANE_TASK.reindex,
-  LANE_TASK.bridges,
-  LANE_TASK.clusters,
-  LANE_TASK.relink,
-]);
+} as const satisfies Readonly<Record<LaneTask, LaneTask>>);
 
 /**
  * Whether `value` names a task this build dispatches. Takes `unknown`

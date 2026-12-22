@@ -23,7 +23,7 @@ import {
   gitTrackedStateCheck,
   probeDerivedStoreGitState,
 } from "../../../../src/core/brain/doctor/git-tracked-state-check.ts";
-import { GIT_TRACKED_DERIVED_STATE_CODE } from "../../../../src/core/brain/policy/signals/check-codes.ts";
+import { GIT_TRACKED_DERIVED_STATE_CODE } from "../../../../src/core/paths/index.ts";
 import { ensureVaultGitignoreEntries } from "../../../../src/core/brain/gitignore-guard.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";

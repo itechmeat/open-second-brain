@@ -63,7 +63,7 @@ import {
   receiptsDir,
 } from "../commitments/decisions/receipts.ts";
 import { memoryFromStore, storePagesIn } from "../rules/memory-pages.ts";
-import { requirePolicyOperations } from "../paths/index.ts";
+import { requirePolicyOperations, MS_PER_DAY } from "../paths/index.ts";
 import type { NotesRecordReadsGroup, RetiredReadPolicy } from "../brain/notes/index.ts";
 import {
   joinStaleDependencies,
@@ -79,7 +79,6 @@ import {
 import { readLifecycleState } from "../rules/lifecycle/tombstone-read.ts";
 import { boundaryToMs, VALID_UNTIL_KEY } from "../rules/lifecycle/validity.ts";
 import { brainDirs } from "../brain/paths.ts";
-import { MS_PER_DAY } from "../brain/time.ts";
 import { toPosix } from "../path-safety.ts";
 import { parseFrontmatter } from "../vault.ts";
 import { brainArtifactSlug } from "../brain/wikilink.ts";

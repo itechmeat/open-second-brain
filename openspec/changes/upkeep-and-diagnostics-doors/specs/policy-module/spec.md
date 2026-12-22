@@ -4,7 +4,7 @@
 
 ### Requirement: The policy handle has read groups for upkeep and diagnostics
 
-The policy handle SHALL have the further groups `upkeepSettings` and `diagnosticSettings`, which hold the readers the design lists. Each SHALL load only files that a storage report, or a pass of the doctor, loads on the base. Every member the handle had before SHALL stay in its group.
+The policy handle SHALL have the further groups `upkeepSettings` and `diagnosticSettings`, which hold the readers the design lists. Each SHALL load only files that a storage report, or a pass of the doctor, loads on the base. The scope group SHALL also hold `walkVaultScopePaths`, and the settings group `setBrainSettingAt` and `unsetBrainSettingAt`. Every member the handle had before SHALL stay in its group.
 
 #### Scenario: A storage report
 

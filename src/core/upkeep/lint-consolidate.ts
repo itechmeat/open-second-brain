@@ -64,10 +64,10 @@ import {
   ageDaysFromIso,
   readLifecycle,
   requirePolicyOperations,
+  LINT_CONSOLIDATE_KIND,
 } from "../paths/index.ts";
 import type { NotesPageIdsGroup } from "../brain/notes/index.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
-import { LINT_CONSOLIDATE_KIND } from "../brain/policy/signals/lint-kinds.ts";
 
 export interface LintFix {
   readonly kind: typeof LINT_CONSOLIDATE_KIND.mergedLink;

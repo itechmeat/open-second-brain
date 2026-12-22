@@ -24,7 +24,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { EmbeddingProvider } from "../../../src/core/search/embeddings/contract.ts";
-import { DEFAULT_SCAN_IDS, HYGIENE_DETECTOR_IDS } from "../../../src/core/upkeep/hygiene/types.ts";
+import { DEFAULT_SCAN_IDS, HYGIENE_DETECTOR_IDS } from "../../../src/core/paths/index.ts";
 import { applyHygienePlan } from "../../../src/core/upkeep/hygiene/apply.ts";
 import { buildHygienePlan } from "../../../src/core/upkeep/hygiene/plan.ts";
 import { runHygieneScan } from "../../../src/core/upkeep/hygiene/scan.ts";

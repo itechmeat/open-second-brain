@@ -32,7 +32,7 @@ import { defaultStoreRoot } from "../../../src/core/store/store-paths.ts";
 import { ensureStore } from "../store/fixtures/temp-store.ts";
 import { treeSnapshot } from "../../helpers/vault-digest.ts";
 import { runHygieneScan } from "../../../src/core/upkeep/hygiene/scan.ts";
-import { HYGIENE_DETECTOR_IDS } from "../../../src/core/upkeep/hygiene/types.ts";
+import { HYGIENE_DETECTOR_IDS } from "../../../src/core/paths/index.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";

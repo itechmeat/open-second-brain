@@ -32,7 +32,7 @@ import {
   resolveVault,
 } from "../../core/config.ts";
 import { formatLocalTimestamp } from "../../core/brain/present-time.ts";
-import { isoSecond } from "../../core/brain/time.ts";
+import { isoSecondAt } from "../../core/paths/index.ts";
 import { noVaultRoot } from "../../core/runtime/platform-dirs.ts";
 import { servedVault, configuredVaultMissing } from "../../core/store/store-only.ts";
 import type { PolicyGroupName, PolicyGroupsOf } from "../../core/brain/policy/index.ts";
@@ -280,7 +280,7 @@ export function upgradeRenderers(): Promise<typeof import("./upgrade-render.ts")
 export function localTimeFields(configPath: string | null): Record<string, string> {
   const tz = resolveTimezone(configPath ?? undefined);
   if (tz === null) return {};
-  return { timezone: tz, local_time: formatLocalTimestamp(isoSecond(new Date()), tz) };
+  return { timezone: tz, local_time: formatLocalTimestamp(isoSecondAt({ nowMs: Date.now() }), tz) };
 }
 
 /**

@@ -24,6 +24,7 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { MAINTENANCE_CAPACITY_REMEDY } from "../../../src/core/sources/capture/capacity-remedy.ts";
 import { evaluateGates, runMaintenance } from "../../../src/core/upkeep/maintenance/lane.ts";
 import { DERIVED_STORE_DIR } from "../../../src/core/brain/path-constants.ts";
 import {
@@ -34,7 +35,6 @@ import {
 } from "../../../src/core/upkeep/maintenance/journal.ts";
 import { acquireLease, currentLease } from "../../../src/core/upkeep/maintenance/lease.ts";
 import { BRAIN_STORAGE_DEFAULTS } from "../../../src/core/brain/policy/blocks/storage.ts";
-import { MAINTENANCE_CAPACITY_REMEDY } from "../../../src/core/upkeep/maintenance/lane.ts";
 import {
   STORAGE_FORECAST_TIER,
   STORAGE_USAGE_METRIC_SURFACE,

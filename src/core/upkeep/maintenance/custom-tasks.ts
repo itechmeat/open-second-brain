@@ -27,6 +27,7 @@
  * effects inside an operator's own command, and it does not pretend to.
  */
 
+import { CUSTOM_TASK_MAX } from "../../paths/index.ts";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -55,9 +56,6 @@ export {
   type CustomLaneTask,
   isCustomLaneTask,
 } from "./custom-task-id.ts";
-
-/** Each declared task adds a journal row per pass against the 500-row cap. */
-export const CUSTOM_TASK_MAX = 8;
 
 /**
  * Time the maintenance lease keeps for the four built-in tasks. The lease

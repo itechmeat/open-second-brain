@@ -54,17 +54,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
-  isLaneTask,
-  LANE_TASK,
   LANE_TASKS,
   MAINTENANCE_BUSY_MINUTES_MAX,
   MAINTENANCE_BUSY_THRESHOLD_MAX,
-} from "../../src/core/upkeep/maintenance/lane.ts";
-import { MAINTENANCE_JOURNAL_CAP } from "../../src/core/upkeep/maintenance/journal.ts";
-import {
+  MAINTENANCE_JOURNAL_CAP,
   CUSTOM_TASK_MAX,
-  CUSTOM_TASKS_OFF_NOTICE,
-} from "../../src/core/upkeep/maintenance/custom-tasks.ts";
+} from "../../src/core/paths/index.ts";
+import { isLaneTask, LANE_TASK } from "../../src/core/upkeep/maintenance/lane.ts";
+import { CUSTOM_TASKS_OFF_NOTICE } from "../../src/core/upkeep/maintenance/custom-tasks.ts";
 import { isOperation } from "../../src/core/brain/policy/safeguard.ts";
 import { writeSignal } from "../../src/core/rules/signal.ts";
 import { writeFrontmatterAtomic } from "../../src/core/vault.ts";

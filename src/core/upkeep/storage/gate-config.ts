@@ -8,8 +8,7 @@
 import { existsSync, readFileSync } from "node:fs";
 
 import { brainConfigPath } from "../../brain/paths.ts";
-import { BRAIN_CONFIG_SUPPORTED_VERSIONS } from "../../brain/policy/defaults.ts";
-import { BrainConfigError } from "../../brain/policy/errors.ts";
+import { BRAIN_CONFIG_SUPPORTED_VERSIONS, BrainConfigError } from "../../paths/index.ts";
 import { brainSettingsFromStore } from "../../brain/policy/load.ts";
 import {
   MachineConfigUnreadableError,

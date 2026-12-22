@@ -1,5 +1,10 @@
 import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
-import { MissingOperationError } from "../../core/paths/index.ts";
+import {
+  MissingOperationError,
+  DEFAULT_SCAN_IDS,
+  HYGIENE_DETECTOR_IDS,
+  isHygieneDetectorId,
+} from "../../core/paths/index.ts";
 import { decisionThresholdsPathFor } from "../../core/decision-model/config.ts";
 import { resolveConfiguredSecret } from "../../core/config.ts";
 import { defaultConfigSnapshotGate } from "../../core/snapshots/snapshot-gate.ts";
@@ -48,15 +53,9 @@ import { annotateDedupFindings } from "../../core/upkeep/hygiene/dedup-verdicts.
 import { verdictFields } from "../../core/decision-model/pair-verdict.ts";
 import { buildHygienePlan } from "../../core/upkeep/hygiene/plan.ts";
 import { resolveConflictFindings } from "../../core/upkeep/hygiene/resolve-conflicts.ts";
+import type { HygieneDetectorId } from "../../core/paths/index.ts";
 import { runHygieneScan } from "../../core/upkeep/hygiene/scan.ts";
-import {
-  DEFAULT_SCAN_IDS,
-  HYGIENE_DETECTOR_IDS,
-  isHygieneDetectorId,
-  type HygieneDetectorId,
-  type HygieneFinding,
-  type HygieneScanReport,
-} from "../../core/upkeep/hygiene/types.ts";
+import { type HygieneFinding, type HygieneScanReport } from "../../core/upkeep/hygiene/types.ts";
 import { executeRecompile, planRecompile } from "../../core/brain/recompile.ts";
 import type {
   LinkRatchetMeasurement,
