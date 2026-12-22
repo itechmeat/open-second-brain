@@ -296,15 +296,11 @@ describe("a vault root that is not absolute", () => {
     for (const root of ["", " ", relative(process.cwd(), vault) || "."]) {
       if (isAbsolute(root)) continue; // Windows: the temporary folder is on another drive
       expect(() => resolveVaultNotePath(root, "Daily/a.md")).toThrow(RangeError);
-      expect(() =>
-        resolveNoteTarget(
-          root,
-          "Daily/a.md",
-          processDirsEnv(),
-          defaultConfigPath(),
-          testRulePolicy,
-        ),
-      ).toThrow(RangeError);
+      for (const target of ["Daily/a.md", "a", "[[a]]"]) {
+        expect(() =>
+          resolveNoteTarget(root, target, processDirsEnv(), defaultConfigPath(), testRulePolicy),
+        ).toThrow(RangeError);
+      }
     }
   });
 });
