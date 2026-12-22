@@ -17,6 +17,7 @@ import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { brainConfigPath, preferencePath } from "../../src/core/brain/paths.ts";
 import { writePreference, parsePreference } from "../../src/core/rules/preference.ts";
 import { DERIVE_TOOLS } from "../../src/mcp/brain/derive-tools.ts";
+import { INTERNAL_ERROR } from "../../src/core/serving/index.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
@@ -81,6 +82,17 @@ describe("brain_derive_fact", () => {
     seedPremise("a");
     seedPremise("b");
     await expect(handler(ctx, ARGS)).rejects.toThrow(MCPError);
+  });
+
+  test("broken settings: refuses with the tool's own INTERNAL_ERROR", async () => {
+    writeFileSync(brainConfigPath(vault), "guardrails: [unclosed\n");
+    const refusal = await Promise.resolve(handler(ctx, ARGS)).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    expect(refusal).toBeInstanceOf(MCPError);
+    expect((refusal as MCPError).code).toBe(INTERNAL_ERROR);
+    expect((refusal as MCPError).message).toStartWith("brain_derive_fact: ");
   });
 
   test("flag on: commits the derived fact with its provenance level", async () => {
