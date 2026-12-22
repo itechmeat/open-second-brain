@@ -58,6 +58,12 @@ export interface AtomicWriteOptions {
    */
   readonly exactMode?: boolean;
   /**
+   * Give the new inode exactly `mode`, past the umask, before its first
+   * byte, for callers that keep a file's own permissions. It is created no
+   * wider than `mode` either way.
+   */
+  readonly exactMode?: boolean;
+  /**
    * Skip the write when the target already holds byte-identical content. Off
    * by default (a write always happens). When on, an unchanged target is left
    * untouched - no temp file, no rename, no mtime bump - which stops spurious

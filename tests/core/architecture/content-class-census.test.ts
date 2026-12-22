@@ -127,13 +127,13 @@ const PORTABILITY_OR_TRANSCRIPTS_IMPORT_RE =
 
 /** One `import { ... }` or `import type { ... }` of the brain-export module or of the door. */
 const BRAIN_EXPORT_IMPORT_RE =
-  /import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*"[^"]*\/brain\/portability\/(?:export|index)\.ts"/g;
+  /import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*"[^"]*\/portability\/(?:export|index)\.ts"/g;
 
 /** The light door of the portability module, whose groups hold the composers. */
 const PORTABILITY_DOOR: DoorOpener = {
   label: "brain/portability",
   opener: "openPortability",
-  isDoor: (specifier) => specifier.endsWith("/brain/portability/index.ts"),
+  isDoor: (specifier) => specifier.endsWith("/portability/index.ts"),
 };
 
 /**
@@ -398,6 +398,9 @@ describe("the content-class census cannot pass by finding nothing", () => {
       };
       expect([take, isPageCarryingRedactor(intruder.text)]).toEqual([take, inPopulation]);
       expect(classFilterCensus([intruder])).toEqual(inPopulation ? [intruder.path] : []);
+      // A sibling folder spells the door without the `brain/` segment.
+      const sibling = intruder.text.replace("../../../core/brain/portability/", "../portability/");
+      expect([take, isPageCarryingRedactor(sibling)]).toEqual([take, inPopulation]);
     }
     expect(() =>
       isPageCarryingRedactor(`${head}const handle = ${load};\nrun(handle);\n${send}`),

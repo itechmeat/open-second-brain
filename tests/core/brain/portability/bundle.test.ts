@@ -24,6 +24,7 @@ import {
   importBankBundle,
 } from "../../../../src/core/brain/portability/bundle.ts";
 import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
+import { digestVaultTree } from "../../../helpers/vault-digest.ts";
 
 let vault: string;
 beforeEach(() => {
@@ -146,6 +147,30 @@ describe("importBankBundle", () => {
         defaultConfigPath(),
       ),
     ).toThrow(BankImportError);
+  });
+
+  test("refuses a trial window that is no positive integer before the graph writes a page", () => {
+    note("Notes/Alpha.md", "---\ntitle: Alpha\n---\nx\n");
+    const bundle = exportBankBundle(vault, { policy: testPortabilityPolicy });
+    const dest = mkdtempSync(join(tmpdir(), "o2b-bank-window-"));
+    try {
+      const before = digestVaultTree(dest);
+      const policy = {
+        ...testPortabilityPolicy,
+        loadBrainConfig: () => ({ dream: { unconfirmed_window_days: 0 } }) as never,
+      };
+      expect(() =>
+        importBankBundle(
+          dest,
+          bundle,
+          { policy, platformDirsEnv: processDirsEnv() },
+          defaultConfigPath(),
+        ),
+      ).toThrow(RangeError);
+      expect(digestVaultTree(dest)).toBe(before);
+    } finally {
+      rmSync(dest, { recursive: true, force: true });
+    }
   });
 
   test("tolerates a non-array nodes container without throwing", () => {

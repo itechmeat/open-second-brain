@@ -232,6 +232,18 @@ function foldWindowsEnvCase(env: Record<string, string>, callerEnv: Record<strin
 }
 
 /**
+ * A plain-object copy of the current environment whose Windows `Path` key
+ * also answers `PATH`, as the real `process.env` does. An in-process run
+ * receives a plain object, so a test that calls the runner directly needs
+ * this copy to keep the product's `process.env["PATH"]` read working.
+ */
+export function processEnvCopy(): Record<string, string> {
+  const env = { ...process.env } as Record<string, string>;
+  if (process.platform === "win32") foldWindowsEnvCase(env, {});
+  return env;
+}
+
+/**
  * Compute the child environment the caller's overrides produce, mirroring the
  * process-level resolution the CLI performs from `process.env`.
  */

@@ -74,6 +74,7 @@ import { projectPageContracts, type PageContract } from "./page-contract.ts";
 import {
   PREFERENCE_RESTORE_MEMBERS,
   restorePreferences,
+  unconfirmedWindowDays,
   type PreferenceRestorePolicy,
   type PreferenceRestoreResult,
 } from "./preference-restore.ts";
@@ -280,6 +281,9 @@ export function importBankBundle(
       `unsupported bank bundle schema: expected ${BANK_BUNDLE_SCHEMA_VERSION}, got ${String(bundle.schema)}`,
     );
   }
+
+  // The restore refuses an invalid trial window; ask before the graph writes a page.
+  unconfirmedWindowDays(vault, configPath, opts.policy);
 
   const graphInput = bundle.graph ?? { nodes: [] };
   const graph = importVaultGraph(vault, graphInput, {
