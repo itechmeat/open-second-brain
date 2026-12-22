@@ -75,6 +75,7 @@ A declared unit may keep no edge to an inner file of a declared module, and six 
 | Two vaults on one store have their own watermark and throttle | second | `two-vault-throttle.test.ts` |
 | One removal marker for each vault; a torn marker, `rollback.json` or `removal.json` is told from an absent one; a cut log row does not swallow the next; a damaged snapshot falls back to the kept copy | second, expected | no test yet; task 0.3 confirms the line and names its test |
 | A freeze survives the migration and the rollback, whether or not its marker can be read; a freeze that was lifted does not return | part 1, a change of its own before the ports | `freeze-carried.test.ts` |
+| A token revoked or rotated on the switched machine does not become valid by a rollback, also when the machine kept a map of its own | part 1, as above | `device-config.test.ts` |
 
 The row on the removal marker is not proven. A line of it that the merged correction does not hold becomes a line of the next table, with its test written first.
 

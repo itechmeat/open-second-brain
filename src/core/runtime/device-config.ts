@@ -14,7 +14,11 @@
  *    since (tokens minted, rotated or revoked after the switch) is written
  *    back over the per-vault file when that file did not change since the
  *    copy, so no revoked token authenticates again and no newer one stops.
- *    When both changed, the device copy is set aside and reported.
+ *    When both changed, the device copy is set aside and reported. A map
+ *    that was on the machine before the migration and differs from the
+ *    vault's stays where it is, noted as such. In both cases the rollback
+ *    first revokes in the vault's map every token the device map says was
+ *    revoked or rotated away, so none of them authenticates again.
  *  - The device keys of `_brain.yaml`: each changed device key the import
  *    reports is appended to the machine config as `<key>: <JSON value>`,
  *    the form the settings reader parses, unless the config already sets
@@ -139,6 +143,18 @@ function readTokenNote(migrationDir: string): TokenCopyNote | null {
   }
 }
 
+/** The device map that was there before the migration and stayed (`kept`), or null. */
+function readKeptMap(migrationDir: string): string | null {
+  try {
+    const note = JSON.parse(readFileSync(join(migrationDir, TOKEN_COPY_NOTE), "utf8")) as {
+      readonly kept?: unknown;
+    } | null;
+    return typeof note?.kept === "string" ? note.kept : null;
+  } catch {
+    return null;
+  }
+}
+
 function writeTokenNote(migrationDir: string, note: TokenCopyNote): void {
   atomicWriteFileSync(join(migrationDir, TOKEN_COPY_NOTE), `${JSON.stringify(note)}\n`);
 }
@@ -198,7 +214,15 @@ export function placeDeviceTokens(
   // there, or one a concurrent mint writes meanwhile, is never replaced.
   if (!createOwnerOnly(source, target, restrictToOwner)) {
     if (claimed) rmSync(join(migrationDir, TOKEN_COPY_NOTE), { force: true });
-    return { status: sha256(target) === sha256(source) ? "same" : "kept", path: target };
+    if (sha256(target) === sha256(source)) return { status: "same", path: target };
+    // Without a hash: an earlier release reads no note of a copy in it.
+    if (claimed || noted === null) {
+      atomicWriteFileSync(
+        join(migrationDir, TOKEN_COPY_NOTE),
+        `${JSON.stringify({ kept: target })}\n`,
+      );
+    }
+    return { status: "kept", path: target };
   }
   return { status: "copied", path: target, ...(aside !== null ? { set_aside: aside } : {}) };
 }
@@ -235,6 +259,52 @@ function isEarlierMap(map: VaultTokenMap, note: TokenCopyNote): boolean {
   return sum === note.sha256 || sum === map.restored;
 }
 
+interface TokenMapFile {
+  readonly tokens?: Record<
+    string,
+    {
+      status?: string;
+      readonly token_hash?: string;
+      readonly created_at?: string;
+      readonly rotated_at?: string;
+    }
+  >;
+}
+
+function tokenMapAt(path: string): TokenMapFile | null {
+  try {
+    return JSON.parse(readFileSync(path, "utf8")) as TokenMapFile | null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Revoke in the map at `vaultPath` every token the device map no longer
+ * accepts: one it holds as revoked, and one it rotated since. A token is the
+ * same in both maps by its name and the time it was minted; one rotated in
+ * the vault later than on the device stays, as does any other. The map
+ * keeps the restriction to its owner.
+ */
+function revokeInVaultMap(devicePath: string, vaultPath: string): void {
+  const vaultMap = tokenMapAt(vaultPath);
+  const device = tokenMapAt(devicePath)?.tokens ?? {};
+  const alive = Object.entries(vaultMap?.tokens ?? {}).flatMap(([name, token]) => {
+    const here = device[name];
+    if (here === undefined || token.status === "revoked") return [];
+    if (here.created_at !== token.created_at) return [];
+    if ((token.rotated_at ?? "") > (here.rotated_at ?? "")) return [];
+    return here.status === "revoked" || here.token_hash !== token.token_hash ? [token] : [];
+  });
+  if (alive.length === 0) return;
+  for (const token of alive) token.status = "revoked";
+  atomicWriteFileSync(vaultPath, `${JSON.stringify(vaultMap, null, 2)}\n`, {
+    mode: 0o600,
+    exactMode: true,
+  });
+  restrictToOwner(vaultPath, "file");
+}
+
 /**
  * Give the vault's token map the content of the device copy while the device
  * is still switched, and note it: once the switch is cleared the vault's map
@@ -244,8 +314,16 @@ function isEarlierMap(map: VaultTokenMap, note: TokenCopyNote): boolean {
  */
 export function handBackDeviceTokens(migrationDir: string, map: VaultTokenMap): void {
   const note = readTokenNote(migrationDir);
-  if (note === null || !existsSync(note.path)) return;
-  if (!isEarlierMap(map, note)) return;
+  if (note === null) {
+    const kept = readKeptMap(migrationDir);
+    if (kept !== null) revokeInVaultMap(kept, map.path);
+    return;
+  }
+  if (!existsSync(note.path)) return;
+  if (!isEarlierMap(map, note)) {
+    revokeInVaultMap(note.path, map.path);
+    return;
+  }
   if (sha256(map.path) !== sha256(note.path)) writeOwnerOnlyOver(note.path, map.path);
   writeTokenNote(migrationDir, { ...note, sha256: sha256(map.path) });
 }
@@ -259,7 +337,10 @@ export function handBackDeviceTokens(migrationDir: string, map: VaultTokenMap): 
  */
 export function removeDeviceTokens(migrationDir: string, map: VaultTokenMap): string | null {
   const note = readTokenNote(migrationDir);
-  if (note === null) return null;
+  if (note === null) {
+    rmSync(join(migrationDir, TOKEN_COPY_NOTE), { force: true });
+    return null;
+  }
   let aside: string | null = null;
   if (existsSync(note.path)) {
     handBackDeviceTokens(migrationDir, map);

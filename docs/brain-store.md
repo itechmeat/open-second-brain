@@ -2392,6 +2392,8 @@ that no import carries (an accepted skill, `_brain.yaml`, a sync conflict copy)
 and an older machine changed. The MCP token map of the machine goes back into
 the vault, so a token revoked since the switch stays revoked; when the vault's
 map changed too, the machine's is set aside and named (`device_tokens_aside`).
+A token map the machine already had before the migration stays on it. In both
+cases a token revoked or rotated there since is revoked in the vault's map too.
 When the place of a
 backed-up file in the vault is reached through a link, no backed-up file is
 put back and the rollback stops with the path: replace the link with a plain
