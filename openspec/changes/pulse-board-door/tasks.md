@@ -52,11 +52,11 @@ Only K, H, I and J touch `handler.ts`, one after the other. Whichever of two cha
 
 ## 1. Tests first (design Decision 2)
 
-- [ ] 1.1 G1 and G2: a table of every writer, adopt and seen included, on a frozen store and under a held migration gate. Each case first proves that the writer reaches its append on a free store.
-- [ ] 1.2 G3: a pulse record in the private partition, checked in the answer, snapshot, index, page, block and change document.
-- [ ] 1.3 G5: `tests/contract/pulse-two-vaults.test.ts`, on present imports until the door exists.
-- [ ] 1.4 G7 and the expected failures of G4 and G6: `host-values.test.ts` and `missing-operation.test.ts`. They fail now and turn green with sections 3 to 5; they are merged only green.
-- [ ] 1.5 Report a row that is red for another reason and add it to the correction.
+- [x] 1.1 G1 and G2: a table of every writer, adopt and seen included, on a frozen store and under a held migration gate. Each case first proves that the writer reaches its append on a free store.
+- [x] 1.2 G3: a pulse record in the private partition, checked in the answer, snapshot, index, page, block and change document.
+- [x] 1.3 G5: `tests/contract/pulse-two-vaults.test.ts`, on present imports until the door exists.
+- [x] 1.4 G7 and the expected failures of G4 and G6: `host-values.test.ts` and `missing-operation.test.ts`. They fail now and turn green with sections 3 to 5; they are merged only green.
+- [x] 1.5 Report a row that is red for another reason and add it to the correction.
 
 ## 2. Names (Decision 3)
 
