@@ -25,7 +25,7 @@ import type * as Custody from "../../core/brain/secrets/index.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { requiredStringArg } from "./shared.ts";
 import { writeFrontmatterAtomic } from "../../core/vault.ts";
-import { resolveNotePath } from "../../core/brain/note-path.ts";
+import { resolveNotePath } from "../../core/paths/index.ts";
 import type { FrontmatterMap } from "../../core/types.ts";
 import { readLabels } from "../../core/text/index.ts";
 import { parseFrontmatter } from "../../core/vault.ts";

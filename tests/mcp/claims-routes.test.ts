@@ -165,6 +165,7 @@ describe("the tools of the claims module", () => {
       expect(JSON.parse(trace.stdout)).toEqual(ANSWERED);
       expect(trace.files.includes(OPENER)).toBe(opens);
       if (without !== undefined) expect(trace.files).not.toContain(without);
+      expect(pin).toBeLessThan(base);
       expect(trace.files.length).toBeLessThanOrEqual(pin);
     });
   }

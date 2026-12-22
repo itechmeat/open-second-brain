@@ -440,8 +440,12 @@ function destructuredNames(raw: string): Set<string> {
  * handle of a light door in one of the followed forms of `opener-forms.ts`.
  * A use of an opener the census cannot follow throws, naming the line,
  * rather than reading the file as one that reads no note content.
+ *
+ * `code` is the view of `text` with string contents blanked: a member is
+ * read there, so one named inside a string is no read, while a specifier
+ * is read in `text`.
  */
-function importsNoteContentPrimitive(path: string, text: string): boolean {
+function importsNoteContentPrimitive(path: string, text: string, code: string): boolean {
   const forms = openerForms(text, CENSUS_DOORS);
   const refusals = forms.flatMap((f) => f.refusals);
   if (refusals.length > 0) {
@@ -455,7 +459,7 @@ function importsNoteContentPrimitive(path: string, text: string): boolean {
         `(?:const|let|var)\\s*\\{([^}]*)\\}\\s*(?::[^=;]+)?=\\s*${escapeRegex(local)}(?![\\w$.])`,
         "g",
       );
-      for (const destructure of text.matchAll(fromGroup)) {
+      for (const destructure of code.matchAll(fromGroup)) {
         const names = destructuredNames(destructure[1]!);
         if ([...names].some((name) => identifiers.has(name))) return true;
       }
@@ -464,7 +468,7 @@ function importsNoteContentPrimitive(path: string, text: string): boolean {
       // A group bound to a name: `rules.<identifier>`.
       for (const local of opener.memberNamespaces) {
         const read = new RegExp(`(?<![\\w$])${escapeRegex(local)}\\.${identifier}\\b`);
-        if (read.test(text)) return true;
+        if (read.test(code)) return true;
       }
       // A member destructured from a loaded group, or called inline on one.
       if ([...opener.memberAliases.values()].includes(identifier)) return true;
@@ -495,7 +499,7 @@ function importsNoteContentPrimitive(path: string, text: string): boolean {
     // A member read on a door bound to a name; the door read whole or destructured is refused above.
     const alias = escapeRegex(match[1]!);
     for (const identifier of door.identifiers) {
-      if (new RegExp(`(?<![\\w$])${alias}\\.${identifier}\\b`).test(text)) return true;
+      if (new RegExp(`(?<![\\w$])${alias}\\.${identifier}\\b`).test(code)) return true;
     }
   }
   return false;
@@ -599,8 +603,8 @@ function discoverMcpToolPopulation(
   // (brain-tools.ts, tools.ts) must not qualify through it.
   const direct = new Set<string>();
   for (const file of files) {
-    if (importsNoteContentPrimitive(file.path, lexedViews(file).withoutComments))
-      direct.add(file.path);
+    const { withoutComments, code } = lexedViews(file);
+    if (importsNoteContentPrimitive(file.path, withoutComments, code)) direct.add(file.path);
   }
   const found = new Set<string>();
   for (const file of files) {
@@ -1464,12 +1468,12 @@ describe("the census can fail", () => {
         },
         {
           form: "a string holding a group member call",
-          body: `const rules = ${d.load}.${d.one}();\nconst example = "rules.x(vault)";\nreturn example;`,
+          body: `const rules = ${d.load}.${d.one}();\nconst example = "rules.${identifier}(vault)";\nreturn example;`,
         },
         { form: "a comment holding an opener call", body: `// ${d.open}()\nreturn vault;` },
         {
-          form: "a comment holding a member of an unbound name",
-          body: `// ops.${identifier}(vault)\nreturn vault;`,
+          form: "a comment holding a group member call",
+          body: `const rules = ${d.load}.${d.one}();\n// rules.${identifier}(vault)\nreturn vault;`,
         },
       ];
       for (const { form, body } of bodies) {

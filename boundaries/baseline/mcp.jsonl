@@ -75,7 +75,6 @@
 {"rule":"D1","file":"src/mcp/tool-error-codes.ts","target":"src/core/rules/expiration-set.ts"}
 {"rule":"D1","file":"src/mcp/tools.ts","target":"src/core/brain/policy/vault-scope/index.ts"}
 {"rule":"D1","file":"src/mcp/tools.ts","target":"src/core/brain/secrets/secret-resolver.ts"}
-{"rule":"R4","file":"src/mcp/brain/admin-policy-tools.ts","target":"src/core/brain/note-path.ts"}
 {"rule":"R4","file":"src/mcp/brain/brief-view-tools.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/mcp/brain/feedback-tool.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/mcp/brain/knowledge-lane-tools.ts","target":"src/core/brain/time.ts"}

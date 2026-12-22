@@ -43,6 +43,8 @@ const COMMANDS: ReadonlyArray<{
   readonly without?: string;
   /** The exit code of an operation the vocabulary, the note or a store-only machine refuses. */
   readonly exitCode?: number;
+  /** What a refusal prints on stdout, so an earlier failure with the same exit code is no pass. */
+  readonly refusal?: string;
   readonly pin: number;
   readonly base: number;
 }> = [
@@ -51,10 +53,23 @@ const COMMANDS: ReadonlyArray<{
   { args: ["entity", "list", "--status", "active", "--json"], pin: 412, base: 476 },
   { args: ["entity", "list", "--json"], pin: 411, base: 476 },
   { args: ["entity", "lexicon", "rebuild", "--json"], pin: 398, base: 476 },
+  {
+    args: ["entity", "merge", "Route keep", "Route drop", "--dry-run", "--json"],
+    exitCode: 1,
+    refusal: "keep-not-found",
+    pin: 403,
+    base: 476,
+  },
   { args: ["schema", "report", "--json"], pin: 453, base: 695 },
   { args: ["label", "alpha.md", "--show", "--json"], opens: false, pin: 325, base: 426 },
   { args: ["label", "alpha.md", "priority=high", "--json"], exitCode: 2, pin: 408, base: 475 },
-  { args: ["attr", "alpha.md", "status=open", "--json"], exitCode: 1, pin: 369, base: 463 },
+  {
+    args: ["attr", "alpha.md", "status=open", "--json"],
+    exitCode: 1,
+    refusal: "note declares no type",
+    pin: 369,
+    base: 463,
+  },
   { args: ["attr", "alpha.md", "--show", "--json"], pin: 316, base: 414 },
   { args: ["dead-end", "list", "--json"], pin: 390, base: 474 },
   { args: ["design-note", "Route pin", "--json"], pin: 461, base: 525 },
@@ -102,7 +117,14 @@ const COMMANDS: ReadonlyArray<{
     pin: 413,
     base: 469,
   },
-  { args: ["truth", "sweep", "--json"], without: TRUTH_ONLY, exitCode: 1, pin: 388, base: 469 },
+  {
+    args: ["truth", "sweep", "--json"],
+    without: TRUTH_ONLY,
+    exitCode: 1,
+    refusal: "claim sweep refused",
+    pin: 388,
+    base: 469,
+  },
   {
     args: [
       "facts",
@@ -136,7 +158,7 @@ afterAll(() => {
 });
 
 describe("the commands of the claims module", () => {
-  for (const { args, opens = true, without, exitCode = 0, pin, base } of COMMANDS) {
+  for (const { args, opens = true, without, exitCode = 0, refusal, pin, base } of COMMANDS) {
     const name = `brain ${args.join(" ")}`;
     test(`${name} loads within its pinned figure`, () => {
       const f = copyFixture(template);
@@ -150,8 +172,10 @@ describe("the commands of the claims module", () => {
       );
       console.log(`${name} loads ${trace.files.length} src files (before ${base})`);
       expect(trace.exitCode).toBe(exitCode);
+      if (refusal !== undefined) expect(trace.stdout).toContain(refusal);
       expect(trace.files.includes(OPENER)).toBe(opens);
       if (without !== undefined) expect(trace.files).not.toContain(without);
+      expect(pin).toBeLessThan(base);
       expect(trace.files.length).toBeLessThanOrEqual(pin);
     });
   }
