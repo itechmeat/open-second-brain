@@ -7,6 +7,7 @@
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
+  appendFileSync,
   chmodSync,
   existsSync,
   mkdirSync,
@@ -102,6 +103,11 @@ function shardsOf(partition: "shared" | "private"): string[] {
     .map((rel) => join(root, rel));
 }
 
+/** Leave the last record of every shard of the partition half written. */
+function breakShards(partition: "shared" | "private"): void {
+  for (const path of shardsOf(partition)) appendFileSync(path, '{"half":');
+}
+
 function doctor(opts: { withholdsPrivate?: true; reach?: "remote" } = {}) {
   const report = runDoctor(
     env.vault,
@@ -189,18 +195,24 @@ describe("payload gc on a machine that keeps its memory in the store", () => {
     expect(kept(sha)).toBe(true);
   });
 
-  test("below local reach the finding keeps its code and names no place", () => {
+  test("below local reach a damaged private shard is not told of, a shared one without its place", () => {
     switchMachine();
-    storePayload("QUJD");
     append("private", "a".repeat(64));
+    append("shared", storePayload("QUJD"));
     writeFileSync(shardsOf("private")[0]!, "{ not a record }\n{ nor this }\n");
 
     const local = doctor();
     expect(local.map((i) => i.code)).toEqual(["payload-scan-incomplete"]);
     expect(local[0]!.message).toContain("store/private");
+    const incomplete = (opts: Parameters<typeof doctor>[0]) =>
+      doctor(opts).filter((i) => i.code === "payload-scan-incomplete");
+    expect(incomplete({ withholdsPrivate: true })).toEqual([]);
+    expect(incomplete({ reach: "remote" })).toEqual([]);
+
+    writeFileSync(shardsOf("shared")[0]!, "{ not a record }\n{ nor this }\n");
     for (const opts of [{ withholdsPrivate: true } as const, { reach: "remote" } as const]) {
-      const remote = doctor(opts);
-      expect(remote.map((i) => i.code)).toEqual(["payload-scan-incomplete"]);
+      const remote = incomplete(opts);
+      expect(remote).toHaveLength(1);
       expect(remote[0]!.path).toBeUndefined();
       expect(remote[0]!.message).not.toContain("private");
       expect(remote[0]!.message).not.toContain("store");
@@ -254,6 +266,27 @@ function storeNaming(inner: string): string {
   age(sha);
   return sha;
 }
+
+test("below local reach a gap in the private partition changes no finding", () => {
+  switchMachine();
+  storePayload("QUJD");
+  append("shared", "a".repeat(64));
+  append("private", "b".repeat(64));
+  const remote = (): unknown => [doctor({ reach: "remote" }), doctor({ withholdsPrivate: true })];
+  const before = remote();
+  expect(doctor().map((i) => i.code)).toContain("payload-orphan");
+
+  breakShards("private");
+
+  expect(doctor().map((i) => i.code)).toContain("payload-scan-incomplete");
+  expect(remote()).toEqual(before);
+
+  // One in the shared partition is told of, without a path.
+  breakShards("shared");
+  const told = doctor({ reach: "remote" }).filter((i) => i.code === "payload-scan-incomplete");
+  expect(told).toHaveLength(1);
+  expect(told[0]!.message).not.toContain("store/");
+});
 
 test("below local reach a payload named only through a machine-local file is not reported", () => {
   switchMachine();
