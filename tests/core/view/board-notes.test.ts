@@ -35,6 +35,7 @@ import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { NOTE_LIFECYCLE_EFFECTS } from "../../helpers/destructive-effects.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { VIEW_RULES } from "../../helpers/view-ports.ts";
 
 const { buildBacklinkIndex } = await openLinkGraph().backlinks();
 
@@ -299,6 +300,7 @@ describe("16.1b vault readers and the link retargeting over card notes", () => {
     const pass = () =>
       runViewPass(store, {
         pulse: PULSE_VIEW_OPERATIONS,
+        rules: VIEW_RULES,
         target: view,
         vault: null,
         agent: "t",

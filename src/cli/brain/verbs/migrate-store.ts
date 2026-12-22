@@ -23,7 +23,10 @@
  * failed or found a verification gap, 2 for a usage error.
  */
 
-import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
+import {
+  PULSE_VIEW_OPERATIONS,
+  VIEW_PASS_HOST,
+} from "../../../core/maintenance/pulse-operations.ts";
 import type { SearchGroupsOf } from "../../../core/search/index.ts";
 import { PERMISSIONS_DOCUMENT_REL } from "../../../core/brain/policy/permissions/document.ts";
 import {
@@ -62,6 +65,16 @@ import {
   runRemoveLegacy,
   runRollback,
 } from "./migrate-store-forms.ts";
+import { openRules } from "../../../core/rules/index.ts";
+import { collectBetweenSteps } from "../../../core/runtime/collect-garbage.ts";
+import { runAutoTransition } from "../../../core/store-migration/auto-transition.ts";
+
+/** What an automatic pass of the human view takes beside the rule operations. */
+const VIEW_PORTS = {
+  pulse: PULSE_VIEW_OPERATIONS,
+  host: VIEW_PASS_HOST,
+  steps: { importLateWrites: runAutoTransition, collectGarbage: collectBetweenSteps },
+};
 
 /** The usage error of two forms given together. */
 export const MIGRATE_STORE_ONE_FORM =
@@ -538,10 +551,12 @@ async function afterSwitch(
   // The board page step is loaded before the first pass, which renders
   // synchronously; the pass itself loads nothing.
   const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(configPath);
+  const rules = await openRules().personRules();
   const view = (): void => {
     try {
       const result = runAutoViewPass({
-        pulse: PULSE_VIEW_OPERATIONS,
+        ...VIEW_PORTS,
+        rules,
         trigger: "worker",
         configPath,
         boardPage,

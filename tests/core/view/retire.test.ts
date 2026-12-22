@@ -37,6 +37,7 @@ import { bytesSum, loadBase, writeBase } from "../../../src/core/view/view-recor
 import { claimViewWriter } from "../../../src/core/view/writer.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedLaneEntry, seedLaneRemove, seedTopicRecord } from "./fixtures/seed.ts";
+import { VIEW_RULES } from "../../helpers/view-ports.ts";
 
 const T0 = Date.UTC(2026, 10, 2, 9, 0, 0);
 let clock = T0;
@@ -57,6 +58,7 @@ function render(passes = 2): void {
     clock += 1000;
     runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
+      rules: VIEW_RULES,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -541,6 +543,7 @@ describe("pages leaving the view: review follow-ups", () => {
     claimViewWriter(a, { agent: "t", now });
     let report = runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
+      rules: VIEW_RULES,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -550,6 +553,7 @@ describe("pages leaving the view: review follow-ups", () => {
       clock += 1000;
       report = runViewPass(a, {
         pulse: PULSE_VIEW_OPERATIONS,
+        rules: VIEW_RULES,
         target: m.view("dev-a"),
         vault: null,
         agent: "t",
@@ -573,6 +577,7 @@ describe("pages leaving the view: review follow-ups", () => {
     clock += 1000;
     const report = runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
+      rules: VIEW_RULES,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",

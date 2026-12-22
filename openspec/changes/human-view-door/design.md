@@ -199,11 +199,11 @@ Total source files, and files of the unit, at each route. The projection counts 
 
 | Route | Total / unit (M) | After (P) |
 | --- | --- | --- |
-| hook view render | 487 / 34 | 485: six files leave, two doors with their openers arrive |
-| hook pulse reply | 533 / 34 | 362 / 5 |
-| hook session end | 525 / 34 | 353 / 5 |
+| hook view render | 487 / 34 | 486: six files leave, `ports.ts` and two doors with their openers arrive |
+| hook pulse reply | 533 / 34 | 363 / 6 |
+| hook session end | 525 / 34 | 354 / 6 |
 | hook stop, model off | 511 / 34 | about 250 fewer / 0 |
-| hook active inject, own fixture | 868 / 8 | 864 |
+| hook active inject, own fixture | 868 / 8 | 865 |
 | hook session capture, hook after a write | 491 / 0, 84 / 0 | the same |
 | `o2b view` with each subcommand | 418 / 35 | 416 or fewer; the static closure of 356 falls to 352 for `render`, 248 `writer`, 251 `recover`, 272 `accept` |
 | `o2b store path`, `status`, `init` | 523 / 2 | 522 |
@@ -211,11 +211,12 @@ Total source files, and files of the unit, at each route. The projection counts 
 | `o2b brain dream`, `dream run` | 814 / 35, 809 / 35 | 812, 807 |
 | `o2b brain migrate-store --status` | 708 / 34 | 706 |
 | `o2b brain doctor`, `brain status` | 979 / 4, 1024 / 4 | 974, 1019 |
-| `o2b brain pulse --json` | 456 / 7 | 452 |
+| `o2b brain pulse --json` | 456 / 7 | 453 |
 | tools `brain_topic`, `brain_status`, `brain_pulse` | 1496, 1524, 1494 / 36 | at least 2 fewer |
 | `o2b settings list`, `o2b --version`, `brain repair --help` | 344 / 0, 122 / 0, 290 / 0 | the same |
 
-- **Arrivals.** `index.ts` and `open.ts` of the view where an importer moves to its door, and the same two files of rules where a pass is started and they are not loaded yet. Nothing else may arrive.
+- **Arrivals.** `ports.ts`, the file of the ports and their checks, wherever a file of the pass is loaded. `index.ts` and `open.ts` of the view where an importer moves to its door, and the same two files of rules where a pass is started and they are not loaded yet. Nothing else may arrive.
+- **Measured after Decisions 3 to 5**, before the door: hook view render 484, `o2b view` 414 and `render` 415, `brain dream` 811, `dream run` 806, `migrate-store --status` 704, the three tools 1493, 1519 and 1491. The door adds two at each of them that moves.
 - **The order of the work follows from this.** The two name files and the five forwarders leave first; only then have the routes room for the doors.
 - **`o2b store init`** has room for one file and a door needs two. It keeps a recorded edge (Decision 7).
 - **Not traced:** the workers of the repair and the migration, a successful `store init`, a successful topic page of the tool, and the stop hook with the model on. Task 0.2 traces them on temporary stores.

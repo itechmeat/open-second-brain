@@ -25,6 +25,7 @@ import { claimViewWriter } from "../../../src/core/view/writer.ts";
 import { makeMachines, type Machines } from "../view/fixtures/machines.ts";
 import { fixture } from "./fixtures/leaked-test-samples.ts";
 import { repairsOn } from "./helpers.ts";
+import { VIEW_RULES } from "../../helpers/view-ports.ts";
 
 const CLOCK = "2026-08-22T10:00:00Z";
 const DAY = 86_400_000;
@@ -96,6 +97,7 @@ function render(now: number) {
   for (let i = 0; i < 2; i++) {
     runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
+      rules: VIEW_RULES,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",

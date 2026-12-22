@@ -23,6 +23,7 @@ import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import * as queuePass from "../../../src/core/dream/queue/pass.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { dreamEnv, onDay, ownDream } from "../board/fixtures/dream.ts";
+import { VIEW_RULES } from "../../helpers/view-ports.ts";
 
 let vault: string;
 let configHome: string;
@@ -44,7 +45,9 @@ afterEach(() => {
 describe("the dream pass step list", () => {
   test("the production list is topic, board and view, in that order", () => {
     expect(
-      dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null).passSteps.map((step) => step.name),
+      dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null, VIEW_RULES).passSteps.map(
+        (step) => step.name,
+      ),
     ).toEqual(["topics", "board", "view"]);
   });
 

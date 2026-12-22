@@ -40,6 +40,7 @@ import {
   oldLegacyFiles,
 } from "./fixtures/old-decisions.ts";
 import { capitalised, ideographs, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
+import { VIEW_RULES } from "../../helpers/view-ports.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -70,6 +71,7 @@ function machineWithOldDecisions(layout: Layout): Machine {
 function render(a: Machine): void {
   const report = runViewPass(a.store(), {
     pulse: PULSE_VIEW_OPERATIONS,
+    rules: VIEW_RULES,
     target: join(fleet!.parent, "view"),
     vault: a.vault,
     agent: "t",

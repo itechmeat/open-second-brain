@@ -23,6 +23,7 @@ import { claimViewWriter } from "../../src/core/view/writer.ts";
 import { partitionRecords, switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { seedPreference } from "../core/view/fixtures/seed.ts";
+import { VIEW_RULES } from "../helpers/view-ports.ts";
 
 const SEEDED = Date.UTC(2026, 10, 6, 10, 0, 0);
 
@@ -67,6 +68,7 @@ function bed(rules: number, keepsPages = false): Bed {
   const pass = (hooks?: ViewPassOptions["hooks"]) =>
     void runViewPass(store(), {
       pulse: PULSE_VIEW_OPERATIONS,
+      rules: VIEW_RULES,
       target: view,
       vault: e.vault,
       agent: "t",

@@ -26,6 +26,7 @@ import {
 import { claimViewWriter } from "../../../../src/core/view/writer.ts";
 import { makeMachines, type Machines } from "./machines.ts";
 import { seedLaneEntry, seedSetting, seedTopicRecord } from "./seed.ts";
+import { VIEW_RULES } from "../../../helpers/view-ports.ts";
 
 /** The read's clock at the start of every test: 2026-06-19 12:00 UTC. */
 export const BOARD_T0 = Date.UTC(2026, 5, 19, 12, 0, 0);
@@ -91,6 +92,7 @@ export function makeBoardBed(
     tick();
     return runViewPass(store, {
       pulse: PULSE_VIEW_OPERATIONS,
+      rules: VIEW_RULES,
       target: view(store.device),
       targetOrigin: "default",
       vault: null,

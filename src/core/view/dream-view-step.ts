@@ -3,11 +3,15 @@
  * its step list by host or entry code.
  */
 
-import { holdBackMisfiled } from "../rules/rule-classify.ts";
-import { writeRuleSummary } from "../rules/rule-subject-summary.ts";
-import type { BoardPageStep, PulseViewOperations } from "../pulse/view-operations.ts";
+import type { BoardPageStep } from "../pulse/view-operations.ts";
 import { describeAutoView, runAutoViewPass } from "./auto-render.ts";
 import { VIEW_DREAM_BUDGET_MS } from "./constants.ts";
+import {
+  isMissingOperation,
+  requireBoardPageMembers,
+  requireViewDreamPorts,
+  type ViewDreamPorts,
+} from "./ports.ts";
 import type {
   DreamOptions,
   DreamPassStep,
@@ -27,9 +31,11 @@ export function withViewPass(
   summary: DreamRunSummary,
   opts: DreamOptions,
   stage: TailStage | undefined,
-  pulse: PulseViewOperations,
+  ports: ViewDreamPorts,
   boardPage: BoardPageStep | null,
 ): DreamRunSummary {
+  requireViewDreamPorts(ports, "withViewPass");
+  requireBoardPageMembers(boardPage, "withViewPass");
   if (opts.dryRun === true) return summary;
   // The later check of the rules about the person, before the render, so a
   // rule it holds back leaves About me on this very pass. Fail-open: a
@@ -37,18 +43,22 @@ export function withViewPass(
   try {
     // The pass's own clock, so a pass run for another instant stamps it.
     const at = opts.now ?? new Date();
-    holdBackMisfiled({
+    ports.rules.holdBackMisfiled({
       now: at,
       ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
     });
-    writeRuleSummary(at, opts.configPath);
-  } catch {
+    ports.rules.writeRuleSummary(at, opts.configPath);
+  } catch (err) {
+    if (isMissingOperation(err)) throw err;
     // the next pass checks again
   }
   let started = false;
   const result = runAutoViewPass({
     trigger: "dream",
-    pulse,
+    pulse: ports.pulse,
+    host: ports.host,
+    steps: ports.steps,
+    rules: ports.rules,
     boardPage,
     onStart: () => {
       started = true;
@@ -75,14 +85,18 @@ export function withViewPass(
 /**
  * The view step of the pass list (runs last, after the topic and board
  * steps), with the board page step the entry loaded: `null` when the store
- * has no page, or for a pass that renders no view.
+ * has no page, or for a pass that renders no view. What the caller left out
+ * is refused here, where the step is built, so a dream pass never ends half
+ * done for it.
  */
 export function viewDreamPassStep(
-  pulse: PulseViewOperations,
+  ports: ViewDreamPorts,
   boardPage: BoardPageStep | null,
 ): DreamPassStep {
+  requireViewDreamPorts(ports, "viewDreamPassStep");
+  requireBoardPageMembers(boardPage, "viewDreamPassStep");
   return {
     name: "view",
-    run: ({ summary, opts, stages }) => withViewPass(summary, opts, stages.view, pulse, boardPage),
+    run: ({ summary, opts, stages }) => withViewPass(summary, opts, stages.view, ports, boardPage),
   };
 }

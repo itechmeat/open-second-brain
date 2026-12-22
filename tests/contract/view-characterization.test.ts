@@ -28,7 +28,10 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
+import {
+  PULSE_VIEW_OPERATIONS,
+  VIEW_PASS_HOST,
+} from "../../src/core/maintenance/pulse-operations.ts";
 import { sha256Hex } from "../../src/core/integrity/index.ts";
 import { card, writeSource } from "../core/board/fixtures/projection.ts";
 import {
@@ -43,7 +46,6 @@ import { readPartition } from "../../src/core/store/state-digest.ts";
 import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
 import {
   autoViewAudit,
-  deviceHookAuditDir,
   runAutoViewPass,
   type AutoViewTrigger,
 } from "../../src/core/view/auto-render.ts";
@@ -65,6 +67,8 @@ import {
 } from "../core/view/fixtures/auto-env.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { PULSE_PAGE_PORTS, VIEW_PORTS, VIEW_RULES } from "../helpers/view-ports.ts";
+import { deviceHookAuditDir } from "../../hooks/lib/device-audit-dir.ts";
 
 const mkTemp = tempDirs();
 const TEMPLATE_DIR = mkTemp("o2b-view-char-template-");
@@ -148,6 +152,7 @@ function templateFixture(prefix: string): { env: AutoViewEnv; store: StoreHandle
 function settleClaim(store: StoreHandle): void {
   const result = runViewPass(store, {
     pulse: PULSE_VIEW_OPERATIONS,
+    rules: VIEW_RULES,
     target: null,
     vault: null,
     agent: "t",
@@ -171,9 +176,9 @@ describe("the automatic pass of each trigger", () => {
         const beforeIds = new Set(records(env.root).map((r) => r.id));
         const result = runAutoViewPass(
           trigger === "session-start"
-            ? { pulse: PULSE_VIEW_OPERATIONS, trigger, now: () => AUTO_NOW + 1000 }
+            ? { ...VIEW_PORTS, trigger, now: () => AUTO_NOW + 1000 }
             : {
-                pulse: PULSE_VIEW_OPERATIONS,
+                ...VIEW_PORTS,
                 trigger,
                 now: () => AUTO_NOW + 1000,
                 boardPage: null,
@@ -322,14 +327,14 @@ describe("the board page and the automatic pass", () => {
     const before = readFileSync(machine.paths.page, "utf8");
     expect(before).not.toContain("Card after the page");
     const start = runAutoViewPass({
-      pulse: PULSE_VIEW_OPERATIONS,
+      ...VIEW_PORTS,
       trigger: "session-start",
       configPath: machine.e.configPath,
     });
     expect(start?.status).not.toBe("error");
     expect(readFileSync(machine.paths.page, "utf8")).toBe(before);
     const dream = runAutoViewPass({
-      pulse: PULSE_VIEW_OPERATIONS,
+      ...VIEW_PORTS,
       trigger: "dream",
       configPath: machine.e.configPath,
       // The step an entry loads before the pass, with the page present.
@@ -350,7 +355,7 @@ describe("the board page and the automatic pass", () => {
     const m = machine;
     // An entry finds no page before the pass, so it hands in no step.
     const result = runAutoViewPass({
-      pulse: PULSE_VIEW_OPERATIONS,
+      ...VIEW_PORTS,
       trigger: "dream",
       configPath: m.e.configPath,
       boardPage: await PULSE_VIEW_OPERATIONS.boardPage.load(m.e.configPath),
@@ -364,7 +369,7 @@ describe("the board page and the automatic pass", () => {
     expect(readFileSync(m.paths.page, "utf8")).not.toContain("Card created during the pass");
     // The next pass loads the step now that the page exists and shows the card.
     const next = runAutoViewPass({
-      pulse: PULSE_VIEW_OPERATIONS,
+      ...VIEW_PORTS,
       trigger: "dream",
       configPath: m.e.configPath,
       boardPage: await PULSE_VIEW_OPERATIONS.boardPage.load(m.e.configPath),
@@ -398,7 +403,7 @@ describe("the pulse page's header", () => {
     settleClaim(store);
     expect(
       runAutoViewPass({
-        pulse: PULSE_VIEW_OPERATIONS,
+        ...VIEW_PORTS,
         trigger: "dream",
         boardPage: null,
         now: () => AUTO_NOW + 1000,
@@ -424,7 +429,7 @@ describe("a configured folder inside the store", () => {
     settleClaim(store);
     expect(
       runAutoViewPass({
-        pulse: PULSE_VIEW_OPERATIONS,
+        ...VIEW_PORTS,
         trigger: "session-start",
         now: () => AUTO_NOW + 1000,
       })?.status,
@@ -433,7 +438,7 @@ describe("a configured folder inside the store", () => {
     const inside = join(auto.root, "shared", "view");
     rememberSet(VIEW_TARGET_ENV, inside);
     const result = runAutoViewPass({
-      pulse: PULSE_VIEW_OPERATIONS,
+      ...VIEW_PORTS,
       trigger: "session-start",
       now: () => AUTO_NOW + 2000,
     });
@@ -455,7 +460,7 @@ describe("a configured folder inside the store", () => {
     settleClaim(store);
     rememberSet(VIEW_TARGET_ENV, join(env.root, "shared", "view"));
     const result = runAutoViewPass({
-      pulse: PULSE_VIEW_OPERATIONS,
+      ...VIEW_PORTS,
       trigger: "dream",
       boardPage: null,
       configPath: config,
@@ -481,7 +486,7 @@ describe("a configured folder inside the store", () => {
       refreshPulsePage(
         store,
         { viewWriter: false, current: () => null, configPath: config },
-        PULSE_VIEW_OPERATIONS,
+        PULSE_PAGE_PORTS,
       ),
     ).toBe("nothing");
     expect(existsSync(auditDir)).toBe(false);
@@ -489,7 +494,7 @@ describe("a configured folder inside the store", () => {
       refreshPulsePage(
         store,
         { viewWriter: true, current: () => null, configPath: config },
-        PULSE_VIEW_OPERATIONS,
+        PULSE_PAGE_PORTS,
       ),
     ).toBe("failed");
     const lines = files(auditDir).flatMap((rel) =>
@@ -517,8 +522,8 @@ describe("a configured folder inside the store", () => {
   test("(d) pulsePageFile returns null and (e) the doctor's board check stays as on the base", () => {
     const { env, store, config } = templateFixture("o2b-view-char-inside-de-");
     rememberSet(VIEW_TARGET_ENV, join(env.root, "shared", "view"));
-    expect(pulsePageFile(store, config)).toBeNull();
-    expect(pulsePageFile(store)).toBeNull();
+    expect(pulsePageFile(store, VIEW_PASS_HOST, config)).toBeNull();
+    expect(pulsePageFile(store, VIEW_PASS_HOST)).toBeNull();
     seedSetting(store, AUTO_NOW, "board.vault_board", "on");
     const ctx = {
       configPath: config,

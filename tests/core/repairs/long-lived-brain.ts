@@ -14,6 +14,7 @@ import { appendRecords, type AppendInput } from "../../../src/core/store/appende
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
 import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { VIEW_RULES } from "../../helpers/view-ports.ts";
 
 type Partition = "shared" | "private";
 
@@ -75,8 +76,22 @@ export function subjectAs263(
 export function render(store: StoreHandle, parent: string, now: () => number): void {
   const view = join(parent, "view");
   claimViewWriter(store, { agent: "t", now });
-  runViewPass(store, { pulse: PULSE_VIEW_OPERATIONS, target: view, vault: null, agent: "t", now });
-  runViewPass(store, { pulse: PULSE_VIEW_OPERATIONS, target: view, vault: null, agent: "t", now });
+  runViewPass(store, {
+    pulse: PULSE_VIEW_OPERATIONS,
+    rules: VIEW_RULES,
+    target: view,
+    vault: null,
+    agent: "t",
+    now,
+  });
+  runViewPass(store, {
+    pulse: PULSE_VIEW_OPERATIONS,
+    rules: VIEW_RULES,
+    target: view,
+    vault: null,
+    agent: "t",
+    now,
+  });
 }
 
 export function page(parent: string, name: string): string {

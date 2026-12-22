@@ -17,7 +17,7 @@ import { repoProject } from "../core/pulse/fixtures/project.ts";
 import { withSpokenText } from "../core/pulse/fixtures/change-text.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { answerAll, startFakeSystemOne } from "../helpers/fake-decision-provider.ts";
-import { deviceHookAuditDir } from "../../src/core/view/auto-render.ts";
+import { deviceHookAuditDir } from "../../hooks/lib/device-audit-dir.ts";
 import { makeTestStore, type TestStore } from "../helpers/test-store.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 

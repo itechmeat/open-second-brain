@@ -28,6 +28,7 @@ import { MCPError } from "../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { VIEW_RULES } from "../helpers/view-ports.ts";
 
 let env: StoreEnv;
 let store: StoreHandle;
@@ -79,6 +80,7 @@ function render(): void {
     clock += 1000;
     runViewPass(store, {
       pulse: PULSE_VIEW_OPERATIONS,
+      rules: VIEW_RULES,
       target: view,
       vault: null,
       agent: "t",

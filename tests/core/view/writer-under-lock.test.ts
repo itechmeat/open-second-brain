@@ -10,6 +10,7 @@ import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-opera
 import { runViewPass, type ViewPassOptions } from "../../../src/core/view/render.ts";
 import { claimViewWriter, requestViewWriter } from "../../../src/core/view/writer.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
+import { VIEW_RULES } from "../../helpers/view-ports.ts";
 
 const NOW = Date.UTC(2026, 10, 6, 12, 0, 0);
 const agent = "view-test";
@@ -36,6 +37,7 @@ function options(afterFirstLook: () => void): ViewPassOptions {
   let reads = 0;
   return {
     pulse: PULSE_VIEW_OPERATIONS,
+    rules: VIEW_RULES,
     target: m.view("dev-a"),
     vault: null,
     agent,

@@ -24,3 +24,33 @@ Each run removed the named behaviour in a disposable copy of the tree, ran the t
 The check of a private item in `topic-pages.ts` changes no page of a pass, which reads the shared partition only. It serves the page `o2b topic show` prints, where its caller asks for private items or not.
 
 The page of the pulse board shows what the stream of the board holds. The board refuses a private region at its own write, so a marked text reaches `pulse.md` only from a record written past that refusal; this change leaves it.
+
+## Refusals (tasks 1.4 and 4.1 to 4.3)
+
+`missing-operation.test.ts` has 90 rows, one for each entry and member. The store of these runs answers no read.
+
+| Check removed | What failed |
+| --- | --- |
+| the entry check of `runAutoViewPass` | its 19 rows for a record or a member; the check of the render behind it names another entry |
+| the entry check of `runViewPass` | its 10 rows; the store was read |
+| the check of `viewDreamPassStep` | its 21 rows; the step was built |
+| the check of the board page step in `withViewPass` | its 3 rows; the refusal came from the pass, after the check of the rules had run |
+| `collectGarbage` left out of the list of members | one row at each of the three entries of an automatic pass |
+| the check of `refreshPulsePage` | its 4 rows; the early return of a machine that is not the writer answered first |
+| the folder resolved before the throttle, in `auto-render.ts` | the throttled session start in `auto-render.test.ts` |
+
+## Catch blocks of the unit (tasks 0.3 and 4.2)
+
+The unit has 69 catch blocks. Those that surround a call of an operation of the caller rethrow a missing one through `isMissingOperation`; the others guard a file, a lock or a parse.
+
+| File | Blocks | That rethrow |
+| --- | --- | --- |
+| `auto-render.ts` | 2 | the whole pass; the other reads the stamp of the throttle |
+| `board-family.ts` | 6 | the family, one file of it, one removal |
+| `dream-view-step.ts` | 1 | the check of the rules |
+| `pulse-page.ts` | 10 | the configured folder, the location, the refresh, the page of a pass |
+| `render.ts` | 7 | the pulse page of a pass; the failure of one page rethrows in `pageFailure` |
+| `retire.ts` | 5 | the removal of one page |
+| `catch-up.ts`, `default-folder.ts`, `page-io.ts`, `page-stats.ts`, `view-records.ts` | 3, 12, 22, 3, 3 | none: no operation of the caller is called there |
+
+The hook of a session start writes the message to standard error and to its audit and exits 0. The two workers write it to standard error and go on.

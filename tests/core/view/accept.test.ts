@@ -19,6 +19,7 @@ import { claimViewWriter } from "../../../src/core/view/writer.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedPreference } from "./fixtures/seed.ts";
+import { VIEW_RULES } from "../../helpers/view-ports.ts";
 
 const MON = Date.UTC(2026, 10, 2, 9, 0, 0);
 let clock = MON + 5 * 86_400_000;
@@ -46,6 +47,7 @@ function pass(): ViewPassReport {
   clock += 1000;
   return runViewPass(a, {
     pulse: PULSE_VIEW_OPERATIONS,
+    rules: VIEW_RULES,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",

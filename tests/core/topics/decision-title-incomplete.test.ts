@@ -34,6 +34,7 @@ import { foldViewWriter } from "../../../src/core/topics/writer-state.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeFleet, type Fleet, type Machine } from "../store-migration/fixtures/fleet.ts";
 import { capitalised, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
+import { VIEW_RULES } from "../../helpers/view-ports.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -199,6 +200,7 @@ describe.each(["unreadable", "pending"] as const)("the newer page version is %s"
     const view = join(fleet!.parent, "view");
     const report = runViewPass(a.store(), {
       pulse: PULSE_VIEW_OPERATIONS,
+      rules: VIEW_RULES,
       target: view,
       vault: a.vault,
       agent: "t",

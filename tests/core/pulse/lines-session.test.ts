@@ -45,6 +45,7 @@ import { adoptRec, linesRec, sessionEndRec } from "./fixtures/records.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
 import type { PulseWriteInput } from "../../../src/core/pulse/handler.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_PAGE_PORTS } from "../../helpers/view-ports.ts";
 
 /** A write on `m` whose changes of an item carry the fixture's change text (design D15). */
 const writeOn = (m: Machine, caller: PulseCaller, input: PulseWriteInput): PulseWriteAnswer =>
@@ -281,7 +282,7 @@ function viewWriter(): (now?: number) => string {
       current: () => readPulseSnapshot(store),
       viewTarget: view,
     },
-    PULSE_VIEW_OPERATIONS,
+    PULSE_PAGE_PORTS,
   );
   return (now = clock) => {
     refreshPulse(store, {

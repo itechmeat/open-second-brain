@@ -7,7 +7,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
 import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
 import { runAutoViewPass } from "../../src/core/view/auto-render.ts";
@@ -15,6 +14,7 @@ import { listReplacedVersions } from "../../src/core/view/recover.ts";
 import { claimViewWriter } from "../../src/core/view/writer.ts";
 import { partitionRecords } from "../core/brain/store-only/fixtures.ts";
 import { seedLogEvent, seedPreference } from "../core/view/fixtures/seed.ts";
+import { VIEW_PORTS } from "../helpers/view-ports.ts";
 
 export const START = Date.UTC(2026, 10, 6, 12, 0, 0);
 const MINUTE = 60_000;
@@ -79,7 +79,7 @@ function pass(brain: Brain, at: number): string {
   const result = runAutoViewPass({
     trigger: "worker",
     boardPage: null,
-    pulse: PULSE_VIEW_OPERATIONS,
+    ...VIEW_PORTS,
     configPath: brain.config,
     now: () => at,
   });

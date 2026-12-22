@@ -53,6 +53,7 @@ import {
 } from "./fixtures/watch.ts";
 import { readStream, revisionsOf, streamEnds } from "./fixtures/web-http.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_PAGE_PORTS } from "../../helpers/view-ports.ts";
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];
@@ -165,7 +166,7 @@ describe("the place of the Markdown page (D13.8)", () => {
     writeFileSync(config, `vault: '${vault}'\nview_target: '${join(vault, "o2b-memory")}'\n`);
     const m = machines(stores, "dev-a")[0] as Machine;
     const store = openStore({ root: m.root, device: m.device });
-    expect(pulsePageLocation(store, config)).toBe("o2b-memory/pulse.md");
+    expect(pulsePageLocation(store, PULSE_PAGE_PORTS, config)).toBe("o2b-memory/pulse.md");
   });
 });
 

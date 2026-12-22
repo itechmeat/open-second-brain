@@ -58,6 +58,7 @@ import { openStore } from "../../../../src/core/store/store-open.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { seedPreference } from "../../view/fixtures/seed.ts";
 import { partitionRecords, switchDevice } from "./fixtures.ts";
+import { VIEW_RULES } from "../../../helpers/view-ports.ts";
 
 let env: StoreEnv | undefined;
 
@@ -333,6 +334,7 @@ describe("a view pass on a frozen switched machine", () => {
     const pass = (): ViewPassReport =>
       runViewPass(descriptor(env!), {
         pulse: PULSE_VIEW_OPERATIONS,
+        rules: VIEW_RULES,
         target: view,
         vault: env!.vault,
         agent: "t",

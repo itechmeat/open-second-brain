@@ -25,6 +25,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { VIEW_RULES } from "../../helpers/view-ports.ts";
 
 const ENV_KEYS = [STORE_DUAL_WRITE_ENV, STORE_ROOT_ENV, "HOME", "XDG_STATE_HOME", "LOCALAPPDATA"];
 const NOW = Date.UTC(2026, 10, 6, 12, 0, 0);
@@ -100,6 +101,7 @@ function silent(at: number) {
 function pass(store: StoreHandle, ms: number): void {
   runViewPass(store, {
     pulse: PULSE_VIEW_OPERATIONS,
+    rules: VIEW_RULES,
     target: join(parent, "view"),
     vault: null,
     agent: "t",

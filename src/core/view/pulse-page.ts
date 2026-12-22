@@ -97,7 +97,6 @@ import type {
   SnapshotItem,
   SnapshotSession,
 } from "../pulse/types.ts";
-import { resolveVault, resolveViewTarget } from "../config.ts";
 import { renameWithRetry } from "../fs-atomic.ts";
 import { sha256Hex } from "../integrity/index.ts";
 import { appendAuditRecord } from "../reliability/audit.ts";
@@ -111,7 +110,8 @@ import {
   VIEW_PAGE_EXT,
   VIEW_TEMP_PREFIX,
 } from "./constants.ts";
-import { pageFileInside } from "../paths/index.ts";
+import { pageFileInside, requirePolicyOperations } from "../paths/index.ts";
+import { isMissingOperation, type ViewPassHost } from "./ports.ts";
 import { renderPulseText } from "./pulse-render.ts";
 import { sameStat, settledStat, statPage, type PageStats } from "./page-stats.ts";
 
@@ -267,6 +267,12 @@ export interface PulsePageHost {
   /** The count of outdated servers of this machine that cannot write the board. */
   readonly outdatedServers: (store: Pick<StoreHandle, "deviceStateDir">) => OutdatedServerCount;
 }
+
+/** What resolves the view folder and the vault of a configuration for the page. */
+export type PulsePageFolderHost = Pick<ViewPassHost, "vault" | "viewTarget">;
+
+const FOLDER_HOST = ["vault", "viewTarget"] as const;
+const PAGE_HOST = ["servedAddress", "outdatedServers"] as const;
 
 /** What the page's render takes beside the snapshot. */
 export interface PulsePageRenderOptions {
@@ -536,10 +542,15 @@ function writeCurrentPage(
 }
 
 /** The view folder the machine config at `configPath` names, or `null` for none or one refused. */
-function configuredTarget(store: StoreHandle, configPath: string | undefined): string | null {
+function configuredTarget(
+  store: StoreHandle,
+  host: PulsePageFolderHost,
+  configPath: string | undefined,
+): string | null {
   try {
-    return resolveViewTarget(store.root, configPath, resolveVault(configPath))?.dir ?? null;
-  } catch {
+    return host.viewTarget(store.root, configPath, host.vault(configPath))?.dir ?? null;
+  } catch (err) {
+    if (isMissingOperation(err)) throw err;
     return null;
   }
 }
@@ -550,8 +561,13 @@ function configuredTarget(store: StoreHandle, configPath: string | undefined): s
  * watch service looks whether the file is still there (design D10.3).
  * Never throws.
  */
-export function pulsePageFile(store: StoreHandle, configPath?: string): string | null {
-  const target = configuredTarget(store, configPath);
+export function pulsePageFile(
+  store: StoreHandle,
+  host: PulsePageFolderHost,
+  configPath?: string,
+): string | null {
+  requirePolicyOperations(host, FOLDER_HOST, "pulsePageFile");
+  const target = configuredTarget(store, host, configPath);
   if (target === null) return null;
   return pageFileInside(target, VIEW_PULSE_PAGE);
 }
@@ -562,13 +578,19 @@ export function pulsePageFile(store: StoreHandle, configPath?: string): string |
  * outside the vault, the page's file name alone; never a path of the
  * machine. `null` when no view folder is configured. Never throws.
  */
-export function pulsePageLocation(store: StoreHandle, configPath?: string): string | null {
-  const file = pulsePageFile(store, configPath);
+export function pulsePageLocation(
+  store: StoreHandle,
+  host: PulsePageFolderHost,
+  configPath?: string,
+): string | null {
+  requirePolicyOperations(host, FOLDER_HOST, "pulsePageLocation");
+  const file = pulsePageFile(store, host, configPath);
   if (file === null) return null;
   let vault: string | null = null;
   try {
-    vault = resolveVault(configPath);
-  } catch {
+    vault = host.vault(configPath);
+  } catch (err) {
+    if (isMissingOperation(err)) throw err;
     vault = null;
   }
   if (vault !== null) {
@@ -593,13 +615,14 @@ export type { CurrentPulseSnapshot, PulsePageOptions, PulsePageOutcome };
 export function refreshPulsePage(
   store: StoreHandle,
   options: PulsePageOptions,
-  host: PulsePageHost,
+  host: PulsePageHost & PulsePageFolderHost,
 ): PulsePageOutcome {
+  requirePolicyOperations(host, [...PAGE_HOST, ...FOLDER_HOST], "refreshPulsePage");
   if (!options.viewWriter) return "nothing";
   try {
     const target =
       options.viewTarget ??
-      resolveViewTarget(store.root, options.configPath, resolveVault(options.configPath))?.dir ??
+      host.viewTarget(store.root, options.configPath, host.vault(options.configPath))?.dir ??
       null;
     // Outside a render pass the folder is never created: the default
     // folder's move from its legacy place belongs to the render pass.
@@ -615,6 +638,7 @@ export function refreshPulsePage(
     if (written === null) return "busy";
     return written.status === "page" ? "page" : "nothing";
   } catch (err) {
+    if (isMissingOperation(err)) throw err;
     notePulsePageFailure(store, err);
     return "failed";
   }
@@ -639,6 +663,7 @@ export function passPulsePage(
   host: PulsePageHost,
   budgetMs?: number,
 ): string | null {
+  requirePolicyOperations(host, PAGE_HOST, "passPulsePage");
   try {
     const path = pagePath(target);
     const kept = stats.get(VIEW_PULSE_PAGE);
@@ -661,6 +686,7 @@ export function passPulsePage(
     }
     return written.status === "own-note" ? ownNoteDetail(path) : null;
   } catch (err) {
+    if (isMissingOperation(err)) throw err;
     stats.delete(VIEW_PULSE_PAGE);
     notePulsePageFailure(store, err);
     return null;

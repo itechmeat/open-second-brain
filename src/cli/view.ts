@@ -42,6 +42,7 @@ import { pendingTarget } from "../core/topics/writer-state.ts";
 import { readViewWriter, requestViewWriter, type RequestResult } from "../core/view/writer.ts";
 import { CliError, parseFlags } from "./argparse.ts";
 import { sortedReplacer } from "./helpers.ts";
+import { openRules } from "../core/rules/index.ts";
 
 const USAGE = [
   "usage: o2b view writer [--here [--force]] [--config <file>] [--json]",
@@ -64,7 +65,7 @@ export async function handleViewSubcommand(argv: ReadonlyArray<string>): Promise
       case "writer":
         return cmdWriter(rest);
       case "render":
-        return cmdRender(rest);
+        return await cmdRender(rest);
       case "recover":
         return cmdRecover(rest);
       case "accept":
@@ -188,7 +189,7 @@ function requestMessage(result: RequestResult, device: string): string {
   }
 }
 
-function cmdRender(argv: ReadonlyArray<string>): number {
+async function cmdRender(argv: ReadonlyArray<string>): Promise<number> {
   const { flags, positional } = parseFlags(argv, {
     config: { type: "string" },
     json: { type: "boolean" },
@@ -198,8 +199,10 @@ function cmdRender(argv: ReadonlyArray<string>): number {
   const store = openConfiguredStore(configPath);
   const vault = resolveVault(configPath);
   const target = resolveViewTarget(store.root, configPath, vault);
+  const rules = await openRules().personRules();
   const report = runViewPass(store, {
     pulse: PULSE_VIEW_OPERATIONS,
+    rules,
     target: target?.dir ?? null,
     ...(target !== null ? { targetOrigin: target.origin } : {}),
     vault,

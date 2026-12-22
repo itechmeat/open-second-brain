@@ -40,6 +40,7 @@ import { claimViewWriter } from "../../../src/core/view/writer.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedTopicRecord } from "./fixtures/seed.ts";
 import { as26 } from "./fixtures/topic-page-2-6.ts";
+import { VIEW_RULES } from "../../helpers/view-ports.ts";
 
 const T0 = Date.UTC(2026, 10, 2, 9, 0, 0);
 let clock = T0;
@@ -77,6 +78,7 @@ function pass(hooks?: { beforeCapture?: (path: string) => void }): ViewPassRepor
   clock += 1000;
   return runViewPass(a, {
     pulse: PULSE_VIEW_OPERATIONS,
+    rules: VIEW_RULES,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",

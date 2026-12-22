@@ -5,7 +5,6 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * the hook, inside a time budget, fail-open, and a machine that is not the
  * writer reads nothing but the writer records.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { loadedBoardPageStep } from "../../helpers/board-page-step.ts";
 import { boardPageStep } from "../../../src/core/maintenance/pulse-operations.ts";
 import { boardHtmlPath } from "../../../src/core/pages/html-paths.ts";
@@ -30,6 +29,7 @@ import {
   seedWriterStore,
   type AutoViewEnv,
 } from "./fixtures/auto-env.ts";
+import { VIEW_PORTS } from "../../helpers/view-ports.ts";
 
 const HOUR = 3_600_000;
 
@@ -54,42 +54,86 @@ function writerStore(): StoreHandle {
 
 describe("automatic view render", () => {
   test("no store, or no device id: nothing runs", () => {
-    expect(
-      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream", boardPage: null }),
-    ).toBeNull();
+    expect(runAutoViewPass({ ...VIEW_PORTS, trigger: "dream", boardPage: null })).toBeNull();
     initStore({ root });
     process.env["O2B_DEVICE_ID"] = "";
-    expect(runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "session-start" })).toBeNull();
+    expect(runAutoViewPass({ ...VIEW_PORTS, trigger: "session-start" })).toBeNull();
   });
 
   test("the session-start trigger renders at most once an hour", () => {
     writerStore();
     let clock = NOW;
     const now = () => clock;
-    expect(
-      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "session-start", now })?.status,
-    ).toBe("waiting-for-claim");
+    expect(runAutoViewPass({ ...VIEW_PORTS, trigger: "session-start", now })?.status).toBe(
+      "waiting-for-claim",
+    );
     clock += HOUR - 1;
-    expect(
-      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "session-start", now }),
-    ).toEqual({ status: "throttled" });
+    expect(runAutoViewPass({ ...VIEW_PORTS, trigger: "session-start", now })).toEqual({
+      status: "throttled",
+    });
     clock += 2;
-    expect(
-      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "session-start", now })?.status,
-    ).toBe("rendered");
+    expect(runAutoViewPass({ ...VIEW_PORTS, trigger: "session-start", now })?.status).toBe(
+      "rendered",
+    );
     expect(fs.readFileSync(join(view, "about-me.md"), "utf8")).toContain("- Rule A.");
     // The dream trigger is not throttled.
-    expect(
-      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream", boardPage: null, now })
-        ?.status,
-    ).toBe("rendered");
+    expect(runAutoViewPass({ ...VIEW_PORTS, trigger: "dream", boardPage: null, now })?.status).toBe(
+      "rendered",
+    );
+  });
+
+  test("a throttled session start with a refused folder resolves nothing past the throttle", () => {
+    writerStore();
+    const now = () => NOW;
+    runAutoViewPass({ ...VIEW_PORTS, trigger: "session-start", now });
+    // A folder inside the store is refused by the resolver, and only when the pass asks it.
+    process.env[VIEW_TARGET_ENV] = join(root, "shared", "view");
+    const calls: string[] = [];
+    const told = <A extends unknown[], R>(name: string, run: (...args: A) => R) => {
+      return (...args: A): R => {
+        calls.push(name);
+        return run(...args);
+      };
+    };
+    const { host, steps } = VIEW_PORTS;
+    const ports = {
+      ...VIEW_PORTS,
+      host: {
+        ...host,
+        deviceId: told("deviceId", host.deviceId),
+        vault: told("vault", host.vault),
+        agent: told("agent", host.agent),
+        viewTarget: told("viewTarget", host.viewTarget),
+      },
+      steps: {
+        importLateWrites: told("importLateWrites", steps.importLateWrites),
+        collectGarbage: told("collectGarbage", steps.collectGarbage),
+      },
+    };
+    expect(runAutoViewPass({ ...ports, trigger: "session-start", now })).toEqual({
+      status: "throttled",
+    });
+    expect(calls).toEqual(["vault", "deviceId"]);
+    calls.length = 0;
+    // Past the throttle the pass asks for each value in turn and reports the refused folder itself.
+    const late = runAutoViewPass({ ...ports, trigger: "session-start", now: () => NOW + 2 * HOUR });
+    expect(late?.status).toBe("error");
+    expect(calls).toEqual([
+      "vault",
+      "deviceId",
+      "vault",
+      "agent",
+      "importLateWrites",
+      "collectGarbage",
+      "viewTarget",
+    ]);
   });
 
   test("a spent time budget defers the remaining pages to the next pass", () => {
     writerStore();
-    runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream", boardPage: null });
+    runAutoViewPass({ ...VIEW_PORTS, trigger: "dream", boardPage: null });
     const result = runAutoViewPass({
-      pulse: PULSE_VIEW_OPERATIONS,
+      ...VIEW_PORTS,
       trigger: "dream",
       boardPage: loadedBoardPageStep(),
       budgetMs: -1,
@@ -103,17 +147,17 @@ describe("automatic view render", () => {
   });
 
   test("a dream or worker pass handed no board page step is refused before anything runs; a session start needs none", () => {
+    expect(() => runAutoViewPass({ ...VIEW_PORTS, trigger: "dream" } as never)).toThrow(
+      /board page step/u,
+    );
     expect(() =>
-      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream" } as never),
-    ).toThrow(/board page step/u);
-    expect(() =>
-      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "worker", budgetMs: 1 } as never),
+      runAutoViewPass({ ...VIEW_PORTS, trigger: "worker", budgetMs: 1 } as never),
     ).toThrow(/board page step/u);
     writerStore();
     // `null` is the step of an entry that found no page: the pass runs and skips the step.
-    expect(
-      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream", boardPage: null })?.status,
-    ).not.toBe("error");
+    expect(runAutoViewPass({ ...VIEW_PORTS, trigger: "dream", boardPage: null })?.status).not.toBe(
+      "error",
+    );
   });
 
   test("the pass returns its plain synchronous result only after the board page is written, with no thenable", async () => {
@@ -129,7 +173,7 @@ describe("automatic view render", () => {
       return { answer: {}, wrote: true, stamp: null };
     });
     const result = runAutoViewPass({
-      pulse: PULSE_VIEW_OPERATIONS,
+      ...VIEW_PORTS,
       trigger: "dream",
       boardPage: step,
     });
@@ -149,14 +193,12 @@ describe("automatic view render", () => {
       throw new Error("the publisher could not be loaded");
     });
     // The step runs only while the page exists.
-    expect(
-      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream", boardPage: step })?.status,
-    ).not.toBe("error");
+    expect(runAutoViewPass({ ...VIEW_PORTS, trigger: "dream", boardPage: step })?.status).not.toBe(
+      "error",
+    );
     fs.mkdirSync(dirname(boardHtmlPath(store)), { recursive: true });
     fs.writeFileSync(boardHtmlPath(store), "<html></html>");
-    expect(
-      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream", boardPage: step }),
-    ).toEqual({
+    expect(runAutoViewPass({ ...VIEW_PORTS, trigger: "dream", boardPage: step })).toEqual({
       status: "error",
       error: "the publisher could not be loaded",
     });
@@ -166,7 +208,7 @@ describe("automatic view render", () => {
     writerStore();
     process.env[VIEW_TARGET_ENV] = join(root, "shared", "view");
     const result = runAutoViewPass({
-      pulse: PULSE_VIEW_OPERATIONS,
+      ...VIEW_PORTS,
       trigger: "dream",
       boardPage: null,
     });
@@ -176,7 +218,7 @@ describe("automatic view render", () => {
 
   test("an idle pass reads no page file, and a machine that is not the writer reads only the writer records", () => {
     const a = writerStore();
-    const opts = { target: view, vault: null, agent: "t", pulse: PULSE_VIEW_OPERATIONS } as const;
+    const opts = { target: view, vault: null, agent: "t", ...VIEW_PORTS } as const;
     runViewPass(a, opts);
     // A page's stat is kept for the next pass only once the clock has
     // moved past the racy window (`fs-stamp.ts`): a same-size edit in the

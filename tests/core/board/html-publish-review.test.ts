@@ -13,7 +13,6 @@
  *     always name one board.
  *  6. Every refresh of a board action checks the caller's machine config.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { loadedBoardPageStep } from "../../helpers/board-page-step.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import {
@@ -54,6 +53,7 @@ import {
 } from "./fixtures/html-publish.ts";
 import { card, writeSource } from "./fixtures/projection.ts";
 import { VIEW_TARGET_HOST } from "../../../src/core/config.ts";
+import { VIEW_PORTS } from "../../helpers/view-ports.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -215,7 +215,7 @@ describe("the view pass's deadline reaches the publisher (ruling 3)", () => {
       let after = 0;
       try {
         runAutoViewPass({
-          pulse: PULSE_VIEW_OPERATIONS,
+          ...VIEW_PORTS,
           trigger: "dream",
           boardPage: loadedBoardPageStep(),
           configPath: e.configPath,
@@ -238,7 +238,7 @@ describe("the view pass's deadline reaches the publisher (ruling 3)", () => {
     const { e, paths } = withPage("o2b-html-deadline-inside-");
     card(e.vault, "Added before the dream pass");
     runAutoViewPass({
-      pulse: PULSE_VIEW_OPERATIONS,
+      ...VIEW_PORTS,
       trigger: "dream",
       boardPage: loadedBoardPageStep(),
       configPath: e.configPath,

@@ -15,16 +15,18 @@
  * store is open), and every path exits 0.
  */
 
-import { PULSE_VIEW_OPERATIONS } from "../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS, VIEW_PASS_HOST } from "../src/core/maintenance/pulse-operations.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
 import { resolveVault } from "../src/core/config.ts";
 import {
   autoViewAudit,
-  deviceHookAuditDir,
   runAutoViewPass,
   type AutoViewResult,
 } from "../src/core/view/auto-render.ts";
+import { openRules } from "../src/core/rules/index.ts";
+import { collectBetweenSteps } from "../src/core/runtime/collect-garbage.ts";
+import { runAutoTransition } from "../src/core/store-migration/auto-transition.ts";
 import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { readHookInput } from "./lib/stdin.ts";
 import {
@@ -32,6 +34,7 @@ import {
   trustVerifiedPrefixes,
 } from "../src/core/store/verified-prefixes.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
+import { deviceHookAuditDir } from "./lib/device-audit-dir.ts";
 
 const HOOK = "view-render";
 
@@ -75,8 +78,12 @@ async function main(): Promise<void> {
     } catch {
       // the payload carries nothing this hook needs
     }
+    const rules = await openRules().personRules();
     const result = runAutoViewPass({
       pulse: PULSE_VIEW_OPERATIONS,
+      host: VIEW_PASS_HOST,
+      steps: { importLateWrites: runAutoTransition, collectGarbage: collectBetweenSteps },
+      rules,
       trigger: "session-start",
       budgetMs: Math.floor(ceilingMs / 2),
     });
@@ -93,5 +100,8 @@ async function main(): Promise<void> {
 // (`verified-prefixes.ts`): the catch-up reads every shard.
 trustVerifiedPrefixes();
 main().catch((err) => {
+  // An operation the hook left out is refused by name: it is said where the
+  // host keeps a hook's errors, and the session starts all the same.
+  process.stderr.write(`${HOOK}: ${(err as Error)?.message ?? String(err)}\n`);
   audit("view_render", false, { status: "error", error: (err as Error)?.message ?? String(err) });
 });

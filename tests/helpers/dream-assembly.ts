@@ -35,6 +35,7 @@ export type {
   LaneTaskBuildOptions,
   LaneTaskSet,
 } from "../../src/core/upkeep/maintenance/lane-tasks.ts";
+import { VIEW_RULES } from "./view-ports.ts";
 export type { DreamDayCheckResult } from "../../src/core/dream/trigger/due.ts";
 
 export function dreamDayCheck(
@@ -63,7 +64,8 @@ export function buildLaneTasks(
       boardHost: options.boardHost ?? BOARD_HOST,
       dreamHost:
         options.dreamHost ??
-        (async () => dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, loadedBoardPageStep())),
+        (async () =>
+          dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, loadedBoardPageStep(), VIEW_RULES)),
     },
     searchMembers,
   );

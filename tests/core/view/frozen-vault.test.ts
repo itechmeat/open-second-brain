@@ -23,6 +23,7 @@ import { treeEntries } from "../../helpers/vault-digest.ts";
 import { partitionRecords, switchDevice } from "../brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { seedPreference } from "./fixtures/seed.ts";
+import { VIEW_RULES } from "../../helpers/view-ports.ts";
 
 const SEEDED = Date.UTC(2026, 10, 6, 10, 0, 0);
 const RUN = "run-view-gate";
@@ -68,6 +69,7 @@ function bed(keepsPages: boolean, inVault: boolean): Bed {
   const pass = () =>
     runViewPass(store(), {
       pulse: PULSE_VIEW_OPERATIONS,
+      rules: VIEW_RULES,
       target: view,
       vault: e.vault,
       agent: "t",

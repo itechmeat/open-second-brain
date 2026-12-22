@@ -101,6 +101,7 @@ import {
   type RecordOptions,
   type ReplacedReason,
 } from "./view-records.ts";
+import { isMissingOperation } from "./ports.ts";
 
 /** What the family needs of the view pass: its handle, its options and its catch-up. */
 export interface BoardFamilyContext {
@@ -347,6 +348,7 @@ function retireFile(ctx: BoardFamilyContext, page: string, path: string): BoardF
     captured.discard();
     return { page, status: "removed", ingested: 0 };
   } catch (err) {
+    if (isMissingOperation(err)) throw err;
     return fileFailure(page, err);
   }
 }
@@ -442,7 +444,7 @@ function prefixedDetail(taking: (name: string) => string | null): string {
 /**
  * Render the vault board family into the view folder `target` (see the
  * module docblock); the reports join the view pass's page reports. Never
- * throws: a failure anywhere in the family is one `refused` line for its
+ * throws but for an operation a caller left out: a failure anywhere in the family is one `refused` line for its
  * page and `failed`, so nothing the family does stops or changes the
  * pages' pass (review of WP15 and WP16, finding 2).
  */
@@ -451,6 +453,7 @@ export function renderBoardFamily(ctx: BoardFamilyContext, target: string): Boar
   try {
     return { reports: renderFamily(ctx, target, at), failed: false };
   } catch (err) {
+    if (isMissingOperation(err)) throw err;
     const reason = err instanceof Error ? err.message : String(err);
     const detail = `the board failed: ${reason}`;
     return { reports: [{ page: at.page, status: "refused", ingested: 0, detail }], failed: true };
@@ -506,6 +509,7 @@ function renderFamily(
     try {
       reports.push(placeFile(ctx, target, file, detail, listings));
     } catch (err) {
+      if (isMissingOperation(err)) throw err;
       reports.push(fileFailure(file.page, err));
     }
   }

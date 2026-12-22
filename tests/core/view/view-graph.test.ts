@@ -33,6 +33,7 @@ import { runViewPass } from "../../../src/core/view/render.ts";
 import { claimViewWriter } from "../../../src/core/view/writer.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedTopicRecord } from "./fixtures/seed.ts";
+import { VIEW_RULES } from "../../helpers/view-ports.ts";
 
 /** The most pages any page but a busy history week links. */
 const MAX_LINKS = 12;
@@ -159,6 +160,7 @@ function render(): void {
     clock += 1000;
     runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
+      rules: VIEW_RULES,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -343,6 +345,7 @@ test("every project has a hub: its topics, weeks and recent decisions one click 
   clock += 1000;
   runViewPass(a, {
     pulse: PULSE_VIEW_OPERATIONS,
+    rules: VIEW_RULES,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -354,6 +357,7 @@ test("every project has a hub: its topics, weeks and recent decisions one click 
   const bytes = pages().map(text);
   runViewPass(a, {
     pulse: PULSE_VIEW_OPERATIONS,
+    rules: VIEW_RULES,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -408,6 +412,7 @@ test("an edit of a link line is ignored and the next render writes it again", ()
   clock += 1000;
   runViewPass(a, {
     pulse: PULSE_VIEW_OPERATIONS,
+    rules: VIEW_RULES,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -446,6 +451,7 @@ test("a link section deleted whole, its blank lines too, comes back byte for byt
   clock += 1000;
   runViewPass(a, {
     pulse: PULSE_VIEW_OPERATIONS,
+    rules: VIEW_RULES,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -471,6 +477,7 @@ test("a line the user adds inside a link section is anchored to its heading, not
   clock += 1000;
   runViewPass(a, {
     pulse: PULSE_VIEW_OPERATIONS,
+    rules: VIEW_RULES,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -502,6 +509,7 @@ test("a line the user adds right before a link that changes in the same pass sho
   clock += 1000;
   runViewPass(a, {
     pulse: PULSE_VIEW_OPERATIONS,
+    rules: VIEW_RULES,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -515,6 +523,7 @@ test("a line the user adds right before a link that changes in the same pass sho
   clock += 1000;
   runViewPass(a, {
     pulse: PULSE_VIEW_OPERATIONS,
+    rules: VIEW_RULES,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -538,6 +547,7 @@ test("a line the user adds inside a link section shows once in the pass that rea
   clock += 1000;
   runViewPass(a, {
     pulse: PULSE_VIEW_OPERATIONS,
+    rules: VIEW_RULES,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -548,6 +558,7 @@ test("a line the user adds inside a link section shows once in the pass that rea
   clock += 1000;
   runViewPass(a, {
     pulse: PULSE_VIEW_OPERATIONS,
+    rules: VIEW_RULES,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -599,6 +610,7 @@ test("a week of many topics, and a decisions page of many, link the busiest few 
   clock += 1000;
   runViewPass(a, {
     pulse: PULSE_VIEW_OPERATIONS,
+    rules: VIEW_RULES,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",

@@ -24,6 +24,7 @@ import { TOPIC_HELD_SHOWN } from "../../../src/core/view/topic-pages.ts";
 import { claimViewWriter } from "../../../src/core/view/writer.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedTopicRecord } from "./fixtures/seed.ts";
+import { VIEW_RULES } from "../../helpers/view-ports.ts";
 
 const DAY = 86_400_000;
 const T0 = Date.UTC(2026, 10, 2, 9, 0, 0);
@@ -108,6 +109,7 @@ function render(): string {
     clock += 1000;
     runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
+      rules: VIEW_RULES,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -416,6 +418,7 @@ describe("topic page content", () => {
     clock += 1000;
     runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
+      rules: VIEW_RULES,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -431,6 +434,7 @@ describe("topic page content", () => {
     clock += 1000;
     runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
+      rules: VIEW_RULES,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",

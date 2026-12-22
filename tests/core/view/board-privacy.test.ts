@@ -49,6 +49,7 @@ import { switchDevice } from "../brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { isFamilyFile, makeBoardBed, type BoardBed } from "./fixtures/board-family.ts";
 import { seedSetting } from "./fixtures/seed.ts";
+import { VIEW_RULES } from "../../helpers/view-ports.ts";
 
 /** A word no record of these tests holds but the cards': built from parts. */
 const MARKER = ["zq", "x", "card", "mark"].join("");
@@ -115,6 +116,7 @@ function machine(prefix: string): Machine {
       m.clock += 1000;
       return runViewPass(store, {
         pulse: PULSE_VIEW_OPERATIONS,
+        rules: VIEW_RULES,
         target: view,
         vault: e.vault,
         agent: "t",
@@ -219,6 +221,7 @@ describe("15.4 the pages never hold a card", () => {
     const pass = () =>
       runViewPass(store, {
         pulse: PULSE_VIEW_OPERATIONS,
+        rules: VIEW_RULES,
         target: view,
         vault: e.vault,
         agent: "t",

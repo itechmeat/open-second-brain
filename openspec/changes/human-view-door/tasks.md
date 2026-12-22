@@ -57,7 +57,7 @@ C follows B in the files that import `page-path.ts`, and comes before D, E and F
 - [x] 1.1 G1: the role is moved between the first look and the lock of the render; no page is written.
 - [x] 1.2 G2 to G6 in `private-pages.test.ts`: one marked word per source, searched in every file of the view folder and in every shared shard. Remove each guard and the one behind it, and record which test fails.
 - [x] 1.3 G7, G8 and G11, and G9 and G10 on present imports until the door exists. Each case first proves that the write happens on a free vault.
-- [ ] 1.4 G12 as a table of every entry and member. It fails now, turns green with sections 3 and 4, and is merged only green.
+- [x] 1.4 G12 as a table of every entry and member. It fails now, turns green with sections 3 and 4, and is merged only green.
 - [x] 1.5 Report a row that is red for another reason and repair it in a commit of its own.
 
 ## 2. Names (Decision 3)
@@ -68,17 +68,17 @@ C follows B in the files that import `page-path.ts`, and comes before D, E and F
 
 ## 3. Ports (Decision 4)
 
-- [ ] 3.1 Create the hook file `device-audit-dir.ts` and use it in the four hooks, unless `store-migration-door` has merged it. Trace the three audit hooks and lower their pins.
-- [ ] 3.2 Give `runViewPass` the rule operations and pass them down to `rule-pages.ts`. The type `PersonFacet` comes from the rules door.
-- [ ] 3.3 Add `ViewPassHost` and its record in `pulse-operations.ts`, and convert `auto-render.ts` and `pulse-page.ts`. Keep the moment at which each value is read. A test shows that a throttled session start with a refused folder returns `throttled` and calls no resolver after it.
-- [ ] 3.4 Add `ViewPassSteps` and pass both steps from the callers of the pass.
-- [ ] 3.5 Give `dreamPassHost` the rule operations, opened by its callers. The two uses that need only `healEnrichment` take it directly.
+- [x] 3.1 Create the hook file `device-audit-dir.ts` and use it in the four hooks, unless `store-migration-door` has merged it. Trace the three audit hooks and lower their pins.
+- [x] 3.2 Give `runViewPass` the rule operations and pass them down to `rule-pages.ts`. The type `PersonFacet` comes from the rules door.
+- [x] 3.3 Add `ViewPassHost` and its record in `pulse-operations.ts`, and convert `auto-render.ts` and `pulse-page.ts`. Keep the moment at which each value is read. A test shows that a throttled session start with a refused folder returns `throttled` and calls no resolver after it.
+- [x] 3.4 Add `ViewPassSteps` and pass both steps from the callers of the pass.
+- [x] 3.5 Give `dreamPassHost` the rule operations, opened by its callers. The two uses that need only `healEnrichment` take it directly.
 
 ## 4. Refusals (Decision 5)
 
-- [ ] 4.1 Check members first at each entry point, before its early returns; the dream step when it is built.
-- [ ] 4.2 Rethrow `MissingOperationError`, `PulseViewOperationsError` and `PulseLaunchOperationsError` in every catch listed in 0.3. In the hook and in the two workers name the member on standard error and go on.
-- [ ] 4.3 `missing-operation.test.ts` covers each entry with each of its members, and asserts that nothing was read from, or written to, the store or the view folder. The module listing shows no `inner` and no `host` line.
+- [x] 4.1 Check members first at each entry point, before its early returns; the dream step when it is built.
+- [x] 4.2 Rethrow `MissingOperationError`, `PulseViewOperationsError` and `PulseLaunchOperationsError` in every catch listed in 0.3. In the hook and in the two workers name the member on standard error and go on.
+- [x] 4.3 `missing-operation.test.ts` covers each entry with each of its members, and asserts that nothing was read from, or written to, the store or the view folder. The module listing shows no `inner` and no `host` line.
 
 ## 5. Door and declaration (Decisions 7 and 8)
 

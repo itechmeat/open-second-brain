@@ -110,6 +110,7 @@ import { snapshotOfRecords } from "../pulse/fixtures/board-store.ts";
 import { withChangeText } from "../pulse/fixtures/change-text.ts";
 import { repoProject } from "../pulse/fixtures/project.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { VIEW_RULES } from "../../helpers/view-ports.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -135,6 +136,7 @@ function machineConfig(name: string, lines: string): string {
 function pass(options: Partial<ViewPassOptions> = {}): ReturnType<typeof runViewPass> {
   return runViewPass(handle, {
     pulse: PULSE_VIEW_OPERATIONS,
+    rules: VIEW_RULES,
     target: view,
     vault: null,
     agent: "t",
@@ -707,6 +709,7 @@ function defaultPass(vault: string, vaultConfig: string): ReturnType<typeof runV
   const target = resolveViewTarget(handle.root, vaultConfig, vault);
   return runViewPass(handle, {
     pulse: PULSE_VIEW_OPERATIONS,
+    rules: VIEW_RULES,
     target: target?.dir ?? null,
     ...(target !== null ? { targetOrigin: target.origin } : {}),
     vault,

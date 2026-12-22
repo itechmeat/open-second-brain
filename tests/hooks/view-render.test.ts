@@ -18,6 +18,7 @@ import { runViewPass } from "../../src/core/view/render.ts";
 import { claimViewWriter } from "../../src/core/view/writer.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { VIEW_RULES } from "../helpers/view-ports.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -70,8 +71,13 @@ describe("view-render hook", () => {
     claimViewWriter(store, { agent: "t" });
     // The fresh claim's one catch-up of wait, so the hook's pass renders.
     expect(
-      runViewPass(store, { pulse: PULSE_VIEW_OPERATIONS, target: null, vault: null, agent: "t" })
-        .status,
+      runViewPass(store, {
+        pulse: PULSE_VIEW_OPERATIONS,
+        rules: VIEW_RULES,
+        target: null,
+        vault: null,
+        agent: "t",
+      }).status,
     ).toBe("waiting-for-claim");
 
     const view = join(parent, "view");

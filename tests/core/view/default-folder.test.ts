@@ -27,6 +27,7 @@ import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedPreference } from "./fixtures/seed.ts";
+import { VIEW_RULES } from "../../helpers/view-ports.ts";
 
 const MON = Date.UTC(2026, 10, 2, 9, 0, 0);
 let clock = MON + 86_400_000 * 5;
@@ -66,6 +67,7 @@ function pass(store: StoreHandle = a): ViewPassReport {
   const t = target();
   return runViewPass(store, {
     pulse: PULSE_VIEW_OPERATIONS,
+    rules: VIEW_RULES,
     target: t?.dir ?? null,
     ...(t !== null ? { targetOrigin: t.origin } : {}),
     vault,
@@ -79,6 +81,7 @@ function passInto(dir: string, store: StoreHandle = a): ViewPassReport {
   clock += 1000;
   return runViewPass(store, {
     pulse: PULSE_VIEW_OPERATIONS,
+    rules: VIEW_RULES,
     target: dir,
     targetOrigin: "default",
     vault,

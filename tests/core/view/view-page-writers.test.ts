@@ -43,6 +43,7 @@ import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { partitionRecords, switchDevice } from "../brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { seedLogEvent, seedPreference } from "./fixtures/seed.ts";
+import { VIEW_RULES } from "../../helpers/view-ports.ts";
 
 const { isInViewFolder } = await openRules().gates();
 
@@ -89,6 +90,7 @@ function pass() {
   clock += 1000;
   return runViewPass(openStore({ root: env.storeRoot, device: "dev-a" }), {
     pulse: PULSE_VIEW_OPERATIONS,
+    rules: VIEW_RULES,
     target: env.vault,
     vault: env.vault,
     agent: "t",

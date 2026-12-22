@@ -50,6 +50,7 @@ import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import { startFakeSystemOne, type FakeSystemOne } from "../../helpers/fake-decision-provider.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { VIEW_RULES } from "../../helpers/view-ports.ts";
 
 describe("folds never call a model", () => {
   describe("runtime: every fold over an armed store sends nothing", () => {
@@ -161,7 +162,7 @@ describe("folds never call a model", () => {
       foldSettings(partitionRecords(read, "shared"));
       readPinnedContext(vault);
       reviewTopics(fold, AUTO_NOW, 30);
-      buildPages(store, read);
+      buildPages(store, read, VIEW_RULES);
       expect(
         dream(vault, { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() }).topics
           ?.report.status,

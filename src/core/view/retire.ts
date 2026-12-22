@@ -63,6 +63,7 @@ import {
   type RenderBase,
   type ReplacedReason,
 } from "./view-records.ts";
+import { isMissingOperation } from "./ports.ts";
 
 /** What retiring needs from the render pass it runs in. */
 export interface RetireContext {
@@ -354,6 +355,7 @@ export function retirePages<R>(
       });
       if (report !== null) reports.push(report);
     } catch (err) {
+      if (isMissingOperation(err)) throw err;
       reports.push(onFailure(page, err));
     }
   };

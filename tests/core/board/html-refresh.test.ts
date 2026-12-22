@@ -9,7 +9,6 @@
  * pass, each through `publishBoardHtml`; never at a session start (lead
  * ruling 2.4 on the WP17 report, `html-session-start.test.ts`).
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { loadedBoardPageStep } from "../../helpers/board-page-step.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -39,6 +38,7 @@ import {
 } from "./fixtures/html-publish.ts";
 import { card, pledge, writeSource } from "./fixtures/projection.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { VIEW_PORTS } from "../../helpers/view-ports.ts";
 
 const REPO = join(import.meta.dir, "..", "..", "..");
 
@@ -167,12 +167,12 @@ describe("a board command rewrites the page while it exists", () => {
     ok(env.vault, { action: "show" });
     ok(env.vault, { action: "move", id, column: "doing" });
     runAutoViewPass({
-      pulse: PULSE_VIEW_OPERATIONS,
+      ...VIEW_PORTS,
       trigger: "session-start",
       configPath: env.configPath,
     });
     runAutoViewPass({
-      pulse: PULSE_VIEW_OPERATIONS,
+      ...VIEW_PORTS,
       trigger: "dream",
       configPath: env.configPath,
       boardPage: loadedBoardPageStep(),
@@ -225,7 +225,7 @@ describe("the session start and the dream pass", () => {
     });
     const before = pageState(paths);
     runAutoViewPass({
-      pulse: PULSE_VIEW_OPERATIONS,
+      ...VIEW_PORTS,
       trigger: "session-start",
       configPath: e.configPath,
     });
@@ -235,7 +235,7 @@ describe("the session start and the dream pass", () => {
       {} as DreamRunSummary,
       { configPath: e.configPath } as DreamOptions,
       undefined,
-      PULSE_VIEW_OPERATIONS,
+      VIEW_PORTS,
       loadedBoardPageStep(),
     );
     expect(page(paths)).toContain("Added before the dream pass");
@@ -249,7 +249,7 @@ describe("the session start and the dream pass", () => {
   test("a throttled session start, a spent time budget, and a sync with no session start, dream pass, show or open leave it unchanged", () => {
     const { e, paths } = withPage("o2b-html-refresh-unchanged-");
     runAutoViewPass({
-      pulse: PULSE_VIEW_OPERATIONS,
+      ...VIEW_PORTS,
       trigger: "session-start",
       configPath: e.configPath,
     });
@@ -258,7 +258,7 @@ describe("the session start and the dream pass", () => {
     expect(pageState(paths)).toBe(before);
     expect(
       runAutoViewPass({
-        pulse: PULSE_VIEW_OPERATIONS,
+        ...VIEW_PORTS,
         trigger: "session-start",
         configPath: e.configPath,
       }),
@@ -266,7 +266,7 @@ describe("the session start and the dream pass", () => {
       status: "throttled",
     });
     runAutoViewPass({
-      pulse: PULSE_VIEW_OPERATIONS,
+      ...VIEW_PORTS,
       trigger: "dream",
       boardPage: loadedBoardPageStep(),
       configPath: e.configPath,
@@ -283,7 +283,7 @@ describe("the session start and the dream pass", () => {
     });
     try {
       const result = runAutoViewPass({
-        pulse: PULSE_VIEW_OPERATIONS,
+        ...VIEW_PORTS,
         trigger: "dream",
         boardPage: loadedBoardPageStep(),
         configPath: e.configPath,
@@ -293,7 +293,7 @@ describe("the session start and the dream pass", () => {
       publishes.mockClear();
       withPrivateWithheld(true, () => {
         runAutoViewPass({
-          pulse: PULSE_VIEW_OPERATIONS,
+          ...VIEW_PORTS,
           trigger: "dream",
           boardPage: loadedBoardPageStep(),
           configPath: e.configPath,
@@ -308,7 +308,7 @@ describe("the session start and the dream pass", () => {
     const spies = [spyOn(htmlState, "publishBoardHtml"), spyOn(projection, "buildBoard")];
     try {
       runAutoViewPass({
-        pulse: PULSE_VIEW_OPERATIONS,
+        ...VIEW_PORTS,
         trigger: "dream",
         boardPage: loadedBoardPageStep(),
         configPath: env.configPath,
@@ -328,7 +328,7 @@ describe("the session start and the dream pass", () => {
     const started = Date.now();
     try {
       const result = runAutoViewPass({
-        pulse: PULSE_VIEW_OPERATIONS,
+        ...VIEW_PORTS,
         trigger: "dream",
         boardPage: loadedBoardPageStep(),
         configPath: e.configPath,

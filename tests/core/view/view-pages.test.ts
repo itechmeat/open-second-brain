@@ -18,6 +18,7 @@ import { appendRecord } from "../../../src/core/store/appender.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedLogEvent, seedPreference, seedSetting } from "./fixtures/seed.ts";
+import { VIEW_RULES } from "../../helpers/view-ports.ts";
 
 const MON = Date.UTC(2026, 10, 2, 9, 0, 0); // Monday of ISO week 45
 const DAY = 86_400_000;
@@ -59,6 +60,7 @@ function render(): void {
     clock += 1000;
     runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
+      rules: VIEW_RULES,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -268,9 +270,23 @@ describe("view pages", () => {
   test("with no view folder configured, the writer writes no page", () => {
     seed();
     claimViewWriter(a, { agent: "t", now });
-    runViewPass(a, { pulse: PULSE_VIEW_OPERATIONS, target: null, vault: null, agent: "t", now });
+    runViewPass(a, {
+      pulse: PULSE_VIEW_OPERATIONS,
+      rules: VIEW_RULES,
+      target: null,
+      vault: null,
+      agent: "t",
+      now,
+    });
     expect(
-      runViewPass(a, { pulse: PULSE_VIEW_OPERATIONS, target: null, vault: null, agent: "t", now }),
+      runViewPass(a, {
+        pulse: PULSE_VIEW_OPERATIONS,
+        rules: VIEW_RULES,
+        target: null,
+        vault: null,
+        agent: "t",
+        now,
+      }),
     ).toEqual({
       status: "no-target",
     });

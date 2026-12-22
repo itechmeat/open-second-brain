@@ -22,6 +22,7 @@ import { maskTempRoot } from "../helpers/temp-root-mask.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import { mcpHarness } from "../helpers/in-process-mcp.ts";
 import { runCli } from "../helpers/run-cli.ts";
+import { VIEW_RULES } from "../helpers/view-ports.ts";
 
 const FIXTURE_DIR = join(import.meta.dir, "..", "fixtures", "rules-output");
 const WRITE_FIXTURES = process.env["O2B_WRITE_RULES_OUTPUT"] === "1";
@@ -419,6 +420,7 @@ function makeFixture(prefix: string): Fixture {
     clock += 1000;
     runViewPass(store, {
       pulse: PULSE_VIEW,
+      rules: VIEW_RULES,
       target: viewDir,
       vault: null,
       agent: AGENT,

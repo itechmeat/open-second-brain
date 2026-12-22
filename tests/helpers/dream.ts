@@ -8,6 +8,7 @@ import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { testRulePolicy } from "./rule-policy.ts";
 import type { DreamHost, DreamOptions, DreamRunSummary } from "../../src/core/dream/dream-types.ts";
+import { VIEW_RULES } from "./view-ports.ts";
 
 export const { DreamPreviewReadableError, shouldGateRetireFromConfirmed } = real;
 export type { DreamOptions, DreamRunSummary, DreamWarning } from "../../src/core/dream/dream.ts";
@@ -29,6 +30,6 @@ export function dream(
     host ??
       (resolved.dryRun === true
         ? undefined
-        : dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, loadedBoardPageStep())),
+        : dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, loadedBoardPageStep(), VIEW_RULES)),
   );
 }

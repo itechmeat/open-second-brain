@@ -73,7 +73,8 @@ import {
 } from "./default-folder.ts";
 import { VIEW_STRINGS } from "./i18n.ts";
 import { notePulsePageFailure, passPulsePage } from "./pulse-page.ts";
-import { requirePulseViewOperations, type PulseViewOperations } from "../pulse/view-operations.ts";
+import type { PulseViewOperations } from "../pulse/view-operations.ts";
+import { isMissingOperation, requireViewPassPorts, type ViewRuleOperations } from "./ports.ts";
 import { matchLines } from "./line-diff.ts";
 import { lanePages } from "./lane-view-pages.ts";
 import {
@@ -87,7 +88,6 @@ import {
 import { boardDecisions, decisionsPages } from "./decisions-page.ts";
 import { aboutMePage, rulesPage } from "./rule-pages.ts";
 import { withoutQuarantined } from "../store/repair-records.ts";
-import { foldRuleSubjects } from "../rules/rule-subject.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { SETTING_VIEW_ABOUT_ME_LIMIT } from "../store/constants.ts";
 import {
@@ -167,6 +167,8 @@ export interface ViewPassOptions extends RecordOptions {
   readonly configPath?: string;
   /** The pulse board's view and launch operations, supplied by host or entry code. */
   readonly pulse: PulseViewOperations;
+  /** What the pages of the rules take from the rules module. */
+  readonly rules: ViewRuleOperations;
 }
 
 /** What happened to one page. */
@@ -207,6 +209,7 @@ export type ViewPassReport =
 export function buildPages(
   store: StoreHandle,
   read: ViewCatchUp,
+  ruleOperations: ViewRuleOperations,
   now: number = Date.now(),
 ): Map<string, PageModel> {
   // What a content repair holds in quarantine (a test run's samples)
@@ -242,7 +245,7 @@ export function buildPages(
   const rules = topicRules(read, topics, records);
   // Whom each rule is about, from the shared records with no private
   // region, as every other family the pages show.
-  const subjects = foldRuleSubjects(plain);
+  const subjects = ruleOperations.foldRuleSubjects(plain);
   const limit = settingValue(
     foldSettings(
       shared.filter(
@@ -260,8 +263,15 @@ export function buildPages(
   // and from the weeks they touch (change topics-by-project).
   const hubs = projectHubPages(topics);
   const models = [
-    aboutMePage(store.storeId, prefs, subjects, strings, typeof limit === "number" ? limit : 40),
-    rulesPage(store.storeId, prefs, subjects, strings),
+    aboutMePage(
+      store.storeId,
+      prefs,
+      subjects,
+      ruleOperations,
+      strings,
+      typeof limit === "number" ? limit : 40,
+    ),
+    rulesPage(store.storeId, prefs, subjects, ruleOperations, strings),
     ...decisionsPages(
       store.storeId,
       entries,
@@ -359,7 +369,7 @@ function nowOf(ctx: PageContext): number {
 }
 
 function modelOf(ctx: PageContext, page: string): PageModel | undefined {
-  ctx.models ??= buildPages(ctx.store, ctx.read, nowOf(ctx));
+  ctx.models ??= buildPages(ctx.store, ctx.read, ctx.options.rules, nowOf(ctx));
   return ctx.models.get(page);
 }
 
@@ -631,16 +641,16 @@ const PAGE_BUSY_CODES: ReadonlySet<string> = new Set(["EBUSY", "EPERM", "EACCES"
 function renderPages(ctx: PageContext, target: string): PageReport[] {
   recoverIntents(ctx, target);
   const reports: PageReport[] = [];
-  ctx.models ??= buildPages(ctx.store, ctx.read, nowOf(ctx));
+  ctx.models ??= buildPages(ctx.store, ctx.read, ctx.options.rules, nowOf(ctx));
   const retire: RetireContext = {
     store: ctx.store,
     read: () => ctx.read,
-    models: () => (ctx.models ??= buildPages(ctx.store, ctx.read, nowOf(ctx))),
+    models: () => (ctx.models ??= buildPages(ctx.store, ctx.read, ctx.options.rules, nowOf(ctx))),
     stats: ctx.stats,
     ingest: (page, base, text, reason) => ingest(ctx, page, base, text, reason).records,
   };
   reports.push(...retirePages(retire, target, pageFailure, ctx.options.shouldStop));
-  ctx.models ??= buildPages(ctx.store, ctx.read, nowOf(ctx));
+  ctx.models ??= buildPages(ctx.store, ctx.read, ctx.options.rules, nowOf(ctx));
   // The page list of this pass: an ingest may rebuild the models, and a
   // page it renamed is retired by the next pass.
   for (const page of ctx.models.keys()) {
@@ -670,6 +680,7 @@ function renderPages(ctx: PageContext, target: string): PageReport[] {
 
 /** The report of a page whose render or removal failed for a reason a later pass may not have. */
 function pageFailure(page: string, err: unknown): PageReport {
+  if (isMissingOperation(err)) throw err;
   if (err instanceof PartitionUnavailableError || err instanceof NotAPageFileError) {
     return { page, status: "refused", ingested: 0, detail: err.message };
   }
@@ -729,6 +740,7 @@ function renderBoardPage(
       }
     }
   } catch (err) {
+    if (isMissingOperation(err)) throw err;
     notePulsePageFailure(store, err);
   }
   return null;
@@ -736,7 +748,7 @@ function renderBoardPage(
 
 /** One render pass on this machine. */
 export function runViewPass(store: StoreHandle, options: ViewPassOptions): ViewPassReport {
-  requirePulseViewOperations(options.pulse, "runViewPass");
+  requireViewPassPorts(options, "runViewPass");
   // The writer records first: a machine that is not the writer reads
   // nothing else.
   const settings = catchUpSettings(store, options.now);

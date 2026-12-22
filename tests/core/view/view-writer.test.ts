@@ -21,6 +21,7 @@ import {
 } from "../../../src/core/view/writer.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import { VIEW_RULES } from "../../helpers/view-ports.ts";
 
 const NOW = Date.UTC(2026, 10, 6, 12, 0, 0);
 let clock = NOW;
@@ -38,6 +39,7 @@ function pass(store: StoreHandle) {
   clock += 1000;
   return runViewPass(store, {
     pulse: PULSE_VIEW_OPERATIONS,
+    rules: VIEW_RULES,
     target: m.view(store.device),
     vault: null,
     agent,

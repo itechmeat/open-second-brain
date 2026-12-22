@@ -270,6 +270,7 @@ async function scenario(
   const { recordDeadEnd } = await import("../src/core/claims/dead-ends.ts");
   const { claimViewWriter } = await import("../src/core/view/writer.ts");
   const { runViewPass } = await import("../src/core/view/render.ts");
+  const rules = await (await import("../src/core/rules/index.ts")).openRules().personRules();
 
   mkdirSync(places.vault, { recursive: true });
   mkdirSync(join(places.config, ".."), { recursive: true });
@@ -381,6 +382,7 @@ async function scenario(
   for (const expected of ["waiting-for-claim", "rendered"] as const) {
     const report = runViewPass(store, {
       pulse: PULSE_VIEW_OPERATIONS,
+      rules,
       target: places.view,
       vault,
       agent: GOLDEN_AGENT,

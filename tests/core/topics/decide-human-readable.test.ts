@@ -21,6 +21,7 @@ import { buildPages } from "../../../src/core/view/render.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { closedFixture, T0, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import { ask, plan } from "./fixtures/closed-run.ts";
+import { VIEW_RULES } from "../../helpers/view-ports.ts";
 
 let f: ClosedFixture;
 
@@ -58,7 +59,7 @@ function historyVerdicts(): Array<Record<string, unknown>> {
 
 /** Whether the rendered pages mention the text. */
 function pageMentions(text: string): boolean {
-  const pages = buildPages(f.a, catchUp(f.a, f.now));
+  const pages = buildPages(f.a, catchUp(f.a, f.now), VIEW_RULES);
   return [...pages.values()].some((page) => page.lines.some((line) => line.text.includes(text)));
 }
 

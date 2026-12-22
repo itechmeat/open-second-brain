@@ -24,6 +24,7 @@ import { claimViewWriter } from "../../../src/core/view/writer.ts";
 import { answerRec, closeRec, projectRec, raiseRec, ref } from "../pulse/fixtures/records.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedLaneEntry, seedLaneRemove, seedLogEvent } from "./fixtures/seed.ts";
+import { VIEW_RULES } from "../../helpers/view-ports.ts";
 
 const DAY = 86_400_000;
 /** The render's clock: 2026-12-11 12:00 UTC. */
@@ -58,6 +59,7 @@ function render(): ViewPassReport {
     clock += 1000;
     report = runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
+      rules: VIEW_RULES,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -288,6 +290,7 @@ describe("decisions pages", () => {
     const before = page("decisions.md");
     const idle = runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
+      rules: VIEW_RULES,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -310,6 +313,7 @@ describe("decisions pages", () => {
     clock += 1000;
     runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
+      rules: VIEW_RULES,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -318,6 +322,7 @@ describe("decisions pages", () => {
     clock += 1000;
     runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
+      rules: VIEW_RULES,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -336,6 +341,7 @@ describe("decisions pages", () => {
     clock = NOW + 2 * DAY;
     runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
+      rules: VIEW_RULES,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -365,6 +371,7 @@ describe("decisions pages", () => {
     clock += 1000;
     runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
+      rules: VIEW_RULES,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -373,6 +380,7 @@ describe("decisions pages", () => {
     clock += 1000;
     runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
+      rules: VIEW_RULES,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -384,6 +392,7 @@ describe("decisions pages", () => {
     clock = NOW + 15 * DAY;
     runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
+      rules: VIEW_RULES,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -392,6 +401,7 @@ describe("decisions pages", () => {
     clock += 1000;
     runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
+      rules: VIEW_RULES,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",

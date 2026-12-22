@@ -58,6 +58,8 @@ import { OPERATION } from "../../core/brain/policy/index.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { callerEnv } from "../../core/runtime/connection-context.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { openRules } from "../../core/rules/index.ts";
+import { runHealEnrichment } from "../../core/upkeep/heal-run.ts";
 
 // ----- brain_dream ---------------------------------------------------------
 
@@ -240,7 +242,7 @@ export async function toolBrainDream(
       // dream pass; the sink is the caller's, dropped here until now.
       return {
         ...runDreamStep(ctx.vault, stepArg, {
-          healEnrichment: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null).healEnrichment,
+          healEnrichment: runHealEnrichment,
           safeguard: toolSafeguard(ctx, OPERATION.dream),
           ...configOpt,
           ...(onProgress ? { onProgress } : {}),
@@ -282,6 +284,7 @@ export async function toolBrainDream(
         action === "apply"
           ? await PULSE_VIEW_OPERATIONS.boardPage.load(configOpt.configPath)
           : null,
+        await openRules().subjects(),
       ),
       now,
       platformDirsEnv: processDirsEnv(),
@@ -418,7 +421,7 @@ export async function toolBrainDream(
         // Preview the run being guarded, overrides and all.
         ...(gates !== undefined ? { gates } : {}),
       },
-      dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null),
+      dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null, await openRules().subjects()),
     );
     const previewList = dreamChangeList(preview);
     enforceCountGuard({
@@ -508,6 +511,7 @@ export async function toolBrainDream(
           BOARD_HOST,
           PULSE_VIEW_OPERATIONS,
           dryRun ? null : await PULSE_VIEW_OPERATIONS.boardPage.load(configOpt.configPath),
+          await openRules().subjects(),
         ),
       );
     } catch (exc) {

@@ -35,6 +35,7 @@ import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { lowestTopicBar } from "../../helpers/topic-bar.ts";
 import { makeFleet, type Fleet, type Machine } from "../store-migration/fixtures/fleet.ts";
 import { callTool, serverIn } from "./fixtures/record-project.ts";
+import { VIEW_RULES } from "../../helpers/view-ports.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -352,6 +353,7 @@ test("two devices: the other device's show carries the items, and neither writes
   const pass = () =>
     runViewPass(b.store(), {
       pulse: PULSE_VIEW_OPERATIONS,
+      rules: VIEW_RULES,
       agent: "t",
       target: viewB,
       vault: b.vault,

@@ -32,6 +32,7 @@ import { item, quote } from "../board/fixtures/intake.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { seedSetting, seedTopicRecord } from "./fixtures/seed.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { VIEW_RULES } from "../../helpers/view-ports.ts";
 
 const ROOT = resolve(import.meta.dir, "..", "..", "..");
 const SRC = join(ROOT, "src");
@@ -134,6 +135,7 @@ function rendered(prefix: string, atRoot: boolean): { e: StoreEnv; written: stri
   const pass = () =>
     runViewPass(store, {
       pulse: PULSE_VIEW_OPERATIONS,
+      rules: VIEW_RULES,
       target: view,
       vault: null,
       agent: "t",
