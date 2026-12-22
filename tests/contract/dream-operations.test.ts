@@ -4,7 +4,7 @@
  * absent member by its name before it reads or writes anything, and no
  * catch of the pass turns such a refusal into a result.
  */
-import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,8 +22,10 @@ import { runDreamStep } from "../../src/core/dream/dream-step.ts";
 import {
   DreamHealEnrichmentMissingError,
   DreamHostMissingError,
+  type DreamHost,
   type DreamOperations,
 } from "../../src/core/dream/dream-types.ts";
+import { emptyPlan } from "../../src/core/dream/dream-plan.ts";
 import { applyDreamPlan } from "../../src/core/dream/dream-apply.ts";
 import {
   loadDreamOperations,
@@ -35,6 +37,8 @@ import { openRules } from "../../src/core/rules/index.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { dream } from "../helpers/dream.ts";
+import { testDreamHost } from "../helpers/dream-host.ts";
+import { makeTestDreamWindow } from "../helpers/dream-window.ts";
 import { testDreamOperations } from "../helpers/dream-operations.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { treeSnapshot } from "../helpers/vault-digest.ts";
@@ -181,6 +185,50 @@ describe("an absent member is refused by name before the first read or write", (
   });
 });
 
+describe("the host record of a live pass", () => {
+  const MEMBERS = [
+    "passSteps",
+    "healEnrichment",
+    "boardHost",
+    "openReceiptBatch",
+    "collectBetweenSteps",
+    "writeWarning",
+  ] as const;
+
+  test.each([...MEMBERS])(
+    "a record without %s is refused by that name before a write",
+    (member) => {
+      seedSignals();
+      const host = without(testDreamHost(), member);
+      const before = treeSnapshot(root);
+      expect(() => dream(vault, options(testDreamOperations), host)).toThrow(MissingOperationError);
+      expect(() => dream(vault, options(testDreamOperations), host)).toThrow(member);
+      expect(() =>
+        stage.applyDreamBundle(vault, "stage-1", { ...options(testDreamOperations), host }),
+      ).toThrow(member);
+      expect(treeSnapshot(root)).toEqual(before);
+    },
+  );
+
+  test("the pass collects after its own work and after each step, and a dry run needs no record", () => {
+    const seen: string[] = [];
+    const step = (name: string): DreamHost["passSteps"][number] => ({
+      name,
+      run: ({ summary }) => {
+        seen.push(name);
+        return summary;
+      },
+    });
+    const host = testDreamHost({
+      passSteps: [step("first"), step("second")],
+      collectBetweenSteps: () => void seen.push("collect"),
+    });
+    dream(vault, options(testDreamOperations), host);
+    expect(seen).toEqual(["collect", "first", "collect", "second", "collect"]);
+    expect(() => dream(vault, { ...options(testDreamOperations), dryRun: true })).not.toThrow();
+  });
+});
+
 describe("a refusal raised inside the pass is never a result of the pass", () => {
   const raise = (): never => {
     throw new MissingOperationError("the reader requires an operation from the caller");
@@ -247,6 +295,48 @@ describe("a refusal raised inside the pass is never a result of the pass", () =>
     expect(run.archived_signals).toHaveLength(1);
   });
 
+  test("a confidence receipt and the heal step, while another failure stays unseen or a line", () => {
+    const lines: string[] = [];
+    const drop = {
+      id: "pref-short-answers",
+      principle: "Keep answers short.",
+      previous: "high" as const,
+      next: "low" as const,
+      applied: 1,
+      violated: 3,
+      previous_value: 0.9,
+      next_value: 0.2,
+    };
+    const apply = (own: Partial<DreamHost>) =>
+      applyDreamPlan({
+        ...options(testDreamOperations),
+        vault,
+        host: testDreamHost({ writeWarning: (line) => void lines.push(line), ...own }),
+        cfg: testDreamOperations.loadBrainConfig(vault, configPath),
+        plan: emptyPlan(),
+        refresh: {
+          confirmed: new Set(),
+          updated: new Map(),
+          bandDrops: [drop],
+          outcomeRegressions: [],
+        },
+        window: makeTestDreamWindow(vault, NOW),
+        agentName: "agent-1",
+        wikilinkToRun: "[[Brain/log/2026-05-14]]",
+        healEnrichEnabled: true,
+        workrun: null,
+      });
+    const raise = (message: string, missing: boolean) => (): never => {
+      throw missing ? new MissingOperationError(message) : new Error(message);
+    };
+    for (const member of ["openReceiptBatch", "healEnrichment"] as const) {
+      expect(() => apply({ [member]: raise(member, true) })).toThrow(MissingOperationError);
+      expect(() => apply({ [member]: raise(member, false) })).not.toThrow();
+    }
+    // The receipt is a mirror and fails unseen; the heal step says so.
+    expect(lines).toEqual(["warning: heal enrichment failed: healEnrichment\n"]);
+  });
+
   test("the retirement of a rule, while another failure stays a report", () => {
     seedSignals();
     dream(vault, options(testDreamOperations));
@@ -258,22 +348,23 @@ describe("a refusal raised inside the pass is never a result of the pass", () =>
     expect(() => dream(vault, options(replaced("moveToRetired"), LATER))).toThrow(
       MissingOperationError,
     );
-    const quiet = spyOn(process.stderr, "write").mockImplementation(() => true);
-    try {
-      const failed = dream(
-        vault,
-        options(
-          replaced("moveToRetired", () => {
-            throw new Error("the folder is read-only");
-          }),
-          LATER,
-        ),
-      );
-      expect(failed.retired).toEqual([]);
-      expect(failed.warnings.map((w) => w.code)).toContain("retire-failed");
-    } finally {
-      quiet.mockRestore();
-    }
+    const lines: string[] = [];
+    const failed = dream(
+      vault,
+      options(
+        replaced("moveToRetired", () => {
+          throw new Error("the folder is read-only");
+        }),
+        LATER,
+      ),
+      testDreamHost({ writeWarning: (line) => void lines.push(line) }),
+    );
+    expect(failed.retired).toEqual([]);
+    expect(failed.warnings.map((w) => w.code)).toContain("retire-failed");
+    // The line goes where the entry reports, once.
+    expect(lines).toEqual([
+      "warning: retire stale pref short-answers failed: the folder is read-only\n",
+    ]);
     expect(active()).toHaveLength(1);
   });
 });

@@ -1,4 +1,5 @@
 import { scanBrain, testDreamOperations } from "../../helpers/dream-operations.ts";
+import { testDreamHost } from "../../helpers/dream-host.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Dream tells the truth about its own progress (no-dead-ends, Unit E).
@@ -428,7 +429,7 @@ describe("the mutation stage does not absorb a safeguard stop", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       vault,
-      healEnrichment: (v, o) => runHealEnrichment(v, o),
+      host: testDreamHost(),
       cfg: loadBrainConfig(vault, defaultConfigPath()),
       window: makeTestDreamWindow(vault, NOW, () => safeguard.checkpoint()),
       plan: emptyPlan(),

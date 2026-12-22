@@ -8,6 +8,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * host record is absent.
  */
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { testDreamHost } from "../../helpers/dream-host.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -51,8 +52,7 @@ describe("the dream pass step list", () => {
 
   test("runs the supplied steps in order, each on the summary of the one before", () => {
     const order: string[] = [];
-    const host: DreamHost = {
-      boardHost: BOARD_HOST,
+    const host = testDreamHost({
       passSteps: [
         {
           name: "first",
@@ -84,7 +84,7 @@ describe("the dream pass step list", () => {
         },
       ],
       healEnrichment: () => ({ scanned: 0, enriched: 0, pages: [] }),
-    };
+    });
     const summary = dream(
       vault,
       {
@@ -102,8 +102,7 @@ describe("the dream pass step list", () => {
 
   test("a failing step ends the pass with its error and no later step runs", () => {
     const order: string[] = [];
-    const host: DreamHost = {
-      boardHost: BOARD_HOST,
+    const host = testDreamHost({
       passSteps: [
         {
           name: "first",
@@ -128,7 +127,7 @@ describe("the dream pass step list", () => {
         },
       ],
       healEnrichment: () => ({ scanned: 0, enriched: 0, pages: [] }),
-    };
+    });
     expect(() =>
       dream(
         vault,
@@ -192,7 +191,7 @@ describe("the apply of accepted answers at the top of a live owner pass", () => 
           now: onDay(31),
           configPath: defaultConfigPath(),
         },
-        { boardHost: BOARD_HOST, passSteps, healEnrichment },
+        testDreamHost({ passSteps, healEnrichment }),
       );
       return apply.mock.calls.length;
     } finally {

@@ -19,7 +19,6 @@ const REPO = resolve(import.meta.dir, "..", "..");
 const EDGES: Readonly<Record<string, ReadonlyArray<string>>> = {
   host: [
     "src/core/config.ts",
-    "src/core/runtime/collect-garbage.ts",
     "src/core/runtime/platform-dirs.ts",
     "src/core/runtime/process-alive.ts",
     "src/core/runtime/run-program.ts",
@@ -39,7 +38,6 @@ const EDGES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "src/core/decision-model/use-thresholds.ts",
     "src/core/rules/preference-body.ts",
   ],
-  later: ["src/core/commitments/decisions/receipts.ts"],
 };
 
 describe("the direction of the dream module", () => {

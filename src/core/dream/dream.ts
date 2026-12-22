@@ -113,7 +113,6 @@ import {
 } from "../brain/progress.ts";
 import { brainDirsForWrite, collisionCandidateName } from "../brain/paths.ts";
 import { isStoreOnly } from "../store/store-only.ts";
-import { collectBetweenSteps } from "../runtime/collect-garbage.ts";
 import { repairLaneEntryIds } from "../store-migration/lane-id-repair.ts";
 import { buildReconcileOutcomes } from "./reconcile-outcomes.ts";
 import { buildRollupPlan, memoizedLinkCandidates } from "./dream-rollup.ts";
@@ -337,6 +336,7 @@ function dreamPass(
       },
     };
     let summary = afterStep(
+      host,
       withLogReadPass(() =>
         dreamRun(vault, opts, progress, progressFaults, owner, queue, store, host, configPath),
       ),
@@ -346,6 +346,7 @@ function dreamPass(
     // ends the pass here, as the nested steps did before the hand-over.
     for (const step of steps) {
       summary = afterStep(
+        host,
         step.run({
           summary,
           opts,
@@ -369,9 +370,12 @@ function dreamPass(
   }
 }
 
-/** `value`, once the garbage of the step that made it is collected (`collect-garbage.ts`). */
-function afterStep<T>(value: T): T {
-  collectBetweenSteps();
+/**
+ * `value`, once a live pass collected the garbage of the step that made it.
+ * A dry run has one step and no host record, so nothing follows to collect for.
+ */
+function afterStep<T>(host: DreamHost | null, value: T): T {
+  host?.collectBetweenSteps();
   return value;
 }
 
@@ -589,11 +593,7 @@ function dreamRun(
   // once, after its last window; the digests too (design D1).
   const healEnrichEnabled = opts.gates?.heal_enrich ?? cfg.dream.heal_enrich_enabled === true;
   if (healEnrichEnabled && replayed.windows.covered > 0) {
-    runHealEnrichmentSafely(
-      vault,
-      opts.safeguard,
-      requireDreamHost(host ?? undefined).healEnrichment,
-    );
+    runHealEnrichmentSafely(vault, opts.safeguard, requireDreamHost(host ?? undefined));
   }
   regenerateDigestPages(opts.operations, vault, now, configPath, opts.policy);
   return {
@@ -962,7 +962,7 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
         platformDirsEnv: opts.platformDirsEnv,
         warn: opts.warn,
         configPath,
-        healEnrichment: requireDreamHost(host ?? undefined).healEnrichment,
+        host: requireDreamHost(host ?? undefined),
         cfg,
         plan,
         refresh,

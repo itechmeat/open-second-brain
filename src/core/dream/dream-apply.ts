@@ -29,7 +29,6 @@ import type { Authority } from "../store/constants.ts";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
-import { openReceiptBatch } from "../commitments/decisions/receipts.ts";
 import { preferenceSlug, type PlanState } from "./dream-plan.ts";
 import {
   SafeguardAbortError,
@@ -41,8 +40,9 @@ import { sameFile } from "./dream-scan.ts";
 import {
   requireDreamOperations,
   type DreamGatedRetireEntry,
-  type DreamHealEnrichment,
+  type DreamHost,
   type DreamOperations,
+  type DreamReceiptBatch,
 } from "./dream-types.ts";
 import { WORKRUN_PHASE, type WorkrunHandle } from "./dream-workrun.ts";
 import { CHAIN_DECAY_STALE_DAYS } from "./decay.ts";
@@ -102,8 +102,8 @@ export interface DreamApplyInput {
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The warning sink of the caller for the permissions document read. */
   readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
-  /** The host heal-enrichment operation this pass was handed. */
-  readonly healEnrichment: DreamHealEnrichment;
+  /** The host record of the pass: enrichment, receipts and the warning lines. */
+  readonly host: DreamHost;
   readonly cfg: BrainConfig;
   readonly plan: PlanState;
   readonly refresh: RefreshResult;
@@ -182,13 +182,13 @@ export function applyDreamPlan(input: DreamApplyInput): DreamApplyResult {
   // With no vault the store writes check the store identity (D14 item 13).
   if (vault !== null) assertVaultIdentityForWrite(vault);
 
-  settleSignalNames(operations, vault, plan);
+  settleSignalNames(input);
 
   // Each rewrite's confidence receipt is written right after it, so a pass
   // stopped at its deadline between two rewrites still leaves the receipt
   // of every band change it wrote (the next pass sees the new band and
   // plans no receipt for it); the rest are written after the loop.
-  const receipts = confidenceReceipts(vault, refresh, agent, now);
+  const receipts = confidenceReceipts(input, agent);
   writePreferences(input, agent, receipts);
   receipts.rest();
 
@@ -200,25 +200,15 @@ export function applyDreamPlan(input: DreamApplyInput): DreamApplyResult {
   workrun?.checkpoint(WORKRUN_PHASE.promoteComplete);
   workrun?.checkpoint(WORKRUN_PHASE.synthesizeComplete);
 
-  const retires = executeRetires(
-    operations,
-    vault,
-    cfg,
-    now,
-    plan,
-    wikilinkToRun,
-    input.window,
-    input.safeguard,
-    input.effectWindow,
-  );
+  const retires = executeRetires(input);
 
   // Every planned retire has been moved (or explicitly gated) by here.
   workrun?.checkpoint(WORKRUN_PHASE.retireComplete);
 
-  const moved = moveConsumedSignals(operations, vault, plan);
-  const archived = archiveStaleSignals(operations, vault, plan);
+  const moved = moveConsumedSignals(input);
+  const archived = archiveStaleSignals(input);
   const healEnriched = input.healEnrichEnabled
-    ? runHealEnrichmentSafely(vault, input.safeguard, input.healEnrichment)
+    ? runHealEnrichmentSafely(vault, input.safeguard, input.host)
     : 0;
 
   // Heal's second half (the optional enrichment) is durable here; its
@@ -448,21 +438,18 @@ interface ConfidenceReceipts {
  * pass runs is not seen, so the worst case is one duplicate ledger line,
  * which every reader dedupes by its idempotency key.
  */
-function confidenceReceipts(
-  vault: string | null,
-  refresh: RefreshResult,
-  agent: string,
-  now: Date,
-): ConfidenceReceipts {
+function confidenceReceipts(input: DreamApplyInput, agent: string): ConfidenceReceipts {
+  const { vault, refresh, host, configPath } = input;
+  const now = input.window.instant;
   // Decision-change receipts are a vault lane until the decisions lane has
   // a record kind (design D14 item 2); with no vault they are not written.
   const pending = vault === null ? [] : [...refresh.bandDrops];
-  let batch: ReturnType<typeof openReceiptBatch> | null = null;
+  let batch: DreamReceiptBatch | null = null;
   const write = (d: RefreshResult["bandDrops"][number]): void => {
     const before = `confidence:${d.previous}${d.previous_value !== null ? `(${d.previous_value.toFixed(2)})` : ""}`;
     const after = `confidence:${d.next}(${d.next_value.toFixed(2)})`;
     try {
-      batch ??= openReceiptBatch(vault!);
+      batch ??= host.openReceiptBatch(vault!);
       batch.append({
         subject: d.id,
         before,
@@ -472,6 +459,7 @@ function confidenceReceipts(
         rationale: `applied ${d.applied} / violated ${d.violated}`,
         reasonCode: "confidence-refresh",
         ts: now.toISOString(),
+        configPath,
       });
     } catch (err) {
       if (err instanceof MissingOperationError) throw err;
@@ -492,17 +480,10 @@ function confidenceReceipts(
 }
 
 /** Step 3: move each planned retire into `retired/`, honouring the evidence gate. */
-function executeRetires(
-  operations: DreamOperations,
-  vault: string | null,
-  cfg: BrainConfig,
-  now: Date,
-  plan: PlanState,
-  wikilinkToRun: string,
-  window: WindowContext<WindowEvidence>,
-  safeguard?: Safeguard,
-  effectWindow?: string,
-): RetireOutcome {
+function executeRetires(input: DreamApplyInput): RetireOutcome {
+  const { operations, vault, cfg, plan, wikilinkToRun, window, safeguard, effectWindow } = input;
+  const { writeWarning } = input.host;
+  const now = window.instant;
   // v0.12.0 Brain Integrity Suite: declined retires accumulate here.
   // Always an array (even when no gate is configured) so the eventual
   // DreamRunSummary.gated_retires field is consistently shaped.
@@ -561,7 +542,7 @@ function executeRetires(
       } catch (err) {
         if (err instanceof MissingOperationError) throw err;
         // Parse failure - fall through to the normal retire path
-        // (moveToRetired will surface the error through stderr below).
+        // (moveToRetired will surface the error through the warning below).
       }
     }
     // The entry the retire writes from: the snapshot's, unless a record
@@ -629,9 +610,7 @@ function executeRetires(
       if (!retiredHere.has(r.slug)) {
         failedRetires.push({ slug: r.slug, reason: (err as Error).message });
       }
-      process.stderr.write(
-        `warning: retire stale pref ${r.slug} failed: ${(err as Error).message}\n`,
-      );
+      writeWarning(`warning: retire stale pref ${r.slug} failed: ${(err as Error).message}\n`);
     }
   }
   return { gatedRetires, failedRetires, retiredIds };
@@ -715,11 +694,9 @@ function settleSignalName<T extends { readonly id: string; readonly path: string
  * a signal that is only archived, so that one is reported and stays in the
  * inbox, as every failed archive move does.
  */
-function settleSignalNames(
-  operations: DreamOperations,
-  vault: string | null,
-  plan: PlanState,
-): void {
+function settleSignalNames(input: DreamApplyInput): void {
+  const { operations, vault, plan } = input;
+  const { writeWarning } = input.host;
   if (vault === null || operations.signalsStoreOnly(vault)) return;
   for (const [key, sig] of plan.signalsToMove) {
     plan.signalsToMove.set(key, settleSignalName(vault, sig));
@@ -729,7 +706,7 @@ function settleSignalNames(
       plan.signalsToArchive.set(key, settleSignalName(vault, sig));
     } catch (err) {
       plan.signalsToArchive.delete(key);
-      process.stderr.write(`warning: ${(err as Error).message}; left in the inbox\n`);
+      writeWarning(`warning: ${(err as Error).message}; left in the inbox\n`);
     }
   }
 }
@@ -740,11 +717,9 @@ function settleSignalNames(
  * file moves; an unswitched machine renames the file and dual-writes the
  * record.
  */
-function moveConsumedSignals(
-  operations: DreamOperations,
-  vault: string | null,
-  plan: PlanState,
-): string[] {
+function moveConsumedSignals(input: DreamApplyInput): string[] {
+  const { operations, vault, plan } = input;
+  const { writeWarning } = input.host;
   const moved: string[] = [];
   const storeOnly = operations.signalsStoreOnly(vault);
   // Held across the moves: recording one signal's move does not change
@@ -754,8 +729,7 @@ function moveConsumedSignals(
   const held = storeOnly ? holdStoreEntities() : null;
   if (held !== null) {
     return storeSignalMoves(
-      operations,
-      vault,
+      input,
       plan.signalsToMove.values(),
       held,
       "consumed",
@@ -790,7 +764,7 @@ function moveConsumedSignals(
       if (err instanceof MissingOperationError) throw err;
       // Best-effort: a missing source signal (already moved) is
       // benign on rerun. Still surface so a real I/O issue is visible.
-      process.stderr.write(
+      writeWarning(
         `warning: move signal ${sig.id} to processed/ failed: ${(err as Error).message}\n`,
       );
     }
@@ -814,19 +788,16 @@ function moveConsumedSignals(
  * pass stopped half way would leave archived files the run's log never
  * names. The pass's own post-mutation checkpoint follows immediately.
  */
-function archiveStaleSignals(
-  operations: DreamOperations,
-  vault: string | null,
-  plan: PlanState,
-): string[] {
+function archiveStaleSignals(input: DreamApplyInput): string[] {
+  const { operations, vault, plan } = input;
+  const { writeWarning } = input.host;
   const archived: string[] = [];
   if (plan.signalsToArchive.size === 0) return archived;
   const storeOnly = operations.signalsStoreOnly(vault);
   const held = storeOnly ? holdStoreEntities() : null;
   if (held !== null) {
     return storeSignalMoves(
-      operations,
-      vault,
+      input,
       plan.signalsToArchive.values(),
       held,
       "archived",
@@ -846,7 +817,7 @@ function archiveStaleSignals(
     try {
       const dest = archivedPath(sig.path);
       if (existsSync(dest)) {
-        process.stderr.write(
+        writeWarning(
           `warning: archive signal ${sig.id}: ${basename(dest)} already exists in ` +
             `inbox/archived/; left in the inbox\n`,
         );
@@ -863,7 +834,7 @@ function archiveStaleSignals(
       archived.push(sig.id);
     } catch (err) {
       if (err instanceof MissingOperationError) throw err;
-      process.stderr.write(
+      writeWarning(
         `warning: archive signal ${sig.id} to inbox/archived/ failed: ${(err as Error).message}\n`,
       );
     }
@@ -880,22 +851,21 @@ function archiveStaleSignals(
  * that fails is reported, and the signal stays where it was.
  */
 function storeSignalMoves(
-  operations: DreamOperations,
-  vault: string | null,
+  input: DreamApplyInput,
   signals: Iterable<{ readonly id: string }>,
   held: HeldEntities,
   state: "consumed" | "archived",
   verb: string,
   where: string,
 ): string[] {
+  const { operations, vault } = input;
+  const { writeWarning } = input.host;
   const moves: Array<{ id: string; state: "consumed" | "archived" }> = [];
   for (const sig of signals) {
     try {
       if (isLiveStoreSignal(held, sig.id)) moves.push({ id: sig.id, state });
     } catch (err) {
-      process.stderr.write(
-        `warning: ${verb} ${sig.id} ${where} failed: ${(err as Error).message}\n`,
-      );
+      writeWarning(`warning: ${verb} ${sig.id} ${where} failed: ${(err as Error).message}\n`);
     }
   }
   const result = operations.writeStoreSignalStates({
@@ -905,7 +875,7 @@ function storeSignalMoves(
     held,
   });
   for (const { id, error } of result.failed) {
-    process.stderr.write(`warning: ${verb} ${id} ${where} failed: ${error.message}\n`);
+    writeWarning(`warning: ${verb} ${id} ${where} failed: ${error.message}\n`);
   }
   return [...result.written];
 }
@@ -950,16 +920,16 @@ function readFrontmatterOf(path: string): Record<string, unknown> {
 export function runHealEnrichmentSafely(
   vault: string | null,
   safeguard: Safeguard | undefined,
-  healEnrichment: DreamHealEnrichment,
+  host: Pick<DreamHost, "healEnrichment" | "writeWarning">,
 ): number {
   // Heal enrichment rewrites user notes; with no vault there are none.
   if (vault === null) return 0;
   try {
-    return healEnrichment(vault, safeguard ? { safeguard } : {}).enriched;
+    return host.healEnrichment(vault, safeguard ? { safeguard } : {}).enriched;
   } catch (err) {
     if (err instanceof SafeguardTimeoutError || err instanceof SafeguardAbortError) throw err;
     if (err instanceof MissingOperationError) throw err;
-    process.stderr.write(`warning: heal enrichment failed: ${(err as Error).message}\n`);
+    host.writeWarning(`warning: heal enrichment failed: ${(err as Error).message}\n`);
     return 0;
   }
 }

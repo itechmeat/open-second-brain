@@ -152,7 +152,7 @@ There is no common container. A function declares a `Pick` of what it reads. `dr
 | --- | --- | --- | --- |
 | D1 `DreamOperations` | the values listed below | `dream()`, `stageDream`, `applyDreamBundle`, the replay loop, for live and dry runs | every caller of a pass, from `loadDreamOperations` |
 | D2 `DreamScanOperations`, a `Pick` of D1 | what `dream-scan.ts` reads | `scanBrain`, `scanInboxForArchive`, `runDreamStep` | `brain reject`, `inbox-archive-check.ts`, from the same composer |
-| D3 `DreamHost`, extended | today's three members; `openReceiptBatch`; `collectBetweenSteps` | live passes | `src/core/upkeep/maintenance/dream-pass-steps.ts`, for its five entries |
+| D3 `DreamHost`, extended | today's three members; `openReceiptBatch`; `collectBetweenSteps`; `writeWarning`, which is D7 of a pass | live passes | `src/core/upkeep/maintenance/dream-pass-steps.ts`, for its five entries |
 | D4 `DreamPlace` | device id, agent name, view target, configuration path, `PlatformDirsEnv`, environment, home folder, the store root of the trigger, the switch for near-duplicate siblings | owner, queue, replay, trigger | the caller, from the resolvers it uses today |
 | D5 `DreamProcess` | `pid`, platform, `processAlive`, clock | pass lock, claims, run records, day record | the caller |
 | D6 `DreamAgentHost` | `findProgram`, `runProgram`, the probe that starts a program, `resolveConfiguredSecret`, owner protection | `agent-check.ts`, `agent-executor.ts`, `decision-executor.ts`, `status-view.ts` | the entries that run or report the agent |

@@ -465,7 +465,36 @@ export interface DreamHost {
   readonly passSteps: ReadonlyArray<DreamPassStep>;
   readonly healEnrichment: DreamHealEnrichment;
   readonly boardHost: BoardHost;
+  /** Opens the batch the pass writes its confidence receipts through. */
+  readonly openReceiptBatch: (vault: string) => DreamReceiptBatch;
+  /** Collects the garbage one step of the pass left before the next one reads. */
+  readonly collectBetweenSteps: () => void;
+  /** Writes one warning line where the entry reports its warnings. */
+  readonly writeWarning: (line: string) => void;
 }
+
+/** The receipts of one pass, written against one read of the ledger. */
+export interface DreamReceiptBatch {
+  append(input: {
+    readonly subject: string;
+    readonly before: string;
+    readonly after: string;
+    readonly confidenceDelta: number | null;
+    readonly actor: string;
+    readonly rationale: string;
+    readonly reasonCode: string;
+    readonly ts: string;
+    readonly configPath: string;
+  }): unknown;
+}
+
+/** The members of {@link DreamHost} that are functions. */
+const HOST_OPERATIONS: ReadonlyArray<keyof DreamHost> = [
+  "healEnrichment",
+  "openReceiptBatch",
+  "collectBetweenSteps",
+  "writeWarning",
+];
 
 /** Raised before any write when a heal-enrichment step got no operation. */
 export class DreamHealEnrichmentMissingError extends MissingOperationError {
@@ -494,6 +523,8 @@ export class DreamHostMissingError extends MissingOperationError {
 /** `host`, or an explicit refusal before any write. */
 export function requireDreamHost(host: DreamHost | undefined): DreamHost {
   if (host === undefined) throw new DreamHostMissingError();
+  requirePolicyOperations(host, HOST_OPERATIONS, "a live dream pass");
+  requireOperationFacts(host, ["passSteps", "boardHost"], "a live dream pass");
   return host;
 }
 

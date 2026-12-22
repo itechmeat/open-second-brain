@@ -1,4 +1,5 @@
 import { testDreamOperations } from "../../helpers/dream-operations.ts";
+import { testDreamHost } from "../../helpers/dream-host.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The memory event writers once switched (task 2.10, design D14 items 1
@@ -20,7 +21,6 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { emptyPlan } from "../../../src/core/dream/dream-plan.ts";
-import { runHealEnrichment } from "../../../src/core/upkeep/heal-run.ts";
 import { applyDreamPlan } from "../../../src/core/dream/dream-apply.ts";
 import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
 import { setPinned } from "../../../src/core/delivery/pin.ts";
@@ -169,7 +169,7 @@ describe("signals once switched", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       vault: env.vault,
-      healEnrichment: (v, o) => runHealEnrichment(v, o),
+      host: testDreamHost(),
       cfg: loadBrainConfig(env.vault, defaultConfigPath()),
       window: makeTestDreamWindow(env.vault, NOW),
       plan,
