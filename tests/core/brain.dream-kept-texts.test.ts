@@ -1,0 +1,235 @@
+/**
+ * A dream pass on an unswitched brain keeps every text it finds (change
+ * `dream-one-brain`): a retire and a consumed signal whose name is taken
+ * replace nothing, and a retire that could not be written is never
+ * reported as done.
+ */
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import {
+  brainDirs,
+  preferencePath,
+  processedSignalPath,
+  retiredPath,
+} from "../../src/core/brain/paths.ts";
+import { runDoctor } from "../../src/core/brain/doctor/run.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { openRules } from "../../src/core/rules/index.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { attestationIndexStamp } from "../../src/core/search/attestation-index-stamp.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
+import { dream } from "../helpers/dream.ts";
+import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
+import { testRulePolicy } from "../helpers/rule-policy.ts";
+
+const { parsePreference, parseSignal, writePreference, writeSignal } = await openRules().groups(
+  "preferences",
+  "signals",
+);
+
+let root = "";
+let vault = "";
+let configPath = "";
+let savedConfig: string | undefined;
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), "dream-kept-"));
+  vault = join(root, "vault");
+  configPath = join(root, "config.yaml");
+  mkdirSync(vault);
+  writeFileSync(configPath, `vault: ${vault}\n`);
+  savedConfig = process.env["OPEN_SECOND_BRAIN_CONFIG"];
+  process.env["OPEN_SECOND_BRAIN_CONFIG"] = configPath;
+  bootstrapBrain(vault, { configPath });
+});
+
+afterEach(() => {
+  if (savedConfig === undefined) delete process.env["OPEN_SECOND_BRAIN_CONFIG"];
+  else process.env["OPEN_SECOND_BRAIN_CONFIG"] = savedConfig;
+  rmSync(root, { recursive: true, force: true });
+});
+
+const context = () => ({ policy: testRulePolicy, platformDirsEnv: processDirsEnv(), configPath });
+
+const pass = (day: string) =>
+  dream(vault, { ...context(), now: new Date(`${day}T20:00:00Z`), agentName: "tester" });
+
+/** A trial rule whose deadline passed on 10 May. */
+function expiredTrial(): string {
+  writePreference(
+    vault,
+    {
+      slug: "trial",
+      topic: "trial",
+      principle: "Trial rule",
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-10T00:00:00Z",
+      status: "unconfirmed",
+      evidenced_by: [],
+    },
+    context(),
+  );
+  return preferencePath(vault, "trial");
+}
+
+function signal(slug: string, principle: string, day = "2026-05-14"): string {
+  return writeSignal(
+    vault,
+    {
+      topic: "indent",
+      signal: "negative",
+      agent: "tester",
+      principle,
+      created_at: `${day}T10:00:00Z`,
+      date: day,
+      slug,
+    },
+    context(),
+  ).path;
+}
+
+const logText = (): string =>
+  readdirSync(brainDirs(vault).log)
+    .filter((name) => name.endsWith(".md"))
+    .map((name) => readFileSync(join(brainDirs(vault).log, name), "utf8"))
+    .join("\n");
+
+describe("a retire whose page exists", () => {
+  test("keeps another text and takes a free name, once", () => {
+    const active = expiredTrial();
+    const kept = "---\nkind: brain-retired\nid: ret-trial\n---\nan earlier rule\n";
+    writeFileSync(retiredPath(vault, "trial"), kept);
+
+    const first = pass("2026-05-14");
+
+    expect(first.retired).toEqual([{ id: "ret-trial-2", reason: "expired-unconfirmed" }]);
+    expect(readFileSync(retiredPath(vault, "trial"), "utf8")).toBe(kept);
+    const page = readFileSync(retiredPath(vault, "trial-2"), "utf8");
+    expect(page).toContain("id: ret-trial-2");
+    expect(page).toContain("Trial rule");
+    expect(existsSync(active)).toBe(false);
+    expect(logText()).toContain("[[ret-trial-2|Trial rule]]");
+    expect(pass("2026-05-15").changed).toBe(false);
+  });
+
+  test("completes the same retire a stopped run left half done", () => {
+    const active = expiredTrial();
+    const before = readFileSync(active, "utf8");
+    pass("2026-05-14");
+    const landed = readFileSync(retiredPath(vault, "trial"), "utf8");
+    // The state a stop between the two halves leaves: both pages.
+    writeFileSync(active, before);
+
+    const again = pass("2026-05-15");
+
+    expect(again.retired).toEqual([{ id: "ret-trial", reason: "expired-unconfirmed" }]);
+    expect(readFileSync(retiredPath(vault, "trial"), "utf8")).toBe(landed);
+    expect(existsSync(active)).toBe(false);
+    expect(existsSync(retiredPath(vault, "trial-2"))).toBe(false);
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "a retire that cannot be written is a warning with its reason, never a retire",
+    () => {
+      const active = expiredTrial();
+      const folder = brainDirs(vault).retired;
+      chmodSync(folder, 0o555);
+      try {
+        const run = pass("2026-05-14");
+        expect(run.retired).toEqual([]);
+        expect(run.warnings.map((w) => w.code)).toEqual(["retire-failed"]);
+        expect(run.warnings[0]!.message).toContain("pref-trial");
+        expect(run.warnings[0]!.message).toContain("EACCES");
+        expect(existsSync(active)).toBe(true);
+        expect(logText()).not.toContain("ret-trial");
+      } finally {
+        chmodSync(folder, 0o755);
+      }
+      expect(pass("2026-05-15").retired.map((r) => r.id)).toEqual(["ret-trial"]);
+    },
+  );
+});
+
+/** Three signals, a pass, and the first name written again the same day. */
+function secondSignalOfTheDay(): string {
+  for (const slug of ["a", "b", "c"]) signal(slug, "Use tabs");
+  expect(pass("2026-05-14").moved_to_processed).toHaveLength(3);
+  return signal("a", "Use tabs, again");
+}
+
+describe("a consumed signal whose name is taken in processed/", () => {
+  test("keeps both signals, each under an id of its own", () => {
+    const first = processedSignalPath(vault, "2026-05-14", "a");
+    const again = secondSignalOfTheDay();
+    const kept = readFileSync(first, "utf8");
+    const written = readFileSync(again, "utf8");
+
+    const run = pass("2026-05-15");
+
+    expect(run.moved_to_processed).toEqual(["sig-2026-05-14-a-2"]);
+    expect(readFileSync(first, "utf8")).toBe(kept);
+    const second = processedSignalPath(vault, "2026-05-14", "a-2");
+    expect(readFileSync(second, "utf8")).toBe(
+      written.replace("id: sig-2026-05-14-a\n", "id: sig-2026-05-14-a-2\n"),
+    );
+    expect(parseSignal(second).id).toBe("sig-2026-05-14-a-2");
+    expect(readdirSync(brainDirs(vault).inbox).filter((n) => n.endsWith(".md"))).toEqual([]);
+    const report = runDoctor(
+      vault,
+      {
+        ...context(),
+        protectToOwner: restrictToOwner,
+        readIndexStamp: attestationIndexStamp,
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      configPath,
+    );
+    const codes = [...report.errors, ...report.warnings].map((issue) => issue.code);
+    expect(codes).not.toContain("duplicate-id");
+    expect(codes).not.toContain("id-filename-mismatch");
+  });
+
+  test("a new rule cites the signal under the name it is kept by", () => {
+    const taken = processedSignalPath(vault, "2026-05-16", "a");
+    mkdirSync(brainDirs(vault).processed, { recursive: true });
+    const other = readFileSync(signal("a", "Another device's words", "2026-05-16"), "utf8");
+    rmSync(join(brainDirs(vault).inbox, "sig-2026-05-16-a.md"));
+    writeFileSync(taken, other);
+    for (const slug of ["a", "b", "c"]) signal(slug, "Use tabs", "2026-05-16");
+
+    const run = pass("2026-05-16");
+
+    expect(run.new_unconfirmed).toHaveLength(1);
+    const rule = parsePreference(preferencePath(vault, run.new_unconfirmed[0]!.slice(5)));
+    expect([...rule.evidenced_by].toSorted()).toEqual([
+      "[[sig-2026-05-16-a-2]]",
+      "[[sig-2026-05-16-b]]",
+      "[[sig-2026-05-16-c]]",
+    ]);
+    expect(readFileSync(taken, "utf8")).toBe(other);
+    for (const link of rule.evidenced_by) {
+      expect(existsSync(join(brainDirs(vault).processed, `${link.slice(2, -2)}.md`))).toBe(true);
+    }
+  });
+
+  test("the same page twice is one signal and keeps its name", () => {
+    const again = secondSignalOfTheDay();
+    writeFileSync(again, readFileSync(processedSignalPath(vault, "2026-05-14", "a"), "utf8"));
+    expect(pass("2026-05-15").moved_to_processed).toEqual(["sig-2026-05-14-a"]);
+    expect(existsSync(processedSignalPath(vault, "2026-05-14", "a-2"))).toBe(false);
+  });
+});

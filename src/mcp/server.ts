@@ -92,6 +92,7 @@ import {
   type VaultMissing,
   openRulePolicy,
 } from "./tool-contract.ts";
+import { withConfigFile } from "../core/paths/index.ts";
 import { noVaultRoot } from "../core/runtime/platform-dirs.ts";
 import { assertOutputContract } from "./output-contract.ts";
 import { ArtifactStore } from "./artifact-store.ts";
@@ -498,6 +499,19 @@ export class MCPServer {
     args: Record<string, unknown>,
     onProgress?: ProgressSink,
     identity?: RequestIdentity,
+  ): Promise<unknown> {
+    // The config this server was given holds for everything a tool does,
+    // however deep: never the file the process environment names.
+    return withConfigFile(this.configPath, () =>
+      this.runToolHandler(tool, args, onProgress, identity),
+    );
+  }
+
+  private async runToolHandler(
+    tool: ToolDefinition,
+    args: Record<string, unknown>,
+    onProgress: ProgressSink | undefined,
+    identity: RequestIdentity | undefined,
   ): Promise<unknown> {
     // The first call of a new UTC day checks whether a dream pass is due
     // (change `dream-session-trigger`): a long-lived server, and one whose

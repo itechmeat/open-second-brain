@@ -108,9 +108,11 @@ export {
   ConfigReadError,
   discoverConfigAt,
   expandTilde,
+  operationConfigPath,
   parseSimpleYaml,
   resolveDefaultConfigPath,
   UnsupportedPlatformError,
+  withConfigFile,
 } from "./config-file.ts";
 export type { ConfigFileDiscovery, ConfigPathEnv } from "./config-file.ts";
 export {

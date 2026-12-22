@@ -24,7 +24,7 @@
  */
 
 import { renameSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { discoverConfig, resolveConfiguredSecret, resolveVault } from "../../config.ts";
 import {
@@ -218,6 +218,7 @@ export async function runAgentSession(
     [DREAM_TOKEN_ENV]: token,
     O2B_DEVICE_ID: store.device,
     OPEN_SECOND_BRAIN_STORE_ROOT: store.root,
+    OPEN_SECOND_BRAIN_CONFIG: resolve(input.configPath),
   };
   writeFileSync(
     mcpConfigPath,

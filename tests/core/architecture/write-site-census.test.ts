@@ -607,7 +607,9 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
     categories: [C.lifecycleMove],
     calls: ["renameSync"],
     reason:
-      "moves every consumed signal out of `inbox/` into its processed location. A rename authors " +
+      "moves every consumed signal out of `inbox/` into its processed location, over no other " +
+      "signal: one whose name is taken there first gets a free id through the shared " +
+      "frontmatter writer. A rename authors " +
       "no content - the signal file's bytes are the same bytes at a new name - and it is " +
       "deliberately best-effort per signal, because a source already moved by an earlier run is " +
       "benign on a rerun while a real I/O failure is still surfaced.",
@@ -1906,8 +1908,11 @@ const DIRECT_WRITE_ROWS = 100;
  * 126 -> 127: `src/core/rules/rule-subject-summary.ts` keeps the counts of
  * the rule subjects (change about-me) through the shared atomic writer in
  * the store's device-local state.
+ * 129 -> 130: `src/core/dream/dream-apply.ts` writes a free id into an
+ * inbox signal whose name in `processed/` another signal holds (change
+ * dream-one-brain), through the shared frontmatter writer.
  */
-const SHARED_HELPER_ROWS = 129;
+const SHARED_HELPER_ROWS = 130;
 
 // ----- Origin-channel coverage boundary (Unit C) ----------------------------
 
@@ -2215,8 +2220,11 @@ const UNSTAMPED_DIRECT_ROWS = 99;
  * board export --out`, change task-board), an export file and no note.
  * 122 -> 123: the summary of the rule subjects (change about-me), counts in
  * device-local state and no note.
+ * 125 -> 126: the free id of an inbox signal whose name is taken in
+ * `processed/` (change dream-one-brain); the page keeps the origin channel
+ * it was written with.
  */
-const UNSTAMPED_SHARED_ROWS = 125;
+const UNSTAMPED_SHARED_ROWS = 126;
 
 describe("in-vault write-site census", () => {
   test("every direct-fs write site carries a written exclusion", () => {

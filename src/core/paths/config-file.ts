@@ -4,7 +4,8 @@
  *
  * Everything here takes its inputs explicitly - the path to read, the
  * environment record to resolve a default path from - and reads no
- * process state. The host reader (`core/config.ts`) keeps the
+ * process state but the config file a running operation was given
+ * ({@link withConfigFile}). The host reader (`core/config.ts`) keeps the
  * zero-argument forms that resolve against the running process and
  * delegates here. The absent and present-but-unreadable conditions are
  * kept apart exactly as the host reader kept them: absent means no
@@ -12,6 +13,7 @@
  * naming the file.
  */
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import { readFileSync, statSync, type Stats } from "node:fs";
 import { join } from "node:path";
 
@@ -76,6 +78,29 @@ export class ConfigReadError extends Error {
 /** Injected view of the environment {@link resolveDefaultConfigPath} reads. */
 export type ConfigPathEnv = PlatformDirsEnv;
 
+const operationConfig = new AsyncLocalStorage<string>();
+
+/**
+ * Run `fn` with `configPath` as the config file of everything under it: a
+ * reader that was handed no path resolves this one, never the file the
+ * process environment names. An operation that was given a config reaches
+ * readers and writers far below it that ask for the default on their own;
+ * without the scope one of them would read or write another brain.
+ *
+ * Holds for the synchronous body and across its awaits. An absent path
+ * changes nothing; an inner scope wins over an outer one.
+ */
+export function withConfigFile<T>(configPath: string | null | undefined, fn: () => T): T {
+  return configPath === undefined || configPath === null || configPath === ""
+    ? fn()
+    : operationConfig.run(configPath, fn);
+}
+
+/** The config file of the operation running now ({@link withConfigFile}), if it was given one. */
+export function operationConfigPath(): string | undefined {
+  return operationConfig.getStore();
+}
+
 /** `~` and `~/x` (and `~\x` on Windows) against `home`. */
 export function expandTilde(p: string, platform: string, home: string): string {
   if (p === "~") return home;
@@ -88,11 +113,14 @@ export function expandTilde(p: string, platform: string, home: string): string {
  * Resolve the location of the plugin config file from an injected
  * environment.
  *
- * Order: `OPEN_SECOND_BRAIN_CONFIG`, `XDG_CONFIG_HOME`, then the
- * platform default: `%LOCALAPPDATA%\open-second-brain\config.yaml` on
+ * Order: the file the running operation was given ({@link withConfigFile}),
+ * `OPEN_SECOND_BRAIN_CONFIG`, `XDG_CONFIG_HOME`, then the platform default: `%LOCALAPPDATA%\open-second-brain\config.yaml` on
  * Windows, `$HOME/.config/open-second-brain/config.yaml` elsewhere.
  */
 export function resolveDefaultConfigPath(source: ConfigPathEnv): string {
+  const given = operationConfigPath();
+  if (given !== undefined) return given;
+
   const override = source.env["OPEN_SECOND_BRAIN_CONFIG"];
   if (override) return expandTilde(override, source.platform, source.home);
 

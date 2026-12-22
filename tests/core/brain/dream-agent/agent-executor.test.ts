@@ -19,7 +19,7 @@ import { TOPIC_ASSIGN_KIND } from "../../../../src/core/topics/constants.ts";
 import { readPartition } from "../../../../src/core/store/state-digest.ts";
 import { join } from "node:path";
 import { plan } from "../../topics/fixtures/closed-run.ts";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { agentFixture, AGENT_TEXT, type AgentFixture } from "./fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
@@ -212,6 +212,35 @@ describe("closed questions nobody else answers", () => {
       provider: "custom",
       model: "fake-model-1",
     });
+  }, 60_000);
+});
+
+describe("the environment of a session", () => {
+  test("names the config the pass was given, not the one of the environment", async () => {
+    x.text("a");
+    const seen = join(x.f.m.parent, "seen-config.txt");
+    const command = {
+      label: "custom",
+      preset: null,
+      program: process.execPath,
+      args: [
+        "-e",
+        `require("node:fs").writeFileSync(${JSON.stringify(seen)}, process.env.OPEN_SECOND_BRAIN_CONFIG)`,
+        "{mcp_config}",
+        "{prompt}",
+      ],
+    };
+    x.verify(command);
+    await runAgentExecutor(x.f.queue, x.owner(), {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      configPath: x.f.configPath,
+      env: x.env(command, {
+        OPEN_SECOND_BRAIN_DREAM_AGENT_BUDGET_MS: "30000",
+        OPEN_SECOND_BRAIN_CONFIG: join(x.f.m.parent, "another-brain.yaml"),
+      }),
+    });
+    expect(readFileSync(seen, "utf8")).toBe(x.f.configPath);
   }, 60_000);
 });
 

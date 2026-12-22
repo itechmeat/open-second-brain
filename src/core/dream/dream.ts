@@ -55,6 +55,7 @@
 
 import { vaultRelativeOf } from "../brain/no-vault.ts";
 import { withLogReadPass } from "../brain/log-days.ts";
+import { withConfigFile } from "../paths/index.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
@@ -238,6 +239,15 @@ function scanAsAdmitted(
  * the whole distinction `SafeguardAbortError` exists to preserve.
  */
 export function dream(vault: string | null, opts: DreamOptions, host?: DreamHost): DreamRunSummary {
+  // The config the pass was given holds for every read and write below it.
+  return withConfigFile(opts.configPath, () => ownedDream(vault, opts, host));
+}
+
+function ownedDream(
+  vault: string | null,
+  opts: DreamOptions,
+  host: DreamHost | undefined,
+): DreamRunSummary {
   const passHost = opts.dryRun === true ? null : requireDreamHost(host);
   // The dream owner gate (dream-owner/gate.ts) comes first, before the
   // tail wrappers and the lane-id repair write: a live pass on a device
@@ -904,6 +914,8 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
       moved: plannedSignalMoveIds(plan),
       archived: plannedSignalArchiveIds(plan),
       gatedRetires: [],
+      failedRetires: [],
+      retiredIds: new Map(),
       healEnriched: 0,
     };
   } else {
@@ -1025,7 +1037,17 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
   // exclude retires the destructive-from-confirmed gate skipped, or
   // the next dream pass would parse a `pref-foo` log claiming the
   // pref was retired while the file is still in `preferences/`.
+  // A retire that failed is no more done than a gated one: its rule is
+  // still active, so neither view names it as retired and the warning says
+  // why. The next pass plans it again and says so again until it lands.
   const gatedSlugs = gatedRetireSlugs(exec.gatedRetires);
+  for (const { slug, reason } of exec.failedRetires) {
+    gatedSlugs.add(slug);
+    warnings.push({
+      code: "retire-failed",
+      message: `pref-${slug} was due to retire and stays active: ${reason}`,
+    });
+  }
 
   if (!dryRun) {
     const rollupProductionComplete =
@@ -1049,6 +1071,7 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
       moved: settled?.moved ?? exec.moved,
       archived: settled?.archived ?? exec.archived,
       gatedSlugs,
+      retiredIds: exec.retiredIds,
       isNonPrimary,
       callerAgent,
       ...(owner !== null ? { owner } : {}),
@@ -1119,12 +1142,15 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
     warnings,
     gatedRetires: exec.gatedRetires,
     gatedSlugs,
+    retiredIds: exec.retiredIds,
     moved: exec.moved,
     archived: exec.archived,
     healEnriched: exec.healEnriched,
     snapshotPath: snapshotPathStr,
   });
-  return withRetireSiblings(summary, scan, plan, {
+  const failedSlugs = new Set(exec.failedRetires.map((f) => f.slug));
+  const landed = { ...plan, retires: plan.retires.filter((r) => !failedSlugs.has(r.slug)) };
+  return withRetireSiblings(summary, scan, landed, {
     enabled: opts.retireSiblingsEnabled,
     gatedRetires: exec.gatedRetires,
     // A dry run applies nothing, so it gates nothing; the preview asks the
