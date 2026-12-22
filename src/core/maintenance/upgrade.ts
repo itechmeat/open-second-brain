@@ -20,7 +20,7 @@ import { join } from "node:path";
 
 import { atomicWriteFileSync, fileMatchesExpected, isFileDrift } from "../fs-atomic.ts";
 import { digestVerifies, sealWithDigest } from "../integrity/index.ts";
-import { formatFrontmatter, parseFrontmatterText } from "../vault.ts";
+import { FrontmatterEditError, editFrontmatterText, parseFrontmatterText } from "../vault.ts";
 import { sanitisePrinciple } from "../brain/text/sanitize-principle.ts";
 import { defaultConfigPath, resolveAgentName } from "../config.ts";
 import { appendLogEvent } from "../brain/log.ts";
@@ -726,12 +726,18 @@ function planCorruptedPreferences(vault: string): UpgradeFilePlan[] {
     } catch {
       continue; // unreadable file is doctor's domain, not upgrade's
     }
-    const [meta, body] = parseFrontmatterText(before);
+    const [meta] = parseFrontmatterText(before);
     const principle = meta["principle"];
     if (typeof principle !== "string") continue;
     const repaired = sanitisePrinciple(principle);
     if (repaired === principle || repaired.length === 0) continue;
-    const after = formatFrontmatter({ ...meta, principle: repaired }, body);
+    let after: string;
+    try {
+      after = editFrontmatterText(before, { principle: repaired });
+    } catch (err) {
+      if (err instanceof FrontmatterEditError) continue; // kept as it is: the edit would lose text
+      throw err;
+    }
     if (after === before) continue;
     plans.push(
       Object.freeze({

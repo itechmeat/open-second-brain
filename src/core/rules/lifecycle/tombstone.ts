@@ -33,8 +33,7 @@
 
 import { normalizeAgentArgument } from "../../agent-identity.ts";
 import { sanitiseTextField } from "../../redactor.ts";
-import type { FrontmatterMap } from "../../types.ts";
-import { writeFrontmatterAtomic } from "../../vault.ts";
+import { type FrontmatterChanges, editPageFrontmatter } from "../../vault.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
 import { StoreWriteError } from "../../store/store-write.ts";
 import { appendLogEvent } from "../../brain/log.ts";
@@ -217,9 +216,7 @@ export function tombstone(input: TombstoneInput): TombstoneResult {
       patches,
       (onDisk) => {
         for (const { target: page, patch } of onDisk) {
-          const nextMeta: FrontmatterMap = { ...(page.meta as FrontmatterMap) };
-          for (const [name, value] of Object.entries(patch)) nextMeta[name] = value as never;
-          writeFrontmatterAtomic(page.abs, nextMeta, page.body, { overwrite: true });
+          editPageFrontmatter(page.abs, patch as FrontmatterChanges);
         }
       },
       input.configPath !== undefined ? { configPath: input.configPath } : {},

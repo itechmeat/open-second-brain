@@ -29,10 +29,10 @@ import { toPosix } from "../../path-safety.ts";
 import { isoSecondAt, MAINTENANCE_LANE_REACH, resolveNotePathIn } from "../../paths/index.ts";
 import type { PolicyHandle, Safeguard, VaultScopeRules } from "../policy/index.ts";
 import {
+  editPageFrontmatter,
   formatFrontmatter,
   listVaultPages,
   parseFrontmatter,
-  writeFrontmatterAtomic,
 } from "../../vault.ts";
 import type {
   ClaimsEntityScopeGroup,
@@ -389,7 +389,7 @@ export function acceptBridge(
   const sourceAbs = resolveNotePathIn(notes, source, { mustExist: true });
   resolveNotePathIn(notes, target, { mustExist: true });
 
-  const [meta, body] = parseFrontmatter(sourceAbs);
+  const [meta] = parseFrontmatter(sourceAbs);
   const targetBase = noteId(target);
   const targetFull = target.replace(/\.md$/u, "");
   const ambiguous = countBasenameMatches(vault, targetBase, target, opts) > 1;
@@ -427,8 +427,7 @@ export function acceptBridge(
   }
 
   const next = [...items, link];
-  const metadata = { ...meta, related: next.length === 1 ? next[0]! : next };
-  writeFrontmatterAtomic(sourceAbs, metadata, body, { overwrite: true });
+  editPageFrontmatter(sourceAbs, { related: next.length === 1 ? next[0]! : next });
   return Object.freeze({ changed: true, related: Object.freeze(next) });
 }
 

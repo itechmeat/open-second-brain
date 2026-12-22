@@ -859,6 +859,44 @@ describe("applyWriteBatch note operations", () => {
     expect(statSync(abs).isDirectory()).toBe(true);
   });
 
+  test("an update and an append keep a comment and a nested value of the note", () => {
+    const abs = seedNote("Notes/Rich.md", "body", "title: Rich\n# mine\nplace:\n  city: Lyon");
+    const io = {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    };
+    applyWriteBatch(
+      vault,
+      [{ kind: "update_note", path: "Notes/Rich.md", frontmatter: { reviewed: "yes" } }],
+      io,
+    );
+    applyWriteBatch(vault, [{ kind: "append_note", path: "Notes/Rich.md", content: "tail" }], io);
+    const text = readFileSync(abs, "utf8");
+    expect(text).toContain("title: Rich\n# mine\nplace:\n  city: Lyon\nreviewed: yes\n---\n");
+    expect(text).toContain("body\n\ntail");
+    // Replacing the nested value itself would lose it.
+    let code = "";
+    try {
+      applyWriteBatch(
+        vault,
+        [{ kind: "update_note", path: "Notes/Rich.md", frontmatter: { place: "here" } }],
+        io,
+      );
+    } catch (err) {
+      code = (err as WriteBatchError).code;
+    }
+    expect(code).toBe("target_frontmatter_lossy");
+    expect(readFileSync(abs, "utf8")).toBe(text);
+
+    const bytes = Buffer.from("---\ntitle: Latin\n---\nCaf\xe9\n", "latin1");
+    writeFileSync(abs, bytes);
+    expect(() =>
+      applyWriteBatch(vault, [{ kind: "append_note", path: "Notes/Rich.md", content: "x" }], io),
+    ).toThrow("not valid UTF-8");
+    expect(readFileSync(abs)).toEqual(bytes);
+  });
+
   test("an update on a note whose frontmatter the scanner cannot express is refused", () => {
     // The line scanner has no branch for a continuation line, so it drops
     // it and says so. A read-modify-write re-serialises the PARSED map, so

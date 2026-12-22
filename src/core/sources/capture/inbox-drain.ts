@@ -43,7 +43,15 @@ import type { FrontmatterMap } from "../../types.ts";
 import type { DestructiveSnapshotGate } from "../../brain/types.ts";
 import { atomicWriteText } from "../../fs-atomic.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
-import { formatFrontmatter, parseFrontmatter, resolveTitleSlug } from "../../vault.ts";
+import {
+  editFrontmatterText,
+  formatFrontmatter,
+  parseFrontmatter,
+  parseFrontmatterText,
+  readPageForEdit,
+  resolveTitleSlug,
+  writeEditedPage,
+} from "../../vault.ts";
 import { ingestSource } from "../ingest/ingest.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
 import type { MarkdownNeutralizeMode } from "../../brain/text/neutralize-markdown.ts";
@@ -374,7 +382,8 @@ function writeIdeaNote(
     atomicWriteText(abs, formatFrontmatter(meta, body));
     return;
   }
-  const [meta, existing] = parseFrontmatter(abs);
+  const raw = readPageForEdit(abs);
+  const [, existing] = parseFrontmatterText(raw);
   const existingTrimmed = existing.trim();
   const incoming = body.trim();
   // Idempotent merge: if this exact block is already present, do not append
@@ -382,9 +391,8 @@ function writeIdeaNote(
   // archive failed and left the capture staged (finding: split route/archive
   // handling), so the idea note is never duplicated.
   if (bodyContainsBlock(existingTrimmed, incoming)) return;
-  const nextMeta: FrontmatterMap = { ...meta, updated_at: stamp };
   const mergedBody = `${existingTrimmed}\n\n${incoming}`;
-  atomicWriteText(abs, formatFrontmatter(nextMeta, mergedBody));
+  writeEditedPage(abs, raw, editFrontmatterText(raw, { updated_at: stamp }, mergedBody));
 }
 
 /**

@@ -109,6 +109,26 @@ describe("importVaultGraph", () => {
     expect(readFileSync(join(vault, "Notes", "Beta.md"), "utf8")).not.toContain("old body");
   });
 
+  test("merge mode keeps the prose and every field of an existing page", () => {
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    const block = "---\ntitle: My Alpha\n# mine\nplace:\n  city: Lyon\nnote: |\n  one\n---\n";
+    writeFileSync(join(vault, "Notes", "Alpha.md"), `${block}Prose with [[Delta]].\n`, "utf8");
+    const merge = () =>
+      importVaultGraph(vault, GRAPH, {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        mode: "merge",
+        configPath: defaultConfigPath(),
+      });
+    expect(merge().merged).toContain("Notes/Alpha.md");
+    const once = readFileSync(join(vault, "Notes", "Alpha.md"), "utf8");
+    expect(once).toContain(block.slice(0, -4));
+    expect(once).toContain("Prose with [[Delta]].");
+    expect(once).toContain("[[Beta]]");
+    merge();
+    expect(readFileSync(join(vault, "Notes", "Alpha.md"), "utf8")).toBe(once);
+  });
+
   test("merge mode unions wikilinks with an existing page", () => {
     mkdirSync(join(vault, "Notes"), { recursive: true });
     writeFileSync(

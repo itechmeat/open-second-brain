@@ -40,7 +40,7 @@ import {
   WriteBatchError,
   type WriteBatchReceiptStatus,
 } from "../../paths/index.ts";
-import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
 import type { FrontmatterMap } from "../../types.ts";
@@ -54,7 +54,14 @@ import {
 } from "./create-note.ts";
 import { refuseBlankOverwrite } from "./blank-overwrite-guard.ts";
 import { recordNoteWrite, storeBeforeImage } from "./write-record.ts";
-import { formatFrontmatter, parseFrontmatterWithNotices } from "../../vault.ts";
+import {
+  FrontmatterEditError,
+  editFrontmatterText,
+  formatFrontmatter,
+  matchFrontmatterBlock,
+  parseFrontmatterWithNotices,
+  readPageForEdit,
+} from "../../vault.ts";
 import { hasPrivacyDenyMarker, PRIVACY_MARKER_KEYS } from "../../graph/privacy-markers.ts";
 import { normToken } from "../../graph/visibility.ts";
 import { DEGRADATION_CODE } from "../../integrity/index.ts";
@@ -980,12 +987,9 @@ function projectUpdateNote(
   }
   // The caller's map wins over the file's; the mutation's own channel
   // correction wins over both (see {@link mutationChannelStamp}).
-  const frontmatter =
-    op.frontmatter !== undefined
-      ? { ...state.frontmatter, ...op.frontmatter, ...mutationChannelStamp(state.frontmatter) }
-      : { ...state.frontmatter, ...mutationChannelStamp(state.frontmatter) };
+  const frontmatter = { ...op.frontmatter, ...mutationChannelStamp(state.frontmatter) };
   const body = op.body !== undefined ? op.body : state.body;
-  const contents = formatFrontmatter(frontmatter, body);
+  const contents = editExistingNote(state, frontmatter, body, target.relPath, index);
   return {
     commit: () => {
       const audit = commitNoteRewrite(
@@ -1086,9 +1090,12 @@ function projectAppendNote(
   const body = state.body.length > 0 ? `${state.body}${APPEND_SEPARATOR}${appended}` : appended;
   // The appended text is this process's authorship, so the same channel
   // correction the update arm applies holds here ({@link mutationChannelStamp}).
-  const contents = formatFrontmatter(
-    { ...state.frontmatter, ...mutationChannelStamp(state.frontmatter) },
+  const contents = editExistingNote(
+    state,
+    mutationChannelStamp(state.frontmatter),
     body,
+    target.relPath,
+    index,
   );
   return {
     commit: () => {
@@ -1403,6 +1410,33 @@ function refuseReadOnlyAttribute(abs: string, relPath: string, index: number): v
  * Both notices come off the same parse, and both mean the same thing:
  * part of the content this write would replace is unknown to it.
  */
+/** The note's bytes with `fields` and `body` changed and everything else kept. */
+function editExistingNote(
+  state: ExistingNote,
+  fields: FrontmatterMap,
+  body: string,
+  relPath: string,
+  index: number,
+): string {
+  // A page with no block has no field to lose. It gets one, empty when no
+  // field is set, so what follows is always read as text.
+  const mark = state.raw.startsWith("\uFEFF") ? "\uFEFF" : "";
+  if (matchFrontmatterBlock(state.raw.slice(mark.length)) === null) {
+    return mark + formatFrontmatter(fields, body);
+  }
+  try {
+    return editFrontmatterText(state.raw, fields, body);
+  } catch (err) {
+    if (!(err instanceof FrontmatterEditError)) throw err;
+    throw new WriteBatchError(
+      "target_frontmatter_lossy",
+      index,
+      `operation ${index}: note ${relPath} was left as it is: ${err.message}`,
+      { path: relPath, reason: err.message },
+    );
+  }
+}
+
 function readExistingNote(
   abs: string,
   relPath: string,
@@ -1448,5 +1482,19 @@ function readExistingNote(
   // Read after the parse rather than before it: the two notices above
   // are the named ways this file can be unavailable, and a raw read that
   // ran first would have to invent a third.
-  return { frontmatter: { ...frontmatter }, body, raw: readFileSync(abs, "utf8") };
+  // The strict read: a page that is not UTF-8 would come back changed in
+  // every byte the decoding replaced.
+  let raw: string;
+  try {
+    raw = readPageForEdit(abs);
+  } catch (err) {
+    if (!(err instanceof FrontmatterEditError)) throw err;
+    throw new WriteBatchError(
+      "target_unreadable",
+      index,
+      `operation ${index}: note ${relPath} was left as it is: ${err.message}`,
+      { path: relPath, reason: err.message },
+    );
+  }
+  return { frontmatter: { ...frontmatter }, body, raw };
 }

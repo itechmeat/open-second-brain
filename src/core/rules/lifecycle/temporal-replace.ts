@@ -25,12 +25,14 @@
  * `validity.ts` (re-exported here), so a reader never imports this writer.
  */
 
-import { readFileSync } from "node:fs";
-
 import { normalizeAgentArgument } from "../../agent-identity.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
-import type { FrontmatterMap } from "../../types.ts";
-import { writeFrontmatterAtomic } from "../../vault.ts";
+import {
+  type FrontmatterChanges,
+  editFrontmatterText,
+  readPageForEdit,
+  writeEditedPage,
+} from "../../vault.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
 import { StoreWriteError } from "../../store/store-write.ts";
 import { appendLogEvent } from "../../brain/log.ts";
@@ -192,10 +194,8 @@ function writePagePair(onDisk: ReadonlyArray<MemoryPatch>, relPred: string, relS
   const written: Array<{ abs: string; rel: string; bytes: string }> = [];
   try {
     for (const { target, patch } of onDisk) {
-      const bytes = readFileSync(target.abs, "utf8");
-      const next: FrontmatterMap = { ...(target.meta as FrontmatterMap) };
-      for (const [name, value] of Object.entries(patch)) next[name] = value as never;
-      writeFrontmatterAtomic(target.abs, next, target.body, { overwrite: true });
+      const bytes = readPageForEdit(target.abs);
+      writeEditedPage(target.abs, bytes, editFrontmatterText(bytes, patch as FrontmatterChanges));
       written.push({ abs: target.abs, rel: target.rel, bytes });
     }
   } catch (err) {

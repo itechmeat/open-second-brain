@@ -36,10 +36,11 @@ import type { FrontmatterMap } from "../../types.ts";
 import { canonicalNotePath, ensureInsideVault } from "../../path-safety.ts";
 import {
   EXCLUDED_DIRS,
+  editPageFrontmatter,
+  FrontmatterEditError,
   extractWikilinks,
   listVaultPages,
   parseFrontmatter,
-  writeFrontmatterAtomic,
 } from "../../vault.ts";
 import { listContinuityRecords } from "../../audit/continuity/store.ts";
 import type { ClaimsEntityScopeGroup } from "../../claims/index.ts";
@@ -97,6 +98,8 @@ export interface RepairCandidate {
 export type RepairAction =
   | "write"
   | "skip-existing"
+  /** The page cannot be changed without losing something; it is left as it is. */
+  | "skip-unsafe"
   | "skip-threshold"
   | "skip-inferred"
   | "skip-cap"
@@ -259,14 +262,12 @@ function existingEdgeKeys(abs: string): Set<string> {
 }
 
 function appendEdge(abs: string, target: string): void {
-  const [meta, body] = parseFrontmatter(abs);
   const link = `- [[${canonicalNotePath(target)}]]`;
-  const hasSection = body.includes(REPAIR_SECTION_HEADING);
-  const trimmed = body.replace(/\s+$/u, "");
-  const nextBody = hasSection
-    ? `${trimmed}\n${link}\n`
-    : `${trimmed}\n\n${REPAIR_SECTION_HEADING}\n\n${link}\n`;
-  writeFrontmatterAtomic(abs, meta, nextBody, { overwrite: true });
+  editPageFrontmatter(abs, {}, (body) =>
+    body.includes(REPAIR_SECTION_HEADING)
+      ? `${body}\n${link}`
+      : `${body}\n\n${REPAIR_SECTION_HEADING}\n\n${link}`,
+  );
 }
 
 /**
@@ -387,7 +388,15 @@ export function runRepairLane(
       continue;
     }
 
-    if (apply) appendEdge(sourceAbs, candidate.target);
+    if (apply) {
+      try {
+        appendEdge(sourceAbs, candidate.target);
+      } catch (err) {
+        if (!(err instanceof FrontmatterEditError)) throw err;
+        decide("skip-unsafe");
+        continue;
+      }
+    }
     linked.add(targetKey);
     written += 1;
     decide("write");

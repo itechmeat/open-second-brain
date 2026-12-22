@@ -147,6 +147,8 @@ export interface DreamHealEnrichStepResult {
   readonly enriched: number;
   /** Paths actually rewritten, sorted. */
   readonly pages: ReadonlyArray<string>;
+  /** Pages left as they were because they could not be read or changed safely. */
+  readonly skipped: ReadonlyArray<{ readonly path: string; readonly reason: string }>;
 }
 
 export type DreamStepResult = DreamScanStepResult | DreamHealEnrichStepResult;
@@ -218,6 +220,7 @@ export function runDreamStep(
           scanned: result.scanned,
           enriched: result.enriched,
           pages: Object.freeze([...result.pages]),
+          skipped: Object.freeze([...(result.skipped ?? [])]),
         } satisfies DreamHealEnrichStepResult);
       };
       if (gate.status === "unbound" && gate.store !== null) {

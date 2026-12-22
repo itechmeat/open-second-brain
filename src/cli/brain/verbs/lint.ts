@@ -26,7 +26,12 @@ export async function cmdBrainLint(argv: string[]): Promise<number> {
     return fail("brain lint --apply requires --yes in non-interactive mode");
   }
 
-  const report = lintConsolidate(vault, { apply });
+  let report: ReturnType<typeof lintConsolidate>;
+  try {
+    report = lintConsolidate(vault, { apply });
+  } catch (err) {
+    return fail(`brain lint failed: ${(err as Error).message ?? err}`);
+  }
 
   if (flags["json"]) {
     okJson({

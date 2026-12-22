@@ -1,5 +1,5 @@
 import { test, expect, beforeEach, afterEach } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -64,6 +64,27 @@ test("temporalReplace closes the predecessor and opens the successor at one shar
   expect(predMeta["valid_until"]).toBe(AT);
   expect(predMeta["superseded_by"]).toBe("[[pref-new]]");
   expect(succMeta["valid_from"]).toBe(AT);
+});
+
+test("both pages keep their comments, nested values and block text", () => {
+  mkdirSync(join(vault, "Notes"), { recursive: true });
+  const block = "# mine\nplace:\n  city: Lyon\nnote: |\n  one\n";
+  for (const name of ["old", "new"]) {
+    writeFileSync(join(vault, "Notes", `${name}.md`), `---\n${block}---\nText.\n`);
+  }
+  temporalReplace({
+    host: LIFECYCLE_HOST,
+    vault,
+    predecessor: "Notes/old.md",
+    successor: "Notes/new.md",
+    at: AT,
+    agent: "t",
+  });
+  for (const name of ["old", "new"]) {
+    const text = readFileSync(join(vault, "Notes", `${name}.md`), "utf8");
+    expect(text.startsWith(`---\n${block}valid_`)).toBe(true);
+    expect(text.endsWith("---\nText.\n")).toBe(true);
+  }
 });
 
 test("the interval is half-open: at the shared instant only the successor is valid", () => {

@@ -35,7 +35,7 @@ import { basename, join } from "node:path";
 
 import { BRAIN_INBOX_REL } from "./paths.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "./types.ts";
-import { parseFrontmatter, writeFrontmatterAtomic } from "../vault.ts";
+import { editPageFrontmatter, FrontmatterEditError, parseFrontmatter } from "../vault.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 import { readStoreEntities } from "../store/read/store-entities.ts";
 import { SIGNAL_FOLDER, signalPageRel } from "../store/read/memory-ids.ts";
@@ -188,16 +188,19 @@ export function planAuthoredAtBackfill(
     if (apply) {
       // The page on an unswitched machine (plus the dual write), one
       // `signal-state` record of the field once switched (task 2.10).
-      routeSignalState({
-        vault,
-        id: signal.id,
-        fields: { authored_at: instant },
-        legacyFrontmatter: meta,
-        legacy: () =>
-          writeFrontmatterAtomic(signal.path, { ...meta, authored_at: instant }, signal.body, {
-            overwrite: true,
-          }),
-      });
+      try {
+        routeSignalState({
+          vault,
+          id: signal.id,
+          fields: { authored_at: instant },
+          legacyFrontmatter: meta,
+          legacy: () => editPageFrontmatter(signal.path, { authored_at: instant }),
+        });
+      } catch (err) {
+        // The page cannot be changed without losing something: left as it is.
+        if (err instanceof FrontmatterEditError) continue;
+        throw err;
+      }
       updated++;
     }
   }
