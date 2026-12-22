@@ -268,7 +268,7 @@ function linkedFile(path: string): string {
       return at; // no link, or nothing there
     }
   }
-  return at;
+  return path; // links in a circle: the write itself fails
 }
 
 /** Whether the file at `path` has a second name and holds a page of the human view. */

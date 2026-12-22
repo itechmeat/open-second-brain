@@ -157,6 +157,36 @@ test("an export through a link plants no missing page of the view", async () => 
   await assertDestinationOutsideView(join(vault, "other.json"));
 });
 
+test("an export below a link into the view plants no page and no folder of it", async () => {
+  const view = join(vault, "o2b-memory");
+  process.env[VIEW_TARGET_ENV] = view;
+  mkdirSync(view);
+  const shortcut = join(vault, "shortcut");
+  try {
+    symlinkSync(view, shortcut, "junction");
+  } catch {
+    return; // this system makes no such link
+  }
+  const page = join(shortcut, "rules.md");
+  const result = await runCli(["export-config", "--output", page]);
+  expect(result.returncode).not.toBe(0);
+  expect(result.stderr).toContain("human view");
+  expect(existsSync(page)).toBe(false);
+  await expect(assertDestinationOutsideView(join(shortcut, "reports"), "folder")).rejects.toThrow(
+    /human view/,
+  );
+});
+
+test("links in a circle end the look at a destination", async () => {
+  const names = ["a.json", "b.json", "c.json"].map((n) => join(vault, n));
+  try {
+    names.forEach((name, i) => symlinkSync(names[(i + 1) % names.length]!, name));
+  } catch {
+    return; // this system makes no such link
+  }
+  await assertDestinationOutsideView(names[0]!);
+});
+
 test("the view of the configuration the command names is judged, not the default one", async () => {
   delete process.env[VIEW_TARGET_ENV];
   const config = join(vault, "given.yaml");
