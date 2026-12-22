@@ -48,7 +48,6 @@ import { contextVault, type ServerContext, type ToolDefinition } from "./tool-co
 import { TOOL_ERROR_CODE, type ToolErrorCode } from "./tool-error-codes.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
-import type { SearchGroupsOf } from "../core/search/index.ts";
 
 /**
  * The wire code for each `SkillError` kind. Total over the core union, so
@@ -180,11 +179,10 @@ function attachResult(
   };
 }
 
-function toolSkillsAttach(
+async function toolSkillsAttach(
   ctx: ServerContext,
   args: Record<string, unknown>,
-  { isRareTerm }: Pick<SearchGroupsOf<"text">, "isRareTerm">,
-): Record<string, unknown> | Promise<Record<string, unknown>> {
+): Promise<Record<string, unknown>> {
   const query = coerceStr(args, "query", true)!;
   const maxSkills = coerceInt(args, "max_skills", 3, 1, 10);
   if (!resolveSkillAutoAttach(ctx.configPath ?? undefined)) {
@@ -223,6 +221,7 @@ function toolSkillsAttach(
   };
   const decisionConfig = skillsDecisionConfig(ctx);
   if (decisionConfig === null) {
+    const { isRareTerm } = await (await import("../core/search/index.ts")).openSearch().text();
     return attachResult(buildSkillAttachment(attachmentOpts, { isRareTerm }));
   }
   return buildSkillAttachmentWithDecision({
@@ -298,9 +297,6 @@ export const SKILL_TOOLS: ReadonlyArray<ToolDefinition> = [
       additionalProperties: false,
     },
     previewBudget: MCP_PREVIEW_BUDGET,
-    handler: async (ctx, args) => {
-      const { isRareTerm } = await (await import("../core/search/index.ts")).openSearch().text();
-      return toolSkillsAttach(ctx, args, { isRareTerm });
-    },
+    handler: (ctx, args) => toolSkillsAttach(ctx, args),
   },
 ];
