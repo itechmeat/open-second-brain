@@ -198,7 +198,11 @@ export async function runAgentSession(
   // file modes mean nothing (Windows).
   const runsDir = dreamRunsDir(dsd);
   mkdirSync(runsDir, { recursive: true, mode: 0o700 });
-  input.protectToOwner(runsDir, "directory");
+  if (!input.protectToOwner(runsDir, "directory")) {
+    throw new Error(
+      `dream agent run refused: the runs folder could not be restricted to its owner: ${runsDir}`,
+    );
+  }
   const { record, token } = createDreamRun(dsd, {
     ownerRevision: owner.revision,
     budgetMs: input.budgetMs,
