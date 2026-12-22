@@ -4,7 +4,8 @@
  * record the receive rule admits and the wall clock; the damaged bytes are
  * kept; and what cannot be read is a refusal that names it.
  */
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import {
   appendFileSync,
   chmodSync,
@@ -24,6 +25,7 @@ import {
   type ClockRestoreInput,
 } from "../../../src/core/store/clock-restore.ts";
 import { clockFilePath, observeClock, readClock } from "../../../src/core/store/clock-store.ts";
+import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../../src/core/store/local-lock.ts";
 import { readShard } from "../../../src/core/store/reader.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
 import {
@@ -190,6 +192,52 @@ describe("the file", () => {
     expect(readFileSync(kept!, "utf8")).toBe("half a clo");
   });
 
+  test("is never gone: a stop before the replacement leaves the damaged file and the refusal", () => {
+    damage("half a clo");
+    const stop = new Error("stopped");
+    const rename = spyOn(fs, "renameSync").mockImplementation(() => {
+      throw stop;
+    });
+    try {
+      expect(thrownBy(() => restore())).toBe(stop);
+    } finally {
+      rename.mockRestore();
+    }
+    expect(readFileSync(clock, "utf8")).toBe("half a clo");
+    const input = {
+      partition: "shared",
+      stream: "events",
+      kind: "k",
+      agent: "t",
+      body: {},
+    } as const;
+    expect(() => appendRecord(store, input)).toThrow(StoreClockDamagedError);
+    Bun.sleepSync(2); // the kept copy is named by the millisecond
+    expect(restore().status).toBe("restored");
+  });
+
+  test("is replaced under the clock lock: a restore waits for its holder and then gives up", () => {
+    damage("half a clo");
+    const waited = process.env["OPEN_SECOND_BRAIN_LOCK_WAIT_MS"];
+    process.env["OPEN_SECOND_BRAIN_LOCK_WAIT_MS"] = "50";
+    const release = acquireDirLock(clock, {
+      staleMs: STORE_LOCK_STALE_MS,
+      budgetMs: 0,
+      label: "store lock",
+      remedy: "-",
+    });
+    try {
+      expect(thrownBy(() => restore())).toMatchObject({ code: "ELOCKED" });
+      expect(readFileSync(clock, "utf8")).toBe("half a clo");
+      expect(readdirSync(dirname(clock)).filter((n) => n.includes(".damaged-"))).toEqual([]);
+    } finally {
+      release();
+      if (waited === undefined) delete process.env["OPEN_SECOND_BRAIN_LOCK_WAIT_MS"];
+      else process.env["OPEN_SECOND_BRAIN_LOCK_WAIT_MS"] = waited;
+    }
+    expect(restore().status).toBe("restored");
+  });
+
   test("is set when it is missing, and nothing is kept", () => {
     put(OWN, own(NOW + 9, 1));
     rmSync(clock, { force: true });
@@ -302,6 +350,36 @@ describe("a store that does not read whole", () => {
         expect(restore({ force: true }).clock.physical).toBe(NOW + 8);
       } finally {
         chmodSync(peerDir, 0o700);
+      }
+    },
+  );
+
+  test.skipIf(CHMOD_CANNOT_DENY)("a shard that cannot be opened refuses, and is named", () => {
+    const path = put(OWN, own(NOW + 5, 1));
+    damage();
+    chmodSync(path, 0o000);
+    try {
+      const { shards } = refusal();
+      expect(shards.map((s) => s.shard)).toEqual([`shared/${OWN}`]);
+      expect(shards[0]!.reason).toContain("cannot be read");
+    } finally {
+      chmodSync(path, 0o600);
+    }
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "a folder of ledgers that cannot be listed refuses, and the streams are still counted",
+    () => {
+      const ledgers = join(env.storeRoot, "shared", "ledgers");
+      put("ledgers/a-ledger/dev-a/2026-01.jsonl", own(NOW + 9, 1));
+      put(OWN, own(NOW + 8, 2));
+      damage();
+      chmodSync(ledgers, 0o000);
+      try {
+        expect(refusal().shards.map((s) => s.shard)).toEqual(["shared/ledgers"]);
+        expect(restore({ force: true }).clock.physical).toBe(NOW + 8);
+      } finally {
+        chmodSync(ledgers, 0o700);
       }
     },
   );

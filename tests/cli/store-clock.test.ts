@@ -130,6 +130,17 @@ describe("store clock restore", () => {
     expect(JSON.parse(readFileSync(clock, "utf8"))).toEqual({ hlc: `${AHEAD}.0` });
   });
 
+  test("a new process then writes after every record of this device", async () => {
+    await damagedStore();
+    put(SHARD, line({ device: "dev-a", physical: AHEAD, counter: 7, id: 1 }));
+    const note = () => runCli(["brain", "note", "after"], { env: env(), stdin: "" });
+    expect((await note()).returncode).not.toBe(0);
+    expect((await cli(["clock", "restore"])).returncode).toBe(0);
+    expect((await note()).returncode).toBe(0);
+    const log = readFileSync(join(root, "shared", "log", "dev-a", "2126-01.jsonl"), "utf8");
+    expect(JSON.parse(log.trimEnd()).hlc).toBe(`${AHEAD}.8`);
+  });
+
   test("refuses while a shard does not read whole, and goes on with --force", async () => {
     const clock = await damagedStore();
     const good = line({ device: "dev-a", physical: AHEAD, id: 1 });

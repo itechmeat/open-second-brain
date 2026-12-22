@@ -82,6 +82,20 @@ describe("the stream reader", () => {
     expect(thrownBy(read)).toBe(own);
   });
 
+  test("a checkpoint's error before a record leaves a read, whichever loop answers it", () => {
+    seed(recordLine(1) + recordLine(2));
+    const read = () => {
+      let calls = 0;
+      // The first call is made before the shard is opened.
+      const checkpoint = (): void => void ((calls += 1) > 1 && fail());
+      return readStreamRecords(env.storeRoot, PARTITION, EVENTS, { checkpoint });
+    };
+    expect(thrownBy(read)).toBe(own);
+    // Without a readable identity the reader's own loop answers, not the engine.
+    writeFileSync(join(env.storeRoot, PARTITION, "store.json"), "{");
+    expect(thrownBy(read)).toBe(own);
+  });
+
   test("a filter's error on the first read keeps no tail, and the next read is whole", () => {
     seed(recordLine(1) + recordLine(2));
     const tails: ShardTails = new Map();
