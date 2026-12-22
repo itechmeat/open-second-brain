@@ -21,6 +21,8 @@ import { join } from "node:path";
 
 import { runCli as baseRunCli, type RunCliOptions, type RunResult } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { fakeCredential } from "../helpers/fake-credentials.ts";
+import { traceCliRoute } from "../helpers/route-load-trace.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -126,5 +128,33 @@ describe("the onboarding checklist carries the same field", () => {
     const ownership = payload["data_ownership"] as Record<string, unknown>;
     expect(ownership["vault"]).toBe(vault);
     expect(ownership["backing"]).toBeDefined();
+  });
+});
+
+describe("the statement opens secret custody only for a key kept in the store", () => {
+  /** The files that hold, read or decrypt the store of secrets, and its door. */
+  const CUSTODY = [
+    "src/core/brain/secrets/crypto.ts",
+    "src/core/brain/secrets/envelope.ts",
+    "src/core/brain/secrets/index.ts",
+    "src/core/brain/secrets/store.ts",
+    "src/core/brain/secrets/value-cipher.ts",
+  ];
+
+  /** The custody files an apply loads, which ends by making the statement. */
+  function custodyOfAnApply(key: string): string[] {
+    const env = { ...envBase(), TAVILY_API_KEY: key };
+    const args = ["install", "--target", "cursor", "--apply", "--yes"];
+    const trace = traceCliRoute(args, env, home, "2026-11-15T12:00:00.000Z");
+    expect([trace.exitCode, trace.stdout.includes(CLOSE_HEADING)]).toEqual([0, true]);
+    return trace.files.filter((file) => CUSTODY.includes(file));
+  }
+
+  test("a key given in the environment loads no custody file", () => {
+    expect(custodyOfAnApply(fakeCredential("tvly-", "fixture-key"))).toEqual([]);
+  });
+
+  test("a key that refers to the store opens the door of custody", () => {
+    expect(custodyOfAnApply(fakeCredential("$", "secret:", "research-key"))).toEqual(CUSTODY);
   });
 });

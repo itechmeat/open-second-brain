@@ -102,7 +102,7 @@ File names without a top folder are relative to `src/core/`. Every slice also ca
 
 - [ ] 3.1 Add `loadInstallBlockSafe` and `loadBrainConfig` to `settingReads`, with the comparison against their owner in the door test of policy.
 - [ ] 3.2 `InstallEnv` carries the reader of the install settings. Every caller of `buildInstallEnv` that asks for a setting passes it. `settings.ts` refuses by name without it.
-- [ ] 3.3 `measureDataOwnership` becomes asynchronous and opens the secrets door only for a key that is a reference to the store. The assertions of its tests stay; a test shows that no custody file is loaded without such a key.
+- [x] 3.3 `measureDataOwnership` becomes asynchronous and opens the secrets door only for a key that is a reference to the store. The assertions of its tests stay; a test shows that no custody file is loaded without such a key.
 - [x] 3.4 `doctor-readiness.ts` opens the two groups of the decision model inside its probes.
 - [ ] 3.5 `token-source.ts` imports its three reads from the secrets door. The two exports of the serving door keep their names; the shim `src/mcp/token-source.ts` keeps its target.
 - [ ] 3.6 `ensureBrainStore` takes the two claims, and `bootstrapBrain` passes them on when it is called without a vault. The three entries pass them from the owners, or from their doors once those exist. The messages and the order of claim and binding stay.

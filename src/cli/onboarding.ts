@@ -267,7 +267,7 @@ export async function buildOnboardingChecklist(
   // two surfaces cannot answer differently about where the search index
   // landed or which outbound integrations are configured. This checklist
   // supplies only the vault and the live adapter registry.
-  const data_ownership = measureDataOwnership(
+  const data_ownership = await measureDataOwnership(
     {
       searchOperations,
       platformDirsEnv: processDirsEnv(),
