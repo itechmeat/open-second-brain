@@ -318,6 +318,29 @@ describe("a page named by its path", () => {
 });
 
 describe("a page reached another way", () => {
+  test("an ordinary note that quotes the id line of a page stays writable", () => {
+    const line = "<!-- open-second-brain-view store=S page=rules.md -->";
+    const note = join(env.vault, "How the view works.md");
+    for (const quoted of [
+      `# The view\n\n\`\`\`markdown\n${line}\n\n# Rules\n\`\`\`\n\nThat is a page.\n`,
+      `~~~~\n~~~\n${line}\n~~~~\n`,
+      `The line \`${line}\` names it.\n`,
+      "<!-- open-second-brain-view store=S page=\n",
+    ]) {
+      writeFileSync(note, quoted);
+      atomicWriteFileSync(note, `${quoted}More.\n`);
+      expect(readFileSync(note, "utf8")).toBe(`${quoted}More.\n`);
+    }
+    for (const page of [
+      `\uFEFF${line}\r\n\r\n# Rules\r\n`,
+      `---\ntags: [mine]\n---\n# My title\n\n${line}\n`,
+      `\`\`\`\nmine\n\`\`\`\n${line}\n`,
+    ]) {
+      writeFileSync(note, page);
+      expect(() => atomicWriteFileSync(note, "- forged\n")).toThrow(ViewPageWriteError);
+    }
+  });
+
   test("the shared writers refuse every page, with any configuration and through a link", () => {
     delete process.env[VIEW_TARGET_ENV];
     for (const rel of viewPages()) {

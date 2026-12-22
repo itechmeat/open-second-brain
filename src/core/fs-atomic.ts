@@ -198,11 +198,28 @@ export interface RenameRetrySeams {
  * (`view/pages.ts`, `view/topic-pages.ts`), at the start of any line: an
  * owner may have put a property block or a title above it.
  */
-const VIEW_PAGE_LINE_RE = /^\uFEFF?[ \t]*<!-- open-second-brain-view store=\S+ page=/mu;
+const VIEW_PAGE_LINE_RE =
+  /^\uFEFF?[ \t]*<!-- open-second-brain-view store=\S+ page=\S.*?-->[ \t]*\r?$/mu;
+/** A line that opens or closes a fenced block, with the fence's own characters. */
+const FENCE_LINE_RE = /^ {0,3}(`{3,}|~{3,})(.*)$/u;
 
-/** Whether `text` is a page of the human view, by the id line the view writer gives it. */
+/**
+ * Whether `text` is a page of the human view, by the id line the view
+ * writer gives it. One quoted in a fenced block is an example: a note that
+ * explains the view stays an ordinary note.
+ */
 export function isViewPageText(text: string): boolean {
-  return VIEW_PAGE_LINE_RE.test(text);
+  if (!VIEW_PAGE_LINE_RE.test(text)) return false;
+  let fence: string | null = null;
+  for (const line of text.split(/\r?\n/u)) {
+    const [, mark, rest] = FENCE_LINE_RE.exec(line) ?? [];
+    if (fence !== null) {
+      if (mark?.startsWith(fence) === true && rest!.trim() === "") fence = null;
+    } else if (mark !== undefined && !(mark.startsWith("`") && rest!.includes("`"))) {
+      fence = mark;
+    } else if (VIEW_PAGE_LINE_RE.test(line)) return true;
+  }
+  return false;
 }
 
 /**
