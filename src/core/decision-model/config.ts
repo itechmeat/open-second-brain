@@ -33,6 +33,7 @@ import { assertHttpEgressEndpoint } from "../egress/http-endpoint.ts";
 import {
   SecretReferenceError,
   isSecretReferenceValue,
+  operationConfigPath,
   type PlatformDirsEnv,
 } from "../paths/index.ts";
 import { envOrConfig } from "../validate.ts";
@@ -361,15 +362,15 @@ function thresholdsStoreFor(opts: ResolveDecisionModelOptions): DecisionThreshol
 
 /**
  * The thresholds store path beside the configuration file the caller
- * resolves: the file `OPEN_SECOND_BRAIN_CONFIG` names in `env` when that is
- * a non-empty string, else beside the default configuration path the
+ * resolves: the file the running operation was given, the file
+ * `OPEN_SECOND_BRAIN_CONFIG` names in `env` when that is a non-empty string, else beside the default configuration path the
  * caller passed. Pure; composition, hooks, scripts and host code call it.
  */
 export function decisionThresholdsPathFor(
   env: Readonly<Record<string, string | undefined>>,
   defaultConfigPath: string,
 ): string {
-  const explicit = env["OPEN_SECOND_BRAIN_CONFIG"];
+  const explicit = operationConfigPath() ?? env["OPEN_SECOND_BRAIN_CONFIG"];
   const configPath = typeof explicit === "string" && explicit !== "" ? explicit : defaultConfigPath;
   return decisionThresholdsPath(configPath);
 }

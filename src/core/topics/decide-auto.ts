@@ -106,6 +106,7 @@ export async function prepareClosedQuestions(
   try {
     const configPath = options.configPath;
     const configOpt = { configPath };
+    // No question is produced and no model asked for a pass that is refused.
     const gate = assertDreamOwner(vault, { live: true, ...configOpt });
     if (gate.status !== "owner") return undefined;
     if (readDeviceId(options.configPath) === null) return undefined;

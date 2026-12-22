@@ -12,7 +12,7 @@ import type { McpPayload, McpServerEntry } from "./types.ts";
 import type { InstallOrigin } from "./origin.ts";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { resolveDefaultConfigPath, type ConfigPathEnv } from "../config.ts";
+import { configPathFromEnv, type ConfigPathEnv } from "../paths/index.ts";
 
 export class PayloadError extends Error {
   constructor(message: string) {
@@ -38,7 +38,7 @@ export function shouldIncludeConfigPath(
   const env = { ...source.env };
   delete env["OPEN_SECOND_BRAIN_CONFIG"];
   delete env["XDG_CONFIG_HOME"];
-  const serverDefault = resolveDefaultConfigPath({ ...source, env });
+  const serverDefault = configPathFromEnv({ ...source, env });
   return resolve(configPath) !== resolve(serverDefault);
 }
 

@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9019755 bytes
-# Maximum unpacked size: 30869085 bytes
+# Maximum packed size: 9036233 bytes
+# Maximum unpacked size: 30928620 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -1405,6 +1405,7 @@ src/core/pulse/change-values.ts
 src/core/pulse/checkpoint-plan.ts
 src/core/pulse/constants.ts
 src/core/pulse/details-blocks.ts
+src/core/pulse/dispatcher-host.ts
 src/core/pulse/fold.ts
 src/core/pulse/format.ts
 src/core/pulse/group-order.ts
@@ -1413,6 +1414,7 @@ src/core/pulse/i18n.ts
 src/core/pulse/identity.ts
 src/core/pulse/language-rule.ts
 src/core/pulse/listing.ts
+src/core/pulse/model-operations.ts
 src/core/pulse/move-fold.ts
 src/core/pulse/move-plan.ts
 src/core/pulse/move.ts
@@ -1436,6 +1438,7 @@ src/core/pulse/rename.ts
 src/core/pulse/replace-fold.ts
 src/core/pulse/replace-plan.ts
 src/core/pulse/reply.ts
+src/core/pulse/required.ts
 src/core/pulse/resolver.ts
 src/core/pulse/seen-plan.ts
 src/core/pulse/seen.ts
@@ -1578,6 +1581,7 @@ src/core/runtime/permission-warnings.ts
 src/core/runtime/platform-dirs.ts
 src/core/runtime/process-alive.ts
 src/core/runtime/process-identity.ts
+src/core/runtime/pulse-command.ts
 src/core/runtime/quote-check-modes.ts
 src/core/runtime/run-program.ts
 src/core/runtime/secret-invocation.ts

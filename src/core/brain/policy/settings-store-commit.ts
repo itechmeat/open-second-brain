@@ -108,6 +108,8 @@ export function storeCommit(
       {
         vault: ctx.vault,
         configPath: ctx.configPath,
+        // Also when an enclosing operation is private: refused, not lost.
+        sharedOnly: true,
         ...(ctx.store !== undefined ? { store: ctx.store } : {}),
         ...(ctx.readFrom !== undefined ? { readFrom: ctx.readFrom } : {}),
       },

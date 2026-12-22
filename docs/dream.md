@@ -34,7 +34,16 @@ anything.
    once; on another device it records a request that the owner's device
    hands over the next time it looks (a pass, `o2b dream owner`, a session
    start). `--here --force` takes the role at once when the old owner is
-   lost; `--release` gives it up.
+   lost; `--release` gives it up. A release names the last day this
+   device covered, so it is refused while a line that may hold a later day
+   cannot be read: the refusal names the file, a pending request stays
+   pending, and `o2b dream owner` and doctor say why. Restore or sync the
+   file, let the next pass cover a day, or take the role on the other device
+   with `--here --force`. The next owner, whether the release named it or
+   nobody, waits until the day the release names has synced. If the old
+   machine is gone for good and that day will never arrive, run
+   `o2b dream owner --here --force` on the machine that waits: it goes on
+   from the days it holds, and may evaluate a day again.
 4. **Any agent on the owner's device** may start the pass; the gate is the
    device. The pass summary names the owner and the agent that started it.
 
@@ -166,6 +175,36 @@ start, except one line, at most once a day, when the owner has covered no
 window for more than three days: the owner's device and agent, its last
 covered day, and the command that takes the role here (`o2b dream owner
 --here`).
+
+### Two brains on one machine
+
+A pass works on the brain of the config it was given. With `--config <file>`
+on any `o2b dream` verb, or an MCP server started with `--config`, every read
+and write is of that file's vault and store, whatever
+`OPEN_SECOND_BRAIN_CONFIG` names, and the agent a pass starts gets the same
+config. The two variables that name a place directly, `VAULT_DIR` and
+`OPEN_SECOND_BRAIN_STORE_ROOT`, still outrank the vault and store of every
+config, a given one too: unset them before a pass on another brain.
+
+### What a pass never replaces
+
+On a brain that is still served from its files, a retired rule or a consumed
+signal can meet another text under its name. The text that is there stays.
+The rule retires as `ret-<slug>-2`, the signal is kept as `sig-<date>-<slug>-2`
+with the same id inside, and the log and the rules name them that way. A
+retirement that cannot be written leaves the rule active and is reported as a
+`retire-failed` warning with the reason. A signal that cannot be renamed
+stops the pass with an error that names it, before any rule is written.
+
+### When nothing may be written
+
+While the vault is frozen (`o2b brain freeze`), or a store migration, its
+rollback or the removal of the legacy tree holds this machine, a pass is
+refused before its first write, and so are a staged pass, a single step
+that writes and a change of the work queue. No model is asked, no automatic
+pass is started, and the refusal does not count as a failed day. Answers
+already accepted in the queue wait and are applied by the first pass after
+that.
 
 ### The state of the day
 

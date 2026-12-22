@@ -120,7 +120,11 @@ function adoptLocked(
         },
       },
     ],
-    { store, ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}) },
+    {
+      store,
+      sharedOnly: true,
+      ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
+    },
   );
   pokePulseWake(store.deviceStateDir);
   return { kind: "adopted", key, target: project, items: legacyItemsOf(fold, key) };

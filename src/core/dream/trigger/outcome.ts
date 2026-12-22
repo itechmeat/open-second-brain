@@ -31,7 +31,7 @@ import { dirname } from "node:path";
 
 import { discoverConfig, defaultConfigPath } from "../../config.ts";
 import { isLockBusy, isLockContention } from "../../store/local-lock.ts";
-import { DreamNotOwnerError, openDreamOwnerStore } from "../owner/gate.ts";
+import { DreamNotOwnerError, isDreamStop, openDreamOwnerStore } from "../owner/gate.ts";
 import { readDreamOwner, withDreamPassLock } from "../owner/owner.ts";
 import {
   describeWaitingGroup,
@@ -570,10 +570,13 @@ export function recordDreamOutcomeResult(
 ): DreamOutcomeRecording {
   const { result } = options;
   if ("threw" in result) {
+    // A frozen brain or a migration stopped it: no attempt failed, and the
+    // day stays open for the first check after the stop.
     // The dream pass lock another pass holds: that pass records its own.
     // A store lock that stayed busy is this pass's ending, recorded below.
     if (
       result.threw instanceof DreamNotOwnerError ||
+      isDreamStop(result.threw) ||
       (isLockContention(result.threw) && !isLockBusy(result.threw))
     ) {
       return SKIPPED;

@@ -801,7 +801,8 @@ folder, none of them synced:
 2. `pulse/watch.log`: the service's log, its last 200 lines: the start,
    each machine config value it ignored, each change it wrote with the
    record's time, the arrival time, the page rewrite time and the snapshot
-   time, a partial read, the renumbers it appended, a wake, a failed check,
+   time, a partial read, the renumbers it appended or why the store refuses
+   them (once), a wake, a failed check,
    a start by a session, the stop.
 3. `pulse/watch-run.log`: the error output of a service that `o2b brain
    pulse open` or a session start started in the background, appended; at
