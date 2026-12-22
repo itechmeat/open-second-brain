@@ -18,9 +18,8 @@ import { TOPIC_USE_QUESTION_VERSION } from "../decision-model/questions-topics.t
  * The `verdict` field of a store record a dream-time use wrote in
  * `enforce`. Identifiers and numbers only - never text.
  */
-export type { TopicVerdictBody } from "../dream/topic-plan-types.ts";
-import type { TopicVerdictBody } from "../dream/topic-plan-types.ts";
-import type { DreamWorkState } from "../dream/queue/fold.ts";
+export type { TopicVerdictBody } from "../dream/index.ts";
+import type { DreamWorkState, TopicVerdictBody } from "../dream/index.ts";
 import { MissingOperationError, requireOperationFacts } from "../paths/index.ts";
 import type { StorePartition } from "../store/constants.ts";
 import type { StoreRecord } from "../store/envelope.ts";

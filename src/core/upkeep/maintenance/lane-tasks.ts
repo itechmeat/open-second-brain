@@ -15,12 +15,13 @@
  * refused declaration by name for the surface to report.
  */
 
+import { openDream, type DreamHost } from "../../dream/index.ts";
+import { AGENT_PROGRAMS } from "../../runtime/run-program.ts";
+import { RUNNING_PROCESS } from "../../runtime/process-alive.ts";
+import { machinePlace } from "../../config.ts";
 import "../../board/dream-operations.ts";
-import { dream } from "../../dream/dream.ts";
-import { assertDreamOwner, DreamNotOwnerError, isDreamStop } from "../../dream/owner/gate.ts";
 import { decideBudgetWithin, prepareClosedQuestions } from "../../topics/decide-auto.ts";
 import { readBoardDreamLogs } from "../../board/dream-reads.ts";
-import { holdDreamRunClaim, recordDreamOutcome } from "../../dream/trigger/outcome.ts";
 import { defaultConfigSnapshotGate } from "../../snapshots/snapshot-gate.ts";
 import { appendMetric } from "../../audit/metrics.ts";
 import type { ProgressSink } from "../../brain/progress.ts";
@@ -43,7 +44,6 @@ import { createLaneReindex, type LaneReindex } from "./reindex-task.ts";
 import { runRelinkAnchors, type RelinkAnchorsReport } from "./relink-anchors-task.ts";
 import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
 import type { BoardHost, PlatformDirsEnv } from "../../paths/index.ts";
-import type { DreamHost } from "../../dream/dream-types.ts";
 import type { SearchGroupsOf } from "../../search/index.ts";
 
 export interface LaneTaskBuildOptions {
@@ -147,13 +147,25 @@ export function buildLaneTasks(
         // spends it first, never more than its own budget, and the dream
         // pass gets the same guard (as the MCP dream tool shares its call's).
         const safeguard = safeguardFor(LANE_TASK.dream);
+        const place = machinePlace(opts.configPath);
+        const {
+          DreamNotOwnerError,
+          assertDreamOwner,
+          dream,
+          holdDreamRunClaim,
+          isDreamStop,
+          loadDreamOperations,
+          loadDreamStatusOperations,
+          recordDreamOutcome,
+          requireDreamOutcome,
+        } = await openDream().groups("operations", "owner", "pass", "run");
         // The dream owner gate before the model work (design D2): on a device
         // that is not the owner the task is skipped with the reason, asks no
         // model, and the lane's other tasks run.
         try {
           assertDreamOwner(vault, {
             live: true,
-            configPath: opts.configPath,
+            place,
           });
         } catch (exc) {
           if (exc instanceof DreamNotOwnerError || isDreamStop(exc)) {
@@ -164,13 +176,20 @@ export function buildLaneTasks(
         // The wall clock the day record is kept on (change
         // `dream-session-trigger`, design D4).
         const startedAt = new Date();
-        const configOpt = { configPath: opts.configPath };
         const deadlineMs = decideBudgetWithin(safeguard.timeoutMs, 0);
+        // Everything the pass and its record are made of is loaded before
+        // the claim and the first write: the front door writes to the work
+        // queue already.
+        const [operations, { decisions }] = await Promise.all([
+          loadDreamOperations(),
+          loadDreamStatusOperations(),
+        ]);
+        requireDreamOutcome({ place, decisions }, "the dream task of the lane");
         // The trigger's claim for the whole live run (front door, pass and
         // outcome), so a session's day check does not start a second one. A
         // claim another run holds throws lock contention here, before the
         // front door, as the pass lock refuses a second pass.
-        const releaseRunClaim = holdDreamRunClaim(opts.configPath, opts.env);
+        const releaseRunClaim = holdDreamRunClaim(place, RUNNING_PROCESS, opts.env);
         try {
           // The closed questions are produced and asked before the pass
           // (change `dream-closed-questions`, design D1); the lane runs live
@@ -184,7 +203,9 @@ export function buildLaneTasks(
                   platformDirsEnv: opts.platformDirsEnv,
                   boardHost: opts.boardHost,
                   o2bCommand: opts.o2bCommand,
-                  configPath: opts.configPath,
+                  place,
+                  agentHost: AGENT_PROGRAMS,
+                  operations,
                   runAt: now,
                   ...(deadlineMs !== undefined ? { deadlineMs } : {}),
                 });
@@ -196,10 +217,11 @@ export function buildLaneTasks(
             dream(
               vault,
               {
+                operations,
                 now,
                 platformDirsEnv: opts.platformDirsEnv,
                 warn: opts.warn,
-                configPath: opts.configPath,
+                place,
                 policy: opts.policy,
                 ...(closedQuestions !== undefined ? { closedQuestions } : {}),
                 ...(boardReads !== undefined ? { boardReads } : {}),
@@ -212,7 +234,8 @@ export function buildLaneTasks(
             recordDreamOutcome(vault, {
               protectToOwner: opts.protectToOwner,
               platformDirsEnv: opts.platformDirsEnv,
-              configPath: opts.configPath,
+              place,
+              decisions,
               startedAt,
               result: { threw: exc },
               by: "lane",
@@ -225,7 +248,8 @@ export function buildLaneTasks(
           recordDreamOutcome(vault, {
             protectToOwner: opts.protectToOwner,
             platformDirsEnv: opts.platformDirsEnv,
-            configPath: opts.configPath,
+            place,
+            decisions,
             startedAt,
             result: { returned: true },
             by: "lane",

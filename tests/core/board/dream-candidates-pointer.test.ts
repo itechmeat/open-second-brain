@@ -20,12 +20,12 @@
  *    device's state holds it before the answer, and after the apply it is
  *    only in this device's board shard and the answer record.
  */
+import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { withBoardApplyReads } from "../../../src/core/board/board-candidates-operation.ts";
 import { BOARD_CANDIDATES_PROMPT } from "../../../src/core/board/board-item-spec.ts";
 import { readLocal } from "../../../src/core/board/action-writes.ts";
 import * as provenance from "../../../src/core/board/provenance.ts";
@@ -50,6 +50,7 @@ import {
   type OpsEnv,
 } from "./fixtures/dream-operations.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { TEST_WORK } from "../../helpers/dream-queue-fixtures.ts";
 
 let env: OpsEnv | undefined;
 afterEach(() => {
@@ -82,7 +83,14 @@ async function serveOn(
   item: Parameters<NonNullable<ReturnType<typeof dreamWorkOperation>>["currentInput"]>[0],
 ) {
   const serve = dreamWorkOperation(CANDIDATES)!.serve!;
-  return serve(item, { store, vault: null, now: Date.now(), boardHost: BOARD_HOST });
+  return serve(item, {
+    place: testPlace(),
+    store,
+    vault: null,
+    now: Date.now(),
+    work: TEST_WORK,
+    boardHost: BOARD_HOST,
+  });
 }
 
 /** A log with one request of the user. */
@@ -310,7 +318,7 @@ describe("the apply takes the turns from the reads made before the pass (part B 
     await fakeAgent(e, answer);
     rmSync(path);
     const reads = await readsOf(e.d);
-    withBoardApplyReads(reads, () => applyAccepted(queueOf(e)));
+    applyAccepted(queueOf(e), reads === null ? {} : { boardReads: reads });
     expect(itemsOf(e)[0]!.applied?.effects).toEqual(["rejected:log-changed"]);
     writeFileSync(path, bytes);
     await boardPass(e);

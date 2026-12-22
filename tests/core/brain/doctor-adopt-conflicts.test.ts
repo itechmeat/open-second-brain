@@ -29,6 +29,7 @@ import { treeSnapshot } from "../../helpers/vault-digest.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -43,6 +44,7 @@ function run(e: StoreEnv): DoctorFindings {
     {
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       vault: e.vault,
       now: new Date(),

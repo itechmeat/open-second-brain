@@ -5,6 +5,7 @@
  * transferred; the old lease is judged by its generation and owner, and
  * the second device takes the item after the lease expires.
  */
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 
 import {
@@ -59,7 +60,7 @@ test("the second device folds the same states and takes the item after expiry", 
   const a = m.open("dev-a");
   claimDreamOwner(a, "claude", human);
   claimSettled(a, readDreamOwner(a, now));
-  const qa = dreamQueueOn(a, { vault: null, writer: "o2b", now });
+  const qa = dreamQueueOn(a, { place: testPlace(), vault: null, writer: "o2b", now });
   const spec = (subject: string) => ({
     operation: FIXTURE_CLOSED,
     subject,
@@ -90,7 +91,7 @@ test("the second device folds the same states and takes the item after expiry", 
   expect(summary(b)).toEqual(summary(a));
   expect(summary(b)).toEqual([{ id, state: "leased", generation: 1 }]);
 
-  const qb = dreamQueueOn(b, { vault: null, writer: "o2b", now });
+  const qb = dreamQueueOn(b, { place: testPlace(), vault: null, writer: "o2b", now });
   // An answer under the lease the previous owner granted is refused.
   const late = answerWork(qb, {
     item: id,

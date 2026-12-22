@@ -7,6 +7,7 @@ module core/brain/secrets
 module core/brain/sessions
 module core/claims
 module core/decision-model
+module core/dream
 module core/fs
 module core/integrity
 module core/paths

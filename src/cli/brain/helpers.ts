@@ -25,6 +25,7 @@
  * file because they are tiny and called by every verb.
  */
 
+import type { DreamStatusOperations } from "../../core/dream/index.ts";
 import {
   defaultConfigPath,
   resolveAgentName,
@@ -71,7 +72,11 @@ import type {
   SourceReadPort,
 } from "../../core/brain/portability/index.ts";
 import type { BacklinkIndexPort, OrphanSessionPort } from "../../core/brain/link-graph/index.ts";
-import type { RuleCallerPort } from "../../core/rules/index.ts";
+import type {
+  RuleCallerPort,
+  RulesDreamScanGroup,
+  RulesSignalsGroup,
+} from "../../core/rules/index.ts";
 
 import { CliError, parseFlags, type FlagsSchema } from "../argparse.ts";
 import {
@@ -449,13 +454,19 @@ export async function doctorReadOperations(): Promise<
     Pick<NotesPageIdsGroup, "pageIdToPath" | "reportMergeChain"> &
     MarkerGrammarPort &
     BacklinkIndexPort &
-    OrphanSessionPort
+    OrphanSessionPort &
+    RulesDreamScanGroup &
+    DreamStatusOperations["decisions"] &
+    DreamStatusOperations["settings"]
 > {
+  const { openDream } = await import("../../core/dream/index.ts");
+  const { loadDreamStatusOperations } = await openDream().operations();
+  const { decisions, settings } = await loadDreamStatusOperations();
   const rules = await (
     await import("../../core/rules/index.ts")
   )
     .openRules()
-    .groups("pages", "pageRecords", "preferences", "signals");
+    .groups("dreamScan", "pages", "pageRecords", "preferences", "signals");
   const links = await (
     await import("../../core/brain/link-graph/index.ts")
   )
@@ -474,6 +485,11 @@ export async function doctorReadOperations(): Promise<
     storePagesIn: rules.storePagesIn,
     storeMemoryRead: rules.storeMemoryRead,
     parseSignal: rules.parseSignal,
+    buildChainLookup: rules.buildChainLookup,
+    legacyMemoryPage: rules.legacyMemoryPage,
+    parsePreferenceMeta: rules.parsePreferenceMeta,
+    parseSignalPage: rules.parseSignalPage,
+    storeMemoryPages: rules.storeMemoryPages,
     buildBacklinkIndex: links.buildBacklinkIndex,
     ORPHAN_SESSION_SITE: links.ORPHAN_SESSION_SITE,
     collectKnownSessionIds: links.collectKnownSessionIds,
@@ -484,6 +500,11 @@ export async function doctorReadOperations(): Promise<
     pageIdToPath: notes.pageIdToPath,
     reportMergeChain: notes.reportMergeChain,
     markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR,
+    decisionModelModeFor: decisions.decisionModelModeFor,
+    decisionThresholdsPathFor: decisions.decisionThresholdsPathFor,
+    mayShareRecord: decisions.mayShareRecord,
+    resolveDecisionModelConfig: decisions.resolveDecisionModelConfig,
+    loadBrainConfig: settings.loadBrainConfig,
   };
 }
 

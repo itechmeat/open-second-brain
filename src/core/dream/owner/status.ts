@@ -5,9 +5,10 @@
  * (design D3) and counts as the catch-up of the claim settle rule.
  */
 
-import { UNCONFIGURED_AGENT_NAME, resolveAgentName } from "../../config.ts";
-import { loadBrainConfig } from "../../brain/policy/load.ts";
-import { lookAtDreamOwner, openDreamOwnerStore } from "./gate.ts";
+import { requirePolicyOperations, UNCONFIGURED_AGENT_NAME } from "../../paths/index.ts";
+import type { PolicyDreamSettingsGroup } from "../../brain/policy/index.ts";
+import type { DreamPlace } from "../place.ts";
+import { lookAtDreamOwner, openDreamOwnerStore, requireDreamPlace } from "./gate.ts";
 import type { DreamOwnerRequestOutcome } from "./fold.ts";
 import { claimSeen, readDreamOwner, releaseBlocked } from "./owner.ts";
 import { DreamOwnerSettingsUnreadableError } from "./owner.ts";
@@ -44,7 +45,14 @@ export interface DreamOwnerStatus {
   readonly declaredPrimaryAgent: string | null;
 }
 
-function declaredPrimaryAgent(vault: string | null, configPath: string): string | null {
+/** The settings reader a status takes for the declared `primary_agent`. */
+export type DreamOwnerStatusReads = Pick<PolicyDreamSettingsGroup, "loadBrainConfig">;
+
+function declaredPrimaryAgent(
+  { loadBrainConfig }: DreamOwnerStatusReads,
+  vault: string | null,
+  configPath: string,
+): string | null {
   try {
     return loadBrainConfig(vault, configPath).primary_agent;
   } catch {
@@ -59,11 +67,13 @@ function declaredPrimaryAgent(vault: string | null, configPath: string): string 
  */
 export function dreamOwnerStatus(
   vault: string | null,
-  options: { readonly look: boolean },
-  configPath: string,
+  options: { readonly look: boolean; readonly settings: DreamOwnerStatusReads },
+  place: DreamPlace,
 ): DreamOwnerStatus {
-  const declared = declaredPrimaryAgent(vault, configPath);
-  const opened = openDreamOwnerStore(vault, configPath);
+  const { configPath } = requireDreamPlace(place, "dreamOwnerStatus");
+  requirePolicyOperations(options.settings, ["loadBrainConfig"], "dreamOwnerStatus");
+  const declared = declaredPrimaryAgent(options.settings, vault, configPath);
+  const opened = openDreamOwnerStore(vault, place);
   if (opened.store === null) {
     return {
       enforced: false,
@@ -85,7 +95,7 @@ export function dreamOwnerStatus(
   let unsettled = false;
   try {
     if (options.look) {
-      const look = lookAtDreamOwner(store, { configPath });
+      const look = lookAtDreamOwner(store, { place });
       state = look.state;
       releasedTo = look.released;
       unsettled = !look.settled;
@@ -130,8 +140,8 @@ export function dreamOwnerStatus(
 }
 
 /** The agent name this machine runs as, or `null` when none is configured. */
-export function configuredAgentName(configPath: string | undefined): string | null {
-  const name = resolveAgentName(configPath).trim();
+export function configuredAgentName(place: DreamPlace): string | null {
+  const name = requireDreamPlace(place, "configuredAgentName").agentName().trim();
   return name.length === 0 || name === UNCONFIGURED_AGENT_NAME ? null : name;
 }
 

@@ -20,10 +20,7 @@ import { preferencePath } from "../../../src/core/brain/paths.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { buildBeliefEvolution } from "../../../src/core/brain/temporal/belief-evolution.ts";
 import { buildTimelineIndex } from "../../../src/core/brain/temporal/build-index.ts";
-import {
-  classifyFreshnessTrend,
-  type FreshnessTrend,
-} from "../../../src/core/brain/temporal/freshness-trend.ts";
+import { classifyFreshnessTrend, type FreshnessTrend } from "../../../src/core/paths/index.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 
 const NOW = Date.UTC(2026, 5, 1, 12, 0, 0); // 2026-06-01T12:00:00Z

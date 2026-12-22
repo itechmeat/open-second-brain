@@ -6,10 +6,10 @@
  * `intake.test.ts`, sharing its fixture module (the transcripts) and the
  * queue operations' fixtures.
  */
+import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
 import { readLocal } from "../../../src/core/board/action-writes.ts";
-import { withBoardApplyReads } from "../../../src/core/board/board-candidates-operation.ts";
 import type { BoardCard } from "../../../src/core/board/fold-types.ts";
 import { dreamWorkOperation } from "../../../src/core/dream/queue/operations.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
@@ -26,6 +26,7 @@ import {
   type OpsEnv,
 } from "./fixtures/dream-operations.ts";
 import type { FixtureTurn } from "./fixtures/intake.ts";
+import { TEST_WORK } from "../../helpers/dream-queue-fixtures.ts";
 
 let env: OpsEnv | undefined;
 afterEach(() => {
@@ -86,12 +87,18 @@ describe("a dream candidate joins a card only on the same capture (14.1d)", () =
     const [item] = itemsOf(e);
     // What the first run wrote before it stopped: its first candidate only.
     const reads = await readsOf(e.d);
-    withBoardApplyReads(reads, () =>
-      dreamWorkOperation(CANDIDATES)!.apply(
-        item!,
-        { ...item!.answer!, value: { candidates: [both.candidates[0]] } },
-        { store: e.store(), vault: e.d.e.vault, now: Date.now(), boardHost: BOARD_HOST },
-      ),
+    dreamWorkOperation(CANDIDATES)!.apply(
+      item!,
+      { ...item!.answer!, value: { candidates: [both.candidates[0]] } },
+      {
+        place: testPlace(),
+        store: e.store(),
+        vault: e.d.e.vault,
+        now: Date.now(),
+        work: TEST_WORK,
+        boardHost: BOARD_HOST,
+        ...(reads === null ? {} : { boardReads: reads }),
+      },
     );
     expect(titled(e, "renew the passport").length).toBe(1);
     expect(titled(e, "water the plants").length).toBe(0);

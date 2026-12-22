@@ -6,6 +6,7 @@
  * task 3.1). Every session is the fake agent (`fake-dream-agent.ts`)
  * talking to a real `o2b mcp --tool-profile dream-executor` server.
  */
+import { testAgentStateDir, testPlace } from "../../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { agentOperations, runAgentExecutor } from "../../../helpers/dream-assembly.ts";
@@ -23,6 +24,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { agentFixture, AGENT_TEXT, type AgentFixture } from "./fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import { testDreamStatus } from "../../../helpers/dream-operations.ts";
 
 let x: AgentFixture;
 
@@ -44,7 +46,7 @@ function run(
   return runAgentExecutor(x.f.queue, x.owner(), {
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
-    configPath: x.f.configPath,
+    place: testPlace(x.f.configPath),
     env: x.env(command, { OPEN_SECOND_BRAIN_DREAM_AGENT_BUDGET_MS: "30000", ...extra }),
     ...options,
   });
@@ -70,7 +72,7 @@ describe("runAgentExecutor", () => {
       expect(item.answer).toMatchObject({ agent: "custom", model: "fake-model-1" });
     }
     expect(leftovers()).toEqual([]);
-    expect(readDreamAgentLastRun()).toMatchObject({
+    expect(readDreamAgentLastRun(testAgentStateDir())).toMatchObject({
       status: "ran",
       agent: "custom",
       model: "fake-model-1",
@@ -89,7 +91,11 @@ describe("runAgentExecutor", () => {
     expect(result).toMatchObject({ status: "ran", answered: 5 });
     expect(states()).toEqual(["accepted", "accepted", "accepted", "accepted", "accepted"]);
     expect(leftovers()).toEqual([]);
-    expect(readDreamAgentLastRun()).toMatchObject({ status: "ran", answered: 5, failed: false });
+    expect(readDreamAgentLastRun(testAgentStateDir())).toMatchObject({
+      status: "ran",
+      answered: 5,
+      failed: false,
+    });
   }, 90_000);
 
   test("a session that exits early: its lease is released and the item is offered again", async () => {
@@ -123,7 +129,7 @@ describe("runAgentExecutor", () => {
     const result = await runAgentExecutor(x.f.queue, x.owner(), {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      configPath: x.f.configPath,
+      place: testPlace(x.f.configPath),
       env: x.env(first, { OPEN_SECOND_BRAIN_DREAM_AGENT_BUDGET_MS: "30000" }, [second, third]),
     });
     expect(result.status === "ran" && result.runs.map((r) => [r.ended, r.answered])).toEqual([
@@ -138,14 +144,14 @@ describe("runAgentExecutor", () => {
     const none = await runAgentExecutor(x.f.queue, x.owner(), {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      configPath: x.f.configPath,
+      place: testPlace(x.f.configPath),
       env: { ...process.env },
     });
     expect(none).toEqual({ status: "skipped", reason: "no-command" });
     const unverified = await runAgentExecutor(x.f.queue, x.owner(), {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      configPath: x.f.configPath,
+      place: testPlace(x.f.configPath),
       env: x.env(x.command("answer-all")),
     });
     expect(unverified).toEqual({ status: "skipped", reason: "unverified" });
@@ -156,7 +162,7 @@ describe("runAgentExecutor", () => {
     x.text("a");
     const result = await run("answer-all", {}, { callerRemainingMs: 100_000 });
     expect(result).toEqual({ status: "skipped", reason: "no-time" });
-    expect(readDreamAgentLastRun()?.status).toBe("no-time");
+    expect(readDreamAgentLastRun(testAgentStateDir())?.status).toBe("no-time");
     expect(states()).toEqual(["waiting"]);
   });
 
@@ -236,7 +242,7 @@ describe("the environment of a session", () => {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       // As `--config ./config.yaml` hands it on; the agent has a folder of its own.
-      configPath: relative(process.cwd(), x.f.configPath),
+      place: testPlace(relative(process.cwd(), x.f.configPath)),
       env: x.env(command, {
         OPEN_SECOND_BRAIN_DREAM_AGENT_BUDGET_MS: "30000",
         OPEN_SECOND_BRAIN_CONFIG: join(x.f.m.parent, "another-brain.yaml"),
@@ -278,7 +284,7 @@ describe("the front door", () => {
     const ran = await prepareClosedQuestions(null, {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      configPath: x.f.configPath,
+      place: testPlace(x.f.configPath),
       env: x.env(command),
       deadlineMs: 100_000,
     });
@@ -293,7 +299,7 @@ describe("the front door", () => {
     const ran = await prepareClosedQuestions(null, {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      configPath: x.f.configPath,
+      place: testPlace(x.f.configPath),
       env: x.env(command, { OPEN_SECOND_BRAIN_DREAM_AGENT_BUDGET_MS: "30000" }),
     });
     expect(ran?.agent).toEqual({ status: "ran", answered: 1 });
@@ -303,15 +309,22 @@ describe("the front door", () => {
 
 describe("agentOperations", () => {
   test("text operations always; closed ones only when the decision model does not answer them", () => {
-    const none = agentOperations(x.f.configPath, {}, restrictToOwner, processDirsEnv());
+    const none = agentOperations(
+      testPlace(x.f.configPath),
+      {},
+      restrictToOwner,
+      processDirsEnv(),
+      testDreamStatus.decisions,
+    );
     expect(none).toContain(AGENT_TEXT);
     expect(none).toEqual(expect.arrayContaining([...CLOSED_OPERATIONS]));
     x.f.tune("topic_route", { route_min: 0.6 });
     const some = agentOperations(
-      x.f.configPath,
+      testPlace(x.f.configPath),
       x.f.env("topic_route:enforce,topic_new:off"),
       restrictToOwner,
       processDirsEnv(),
+      testDreamStatus.decisions,
     );
     expect(some).toContain(AGENT_TEXT);
     expect(some).toContain("topic-new");

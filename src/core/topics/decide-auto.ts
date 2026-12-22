@@ -15,11 +15,20 @@
  * caller, a dry run and a preview never call it: they produce nothing
  * and ask nothing.
  *
- * Fail-open: every error answers `undefined`, and the pass runs as it
- * would with nothing produced.
+ * Fail-open: every error but the refusal of a missing operation answers
+ * `undefined`, and the pass runs as it would with nothing produced.
  */
 
-import { readDeviceId, resolveAgentName } from "../config.ts";
+import type {
+  ClosedQuestionsRun,
+  DreamAgentHost,
+  DreamOperations,
+  DreamPlace,
+  DreamQueue,
+  DreamWorkItem,
+  DreamWorkStateName,
+  ProduceSpec,
+} from "../dream/index.ts";
 import { runAgentExecutor } from "../dream/queue/agent-executor.ts";
 import {
   RELEASE_EGRESS_REFUSED,
@@ -34,16 +43,8 @@ import {
   DreamQueueIncompleteSnapshotError,
   produceWorkBatch,
   readDreamWork,
-  type DreamQueue,
-  type ProduceSpec,
 } from "../dream/queue/queue.ts";
-import {
-  askedAgainOccurrence,
-  DREAM_WORK_LIFE_OVER_NOTE,
-  type DreamWorkStateName,
-} from "../dream/queue/constants.ts";
-import type { DreamWorkItem } from "../dream/queue/fold.ts";
-import type { ClosedQuestionsRun } from "../dream/dream-types.ts";
+import { askedAgainOccurrence, DREAM_WORK_LIFE_OVER_NOTE } from "../dream/queue/constants.ts";
 import { loadBrainConfig } from "../brain/policy/config-exports.ts";
 import type { DecisionProvider } from "../decision-model/index.ts";
 import {
@@ -62,6 +63,7 @@ import {
   MissingOperationError,
   requireOperationFacts,
   requireOwnerProtection,
+  requirePolicyOperations,
   type BoardHost,
   type OwnerProtection,
   type PlatformDirsEnv,
@@ -77,8 +79,12 @@ export interface PrepareClosedQuestionsOptions {
   readonly boardHost: BoardHost;
   /** Builds this checkout's CLI argv prefix for managed model-work sessions. */
   readonly o2bCommand: () => ReadonlyArray<string>;
-  /** The machine config naming the store. */
-  readonly configPath: string;
+  /** This machine under the config naming the store. */
+  readonly place: DreamPlace;
+  /** How the dream agent's program is found and started. */
+  readonly agentHost: DreamAgentHost;
+  /** The operations of the pass about to run: what an item of its queue is reread with. */
+  readonly operations: Pick<DreamOperations, "preferencePageProse">;
   /** Wall clock (default `Date.now`): the budget runs on it. */
   readonly now?: () => number;
   /** The date the dream run is for (its `now`), when it has one. */
@@ -131,9 +137,9 @@ export function dreamModelBudgetMs(vault: string | null, configPath: string): nu
  * Produce the closed questions of the pass about to run and have the
  * decision model answer them, on the dream owner's device. `undefined`
  * when this device is not the owner's, the brain has no store, a shard
- * could not be read, or anything threw. A host operation the caller left
- * out is refused by name before anything is read: it is a defect of the
- * composition, never an absent question run.
+ * could not be read, or anything but a refusal by name was thrown. An
+ * operation the caller left out is refused by name before anything is
+ * read: it is a defect of the composition, never an absent question run.
  */
 export async function prepareClosedQuestions(
   vault: string | null,
@@ -142,27 +148,28 @@ export async function prepareClosedQuestions(
   requireOwnerProtection(options.protectToOwner);
   requireOperationFacts(
     options,
-    ["platformDirsEnv", "boardHost", "o2bCommand"],
+    ["platformDirsEnv", "boardHost", "o2bCommand", "place", "agentHost"],
     "the closed questions",
   );
+  requirePolicyOperations(options.operations, ["preferencePageProse"], "the closed questions");
   try {
-    const configPath = options.configPath;
-    const configOpt = { configPath };
+    const { place } = options;
     // No question is produced and no model asked for a pass that is refused.
-    const gate = assertDreamOwner(vault, { live: true, ...configOpt });
+    const gate = assertDreamOwner(vault, { live: true, place });
     if (gate.status !== "owner") return undefined;
-    if (readDeviceId(options.configPath) === null) return undefined;
+    if (place.readDeviceId() === null) return undefined;
     const clock = options.now ?? Date.now;
     const startedAt = Date.now();
     const budget = Math.min(
-      dreamModelBudgetMs(vault, configPath),
+      dreamModelBudgetMs(vault, place.configPath),
       options.deadlineMs ?? Number.POSITIVE_INFINITY,
     );
     const until = clock() + budget;
     const queue = dreamQueueOn(gate.store, {
       vault,
-      writer: options.agent ?? resolveAgentName(options.configPath),
-      ...configOpt,
+      writer: options.agent ?? place.agentName(),
+      place,
+      preferencePageProse: options.operations.preferencePageProse,
       boardHost: options.boardHost,
     });
     const at = options.runAt?.getTime() ?? clock();
@@ -172,19 +179,15 @@ export async function prepareClosedQuestions(
     // never stuck behind a pass that finds nothing else to change.
     const produce = () => produceTopicQuestions(queue, state, { until, clock });
     const produced = options.background === true ? withBackgroundLockWait(produce) : produce();
-    const executed = await runDecisionExecutor(
-      queue,
-      {
-        until,
-        clock,
-        protectToOwner: options.protectToOwner,
-        platformDirsEnv: options.platformDirsEnv,
-        ...configOpt,
-        ...(options.env !== undefined ? { env: options.env } : {}),
-        ...(options.provider !== undefined ? { provider: options.provider } : {}),
-      },
-      options.configPath,
-    );
+    const executed = await runDecisionExecutor(queue, {
+      until,
+      clock,
+      protectToOwner: options.protectToOwner,
+      platformDirsEnv: options.platformDirsEnv,
+      place,
+      ...(options.env !== undefined ? { env: options.env } : {}),
+      ...(options.provider !== undefined ? { provider: options.provider } : {}),
+    });
     // The launched agent (change `dream-launched-agent`, design D4): what
     // only an agent may answer, under its own budget, clamped to what the
     // caller has left.
@@ -192,7 +195,8 @@ export async function prepareClosedQuestions(
       protectToOwner: options.protectToOwner,
       platformDirsEnv: options.platformDirsEnv,
       o2bCommand: options.o2bCommand,
-      ...configOpt,
+      place,
+      agentHost: options.agentHost,
       ...(options.env !== undefined ? { env: options.env } : {}),
       ...(options.agentBudgetMs !== undefined ? { budgetMs: options.agentBudgetMs } : {}),
       ...(options.deadlineMs !== undefined

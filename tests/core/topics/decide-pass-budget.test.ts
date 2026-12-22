@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { testPlace } from "../../helpers/dream-place.ts";
 /**
  * The model budget of a pass (change `dream-closed-questions`, design
  * D4; was the decide pass's per-use shares, design D10): the executor
@@ -48,19 +48,15 @@ async function execute(
   clock: () => number,
   extraEnv: Record<string, string> = {},
 ) {
-  return runDecisionExecutor(
-    f.queue,
-    {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      until,
-      clock,
-      configPath: f.configPath,
-      provider,
-      env: { ...f.env(uses), ...extraEnv },
-    },
-    defaultConfigPath(),
-  );
+  return runDecisionExecutor(f.queue, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    until,
+    clock,
+    place: testPlace(f.configPath),
+    provider,
+    env: { ...f.env(uses), ...extraEnv },
+  });
 }
 
 describe("the model budget of a pass", () => {

@@ -26,21 +26,97 @@
 
 import type { DecisionModelUse } from "../../decision-model/index.ts";
 import type { BoardHost } from "../../paths/index.ts";
+import type { RulesDreamPassGroup } from "../../rules/index.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
 import type { StorePartition } from "../../store/constants.ts";
+import type { DreamPlace } from "../place.ts";
 import type { DreamWorkAnswer, DreamWorkItem, DreamWorkTraits } from "./fold.ts";
+
+/** The session adapter turns of one log, declared by the reading pass. */
+export type DreamBoardSessionRole = "user" | "assistant" | "system" | "tool" | "meta";
+
+/** How a card's project was found, in the board's vocabulary. */
+export type DreamBoardProjectVia = "linked" | "repository" | "explicit";
+
+/** One turn of a session transcript, as the board reads it. */
+export interface DreamBoardSourceTurn {
+  readonly index: number;
+  readonly role: DreamBoardSessionRole;
+  readonly text: string;
+  readonly inserted?: true;
+  readonly sidechain?: true;
+  readonly agentId?: string;
+}
+
+/** The turns of one session's log, as the session adapters read them. */
+export interface BoardSessionRead {
+  readonly adapter: string;
+  readonly turns: ReadonlyArray<DreamBoardSourceTurn>;
+}
+
+/** Every log of this machine that names one session, as read. */
+export interface BoardSessionLogs {
+  readonly logs: ReadonlyArray<BoardSessionRead>;
+  readonly whole: boolean;
+}
+
+/** One admitted log read whole before the pass. */
+export interface DreamBoardOfferLog {
+  readonly path: string;
+  readonly readPath?: string;
+  readonly size?: number;
+  readonly session: string;
+  readonly runtime: string;
+  readonly project: string | null;
+  readonly projectVia: DreamBoardProjectVia | null;
+  readonly turns: ReadonlyArray<DreamBoardSourceTurn>;
+}
+
+/** One pointed log, as its board item's apply reads it. */
+export type DreamBoardPointedLog =
+  | {
+      readonly size: number;
+      readonly hash: string;
+      readonly adapter: string;
+      readonly turns: ReadonlyArray<DreamBoardSourceTurn>;
+    }
+  | { readonly changed: true; readonly unreached?: true };
+
+/** What the board step is handed: this machine's session logs, read before the pass. */
+export interface BoardDreamReads {
+  readonly storeId: string;
+  readonly admitted: number;
+  readonly withheld: number;
+  readonly sessions: ReadonlyMap<string, BoardSessionLogs>;
+  readonly logs?: ReadonlyArray<DreamBoardOfferLog>;
+  readonly applied?: ReadonlyMap<string, DreamBoardPointedLog>;
+  readonly pointed?: ReadonlyMap<string, boolean>;
+}
+
+/** The functions of the queue an operation compares its input with. */
+export type DreamWorkFunctions = Pick<typeof import("./records.ts"), "dreamWorkInputHash">;
 
 /** Where an operation reads and writes. */
 export interface DreamWorkContext {
   readonly store: StoreHandle;
   readonly vault: string | null;
-  readonly configPath?: string;
+  /** This machine under the config of the queue. */
+  readonly place: DreamPlace;
   /** The queue's clock reading the entry point runs at (ms). */
   readonly now: number;
+  /** The functions of the queue ({@link DreamWorkFunctions}). */
+  readonly work: DreamWorkFunctions;
+  /**
+   * What was read of this machine's session logs before the pass: handed
+   * to an apply at the start of that pass, and to no other call.
+   */
+  readonly boardReads?: BoardDreamReads;
   /** What a long-lived caller keeps between entry points ({@link DreamWorkReads}). */
   readonly reads?: DreamWorkReads;
   /** The host inputs a board operation needs, supplied by its caller's queue. */
   readonly boardHost?: BoardHost;
+  /** The reader of a legacy rule page's prose the rollup operation needs, supplied by its caller's queue. */
+  readonly preferencePageProse?: RulesDreamPassGroup["preferencePageProse"];
 }
 
 /**

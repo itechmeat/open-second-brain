@@ -112,6 +112,29 @@ const GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "./expiration.ts",
   ],
   pinnedRead: ["./preference.ts"],
+  dreamPass: [
+    "./active.ts",
+    "./confidence.ts",
+    "./evidence-read.ts",
+    "./evidence.ts",
+    "./expiration.ts",
+    "./lessons.ts",
+    "./memory-pages.ts",
+    "./preference-body.ts",
+    "./preference-store.ts",
+    "./preference-txn.ts",
+    "./preference.ts",
+    "./retire-siblings.ts",
+    "./signal-archive.ts",
+    "./signal-state.ts",
+    "./trust/self-approval-guardrail.ts",
+  ],
+  dreamScan: [
+    "./lifecycle/tombstone-read.ts",
+    "./memory-pages.ts",
+    "./preference.ts",
+    "./signal.ts",
+  ],
 };
 
 describe("the load shape of the rules door", () => {

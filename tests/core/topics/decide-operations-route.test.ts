@@ -4,6 +4,7 @@
  * shape, the input an item is produced for, and the two spellings of a
  * use's name.
  */
+import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
 import { dreamWorkOperation } from "../../../src/core/dream/queue/operations.ts";
@@ -21,6 +22,7 @@ import { topicReview } from "../../helpers/topic-review.ts";
 import { DREAM_TOPIC_USES } from "../../../src/core/decision-model/questions-topics.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import * as streamRead from "../../../src/core/store/read/stream-read.ts";
+import { TEST_WORK } from "../../helpers/dream-queue-fixtures.ts";
 
 let f: ClosedFixture;
 
@@ -42,9 +44,11 @@ function routeItem(record: string) {
 
 function inputOf(item: ReturnType<typeof routeItem>) {
   return dreamWorkOperation("topic-route")!.currentInput(item, {
+    place: testPlace(),
     store: f.a,
     vault: null,
     now: f.still(),
+    work: TEST_WORK,
   });
 }
 

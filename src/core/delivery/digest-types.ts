@@ -53,7 +53,7 @@ export interface RenderDigestOptions {
    * `uncertain_count` and `quarantined_count` reflect the
    * counterparts on the summary instead of defaulting to zero.
    */
-  readonly dreamSummary?: import("../dream/dream.ts").DreamRunSummary;
+  readonly dreamSummary?: import("../dream/index.ts").DreamRunSummary;
   /**
    * Owner scope for delivery isolation (context-integrity-gates, Unit
    * A). Enforced only when `integrity.owner_scope_delivery` is `fail`;

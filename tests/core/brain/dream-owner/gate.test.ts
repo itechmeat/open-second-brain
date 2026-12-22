@@ -1,3 +1,4 @@
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The dream owner gate (design D2): unbound, the owner's device, another
@@ -40,13 +41,17 @@ afterEach(() => s.cleanup());
 function own(device: string, agent = "claude"): void {
   claimDreamOwner(openStore({ root: s.root, device }), agent, human);
   withDeviceId(device, () => {
-    expect(() => assertDreamOwner(null, { live: true })).toThrow(DreamNotOwnerError);
+    expect(() => assertDreamOwner(null, { place: testPlace(), live: true })).toThrow(
+      DreamNotOwnerError,
+    );
   });
 }
 
 describe("assertDreamOwner", () => {
   test("a brain with no owner answers unbound", () => {
-    expect(assertDreamOwner(null, { live: true })).toMatchObject({ status: "unbound" });
+    expect(assertDreamOwner(null, { place: testPlace(), live: true })).toMatchObject({
+      status: "unbound",
+    });
   });
 
   test("a new owner found under the lock closes the unbound pass", () => {
@@ -80,7 +85,7 @@ describe("assertDreamOwner", () => {
     symlinkSync(`${shard.path}.missing`, shard.path);
     let caught: unknown;
     try {
-      withDeviceId("dev-b", () => assertDreamOwner(null, { live: true }));
+      withDeviceId("dev-b", () => assertDreamOwner(null, { place: testPlace(), live: true }));
     } catch (err) {
       caught = err;
     }
@@ -88,9 +93,10 @@ describe("assertDreamOwner", () => {
     expect(caught).toMatchObject({ reason: "unreadable", code: "dream_not_owner" });
     expect((caught as Error).message).toContain("is unreadable");
     expect((caught as Error).message).toContain(shard.path);
-    expect(withDeviceId("dev-b", () => assertDreamOwner(null, { live: false })).status).toBe(
-      "preview",
-    );
+    expect(
+      withDeviceId("dev-b", () => assertDreamOwner(null, { place: testPlace(), live: false }))
+        .status,
+    ).toBe("preview");
   });
 
   test("a pending owner record refuses live work and names the record; previews still answer", () => {
@@ -106,21 +112,24 @@ describe("assertDreamOwner", () => {
 
     let caught: unknown;
     try {
-      withDeviceId("dev-b", () => assertDreamOwner(null, { live: true }));
+      withDeviceId("dev-b", () => assertDreamOwner(null, { place: testPlace(), live: true }));
     } catch (err) {
       caught = err;
     }
     expect(caught).toBeInstanceOf(DreamNotOwnerError);
     expect(caught).toMatchObject({ reason: "unreadable", code: "dream_not_owner" });
     expect((caught as Error).message).toContain(appended.record.id);
-    expect(withDeviceId("dev-b", () => assertDreamOwner(null, { live: false })).status).toBe(
-      "preview",
-    );
+    expect(
+      withDeviceId("dev-b", () => assertDreamOwner(null, { place: testPlace(), live: false }))
+        .status,
+    ).toBe("preview");
   });
 
   test("the owner's device passes, once its claim has settled", () => {
     own("dev-a");
-    const gate = withDeviceId("dev-a", () => assertDreamOwner(null, { live: true }));
+    const gate = withDeviceId("dev-a", () =>
+      assertDreamOwner(null, { place: testPlace(), live: true }),
+    );
     expect(gate).toMatchObject({ status: "owner", device: "dev-a", owner: { agent: "claude" } });
   });
 
@@ -128,7 +137,7 @@ describe("assertDreamOwner", () => {
     own("dev-a");
     let caught: unknown;
     try {
-      withDeviceId("dev-b", () => assertDreamOwner(null, { live: true }));
+      withDeviceId("dev-b", () => assertDreamOwner(null, { place: testPlace(), live: true }));
     } catch (err) {
       caught = err;
     }
@@ -149,14 +158,16 @@ describe("assertDreamOwner", () => {
       force: false,
     });
     // dev-b's look reads the request; dev-a has not looked yet.
-    expect(() => withDeviceId("dev-b", () => assertDreamOwner(null, { live: true }))).toThrow(
-      /request for the role is pending/,
-    );
+    expect(() =>
+      withDeviceId("dev-b", () => assertDreamOwner(null, { place: testPlace(), live: true })),
+    ).toThrow(/request for the role is pending/);
     // The owner's next look hands the role over and refuses its own pass.
-    expect(() => withDeviceId("dev-a", () => assertDreamOwner(null, { live: true }))).toThrow(
-      /handed the dream owner role over/,
-    );
-    expect(withDeviceId("dev-b", () => assertDreamOwner(null, { live: true }))).toMatchObject({
+    expect(() =>
+      withDeviceId("dev-a", () => assertDreamOwner(null, { place: testPlace(), live: true })),
+    ).toThrow(/handed the dream owner role over/);
+    expect(
+      withDeviceId("dev-b", () => assertDreamOwner(null, { place: testPlace(), live: true })),
+    ).toMatchObject({
       status: "owner",
       owner: { device: "dev-b", agent: "codex" },
     });
@@ -182,7 +193,7 @@ describe("assertDreamOwner", () => {
     });
     let caught: unknown;
     try {
-      withDeviceId("dev-a", () => assertDreamOwner(null, { live: true }));
+      withDeviceId("dev-a", () => assertDreamOwner(null, { place: testPlace(), live: true }));
     } catch (err) {
       caught = err;
     } finally {
@@ -194,7 +205,9 @@ describe("assertDreamOwner", () => {
 
   test("a dry run on another device passes", () => {
     own("dev-a");
-    expect(withDeviceId("dev-b", () => assertDreamOwner(null, { live: false }))).toEqual({
+    expect(
+      withDeviceId("dev-b", () => assertDreamOwner(null, { place: testPlace(), live: false })),
+    ).toEqual({
       status: "preview",
     });
   });
@@ -204,7 +217,7 @@ describe("assertDreamOwner", () => {
     const v = makeTestVault("o2b-dream-gate-legacy-");
     try {
       const gate = withDeviceId("dev-b", () =>
-        assertDreamOwner(v.vault, { live: true, configPath: v.configPath }),
+        assertDreamOwner(v.vault, { live: true, place: testPlace(v.configPath) }),
       );
       expect(gate).toMatchObject({ status: "unbound" });
     } finally {
@@ -219,18 +232,20 @@ describe("a device that does not hold the shared partition", () => {
     try {
       let caught: unknown;
       try {
-        withDeviceId("dev-b", () => assertDreamOwner(null, { live: true }));
+        withDeviceId("dev-b", () => assertDreamOwner(null, { place: testPlace(), live: true }));
       } catch (err) {
         caught = err;
       }
       expect(caught).toBeInstanceOf(DreamNotOwnerError);
       expect(caught).toMatchObject({ reason: "partition-unavailable", code: "dream_not_owner" });
       expect((caught as Error).message).toContain("shared partition");
-      expect(withDeviceId("dev-b", () => assertDreamOwner(null, { live: false }))).toEqual({
+      expect(
+        withDeviceId("dev-b", () => assertDreamOwner(null, { place: testPlace(), live: false })),
+      ).toEqual({
         status: "preview",
       });
       // The background look writes nothing and reports no fault there.
-      expect(withDeviceId("dev-b", () => maintainDreamOwner(null, undefined))).toBeNull();
+      expect(withDeviceId("dev-b", () => maintainDreamOwner(null, testPlace()))).toBeNull();
     } finally {
       privateOnly.cleanup();
     }
@@ -292,7 +307,9 @@ describe("the live pass under the pass lock", () => {
     }
     expect(caught).toBeInstanceOf(DreamNotOwnerError);
     expect(caught).toMatchObject({ reason: "unsettled", code: "dream_not_owner" });
-    expect(withDeviceId("dev-a", () => assertDreamOwner(null, { live: true }))).toMatchObject({
+    expect(
+      withDeviceId("dev-a", () => assertDreamOwner(null, { place: testPlace(), live: true })),
+    ).toMatchObject({
       status: "owner",
       owner: { device: "dev-a", agent: "claude" },
     });
@@ -300,7 +317,9 @@ describe("the live pass under the pass lock", () => {
 
   test("an agent change on the same device still passes the locked recheck", () => {
     own("dev-a");
-    const gate = withDeviceId("dev-a", () => assertDreamOwner(null, { live: true }));
+    const gate = withDeviceId("dev-a", () =>
+      assertDreamOwner(null, { place: testPlace(), live: true }),
+    );
     if (gate.status !== "owner") throw new Error("expected the device to own the role");
     takeDreamOwner(openStore({ root: s.root, device: "dev-a" }), "codex", {
       ...human,
@@ -314,7 +333,9 @@ describe("the live pass under the pass lock", () => {
 
   test("a fresh claim after release waits even when its agent changed", () => {
     own("dev-a");
-    const gate = withDeviceId("dev-a", () => assertDreamOwner(null, { live: true }));
+    const gate = withDeviceId("dev-a", () =>
+      assertDreamOwner(null, { place: testPlace(), live: true }),
+    );
     if (gate.status !== "owner") throw new Error("expected the device to own the role");
     const a = openStore({ root: s.root, device: "dev-a" });
     releaseDreamOwner(a, human);

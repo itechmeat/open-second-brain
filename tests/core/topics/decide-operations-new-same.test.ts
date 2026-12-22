@@ -2,6 +2,7 @@
  * The `topic-new` and `topic-same` operations (change
  * `dream-closed-questions`, design D3, task 2.1).
  */
+import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { dreamWorkOperation } from "../../../src/core/dream/queue/operations.ts";
@@ -14,6 +15,7 @@ import {
   type ClosedOperation,
 } from "../../../src/core/topics/decide-operations.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
+import { TEST_WORK } from "../../helpers/dream-queue-fixtures.ts";
 
 let f: ClosedFixture;
 
@@ -68,7 +70,13 @@ describe("topic-new", () => {
     garden(5);
     const item = produced("topic-new", questionsOf("topic-new")[0]!.subject);
     const op = dreamWorkOperation("topic-new")!;
-    const context = { store: f.a, vault: null, now: f.still() };
+    const context = {
+      store: f.a,
+      place: testPlace(),
+      vault: null,
+      now: f.still(),
+      work: TEST_WORK,
+    };
     expect(op.currentInput(item, context)?.input_hash).toBe(item.body.input_hash);
     // A sixth member joins the group: its leader, and so its subject, stay.
     garden(1);
@@ -91,7 +99,13 @@ describe("topic-same", () => {
     expect(asked.map((q) => q.subject)).toEqual([`${a}..${b}`]);
     const item = produced("topic-same", `${a}..${b}`);
     const op = dreamWorkOperation("topic-same")!;
-    const context = { store: f.a, vault: null, now: f.still() };
+    const context = {
+      store: f.a,
+      place: testPlace(),
+      vault: null,
+      now: f.still(),
+      work: TEST_WORK,
+    };
     expect(op.currentInput(item, context)?.input_hash).toBe(item.body.input_hash);
     expect(
       op.validate({ value: { provider: "p", model: "m", choice: "same", confidence: 0.8 } }, item),

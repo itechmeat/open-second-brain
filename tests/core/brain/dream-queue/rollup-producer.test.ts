@@ -1,3 +1,5 @@
+import { testPlace } from "../../../helpers/dream-place.ts";
+import { testDreamOperations } from "../../../helpers/dream-operations.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The rollup ladder's model step is queued (design D7, spec "The rollup
@@ -46,6 +48,7 @@ import { initStore } from "../../../../src/core/store/store-init.ts";
 import { openStore, type StoreHandle } from "../../../../src/core/store/store-open.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";
 import { homeEnv } from "../../../helpers/platform.ts";
+import { TEST_WORK } from "../../../helpers/dream-queue-fixtures.ts";
 
 let tmp: string;
 let vault: string;
@@ -138,7 +141,7 @@ beforeEach(() => {
   claimDreamOwner(store(), "claude", { writer: "o2b", authority: "human" });
   withDeviceId("dev-a", () => {
     try {
-      assertDreamOwner(vault, { live: true, configPath });
+      assertDreamOwner(vault, { live: true, place: testPlace(configPath) });
     } catch {
       // the first look notes the claim
     }
@@ -166,9 +169,17 @@ describe("the salience gate", () => {
       pref: { id: `pref-${s}` } as never,
     }));
     const cfg = { dream: {} } as never;
-    const result = gateSalience({ vault, preferences, cfg, now: NOW });
+    const result = gateSalience({
+      operations: testDreamOperations,
+      vault,
+      preferences,
+      cfg,
+      now: NOW,
+    });
     expect(result.admitted_ids).toEqual(["pref-a", "pref-b", "pref-c"]);
-    expect(result.verdict).toEqual(applySalienceGate({ vault, preferences, cfg, now: NOW }));
+    expect(result.verdict).toEqual(
+      applySalienceGate({ operations: testDreamOperations, vault, preferences, cfg, now: NOW }),
+    );
     expect(result.verdict.admitted).toBe(3);
   });
 });
@@ -308,7 +319,13 @@ describe("produceRollupWork", () => {
       },
     };
   }
-  const queue = () => dreamQueueOn(store(), { vault, writer: "o2b", configPath });
+  const queue = () =>
+    dreamQueueOn(store(), {
+      preferencePageProse: testDreamOperations.preferencePageProse,
+      vault,
+      writer: "o2b",
+      place: testPlace(configPath),
+    });
 
   test("rollup apply refuses a target that climbs with backslashes, as Windows would read it", () => {
     for (const name of ["..\\..\\escape.md", "a/..\\../escape.md", "a/../escape.md"]) {
@@ -328,7 +345,13 @@ describe("produceRollupWork", () => {
             agent: "agent",
             model: "model",
           },
-          { store: store(), vault, now: Date.now(), configPath },
+          {
+            store: store(),
+            vault,
+            now: Date.now(),
+            place: testPlace(configPath),
+            work: TEST_WORK,
+          },
         ),
       ).toThrow("not under Brain/rollups/");
     }
@@ -366,7 +389,13 @@ describe("produceRollupWork", () => {
           agent: "agent",
           model: "model",
         },
-        { store: otherStore, vault, now: Date.now(), configPath: otherConfig },
+        {
+          store: otherStore,
+          vault,
+          now: Date.now(),
+          place: testPlace(otherConfig),
+          work: TEST_WORK,
+        },
       );
       expect(
         readStreamRecords(otherRoot, "private", { stream: "events" }).records.filter(
@@ -471,8 +500,9 @@ describe("produceRollupWork", () => {
       dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.currentInput(identity!, {
         store: store(),
         vault,
-        configPath,
+        place: testPlace(configPath),
         now: NOW.getTime(),
+        work: TEST_WORK,
       }),
     ).toMatchObject({ evidence: [replaced], partition: "private" });
   });
@@ -537,8 +567,9 @@ describe("produceRollupWork", () => {
     const current = dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.currentInput(currentHigher, {
       store: store(),
       vault,
-      configPath,
+      place: testPlace(configPath),
       now: NOW.getTime(),
+      work: TEST_WORK,
     });
     expect(current).toEqual({
       input_hash: dreamWorkInputHash([successor.id]),

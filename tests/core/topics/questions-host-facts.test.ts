@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { AGENT_PROGRAMS } from "../../../src/core/runtime/run-program.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { o2bCommand } from "../../../src/core/maintenance/o2b-command.ts";
 import { MissingOperationError } from "../../../src/core/paths/index.ts";
@@ -16,6 +17,8 @@ import {
   type PrepareClosedQuestionsOptions,
 } from "../../../src/core/topics/decide-auto.ts";
 import { readTopicPlanOutcome } from "../../../src/core/topics/plan-outcome.ts";
+import { testPlace } from "../../helpers/dream-place.ts";
+import { testDreamOperations } from "../../helpers/dream-operations.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import { fileContents } from "./fixtures/store-files.ts";
 
@@ -42,7 +45,9 @@ function options(m: ClosedFixture): PrepareClosedQuestionsOptions {
     platformDirsEnv: processDirsEnv(),
     boardHost: BOARD_HOST,
     o2bCommand,
-    configPath: m.configPath,
+    place: testPlace(m.configPath),
+    agentHost: AGENT_PROGRAMS,
+    operations: testDreamOperations,
     now: m.still,
     env: {},
   };
@@ -65,7 +70,14 @@ test.each(CASES)("without the owner protection %s nothing is asked", async (_nam
   expect(fileContents(m.m.parent)).toEqual(before);
 });
 
-for (const member of ["platformDirsEnv", "boardHost", "o2bCommand"] as const) {
+for (const member of [
+  "platformDirsEnv",
+  "boardHost",
+  "o2bCommand",
+  "place",
+  "agentHost",
+  "operations",
+] as const) {
   test.each(CASES)(`without ${member} %s the call is refused by name`, async (_name, bound) => {
     const m = brain(bound);
     const before = fileContents(m.m.parent);

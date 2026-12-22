@@ -24,21 +24,15 @@ import type {
   SignalRecord,
 } from "./dream-plan.ts";
 import {
+  chainVerdict,
   isTombstoned,
-  SUPERSEDED_BY_KEY,
-  buildChainLookup,
+  MissingOperationError,
+  requirePolicyOperations,
   resolveChainTip,
-} from "../rules/lifecycle/tombstone-read.ts";
-import { chainVerdict } from "../paths/index.ts";
+  SUPERSEDED_BY_KEY,
+} from "../paths/index.ts";
 import { brainDirs, brainDirsOf, collisionCandidateName } from "../brain/paths.ts";
-import {
-  legacyMemoryPage,
-  storeMemoryPages,
-  type MemoryFolder,
-  type MemoryPage,
-} from "../rules/memory-pages.ts";
-import { parsePreferenceMeta } from "../rules/preference.ts";
-import { parseSignalPage } from "../rules/signal.ts";
+import type { MemoryFolder, MemoryPage, RulesDreamScanGroup } from "../rules/index.ts";
 import {
   OPERATION,
   progressCounter,
@@ -50,19 +44,43 @@ import type { Safeguard } from "../brain/policy/index.ts";
 
 const MARKDOWN_EXT = ".md";
 
+/** What a scan of the memory pages takes from its caller. */
+export type DreamScanOperations = RulesDreamScanGroup;
+
+/** The members of {@link DreamScanOperations}, complete by its type. */
+export const DREAM_SCAN_MEMBERS: Readonly<Record<keyof DreamScanOperations, true>> = {
+  buildChainLookup: true,
+  legacyMemoryPage: true,
+  parsePreferenceMeta: true,
+  parseSignalPage: true,
+  storeMemoryPages: true,
+};
+
+/** `operations`, or the refusal that names the member a scan for `consumer` lacks. */
+export function requireDreamScanOperations(
+  operations: DreamScanOperations | undefined,
+  consumer: string,
+): DreamScanOperations {
+  requirePolicyOperations(operations, Object.keys(DREAM_SCAN_MEMBERS), consumer);
+  return operations!;
+}
+
 /** The one stage this read has: it walks the four Brain directories. */
 const SCAN_STAGE = "scan";
 
 /**
  * What a caller may hand the scan.
  *
- * Both members are optional and absence means nobody asked, which is the
- * house observer idiom. They arrived together because the scan is one of
+ * The rules operations are required; the deadline and the observer are
+ * optional, and their absence means nobody asked, which is the house
+ * observer idiom. Those two arrived together because the scan is one of
  * the two units `runDreamStep` runs on its own: reached that way it is a
  * whole call rather than a phase of one, and a call that can walk a large
  * tree needs a deadline and something to say while it does.
  */
 export interface ScanBrainOptions {
+  /** The parsers and folds of the memory pages (`loadDreamScanOperations`, or the pass's own). */
+  readonly operations: DreamScanOperations;
   /**
    * Cooperative deadline; checked once per file read and once per
    * directory.
@@ -86,6 +104,8 @@ export interface ScanBrainOptions {
    * the full run exactly what it did before.
    */
   readonly onProgress?: ProgressSink;
+  /** The machine config whose store the pages are read from; absent: the default config. */
+  readonly configPath?: string;
 }
 
 /** The per-file boundary every collector crosses: deadline, then tick. */
@@ -116,11 +136,16 @@ function markdownFilesIn(dir: string): string[] {
  * the store's folds on a store-only one (task 2.10), already sorted by
  * name the same way.
  */
-function memoryPagesIn(vault: string | null, folder: MemoryFolder): MemoryPage[] {
+function memoryPagesIn(
+  operations: DreamScanOperations,
+  vault: string | null,
+  folder: MemoryFolder,
+  configPath: string | undefined,
+): MemoryPage[] {
   return (
-    storeMemoryPages(vault, folder) ??
+    operations.storeMemoryPages(vault, folder, configPath !== undefined ? { configPath } : {}) ??
     markdownFilesIn(brainDirs(legacyVaultOf(vault, "memoryPagesIn"))[folder]).map((full) =>
-      legacyMemoryPage(legacyVaultOf(vault, "memoryPagesIn"), folder, basename(full)),
+      operations.legacyMemoryPage(legacyVaultOf(vault, "memoryPagesIn"), folder, basename(full)),
     )
   );
 }
@@ -148,6 +173,7 @@ function visibilitySlice(meta: FrontmatterMap): { visibility?: ReadonlyArray<str
  * only in the flags they stamp on each record, so they share this walk.
  */
 function collectSignals(
+  operations: DreamScanOperations,
   files: ReadonlyArray<MemoryPage>,
   active: boolean,
   signals: SignalRecord[],
@@ -165,18 +191,20 @@ function collectSignals(
       if (isTombstoned(meta)) continue;
       signals.push({
         path: full,
-        signal: parseSignalPage(meta, body, full),
+        signal: operations.parseSignalPage(meta, body, full),
         active,
         ...(archived ? { archived: true as const } : {}),
         ...visibilitySlice(meta),
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof MissingOperationError) throw error;
       corrupted.push({ path: full });
     }
   }
 }
 
 function collectPreferences(
+  operations: DreamScanOperations,
   files: ReadonlyArray<MemoryPage>,
   preferences: PreferenceRecord[],
   corrupted: CorruptedEntry[],
@@ -205,17 +233,19 @@ function collectPreferences(
     try {
       preferences.push({
         path: full,
-        pref: parsePreferenceMeta(rawMeta, full),
+        pref: operations.parsePreferenceMeta(rawMeta, full),
         supersededBy,
         ...visibilitySlice(rawMeta),
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof MissingOperationError) throw error;
       corrupted.push({ path: full });
     }
   }
 }
 
 function collectRetired(
+  operations: DreamScanOperations,
   vault: string | null,
   files: ReadonlyArray<MemoryPage>,
   retired: RetiredRecord[],
@@ -228,7 +258,7 @@ function collectRetired(
   // runs at the operator's own reach, so every on-disk page is indexed -
   // resolution here asks only whether the chain terminates, not who may
   // read it.
-  let chainLookup: ReturnType<typeof buildChainLookup> | null = null;
+  let chainLookup: ReturnType<DreamScanOperations["buildChainLookup"]> | null = null;
   for (const page of files) {
     walk.step();
     const full = page.path;
@@ -257,7 +287,7 @@ function collectRetired(
         // predicate's regime and is scanned as before.
         const pointer = meta[SUPERSEDED_BY_KEY];
         if (typeof pointer === "string" && pointer.trim() !== "") {
-          chainLookup ??= buildChainLookup(vault);
+          chainLookup ??= operations.buildChainLookup(vault);
           const verdict = chainVerdict(id, resolveChainTip(pointer, chainLookup));
           if (verdict.action === "drop") continue;
         }
@@ -271,7 +301,8 @@ function collectRetired(
           ...visibilitySlice(meta),
         });
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof MissingOperationError) throw error;
       corrupted.push({ path: full });
     }
   }
@@ -282,7 +313,8 @@ function collectRetired(
  * no clock and touches nothing on disk, which is why it is the one part of
  * the pass that is provably runnable on its own (see `dream-step.ts`).
  */
-export function scanBrain(vault: string | null, opts: ScanBrainOptions = {}): ScanResult {
+export function scanBrain(vault: string | null, opts: ScanBrainOptions): ScanResult {
+  requireDreamScanOperations(opts?.operations, "scanBrain");
   const progress = progressCounter(OPERATION.dream, opts.onProgress);
   return withProgress(progress, () => scanBrainRun(vault, opts, progress));
 }
@@ -293,20 +325,21 @@ function scanBrainRun(
   progress: ProgressCounter,
 ): ScanResult {
   const dirs = brainDirsOf(vault);
+  const { configPath, operations } = opts;
   // The four listings are `readdirSync` with no parse, so front-loading
   // them costs a directory read each and buys the stage its denominator:
   // the file count IS the unit this stage ticks in, and a reader watching
   // a bare counter cannot tell a scan a tenth of the way through from one
   // about to finish. The stage still opens before the first checkpoint,
   // so an already-elapsed guard leaves a stream that spoke once.
-  const inbox = memoryPagesIn(vault, "inbox");
-  const processed = memoryPagesIn(vault, "processed");
+  const inbox = memoryPagesIn(operations, vault, "inbox", configPath);
+  const processed = memoryPagesIn(operations, vault, "processed", configPath);
   // Archived signals are read as inactive history: the plan never counts
   // them, but a preference whose evidence link resolves to one still
   // derives its sign from it (see `deriveActiveSign`).
-  const archived = memoryPagesIn(vault, "archived");
-  const preferenceFiles = memoryPagesIn(vault, "preferences");
-  const retiredFiles = memoryPagesIn(vault, "retired");
+  const archived = memoryPagesIn(operations, vault, "archived", configPath);
+  const preferenceFiles = memoryPagesIn(operations, vault, "preferences", configPath);
+  const retiredFiles = memoryPagesIn(operations, vault, "retired", configPath);
   progress.start(
     SCAN_STAGE,
     inbox.length +
@@ -339,18 +372,26 @@ function scanBrainRun(
   // The tick stays per file - a directory is not a unit of work a reader
   // can count.
   const collectors: ReadonlyArray<() => void> = [
-    () => collectSignals(inbox, true, signals, corrupted, walk),
-    () => collectSignals(processed, false, signals, corrupted, walk),
-    () => collectSignals(archived, false, signals, corrupted, walk, true),
-    () => collectPreferences(preferenceFiles, preferences, corrupted, walk, tombstonedPreferences),
-    () => collectRetired(vault, retiredFiles, retired, corrupted, walk),
+    () => collectSignals(operations, inbox, true, signals, corrupted, walk),
+    () => collectSignals(operations, processed, false, signals, corrupted, walk),
+    () => collectSignals(operations, archived, false, signals, corrupted, walk, true),
+    () =>
+      collectPreferences(
+        operations,
+        preferenceFiles,
+        preferences,
+        corrupted,
+        walk,
+        tombstonedPreferences,
+      ),
+    () => collectRetired(operations, vault, retiredFiles, retired, corrupted, walk),
   ];
   for (const collect of collectors) {
     opts.safeguard?.checkpoint();
     collect();
   }
 
-  const archivedNames = archivedNamesOf(vault, dirs.archived);
+  const archivedNames = archivedNamesOf(operations, vault, dirs.archived, configPath);
   return {
     signals: withFreeSignalIds(signals, inbox, processed, archivedNames),
     preferences,
@@ -401,8 +442,17 @@ export function sameFile(a: string, b: string): boolean {
 }
 
 /** The archived folder's entry names; the rebuilt pages' names on a store-only machine. */
-function archivedNamesOf(vault: string | null, dir: string): ReadonlySet<string> {
-  const stored = storeMemoryPages(vault, "archived");
+function archivedNamesOf(
+  operations: DreamScanOperations,
+  vault: string | null,
+  dir: string,
+  configPath: string | undefined,
+): ReadonlySet<string> {
+  const stored = operations.storeMemoryPages(
+    vault,
+    "archived",
+    configPath !== undefined ? { configPath } : {},
+  );
   return stored === null ? entryNamesIn(dir) : new Set(stored.map((page) => page.name));
 }
 
@@ -427,14 +477,19 @@ export interface InboxArchiveScan {
  * check: the same walk and the same per-file skips, so the check selects
  * from exactly the records the pass would.
  */
-export function scanInboxForArchive(vault: string | null): InboxArchiveScan {
+export function scanInboxForArchive(
+  vault: string | null,
+  operations: DreamScanOperations,
+  configPath?: string,
+): InboxArchiveScan {
+  requireDreamScanOperations(operations, "scanInboxForArchive");
   const dirs = brainDirsOf(vault);
-  const inbox = memoryPagesIn(vault, "inbox");
+  const inbox = memoryPagesIn(operations, vault, "inbox", configPath);
   const signals: SignalRecord[] = [];
-  collectSignals(inbox, true, signals, [], { step: () => {} });
+  collectSignals(operations, inbox, true, signals, [], { step: () => {} });
   return {
     inboxFiles: inbox.length,
     signals,
-    archivedNames: archivedNamesOf(vault, dirs.archived),
+    archivedNames: archivedNamesOf(operations, vault, dirs.archived, configPath),
   };
 }

@@ -17,6 +17,8 @@ import { CLOSED_OPERATIONS } from "../../../src/core/topics/decide-operations.ts
 import { readTopics } from "../../../src/core/topics/read.ts";
 import { withTopicPass } from "../../../src/core/topics/dream-topic-step.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
+import { testPlace } from "../../helpers/dream-place.ts";
+import { testDreamOperations } from "../../helpers/dream-operations.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import { ask, plan } from "./fixtures/closed-run.ts";
@@ -119,7 +121,8 @@ test("the topic step of a dry pass writes nothing by itself; a live one writes",
   const options = {
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
-    configPath: f.configPath,
+    place: testPlace(f.configPath),
+    operations: testDreamOperations,
     now: new Date(f.still()),
   };
   const summary = { changed: false } as unknown as DreamRunSummary;

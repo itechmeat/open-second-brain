@@ -29,24 +29,8 @@
  * the reason, and the accepted vocabulary.
  */
 
+import { DREAM_GATE_NAMES, type DreamGateName } from "../paths/index.ts";
 import type { DreamGateOverrides } from "./dream.ts";
-
-/**
- * Gate names an operator may override, keyed by the field they set on
- * {@link DreamGateOverrides}. Deliberately closed: a general config
- * overlay would let any resolved key be replaced for one run, which is
- * far more surface than the single boolean switch that motivated this.
- */
-export const DREAM_GATE = Object.freeze({
-  healEnrich: "heal_enrich",
-} as const);
-
-export type DreamGateName = (typeof DREAM_GATE)[keyof typeof DREAM_GATE];
-
-/** Canonical order every refusal lists the known gates in. */
-export const DREAM_GATE_NAMES: ReadonlyArray<DreamGateName> = Object.freeze([
-  DREAM_GATE.healEnrich,
-]);
 
 /**
  * Accepted boolean tokens, in the spelling `_brain.yaml` itself uses.

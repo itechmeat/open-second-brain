@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { testAgentStateDir, testPlace } from "../../../helpers/dream-place.ts";
 /**
  * The executor contract (change task-board, WP13 13.1; design D8 "The
  * executor contract"; spec board-dream "Every board operation has an
@@ -24,7 +24,7 @@ import { agentOperations } from "../../../helpers/dream-assembly.ts";
 import { resolveDreamAgentConfig } from "../../../../src/core/dream/queue/agent-config.ts";
 import { recordDreamAgentVerification } from "../../../../src/core/dream/queue/agent-verified.ts";
 import { runDecisionExecutor } from "../../../../src/core/dream/queue/decision-executor.ts";
-import * as dreamSession from "../../../../src/core/dream/queue/dream-session.ts";
+import * as dreamSession from "../../../../src/core/paths/index.ts";
 import {
   askedOperationNames,
   dreamWorkAsk,
@@ -65,13 +65,24 @@ import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import {
+  testDreamStatus,
+  testDreamExecutor,
+  testDreamOperations,
+} from "../../../helpers/dream-operations.ts";
 
 /** The host inputs entry code supplies: owner protection and the platform directories. */
 const host = () => ({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() });
 
 /** `agentOperations` with the host inputs supplied. */
 const operationsFor = (configPath: string, env: Parameters<typeof agentOperations>[1]) =>
-  agentOperations(configPath, env, restrictToOwner, processDirsEnv());
+  agentOperations(
+    testPlace(configPath),
+    env,
+    restrictToOwner,
+    processDirsEnv(),
+    testDreamStatus.decisions,
+  );
 
 const SEVEN = [
   "topic-route",
@@ -199,12 +210,12 @@ function produce(): void {
 }
 
 /**
- * The variable of a run's credential beside its id: the `_ENV` export of
- * `dream-session.ts` other than the run id's.
+ * The variable of a run's credential beside its id: the `DREAM_*_ENV` export of
+ * the paths door other than the run id's.
  */
 const CREDENTIAL_ENV = String(
   Object.entries(dreamSession).find(
-    ([name]) => name.endsWith("_ENV") && name !== "DREAM_RUN_ENV",
+    ([name]) => name.startsWith("DREAM_") && name.endsWith("_ENV") && name !== "DREAM_RUN_ENV",
   )?.[1],
 );
 
@@ -237,6 +248,8 @@ function newRun(operations: ReadonlyArray<string>, now: number = f.still()) {
 function serverFor(operations: ReadonlyArray<string>): DreamExecutorServer {
   const run = newRun(operations);
   const opened = openDreamExecutor({
+    preferencePageProse: testDreamOperations.preferencePageProse,
+    dream: testDreamExecutor,
     env: runEnv(run),
     configPath: f.configPath,
     vault: null,
@@ -269,27 +282,25 @@ function takeAll(server: DreamExecutorServer): Array<Record<string, unknown>> {
 
 /** The status view's groups under `env`: operation to its use, reasons and executor. */
 function view(env: Record<string, string | undefined>) {
-  const groups = waitingByOperation(
-    queueStatusAt(f.m.root("dev-a"), { now: f.still() }),
-    {
-      ...host(),
-      configPath: f.configPath,
-      env,
-      now: f.still(),
-    },
-    defaultConfigPath(),
-  );
+  const groups = waitingByOperation(queueStatusAt(f.m.root("dev-a"), { now: f.still() }), {
+    ...host(),
+    decisions: testDreamStatus.decisions,
+    place: testPlace(f.configPath),
+    env,
+    now: f.still(),
+  });
   return new Map(
     groups.map((g) => [
       g.operation,
       {
         use: g.use as string | null,
         reasons: g.reasons,
-        executor: executorFor(
-          g.operation,
-          { ...host(), configPath: f.configPath, env },
-          defaultConfigPath(),
-        ),
+        executor: executorFor(g.operation, {
+          ...host(),
+          decisions: testDreamStatus.decisions,
+          place: testPlace(f.configPath),
+          env,
+        }),
       },
     ]),
   );
@@ -302,25 +313,25 @@ function verifiedAgent(): Record<string, string> {
     OPEN_SECOND_BRAIN_DREAM_AGENT_COMMAND: JSON.stringify(["fake-agent"]),
   };
   const { command } = resolveDreamAgentConfig({ config: {}, env });
-  recordDreamAgentVerification(command!, { agent: "custom", model: "m", programVersion: null });
+  recordDreamAgentVerification(
+    command!,
+    { agent: "custom", model: "m", programVersion: null },
+    testAgentStateDir(),
+  );
   return env;
 }
 
 /** The decision executor's run under `env`, with a provider that answers nothing usable. */
 async function decide(env: Record<string, string | undefined>) {
   const provider = new FakeDecisionProvider({ answer: () => ({ invalid: true }) });
-  const result = await runDecisionExecutor(
-    f.queue,
-    {
-      ...host(),
-      until: Number.POSITIVE_INFINITY,
-      clock: f.still,
-      configPath: f.configPath,
-      provider,
-      env,
-    },
-    defaultConfigPath(),
-  );
+  const result = await runDecisionExecutor(f.queue, {
+    ...host(),
+    until: Number.POSITIVE_INFINITY,
+    clock: f.still,
+    place: testPlace(f.configPath),
+    provider,
+    env,
+  });
   return { result, uses: provider.requests.map((r) => r.use) };
 }
 

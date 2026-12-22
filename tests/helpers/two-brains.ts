@@ -99,7 +99,7 @@ export function brainEntries(brain: Brain): Record<string, string> {
     if (!existsSync(root)) continue;
     for (const [rel, digest] of treeEntries(root)) out[`${name}/${rel}`] = digest;
   }
-  const trigger = dreamTriggerRecordPath(brain.store);
+  const trigger = dreamTriggerRecordPath(brain.store, processDirsEnv());
   if (existsSync(trigger)) out["trigger"] = readFileSync(trigger, "utf8");
   return out;
 }
@@ -109,4 +109,13 @@ export function filesHolding(brain: Brain, partition: string, text: string): str
   return [...treeEntries(brain.store).keys()]
     .filter((rel) => rel.startsWith(`${partition}/`) && rel.endsWith(".jsonl"))
     .filter((rel) => readFileSync(join(brain.store, rel), "utf8").includes(text));
+}
+
+/** Every file a brain keeps beside its config, in its vault or its store, that holds `text`. */
+export function anyFileHolding(brain: Brain, text: string): string[] {
+  const root = dirname(brain.configPath);
+  return [...treeEntries(root)]
+    .filter(([, entry]) => entry.startsWith("f "))
+    .map(([rel]) => rel)
+    .filter((rel) => readFileSync(join(root, rel)).includes(text));
 }

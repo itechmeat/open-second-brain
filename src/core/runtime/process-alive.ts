@@ -22,3 +22,6 @@ export function processAlive(pid: number): boolean {
     return (error as NodeJS.ErrnoException).code === "EPERM";
   }
 }
+
+/** This process and the probe, as a caller hands them to a portable operation that judges a claim. */
+export const RUNNING_PROCESS = Object.freeze({ pid: process.pid, processAlive });

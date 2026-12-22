@@ -2,6 +2,7 @@
  * Private evidence stays in the private partition (design D5, spec
  * "Private evidence stays in the private partition").
  */
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -76,7 +77,7 @@ describe("partitions", () => {
     claimDreamOwner(a, "claude", human);
     claimSettled(a, readDreamOwner(a, now));
     produceWork(
-      dreamQueueOn(a, { vault: null, writer: "o2b", now }),
+      dreamQueueOn(a, { place: testPlace(), vault: null, writer: "o2b", now }),
       spec("public-resource", ["shared"], ["topic:x"]),
     );
     m.sync();
@@ -94,7 +95,7 @@ describe("partitions", () => {
     const a = m.open("dev-a");
     claimDreamOwner(a, "claude", human);
     claimSettled(a, readDreamOwner(a, now));
-    const q = dreamQueueOn(a, { vault: null, writer: "o2b", now });
+    const q = dreamQueueOn(a, { place: testPlace(), vault: null, writer: "o2b", now });
     const { id, partition } = produceWork(q, spec("secret", ["shared", "private"]));
     expect(partition).toBe("private");
     const lease = takeWork(q, { run: "r" }).item!;
@@ -124,7 +125,7 @@ describe("partitions", () => {
     const a = m.open("dev-a");
     claimDreamOwner(a, "claude", human);
     claimSettled(a, readDreamOwner(a, now));
-    const qa = dreamQueueOn(a, { vault: null, writer: "o2b", now });
+    const qa = dreamQueueOn(a, { place: testPlace(), vault: null, writer: "o2b", now });
     const secret = produceWork(qa, spec("secret", ["private"]));
     const open = produceWork(qa, spec("open", ["shared"]));
     m.sync();
@@ -142,7 +143,12 @@ describe("partitions", () => {
     expect(status.private).toBe("absent");
     expect(status.items.map((i) => i.id)).toEqual([open.id]);
     expect(JSON.stringify(status)).not.toContain("secret");
-    const qb = dreamQueueOn(m.open("dev-b"), { vault: null, writer: "o2b", now });
+    const qb = dreamQueueOn(m.open("dev-b"), {
+      place: testPlace(),
+      vault: null,
+      writer: "o2b",
+      now,
+    });
     expect(takeWork(qb, { run: "r1" }).item?.id).toBe(open.id);
     expect(takeWork(qb, { run: "r2" })).toEqual({ item: null, reason: "empty" });
     expect(secret.partition).toBe("private");
@@ -152,7 +158,7 @@ describe("partitions", () => {
     const a = m.open("dev-a");
     claimDreamOwner(a, "claude", human);
     claimSettled(a, readDreamOwner(a, now));
-    const qa = dreamQueueOn(a, { vault: null, writer: "o2b", now });
+    const qa = dreamQueueOn(a, { place: testPlace(), vault: null, writer: "o2b", now });
     const privateItem = produceWork(qa, spec("secret", ["private"], ["rung:fact"]));
     produceWork(qa, spec("public", ["shared"], ["rung:fact"]));
     // Both items share a resource; the private subject is never copied into shared.
@@ -163,7 +169,7 @@ describe("partitions", () => {
     rmSync(join(m.root("dev-b"), "private"), { recursive: true, force: true });
     const b = m.open("dev-b");
     takeDreamOwner(b, "codex", { ...human, force: true });
-    const qb = dreamQueueOn(b, { vault: null, writer: "o2b", now });
+    const qb = dreamQueueOn(b, { place: testPlace(), vault: null, writer: "o2b", now });
     const shared = readStreamRecords(b.root, "shared", { stream: "dream-work" }).records;
     expect(JSON.stringify(shared)).not.toContain("secret");
     const later = shared.find((record) => record.body["subject"] === "public");
@@ -177,7 +183,7 @@ describe("partitions", () => {
     const a = m.open("dev-a");
     claimDreamOwner(a, "claude", human);
     claimSettled(a, readDreamOwner(a, now));
-    const q = dreamQueueOn(a, { vault: null, writer: "o2b", now });
+    const q = dreamQueueOn(a, { place: testPlace(), vault: null, writer: "o2b", now });
     produceWork(q, spec("queued-private", ["private"], ["record:r1"]));
     const batch = produceWorkBatch(q, [
       spec("batch-private", ["private"], ["record:r2"]),
@@ -198,7 +204,10 @@ test("a device whose held-partition ledger shows private lost says private work 
     const a = openStore({ root: store.root, device: "dev-a" });
     claimDreamOwner(a, "claude", human);
     claimSettled(a, readDreamOwner(a, now));
-    produceWork(dreamQueueOn(a, { vault: null, writer: "o2b", now }), spec("secret", ["private"]));
+    produceWork(
+      dreamQueueOn(a, { place: testPlace(), vault: null, writer: "o2b", now }),
+      spec("secret", ["private"]),
+    );
     renameSync(join(store.root, "private", "store.json"), join(store.root, "private-store.json"));
     const status = queueStatusAt(store.root, { now: clock });
     expect(status.available).toBe(true);

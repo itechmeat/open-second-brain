@@ -16,8 +16,8 @@
  * writes anything.
  */
 
-import type { DreamWorkAsk } from "../dream/queue/operations.ts";
-import { dreamWorkItemBody, type ProduceSpec } from "../dream/queue/queue.ts";
+import type { DreamWorkAsk, ProduceSpec } from "../dream/index.ts";
+import { dreamWorkItemBody } from "../dream/queue/queue.ts";
 import { dreamWorkInputHash } from "../dream/queue/records.ts";
 import type { StorePartition } from "../store/constants.ts";
 import type { PlanAskedGroup } from "./plan.ts";

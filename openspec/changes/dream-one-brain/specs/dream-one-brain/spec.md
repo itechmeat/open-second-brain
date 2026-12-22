@@ -4,7 +4,7 @@
 
 ### Requirement: The given config decides every read and write
 
-A dream entry that is given a config SHALL read and write only the brain that config names: its signals, rules, coverage, leases, ledgers, log, snapshots, trigger records and staged bundles. The brain the process environment names SHALL keep every byte, and none of its records SHALL reach the given brain. This holds for the brain `OPEN_SECOND_BRAIN_CONFIG` or the default location names; `VAULT_DIR` and `OPEN_SECOND_BRAIN_STORE_ROOT` name a vault and a store directly and outrank those of every config, as before.
+A dream entry that is given a config SHALL read and write only the brain that config names: its signals, rules, coverage, leases, ledgers, log, snapshots, trigger records and staged bundles. The brain the process environment names SHALL keep every byte, and none of its records SHALL reach the given brain.
 
 #### Scenario: A pass on one of two brains
 
@@ -22,6 +22,12 @@ A dream entry that is given a config SHALL read and write only the brain that co
 - **WHEN** an MCP server started with a config runs or stages a pass, or a pass starts an agent
 - **THEN** the tool, the bundle and the agent use that config
 - **AND** a resource the server reads and a large result it parks are of that config's brain
+
+#### Scenario: The environment names a place directly
+
+- **WHEN** `VAULT_DIR`, a linked project folder or `OPEN_SECOND_BRAIN_STORE_ROOT` names a vault or a store
+- **THEN** that place outranks the vault or store of every config, a given one too, as before
+- **AND** `--vault` names the vault of the pass alone, not the store
 
 ### Requirement: A retirement is reported as it ended
 
@@ -52,12 +58,13 @@ A dream pass SHALL give an inbox signal whose name in `processed/` a different s
 - **WHEN** a signal is written under the name of one a pass already consumed, and a pass consumes it
 - **THEN** `processed/` holds both, the second under an id ending in `-2`
 - **AND** a rule drafted from the second cites that id
-- **AND** no other byte of the second changes
+- **AND** no other text of the second changes
 
 #### Scenario: The signal cannot be renamed
 
-- **WHEN** the free name cannot be written into the signal or given to its file
+- **WHEN** the free name cannot be written into a consumed signal or given to its file
 - **THEN** the pass stops with an error that names the signal, before it writes a rule
+- **AND** a signal that is only archived is reported instead and stays in the inbox
 
 #### Scenario: The page that holds the name cannot be read
 

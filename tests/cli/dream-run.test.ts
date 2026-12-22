@@ -6,6 +6,7 @@
  * the outcome is recorded. The last test starts one real detached worker
  * through the day check, keeps its handle and awaits its exit.
  */
+import { testPlace } from "../helpers/dream-place.ts";
 import {
   afterEach,
   beforeEach,
@@ -19,6 +20,7 @@ import {
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { openDream } from "../../src/core/dream/index.ts";
 import { installWorkerEndings } from "../../src/cli/dream/run.ts";
 import { dreamDayCheck } from "../helpers/dream-assembly.ts";
 import { dreamWorkerLogPath } from "../../src/core/dream/trigger/due.ts";
@@ -34,6 +36,7 @@ import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { makeTriggerFixture, type TriggerFixture } from "../core/brain/dream-trigger/fixture.ts";
+import { testDreamStatus } from "../helpers/dream-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -342,7 +345,7 @@ describe("o2b dream run --claim", () => {
     expect(existsSync(claimPath())).toBe(false);
   });
 
-  test("a worker stopped by a signal records a failed day, names the signal and gives the claim back", () => {
+  test("a worker stopped by a signal records a failed day, names the signal and gives the claim back", async () => {
     writeClaim("tok1");
     const before = process.listenerCount("SIGTERM");
     const exits: number[] = [];
@@ -352,10 +355,12 @@ describe("o2b dream run --claim", () => {
       return true;
     }) as typeof process.stderr.write);
     const ending = installWorkerEndings({
+      dream: await openDream().run(),
       claimPath: claimPath(),
       token: "tok1",
       vault: () => f.vault,
-      configOpt: { configPath: f.configPath },
+      decisions: testDreamStatus.decisions,
+      place: testPlace(f.configPath),
       startedAt: () => new Date(),
       exit: (code) => exits.push(code),
     });
