@@ -13,6 +13,7 @@ import { writeCaptureNote } from "../../src/core/sources/capture/capture-note.ts
 import { CAPTURE_OBLIGATION_MARKER } from "../../src/core/sources/capture/inbox-drain.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
+import { testMarkerGrammar } from "../helpers/rule-policy.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -37,11 +38,13 @@ const env = () => ({ OPEN_SECOND_BRAIN_CONFIG: config });
 
 function seed() {
   writeCaptureNote(vault, {
+    ...testMarkerGrammar,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: `${CAPTURE_OBLIGATION_MARKER}:weekly review the backlog`,
     provenance: { source: "telegram", sender: "100", capturedAt: "2026-07-19T12:00:01Z" },
   });
   writeCaptureNote(vault, {
+    ...testMarkerGrammar,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: "an atomic idea to keep",
     provenance: { source: "telegram", sender: "100", capturedAt: "2026-07-19T12:00:02Z" },

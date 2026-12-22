@@ -11,7 +11,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * marker already names the condition.
  */
 
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { testMarkerGrammar, testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
@@ -211,6 +211,7 @@ describe("detectCaptureScope", () => {
       vault,
       { sourcePath: LOCAL_SOURCE, claims: [{ text: "A claim." }] },
       {
+        ...testMarkerGrammar,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,

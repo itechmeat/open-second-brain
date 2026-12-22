@@ -10,9 +10,19 @@
  * read-only dashboard ships.)
  */
 
-import { memoryFolderPages } from "../../rules/memory-pages.ts";
-import { parseSignalPage } from "../../rules/signal.ts";
+import { requirePolicyOperations } from "../../paths/index.ts";
+import type { RulesPagesGroup, RulesSignalsGroup } from "../../rules/index.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "../types.ts";
+
+/** The rules operations the dashboard reads from its caller. */
+export type SourceReadPort = Pick<RulesPagesGroup, "memoryFolderPages"> &
+  Pick<RulesSignalsGroup, "parseSignalPage">;
+
+/** Every member of {@link SourceReadPort}, checked before the first read. */
+export const SOURCE_READ_MEMBERS: ReadonlyArray<keyof SourceReadPort> = Object.freeze([
+  "memoryFolderPages",
+  "parseSignalPage",
+]);
 
 export interface SourceRow {
   readonly agent: string;
@@ -45,20 +55,21 @@ type SignalFolder = "inbox" | "processed" | "archived";
 
 /**
  * Count one signal folder: its files on an unswitched machine, the pages
- * the store's signal fold rebuilds on a switched one ({@link memoryFolderPages}).
+ * the store's signal fold rebuilds on a switched one (`memoryFolderPages` of the caller).
  */
 function scanFolder(
   vault: string,
   folder: SignalFolder,
   kind: SignalDirKind,
   buckets: Map<string, Bucket>,
+  policy: SourceReadPort,
 ): void {
-  for (const page of memoryFolderPages(vault, folder)) {
+  for (const page of policy.memoryFolderPages(vault, folder)) {
     if (!page.name.endsWith(".md")) continue;
     let sig;
     try {
       const [meta, body] = page.read();
-      sig = parseSignalPage(meta, body, page.path);
+      sig = policy.parseSignalPage(meta, body, page.path);
     } catch {
       continue;
     }
@@ -87,11 +98,13 @@ function scanFolder(
 /**
  * Aggregate the brain's signals into a per-source dashboard. Read-only.
  */
-export function aggregateSources(vault: string): SourcesReport {
+export function aggregateSources(vault: string, policy: SourceReadPort): SourcesReport {
+  // Before the per-page `try` below, which leaves an unreadable page out.
+  requirePolicyOperations(policy, SOURCE_READ_MEMBERS, "aggregateSources");
   const buckets = new Map<string, Bucket>();
-  scanFolder(vault, "inbox", "active", buckets);
-  scanFolder(vault, "processed", "processed", buckets);
-  scanFolder(vault, "archived", "archived", buckets);
+  scanFolder(vault, "inbox", "active", buckets, policy);
+  scanFolder(vault, "processed", "processed", buckets, policy);
+  scanFolder(vault, "archived", "archived", buckets, policy);
 
   const sources = [...buckets.values()]
     .map((b) => ({

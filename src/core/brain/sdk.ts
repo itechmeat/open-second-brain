@@ -13,21 +13,39 @@
  * and rewrites idempotently rather than tracking a separate status
  * lifecycle), and `listSources`/`getSource`/`deleteSource` operate on the
  * `kind: brain-source` summary pages.
+ *
+ * The published call is `createBrain(vault)`. The facade is a composition
+ * point: it takes the operations the core functions read from their caller
+ * through the light doors of policy, claims, rules and notes when this file
+ * is loaded, so every method stays synchronous. Host code that has its own
+ * configuration, snapshot gate or operations passes them.
  */
 
+import { openClaims } from "../claims/index.ts";
+import { defaultConfigPath } from "../config.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../runtime/markdown-neutralize-mode.ts";
 import { permissionWarningSinkFor } from "../runtime/permission-warnings.ts";
+import { processDirsEnv } from "../runtime/platform-dirs.ts";
+import { openRules } from "../rules/index.ts";
+import { oneRecoveryPointGate } from "../snapshots/snapshot-gate.ts";
+import { openPolicy } from "./policy/index.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import type { DestructiveSnapshotGate } from "./types.ts";
-import type { CreateNoteInput, CreateNoteResult, NoteViewGuardPolicy } from "./notes/index.ts";
-import { createNote } from "./notes/create-note.ts";
+import { openNotes, type CreateNoteInput, type CreateNoteResult } from "./notes/index.ts";
 import type { ExportedPreferencesJson, LlmsTxtExport } from "./portability/export.ts";
 import {
   exportPreferencesJson,
   exportPreferencesLlmsTxt,
   exportPreferencesLlmsTxtDetailed,
 } from "./portability/export.ts";
-import { type BankBundle, exportBankBundle } from "./portability/bundle.ts";
-import { type BankImportResult, importBankBundle } from "./portability/bundle-import.ts";
+import {
+  type BankBundle,
+  type BankExportPolicy,
+  type BankImportPolicy,
+  type BankImportResult,
+  exportBankBundle,
+  importBankBundle,
+} from "./portability/bundle.ts";
 import {
   type GraphImportMode,
   type GraphImportResult,
@@ -58,6 +76,16 @@ import {
   listIngestedSources,
 } from "../sources/ingest/sources-registry.ts";
 
+/** The operations the methods of the facade pass to the core functions. */
+export type BrainSdkOperations = BankExportPolicy &
+  BankImportPolicy &
+  IngestSourceOptions["policy"] &
+  CreateNoteInput["policy"];
+
+/** The host values a method fills in when its caller leaves them out. */
+type HostValues = "policy" | "platformDirsEnv" | "configPath" | "readMarkdownNeutralizeMode";
+type HostOptional<T> = Omit<T, HostValues> & Partial<Pick<T, HostValues & keyof T>>;
+
 export interface BrainSdk {
   /** The vault every method is bound to. */
   readonly vault: string;
@@ -66,14 +94,14 @@ export interface BrainSdk {
   exportBank(): BankBundle;
   importBank(
     bundle: Parameters<typeof importBankBundle>[1],
-    opts: { platformDirsEnv: PlatformDirsEnv; mode?: GraphImportMode; agent?: string },
+    opts?: { platformDirsEnv?: PlatformDirsEnv; mode?: GraphImportMode; agent?: string },
   ): BankImportResult;
 
   // Page link-graph export/import.
   exportGraph(): VaultGraph;
   importGraph(
     graph: { nodes?: ReadonlyArray<unknown> },
-    opts: { platformDirsEnv: PlatformDirsEnv; mode?: GraphImportMode },
+    opts?: { platformDirsEnv?: PlatformDirsEnv; mode?: GraphImportMode },
   ): GraphImportResult;
 
   // Preference export.
@@ -98,18 +126,62 @@ export interface BrainSdk {
   readOkfBundle(dir: string): ParsedOkfBundle;
   importOkf(
     bundle: ParsedOkfBundle,
-    opts: Omit<OkfImportOptions, "policy" | "configPath">,
+    opts?: Partial<Omit<OkfImportOptions, "policy" | "configPath">>,
   ): OkfImportResult;
 
   // Source-backed writes + reads.
-  ingestSource(input: IngestSourceInput, opts: IngestSourceOptions): IngestSourceResult;
+  ingestSource(
+    input: IngestSourceInput,
+    opts: HostOptional<IngestSourceOptions>,
+  ): IngestSourceResult;
   listSources(): ReadonlyArray<IngestedSource>;
   getSource(id: string): IngestedSourceDetail | null;
   deleteSource(id: string): boolean;
 
   // Note authoring.
-  createNote(input: CreateNoteInput): CreateNoteResult;
+  createNote(input: HostOptional<CreateNoteInput>): CreateNoteResult;
 }
+
+/**
+ * The product's own operations, taken through the doors. The policy handle
+ * stays open: its members refuse a call after a close, and take their
+ * vault and configuration path as arguments.
+ */
+async function productOperations(): Promise<BrainSdkOperations> {
+  const policy = openPolicy({ vault: null, configPath: "unused" });
+  const claims = await openClaims().groups("guards", "schemaPack");
+  const rules = await openRules().groups("gates", "pages", "preferences", "signals", "vaultMap");
+  const notes = await openNotes().groups("markers", "pending");
+  return {
+    ...(await policy.rulePolicy()),
+    ...(await policy.groups("scope", "binding", "settings")),
+    loadSchemaPack: claims.loadSchemaPack,
+    mergeFrontmatterTiered: claims.mergeFrontmatterTiered,
+    FrontmatterTierConflictError: claims.FrontmatterTierConflictError,
+    viewFolderRefusalWith: rules.viewFolderRefusalWith,
+    refuseCrossOwnerWrite: rules.refuseCrossOwnerWrite,
+    decideWriteDisposition: rules.decideWriteDisposition,
+    legacyMemoryPage: rules.legacyMemoryPage,
+    storeMemoryPages: rules.storeMemoryPages,
+    memoryFolderPages: rules.memoryFolderPages,
+    parsePreferenceMeta: rules.parsePreferenceMeta,
+    BrainCollisionError: rules.BrainCollisionError,
+    noRevisionRewind: rules.noRevisionRewind,
+    writePreferenceTxn: rules.writePreferenceTxn,
+    parseSignalPage: rules.parseSignalPage,
+    loadVaultMap: rules.loadVaultMap,
+    resolveTokens: rules.resolveTokens,
+    assertStagedTargetsAtReach: notes.assertStagedTargetsAtReach,
+    listPendingPages: notes.listPendingPages,
+    stageForReview: notes.stageForReview,
+    markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR,
+  };
+}
+
+const PRODUCT_OPERATIONS: BrainSdkOperations = Object.freeze(await productOperations());
+
+/** The note writer, loaded with this file so that the method stays synchronous. */
+const { createNote } = await openNotes().create();
 
 /**
  * Build an in-process Brain facade bound to one vault. Each method
@@ -118,48 +190,85 @@ export interface BrainSdk {
  * The facade outlives any one call, so it takes a factory of snapshot
  * gates, not a gate: each gated method builds its own, so one decision
  * never runs behind the recovery point an earlier call took.
+ *
+ * Only the vault is required. The configuration defaults to the one the
+ * process discovers. The default gate and the default neutralization mode
+ * follow the configuration of the facade, the caller's when it names one.
+ * An operation `policy` does not name is the product's own; one it names
+ * with no value is refused by the core function, by name.
  */
 export function createBrain(
   vault: string,
-  configPath: string,
-  snapshotGateForCall: () => DestructiveSnapshotGate,
-  policy: import("../rules/index.ts").RuleCallerPort & NoteViewGuardPolicy,
+  configPath: string = defaultConfigPath(),
+  snapshotGateForCall: () => DestructiveSnapshotGate = () =>
+    oneRecoveryPointGate(() => ({ configPath })),
+  policy: Partial<BrainSdkOperations> = {},
 ): BrainSdk {
+  const operations = { ...PRODUCT_OPERATIONS, ...policy } as BrainSdkOperations;
   return {
     vault,
 
-    exportBank: () => exportBankBundle(vault),
+    exportBank: () => exportBankBundle(vault, { policy: operations }),
     importBank: (bundle, opts) =>
       importBankBundle(
         vault,
         bundle,
-        { ...opts, policy, warn: permissionWarningSinkFor(vault, configPath) },
+        {
+          platformDirsEnv: processDirsEnv(),
+          ...opts,
+          policy: operations,
+          warn: permissionWarningSinkFor(vault, configPath),
+        },
         configPath,
       ),
 
     exportGraph: () => exportVaultGraph(vault),
-    importGraph: (graph, opts) => importVaultGraph(vault, graph, { ...opts, policy, configPath }),
+    importGraph: (graph, opts) =>
+      importVaultGraph(vault, graph, {
+        platformDirsEnv: processDirsEnv(),
+        ...opts,
+        policy: operations,
+        configPath,
+      }),
 
-    exportPreferencesJson: () => exportPreferencesJson(vault),
-    exportPreferencesLlmsTxt: () => exportPreferencesLlmsTxt(vault),
-    exportPreferencesLlmsTxtDetailed: () => exportPreferencesLlmsTxtDetailed(vault),
+    exportPreferencesJson: () => exportPreferencesJson(vault, operations),
+    exportPreferencesLlmsTxt: () => exportPreferencesLlmsTxt(vault, operations),
+    exportPreferencesLlmsTxtDetailed: () => exportPreferencesLlmsTxtDetailed(vault, operations),
 
     buildOkfBundle: () => buildOkfBundle(vault),
     writeOkfBundle: (dir, bundle, opts) => writeOkfBundle(dir, bundle, opts ?? {}),
     readOkfBundle: (dir) => readOkfBundle(dir),
-    importOkf: (bundle, opts) => importOkfBundle(vault, bundle, { ...opts, policy, configPath }),
-
-    ingestSource: (input, opts) =>
-      ingestSource(vault, input, snapshotGateForCall(), {
+    importOkf: (bundle, opts) =>
+      importOkfBundle(vault, bundle, {
+        platformDirsEnv: processDirsEnv(),
         ...opts,
-        warn: opts?.warn ?? permissionWarningSinkFor(vault, configPath),
+        policy: operations,
+        configPath,
       }),
+
+    // Options left out altogether stay left out: the core function refuses them by name.
+    ingestSource: (input, opts) =>
+      ingestSource(
+        vault,
+        input,
+        snapshotGateForCall(),
+        opts && {
+          policy: operations,
+          platformDirsEnv: processDirsEnv(),
+          readMarkdownNeutralizeMode: () => resolveMarkdownNeutralizeModeForProcess(configPath),
+          ...opts,
+          warn: opts.warn ?? permissionWarningSinkFor(vault, configPath),
+        },
+      ),
     listSources: () => listIngestedSources(vault),
     getSource: (id) => getIngestedSource(vault, id),
     deleteSource: (id) => deleteIngestedSource(vault, id, snapshotGateForCall()),
 
     createNote: (input) =>
       createNote(vault, {
+        policy: operations,
+        platformDirsEnv: processDirsEnv(),
+        configPath,
         ...input,
         warn: input.warn ?? permissionWarningSinkFor(vault, configPath),
       }),

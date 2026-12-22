@@ -15,13 +15,15 @@ import {
   machineStateRoot,
   rememberedStateLocation,
 } from "../../../src/core/state/machine-state.ts";
-import { createProfile, switchProfile } from "../../../src/core/brain/portability/profiles.ts";
+import { openPortability } from "../../../src/core/brain/portability/index.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { recordSwitchMarker } from "../../../src/core/store/store-only.ts";
 import { vaultStoreRoot } from "../../../src/core/store/store-paths.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
+
+const { createProfile, switchProfile } = await openPortability().groups("profiles");
 
 let env: StoreEnv;
 beforeEach(() => {

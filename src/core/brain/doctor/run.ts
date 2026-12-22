@@ -55,6 +55,7 @@ import type {
   DoctorCheck,
   DoctorCheckContext,
   DoctorFindings,
+  DoctorNotesPort,
   InstallationChecks,
   DoctorPolicy,
 } from "./check.ts";
@@ -79,14 +80,9 @@ import {
 } from "./preference-hygiene.ts";
 import { duplicateIdCheck, preferenceCheck, retiredCheck, signalCheck } from "./record-checks.ts";
 import type { LogSnapshot } from "../notes/index.ts";
+import { requireMarkerGrammar } from "../text/neutralize-markdown.ts";
 import type { BacklinkIndexPort, OrphanSessionPort } from "../link-graph/index.ts";
-import {
-  collectAllBasenames,
-  readLogSnapshot,
-  requireBasenameReads,
-  RETIRED_READ_MEMBERS,
-} from "../notes/record-reads.ts";
-import { readAllPreferenceRecords } from "./records.ts";
+import { readAllPreferenceRecords, requireKnownBasenames } from "./records.ts";
 import { embeddingSunsetCheck } from "./embedding-sunset-check.ts";
 import { embeddingsHealthCheck } from "./embeddings-health-check.ts";
 import { chunkHoldsCheck } from "./chunk-holds-check.ts";
@@ -760,7 +756,7 @@ function runArchivedTreePass(
     // On a switched vault the link targets are the store's record pages
     // plus two directory listings (the Brain/ root and its log folder, the
     // log days a retirement's `retired_by` names); no walk of the tree.
-    knownBasenames: collectAllBasenames(vault, opts.policy, {
+    knownBasenames: opts.policy.collectAllBasenames(vault, opts.policy, {
       site: CONTEXT_SITE,
       consequence:
         "its files are absent from the basename universe every link check resolves against, so " +
@@ -921,7 +917,7 @@ function resolveContext(
     protectToOwner: opts.protectToOwner,
     platformDirsEnv: opts.platformDirsEnv,
     readIndexStamp: opts.readIndexStamp,
-    knownBasenames: collectAllBasenames(vault, opts.policy, {
+    knownBasenames: opts.policy.collectAllBasenames(vault, opts.policy, {
       site: CONTEXT_SITE,
       consequence:
         "its files are absent from the basename universe every link check resolves against, so " +
@@ -942,7 +938,7 @@ function resolveContext(
       },
       opts.configPath,
     ),
-    logs: (logSnapshot = readLogSnapshot(
+    logs: (logSnapshot = opts.policy.readLogSnapshot(
       vault,
       {
         site: CONTEXT_SITE,
@@ -958,6 +954,16 @@ function resolveContext(
   };
 }
 
+/** The notes operations and the readers they take that the pass calls, asserted before any check runs. */
+const DOCTOR_NOTES_MEMBERS = Object.freeze([
+  "storeRetiredRecords",
+  "parseRetired",
+  "readAllRetiredRecords",
+  "readLogSnapshot",
+  "pageIdToPath",
+  "reportMergeChain",
+] as const satisfies ReadonlyArray<keyof DoctorNotesPort>);
+
 /** The link graph operations and their page readers the checks call, asserted before any check runs. */
 const DOCTOR_LINK_GRAPH_MEMBERS = Object.freeze([
   "buildBacklinkIndex",
@@ -970,8 +976,9 @@ const DOCTOR_LINK_GRAPH_MEMBERS = Object.freeze([
 
 /** Refuse by name, before any read or write, a policy value that lacks a member the pass reads. */
 export function requireDoctorPolicy(policy: DoctorPolicy, consumer: string): void {
-  requireBasenameReads(policy, consumer);
-  requirePolicyOperations(policy, RETIRED_READ_MEMBERS, consumer);
+  requireKnownBasenames(policy, consumer);
+  requirePolicyOperations(policy, DOCTOR_NOTES_MEMBERS, consumer);
+  requireMarkerGrammar(policy, consumer);
   requirePolicyOperations(policy, DOCTOR_LINK_GRAPH_MEMBERS, consumer);
   if (typeof policy.ORPHAN_SESSION_SITE !== "string") {
     throw new TypeError(

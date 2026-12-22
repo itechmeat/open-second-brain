@@ -378,12 +378,16 @@ describe("egress site census", () => {
     // makes that true, per branch, by name.
     const module = "src/cli/brain/verbs/export.ts";
     const text = moduleText(module);
-    const handlers = [...text.matchAll(/^\s*\[EXPORT_FORMAT\.\w+\]:\s*(\w+),$/gm)].map(
-      (m) => m[1]!,
+    const table = /^const FORMAT_HANDLERS\b[\s\S]*?\{\n([\s\S]*?)^\}/m.exec(text)?.[1] ?? "";
+    const rows = table.split("\n").filter((line) => line.trim() !== "");
+    const handlers = rows.map(
+      (line) => /^\s*(?:\[[\w.]+\]|"[\w-]+"|\w+):\s*(\w+),$/.exec(line)?.[1],
     );
+    // A row in a form this cannot read would leave its handler unchecked.
+    expect(rows.filter((_, index) => handlers[index] === undefined)).toEqual([]);
     // The table is the dispatch; an empty read here would pass vacuously.
     expect(handlers.length).toBeGreaterThanOrEqual(3);
-    const unguarded = handlers.filter((name) => !guardsSomewhere(text, name));
+    const unguarded = handlers.filter((name) => !guardsSomewhere(text, name!));
     expect(unguarded).toEqual([]);
   });
 

@@ -497,7 +497,7 @@ export async function noteWriteResult<T extends Record<string, unknown>>(
   const widening = await timeStage(ROUTE_STAGE.nearDuplicateLookup, () =>
     widenNearDuplicates(ctx, pages, readable),
   );
-  const policy = await (await import("../rule-claims-operations.ts")).basenameReadOperations();
+  const policy = await (await import("../rule-claims-operations.ts")).pageLintOperations();
   const opts: LintWrittenPagesOptions =
     widening === undefined
       ? { policy, readable }

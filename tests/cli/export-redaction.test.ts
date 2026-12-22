@@ -47,6 +47,7 @@ import { REDACTION_PLACEHOLDER } from "../../src/core/redactor.ts";
 import { EGRESS_OUTCOME, redactForEgress } from "../../src/core/egress/guard.ts";
 import { FAKE_VENDOR_KEY } from "../helpers/fake-credentials.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { testPortabilityPolicy } from "../helpers/portability-policy.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -281,7 +282,7 @@ describe("an export with nothing to redact is byte-identical", () => {
     await seedPreference("alpha", "principle alpha");
     const r = await runCli(["brain", "export", "--vault", vault, "--format", "llms-txt"], ENV());
     expect(r.returncode).toBe(0);
-    expect(r.stdout).toBe(exportPreferencesLlmsTxt(vault));
+    expect(r.stdout).toBe(exportPreferencesLlmsTxt(vault, testPortabilityPolicy));
   });
 
   test("brain export --format json carries no omitted key when nothing is denied", async () => {

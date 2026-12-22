@@ -17,18 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { assertDestinationOutsideView } from "../../../src/cli/helpers.ts";
-import {
-  installKnowledgePack,
-  previewKnowledgePack,
-  readKnowledgePack,
-  sealKnowledgePack,
-  selectKnowledgePack,
-} from "../../../src/core/brain/portability/knowledge-pack.ts";
-import {
-  OKF_PAGE_DIRS,
-  OKF_REVIEW_REL,
-  writeOkfBundle,
-} from "../../../src/core/brain/portability/okf.ts";
+import { openPortability } from "../../../src/core/brain/portability/index.ts";
 import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import { planPrivacyMarkerRestamp } from "../../../src/core/brain/privacy-marker-restamp.ts";
 import { CAPTURE_DRAIN_OBLIGATIONS } from "../../../src/core/commitments/obligations.ts";
@@ -45,13 +34,24 @@ import { VIEW_TARGET_CONFIG_KEY } from "../../../src/core/paths/index.ts";
 import { VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { linkGraphSettings } from "../../helpers/policy-capabilities.ts";
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { testPortabilityPolicy } from "../../helpers/portability-policy.ts";
+import { testMarkerGrammar, testRulePolicy } from "../../helpers/rule-policy.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import {
   uninstallKnowledgePackGuarded as uninstallKnowledgePack,
   viewGuardInputs,
 } from "../../helpers/view-guard.ts";
 
+const {
+  installKnowledgePack,
+  OKF_PAGE_DIRS,
+  previewKnowledgePack,
+  readKnowledgePack,
+  sealKnowledgePack,
+  selectKnowledgePack,
+  writeOkfBundle,
+} = await openPortability().groups("knowledgePack", "okf");
+const OKF_REVIEW_REL = "OKF Review";
 const { createIdeaHubStager } = await openLinkGraph().hubs();
 
 const PAGE = "<!-- open-second-brain-view store=S page=rules.md -->\n\n# Rules\n\n- A rule.\n";
@@ -198,6 +198,7 @@ test.skipIf(process.platform === "win32")(
 test("an idea whose note would be a page stays staged", () => {
   process.env[VIEW_TARGET_ENV] = join(vault, "captured");
   writeCaptureNote(vault, {
+    ...testMarkerGrammar,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: "rules",
     provenance: { source: "telegram", sender: "1", capturedAt: "2026-07-19T12:00:00Z" },
@@ -235,7 +236,7 @@ function packOfRulesNote(body = "A note.\n") {
   const from = join(vault, "pack-source");
   mkdirSync(join(from, "Brain"), { recursive: true });
   writeFileSync(join(from, "rules.md"), `---\ntitle: Rules\n---\nA note.\n`);
-  const selected = selectKnowledgePack(from, ["rules.md"]);
+  const selected = selectKnowledgePack(from, ["rules.md"], { policy: testPortabilityPolicy });
   const sealed = sealKnowledgePack({
     name: "team",
     version: "1",
@@ -287,7 +288,7 @@ test("a pack of an earlier release that carries a page says so before and at the
   const pack = packOfRulesNote(PAGE);
   const install = () =>
     installKnowledgePack(vault, pack, viewGuardInputs(), defaultConfigPath()).pages;
-  expect(previewKnowledgePack(vault, pack).conflicts).toEqual([
+  expect(previewKnowledgePack(vault, pack, testPortabilityPolicy).conflicts).toEqual([
     { kind: "page", id: "rules.md", reason: "view_page", detail: rules },
   ]);
   const refused = install();
@@ -296,9 +297,9 @@ test("a pack of an earlier release that carries a page says so before and at the
   // One an earlier release staged is skipped as any staged page is.
   mkdirSync(join(vault, OKF_REVIEW_REL), { recursive: true });
   writeFileSync(join(vault, rules), PAGE);
-  expect(previewKnowledgePack(vault, pack).conflicts.map((c) => c.reason)).toEqual([
-    "review_target_exists",
-  ]);
+  expect(
+    previewKnowledgePack(vault, pack, testPortabilityPolicy).conflicts.map((c) => c.reason),
+  ).toEqual(["review_target_exists"]);
   expect(install()).toEqual({ written: [], skipped: [rules], errors: [] });
 });
 
@@ -323,8 +324,10 @@ test("an export names the pages it leaves out", async () => {
   };
   expect(nodes.map((node) => node.path)).toContain("note.md");
   expect(nodes.map((node) => node.path)).not.toContain("quoted.md");
-  expect(selectKnowledgePack(vault, ["note.md", "quoted.md"]).blocked).toEqual([
-    { kind: "page", id: "quoted.md", reason: "view_page" },
-  ]);
-  expect(() => selectKnowledgePack(vault, ["quoted.md"])).toThrow(/blocked .*human view/);
+  expect(
+    selectKnowledgePack(vault, ["note.md", "quoted.md"], { policy: testPortabilityPolicy }).blocked,
+  ).toEqual([{ kind: "page", id: "quoted.md", reason: "view_page" }]);
+  expect(() =>
+    selectKnowledgePack(vault, ["quoted.md"], { policy: testPortabilityPolicy }),
+  ).toThrow(/blocked .*human view/);
 });

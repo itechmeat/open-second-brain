@@ -1,13 +1,12 @@
 import { defaultConfigPath } from "../../../core/config.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
-import { loadVaultMap } from "../../../core/brain/portability/role-tokens.ts";
 import { parseFlags } from "../../argparse.ts";
-import { openRulePolicy, resolveBrainVault } from "../../brain/helpers.ts";
+import { graphImportOperations, resolveBrainVault } from "../../brain/helpers.ts";
 import { fail, info, writeJson } from "../../output.ts";
 
 /**
  * `o2b vault map [show]` - print the resolved vault-map (role token ->
- * folder), merging the vault map (`role-tokens.ts`: the operator's
+ * folder), merging the vault map (the rules operation `loadVaultMap`: the operator's
  * `vault_map.document` setting, or `Brain/_vault-map.yaml` before the
  * switch) over the built-in defaults. Writes nothing, except the one-time
  * carry-over of an archived map on a machine switched before the setting.
@@ -23,7 +22,8 @@ export async function cmdVaultMap(argv: ReadonlyArray<string>): Promise<number> 
   }
 
   try {
-    const map = loadVaultMap(vault, processDirsEnv(), defaultConfigPath(), await openRulePolicy());
+    const policy = await graphImportOperations();
+    const map = policy.loadVaultMap(vault, processDirsEnv(), defaultConfigPath(), policy);
     if (flags["json"]) {
       writeJson(map);
       return 0;

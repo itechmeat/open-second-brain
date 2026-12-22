@@ -11,7 +11,7 @@
  * inputs match what the real Brain operations produce.
  */
 
-import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { testMarkerGrammar, testRulePolicy } from "../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -1488,6 +1488,7 @@ describe("doctor registry order: planted-structure-rows after privacy-marker-uns
     );
     // Planted rows: a capture page carrying live structure.
     writeCaptureNote(tmp, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "quotes [[planted-note]] inline",
       provenance: { source: "telegram", sender: "1", capturedAt: "2026-09-01T08:00:00Z" },

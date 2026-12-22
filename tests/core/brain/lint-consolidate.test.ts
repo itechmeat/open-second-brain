@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { lintConsolidate } from "../../../src/core/upkeep/lint-consolidate.ts";
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 
 let vault: string;
 
@@ -30,7 +31,7 @@ describe("lintConsolidate — fix-merged-link", () => {
     writePref("dup", { topic: "x", principle: "y", merged_into: "pref-canon" });
     writeFileSync(join(vault, "Brain", "log", "2026-05-25.md"), "saw [[pref-dup]] today\n");
 
-    const dry = lintConsolidate(vault, { apply: false });
+    const dry = lintConsolidate(vault, { policy: testRulePolicy, apply: false });
     expect(dry.fixes.length).toBe(1);
     expect(dry.fixes[0]!.from).toBe("pref-dup");
     expect(dry.fixes[0]!.to).toBe("pref-canon");
@@ -40,7 +41,7 @@ describe("lintConsolidate — fix-merged-link", () => {
       "[[pref-dup]]",
     );
 
-    const apply = lintConsolidate(vault, { apply: true });
+    const apply = lintConsolidate(vault, { policy: testRulePolicy, apply: true });
     expect(apply.applied).toBe(true);
     expect(apply.filesWritten).toBeGreaterThan(0);
     expect(readFileSync(join(vault, "Brain", "log", "2026-05-25.md"), "utf8")).toContain(
@@ -55,7 +56,7 @@ describe("lintConsolidate — fix-merged-link", () => {
       join(vault, "Brain", "log", "2026-05-25.md"),
       "[[pref-dup|the rule]] and [[pref-dup#section]]\n",
     );
-    lintConsolidate(vault, { apply: true });
+    lintConsolidate(vault, { policy: testRulePolicy, apply: true });
     const content = readFileSync(join(vault, "Brain", "log", "2026-05-25.md"), "utf8");
     expect(content).toContain("[[pref-canon|the rule]]");
     expect(content).toContain("[[pref-canon#section]]");
@@ -70,7 +71,7 @@ describe("lintConsolidate — fix-merged-link", () => {
     const path = join(vault, "Brain", "log", "2026-05-25.md");
     writeFileSync(path, "saw \\[[pref-dup]] today\n");
 
-    const report = lintConsolidate(vault, { apply: true });
+    const report = lintConsolidate(vault, { policy: testRulePolicy, apply: true });
     expect(report.fixes).toEqual([]);
     expect(readFileSync(path, "utf8")).toBe("saw \\[[pref-dup]] today\n");
   });
@@ -84,13 +85,13 @@ describe("lintConsolidate — fix-merged-link", () => {
     writePref("a", { topic: "x", principle: "y", merged_into: "pref-b" });
     writeFileSync(join(vault, "Brain", "log", "2026-05-25.md"), "saw [[pref-a]] today\n");
 
-    const report = lintConsolidate(vault, { apply: true });
+    const report = lintConsolidate(vault, { policy: testRulePolicy, apply: true });
     expect(report.fixes.map((f) => [f.from, f.to])).toEqual([["pref-a", "pref-c"]]);
     const content = readFileSync(join(vault, "Brain", "log", "2026-05-25.md"), "utf8");
     expect(content).toContain("[[pref-c]]");
 
     // Idempotent: a second pass finds nothing left to converge.
-    const second = lintConsolidate(vault, { apply: true });
+    const second = lintConsolidate(vault, { policy: testRulePolicy, apply: true });
     expect(second.fixes.length).toBe(0);
     expect(second.filesWritten).toBe(0);
   });
@@ -100,7 +101,7 @@ describe("lintConsolidate — fix-merged-link", () => {
     writePref("loop-b", { topic: "x", principle: "y", merged_into: "pref-loop-a" });
     writeFileSync(join(vault, "Brain", "log", "2026-05-25.md"), "saw [[pref-loop-a]]\n");
 
-    const report = lintConsolidate(vault, { apply: true });
+    const report = lintConsolidate(vault, { policy: testRulePolicy, apply: true });
     expect(report.fixes.length).toBe(0);
     expect(report.unresolved.map((u) => u.target)).toEqual(["pref-loop-a"]);
     expect(report.unresolved[0]!.reason).toContain("cycle");
@@ -121,7 +122,7 @@ describe("lintConsolidate — fix-merged-link", () => {
     writePref("bad-hop", { topic: "x", principle: "y", merged_into: "pref_B" });
     writeFileSync(join(vault, "Brain", "log", "2026-05-25.md"), "saw [[pref-bad-hop]]\n");
 
-    const report = lintConsolidate(vault, { apply: true });
+    const report = lintConsolidate(vault, { policy: testRulePolicy, apply: true });
     expect(report.fixes.length).toBe(0);
     expect(report.unresolved.map((u) => u.target)).toEqual(["pref-bad-hop"]);
     expect(readFileSync(join(vault, "Brain", "log", "2026-05-25.md"), "utf8")).toContain(
@@ -135,7 +136,7 @@ describe("lintConsolidate — fix-merged-link", () => {
     // is correct and must not become a finding.
     writeFileSync(join(vault, "Brain", "log", "2026-05-26.md"), "saw [[sig-2026-05-01-x]]\n");
 
-    const report = lintConsolidate(vault, { apply: false });
+    const report = lintConsolidate(vault, { policy: testRulePolicy, apply: false });
     expect(report.fixes.length).toBe(0);
     expect(report.unresolved.length).toBe(0);
   });
@@ -147,7 +148,7 @@ describe("lintConsolidate — fix-merged-link", () => {
       join(vault, "Brain", "log", "2026-05-25.md"),
       "real [[pref-dup]] vs [[pref-dup-extra]] vs [[pref-duplicate]]\n",
     );
-    const report = lintConsolidate(vault, { apply: true });
+    const report = lintConsolidate(vault, { policy: testRulePolicy, apply: true });
     expect(report.fixes.length).toBe(1);
     const content = readFileSync(join(vault, "Brain", "log", "2026-05-25.md"), "utf8");
     expect(content).toContain("[[pref-canon]]");
@@ -172,6 +173,7 @@ describe("lintConsolidate — demote-stale-stable", () => {
       _lifecycle: "stable",
     });
     const report = lintConsolidate(vault, {
+      policy: testRulePolicy,
       apply: false,
       now: new Date("2026-05-25T00:00:00Z"),
     });
@@ -187,6 +189,7 @@ describe("lintConsolidate — demote-stale-stable", () => {
       _last_evidence_at: "2026-05-01T00:00:00Z",
     });
     const report = lintConsolidate(vault, {
+      policy: testRulePolicy,
       apply: false,
       now: new Date("2026-05-25T00:00:00Z"),
     });
@@ -201,6 +204,7 @@ describe("lintConsolidate — demote-stale-stable", () => {
       _lifecycle: "stable",
     });
     lintConsolidate(vault, {
+      policy: testRulePolicy,
       apply: true,
       now: new Date("2026-05-25T00:00:00Z"),
     });
@@ -223,6 +227,7 @@ describe("lintConsolidate — demote-stale-stable", () => {
       _lifecycle: "deprecated",
     });
     const report = lintConsolidate(vault, {
+      policy: testRulePolicy,
       apply: false,
       now: new Date("2026-05-25T00:00:00Z"),
     });
@@ -237,6 +242,7 @@ describe("lintConsolidate — demote-stale-stable", () => {
       _lifecycle: "stable",
     });
     const r = lintConsolidate(vault, {
+      policy: testRulePolicy,
       apply: false,
       staleDays: 30,
       now: new Date("2026-05-25T00:00:00Z"),
@@ -247,7 +253,7 @@ describe("lintConsolidate — demote-stale-stable", () => {
 
 describe("lintConsolidate — empty vault", () => {
   test("reports zero across the board", () => {
-    const r = lintConsolidate(vault, { apply: false });
+    const r = lintConsolidate(vault, { policy: testRulePolicy, apply: false });
     expect(r.fixes.length).toBe(0);
     expect(r.demotions.length).toBe(0);
     expect(r.unresolved.length).toBe(0);

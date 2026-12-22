@@ -14,6 +14,7 @@
  * both partitions before and after.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
@@ -74,6 +75,7 @@ function seeded(alias: string): LaneEnv {
 
 const intake = { entities: [{ category: "people", name: "Zqnewcomer", aliases: [RAW] }] };
 const opts: IntakeOptions = {
+  policy: testRulePolicy,
   readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
   agent: AGENT,
   now: NOW,

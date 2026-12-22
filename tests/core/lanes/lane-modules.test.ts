@@ -6,7 +6,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * and a machine with no vault write lane-entry records, change nothing in
  * the vault, and read back what they wrote.
  */
-import { testRulePolicy, testViewGuard } from "../../helpers/rule-policy.ts";
+import { testMarkerGrammar, testRulePolicy, testViewGuard } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -566,11 +566,13 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
       capturedAt: `2026-11-07T12:00:${s}Z`,
     });
     const a = writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "First idea.",
       provenance: prov("01"),
     });
     const b = writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "Second idea.",
       provenance: prov("02"),

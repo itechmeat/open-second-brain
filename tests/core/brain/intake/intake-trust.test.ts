@@ -178,6 +178,7 @@ describe("intakeExtraction - the trusted path did not move", () => {
   test("an intake citing a real vault source writes the pre-change bytes", () => {
     seed(TRUSTED_SOURCE);
     intakeExtraction(vault, EXTRACTION, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "ingest-agent",
       now: NOW,
@@ -193,6 +194,7 @@ describe("intakeExtraction - the trusted path did not move", () => {
   test("the intake reports the lane it committed in", () => {
     seed(TRUSTED_SOURCE);
     const res = intakeExtraction(vault, EXTRACTION, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "ingest-agent",
       now: NOW,
@@ -206,6 +208,7 @@ describe("intakeExtraction - the trusted path did not move", () => {
 describe("intakeExtraction - the untrusted path", () => {
   function untrustedIntake(): void {
     intakeExtraction(vault, EXTRACTION, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "ingest-agent",
       now: NOW,
@@ -246,6 +249,7 @@ describe("intakeExtraction - the untrusted path", () => {
   test("a trusted intake leaves the gate's verdict clean", () => {
     seed(TRUSTED_SOURCE);
     intakeExtraction(vault, EXTRACTION, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "ingest-agent",
       now: NOW,
@@ -260,6 +264,7 @@ describe("intakeExtraction - the untrusted path", () => {
   test("an entity that already exists is not downgraded by a later untrusted mention", () => {
     seed(TRUSTED_SOURCE);
     intakeExtraction(vault, EXTRACTION, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "operator",
       now: NOW,
@@ -353,6 +358,7 @@ describe("intakeExtraction with a reach predicate", () => {
     seed(TRUSTED_SOURCE);
     const asked: string[] = [];
     const res = intakeExtraction(vault, EXTRACTION, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -371,6 +377,7 @@ describe("intakeExtraction with a reach predicate", () => {
     seed(TRUSTED_SOURCE);
     seed(OTHER_SOURCE);
     const res = intakeExtraction(vault, EXTRACTION, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -388,6 +395,7 @@ describe("intakeExtraction with a reach predicate", () => {
   test("a predicate that admits every source changes nothing", () => {
     seed(TRUSTED_SOURCE);
     const res = intakeExtraction(vault, EXTRACTION, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,

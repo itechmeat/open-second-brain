@@ -247,18 +247,16 @@
       "units": ["core/brain/portability"],
       "groups": ["core/brain/pack-stamp.ts"],
       "hypothesis": false,
-      "allow": [
+      "allow": ["core/paths", "core/rules", "core/text"],
+      "intended": [
         "core/audit",
         "core/brain/policy",
         "core/egress",
         "core/fs",
         "core/graph",
         "core/integrity",
-        "core/paths",
-        "core/rules",
         "core/sources",
-        "core/store-engine",
-        "core/text"
+        "core/store-engine"
       ]
     },
     {
@@ -660,7 +658,6 @@
       "hypothesis": true,
       "allow": [
         "core/brain/policy",
-        "core/brain/portability",
         "core/brain/secrets",
         "core/fs",
         "core/paths",

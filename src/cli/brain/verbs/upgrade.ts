@@ -14,10 +14,9 @@ import {
   ok,
   okJson,
   parse,
-  printUpgradePlanText,
-  readSingleLine,
-  renderUpgradePlanJson,
+  upgradeRenderers,
 } from "../helpers.ts";
+import { readSingleLine } from "../rollback-prompt.ts";
 import { info } from "../../output.ts";
 import {
   AUTO_MIGRATION_STATE,
@@ -50,12 +49,13 @@ function failureJson(failure: SelfHealUpgradeFailure): Record<string, unknown> {
  * recorded, plus the store migration's state and what the next start
  * does about it (change auto-store-migration).
  */
-function printPlan(
+async function printPlan(
   plan: UpgradePlan,
   failure: SelfHealUpgradeFailure | null,
   migration: AutoMigrationReport,
   json: boolean,
-): void {
+): Promise<void> {
+  const { printUpgradePlanText, renderUpgradePlanJson } = await upgradeRenderers();
   if (json) {
     okJson({
       ...renderUpgradePlanJson(plan),
@@ -166,12 +166,12 @@ export async function cmdBrainUpgrade(argv: string[]): Promise<number> {
   const migration = autoMigrationReport({ vault, configPath: config });
 
   if (flags["check"]) {
-    printPlan(plan, failure, migration, Boolean(flags["json"]));
+    await printPlan(plan, failure, migration, Boolean(flags["json"]));
     return plan.pending > 0 || plan.errors > 0 ? 2 : 0;
   }
 
   if (!flags["apply"]) {
-    printPlan(plan, failure, migration, Boolean(flags["json"]));
+    await printPlan(plan, failure, migration, Boolean(flags["json"]));
     // A file the plan could not read (a permission, an I/O error) is
     // printed as an ERROR line: the preview is incomplete, so it does not
     // exit as a clean one.

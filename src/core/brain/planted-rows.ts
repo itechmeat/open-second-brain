@@ -90,13 +90,14 @@ import { BRAIN_SOURCE_KIND } from "../sources/ingest/ingest.ts";
 import { BRAIN_DISTILLATION_KIND } from "../sources/distill/claim.ts";
 import { BRAIN_ENTITY_KIND, BRAIN_ENTITY_STATUS } from "../claims/entities/types.ts";
 import { PROVENANCE_LEVELS } from "../sources/provenance/provenance.ts";
-import { MARKDOWN_MARKER_GRAMMAR } from "./notes/inline.ts";
 import { fencedLineMask } from "../sources/source-links.ts";
 import {
   MARKDOWN_STRUCTURE_KIND,
   detectMarkdownStructure,
   type MarkdownStructureKind,
   type MarkdownStructureMatch,
+  type MarkerGrammarPort,
+  requireMarkerGrammar,
 } from "./text/neutralize-markdown.ts";
 import type { FrontmatterMap, VaultPage } from "../types.ts";
 
@@ -483,8 +484,10 @@ function excludeWriterAuthoredRows(
  */
 export function planPlantedRows(
   vault: string,
+  grammar: MarkerGrammarPort,
   readable?: (rel: string) => boolean,
 ): PlantedRowsPlan {
+  requireMarkerGrammar(grammar, "planPlantedRows");
   const selected = listVaultPages(vault, { reach: MAINTENANCE_LANE_REACH }).filter((page) =>
     isUnderBrainRoot(vaultRelative(page.path, vault)),
   );
@@ -507,7 +510,7 @@ export function planPlantedRows(
       // audit cannot scan is a page it does not name, never a throw.
       continue;
     }
-    const matches = detectMarkdownStructure(body, MARKDOWN_MARKER_GRAMMAR);
+    const matches = detectMarkdownStructure(body, grammar.markerGrammar);
     const lane = inThirdPartyLane(page.metadata);
     const scoped = lane ? matches : matches.filter((m) => ALWAYS_PLANTED_KINDS.has(m.kind));
     const live = excludeWriterAuthoredRows(page.metadata, body, scoped);

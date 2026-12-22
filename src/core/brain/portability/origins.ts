@@ -22,15 +22,12 @@
 
 import { resolve } from "node:path";
 
-import { discoverConfigAt, sharedNamespaceFrom } from "../../paths/index.ts";
+import { discoverConfigAt, LOCAL_ORIGIN, sharedNamespaceFrom } from "../../paths/index.ts";
 import { probeOriginReach, type OriginReach, type OriginReachReason } from "./origin-reach.ts";
 import { listProfiles } from "./profiles.ts";
 import { listRecallSources } from "./recall-sources.ts";
 
 export type SearchOriginKind = "active" | "profile" | "source" | "shared";
-
-/** Alias and label of the active vault's origin. */
-export const LOCAL_ORIGIN = "local";
 
 /** Label of the shared namespace: one key, so one origin, so no namespace segment. */
 const SHARED_ORIGIN_LABEL = "shared";

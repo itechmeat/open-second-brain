@@ -14,8 +14,19 @@ import type {
   RetiredReadPolicy,
   WikilinkRetargetPolicy,
   SessionSubmitPolicy,
+  NotesLogGroup,
+  NotesMarkersGroup,
+  NotesPageIdsGroup,
+  NotesRecordReadsGroup,
+  NotesRetargetGroup,
+  NotesWalkGroup,
 } from "../core/brain/notes/index.ts";
+import type { MarkerGrammarPort } from "../core/brain/text/neutralize-markdown.ts";
+import type { MergedLinkPolicy } from "../core/upkeep/lint-consolidate.ts";
+import type { SourceReadPort } from "../core/brain/portability/index.ts";
 import type { BacklinkIndexPort, OrphanSessionPort } from "../core/brain/link-graph/index.ts";
+import type { IntakeReviewPort } from "../core/sources/intake/intake-reach.ts";
+import type { PageLintPolicy } from "../core/upkeep/page-lint.ts";
 import type { RuleClaimsPort } from "../core/rules/index.ts";
 
 /** The claims door's operations, as the rule writers read them from their caller. */
@@ -85,15 +96,45 @@ export async function vaultMapOperations(): Promise<
   return { loadVaultMap: rules.loadVaultMap, resolveTokens: rules.resolveTokens };
 }
 
-/** The vault scope and the preference page writers a wikilink retarget reads. */
-export async function retargetOperations(): Promise<WikilinkRetargetPolicy> {
+/** The walk over the note roots and the marker reader a scan of the open loops runs. */
+export async function openLoopOperations(): Promise<
+  Pick<NotesWalkGroup, "buildNoteWalkRules" | "resolveNoteRoots" | "walkMarkdownFiles"> &
+    Pick<NotesMarkersGroup, "discoverMarkers">
+> {
+  const notes = await (
+    await import("../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("walk", "markers");
+  return {
+    buildNoteWalkRules: notes.buildNoteWalkRules,
+    resolveNoteRoots: notes.resolveNoteRoots,
+    walkMarkdownFiles: notes.walkMarkdownFiles,
+    discoverMarkers: notes.discoverMarkers,
+  };
+}
+
+/** The merge chain walk and its failure class the merged link pass reads. */
+export async function mergedLinkOperations(): Promise<MergedLinkPolicy> {
+  const notes = await (await import("../core/brain/notes/index.ts")).openNotes().groups("pageIds");
+  return {
+    MergeChainError: notes.MergeChainError,
+    resolveCanonicalId: notes.resolveCanonicalId,
+  };
+}
+
+/** The wikilink retarget, with the vault scope and the preference page writers it reads. */
+export async function retargetOperations(): Promise<WikilinkRetargetPolicy & NotesRetargetGroup> {
   const scope = await policyGroups("scope");
   const rules = await (
     await import("../core/rules/index.ts")
   )
     .openRules()
     .groups("preferencePages");
+  const notes = await (await import("../core/brain/notes/index.ts")).openNotes().groups("retarget");
   return {
+    basenameCollides: notes.basenameCollides,
+    retargetWikilinks: notes.retargetWikilinks,
     resolveVaultScopeAt: scope.resolveVaultScopeAt,
     matchScope: scope.matchScope,
     mayDescend: scope.mayDescend,
@@ -126,9 +167,15 @@ export async function noteLifecycleOperations(): Promise<
   };
 }
 
-/** The record views and the link graph operations the doctor pass reads. */
+/** The record views, the notes operations and the link graph operations the doctor pass reads. */
 export async function doctorReadOperations(): Promise<
-  BasenameReadPolicy & RetiredReadPolicy & BacklinkIndexPort & OrphanSessionPort
+  BasenameReadPolicy &
+    RetiredReadPolicy &
+    NotesRecordReadsGroup &
+    Pick<NotesPageIdsGroup, "pageIdToPath" | "reportMergeChain"> &
+    MarkerGrammarPort &
+    BacklinkIndexPort &
+    OrphanSessionPort
 > {
   const rules = await (
     await import("../core/rules/index.ts")
@@ -140,6 +187,11 @@ export async function doctorReadOperations(): Promise<
   )
     .openLinkGraph()
     .groups("backlinks", "sessionRefs");
+  const notes = await (
+    await import("../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("markers", "pageIds", "recordReads");
   return {
     storeRecordPages: rules.storeRecordPages,
     UNSTAGED_STATES: rules.UNSTAGED_STATES,
@@ -152,6 +204,12 @@ export async function doctorReadOperations(): Promise<
     ORPHAN_SESSION_SITE: links.ORPHAN_SESSION_SITE,
     collectKnownSessionIds: links.collectKnownSessionIds,
     scanOrphanedSessionRefs: links.scanOrphanedSessionRefs,
+    collectAllBasenames: notes.collectAllBasenames,
+    readAllRetiredRecords: notes.readAllRetiredRecords,
+    readLogSnapshot: notes.readLogSnapshot,
+    pageIdToPath: notes.pageIdToPath,
+    reportMergeChain: notes.reportMergeChain,
+    markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR,
   };
 }
 
@@ -173,10 +231,45 @@ export async function resourceBacklinkOperations(): Promise<BacklinkIndexPort> {
   return { ...(await backlinkIndexOperation()), storePagesIn: rules.storePagesIn };
 }
 
-/** The page view of the store records a basename index reads. */
-export async function basenameReadOperations(): Promise<BasenameReadPolicy> {
+/** The notes operations the lint of written pages calls, and the page view its basename index reads. */
+export async function pageLintOperations(): Promise<PageLintPolicy> {
   const rules = await (await import("../core/rules/index.ts")).openRules().groups("pages");
-  return { storeRecordPages: rules.storeRecordPages, UNSTAGED_STATES: rules.UNSTAGED_STATES };
+  const notes = await (
+    await import("../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("artifacts", "pageIds", "recordReads");
+  return {
+    storeRecordPages: rules.storeRecordPages,
+    UNSTAGED_STATES: rules.UNSTAGED_STATES,
+    collectAllBasenames: notes.collectAllBasenames,
+    MergeChainError: notes.MergeChainError,
+    pageIdToPath: notes.pageIdToPath,
+    reportMergeChain: notes.reportMergeChain,
+    resolveCanonicalId: notes.resolveCanonicalId,
+    validateArtifact: notes.validateArtifact,
+  };
+}
+
+/** The review queue operations and the marker grammar an intake of extracted entities reads. */
+export async function intakeReviewOperations(): Promise<IntakeReviewPort> {
+  const notes = await (
+    await import("../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("markers", "pending");
+  return {
+    assertStagedTargetsAtReach: notes.assertStagedTargetsAtReach,
+    listPendingPages: notes.listPendingPages,
+    stageForReview: notes.stageForReview,
+    markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR,
+  };
+}
+
+/** The log note writer a session checkpoint appends its diary line with. */
+export async function logNoteOperation(): Promise<NotesLogGroup> {
+  const notes = await (await import("../core/brain/notes/index.ts")).openNotes().groups("log");
+  return { appendBrainNote: notes.appendBrainNote };
 }
 
 /** What a write batch reads beside a note write: the evidence writer and its judges. */
@@ -192,4 +285,14 @@ export async function noteBatchOperations(): Promise<
     applyEvidencePrivacy: rules.applyEvidencePrivacy,
     isApplyEvidenceTargetPresent: rules.isApplyEvidenceTargetPresent,
   };
+}
+
+/** The signal page readers the sources dashboard reads. */
+export async function sourceReadOperations(): Promise<SourceReadPort> {
+  const rules = await (
+    await import("../core/rules/index.ts")
+  )
+    .openRules()
+    .groups("pages", "signals");
+  return { memoryFolderPages: rules.memoryFolderPages, parseSignalPage: rules.parseSignalPage };
 }

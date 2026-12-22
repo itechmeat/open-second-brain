@@ -3,18 +3,13 @@ import { permissionWarningSinkFor } from "../../../core/runtime/permission-warni
 import { readFileSync } from "node:fs";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
+import type { GraphImportMode } from "../../../core/brain/portability/index.ts";
 import {
-  BankImportError,
-  importBankBundle,
-} from "../../../core/brain/portability/bundle-import.ts";
-import type { GraphImportMode } from "../../../core/brain/portability/graph.ts";
-import {
+  bankImportOperations,
   brainVerbContext,
   fail,
   parse,
   resolveBrainAgent,
-  openRulePolicy,
-  viewGuardOperations,
 } from "../helpers.ts";
 
 const MODES: ReadonlyArray<GraphImportMode> = ["skip", "overwrite", "merge"];
@@ -81,13 +76,18 @@ export async function cmdBrainBankImport(argv: string[]): Promise<number> {
     return fail(`bank-import: failed to read ${file}: ${(exc as Error).message ?? exc}`);
   }
 
+  const { BankImportError, importBankBundle } = await (
+    await import("../../../core/brain/portability/index.ts")
+  )
+    .openPortability()
+    .groups("bank");
   let result;
   try {
     result = importBankBundle(
       vault,
       bundle,
       {
-        policy: { ...(await openRulePolicy()), ...(await viewGuardOperations()) },
+        policy: await bankImportOperations(),
         platformDirsEnv: processDirsEnv(),
         warn: permissionWarningSinkFor(vault, config),
         mode: mode as GraphImportMode,

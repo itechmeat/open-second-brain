@@ -9,6 +9,7 @@
  */
 
 import type { BrainConfig } from "../types.ts";
+import { UNCONFIRMED_WINDOW_DAYS_DEFAULT } from "../../paths/index.ts";
 // Imported from `defaults.ts` (not from `vault-scope/index.ts`) to
 // break the module-init cycle: the resolver lives in `index.ts` and
 // itself imports `loadBrainConfig` from this file. See the
@@ -42,7 +43,7 @@ export const DEFAULT_BRAIN_CONFIG: BrainConfig = Object.freeze({
   primary_agent: null,
   dream: Object.freeze({
     candidate_threshold: 3,
-    unconfirmed_window_days: 14,
+    unconfirmed_window_days: UNCONFIRMED_WINDOW_DAYS_DEFAULT,
     contradiction_window_days: 14,
     heal_enrich_enabled: false,
   }),

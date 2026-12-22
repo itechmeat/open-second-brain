@@ -10,7 +10,6 @@ import { isPathInsideResolved } from "../core/fs/index.ts";
 import { landingPath } from "../core/path-safety.ts";
 import { configuredViewTargetDirWith } from "../core/paths/index.ts";
 import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
-import { LEGACY_VIEW_DEFAULT_DIR } from "../core/view/constants.ts";
 import { CliError } from "./argparse.ts";
 import {
   EMBEDDING_KEY_CONFIG,
@@ -244,6 +243,7 @@ export async function assertDestinationOutsideView(
     // folder had before, needs no page name to be judged.
     const view = configuredViewTargetDirWith(host, configPath);
     if (view === null) return;
+    const { LEGACY_VIEW_DEFAULT_DIR } = await import("../core/view/constants.ts");
     const folders = [view, join(dirname(view), LEGACY_VIEW_DEFAULT_DIR)];
     if (!folders.some((folder) => isPathInsideResolved(path, folder, host.platform))) return;
   }

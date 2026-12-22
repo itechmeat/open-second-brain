@@ -5,18 +5,19 @@
  * environment changes while its file runs.
  */
 
-import {
-  uninstallKnowledgePack,
-  type UninstallKnowledgePackOptions,
-} from "../../src/core/brain/portability/knowledge-pack.ts";
-import { importOkfBundle, type OkfImportOptions } from "../../src/core/brain/portability/okf.ts";
+import { openPortability } from "../../src/core/brain/portability/index.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
-import { testRulePolicy } from "./rule-policy.ts";
+import { testPortabilityPolicy } from "./portability-policy.ts";
+
+const { importOkfBundle, uninstallKnowledgePack } = await openPortability().groups(
+  "knowledgePack",
+  "okf",
+);
 
 /** The guard's inputs as they stand now. */
 export const viewGuardInputs = () => ({
-  policy: testRulePolicy,
+  policy: testPortabilityPolicy,
   platformDirsEnv: processDirsEnv(),
   configPath: defaultConfigPath(),
 });
@@ -25,7 +26,7 @@ export const viewGuardInputs = () => ({
 export const importOkfBundleGuarded = (
   vault: string,
   bundle: Parameters<typeof importOkfBundle>[1],
-  opts: Partial<OkfImportOptions> = {},
+  opts: Partial<Parameters<typeof importOkfBundle>[2]> = {},
 ) => importOkfBundle(vault, bundle, { ...viewGuardInputs(), ...opts });
 
 /** The pack uninstall as a caller runs it, with the view folder guard. */
@@ -33,5 +34,5 @@ export const uninstallKnowledgePackGuarded = (
   vault: string,
   name: string,
   gate: Parameters<typeof uninstallKnowledgePack>[2],
-  opts: Partial<UninstallKnowledgePackOptions> = {},
+  opts: Partial<Parameters<typeof uninstallKnowledgePack>[3]> = {},
 ) => uninstallKnowledgePack(vault, name, gate, { ...viewGuardInputs(), ...opts });

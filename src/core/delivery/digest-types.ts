@@ -24,7 +24,8 @@ export type DigestFormat = "markdown" | "json";
 export interface RenderDigestOptions {
   /** The policy operations the module reads from its caller. */
   readonly policy: import("../brain/policy/index.ts").RulePolicyPort &
-    Pick<import("../brain/link-graph/index.ts").BacklinkIndexPort, "buildBacklinkIndex">;
+    Pick<import("../brain/link-graph/index.ts").BacklinkIndexPort, "buildBacklinkIndex"> &
+    import("../upkeep/lint-consolidate.ts").MergedLinkPolicy;
   /** Inclusive lower bound. Defaults to `until - 24h`. */
   readonly since?: Date;
   /** Exclusive upper bound. Defaults to `new Date()`. */

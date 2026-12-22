@@ -15,7 +15,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  *    shared the old slug does not.
  */
 
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { testMarkerGrammar, testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -114,6 +114,7 @@ const REWRITE_LANES: readonly RewriteLane[] = [
         vault,
         { sourcePath: SOURCE, claims: [{ text: "Body text." }] },
         {
+          ...testMarkerGrammar,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now,

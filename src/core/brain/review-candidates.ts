@@ -30,7 +30,6 @@ import {
   type StoredVectorSimilarity,
   type StoredVectorStatus,
 } from "../search/near-duplicate-vectors.ts";
-import { failureCode } from "../upkeep/page-lint.ts";
 import { memoryFolderPages } from "../rules/memory-pages.ts";
 import { brainDirsOf } from "./paths.ts";
 import { loadBrainConfig } from "./policy/config-exports.ts";
@@ -343,6 +342,8 @@ async function projectRetireSiblings(
     );
   } catch (e) {
     if (!(e instanceof SearchError)) throw e;
+    // Only this refusal names a failure, so no other scan loads the page lint.
+    const { failureCode } = await import("../upkeep/page-lint.ts");
     return { siblings: lexical, semantic: "index_unavailable", detail: failureCode(e) };
   }
   results.forEach((result, i) => {

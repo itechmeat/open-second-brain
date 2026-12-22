@@ -54,6 +54,7 @@ import {
   TRIAL_WINDOW_DERIVED_FROM,
 } from "../../../../src/core/brain/portability/preference-restore.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../../../src/core/brain/types.ts";
+import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
 
 let src: string;
 let dest: string;
@@ -104,10 +105,10 @@ function seedConfirmed(slug: string, topic = "writing"): void {
 describe("a legacy bundle restores what can be honestly restored", () => {
   test("a confirmed row with no trial window restores on a derived one", () => {
     seedConfirmed("alpha-rule");
-    const rows = collectExportRows(src).map(legacyRow);
+    const rows = collectExportRows(src, testPortabilityPolicy).map(legacyRow);
 
     const result = restorePreferences(dest, rows, {
-      policy: testRulePolicy,
+      policy: testPortabilityPolicy,
       platformDirsEnv: processDirsEnv(),
       agent: "bank-import",
       trustedRestore: true,
@@ -130,10 +131,10 @@ describe("a legacy bundle restores what can be honestly restored", () => {
 
   test("the result says which rows were restored on a derived value", () => {
     seedConfirmed("alpha-rule");
-    const rows = collectExportRows(src).map(legacyRow);
+    const rows = collectExportRows(src, testPortabilityPolicy).map(legacyRow);
 
     const result = restorePreferences(dest, rows, {
-      policy: testRulePolicy,
+      policy: testPortabilityPolicy,
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
       configPath: defaultConfigPath(),
@@ -149,10 +150,10 @@ describe("a legacy bundle restores what can be honestly restored", () => {
 
   test("a row that CARRIES the window derives nothing - the report is discriminating", () => {
     seedConfirmed("alpha-rule");
-    const rows = collectExportRows(src);
+    const rows = collectExportRows(src, testPortabilityPolicy);
 
     const result = restorePreferences(dest, rows, {
-      policy: testRulePolicy,
+      policy: testPortabilityPolicy,
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
       configPath: defaultConfigPath(),
@@ -167,14 +168,14 @@ describe("a legacy bundle restores what can be honestly restored", () => {
 
   test("a confirmed row with no confirmed_at falls back to created_at", () => {
     seedConfirmed("alpha-rule");
-    const rows = collectExportRows(src).map((row) => {
+    const rows = collectExportRows(src, testPortabilityPolicy).map((row) => {
       const legacy = legacyRow(row);
       legacy["confirmed_at"] = null;
       return legacy;
     });
 
     const result = restorePreferences(dest, rows, {
-      policy: testRulePolicy,
+      policy: testPortabilityPolicy,
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
       configPath: defaultConfigPath(),
@@ -189,14 +190,14 @@ describe("a legacy bundle restores what can be honestly restored", () => {
 
   test("a quarantined row restores too - the window is inert for it as well", () => {
     seedConfirmed("alpha-rule");
-    const rows = collectExportRows(src).map((row) => {
+    const rows = collectExportRows(src, testPortabilityPolicy).map((row) => {
       const legacy = legacyRow(row);
       legacy["status"] = BRAIN_PREFERENCE_STATUS.quarantine;
       return legacy;
     });
 
     const result = restorePreferences(dest, rows, {
-      policy: testRulePolicy,
+      policy: testPortabilityPolicy,
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
       configPath: defaultConfigPath(),
@@ -226,10 +227,10 @@ describe("what genuinely cannot be reconstructed is still refused", () => {
         configPath: defaultConfigPath(),
       },
     );
-    const rows = collectExportRows(src).map(legacyRow);
+    const rows = collectExportRows(src, testPortabilityPolicy).map(legacyRow);
 
     const result = restorePreferences(dest, rows, {
-      policy: testRulePolicy,
+      policy: testPortabilityPolicy,
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
       configPath: defaultConfigPath(),
@@ -245,7 +246,7 @@ describe("what genuinely cannot be reconstructed is still refused", () => {
 
   test("a structurally malformed row still fails as malformed, not as a missing window", () => {
     const result = restorePreferences(dest, [{ id: "pref-x", topic: "t" }], {
-      policy: testRulePolicy,
+      policy: testPortabilityPolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -277,10 +278,10 @@ describe("a restored topic that folds onto a topic the vault already has", () =>
       },
     );
     seedConfirmed("imported-rule", "Api-Key");
-    const rows = collectExportRows(src);
+    const rows = collectExportRows(src, testPortabilityPolicy);
 
     const result = restorePreferences(dest, rows, {
-      policy: testRulePolicy,
+      policy: testPortabilityPolicy,
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
       configPath: defaultConfigPath(),
@@ -302,10 +303,10 @@ describe("a restored topic that folds onto a topic the vault already has", () =>
   test("two rows of the SAME bundle colliding with each other are reported once", () => {
     seedConfirmed("one-rule", "api-key");
     seedConfirmed("two-rule", "API-KEY");
-    const rows = collectExportRows(src);
+    const rows = collectExportRows(src, testPortabilityPolicy);
 
     const result = restorePreferences(dest, rows, {
-      policy: testRulePolicy,
+      policy: testPortabilityPolicy,
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
       configPath: defaultConfigPath(),
@@ -337,8 +338,8 @@ describe("a restored topic that folds onto a topic the vault already has", () =>
     );
     seedConfirmed("imported-rule", "writing");
 
-    const result = restorePreferences(dest, collectExportRows(src), {
-      policy: testRulePolicy,
+    const result = restorePreferences(dest, collectExportRows(src, testPortabilityPolicy), {
+      policy: testPortabilityPolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -383,10 +384,10 @@ describe("a restored topic that folds onto a topic the vault already has", () =>
         configPath: defaultConfigPath(),
       },
     );
-    const rows = collectExportRows(src).map(legacyRow);
+    const rows = collectExportRows(src, testPortabilityPolicy).map(legacyRow);
 
     const result = restorePreferences(dest, rows, {
-      policy: testRulePolicy,
+      policy: testPortabilityPolicy,
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
       configPath: defaultConfigPath(),
@@ -411,10 +412,10 @@ describe("an untrusted restore demotes past-trial rows to a fresh trial", () => 
 
   test("a confirmed row lands unconfirmed on a window dated from the restore instant", () => {
     seedConfirmed("alpha-rule");
-    const rows = collectExportRows(src);
+    const rows = collectExportRows(src, testPortabilityPolicy);
 
     const result = restorePreferences(dest, rows, {
-      policy: testRulePolicy,
+      policy: testPortabilityPolicy,
       platformDirsEnv: processDirsEnv(),
       now: () => RESTORE_NOW,
       configPath: defaultConfigPath(),
@@ -433,14 +434,14 @@ describe("an untrusted restore demotes past-trial rows to a fresh trial", () => 
 
   test("the carried confidence and pin do not survive the demotion either", () => {
     seedConfirmed("alpha-rule");
-    const rows = collectExportRows(src).map((row) => ({
+    const rows = collectExportRows(src, testPortabilityPolicy).map((row) => ({
       ...row,
       confidence: "high",
       pinned: true,
     }));
 
     restorePreferences(dest, rows, {
-      policy: testRulePolicy,
+      policy: testPortabilityPolicy,
       platformDirsEnv: processDirsEnv(),
       now: () => RESTORE_NOW,
       configPath: defaultConfigPath(),
@@ -453,14 +454,14 @@ describe("an untrusted restore demotes past-trial rows to a fresh trial", () => 
 
   test("a trusted restore keeps the carried status and demotes nothing", () => {
     seedConfirmed("alpha-rule");
-    const rows = collectExportRows(src).map((row) => ({
+    const rows = collectExportRows(src, testPortabilityPolicy).map((row) => ({
       ...row,
       confidence: "high",
       pinned: true,
     }));
 
     const result = restorePreferences(dest, rows, {
-      policy: testRulePolicy,
+      policy: testPortabilityPolicy,
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
       now: () => RESTORE_NOW,
@@ -494,14 +495,14 @@ describe("an untrusted restore demotes past-trial rows to a fresh trial", () => 
         configPath: defaultConfigPath(),
       },
     );
-    const rows = collectExportRows(src).map((row) => ({
+    const rows = collectExportRows(src, testPortabilityPolicy).map((row) => ({
       ...row,
       confidence: "high",
       pinned: true,
     }));
 
     const result = restorePreferences(dest, rows, {
-      policy: testRulePolicy,
+      policy: testPortabilityPolicy,
       platformDirsEnv: processDirsEnv(),
       now: () => RESTORE_NOW,
       configPath: defaultConfigPath(),
@@ -535,8 +536,8 @@ describe("an untrusted restore demotes past-trial rows to a fresh trial", () => 
         configPath: defaultConfigPath(),
       },
     );
-    const result = restorePreferences(dest, collectExportRows(src), {
-      policy: testRulePolicy,
+    const result = restorePreferences(dest, collectExportRows(src, testPortabilityPolicy), {
+      policy: testPortabilityPolicy,
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
       now: () => RESTORE_NOW,

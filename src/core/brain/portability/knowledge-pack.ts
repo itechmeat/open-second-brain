@@ -64,21 +64,23 @@ import {
   stripPrivateRegions,
 } from "../../redactor.ts";
 import { appendContinuitySourceInvalidation } from "../../audit/continuity/store.ts";
-import {
-  memoryFolderPages,
-  memoryPageNamed,
-  type MemoryPage,
-  type StoreMemoryPage,
-} from "../../rules/memory-pages.ts";
+import type { MemoryPage, RulesPagesGroup, StoreMemoryPage } from "../../rules/index.ts";
 import { removeFile } from "../../sources/source-cleanup.ts";
 import { memoryEntities, memoryFoldGap } from "../../store/read/memory-ids.ts";
 import { VaultUnexaminableError } from "../../vault-unexaminable.ts";
-import { KNOWLEDGE_PACK_FIELD, parseKnowledgePackStamp, topicKey } from "../../text/index.ts";
+import {
+  KNOWLEDGE_PACK_FIELD,
+  maskPromptInjection,
+  parseKnowledgePackStamp,
+  topicKey,
+} from "../../text/index.ts";
 import {
   collectExportRowsWithDenials,
   collectPreferenceRows,
+  PREFERENCE_ROW_MEMBERS,
   PREFERENCE_DENY_REASON,
   type ExportedPreferenceRow,
+  type PreferenceRowPort,
 } from "./export.ts";
 import type { RecoverabilityVerdict } from "../../paths/index.ts";
 import { classifyRecoverability } from "../../paths/index.ts";
@@ -89,8 +91,6 @@ import {
   preferencePath,
   retiredPath,
 } from "../paths.ts";
-import { guardBrainContextSnippet } from "../policy/safety/context-guard.ts";
-import type { NoteViewGuardPolicy } from "../notes/index.ts";
 import type { DestructiveSnapshotGate } from "../types.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../types.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
@@ -109,6 +109,7 @@ import {
   type OkfManifest,
   type OkfPage,
   type ParsedOkfBundle,
+  type ViewGuardPort,
 } from "./okf.ts";
 import {
   formatKnowledgePackStamp,
@@ -116,11 +117,40 @@ import {
   KNOWLEDGE_PACK_SHA_FIELD,
 } from "./pack-stamp.ts";
 import {
+  PREFERENCE_RESTORE_MEMBERS,
   restorePreferences,
   type PreferenceRestoreFailureRecord,
+  type PreferenceRestorePolicy,
   type RestoredTopicKeyCollision,
 } from "./preference-restore.ts";
 import { SHORT_NAME_SPELLINGS, spellingsOf } from "../../short-name.ts";
+
+/** The page readers a selection and a preview read from their caller. */
+export type PackReadPort = PreferenceRowPort & Pick<RulesPagesGroup, "memoryPageNamed">;
+
+/** Every member of {@link PackReadPort}, checked before the first read. */
+const PACK_READ_MEMBERS: ReadonlyArray<keyof PackReadPort> = Object.freeze([
+  ...PREFERENCE_ROW_MEMBERS,
+  "memoryPageNamed",
+]);
+
+/** The folder reader the list and the uninstall read from their caller. */
+export type InstalledPackPort = Pick<RulesPagesGroup, "memoryFolderPages">;
+
+/** Every member of {@link InstalledPackPort}, checked before the first read. */
+const INSTALLED_PACK_MEMBERS: ReadonlyArray<keyof InstalledPackPort> = Object.freeze([
+  "memoryFolderPages",
+]);
+
+/** The operations an install reads from its caller. */
+export type PackInstallPolicy = PackReadPort & PreferenceRestorePolicy & ViewGuardPort;
+
+/** Every member of {@link PackInstallPolicy}, checked before the first read or write. */
+const PACK_INSTALL_MEMBERS: ReadonlyArray<keyof PackInstallPolicy> = Object.freeze([
+  "memoryPageNamed",
+  ...PREFERENCE_RESTORE_MEMBERS,
+  "viewFolderRefusalWith",
+]);
 
 export const KNOWLEDGE_PACK_SCHEMA = "1";
 /** The `kind` a pack's manifest is written with. */
@@ -297,8 +327,7 @@ export interface KnowledgePackSelection {
 }
 
 function injectionCodes(text: string, id: string): string[] {
-  const guarded = guardBrainContextSnippet(text, { source: { id } });
-  return guarded.filtered ? guarded.reasons.map((reason) => reason.code) : [];
+  return maskPromptInjection(text, { id }).reasons.map((reason) => reason.code);
 }
 
 function exportWarnings(text: string, id: string): string[] {
@@ -333,6 +362,8 @@ function exportWarnings(text: string, id: string): string[] {
  * to nothing there either.
  */
 export interface SelectKnowledgePackOptions {
+  /** The page readers the selection reads from its caller. */
+  readonly policy: PackReadPort;
   /**
    * The pack's `--include-prompt-derived` override: a page the selection
    * would block ONLY for the reserved `prompt-derived` class is carried.
@@ -347,8 +378,9 @@ export interface SelectKnowledgePackOptions {
 export function selectKnowledgePack(
   vault: string,
   selectors: ReadonlyArray<string>,
-  opts: SelectKnowledgePackOptions = {},
+  opts: SelectKnowledgePackOptions,
 ): KnowledgePackSelection {
+  requirePolicyOperations(opts?.policy, PACK_READ_MEMBERS, "selectKnowledgePack");
   const selection = parseKnowledgePackSelectors(selectors);
   if (selection.length === 0) {
     throw new KnowledgePackError(
@@ -366,7 +398,7 @@ export function selectKnowledgePack(
 
   // The complete rows, so a selector naming a reserved rule is MATCHED
   // and reported as a named block - never "matched nothing".
-  const { rows: exportRows, denied } = collectExportRowsWithDenials(vault);
+  const { rows: exportRows, denied } = collectExportRowsWithDenials(vault, opts.policy);
   const deniedById = new Map(denied.map((d) => [d.id, d] as const));
 
   const preferences: ExportedPreferenceRow[] = [];
@@ -383,7 +415,7 @@ export function selectKnowledgePack(
       blocked.push({ kind: "preference", id: row.id, reason: PREFERENCE_DENY_REASON });
       continue;
     }
-    if (preferenceOwner(vault, row.id) !== null) {
+    if (preferenceOwner(vault, row.id, opts.policy) !== null) {
       blocked.push({ kind: "preference", id: row.id, reason: "owner" });
       continue;
     }
@@ -468,10 +500,10 @@ export function selectKnowledgePack(
  * page the store's fold rebuilds on a switched one. An unreadable page
  * has no owner to report, as before.
  */
-function preferenceOwner(vault: string, id: string): string | null {
+function preferenceOwner(vault: string, id: string, policy: PackReadPort): string | null {
   let meta: FrontmatterMap;
   try {
-    const page = memoryPageNamed(vault, "preferences", `${id}.md`);
+    const page = policy.memoryPageNamed(vault, "preferences", `${id}.md`);
     if (page === null) return null;
     meta = page.read()[0];
   } catch {
@@ -908,15 +940,19 @@ function safeRetiredPath(vault: string, slug: string): string | null {
   }
 }
 
-function preferenceConflicts(vault: string, id: string): KnowledgePackConflict[] {
+function preferenceConflicts(
+  vault: string,
+  id: string,
+  policy: PackReadPort,
+): KnowledgePackConflict[] {
   const slug = slugOf(id);
   if (slug === null) return [];
   const live = safePreferencePath(vault, slug);
-  if (live !== null && memoryPageNamed(vault, "preferences", `${id}.md`) !== null) {
+  if (live !== null && policy.memoryPageNamed(vault, "preferences", `${id}.md`) !== null) {
     return [{ kind: "preference", id, reason: "id_exists", detail: `Brain/preferences/${id}.md` }];
   }
   const retired = safeRetiredPath(vault, slug);
-  if (retired !== null && memoryPageNamed(vault, "retired", `ret-${slug}.md`) !== null) {
+  if (retired !== null && policy.memoryPageNamed(vault, "retired", `ret-${slug}.md`) !== null) {
     return [
       {
         kind: "preference",
@@ -935,20 +971,25 @@ function preferenceConflicts(vault: string, id: string): KnowledgePackConflict[]
  * path, the integrity verdict, conflicts with what the vault already holds,
  * and privacy / prompt-injection warnings.
  */
-export function previewKnowledgePack(vault: string, pack: ReadKnowledgePack): KnowledgePackPreview {
+export function previewKnowledgePack(
+  vault: string,
+  pack: ReadKnowledgePack,
+  policy: PackReadPort,
+): KnowledgePackPreview {
+  requirePolicyOperations(policy, PACK_READ_MEMBERS, "previewKnowledgePack");
   const entries: KnowledgePackPreviewEntry[] = [];
   const conflicts: KnowledgePackConflict[] = [];
   const warnings: KnowledgePackWarning[] = [];
 
   const localTopics = new Map<string, string[]>();
-  for (const row of collectPreferenceRows(vault).rows) {
+  for (const row of collectPreferenceRows(vault, policy).rows) {
     const key = topicKey(row.topic);
     localTopics.set(key, [...(localTopics.get(key) ?? []), row.id]);
   }
 
   for (const row of pack.preferences) {
     const { id, topic, status, text } = rowText(row);
-    const guarded = guardBrainContextSnippet(text, { source: { id } });
+    const guarded = maskPromptInjection(text, { id });
     entries.push({
       kind: "preference",
       id,
@@ -958,7 +999,7 @@ export function previewKnowledgePack(vault: string, pack: ReadKnowledgePack): Kn
       target: `${BRAIN_PREFERENCES_REL}/${id}.md`,
       sample: guarded.safeText.slice(0, SAMPLE_CHARS),
     });
-    conflicts.push(...preferenceConflicts(vault, id));
+    conflicts.push(...preferenceConflicts(vault, id, policy));
     if (topic !== null) {
       const claimants = (localTopics.get(topicKey(topic)) ?? []).filter((other) => other !== id);
       if (claimants.length > 0) {
@@ -977,7 +1018,7 @@ export function previewKnowledgePack(vault: string, pack: ReadKnowledgePack): Kn
   for (const page of pack.okf.pages) {
     const path = page.entry.path;
     const target = posix.join(OKF_REVIEW_REL, path);
-    const guarded = guardBrainContextSnippet(page.body, { source: { id: path } });
+    const guarded = maskPromptInjection(page.body, { id: path });
     const topic = page.frontmatter["topic"];
     entries.push({
       kind: "page",
@@ -1046,8 +1087,8 @@ export interface KnowledgePackInstallResult {
 }
 
 export interface InstallKnowledgePackOptions {
-  /** The operations the restore and the staging of the pages read from their caller. */
-  readonly policy: import("../../rules/preference.ts").PreferencePolicy & NoteViewGuardPolicy;
+  /** The operations the install and its restore read from their caller. */
+  readonly policy: PackInstallPolicy;
   /** Platform directories of the host, forwarded to preference restore. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The warning sink of the caller for the permissions document read. */
@@ -1074,6 +1115,7 @@ export function installKnowledgePack(
   opts: InstallKnowledgePackOptions,
   configPath: string,
 ): KnowledgePackInstallResult {
+  requirePolicyOperations(opts?.policy, PACK_INSTALL_MEMBERS, "installKnowledgePack");
   if (!pack.integrity.verified) {
     throw new KnowledgePackError(
       `refusing to install ${pack.manifest.name}: integrity check failed (${pack.integrity.problems.join("; ")})`,
@@ -1082,12 +1124,12 @@ export function installKnowledgePack(
   assertVaultIdentityForWrite(vault);
   const now = opts.now ?? new Date();
   const stamp = formatKnowledgePackStamp(pack.manifest.name, pack.manifest.integrity.digest);
-  const preview = previewKnowledgePack(vault, pack);
+  const preview = previewKnowledgePack(vault, pack, opts.policy);
 
   const conflicts: KnowledgePackConflict[] = [];
   const rows: unknown[] = [];
   for (const row of pack.preferences) {
-    const found = preferenceConflicts(vault, rowText(row).id);
+    const found = preferenceConflicts(vault, rowText(row).id, opts.policy);
     if (found.length > 0) conflicts.push(...found);
     else rows.push(row);
   }
@@ -1243,7 +1285,7 @@ function toPosix(p: string): string {
 }
 
 /** Every entry in the vault carrying a knowledge-pack stamp. Read-only. */
-function scanInstalled(vault: string): KnowledgePackInstalledEntry[] {
+function scanInstalled(vault: string, policy: InstalledPackPort): KnowledgePackInstalledEntry[] {
   const out: KnowledgePackInstalledEntry[] = [];
   // The preferences: the folder's files on an unswitched machine, the
   // store's fold on a switched one. When the vault cannot tell which it is,
@@ -1252,7 +1294,7 @@ function scanInstalled(vault: string): KnowledgePackInstalledEntry[] {
   // the pack's rules behind.
   let pages: MemoryPage[] = [];
   try {
-    pages = memoryFolderPages(vault, "preferences", { sorted: true });
+    pages = policy.memoryFolderPages(vault, "preferences", { sorted: true });
   } catch (err) {
     if (err instanceof VaultUnexaminableError) throw err;
     pages = [];
@@ -1320,9 +1362,14 @@ export interface InstalledKnowledgePack {
 }
 
 /** The packs installed in `vault`, by name, with every stamped entry. Read-only. */
-export function listInstalledKnowledgePacks(vault: string): ReadonlyArray<InstalledKnowledgePack> {
+export function listInstalledKnowledgePacks(
+  vault: string,
+  policy: InstalledPackPort,
+): ReadonlyArray<InstalledKnowledgePack> {
+  // Before the fail-soft folder read of the scan.
+  requirePolicyOperations(policy, INSTALLED_PACK_MEMBERS, "listInstalledKnowledgePacks");
   const byName = new Map<string, KnowledgePackInstalledEntry[]>();
-  for (const entry of scanInstalled(vault)) {
+  for (const entry of scanInstalled(vault, policy)) {
     const name = entry.stamp.slice(0, entry.stamp.lastIndexOf("@"));
     byName.set(name, [...(byName.get(name) ?? []), entry]);
   }
@@ -1378,8 +1425,8 @@ export interface KnowledgePackUninstallPlan {
 }
 
 export interface UninstallKnowledgePackOptions {
-  /** The view folder guard, asked for each staged page before it is removed. */
-  readonly policy: NoteViewGuardPolicy;
+  /** The folder reader, and the view folder guard asked for each staged page before it is removed. */
+  readonly policy: InstalledPackPort & ViewGuardPort;
   /** Platform directories of the host, for the guard. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The machine config that names the view folder. */
@@ -1414,7 +1461,13 @@ export function uninstallKnowledgePack(
   opts: UninstallKnowledgePackOptions,
 ): KnowledgePackUninstallPlan {
   requirePlatformDirsEnv(opts?.platformDirsEnv, "uninstallKnowledgePack");
-  requirePolicyOperations(opts.policy, ["viewFolderRefusalWith"], "uninstallKnowledgePack");
+  // Before the fail-soft folder read of the scan: a plan of the staged
+  // pages alone would leave the pack's rules behind.
+  requirePolicyOperations(
+    opts.policy,
+    [...INSTALLED_PACK_MEMBERS, "viewFolderRefusalWith"],
+    "uninstallKnowledgePack",
+  );
   if (!isKnowledgePackName(name)) {
     throw new KnowledgePackError(`invalid pack name ${JSON.stringify(name)}`);
   }
@@ -1436,7 +1489,7 @@ export function uninstallKnowledgePack(
     reason: KnowledgePackKeptReason;
     detail?: string;
   }[] = [];
-  for (const entry of scanInstalled(vault)) {
+  for (const entry of scanInstalled(vault, opts.policy)) {
     if (entry.stamp.slice(0, entry.stamp.lastIndexOf("@")) !== name) continue;
     if (entry.kind === "preference" && entry.localEvidence > 0) {
       kept.push({ entry, reason: "local_evidence" });

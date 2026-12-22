@@ -80,7 +80,7 @@ import {
   requirePolicyOperations,
   type PlatformDirsEnv,
 } from "../../paths/index.ts";
-import type { NoteViewGuardPolicy } from "../notes/index.ts";
+import type { RulesGatesGroup } from "../../rules/index.ts";
 import { vaultDisplayName } from "../manifest.ts";
 import { ORIGIN_CHANNEL_FIELD, isOriginChannelStamp } from "../../origin-channel.ts";
 import { contentClassCreationStamp } from "../../sources/provenance/content-class.ts";
@@ -1438,9 +1438,12 @@ export function readOkfBundle(dir: string): ParsedOkfBundle {
   };
 }
 
+/** The view folder guard a writer of imported pages reads from its caller. */
+export type ViewGuardPort = Pick<RulesGatesGroup, "viewFolderRefusalWith">;
+
 export interface OkfImportOptions {
   /** The view folder guard, asked for each page before it is written. */
-  readonly policy: NoteViewGuardPolicy;
+  readonly policy: ViewGuardPort;
   /** Platform directories of the host, for the guard. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The machine config that names the view folder. */
