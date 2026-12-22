@@ -133,8 +133,7 @@
       "docs": ["docs/cli-reference.md#write-path-integrity-and-store-safety-since-v1320"],
       "code": [
         "src/core/brain/notes/pending/pending-lanes.ts",
-        "src/core/brain/policy/write-gate.ts",
-        "src/core/brain/pending.ts"
+        "src/core/brain/policy/write-gate.ts"
       ],
       "keywords": [
         "human in the loop",

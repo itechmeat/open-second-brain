@@ -43,14 +43,7 @@ import {
   listDirtyMarkdownPaths,
   vaultRelativeOrNull,
 } from "../../../core/brain/vault-dirty.ts";
-import {
-  brainVerbContext,
-  ok,
-  okJson,
-  parse,
-  usageError,
-  basenameReadOperations,
-} from "../helpers.ts";
+import { brainVerbContext, ok, okJson, parse, usageError, pageLintOperations } from "../helpers.ts";
 
 const USAGE =
   "usage: o2b brain validate --paths <path> [--paths <path>...] [--strict] [--vault <path>] [--json]\n" +
@@ -134,7 +127,7 @@ export async function cmdBrainValidate(argv: string[]): Promise<number> {
   // operator's rights, so every vault page is readable - the same
   // `READ_ALL_REFS` the doctor's own lint callers pass.
   const report = lintWrittenPages(vault, pages, {
-    policy: await basenameReadOperations(),
+    policy: await pageLintOperations(),
     readable: READ_ALL_REFS,
   });
 

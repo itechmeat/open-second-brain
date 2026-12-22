@@ -10,10 +10,16 @@ import { describeManualRevisionAhead } from "../../core/brain/manifest.ts";
 import type { UpgradeFilePlan, UpgradePlan } from "../../core/maintenance/upgrade.ts";
 import { info, ok } from "../output.ts";
 
-// The moved implementation keeps a local binding (printUpgradePlanText
-// calls it directly) and the re-export below keeps helpers.ts working.
 import { renderUnifiedDiff } from "../../core/diff.ts";
 
+/**
+ * The plan JSON an operator reads, with its seal (t_18fda844): the
+ * digest carried from `--dry-run` to `--apply` via `--approval-digest`
+ * (`brain upgrade --apply` requires it in non-interactive mode and
+ * verifies it against the freshly computed plan, exactly as
+ * import-claude-memory's does), so what lands is what was reviewed.
+ * Emitted unconditionally: a `planUpgrade` result is always sealed.
+ */
 export function renderUpgradePlanJson(plan: UpgradePlan): {
   pending: number;
   errors: number;
@@ -25,6 +31,7 @@ export function renderUpgradePlanJson(plan: UpgradePlan): {
     error?: string;
     ahead_revision?: number;
   }>;
+  digest: string;
 } {
   return {
     pending: plan.pending,
@@ -38,6 +45,7 @@ export function renderUpgradePlanJson(plan: UpgradePlan): {
       ...(f.error ? { error: f.error } : {}),
       ...(f.aheadRevision !== undefined ? { ahead_revision: f.aheadRevision } : {}),
     })),
+    digest: plan.digest,
   };
 }
 
@@ -65,12 +73,3 @@ export function printUpgradePlanText(plan: UpgradePlan): void {
     ok(`upgrade: ${plan.pending} pending update(s); re-run with --apply --yes when ready.`);
   }
 }
-
-/**
- * Minimal unified-diff renderer used by both `upgrade` (per-file diff)
- * and `rollback --dry-run` (snapshot vs live) — and, since t_b6bcd984,
- * by every guarded write lane. The implementation moved to the core
- * leaf src/core/diff.ts; the import above keeps the local caller here
- * working and the re-export keeps helpers.ts working.
- */
-export { renderUnifiedDiff };

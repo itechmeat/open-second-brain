@@ -24,7 +24,7 @@ import {
   clearOriginChannel,
   setOriginChannel,
 } from "../../src/core/origin-channel.ts";
-import { LOCAL_ORIGIN } from "../../src/core/brain/portability/origins.ts";
+import { LOCAL_ORIGIN } from "../../src/core/paths/index.ts";
 import { pageOriginForDelivery } from "../../src/core/sources/provenance/page-origin.ts";
 import { addRecallSource } from "../../src/core/brain/portability/recall-sources.ts";
 import { indexVault, resolveSearchConfig } from "../../src/core/search/search-config.ts";

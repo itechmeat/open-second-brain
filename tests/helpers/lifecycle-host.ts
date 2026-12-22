@@ -7,8 +7,9 @@
 
 import { resolveAgentName } from "../../src/core/config.ts";
 import { appendDecisionChangeReceipt } from "../../src/core/commitments/decisions/receipts.ts";
-import { retargetWikilinks } from "../../src/core/upkeep/page-dedup.ts";
 import { testRulePolicy } from "./rule-policy.ts";
+
+const { retargetWikilinks } = testRulePolicy;
 
 export const LIFECYCLE_HOST = Object.freeze({
   resolveAgentName: (configPath?: string) => resolveAgentName(configPath),

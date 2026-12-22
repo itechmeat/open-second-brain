@@ -11,12 +11,14 @@
 
 import type { TransportReach } from "../../graph/transport-reach.ts";
 import type { UncertainEntry } from "../../integrity/index.ts";
-import type { MarkdownNeutralizeMode } from "../text/neutralize-markdown.ts";
+import type { MarkdownNeutralizeMode, MarkerGrammarPort } from "../text/neutralize-markdown.ts";
 import type { BrainConfig, DoctorIssue } from "../types.ts";
 import type {
   LogRecord,
   UnreadableLogDay,
   BasenameReadPolicy,
+  NotesPageIdsGroup,
+  NotesRecordReadsGroup,
   RetiredReadPolicy,
 } from "../notes/index.ts";
 import type { RuleCallerPort } from "../../rules/index.ts";
@@ -25,12 +27,19 @@ import type { OwnerProtection } from "../secrets/owner-protection.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
 import type { BacklinkIndexPort, OrphanSessionPort } from "../link-graph/index.ts";
 
-/** What the pass reads from its caller: the policy and claims operations, and the record views. */
-export type DoctorPolicy = RuleCallerPort &
-  BasenameReadPolicy &
+/** The basename universe of the wikilinks and the page view it is read through. */
+export type KnownBasenamesPort = BasenameReadPolicy &
+  Pick<NotesRecordReadsGroup, "collectAllBasenames">;
+
+/** The notes operations the pass and its checks call, with the readers those operations take. */
+export type DoctorNotesPort = KnownBasenamesPort &
   RetiredReadPolicy &
-  BacklinkIndexPort &
-  OrphanSessionPort;
+  Pick<NotesRecordReadsGroup, "readAllRetiredRecords" | "readLogSnapshot"> &
+  Pick<NotesPageIdsGroup, "pageIdToPath" | "reportMergeChain"> &
+  MarkerGrammarPort;
+
+/** What the pass reads from its caller: the policy and claims operations, and the record views. */
+export type DoctorPolicy = RuleCallerPort & DoctorNotesPort & BacklinkIndexPort & OrphanSessionPort;
 
 /**
  * Everything the checks read, resolved once per pass.

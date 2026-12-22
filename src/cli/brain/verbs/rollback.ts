@@ -26,15 +26,8 @@ import { storeOnlyMode } from "../../../core/store/store-only.ts";
 import { appendLogEvent } from "../../../core/brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../core/brain/types.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
-import {
-  brainVerbContext,
-  diffSummary,
-  fail,
-  ok,
-  okJson,
-  parse,
-  readSingleLine,
-} from "../helpers.ts";
+import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
+import { diffSummary, readSingleLine } from "../rollback-prompt.ts";
 import {
   renderDerivedStoreCoverage,
   renderDerivedStoreRestore,

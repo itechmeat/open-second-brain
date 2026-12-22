@@ -19,7 +19,7 @@
  * one looks like success.
  */
 
-import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { testMarkerGrammar, testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -173,6 +173,7 @@ describe("each JSON payload carries the exit its human twin prints", () => {
     expect(nothing).not.toHaveProperty(NEXT_COMMAND_KEY);
 
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "an atomic idea to keep",
       provenance: { source: "telegram", sender: "100", capturedAt: "2026-07-19T12:00:02Z" },

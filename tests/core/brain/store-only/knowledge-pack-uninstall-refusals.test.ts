@@ -39,6 +39,7 @@ import { StoreOnlyUndeterminedError } from "../../../../src/core/store/store-onl
 import { IS_WINDOWS } from "../../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
+import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -71,7 +72,9 @@ function teamPack(parent: string): string {
       configPath: defaultConfigPath(),
     },
   );
-  const selected = selectKnowledgePack(src, ["topic:team", "Notes/team-note.md"]);
+  const selected = selectKnowledgePack(src, ["topic:team", "Notes/team-note.md"], {
+    policy: testPortabilityPolicy,
+  });
   const packDir = join(parent, "pack");
   const sealed = sealKnowledgePack({
     name: "team-rules",
@@ -99,13 +102,13 @@ test.skipIf(IS_WINDOWS)(
       vault,
       pack,
       {
-        policy: testRulePolicy,
+        policy: testPortabilityPolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date("2026-11-02T00:00:00Z"),
       },
       defaultConfigPath(),
     );
-    const listed = listInstalledKnowledgePacks(vault);
+    const listed = listInstalledKnowledgePacks(vault, testPortabilityPolicy);
     const staged = listed[0]!.entries.filter((e) => e.kind === "page").map((e) => e.path);
     expect(staged).toHaveLength(1);
     expect(loadPreference(vault, "team-rule")).not.toBeNull();
@@ -113,6 +116,7 @@ test.skipIf(IS_WINDOWS)(
     symlinkSync("Brain", join(vault, "Brain"));
     const confirmed = () =>
       uninstallKnowledgePack(vault, "team-rules", SNAPSHOT_GATE, {
+        policy: testPortabilityPolicy,
         confirm: true,
         now: new Date("2026-11-03T00:00:00Z"),
       });
@@ -120,10 +124,12 @@ test.skipIf(IS_WINDOWS)(
     expect(existsSync(join(vault, staged[0]!))).toBe(true);
     // Neither the dry run nor the listing answers a partial list: without
     // the pack's rules both would read as a pack of one staged page.
-    expect(() => uninstallKnowledgePack(vault, "team-rules", SNAPSHOT_GATE)).toThrow(
+    expect(() =>
+      uninstallKnowledgePack(vault, "team-rules", SNAPSHOT_GATE, { policy: testPortabilityPolicy }),
+    ).toThrow(StoreOnlyUndeterminedError);
+    expect(() => listInstalledKnowledgePacks(vault, testPortabilityPolicy)).toThrow(
       StoreOnlyUndeterminedError,
     );
-    expect(() => listInstalledKnowledgePacks(vault)).toThrow(StoreOnlyUndeterminedError);
 
     rmSync(join(vault, "Brain"));
     expect(loadPreference(vault, "team-rule")).not.toBeNull();
@@ -138,7 +144,7 @@ test.skipIf(IS_WINDOWS)("a preference the removal refuses is reported, not delet
     vault,
     pack,
     {
-      policy: testRulePolicy,
+      policy: testPortabilityPolicy,
       platformDirsEnv: processDirsEnv(),
       now: new Date("2026-11-02T00:00:00Z"),
     },
@@ -153,6 +159,7 @@ test.skipIf(IS_WINDOWS)("a preference the removal refuses is reported, not delet
   symlinkSync(outside, rule);
 
   const done = uninstallKnowledgePack(vault, "team-rules", SNAPSHOT_GATE, {
+    policy: testPortabilityPolicy,
     confirm: true,
     now: new Date("2026-11-03T00:00:00Z"),
   });

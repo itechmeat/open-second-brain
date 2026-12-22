@@ -11,16 +11,8 @@ import { permissionWarningSinkFor } from "../../../core/runtime/permission-warni
 import { hookAuditDir } from "../../../core/state/machine-state-paths.ts";
 import { appendAuditRecord } from "../../../core/reliability/audit.ts";
 import { renderUnifiedDiff } from "../../../core/diff.ts";
-import {
-  brainVerbContext,
-  fail,
-  info,
-  ok,
-  okJson,
-  parse,
-  readSingleLine,
-  resolveBrainAgent,
-} from "../helpers.ts";
+import { brainVerbContext, fail, info, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
+import { readSingleLine } from "../rollback-prompt.ts";
 
 function unknownTargetRefusal(
   verb: "protect" | "unprotect",

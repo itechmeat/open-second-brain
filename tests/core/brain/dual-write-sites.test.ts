@@ -20,7 +20,7 @@ import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { mergePreferences } from "../../../src/core/rules/merge.ts";
-import { stagePendingSignal } from "../../../src/core/brain/pending.ts";
+import { stagePendingSignal } from "../../helpers/pending-signals.ts";
 import { setPinned } from "../../../src/core/delivery/pin.ts";
 import { moveToRetired, writePreference } from "../../../src/core/rules/preference.ts";
 import { writePreferenceTxn } from "../../../src/core/rules/preference-txn.ts";

@@ -24,6 +24,7 @@ import {
   makeMigrationBench,
   type MigrationBench,
 } from "../core/store-migration/fixtures/migration-env.ts";
+import { testMarkerGrammar } from "../helpers/rule-policy.ts";
 
 const { loadStagedHubRecords } = await openLinkGraph().hubs();
 
@@ -52,6 +53,7 @@ function switchedVault(brainYaml?: string): MigrationBench {
 
 function capture(vault: string, body: string): void {
   writeCaptureNote(vault, {
+    ...testMarkerGrammar,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body,
     provenance: { source: "telegram", sender: "100", capturedAt: "2026-07-19T12:00:01Z" },

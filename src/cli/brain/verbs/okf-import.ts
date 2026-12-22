@@ -1,4 +1,3 @@
-import { importOkfBundle, readOkfBundle } from "../../../core/brain/portability/okf.ts";
 import { brainVerbContext, fail, parse } from "../helpers.ts";
 
 /**
@@ -24,6 +23,11 @@ export async function cmdBrainOkfImport(argv: string[]): Promise<number> {
   }
 
   try {
+    const { importOkfBundle, readOkfBundle } = await (
+      await import("../../../core/brain/portability/index.ts")
+    )
+      .openPortability()
+      .groups("okf");
     const parsed = readOkfBundle(dir);
     const result = importOkfBundle(vault, parsed, { trusted: flags["trusted"] === true });
     const provenance = result.foreign ? " (foreign producer; provenance stamped)" : "";

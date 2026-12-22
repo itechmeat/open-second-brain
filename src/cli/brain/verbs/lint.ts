@@ -5,7 +5,7 @@
  */
 
 import { lintConsolidate } from "../../../core/upkeep/lint-consolidate.ts";
-import { brainVerbContext, fail, okJson, parse } from "../helpers.ts";
+import { brainVerbContext, fail, mergedLinkOperations, okJson, parse } from "../helpers.ts";
 
 export async function cmdBrainLint(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
@@ -26,7 +26,7 @@ export async function cmdBrainLint(argv: string[]): Promise<number> {
     return fail("brain lint --apply requires --yes in non-interactive mode");
   }
 
-  const report = lintConsolidate(vault, { apply });
+  const report = lintConsolidate(vault, { apply, policy: await mergedLinkOperations() });
 
   if (flags["json"]) {
     okJson({

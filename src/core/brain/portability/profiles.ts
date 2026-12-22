@@ -5,24 +5,22 @@
  * `profiles.json` beside the config file, with list / create / switch.
  * Activation is a pointer in that file - NOT a filesystem symlink, which
  * syncs inconsistently across devices under Syncthing. `resolveVault`
- * consults {@link resolveActiveProfileVault} before the bare config
- * `vault` key; with no profiles file the brain behaves exactly as before.
+ * consults the active profile (`resolveActiveProfileVault` of the paths
+ * door) before the bare config `vault` key; with no profiles file the
+ * brain behaves exactly as before.
  *
- * This module is standalone (no import of config.ts) so config.ts can
- * depend on it without a cycle.
- *
- * The registry is read only as a regular file (a link followed only to
- * one) of at most {@link PROFILES_MAX_BYTES}, opened without waiting: a
- * FIFO or a device at its place is read as a malformed registry, so
- * resolving the vault (the Stop hook does) never waits on it.
+ * The read side of the registry, its path, its size limit and its one
+ * parser, lives in the kernel paths module
+ * (`core/paths/vault-pointer.ts`), where the vault resolution reads it.
+ * This file holds the writers and the listing.
  */
 
-import { existsSync, mkdirSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { mkdirSync, statSync } from "node:fs";
+import { dirname } from "node:path";
 
-import { readRegularHeadBytes } from "../../fs/index.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { lockDirSync } from "../../fs-lock.ts";
+import { profilesPath, readProfilesRegistry, type ProfilesRegistry } from "../../paths/index.ts";
 
 /** Bounded-retry budget for the registry lock: 10 x 50ms ~ 500ms. */
 const LOCK_MAX_ATTEMPTS = 10;
@@ -40,61 +38,11 @@ export interface ProfilesListing {
   readonly active: string | null;
 }
 
-interface ProfilesFile {
-  active: string | null;
-  profiles: Record<string, { vault: string }>;
-}
-
-const EMPTY: ProfilesFile = { active: null, profiles: {} };
-
-/** The largest registry read; one holds a name and a path per profile. */
-export const PROFILES_MAX_BYTES = 1024 * 1024;
-
-/** The registry's text, read as the module docblock says; throws when it is no such file. */
-function readRegistryText(path: string): string {
-  const read = readRegularHeadBytes(path, PROFILES_MAX_BYTES, Number.MAX_SAFE_INTEGER);
-  if (read === null) throw new Error("not a regular file that can be read");
-  if (!read.atEndOfFile) throw new Error(`larger than ${PROFILES_MAX_BYTES} bytes`);
-  return read.bytes.toString("utf8");
-}
-
-/** Path of the profiles registry that accompanies a config file. */
-export function profilesPath(configPath: string): string {
-  return join(dirname(configPath), "profiles.json");
-}
-
-function load(configPath: string, opts: { tolerateParseError?: boolean } = {}): ProfilesFile {
-  const path = profilesPath(configPath);
-  if (!existsSync(path)) return { active: null, profiles: {} };
-  try {
-    const raw = JSON.parse(readRegistryText(path)) as Partial<ProfilesFile>;
-    // Keep only well-shaped entries so a hand-edited file can't yield a
-    // profile whose `vault` is undefined downstream.
-    const profiles: Record<string, { vault: string }> = {};
-    if (raw.profiles && typeof raw.profiles === "object") {
-      for (const [name, entry] of Object.entries(raw.profiles)) {
-        if (entry && typeof entry === "object" && typeof entry.vault === "string") {
-          profiles[name] = { vault: entry.vault };
-        }
-      }
-    }
-    return { active: typeof raw.active === "string" ? raw.active : null, profiles };
-  } catch (exc) {
-    // Read-only callers tolerate a malformed registry (treat as empty);
-    // mutating callers must fail fast so a save() does not clobber a file
-    // we could not parse, silently dropping every stored profile.
-    if (!opts.tolerateParseError) {
-      throw new Error(`profiles registry is malformed: ${path}`, { cause: exc });
-    }
-    return { ...EMPTY };
-  }
-}
-
-function save(configPath: string, data: ProfilesFile): void {
+function save(configPath: string, data: ProfilesRegistry): void {
   const path = profilesPath(configPath);
   mkdirSync(dirname(path), { recursive: true });
   // Stable key order for byte-identical writes under Syncthing.
-  const ordered: ProfilesFile = {
+  const ordered: ProfilesRegistry = {
     active: data.active,
     profiles: Object.fromEntries(
       Object.keys(data.profiles)
@@ -107,7 +55,7 @@ function save(configPath: string, data: ProfilesFile): void {
 
 /** List every profile plus the active pointer. */
 export function listProfiles(configPath: string): ProfilesListing {
-  const data = load(configPath, { tolerateParseError: true });
+  const data = readProfilesRegistry(configPath, { tolerateParseError: true });
   const profiles = Object.keys(data.profiles)
     .toSorted()
     .map((name) => ({
@@ -145,7 +93,7 @@ export function createProfile(configPath: string, name: string, vault: string): 
   assertVaultDirectory(trimmed, trimmedVault);
 
   withRegistryLock(configPath, () => {
-    const data = load(configPath);
+    const data = readProfilesRegistry(configPath);
     if (Object.hasOwn(data.profiles, trimmed)) {
       throw new Error(`profile '${trimmed}' already exists`);
     }
@@ -205,7 +153,7 @@ function assertVaultDirectory(name: string, vault: string): void {
  */
 export function switchProfile(configPath: string, name: string): void {
   withRegistryLock(configPath, () => {
-    const data = load(configPath);
+    const data = readProfilesRegistry(configPath);
     const profile = data.profiles[name];
     if (!profile) {
       throw new Error(`unknown profile '${name}'`);
@@ -223,14 +171,4 @@ function isDirectory(path: string): boolean {
   } catch {
     return false;
   }
-}
-
-/**
- * Vault path of the active profile, or `null` when no profile is active
- * (or the active pointer dangles). Read-only; never throws.
- */
-export function resolveActiveProfileVault(configPath: string): string | null {
-  const data = load(configPath, { tolerateParseError: true });
-  if (data.active === null) return null;
-  return data.profiles[data.active]?.vault ?? null;
 }

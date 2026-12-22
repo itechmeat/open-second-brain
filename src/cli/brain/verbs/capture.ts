@@ -37,6 +37,7 @@ import {
   parse,
   parseOptionalIsoDate,
   resolveBrainAgent,
+  markerGrammarOperation,
 } from "../helpers.ts";
 
 const USAGE =
@@ -138,6 +139,7 @@ export async function cmdBrainCapture(argv: string[]): Promise<number> {
         capturedAt,
       },
       ...(guidance === null ? {} : { guidance }),
+      ...(await markerGrammarOperation()),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     if (asJson) okJson(renderJson(note));
