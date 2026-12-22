@@ -11,9 +11,6 @@ import type { TopicAskOperations } from "./decide-auto.ts";
 import type { TopicPlanningOperations, TopicWorkOperations } from "./decide-questions.ts";
 import type { TopicReviewOperations } from "./verdicts.ts";
 
-/** The door of the decision model, loaded only where the topics are asked about. */
-const decisionModel = async () => (await import("../decision-model/index.ts")).openDecisionModel();
-
 /** What a live pass takes: the registration, the questions it asks and its planning. */
 export interface TopicPassOperations
   extends TopicWorkOperations, TopicAskOperations, TopicPlanningOperations {}
@@ -26,10 +23,9 @@ export async function loadTopicReviewOperations(): Promise<TopicReviewOperations
 
 /** What the topic operations are registered with. */
 async function loadTopicWorkOperations(): Promise<TopicWorkOperations> {
-  const [queue, model] = await Promise.all([
-    openDream().queue(),
-    decisionModel().then((model) => model.groups("topicQuestions", "operations")),
-  ]);
+  const queue = await openDream().queue();
+  const { openDecisionModel } = await import("../decision-model/index.ts");
+  const model = await openDecisionModel().groups("topicQuestions", "operations");
   return {
     CLOSED_OPERATIONS: model.CLOSED_OPERATIONS,
     DREAM_WORK_LIFE_OVER_NOTE: queue.DREAM_WORK_LIFE_OVER_NOTE,
@@ -62,11 +58,10 @@ export async function registerTopicWork(): Promise<TopicWorkOperations> {
 
 /** What a pass asks and plans the topics with; the topic operations are registered. */
 export async function loadTopicPassOperations(): Promise<TopicPassOperations> {
-  const [work, dream, model] = await Promise.all([
-    registerTopicWork(),
-    openDream().groups("queue", "executors"),
-    decisionModel().then((model) => model.groups("questions", "operations")),
-  ]);
+  const work = await registerTopicWork();
+  const dream = await openDream().groups("queue", "executors");
+  const { openDecisionModel } = await import("../decision-model/index.ts");
+  const model = await openDecisionModel().groups("questions", "operations");
   return {
     ...work,
     BUILTIN_USE_THRESHOLDS: model.BUILTIN_USE_THRESHOLDS,

@@ -26,6 +26,7 @@ import { undoRepairs } from "../../../src/core/repairs/undo.ts";
 import { openRules } from "../../../src/core/rules/index.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
+import { testPlace } from "../../helpers/dream-place.ts";
 import { testTopicOperations } from "../../helpers/topic-operations.ts";
 import { topicDreamPassStep } from "../../../src/core/topics/dream-topic-step.ts";
 import { runCli } from "../../helpers/run-cli.ts";
@@ -115,7 +116,7 @@ const pulseContext = () => ({
 const pass = (step: typeof boardDreamPassStep, now: Date): unknown =>
   step().run({
     summary: {},
-    opts: { now, configPath: env.configPath },
+    opts: { now, configPath: env.configPath, place: testPlace(env.configPath) },
     vault: env.vault,
     store: configuredBoardStore(),
     owned: true,
