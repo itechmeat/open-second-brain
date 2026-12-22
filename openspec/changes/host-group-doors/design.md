@@ -34,15 +34,15 @@ grep -n 'core/runtime' docs/module-store-remainder.md
 
 | Agreed earlier | Now | Why |
 | --- | --- | --- |
-| Every domain door merges first | `search-door` for the first pull request, five named changes for the second | a declaration may list a file of an undeclared unit as an exception; only edges that a neighbour still adds force an order |
-| One pull request, six declarations in catalogue order | two | the runtime still gains files and importers from open changes, while no open change adds an edge to an inner file of install, pages or serving (M) |
+| Every domain door merges first | `search-door` and the move of the store creation for the first pull request, six named changes for the second | install and serving keep no edge into a unit a neighbour declares; pages and maintenance keep about thirty (Decision 7) |
+| One pull request, six declarations in catalogue order | two | install and serving can be declared today; the runtime still gains files and importers, and pages and maintenance need the doors of their neighbours |
 | Six static doors | one static door over light files (runtime), one static file with a loader (pages), three light doors, and the serving door as it is | a static door loads its whole unit at every caller of one name |
 | A runtime file with a loader for each host file of the earlier doors | none | entry code imports those files by recorded edges, and no declared module needs them |
 | The host files `conflict-resolver-host.ts` and `host-pressure-io.ts` are claimed | they will not exist | `upkeep-and-diagnostics-doors` found them unnecessary |
 | The installation checks of the doctor move into install | they stay in the doctor and import no host file | decided in `upkeep-and-diagnostics-doors`; no edge of theirs is left to redirect |
 | Pages are declared only when the board, the pulse board and the view import none of their files | true already | merged earlier |
 | `core/pages` stands after maintenance | it moves before `core/maintenance` | maintenance builds the page operations and imports three page files; no page file imports maintenance (M) |
-| Added loads are bounded per load point | none is added | no route may load more than its base; Decision 6 shows the room |
+| Added loads are bounded per load point | the total of a traced route never grows, and each added file is named | D6 compares sets, so the few files that arrive are accepted by name (Decision 6) |
 | `install/semver.ts` serves importers | only two tests import it | the version functions are in the `core/text` door |
 
 The agreed intent stays: host modules of tier 1 in place, no source file moved, no shim, the serving door kept with every name, every installer write unchanged, the reach of OpenClaw guarded, and every guard shown to fail when it is removed.
@@ -52,13 +52,25 @@ The agreed intent stays: host modules of tier 1 in place, no source file moved, 
 | Pull request | Work | Acceptance | A violation that must fail |
 | --- | --- | --- | --- |
 | 1 | safety tests | every G row of Decision 2 marked 1 has a passing test | the guard of the row removed |
-| 1 | names, operations, refusals | no `inner` line for install, pages, serving | one operation left out at one entry |
-| 1 | pages, install, serving declared | the gate accepts three more modules | a value exported beside the pinned names of a door |
-| 1, 2 | loads | the limits of Decision 6 | `web-port.ts` imported again by the uninstall command |
-| 2 | runtime, project history, maintenance declared; the runtime door taken | the gate accepts six; no `inner`, `later` or `shim` line for any | a new importer of `runtime/platform-dirs.ts` outside the module |
+| 1 | names, operations, refusals | no `inner` line for install and serving | one operation left out at one entry |
+| 1 | install, serving declared | the gate accepts two more modules | a value exported beside the pinned names of a door |
+| 1, 2 | loads | the limits and the accepted sets of Decision 6 | `web-port.ts` imported again by the uninstall command |
+| 2 | runtime, pages, maintenance, project history declared; the runtime door taken | the gate accepts six; no `inner`, `later` or `shim` line for any | a new importer of `runtime/platform-dirs.ts` outside the module |
 | 2 | inventory rows | the inventory test passes with no expired row | one row left with the predicate of the runtime |
 
-**Why not one.** `dream-door` adds 14 import edges to inner runtime files, `pulse-board-door` a runtime file with its importer, and `task-board-door` and `upkeep-and-diagnostics-doors` further host files. Once the runtime is declared, each such edge is a new finding of D1. One pull request would hold back the three modules that are free today until the last neighbour merges.
+**Why not one.** `dream-door` adds 14 import edges to inner runtime files, `pulse-board-door` a runtime file with its importer, and `task-board-door` and `upkeep-and-diagnostics-doors` further host files. Once the runtime is declared, each such edge is a new finding of D1. Pages and maintenance read inner files of units those changes declare. One pull request would hold back install and serving until the last neighbour merges.
+
+**Order.** A unit can be declared only when it imports no inner file of a declared module, and a module that is declared later must first turn the exceptions that name its files into imports of its door (D1, M2). So an edge into a unit that a neighbour declares needs a decision whichever merges first.
+
+| Unit | Edges into units that neighbours declare (M) | Declared when |
+| --- | --- | --- |
+| serving | `shared/watch-module.ts` to two files of `pulse/`, dynamic | at any time: `pulse-board-door` turns this file to its door itself |
+| install | the launcher files to `board/regular-file.ts`; `init.ts` to the creation of a store | after `upkeep-and-diagnostics-doors` has moved that file to `install/init-store.ts` (its slice R), and after Decision 4 has taken its two edges to the dream and the view away |
+| runtime, project history | none | when no neighbour adds an edge to an inner file of theirs |
+| pages | 9 files of `board/`, 13 of `pulse/`, 1 of `dream/` by value | after those three have doors (Decision 7) |
+| maintenance | files of `store-migration/`, `dream/`, `view/`, and types of `board/` and `pulse/` | after those have doors, and last |
+
+The move of the store creation is a relocation and lands as its own pull request (R1). It waits for nothing. If it is late, serving is declared alone in the first pull request and install goes to the second; no code changes for that.
 
 | Step of `docs/module-graduation.md` | Decided in |
 | --- | --- |
@@ -98,18 +110,18 @@ The agreed intent stays: host modules of tier 1 in place, no source file moved, 
 
 **Repaired by the correction `host-file-and-history-guards`.** Both were reproduced on scratch data.
 
-- F1. `atomicWriteFileSync` replaces a file through a temporary one of mode 0644, and the installers pass no mode. A host configuration of mode 0600 therefore becomes 0644 when Open Second Brain is installed, and stays so after it is removed. Seen for `cursor`, `gemini-cli`, `opencode`, `grok` and `aider`, whose files may hold keys of other servers. The same write replaces a symbolic link by a file, so a configuration kept elsewhere stops following it. A write into a file that exists keeps its mode and goes through the link. The managed-file upgrade shares the cause and gets the same rule.
-- F2. `ingestGitHistory` applies its bound to an incremental read as well. Git returns the newest commits, the watermark moves to the last one, and the older ones between are never read again. With a bound of 3 and 8 new commits, 3 were stored, a second run without a bound stored none, and no warning was given. An incremental read takes the whole range, and the watermark never passes a commit that was not stored.
+- F1. `atomicWriteFileSync` replaces a file through a temporary one of mode 0644, and the installers pass no mode. A host configuration of mode 0600 therefore becomes 0644 when Open Second Brain is installed, and stays so after it is removed. Seen for `cursor`, `gemini-cli`, `opencode`, `grok` and `aider`, whose files may hold keys of other servers. The same write replaces a symbolic link by a file. The correction keeps the mode in the shared writer and follows the link for files of other programs, the machine configuration and the managed files of an upgrade.
+- F2. `ingestGitHistory` applies its bound to an incremental read as well, takes the newest commits and moves the watermark past the older ones, without a warning. The correction keeps the bound, leaves the watermark until its range is read whole, reports what is left, and finds commits an earlier version passed over.
 
-Neither pull request waits for the correction. Its tests, G5 and G6, are written with it.
+Neither pull request waits for the correction. It also writes the tests of G1, G2, G3, G5 and G6; a slice here that needs one of them before the correction is merged takes the test from it, not the code.
 
-**Without a test today; written first here.** "Survived" means that the guard was removed and the test files that call the function still passed (M).
+**Without a test on the base of this specification.** "Survived" means that the guard was removed and the test files that call the function still passed (M).
 
 | Row | Pull request | Property | Today |
 | --- | --- | --- | --- |
-| G1 | 1 | `brain init` writes nothing into a vault whose migration gate is held | survived, 60 test files |
-| G2 | 2 | An explicit upgrade of a frozen vault writes nothing and takes no snapshot | holds (M); the guard survived, 16 files; a second guard may stand behind it |
-| G3 | 2 | Reading a git history into a frozen vault writes nothing, on a switched and an unswitched machine | holds (M); each of two guards survived alone, 13 files |
+| G1 | correction | `brain init` writes nothing into a vault whose migration gate is held | survived, 60 test files |
+| G2 | correction | An explicit upgrade of a frozen vault writes nothing and takes no snapshot | holds (M); the guard survived, 16 files; a second guard may stand behind it |
+| G3 | correction | Reading a git history into a frozen vault writes nothing, on a switched and an unswitched machine | holds (M); each of two guards survived alone, 13 files |
 | G4 | 1, 2 | Each missing operation is refused by name before the first effect | the operations do not exist yet |
 | G5 | correction | A host configuration keeps its mode and its link | fails for F1 |
 | G6 | correction | No commit between two reads is lost | fails for F2 |
@@ -154,30 +166,41 @@ Whichever change merges second drops the edits the other made. Validated shims s
 
 | Operation | Consumer | Filled from | Reason |
 | --- | --- | --- | --- |
-| `loadInstallBlockSafe`, a member of `InstallEnv` | `install/settings.ts` | the policy group `settingReads`, opened by the caller of `buildInstallEnv` | the reader is synchronous and opening a door is not |
-| `keyPath`, `listSecrets`, `storeLockedForThisProcess` | `install/ownership-measure.ts` | the secrets door, opened by the caller only when a configured key is a reference to the store | the door loads the whole custody |
-| `tokenMapReadPath`, `hasAnyAgentTokenAt`, `resolveAgentForTokenAt` | `serving/token-source.ts` | the secrets door, opened by `src/cli/dispatch.ts` in the branches that need the token map | the same |
-| `loadBrainConfig` | `maintenance/upgrade.ts` | `settingReads`, opened by the upgrade command, the migration worker and the callers of `ensureVaultCurrent` | the plan is synchronous |
-| `readSettingsInStore`, `readBrainSettingsFromStore` | `runtime/quote-check-modes.ts` | `settingReads`, opened by the two hooks | the same |
-| the two paths of the token map | `runtime/device-config.ts` | the run of the store migration | the runtime needs two paths and no custody |
+| `loadInstallBlockSafe`, a member of `InstallEnv` | `install/settings.ts` | the policy group `settingReads` | the reader is synchronous and opening a door is not |
+| `claimViewWriter`, `claimDreamOwnerOnCreate` | `install/init-store.ts` | their owners, by the callers of the creation | install may keep no edge into the view and the dream once those are declared, and the creation is synchronous |
+| `loadBrainConfig` | `maintenance/upgrade.ts` | `settingReads` | the plan is synchronous |
+| `readSettingsInStore`, `readBrainSettingsFromStore` | `runtime/quote-check-modes.ts` | `settingReads` | the same |
+| the two paths of the token map | `runtime/device-config.ts` | the secrets door | the runtime needs two paths and no custody |
+
+**Entries.** The table test G4 has one row for each entry and operation named here, and a census finds an entry that is missing.
+
+| Operation | Entries that pass it |
+| --- | --- |
+| install settings | the callers of `buildInstallEnv`: `src/cli/install/install.ts`, `init-interactive.ts`, `uninstall-target.ts`, `src/cli/setup.ts`, `src/cli/update.ts`, `src/cli/bootstrap/run.ts`, `src/mcp/wiring-tools.ts`, and `install/doctor-readiness.ts`, which builds its own environment and opens the policy door inside its asynchronous probe |
+| the two claims | `src/cli/brain/verbs/init.ts`, `src/cli/dispatch.ts`, `src/cli/store-migration-host.ts`. `bootstrapBrain` creates a store only when it is called without a vault (M) |
+| configuration of an upgrade | `src/cli/brain/verbs/upgrade.ts`, `src/cli/brain/upgrade-render.ts`, `src/cli/store-migration-host.ts`, and the callers of `ensureVaultCurrent`: `src/cli/dispatch.ts`, `src/cli/mcp-shared.ts`, `hooks/active-inject.ts` |
+| settings of the quote check | `hooks/active-inject.ts`, `hooks/answer-quote-check.ts` |
+| paths of the token map | copying: `src/cli/store-migration-host.ts`, which serves `migrate-store` with and without `--resume`, the update and the worker. Undoing: the rollback form in `src/cli/brain/verbs/migrate-store-forms.ts`. The removal of the legacy tree reads no token path (M) |
 
 - `settingReads` gains `loadInstallBlockSafe` and `loadBrainConfig`. Both lie in `brain/policy/load.ts`, which the group loads already.
-- `o2b aider` builds an install environment and asks for no setting (R), so it passes no reader. A setting asked for without one is refused by name.
-- A value is read at the moment it is read today. `ownership-measure.ts` still reports a locked store as locked.
+- `store-migration-door` makes the composer of the migration asynchronous and lets it await the secrets door; the two paths join the members it binds there.
+- `o2b aider` builds an install environment and asks for no setting (R), so it passes no reader.
+- A value is read at the moment it is read today.
 
-**The store created by `brain init` is not settled.** `install/init.ts` imports `upkeep/init-store.ts`, and `upkeep-and-diagnostics-doors` keeps that as a recorded edge. The conventions do not allow it once both units are declared: under D1 a declared module keeps no edge of its own to an inner file of another, and under M2 the exception ends when upkeep is declared. Passing the operation in would touch the 417 test files that call `bootstrapBrain` (M). "Open questions" has the recommended answer.
+**No port where the module may open a door itself.**
+
+- `serving/token-source.ts` takes its three token reads from the secrets door by a static import. The file is loaded only with a transport, and serving may import custody.
+- `install/ownership-measure.ts` becomes asynchronous and opens the secrets door at the one place where a configured key turns out to be a reference to the store. Both callers are asynchronous already (M). Without such a key no file of custody is loaded. It prints what it prints today for a locked store, a missing name and a missing key file.
 
 ## Decision 5. Refusals
 
-1. An entry point checks every operation its run needs before the first read, write, start or early return, with `requireOperationFacts`. It raises `MissingOperationError`. Serving checks when the transport starts, not at the first request.
+1. An entry point checks every operation its run needs before the first read, write, start or early return, with `requireOperationFacts`. It raises `MissingOperationError`. One operation is needed only under a condition: the install settings, when the payload of a target is built or its hook limit is read. It is checked at that point, which lies in the plan and therefore before the first host write.
 2. A catch that would turn the error into another answer rethrows it first.
 3. A hook or a worker whose own block is best effort names the member on standard error and keeps its exit code.
 
 | Place | What a missing operation looks like without the rule |
 | --- | --- |
-| `serving/http.ts`: both catches around the token map | an unreadable token store: every valid token is refused |
 | `install/doctor-readiness.ts`: the plan and the check of an adapter, the payload | a failed probe that blames the adapter |
-| `install/ownership-measure.ts`: the catches of the two keys | "could not be read" |
 | `maintenance/upgrade.ts`: the plan of one file | an error of the user's configuration |
 | `maintenance/ensure-current.ts`: the steps for the upgrade, the migration and the owner of the dream | one more line in the list of errors; the step for the index rethrows already |
 | `maintenance/self-heal-upgrade.ts`: the failure record | a cooldown for a fault that no wait repairs |
@@ -188,7 +211,9 @@ Whichever change merges second drops the edits the other made. Validated shims s
 
 ## Decision 6. Loads
 
-Total files at each route. The last two columns are projections.
+Two rules hold together. The total of a traced route never grows. And D6 compares sets: a file that is added at a load point and is neither a door nor a kernel file is accepted by name, with its reason, or the import is not made.
+
+Total files at each route. The last two columns are projections. They leave out the doors of the neighbours that pages and maintenance take (Decision 7), which only the base of the second pull request can show.
 
 | Route | Total (M) | After pull request 1 | After pull request 2 |
 | --- | --- | --- | --- |
@@ -218,7 +243,18 @@ Total files at each route. The last two columns are projections.
 | hooks after a write, host backup, pulse gate | 84, 74, 76 | the same | the same |
 
 - **Where the room comes from.** The two forwarding files of policy and custody leave nearly every route that loads the configuration. `src/cli/install/pulse-watch-unit.ts` takes one constant from `pages/pulse/web-port.ts` and loads six page files for it: `web-app.ts`, `web-page.ts`, `web-port.ts`, `web-seen-body.ts`, `web-server.ts` and `web-write-gate.ts`. They leave the install, uninstall, setup and update routes. The two folded install files leave wherever a payload is built.
-- **What arrives.** The policy door brings four files where it is not loaded yet: `index.ts`, `open.ts`, `protect-targets.ts` and `safeguard.ts`. The door of the decision model brings two, at the readiness probes. The secrets door brings three over MCP and up to seven at the ownership statement, only when a key is a reference. The runtime door brings one file wherever one of its importers is loaded; two at the session capture and three at the view render, which do not load `host-facts.ts` and, in the second case, `short-name.ts` today. The pages door is one more file where maintenance loads the page operations.
+- **What arrives.** The policy door brings four files where it is not loaded yet: `index.ts`, `open.ts`, `protect-targets.ts` and `safeguard.ts`. The door of the decision model brings two, at the readiness probes. The secrets door brings three over MCP, and up to seven at an ownership statement with a key that is a reference. The runtime door brings one file wherever one of its importers is loaded; two at the session capture and three at the view render, which do not load `host-facts.ts` and, in the second case, `short-name.ts` today. The pages door is one more file where maintenance loads the page operations.
+- **Accepted sets.** Each pull request commits `accepted-loads.json`, written from the output of `--compare` with exactly the files below for each point, and nothing else. A file outside this list stops the slice.
+
+| Files | Reason |
+| --- | --- |
+| `brain/policy/`: `open.ts`, `protect-targets.ts`, `safeguard.ts` | the opener of `settingReads` and what the policy door loads with it |
+| `decision-model/open.ts` | the readiness probes open this light door |
+| the files of `brain/secrets/` that its static door loads and the point lacks | the token reads of a transport |
+| `open.ts` of install, maintenance and project history, `pages/load-pages.ts` | the opener beside each new door |
+| `runtime/host-facts.ts`, `short-name.ts` | the static runtime door at the session capture and the view render |
+| the openers of the doors in Decision 7 | pages and maintenance leave the inner files of their neighbours |
+
 - **Routes without slack after the second pull request:** `o2b bootstrap`, `brain upgrade`, `brain pulse --json`, and the hooks active inject, quote check, session capture, view render, pulse reply and session end. Their room is named:
   - bootstrap: `brain/secrets/token-store.ts` takes the agent name check from the `core/paths` door, so `agent-identity.ts` leaves;
   - quote check: four files arrive with the policy door; the two forwarders leave, and so do `brain/session-scope.ts` and `brain/time.ts`, whose names the hook and its library take from their owners;
@@ -226,11 +262,11 @@ Total files at each route. The last two columns are projections.
 - **An ownership statement with a key kept in the store** loads the secrets door and has no measured base. Task 0.2 measures it, and the statement may load no more than then.
 - **Not traced:** serving over HTTP, the shared server and its clients, the watch service, the upgrade and migration workers, a bootstrap that mints a token, an uninstall that removes something. Tasks 0.2 and 8.1 trace them on scratch homes.
 
-If a trace exceeds its base, an importer outside the declared modules keeps its recorded edge, or room is found first. A pin is never raised.
+If a trace exceeds its base, an importer outside the declared modules keeps its recorded edge, or room is found first. The limits of the load test are the traced figures of the base, which `evidence.md` keeps; the acceptance compares the two, so a raised limit is seen.
 
 ## Decision 7. Doors
 
-**Runtime: `index.ts`, static**, with the names that declared modules use from `connection-context.ts`, `host-facts.ts`, `platform-dirs.ts`, `process-alive.ts`, `process-identity.ts` and `owner-acl.ts`. All but one route that loads an importer loads at least five of the six already (M), so one file is cheaper than an opener. `run-program.ts`, `collect-garbage.ts`, `quote-check-modes.ts`, `vault-path-field.ts`, `device-config.ts`, `permission-warnings.ts`, `secret-invocation.ts`, `markdown-neutralize-mode.ts` and the host files of the neighbours stay behind recorded edges of entry code and of undeclared units.
+**Runtime: `index.ts`, static**, over exactly six files, with the names that declared modules use from `connection-context.ts`, `host-facts.ts`, `platform-dirs.ts`, `process-alive.ts`, `process-identity.ts` and `owner-acl.ts`. All but one route that loads an importer loads at least five of the six already (M), so one file is cheaper than an opener. `run-program.ts`, `collect-garbage.ts`, `quote-check-modes.ts`, `vault-path-field.ts`, `device-config.ts`, `permission-warnings.ts`, `secret-invocation.ts`, `markdown-neutralize-mode.ts` and the host files of the neighbours stay behind recorded edges of entry code and of undeclared units.
 
 **Pages: `index.ts` and `load-pages.ts`.** The first exports `pulsePageHost` from `pulse/watch-state.ts` and, from the second, `boardHtmlPath`, `BOARD_HTML_REFRESH_MIN_MS` and `openPages` with the groups `boardPage`, `watch`, `unit`, `webSettings` and `opener`. Maintenance needs the first three in a synchronous record, which is why the door is not light. Loading it loads no server and no renderer.
 
@@ -244,11 +280,27 @@ If a trace exceeds its base, an importer outside the declared modules keeps its 
 
 The door tests pin the members of each group. A name that only tests import gets no place.
 
-**Serving** keeps its door, its names and its laziness. In the first pull request `shared/watch-module.ts` loads the pages door where it loads page files today; in the second it opens the maintenance door for the page operations.
+**Serving** keeps its door, its names and its laziness. In the first pull request it lists its four page files and the page operations as exceptions. In the second `shared/watch-module.ts` loads the pages door where it loads page files today and opens the maintenance door for the page operations.
 
 **OpenClaw.** Its entry reaches `src/core/doctor.ts` and through it five files of install, three of project history and four of the runtime (M). The runtime door would bring `process-identity.ts`, which starts programs. So `install/launcher-check.ts`, `launcher-entry-state.ts` and `launcher-layout.ts` take the pure functions from the `core/paths` door, and the environment as a required value of type `PlatformDirsEnv` from their callers. `src/core/doctor.ts` is unclaimed and keeps its recorded edges.
 
 **Importers that move:** serving and maintenance as above; the sessions module, whose imports of `host-facts.ts` become imports of the runtime door; `src/mcp/brain/synthesis-tools.ts` and `src/mcp/brain/knowledge-truth-tools.ts` to project history. Other commands and hooks keep recorded edges with disposition 5: a light door needs two files, and their routes have room for one or none.
+
+**Edges of pages and maintenance into units that neighbours declare.** Their specifications keep these edges until the host module is declared, so the second pull request ends them. A name the door lacks is added to it as a stated addition, as `task-board-door` foresees for the pages.
+
+| Edge | Ends by |
+| --- | --- |
+| types of `board/`, `pulse/`, `store-migration/` | type imports of their doors, which load nothing |
+| `board/constants.ts`, `BOARD_OPEN_TARGET`, `BOARD_SLICES` | the constants the board door exports statically, with these added |
+| `board/regular-file.ts`, `state-destination.ts` | the doors of `core/fs` and `core/paths`, whose names both files only forward |
+| `html-state.ts`, `render-html.ts`: the reads and renderers of the board | a new group `pages` of the board door. The callers of `boardPages` open it and pass its members: `src/cli/brain/verbs/board.ts`, `src/mcp/brain/board-tools.ts` and the loader in `pulse-operations.ts`, which is asynchronous already |
+| `watch.ts`, `web-board.ts`, `web-wake.ts` to `pulse/` | `startPulseWatch` is asynchronous (M): it opens the groups `board`, `call`, `listing`, `owner`, `outdated`, `seen` and `wake` and passes members down to its synchronous helpers. `pulseWatchStatus` takes the count of outdated servers from its caller |
+| `watch-state.ts` to `pulse/` | the names of the three watch files are read by nothing else and are declared in `watch-state.ts`; the name of the state folder, `PULSE_STATE_DIR`, becomes a fact of `core/paths`, for `web-port.ts` and `web-wake.ts` as well. `pulsePageHost` receives the count and the process facts from the board, which calls it through `PulseViewOperations` |
+| `watch.ts` to `dream/trigger/forget.ts` | the owner's order is written through the group `owner`, whose caller passes the member as `dream-door` and `pulse-board-door` plan |
+| `pulse-operations.ts` to `view/pulse-page.ts` | the four functions come from the caller of the record, by a group of the view door |
+| `ensure-current.ts`, the two self-heal files to `store-migration/` and `dream/owner/gate.ts` | members passed to `ensureVaultCurrent` and `runSelfHealUpgrade` by their callers, which open the doors before the call. No await is added after the call: the background path must start its workers before a hook ends |
+
+The last two rows are not proven to fit. They bring the openers of two or three doors to hooks without slack. Task 7.3 measures them on the base of the second pull request before anything else is built. If they do not fit, `core/maintenance` is not declared: pages, runtime and project history do not import it, and serving keeps its exception for the page operations. The other three modules are not held back.
 
 **Recorded edges from domain units**, which may not import a host module:
 
@@ -258,18 +310,18 @@ The door tests pin the members of each group. A name that only tests import gets
 | `store-migration/lane-map.ts` | `project-history/git/store.ts` | 3: when `core/store-migration` is declared with its host operations |
 | `brain/gitignore-guard.ts` | `install/managed-block.ts` | 3: when its owner is declared |
 
-The edges of the doctor to install, maintenance and project history end with `upkeep-and-diagnostics-doors`. If install is declared before that, the one edge from the lessons check is recorded until then.
+The edges of the doctor to install, maintenance and project history end with `upkeep-and-diagnostics-doors`. If install is declared before that, the one edge from the lessons check is recorded until then, and the new entry file `src/mcp/diagnostic-host.ts` takes the three names of the rules block from the group `rulesBlock` of `openInstall`: a new import of the inner file would be a finding of D1.
 
 ## Decision 8. Declaration and records
 
-- Each `module.json` has layer `host`, tier 1, the measured `allow`, and one entry in `exceptions` per remaining `exception` line, in the forms of M1. The order is pages, install, serving; then runtime, maintenance, project history.
+- Each `module.json` has layer `host`, tier 1, the measured `allow`, and one entry in `exceptions` per remaining `exception` line, in the forms of M1. The order is install, serving; then runtime, project history, pages, maintenance.
 - `core/pages` moves before `core/maintenance` in both forms of the catalogue and loses `core/maintenance` from its intended dependencies. Without the move maintenance has `later` lines and cannot be declared.
-- While the runtime is undeclared, install, pages and serving list its files as exceptions with the condition that its door is used. The second pull request removes every one of them, as M2 asks, together with that of the sessions module.
+- While the runtime is undeclared, install and serving list its files as exceptions with the condition that its door is used. The second pull request removes every one of them, as M2 asks, together with that of the sessions module.
 - `src/core/config.ts` and `src/core/doctor.ts` stay unclaimed: more than 300 files import the first (M). Modules list them as exceptions, as today.
-- **Host files of the neighbours are claimed by the declaration, because they lie in the unit:** `runtime/custom-task-host.ts` and `runtime/diagnostic-host.ts` of `upkeep-and-diagnostics-doors`, `runtime/pulse-command.ts` of `pulse-board-door` and `runtime/board-store.ts` of `task-board-door`. The three git questions of the doctor are added to `project-history/git/reader.ts`, which exists and holds the reading of commits and tags; none of its functions is replaced.
-- **A limit for `diagnostic-host.ts`.** It is planned as one record of reads that include the session logs, the upgrade lock and the index of the project history. Sessions, maintenance and project history stand after the runtime in the catalogue. A runtime file that imports them gives `later` lines, and then the runtime cannot be declared. The runtime is declared only when no such line is printed.
+- **Host files of the neighbours are claimed by the declaration, because they lie in the unit:** `runtime/custom-task-host.ts` and `install/init-store.ts` of `upkeep-and-diagnostics-doors`, `runtime/pulse-command.ts` of `pulse-board-door` and `runtime/board-store.ts` of `task-board-door`. That change also adds the function `derivedStoreGitState` to the existing `project-history/git/reader.ts`, before the second pull request. The record of the doctor's host reads is the entry file `src/mcp/diagnostic-host.ts`; no module claims it, and its edges into the runtime, maintenance and project history are recorded when those are declared.
+- **An exception for a file that a neighbour still owns** takes the form the gate checks. For a file of `core/pulse` in serving that is `core/pulse claims this file and the import uses its door`, and the like for the others.
 - **Inventory.** `docs/module-store-remainder.md` has ten rows owned by `core/runtime`. Five end with its declaration: `brain/sync-lockfile.ts`, `reliability/command-bridge.ts`, `store/gc-hint.ts`, `store/holder-liveness.ts` and `store/process-lock.ts`. No file moves here, so each stays where it is, with the predicate of the change that will move it. The five rows that end when symbols are gone stay as they are.
-- Six contract pages under `docs/modules/core/`, at most 80 lines each, with the promises below and the process state of Context.
+- A contract page for each declared module under `docs/modules/core/`, at most 80 lines each, with the promises below and the process state of Context.
 - The level is the one the report prints. Unmet conditions are stated in the pull request.
 
 | Module | Promises |
@@ -279,25 +331,25 @@ The edges of the doctor to install, maintenance and project history end with `up
 | Project history | a read changes nothing in the repository; an unsafe commit id is refused before git starts; no history and an empty one differ; a record is stored once; text of the operator in an architecture note survives; a frozen vault gets nothing; vaults do not affect each other |
 | Install | a second apply changes nothing; what the user wrote is kept; a malformed configuration is refused untouched; text outside the managed block is kept; a check writes nothing; a frozen vault stops an install before its first host write; a plan shows no secret |
 | Pages | the promises of `board-html-page`, `board-show` and `pulse-page` that its files hold: private to the owner, private partition required, one publisher at a time, no request answered without the token |
-| Serving | a transport without its operations refuses; the door loads no transport; an unknown profile is refused; a foreign host and an open bind without a credential are refused; a missing token reader is never read as an unreadable or empty map |
+| Serving | a transport without its operations refuses; the door loads no transport; an unknown profile is refused; a foreign host and an open bind without a credential are refused; an unreadable token map is never read as an empty one |
 
 ## Decision 9. Tests
 
 - Per module `tests/contract/<name>-door.test.ts` pins names, groups, closure and the recorded edges of shipped importers with their dispositions, and `tests/contract/<name>-promises.test.ts` has one part per promise, through the door.
 - `tests/contract/host-loads.test.ts` pins the routes of Decision 6, `host-two-vaults.test.ts` holds G7 and G8, `openclaw-reach.test.ts` G9, and `host-missing-operation.test.ts` G4 as a table of every operation of Decision 4 at every entry.
-- `tests/core/install/init-gate.test.ts` holds G1, `tests/core/maintenance/upgrade-frozen.test.ts` G2, `tests/core/brain/git/ingest-frozen.test.ts` G3, `tests/core/runtime/garbage-and-quote-modes.test.ts` G10.
+- G1, G2, G3, G5 and G6 are held by the tests of the correction. `tests/core/runtime/garbage-and-quote-modes.test.ts` holds G10.
 - Existing tests keep every assertion and change imports or pass an operation. The censuses move with the code they count.
 - The tests of services run for the Linux, macOS and Windows forms as today.
-- Every guard and promise has one recorded disabled-behaviour run. For G2 and G3 the run removes both guards, since one alone proves nothing.
+- Every guard and promise has one recorded disabled-behaviour run. The runs of G1, G2 and G3 are the correction's.
 
 ## Risks
 
 - **A host configuration is the user's file.** A change of its bytes is a fault even when the program still starts. The comparison of installs before and after covers every adapter, with a second apply and an uninstall.
 - **The projection of loads is static.** Only traces decide, and nine routes have no slack.
 - **Two changes remove the same forwarders.** The second to merge finds them gone; its task then only checks.
-- **The second pull request waits for five changes.** Its preparation that shares no file is coded beside the first.
+- **The second pull request waits for six changes.** Its preparation that shares no file is coded beside the first.
+- **Maintenance may stay undeclared.** Decision 7 says when, and what it does not hold back.
 
 ## Open questions
 
-1. **Who owns `upkeep/init-store.ts`.** Decision 4 shows that install and upkeep cannot both be declared while install imports it. Storage cannot take it, because it imports the owner of the dream and the writer of the view (M). The recommended answer is `core/install`: the file is the creation of a new brain, a host module may import both, and its other two importers are entry code, which keep recorded edges. One relocation of one file before the second of the two declarations settles it. If `upkeep-and-diagnostics-doors` merges first, the declaration of install waits for this, and pages and serving do not.
-2. **Where the reads of `diagnostic-host.ts` are put together.** Decision 8 gives the limit. The answer belongs to `upkeep-and-diagnostics-doors` and is needed before the runtime is declared.
+1. **Does maintenance fit.** The two rows of Decision 7 are decided by task 7.3, by measurement and not by argument. No slice of the first pull request depends on the answer.

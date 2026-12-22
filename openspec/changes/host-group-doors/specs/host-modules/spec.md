@@ -8,7 +8,7 @@ The host modules of Open Second Brain, which exist only on the user's machine: h
 
 ### Requirement: The host group is declared in place
 
-The modules `core/runtime`, `core/maintenance`, `core/project-history`, `core/install`, `core/pages` and `core/serving` SHALL each be declared with layer `host` and tier 1. No file of theirs SHALL move and no shim SHALL appear. No file of a declared host module SHALL import an inner file of another declared module.
+The modules `core/runtime`, `core/project-history`, `core/install`, `core/pages` and `core/serving` SHALL be declared with layer `host` and tier 1, and `core/maintenance` when its measured hooks load no more files than before. No file SHALL move and no shim SHALL appear. No file of a declared host module SHALL import an inner file of another declared module.
 
 #### Scenario: The gate accepts the declarations
 
@@ -27,7 +27,7 @@ The modules `core/runtime`, `core/maintenance`, `core/project-history`, `core/in
 
 ### Requirement: Each door is as light as its callers need
 
-The runtime SHALL have a static door over its light files only. The doors of install, maintenance and project history SHALL export types and one opener, which loads a group of operations when it is asked for. The pages door SHALL export the values a synchronous caller needs and an opener for the rest. The serving door SHALL keep its names and load no transport.
+The runtime SHALL have a static door over the six files its contract test names. The doors of install, maintenance and project history SHALL export types and one opener, which loads a group of operations when it is asked for. The pages door SHALL export the values a synchronous caller needs and an opener for the rest. The serving door SHALL keep its names and load no transport.
 
 #### Scenario: The door of install is imported
 
@@ -41,8 +41,8 @@ The runtime SHALL have a static door over its light files only. The doors of ins
 
 #### Scenario: One group is opened
 
-- **WHEN** a caller opens one group
-- **THEN** no file that only another group needs is loaded
+- **WHEN** a caller opens one group in a fresh process
+- **THEN** exactly the files the contract test lists for that group are loaded
 
 #### Scenario: Another value is exported
 
@@ -51,7 +51,7 @@ The runtime SHALL have a static door over its light files only. The doors of ins
 
 ### Requirement: Host modules take foreign operations from the caller
 
-The install settings, the reads of the secret store for an ownership statement, the reads of the token map, the configuration reader of an upgrade, the settings of the quote check and the paths of the token map SHALL be passed by the caller. The secrets door SHALL be opened for an ownership statement only when a configured key refers to the store.
+The install settings, the two claims at the creation of a store, the configuration reader of an upgrade, the settings of the quote check and the paths of the token map SHALL be passed by the caller. An ownership statement SHALL open the secrets door only when a configured key refers to the store.
 
 #### Scenario: No key in the store
 
@@ -61,26 +61,31 @@ The install settings, the reads of the secret store for an ownership statement, 
 #### Scenario: A locked store
 
 - **WHEN** a key refers to a store that is locked
-- **THEN** the statement says so in the words it uses today
+- **THEN** the statement says that the secret store is locked and that the presence check cannot confirm the key, and does not count the key as present
 
 #### Scenario: Values keep their moment
 
-- **WHEN** a setting changes between two reads of one process
-- **THEN** the second read sees what it sees today
+- **WHEN** the install settings change on disk between two plans of one process
+- **THEN** the second plan uses the new value
 
 ### Requirement: A missing operation is refused by name
 
-An entry of a host module SHALL check every operation its run needs before its first effect, and raise an error that names the missing member. No catch SHALL turn that error into another answer. A hook or worker that is best effort SHALL name the member on standard error and keep its exit code.
+An entry of a host module SHALL check every operation its run needs before its first effect, and raise an error that names the missing member. An operation needed only under a condition SHALL be checked where the condition holds, still before the first effect. No catch SHALL turn that error into another answer. A hook or worker that is best effort SHALL name the member on standard error and keep its exit code.
 
 #### Scenario: Install without the settings reader
 
 - **WHEN** an install that reads the committed settings runs without the reader
 - **THEN** it is refused by name and no host file is written
 
-#### Scenario: A server without the token reader
+#### Scenario: A creation without its claims
 
-- **WHEN** a server that needs the token map is started without its reader
-- **THEN** it does not listen, and the error names the member
+- **WHEN** `brain init` creates a store without the claim of the view or of the dream
+- **THEN** it is refused by name and no store exists
+
+#### Scenario: An installation that asks for no setting
+
+- **WHEN** `o2b aider` runs, which builds no settings from the vault
+- **THEN** it works without the reader
 
 #### Scenario: An unreadable token map
 
@@ -94,12 +99,17 @@ An entry of a host module SHALL check every operation its run needs before its f
 
 ### Requirement: No load point grows
 
-No command, tool, hook or worker SHALL load more files than on the base of its pull request. An importer whose route would grow SHALL keep its recorded edge. A limit in a load test SHALL be a measured figure and SHALL never be raised.
+No traced command, tool, hook or worker SHALL load more files than on the base of its pull request. A file added at a load point that is neither a door nor a kernel file SHALL be listed with that point in the accept file of the change, and the design SHALL give its reason. The limits of the load test SHALL equal the figures recorded for the base.
 
 #### Scenario: The routes are traced
 
 - **WHEN** each listed route runs in a fresh process
 - **THEN** it loads at most as many files as on the base
+
+#### Scenario: The sets are compared
+
+- **WHEN** the load sets are compared with those saved from the base
+- **THEN** every added file is a door, a kernel file or an entry of the accept file, and no entry is surplus
 
 #### Scenario: Removing an installation
 
