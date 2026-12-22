@@ -24,8 +24,18 @@ export interface DreamPassGroups {
 /** Opens the groups {@link dreamPassHost} takes, at the start of a dream pass. */
 export async function openDreamPassGroups(): Promise<DreamPassGroups> {
   const rules = await (await import("../../rules/index.ts")).openRules().subjects();
-  const view = await (await import("../../view/index.ts")).openView().dreamStep();
-  return { rules, view };
+  const { viewDreamPassStep } = await (await import("../../view/index.ts")).openView().dreamStep();
+  return {
+    // Named one by one: the censuses of what a tool reaches follow members, not a group.
+    rules: {
+      PERSON_FACETS: rules.PERSON_FACETS,
+      foldRuleSubjects: rules.foldRuleSubjects,
+      heldBackFromAboutMe: rules.heldBackFromAboutMe,
+      holdBackMisfiled: rules.holdBackMisfiled,
+      writeRuleSummary: rules.writeRuleSummary,
+    },
+    view: { viewDreamPassStep },
+  };
 }
 
 /**

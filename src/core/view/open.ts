@@ -88,7 +88,9 @@ export function openView(): ViewHandle {
   const handle: ViewHandle = {
     async pass(): Promise<ViewPassGroup> {
       const render = await import("./render.ts");
-      return { runViewPass: render.runViewPass };
+      return {
+        runViewPass: render.runViewPass,
+      };
     },
     async auto(): Promise<ViewAutoGroup> {
       const autoRender = await import("./auto-render.ts");
@@ -100,7 +102,9 @@ export function openView(): ViewHandle {
     },
     async dreamStep(): Promise<ViewDreamStepGroup> {
       const dreamViewStep = await import("./dream-view-step.ts");
-      return { viewDreamPassStep: dreamViewStep.viewDreamPassStep };
+      return {
+        viewDreamPassStep: dreamViewStep.viewDreamPassStep,
+      };
     },
     async writer(): Promise<ViewWriterGroup> {
       const writer = await import("./writer.ts");
@@ -130,7 +134,9 @@ export function openView(): ViewHandle {
     },
     async topicPage(): Promise<ViewTopicPageGroup> {
       const topicShow = await import("./topic-show.ts");
-      return { runTopicShowWithPage: topicShow.runTopicShowWithPage };
+      return {
+        runTopicShowWithPage: topicShow.runTopicShowWithPage,
+      };
     },
     async groups<K extends ViewGroupName>(...names: ReadonlyArray<K>): Promise<ViewGroupsOf<K>> {
       const loaded = await Promise.all(names.map((name) => handle[name]()));

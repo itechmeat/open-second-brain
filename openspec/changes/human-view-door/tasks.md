@@ -101,5 +101,5 @@ C follows B in the files that import `page-path.ts`, and comes before D, E and F
 - [x] 7.3 Run each violation of Decision 1's table and see it fail with its own message.
 - [x] 7.4 Regenerate with `bun run scripts/pack-manifest.ts --write`, `bun run catalog:build` and `bun run sync-plugin-mirrors`. The surface snapshots and the golden store do not change.
 - [ ] 7.5 Run type check, lint, `fmt:check`, `check:paths:strict`, the contract and architecture tests, then the whole suite once in four shards.
-- [ ] 7.6 State the measured level and unmet conditions. Correct this folder and run `openspec validate human-view-door --strict`.
+- [x] 7.6 State the measured level and unmet conditions. Correct this folder and run `openspec validate human-view-door --strict`.
 - [ ] 7.7 Archive the change after `rules-light-door`, `notes-module`, `portability-module` and `search-door`, which add and modify the capability this change modifies.

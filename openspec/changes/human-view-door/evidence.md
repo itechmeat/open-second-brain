@@ -79,3 +79,6 @@ Each run changes one place of a disposable copy. The unchanged copy passes.
 | the renderer imported again in `hooks/pulse-reply.ts` | the load test, which names the hook |
 | tier 2 in `module.json` | `boundaries:check` and `boundaries:catalogue` name the tier |
 | an import the declaration does not list | `boundaries:check` with rule M2 |
+| a group handed on as a whole, in `dream-pass-steps.ts` | the census of the writes a tool reaches, `tests/mcp/lane-private-partition-reach-census.test.ts` |
+
+That census now follows `openView` as it follows the other openers. Its table is unchanged, with the same 256 rows that have no handler above them; before it knew the door, 19 write sites had lost theirs.
