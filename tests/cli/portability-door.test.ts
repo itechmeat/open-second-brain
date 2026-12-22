@@ -51,6 +51,7 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS * 3);
 
 const portability = await openPortability().groups(
   "bank",
+  "bankImport",
   "graph",
   "knowledgePack",
   "okf",
@@ -291,7 +292,12 @@ const ROUTES: ReadonlyArray<Route> = [
       await inEnv(() => portability.writeOkfBundle(dir, okfBundleOf(f), {}));
       const stdout = await run(["brain", "okf-import", dir]);
       const door = await inEnv(
-        () => portability.importOkfBundle(twin.vault, portability.readOkfBundle(dir)),
+        () =>
+          portability.importOkfBundle(twin.vault, portability.readOkfBundle(dir), {
+            policy,
+            platformDirsEnv: processDirsEnv(),
+            configPath: twin.configPath,
+          }),
         twin,
       );
       expect(door.written.length).toBeGreaterThan(0);
@@ -400,6 +406,8 @@ const ROUTES: ReadonlyArray<Route> = [
         () =>
           portability.uninstallKnowledgePack(twin.vault, "demo", defaultConfigSnapshotGate(), {
             policy,
+            platformDirsEnv: processDirsEnv(),
+            configPath: twin.configPath,
             confirm: true,
             agent: AGENT,
           }),

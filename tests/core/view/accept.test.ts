@@ -134,4 +134,60 @@ describe("a kept large edit is accepted once", () => {
     const found = keptLargeEdit(a, "about-me.md", now);
     expect(isLargeEdit(found)).toBe(false);
   });
+
+  /** The text of the page without eight of its rules. */
+  function large(): string {
+    const lines = readFileSync(path(), "utf8").split("\n");
+    return lines.filter((l) => !/^- (?:Invented|Reworded) rule [1-8] /u.test(l)).join("\n");
+  }
+
+  test("made again after a newer edit it is offered again, over the page as it is now", () => {
+    const wanted = large();
+    writeFileSync(path(), wanted);
+    pass();
+    const first = keptLargeEdit(a, "about-me.md", now);
+    if (!isLargeEdit(first)) throw new Error(first.reason);
+    const text = readFileSync(path(), "utf8");
+    writeFileSync(path(), text.replace("Invented rule 5 ", "Reworded rule 5 "));
+    pass();
+    expect(large()).toBe(wanted);
+    writeFileSync(path(), wanted);
+    pass();
+    const again = keptLargeEdit(a, "about-me.md", now);
+    if (!isLargeEdit(again)) throw new Error(again.reason);
+    expect(again.id).not.toBe(first.id);
+    expect(again.counts).toEqual({ retired: 8, hidden: 0, reworded: 0, added: 0 });
+    // Still never read by itself: only the owner's command applies it.
+    expect(status("pref-r5")).toBe("confirmed");
+    applyLargeEdit(a, "about-me.md", again.id, { agent: "owner", vault: null, now });
+    pass();
+    expect(status("pref-r5")).toBe("retired");
+  });
+
+  test("made again after the days it was kept, it is offered again", () => {
+    const wanted = large();
+    writeFileSync(path(), wanted);
+    pass();
+    clock += 40 * 86_400_000;
+    pass();
+    expect(isLargeEdit(keptLargeEdit(a, "about-me.md", now))).toBe(false);
+    writeFileSync(path(), wanted);
+    pass();
+    expect(isLargeEdit(keptLargeEdit(a, "about-me.md", now))).toBe(true);
+  });
+
+  test("an old copy a sync tool brings back does not take the place of a newer kept edit", () => {
+    const old = large();
+    writeFileSync(path(), old);
+    pass();
+    writeFileSync(path(), `${old}\n- My own line.\n`);
+    pass();
+    const newer = keptLargeEdit(a, "about-me.md", now);
+    if (!isLargeEdit(newer)) throw new Error(newer.reason);
+    writeFileSync(join(m.view("dev-a"), "about-me.sync-conflict-20261107-120000-ABCDEFG.md"), old);
+    pass();
+    const found = keptLargeEdit(a, "about-me.md", now);
+    if (!isLargeEdit(found)) throw new Error(found.reason);
+    expect(found.id).toBe(newer.id);
+  });
 });

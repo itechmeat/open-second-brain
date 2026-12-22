@@ -34,10 +34,13 @@ import { unlinkSync } from "node:fs";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import {
   FREEZE_MARKER_SCHEMA_VERSION,
+  VaultFrozenError,
   WRITE_LANE,
   freezeMarkerExists,
+  freezeMarkerUnexamined,
   frozenMarkerPath,
   readFreezeMarker,
+  vaultFrozenNotice,
   type FreezeMarker,
 } from "../freeze-marker.ts";
 import { appendLogEvent, type BrainLogEntry } from "../log.ts";
@@ -106,6 +109,10 @@ export function freezeVault(vault: string, opts: FreezeVaultOptions): FreezeVaul
   assertVaultIdentityForWrite(vault, undefined, WRITE_LANE.audit);
   const path = frozenMarkerPath(vault);
   const existing = readFreezeMarker(vault);
+  // Nobody knows whether a freeze is there, so none is reported as set.
+  if (existing !== null && freezeMarkerUnexamined(existing)) {
+    throw new VaultFrozenError(vaultFrozenNotice(vault, existing), existing);
+  }
   if (existing !== null) return { changed: false, marker: existing, path };
 
   const agent = opts.agent;
@@ -158,7 +165,15 @@ export function unfreezeVault(vault: string, opts: UnfreezeVaultOptions): Unfree
   if (typeof agent !== "string" || agent.trim() === "") {
     throw new TypeError("unfreezeVault requires a non-empty opts.agent from the caller");
   }
-  unlinkSync(frozenMarkerPath(vault));
+  try {
+    unlinkSync(frozenMarkerPath(vault));
+  } catch (err) {
+    // The refusal that names what to make readable, not the bare errno.
+    if (marker !== null && freezeMarkerUnexamined(marker)) {
+      throw new VaultFrozenError(vaultFrozenNotice(vault, marker), marker, { cause: err });
+    }
+    throw err;
+  }
 
   const entry: BrainLogEntry = {
     timestamp: isoSecondAt({ nowMs: (opts.now ?? new Date()).getTime() }),

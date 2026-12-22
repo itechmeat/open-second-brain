@@ -26,6 +26,12 @@
  * refusal names {@link FREEZE_MARKER_UNREADABLE_REASON} rather than
  * inventing a reason it did not read.
  *
+ * The same holds for a marker nobody can look at (a folder this account
+ * may not enter, a link loop, a failing disk): only a look that proves
+ * nothing is there reads as absent. That refusal names the place to make
+ * readable, since a brain that was never frozen meets it too and has no
+ * freeze to lift.
+ *
  * ## The two lanes
  *
  * The freeze cannot cover literally every write, because the events that
@@ -46,12 +52,11 @@ import {
   type DegradationNotice,
 } from "../integrity/index.ts";
 import { BRAIN_INTERNAL_STATE_REL } from "../brain/path-constants.ts";
-import type { MachineStateLocation } from "../state/layout.ts";
 import {
-  machineStateLocation,
   machineStatePathIn,
   pendingStateSources,
   pendingStoreStateSources,
+  rememberedStateLocation,
 } from "../state/machine-state.ts";
 
 /** Marker schema version. Bumped only on an incompatible field change. */
@@ -162,9 +167,13 @@ export interface FreezeMarker {
   readonly reason: string;
 }
 
-/** The freeze marker below a machine-state root already resolved. */
+/**
+ * The freeze marker below a machine-state root already resolved. Only its
+ * folder has to lie in the root: a link at the marker's own place is a marker
+ * like any other, read as one and removed as one, never written through.
+ */
 export function markerPathIn(root: string): string {
-  return machineStatePathIn(root, BRAIN_INTERNAL_STATE_REL, FROZEN_MARKER_FILE);
+  return join(machineStatePathIn(root, BRAIN_INTERNAL_STATE_REL), FROZEN_MARKER_FILE);
 }
 
 /**
@@ -183,8 +192,8 @@ export class VaultFrozenError extends Error {
   readonly reason: string;
   readonly next_command: string;
 
-  constructor(notice: DegradationNotice, marker: FreezeMarker) {
-    super(formatDegradationNotice(notice));
+  constructor(notice: DegradationNotice, marker: FreezeMarker, options?: ErrorOptions) {
+    super(formatDegradationNotice(notice), options);
     this.name = "VaultFrozenError";
     this.notice = notice;
     this.frozen_at = marker.frozen_at;
@@ -222,10 +231,9 @@ interface MarkerStamp {
 const MARKER_STAMPS = new Map<string, MarkerStamp>();
 
 /**
- * Resolved marker path per root, kept only once it is the device-local
- * one: a switch is sticky, so that answer holds for the process, while an
- * unswitched machine resolves again on every read (another process may
- * switch it, and the marker then lives in the device-local state).
+ * Marker path per device-local state root, so its containment is checked
+ * once. Which root a vault's state lives in is never kept here: it changes
+ * while a process runs (`machine-state.ts` `rememberedStateLocation`).
  */
 const MARKER_PATHS = new Map<string, string>();
 
@@ -253,6 +261,30 @@ export function resetFreezeMarkerCache(): void {
   MARKER_PATHS.clear();
 }
 
+/** Errors of a look that prove no marker is at the path. */
+const ABSENT_CODES: ReadonlySet<string> = new Set(["ENOENT", "ENOTDIR", "ENAMETOOLONG"]);
+
+/** The marker a failed look stands for: none when the failure proves absence, else a freeze. */
+function markerOfFailedLook(err: unknown): FreezeMarker | null {
+  const code = (err as NodeJS.ErrnoException | null)?.code ?? "unknown";
+  if (ABSENT_CODES.has(code)) return null;
+  return Object.freeze({
+    ...UNREADABLE_MARKER,
+    reason: `${FREEZE_MARKER_UNREADABLE_REASON} (${code})`,
+  });
+}
+
+/**
+ * Whether `marker` stands for a place that could not be looked at, so that
+ * nobody knows whether the brain is frozen. A marker that was read always
+ * has a time.
+ */
+export function freezeMarkerUnexamined(marker: FreezeMarker): boolean {
+  return (
+    marker.frozen_at === "" && marker.reason.startsWith(`${FREEZE_MARKER_UNREADABLE_REASON} (`)
+  );
+}
+
 /** Parse the marker's bytes, or report the unreadable collapse. */
 function parseMarker(path: string): FreezeMarker {
   reloadCount += 1;
@@ -277,38 +309,13 @@ function parseMarker(path: string): FreezeMarker {
   });
 }
 
-/**
- * The freeze marker for `vault`, or `null` when the vault is not frozen,
- * resolved through `locate`.
- *
- * A present-but-unparseable marker returns {@link UNREADABLE_MARKER} -
- * that is, a freeze - never `null`.
- */
-function readMarker(
-  vault: string,
-  locate: (vault: string) => MachineStateLocation,
-): FreezeMarker | null {
-  const root = resolve(vault);
-  let path = MARKER_PATHS.get(root);
-  if (path === undefined) {
-    // Only a relocated path is cached: a switch never goes back without a
-    // rollback, while an unswitched answer can change under this process
-    // (another process switches the machine), and the guarded write
-    // resolves the mode for itself anyway.
-    const location = locate(root);
-    path = markerPathIn(location.root);
-    if (location.relocated) MARKER_PATHS.set(root, path);
-  }
-  return markerAt(path);
-}
-
 /** The marker at `path`, or `null` when no file is there; parsed bytes are kept by stamp. */
 function markerAt(path: string): FreezeMarker | null {
   // `throwIfNoEntry: false` for the same reason `currentVaultId` uses it:
   // an absent marker is the steady state, and the throwing form built and
   // discarded one Error, with its stack, per guarded write. The `catch`
-  // stays because the option suppresses ENOENT only and every other stat
-  // failure (EACCES, ELOOP) must not propagate out of a write guard.
+  // stays because the option suppresses ENOENT only: every other stat
+  // failure (EACCES, ELOOP) is a freeze nobody can read, not an absence.
   // Taken before the stat, so it is no later than the read of the bytes.
   const readAtMs = Date.now();
   let stat;
@@ -316,8 +323,9 @@ function markerAt(path: string): FreezeMarker | null {
     // bigint: the inode compared below is exact on Windows too (NTFS ids
     // exceed 2^53; `fs-identity.ts`).
     stat = statSync(path, { bigint: true, throwIfNoEntry: false });
-  } catch {
-    stat = undefined;
+  } catch (err) {
+    MARKER_STAMPS.delete(path);
+    return markerOfFailedLook(err);
   }
   if (stat === undefined) {
     MARKER_STAMPS.delete(path);
@@ -333,13 +341,21 @@ function markerAt(path: string): FreezeMarker | null {
 }
 
 /**
- * The freeze marker for `vault`, settled: a pending bare-vault, all-store
+ * The freeze marker for `vault`, or `null` when the vault is not frozen. A
+ * present marker that does not parse returns {@link UNREADABLE_MARKER},
+ * that is, a freeze, never `null`. Settled: a pending bare-vault, all-store
  * or backup copy of the marker is adopted or restored first, so it still
  * blocks the write. The settling lookup can move files, which the write
  * above the door already does on its way in.
  */
 export function readFreezeMarker(vault: string): FreezeMarker | null {
-  return readMarker(vault, (root) => machineStateLocation(root));
+  const location = rememberedStateLocation(resolve(vault));
+  let path = MARKER_PATHS.get(location.root);
+  if (path === undefined) {
+    path = markerPathIn(location.root);
+    if (location.relocated) MARKER_PATHS.set(location.root, path);
+  }
+  return markerAt(path);
 }
 
 /**
@@ -392,7 +408,9 @@ function peekedMarker(pending: () => ReturnType<typeof pendingStateSources>): Fr
     let present: boolean;
     try {
       present = statSync(copy, { throwIfNoEntry: false }) !== undefined;
-    } catch {
+    } catch (err) {
+      const unexamined = markerOfFailedLook(err);
+      if (unexamined !== null) return unexamined;
       present = false;
     }
     if (present) return parseMarker(copy);
@@ -403,6 +421,18 @@ function peekedMarker(pending: () => ReturnType<typeof pendingStateSources>): Fr
 /** The `vault-frozen` notice for `marker`, worded once. */
 export function vaultFrozenNotice(vault: string, marker: FreezeMarker): DegradationNotice {
   const why = marker.reason === "" ? "no reason given" : marker.reason;
+  if (freezeMarkerUnexamined(marker)) {
+    return degradationNotice({
+      code: DEGRADATION_CODE.vaultFrozen,
+      site: SITE,
+      path: resolve(vault),
+      detail:
+        `refusing to write: the freeze marker ${BRAIN_INTERNAL_STATE_REL}/${FROZEN_MARKER_FILE} ` +
+        `cannot be examined (${why}), so this vault counts as frozen. Make its folder and every ` +
+        "folder above it readable for this account (`o2b brain doctor` names the place), and " +
+        `writing goes on unless the vault is frozen; then \`${FREEZE_NEXT_COMMAND}\` lifts it`,
+    });
+  }
   return degradationNotice({
     code: DEGRADATION_CODE.vaultFrozen,
     site: SITE,

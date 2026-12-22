@@ -30,7 +30,7 @@ import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
-import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
+import { contextVault, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
 
 const TOOL = "brain_topic";
 
@@ -140,6 +140,7 @@ function toolBrainTopic(
       ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
       ...(agentOf(ctx) !== undefined ? { agent: agentOf(ctx)! } : {}),
       ...(sessionOf(ctx) !== undefined ? { session: sessionOf(ctx)! } : {}),
+      servedVault: contextVault(ctx),
     };
     return action === "show"
       ? runTopicShowWithPage(input, context)

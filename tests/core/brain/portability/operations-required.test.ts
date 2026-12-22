@@ -10,10 +10,8 @@ import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
-import {
-  exportBankBundle,
-  importBankBundle,
-} from "../../../../src/core/brain/portability/bundle.ts";
+import { exportBankBundle } from "../../../../src/core/brain/portability/bundle.ts";
+import { openPortability } from "../../../../src/core/brain/portability/index.ts";
 import {
   collectPreferenceRows,
   exportPreferencesJson,
@@ -34,12 +32,20 @@ import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
 import { tempDirs } from "../../../helpers/temp-dir.ts";
 
+const { importBankBundle } = await openPortability().bankImport();
+
 const mkTemp = tempDirs();
 type Policy = typeof testPortabilityPolicy;
 
 const ROWS = ["legacyMemoryPage", "storeMemoryPages", "parsePreferenceMeta"];
 const SOURCES = ["memoryFolderPages", "parseSignalPage"];
-const GRAPH = ["loadVaultMap", "resolveTokens", "getBrainSettingAt", "carryOverBrainSetting"];
+const GRAPH = [
+  "loadVaultMap",
+  "resolveTokens",
+  "getBrainSettingAt",
+  "carryOverBrainSetting",
+  "viewFolderRefusalWith",
+];
 const PACK = { preferences: [], okf: { pages: [] } } as never;
 
 const CASES: ReadonlyArray<{
@@ -89,7 +95,7 @@ const CASES: ReadonlyArray<{
   },
   {
     name: "installKnowledgePack",
-    members: ["memoryPageNamed", ...PREFERENCE_RESTORE_MEMBERS],
+    members: ["memoryPageNamed", ...PREFERENCE_RESTORE_MEMBERS, "viewFolderRefusalWith"],
     run: (vault, policy) =>
       installKnowledgePack(
         vault,
@@ -105,9 +111,14 @@ const CASES: ReadonlyArray<{
   },
   {
     name: "uninstallKnowledgePack",
-    members: ["memoryFolderPages"],
+    members: ["memoryFolderPages", "viewFolderRefusalWith"],
     run: (vault, policy) =>
-      uninstallKnowledgePack(vault, "some-pack", SNAPSHOT_GATE, { policy, confirm: true }),
+      uninstallKnowledgePack(vault, "some-pack", SNAPSHOT_GATE, {
+        policy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: join(vault, "config.yaml"),
+        confirm: true,
+      }),
   },
 ];
 

@@ -130,16 +130,15 @@ describe("o2b topic verbs", () => {
   });
 });
 
-describe("o2b topic help and an incomplete review", () => {
+describe("o2b topic help and an incomplete read", () => {
   test("topic --help prints the topic usage", () => {
     const result = cli(["topic", "--help"]);
     expect(result.code).toBe(0);
     expect(result.out).toContain("usage: o2b topic list");
   });
 
-  test("a review over a partly unreadable topics shard says so and exits non-zero", () => {
+  test("a review, a list and a show over a partly unreadable topics shard say so and exit non-zero", () => {
     const store = create("Broken soon");
-    void store;
     const dir = join(parent, "store", "shared", "topics", "laptop");
     const shard = join(dir, readdirSync(dir)[0]!);
     const lines = readFileSync(shard, "utf8").split("\n");
@@ -147,5 +146,15 @@ describe("o2b topic help and an incomplete review", () => {
     const result = cli(["topic", "review"]);
     expect(result.code).toBe(1);
     expect(result.out).toContain("review incomplete");
+    for (const args of [["list"], ["show", store], ["list", "--scope", "project:none"]]) {
+      const read = cli(["topic", ...args]);
+      expect({ args, code: read.code }).toEqual({ args, code: result.code });
+      expect(read.out).toContain("the topics stream could not be read in full (shared/topics/");
+      expect(read.out).not.toContain("no topics");
+    }
+    const gone = cli(["topic", "show", "01KA0000000000000000000009"]);
+    expect(gone.code).toBe(result.code);
+    expect(gone.out).toContain("the topics stream cannot be read in full");
+    expect(gone.out).not.toContain("no topic with id");
   });
 });

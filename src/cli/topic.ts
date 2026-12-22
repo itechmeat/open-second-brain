@@ -230,18 +230,29 @@ function unreadableWarning(answer: Record<string, unknown>): string[] {
   ];
 }
 
+/** The line of a list or a show over topics that could not be read in full. */
+function partialReadWarning(answer: Record<string, unknown>): string {
+  if (answer["incomplete"] !== true) return "";
+  const paths = answer["unreadable"] as string[] | undefined;
+  const named = paths !== undefined ? ` (${paths.join(", ")})` : "";
+  return `warning: the topics stream could not be read in full${named}, so topics or entries may be missing; run \`o2b brain doctor\`\n`;
+}
+
 function render(answer: Record<string, unknown>): string {
   switch (answer["action"]) {
     case "list": {
       const topics = answer["topics"] as Array<Record<string, unknown>>;
-      if (topics.length === 0) return "no topics\n";
-      return topics
-        .map((t) => `${t["id"]}  ${t["status"]}  ${t["scope"]}  ${t["title"]}\n`)
-        .join("");
+      const warning = partialReadWarning(answer);
+      if (topics.length === 0) return warning === "" ? "no topics\n" : warning;
+      return [
+        ...topics.map((t) => `${t["id"]}  ${t["status"]}  ${t["scope"]}  ${t["title"]}\n`),
+        warning,
+      ].join("");
     }
     case "show": {
       const held = answer["records"] as Array<Record<string, unknown>> | undefined;
-      if (held === undefined) return String(answer["page"]);
+      const partial = partialReadWarning(answer);
+      if (held === undefined) return `${String(answer["page"])}${partial}`;
       const lines = held.map(
         (r) =>
           `- ${String(r["at"]).slice(0, 10)} ${r["kind"]} ${r["id"]}: ${r["text"] ?? `(text withheld: ${r["withheld"]})`}\n`,
@@ -251,6 +262,7 @@ function render(answer: Record<string, unknown>): string {
         String(answer["page"]),
         `\nHeld records (${held.length}):\n`,
         ...lines,
+        partial,
         ...(missing > 0 ? [`${missing} held record(s) not found on this machine\n`] : []),
         ...unreadableWarning(answer),
         ...((answer["records_withheld"] as Array<Record<string, unknown>> | undefined) ?? []).map(
@@ -302,7 +314,7 @@ export async function handleTopicSubcommand(argv: ReadonlyArray<string>): Promis
         ? runTopicShowWithPage(input, context)
         : runTopicAction(input, context);
     process.stdout.write(json ? `${JSON.stringify(answer, sortedReplacer, 2)}\n` : render(answer));
-    // A review over a partial read is not a clean review.
+    // An answer over a partial read is not a clean one.
     return answer["incomplete"] === true ? EXIT.refused : EXIT.ok;
   } catch (err) {
     if (err instanceof CliError) {

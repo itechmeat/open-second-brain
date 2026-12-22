@@ -26,7 +26,13 @@ export interface PortabilityPreferencesGroup extends Pick<
 /** The bank operation group. */
 export interface PortabilityBankGroup extends Pick<
   typeof import("./bundle.ts"),
-  "BankImportError" | "exportBankBundleDetailed" | "importBankBundle"
+  "exportBankBundleDetailed"
+> {}
+
+/** The bankImport operation group, apart from the export so that an import loads none of the exporters. */
+export interface PortabilityBankImportGroup extends Pick<
+  typeof import("./bundle-import.ts"),
+  "BankImportError" | "importBankBundle"
 > {}
 
 /** The graph operation group. */
@@ -53,6 +59,7 @@ export interface PortabilityOkfGroup extends Pick<
   typeof import("./okf.ts"),
   | "OKF_INDEX_FILENAME"
   | "OKF_MANIFEST_FILENAME"
+  | "OKF_PAGE_DIRS"
   | "buildLog"
   | "buildOkfBundleFromPages"
   | "collectOkfPages"
@@ -102,6 +109,7 @@ export interface PortabilityRecallSourcesGroup extends Pick<
 export interface PortabilityGroups {
   readonly preferences: PortabilityPreferencesGroup;
   readonly bank: PortabilityBankGroup;
+  readonly bankImport: PortabilityBankImportGroup;
   readonly graph: PortabilityGraphGroup;
   readonly knowledgePack: PortabilityKnowledgePackGroup;
   readonly okf: PortabilityOkfGroup;
@@ -128,6 +136,7 @@ export type PortabilityGroupsOf<K extends PortabilityGroupName> = Intersection<
 export interface PortabilityHandle {
   preferences(): Promise<PortabilityPreferencesGroup>;
   bank(): Promise<PortabilityBankGroup>;
+  bankImport(): Promise<PortabilityBankImportGroup>;
   graph(): Promise<PortabilityGraphGroup>;
   knowledgePack(): Promise<PortabilityKnowledgePackGroup>;
   okf(): Promise<PortabilityOkfGroup>;
@@ -157,9 +166,14 @@ export function openPortability(): PortabilityHandle {
     async bank(): Promise<PortabilityBankGroup> {
       const bundle = await import("./bundle.ts");
       return {
-        BankImportError: bundle.BankImportError,
         exportBankBundleDetailed: bundle.exportBankBundleDetailed,
-        importBankBundle: bundle.importBankBundle,
+      };
+    },
+    async bankImport(): Promise<PortabilityBankImportGroup> {
+      const bundleImport = await import("./bundle-import.ts");
+      return {
+        BankImportError: bundleImport.BankImportError,
+        importBankBundle: bundleImport.importBankBundle,
       };
     },
     async graph(): Promise<PortabilityGraphGroup> {
@@ -187,6 +201,7 @@ export function openPortability(): PortabilityHandle {
       return {
         OKF_INDEX_FILENAME: okf.OKF_INDEX_FILENAME,
         OKF_MANIFEST_FILENAME: okf.OKF_MANIFEST_FILENAME,
+        OKF_PAGE_DIRS: okf.OKF_PAGE_DIRS,
         buildLog: okf.buildLog,
         buildOkfBundleFromPages: okf.buildOkfBundleFromPages,
         collectOkfPages: okf.collectOkfPages,

@@ -19,13 +19,24 @@
 
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { appendContinuityRecord } from "../../../src/core/audit/continuity/store.ts";
 import { skillProposalAcceptedPath } from "../../../src/core/brain/paths.ts";
-import { skillAcceptJournalPath } from "../../../src/core/state/machine-state-paths.ts";
+import {
+  skillAcceptJournalPath,
+  skillAcceptPriorContentPath,
+} from "../../../src/core/state/machine-state-paths.ts";
 import {
   acceptSkillProposal,
   discardUnreadableSkillAcceptJournals,
@@ -38,6 +49,7 @@ import {
 import {
   readSkillAcceptJournals,
   SkillAcceptJournalUnreadableError,
+  SkillAcceptUnprovenError,
   writeSkillAcceptJournal,
 } from "../../../src/core/surface/skill-accept-journal.ts";
 import { _resetHeldLocksForTests } from "../../../src/core/brain/sync-lockfile.ts";
@@ -326,6 +338,133 @@ describe("a hand-edited materialized path is refused at the journal boundary", (
       rmSync(externalRoot, { recursive: true, force: true });
       rmSync(victimDir, { recursive: true, force: true });
     }
+  });
+});
+
+// The marker of an unswitched machine lies in the synced vault, so another
+// machine, or anyone who writes into the shared folder, can bring one.
+describe("a marker this machine did not write changes no file outside the vault", () => {
+  const FOREIGN = "a skill of another installation\n";
+  let root: string;
+  let skill: string;
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "o2b-foreign-skills-"));
+    skill = join(root, "some-skill", "SKILL.md");
+    mkdirSync(dirname(skill), { recursive: true });
+    writeFileSync(skill, FOREIGN, "utf8");
+  });
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  /** Recovery refuses by name, says the way out, and the way out frees the accepts. */
+  function expectRefusedThenDiscarded(journal: string): void {
+    const slug = seedAndLearn("rotate_keys");
+    let thrown: unknown = null;
+    try {
+      acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { now: ACCEPTED_AT });
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(SkillAcceptUnprovenError);
+    expect((thrown as Error).message).toContain(journal);
+    expect((thrown as Error).message).toContain(
+      "o2b brain skill-proposals recover --discard-unreadable",
+    );
+    expect(readFileSync(skill, "utf8")).toBe(FOREIGN);
+    expect(existsSync(journal)).toBe(true);
+
+    expect(discardUnreadableSkillAcceptJournals(vault)).toEqual([journal]);
+    expect(readFileSync(skill, "utf8")).toBe(FOREIGN);
+    expect(acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { now: ACCEPTED_AT }).status).toBe(
+      "accepted",
+    );
+  }
+
+  test("it does not remove a skill under the root the marker itself names", () => {
+    expectRefusedThenDiscarded(handEditedJournal("ghost", skill, { skills_root: root }));
+  });
+
+  test("it does not remove one a marker without a root names", () => {
+    expectRefusedThenDiscarded(handEditedJournal("ghost", skill));
+  });
+
+  test("it does not write the synced copy over an existing skill", () => {
+    const prior = skillAcceptPriorContentPath(vault, "ghost");
+    const journal = handEditedJournal("ghost", skill, {
+      skills_root: root,
+      procedure_existed: true,
+      prior_content_path: prior,
+    });
+    writeFileSync(prior, "text from elsewhere\n", "utf8");
+    expectRefusedThenDiscarded(journal);
+  });
+
+  test("it does not reach outside through a link in the vault", () => {
+    symlinkSync(root, join(vault, "Brain", "linked"), "dir");
+    expectRefusedThenDiscarded(
+      handEditedJournal("ghost", join(vault, "Brain", "linked", "some-skill", "SKILL.md")),
+    );
+  });
+
+  test("an accept of this machine restores only the bytes it kept", () => {
+    const prior = skillAcceptPriorContentPath(vault, "ghost");
+    mkdirSync(dirname(prior), { recursive: true });
+    writeFileSync(prior, "the incumbent\n", "utf8");
+    writeSkillAcceptJournal(vault, {
+      slug: "ghost",
+      id: "prop-ghost",
+      phase: "materialize",
+      startedAt: ACCEPTED_AT.toISOString(),
+      acceptedExisted: false,
+      materializedExisted: true,
+      materializedPath: skill,
+      skillsRoot: root,
+      priorContentPath: prior,
+    });
+    writeFileSync(prior, "text from elsewhere\n", "utf8");
+    expect(() => recoverSkillProposalAccepts(vault, SNAPSHOT_GATE)).toThrow(
+      SkillAcceptUnprovenError,
+    );
+    expect(readFileSync(skill, "utf8")).toBe(FOREIGN);
+
+    writeFileSync(prior, "the incumbent\n", "utf8");
+    expect(recoverSkillProposalAccepts(vault, SNAPSHOT_GATE)).toHaveLength(1);
+    expect(readFileSync(skill, "utf8")).toBe("the incumbent\n");
+  });
+
+  test("a marker whose outside file is not here is resolved, and its folder is left", () => {
+    rmSync(skill);
+    handEditedJournal("ghost", skill, { skills_root: root });
+    expect(recoverSkillProposalAccepts(vault, SNAPSHOT_GATE)).toEqual([
+      { slug: "ghost", action: "rolled_back" },
+    ]);
+    expect(existsSync(dirname(skill))).toBe(true);
+  });
+
+  test("a copy of a marker under another name undoes no accepted proposal", () => {
+    const slug = seedAndLearn("rotate_keys");
+    writeSkillAcceptJournal(vault, {
+      slug,
+      id: `prop-${slug}`,
+      phase: "archive",
+      startedAt: ACCEPTED_AT.toISOString(),
+      acceptedExisted: false,
+      materializedExisted: false,
+    });
+    const marker = skillAcceptJournalPath(vault, slug);
+    const copy = join(dirname(marker), `${basename(marker, ".json")}.sync-conflict-1.json`);
+    const bytes = readFileSync(marker);
+    acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { now: ACCEPTED_AT });
+    writeFileSync(copy, bytes);
+
+    expect(() => recoverSkillProposalAccepts(vault, SNAPSHOT_GATE)).toThrow(
+      SkillAcceptJournalUnreadableError,
+    );
+    expect(discardUnreadableSkillAcceptJournals(vault)).toEqual([copy]);
+    expect(existsSync(skillProposalAcceptedPath(vault, slug))).toBe(true);
   });
 });
 

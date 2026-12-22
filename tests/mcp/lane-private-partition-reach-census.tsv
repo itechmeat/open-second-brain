@@ -2,7 +2,7 @@
 # One row per <file>::<function>::<primitive>, tab-separated: key, class, note, reviewed calls (the
 # number of calls of the primitive in the function when the row was reviewed; a call added later
 # fails the test until the row is reviewed again). Kept true by
-# Rows with no handler ancestor (no call chain from src/mcp/ is found above them; reviewed by hand, a call graph through the MCP registration tables is deferred): 256
+# Rows with no handler ancestor (no call chain from src/mcp/ is found above them; reviewed by hand, a call graph through the MCP registration tables is deferred): 259
 # lane-private-partition-reach-census.test.ts; the classes are listed there.
 src/core/audit/attestation/record.ts::writeAttestationRecord::atomicCreateFileSyncExclusive	no-lane-decision	-	1
 src/core/audit/attestation/record.ts::writeStoreAttestation::storeWrite	no-lane-decision	-	1
@@ -96,10 +96,11 @@ src/core/brain/runtime-notices.ts::pickUpdateLine::atomicWriteFileSync	no-lane-d
 src/core/brain/secrets/crypto.ts::ensureSyncExclusionMarker::writeFileSync	no-lane-decision	-	1
 src/core/brain/secrets/envelope.ts::wrapKeyfile::atomicWriteText	no-lane-decision	-	1
 src/core/brain/secrets/envelope.ts::writeRawKeyfileBytes::unlinkSync	no-lane-decision	-	1
+src/core/brain/secrets/owner-copy.ts::copyOwnerOnly::atomicCopyFileSync	no-lane-decision	copies one secret or key file whole and owner-only; no lane is read for it	1
 src/core/brain/secrets/store.ts::adoptVaultSecrets::renameSync	no-lane-decision	-	1
 src/core/brain/secrets/store.ts::adoptVaultSecrets::rmSync	no-lane-decision	-	2
 src/core/brain/secrets/store.ts::writeStore::writeFileSync	no-lane-decision	-	1
-src/core/brain/secrets/token-store.ts::writeTokenStore::writeFileSync	no-lane-decision	-	1
+src/core/brain/secrets/token-store.ts::writeTokenStore::writeFileSync	no-lane-decision	-	2
 src/core/brain/sessions/discover.ts::recordSessionImports::atomicWriteFileSync	not-reachable	reached from the brain_dream tool only through the module graph of readBoardDreamLogs (session-logs.ts imports readSessionLedger, a read); the writer is called by the session import verbs, none of them an MCP handler, and a caller below local reach reads no session log (readBoardDreamLogs refuses before anything is read)	1
 src/core/brain/sync-lockfile.ts::acquireLockSync::unlinkSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
 src/core/brain/sync-lockfile.ts::ensureExitHook::unlinkSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
@@ -161,11 +162,12 @@ src/core/delivery/handoff.ts::writeHandoffNote::writeLanePage	b-fixed	judged per
 src/core/delivery/pinned.ts::commitPinned::atomicWriteFileSync	no-lane-decision	-	1
 src/core/doctor.ts::checkConfigWriteable::rmSync	no-lane-decision	-	1
 src/core/doctor.ts::checkVaultWriteable::rmSync	no-lane-decision	-	1
+src/core/dream/dream-apply.ts::settleSignalName::atomicWriteFileSync	not-reachable	no handler reaches this dream-state write in-process below local reach: brain_dream serves only a dry run (dream-tools.ts reach gate), brain_maintenance run and brain_dream_owner take or release are local only, the operator summary, the brief views and the review candidates call dream with dryRun, and the day check starts a detached worker outside the caller's scope	2
 src/core/dream/dream-plan-cross-topic.ts::writeCrossTopicLedger::atomicWriteFileSync	not-reachable	no handler reaches this dream-state write in-process below local reach: brain_dream serves only a dry run (dream-tools.ts reach gate), brain_maintenance run and brain_dream_owner take or release are local only, the operator summary, the brief views and the review candidates call dream with dryRun, and the day check starts a detached worker outside the caller's scope	1
-src/core/dream/dream-stage.ts::applyDreamBundle::moveLaneTree	not-reachable	below local reach brain_dream serves only a dry run; stage, apply and discard are refused before anything is read (dream-tools.ts DREAM_LOCAL_REACH_ONLY)	1
-src/core/dream/dream-stage.ts::applyDreamBundle::writeLaneText	not-reachable	below local reach brain_dream serves only a dry run; stage, apply and discard are refused before anything is read (dream-tools.ts DREAM_LOCAL_REACH_ONLY)	1
-src/core/dream/dream-stage.ts::discardDreamBundle::removeLaneTree	not-reachable	below local reach brain_dream serves only a dry run; stage, apply and discard are refused before anything is read (dream-tools.ts DREAM_LOCAL_REACH_ONLY)	1
-src/core/dream/dream-stage.ts::stageDream::writeLaneText	not-reachable	below local reach brain_dream serves only a dry run; stage, apply and discard are refused before anything is read (dream-tools.ts DREAM_LOCAL_REACH_ONLY)	4
+src/core/dream/dream-stage.ts::applyUnderConfig::moveLaneTree	not-reachable	below local reach brain_dream serves only a dry run; stage, apply and discard are refused before anything is read (dream-tools.ts DREAM_LOCAL_REACH_ONLY)	1
+src/core/dream/dream-stage.ts::applyUnderConfig::writeLaneText	not-reachable	below local reach brain_dream serves only a dry run; stage, apply and discard are refused before anything is read (dream-tools.ts DREAM_LOCAL_REACH_ONLY)	1
+src/core/dream/dream-stage.ts::discardUnderConfig::removeLaneTree	not-reachable	below local reach brain_dream serves only a dry run; stage, apply and discard are refused before anything is read (dream-tools.ts DREAM_LOCAL_REACH_ONLY)	1
+src/core/dream/dream-stage.ts::stageUnderConfig::writeLaneText	not-reachable	below local reach brain_dream serves only a dry run; stage, apply and discard are refused before anything is read (dream-tools.ts DREAM_LOCAL_REACH_ONLY)	4
 src/core/dream/dream-workrun.ts::openWorkrun::appendFileSync	not-reachable	no handler reaches this dream-state write in-process below local reach: brain_dream serves only a dry run (dream-tools.ts reach gate), brain_maintenance run and brain_dream_owner take or release are local only, the operator summary, the brief views and the review candidates call dream with dryRun, and the day check starts a detached worker outside the caller's scope	1
 src/core/dream/owner/owner.ts::appendSetting::appendRecord	not-reachable	no handler reaches this dream-state write in-process below local reach: brain_dream serves only a dry run (dream-tools.ts reach gate), brain_maintenance run and brain_dream_owner take or release are local only, the operator summary, the brief views and the review candidates call dream with dryRun, and the day check starts a detached worker outside the caller's scope	1
 src/core/dream/owner/owner.ts::claimSettled::writeFileSync	not-reachable	no handler reaches this dream-state write in-process below local reach: brain_dream serves only a dry run (dream-tools.ts reach gate), brain_maintenance run and brain_dream_owner take or release are local only, the operator summary, the brief views and the review candidates call dream with dryRun, and the day check starts a detached worker outside the caller's scope	1
@@ -269,13 +271,14 @@ src/core/rules/signal.ts::writeJudgedSignal::storeWrite	b-fixed	written after br
 src/core/rules/signal.ts::writeVaultlessSignal::storeWrite	b-fixed	written after brain_feedback resolves the slug on the whole fold; a rule held in private under another slug is the fixed refusal before the signal (-identity-preference.test.ts)	1
 src/core/rules/standing-rules-write.ts::clearOperatorRules::removeLanePage	not-reachable	an operator command writer (o2b brain signal, o2b brain standing-rules); the MCP handlers import the rules door, which names it, but no tool calls it	1
 src/core/rules/standing-rules-write.ts::writeOperatorRules::writeLaneText	not-reachable	an operator command writer (o2b brain signal, o2b brain standing-rules); the MCP handlers import the rules door, which names it, but no tool calls it	1
-src/core/runtime/device-config.ts::placeDeviceTokens::atomicWriteFileSync	no-lane-decision	-	1
-src/core/runtime/device-config.ts::placeDeviceTokens::writeFileSync	no-lane-decision	-	1
+src/core/runtime/device-config.ts::createOwnerOnly::atomicCopyFileSync	no-lane-decision	writes the device copy of the MCP token map in a restricted folder of its own; no lane is read for it	1
+src/core/runtime/device-config.ts::createOwnerOnly::rmSync	no-lane-decision	removes the folder the device copy of the MCP token map was written in; no lane is read for it	1
+src/core/runtime/device-config.ts::placeDeviceTokens::rmSync	no-lane-decision	removes this migration's own copy of the MCP token map, or its note; no lane is read for it	2
 src/core/runtime/device-config.ts::removeDeviceTokens::renameSync	no-lane-decision	-	1
-src/core/runtime/device-config.ts::removeDeviceTokens::rmSync	no-lane-decision	-	3
+src/core/runtime/device-config.ts::removeDeviceTokens::rmSync	no-lane-decision	-	2
 src/core/runtime/device-config.ts::writeDeviceSettings::atomicWriteFileSync	no-lane-decision	-	1
 src/core/runtime/device-config.ts::writeOwnerOnlyOver::rmSync	no-lane-decision	-	1
-src/core/runtime/device-config.ts::writeOwnerOnlyOver::writeFileSync	no-lane-decision	-	1
+src/core/runtime/device-config.ts::writeTokenNote::atomicWriteFileSync	no-lane-decision	notes where the device copy of the MCP token map is; no lane is read for it	1
 src/core/search/activation/store.ts::recordAccessEvent::writeFileSync	call-record	a record of what this call itself did or served (telemetry, a receipt, an audit or ledger row, an idempotency key, a resume checkpoint): its target is fixed and its content is the call's own work, narrowed with it; it decides no lane entry	1
 src/core/search/activation/store.ts::sweepActivationEvents::rmSync	no-lane-decision	-	1
 src/core/search/activation/store.ts::writeActivationState::writeFileSync	call-record	a record of what this call itself did or served (telemetry, a receipt, an audit or ledger row, an idempotency key, a resume checkpoint): its target is fixed and its content is the call's own work, narrowed with it; it decides no lane entry	1
@@ -353,8 +356,10 @@ src/core/sources/source-cleanup.ts::removeStorePage::removeLanePage	b-fixed	ruli
 src/core/sources/source-cleanup.ts::removeStorePage::storeWrite	b-fixed	ruling 5: as removeFile, the member list comes from the whole fold before the first removal	1
 src/core/state/machine-state.ts::restoreBackupOnce::writeFileSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
 src/core/state/state-moves.ts::adoptFolder::unlinkSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
+src/core/state/state-moves.ts::restoreFile::unlinkSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
 src/core/state/state-moves.ts::seedFolderOnce::writeFileSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
 src/core/state/state-moves.ts::tryUnlink::unlinkSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
+src/core/state/state-moves.ts::writeExclusive::writeFileSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
 src/core/store-engine/atomic.ts::publishTextMode::unlinkSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
 src/core/store-engine/atomic.ts::renameOver::renameSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	2
 src/core/store-engine/blob-write.ts::createFileOnce::unlinkSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
@@ -392,39 +397,40 @@ src/core/store-migration/backup.ts::archiveSyncCopies::atomicWriteFileSync	no-la
 src/core/store-migration/backup.ts::archiveSyncCopies::rmSync	no-lane-decision	-	3
 src/core/store-migration/backup.ts::archiveUnparseable::writeFileSync	no-lane-decision	-	1
 src/core/store-migration/backup.ts::dropEarlierSnapshotCopies::rmSync	no-lane-decision	-	1
-src/core/store-migration/backup.ts::takeMigrationBackups::writeFileSync	no-lane-decision	-	1
+src/core/store-migration/backup.ts::restoreMigrationBackups::atomicCopyFileSync	no-lane-decision	puts every backed-up file back in a rollback, whichever lane it belongs to	1
+src/core/store-migration/backup.ts::takeMigrationBackups::atomicWriteFileSync	no-lane-decision	the backup's manifest in the device-local migration folder; no lane is read for it	1
 src/core/store-migration/backup.ts::verifyRestore::rmSync	no-lane-decision	-	2
 src/core/store-migration/brain-settings.ts::appendSchemaBaseline::appendRecord	no-lane-decision	-	1
 src/core/store-migration/brain-settings.ts::importBrainSettings::appendRecord	no-lane-decision	-	3
-src/core/store-migration/exporters.ts::exportLaneEntries::rmSync	no-lane-decision	-	1
 src/core/store-migration/exporters.ts::exportLogEvent::appendFileSync	no-lane-decision	-	1
-src/core/store-migration/exporters.ts::exportPreferences::rmSync	no-lane-decision	-	2
-src/core/store-migration/exporters.ts::exportPreferences::writeFileSync	no-lane-decision	-	1
-src/core/store-migration/exporters.ts::exportSignals::rmSync	no-lane-decision	-	1
-src/core/store-migration/exporters.ts::forgetSignalPage::rmSync	no-lane-decision	-	1
-src/core/store-migration/exporters.ts::removeSignalPageOf::rmSync	no-lane-decision	-	1
-src/core/store-migration/exporters.ts::write::writeFileSync	primitive	a write helper: the caller match is a lane writer or a name collision; the decision is judged at the callers' rows	1
+src/core/store-migration/exporters.ts::remove::rmSync	no-lane-decision	-	1
+src/core/store-migration/exporters.ts::write::atomicWriteFileSync	primitive	a write helper: the caller match is a lane writer or a name collision; the decision is judged at the callers' rows	1
 src/core/store-migration/incremental-reads.ts::saveIncrementalReads::atomicWriteFileSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
 src/core/store-migration/journal.ts::appendJournalRows::appendFileSync	no-lane-decision	-	1
-src/core/store-migration/journal.ts::clearRollbackRecord::rmSync	no-lane-decision	-	2
+src/core/store-migration/journal.ts::clearRollbackRecord::rmSync	no-lane-decision	-	3
 src/core/store-migration/journal.ts::writeMigrationState::atomicWriteFileSync	no-lane-decision	-	1
 src/core/store-migration/lane-id-repair.ts::repairLaneEntryIds::atomicWriteFileSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
 src/core/store-migration/lane-id-repair.ts::repairLaneEntryIds::storeWrite	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
+src/core/store-migration/local-state.ts::copyStateFile::atomicCopyFileSync	no-lane-decision	copies one file of the state tree whole; no lane is read for it	1
+src/core/store-migration/local-state.ts::placeVaultFiles::atomicCopyFileSync	no-lane-decision	copies an accepted skill into the vault's skills folder; no lane is read for it	1
 src/core/store-migration/migrate.ts::settingsRecord::appendRecord	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	1
 src/core/store-migration/move-into-vault.ts::clearState::rmSync	no-lane-decision	-	1
 src/core/store-migration/move-into-vault.ts::writeState::atomicWriteFileSync	no-lane-decision	-	1
 src/core/store-migration/removal.ts::dropRebuildable::rmSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	1
-src/core/store-migration/removal.ts::moveTree::rmSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	2
+src/core/store-migration/removal.ts::moveAcross::rmSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	2
 src/core/store-migration/removal.ts::putBack::rmSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	2
 src/core/store-migration/removal.ts::removeUnderGate::appendRecord	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	1
 src/core/store-migration/removal.ts::removeUnderGate::atomicWriteFileSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	1
-src/core/store-migration/removal.ts::removeUnderGate::rmSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	1
+src/core/store-migration/removal.ts::removeUnderGate::rmSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	2
 src/core/store-migration/retire-adopted.ts::retireAdoptedLaneEntries::appendRecord	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	1
-src/core/store-migration/rollback.ts::restoreBrain::rmSync	no-lane-decision	-	1
-src/core/store-migration/rollback.ts::rollbackMigration::appendFileSync	no-lane-decision	-	2
+src/core/store-migration/rollback.ts::dropHalfRestored::rmSync	no-lane-decision	-	1
+src/core/store-migration/rollback.ts::extractSnapshot::atomicCopyFileSync	no-lane-decision	puts a copy of the snapshot archive in the place of a damaged one; no lane is read for it	1
+src/core/store-migration/rollback.ts::extractSnapshot::rmSync	no-lane-decision	takes back a copy of the snapshot archive that does not extract either; no lane is read for it	1
+src/core/store-migration/rollback.ts::restoreBrain::rmSync	no-lane-decision	-	4
+src/core/store-migration/rollback.ts::rollbackMigration::appendFileSync	no-lane-decision	-	1
 src/core/store-migration/rollback.ts::rollbackMigration::appendRecord	no-lane-decision	-	1
-src/core/store-migration/rollback.ts::rollbackMigration::rmSync	no-lane-decision	-	2
-src/core/store-migration/rollback.ts::rollbackMigration::writeFileSync	no-lane-decision	-	1
+src/core/store-migration/rollback.ts::writeRestoreRecord::atomicWriteFileSync	no-lane-decision	-	1
+src/core/store-migration/rollback.ts::writeState::atomicWriteFileSync	no-lane-decision	-	1
 src/core/store-migration/spill-map.ts::removeScratchFile::rmSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
 src/core/store-migration/transition-watermark.ts::writeJson::writeFileSync	primitive	a write helper: the caller match is a lane writer or a name collision; the decision is judged at the callers' rows	1
 src/core/store-migration/worker-log.ts::beginWorkerLogAttempt::writeFileSync	no-lane-decision	-	1
@@ -452,7 +458,7 @@ src/core/store/partition-leave.ts::clearStaleBoardLockMark::unlinkSync	b-guarded
 src/core/store/partition-leave.ts::leavePartition::rmSync	not-reachable	reached only by the o2b store partition leave command; the module is reachable from the MCP handlers through purgeLostBoardHtml (task-board, design D20.7), which never calls it	1
 src/core/store/partition-leave.ts::removeBoardHtml::rmSync	b-guarded	removes the board's HTML page, its stamp and its staging folder under this device's state (task-board, design D20.7, D20.8): from brain_board through the purge, which runs after the local-reach refusal and only when the private partition is lost, and from the publisher when the private partition is not held; no lane entry	3
 src/core/store/process-lock.ts::removeIfMissing::unlinkSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
-src/core/store/removal-marker.ts::writeRemovalMarker::writeFileSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	1
+src/core/store/removal-marker.ts::writeRemovalMarker::atomicWriteFileSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	1
 src/core/store/safe-fs.ts::createStoreTempFile::unlinkSync	no-lane-decision	-	1
 src/core/store/seen-shards.ts::writeChanged::atomicWriteText	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
 src/core/store/session-paths-clear.ts::clearSessionPaths::rmSync	b-guarded	removes the board's device-local index of transcript paths a hook was handed (change session-log-profiles, design D5), under this device's state only, under the index's own lock (taken nowhere when the index's folder lies in the vault, the store or the view folder, where nothing is written): from brain_board through purgeLostBoardHtml, which runs after the local-reach refusal and only when the private partition is lost, and from the o2b store partition leave command, which no handler calls; no lane entry	2
@@ -471,8 +477,9 @@ src/core/store/store-write.ts::routeWrite::storeWrite	primitive	a write helper: 
 src/core/store/store-write.ts::storeWrite::appendStoreRecords	primitive	a write helper: the caller match is a lane writer or a name collision; the decision is judged at the callers' rows	1
 src/core/surface/procedural-graph.ts::writeMachineStateText::atomicWriteFileSync	a-shown	projection built inside withPrivateShown (earlier round; write probe keeps the private index live)	1
 src/core/surface/procedural-memory.ts::writeIndex::writeLaneText	a-shown	projection built inside withPrivateShown (earlier round; write probe keeps the private index live)	1
-src/core/surface/skill-accept-journal.ts::clearSkillAcceptJournal::rmSync	b-fixed	journal stamped only after the whole-fold guard, flags from the whole fold; cleared after a whole-fold resolution (this round; -maintenance, -recovery tests)	2
-src/core/surface/skill-accept-journal.ts::removeSkillAcceptJournalFile::rmSync	b-fixed	the accept journal is written and cleared from flags read on the whole fold (second closure round, -maintenance tests)	1
+src/core/surface/skill-accept-journal.ts::clearSkillAcceptJournal::rmSync	b-fixed	journal stamped only after the whole-fold guard, flags from the whole fold; cleared after a whole-fold resolution (this round; -maintenance, -recovery tests)	3
+src/core/surface/skill-accept-journal.ts::recordAcceptLocally::atomicWriteFileSync	b-fixed	this machine's record of the accept its journal marks, written with it from the same flags (skill-accept-dead-ends tests)	1
+src/core/surface/skill-accept-journal.ts::removeSkillAcceptJournalFile::rmSync	b-fixed	the accept journal is written and cleared from flags read on the whole fold (second closure round, -maintenance tests)	2
 src/core/surface/skill-accept-journal.ts::writeSkillAcceptJournal::atomicWriteFileSync	b-fixed	journal stamped only after the whole-fold guard, flags from the whole fold; cleared after a whole-fold resolution (this round; -maintenance, -recovery tests)	1
 src/core/surface/skill-proposals.ts::acceptSkillProposal::atomicWriteFileSync	b-fixed	accept: targets judged by the whole fold before the journal, rollback flags from the whole fold, compensation on the whole fold (this round; -maintenance test)	1
 src/core/surface/skill-proposals.ts::acceptSkillProposal::removeLanePage	b-fixed	accept: targets judged by the whole fold before the journal, rollback flags from the whole fold, compensation on the whole fold (this round; -maintenance test)	1

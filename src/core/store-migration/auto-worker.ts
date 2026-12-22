@@ -134,6 +134,7 @@ import { processStartIdentity } from "../runtime/process-identity.ts";
 import { MigrationGateBusyError, releaseStoppedRunGate, stoppedRunGateRemains } from "./quiesce.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { errorMessage } from "../strings.ts";
 
 /** Metrics surface the worker's attempts go to, one row per attempt that moved or failed. */
 export const AUTO_MIGRATION_SURFACE = "auto_store_migration";
@@ -251,10 +252,6 @@ function run(
   });
 }
 
-function messageOf(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
-
 /** Run `write`; a write that throws is reported as false and never escapes. */
 function guarded(write: () => void): boolean {
   try {
@@ -291,7 +288,7 @@ export function runAutoStoreMigration(
     return start(vault, { ...opts, host });
   } catch (err) {
     return run(AUTO_MIGRATION_OUTCOME.failed, {
-      error: reportableText(messageOf(err)),
+      error: reportableText(errorMessage(err)),
       manualCommand: MIGRATE_STORE_COMMAND,
     });
   }
@@ -621,7 +618,7 @@ function finishSwitch(a: Attempt, own: OwnMigrationRun, w: ClaimedWrites): AutoM
     return recordFailure(
       a,
       w,
-      messageOf(err),
+      errorMessage(err),
       MIGRATE_STORE_COMMAND,
       AUTO_MIGRATION_OUTCOME.failed,
     );
@@ -701,7 +698,7 @@ function openStoppedGate(a: Attempt, w: ClaimedWrites, runId: string | null): vo
       return;
     }
   } catch (err) {
-    reason = messageOf(err);
+    reason = errorMessage(err);
   }
   if (!guardedRead(() => stoppedRunGateRemains(a.vault, runId))) return;
   guarded(() => w.gateOwed(runId, reportableText(reason), a.now));
@@ -735,7 +732,9 @@ function attemptOnLegacy(
     if (err instanceof AutoMigrationClaimLostError) return run(AUTO_MIGRATION_OUTCOME.running);
     // The attempt cannot even record that it starts: it starts nothing.
     return run(AUTO_MIGRATION_OUTCOME.failed, {
-      error: reportableText(`the automatic migration cannot record its attempt: ${messageOf(err)}`),
+      error: reportableText(
+        `the automatic migration cannot record its attempt: ${errorMessage(err)}`,
+      ),
       manualCommand: MIGRATE_STORE_COMMAND,
     });
   }
@@ -866,7 +865,7 @@ function attemptOnLegacy(
         return recordFailure(
           a,
           w,
-          messageOf(err),
+          errorMessage(err),
           STORE_INIT_COMMAND,
           AUTO_MIGRATION_OUTCOME.refused,
         );
@@ -936,7 +935,7 @@ function attemptOnLegacy(
       // left closed, and the next start opens it and publishes. (An
       // automatic call never gets past a switch it did not make: it is
       // refused with `MigrationSwitchedError` above.)
-      const text = reportableText(messageOf(err));
+      const text = reportableText(errorMessage(err));
       guarded(() => w.unfinishedSwitch(text, a.now));
       recordRow(a, w, { outcome: AUTO_MIGRATION_OUTCOME.failed });
       return run(AUTO_MIGRATION_OUTCOME.failed, {
@@ -952,7 +951,7 @@ function attemptOnLegacy(
     return recordFailure(
       a,
       w,
-      messageOf(err),
+      errorMessage(err),
       MIGRATE_STORE_COMMAND,
       err instanceof MigrationRefusedError || err instanceof StoreRootInsideVaultError
         ? AUTO_MIGRATION_OUTCOME.refused
@@ -978,7 +977,7 @@ function preflight(
   try {
     root = resolveConfiguredStoreRoot(a.opts.configPath).root;
   } catch (err) {
-    return refuse(messageOf(err), STORE_INIT_COMMAND);
+    return refuse(errorMessage(err), STORE_INIT_COMMAND);
   }
   if (storeRootForbiddenInVault(root, a.vault, process.platform)) {
     return refuse(
@@ -1011,7 +1010,7 @@ function preflight(
       return wait(a, w, {
         missing: [],
         firstMachines: [],
-        reason: `the brain store cannot be read right now (${messageOf(err)})`,
+        reason: `the brain store cannot be read right now (${errorMessage(err)})`,
       });
     }
     if (store !== null && !store.partitions.has("shared")) {
@@ -1021,7 +1020,7 @@ function preflight(
   try {
     checkDisk(storesStateDir(processDirsEnv()), bytes);
   } catch (err) {
-    return refuse(messageOf(err));
+    return refuse(errorMessage(err));
   }
   return null;
 }

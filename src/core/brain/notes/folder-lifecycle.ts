@@ -477,6 +477,7 @@ function resolveFolderTarget(
       rel,
       "the folder lifecycle",
       platformDirsEnv,
+      { configPath },
     );
     if (viewRefusal !== null) throw new CreateNoteError("excluded", viewRefusal);
   }
@@ -980,6 +981,7 @@ export async function folderLifecycle(
     input.platformDirsEnv,
     {
       container: true,
+      configPath: input.configPath,
     },
   );
   if (holdsView !== null) throw new CreateNoteError("excluded", holdsView);
@@ -1002,9 +1004,19 @@ export async function folderLifecycle(
   // the post-move population the minimal spellings are computed against,
   // and the filesScanned denominator - one walk, so no two of those can
   // see different vaults.
+  const viewRefusal = (rel: string): string | null =>
+    input.policy.viewFolderRefusalWith(vault, rel, "the folder lifecycle", input.platformDirsEnv, {
+      configPath: input.configPath,
+    });
+  const viewPage = (rel: string): boolean =>
+    input.policy.viewFolderRefusalWith(vault, rel, "the folder lifecycle", input.platformDirsEnv, {
+      editable: true,
+      configPath: input.configPath,
+    }) !== null;
   const walk = retargetWikilinks(vault, input.configPath, [], {
     policy: input.policy,
     root: VAULT_ROOT_REL,
+    viewPage,
     apply: false,
   });
   const vaultFiles = walk.files;
@@ -1116,6 +1128,14 @@ export async function folderLifecycle(
     return { fromRel, toRel, fromAbs, toAbs, sameEntry: namesSameEntry(fromAbs, toAbs) };
   });
 
+  // A folder may take a name under which a file it carries becomes a page
+  // of the human view (`decisions/<year>.md`, `topics/<name>/<name>.md`):
+  // the view would read that note as the owner's edit of its page.
+  for (const move of planned) {
+    const refusal = viewRefusal(move.toRel);
+    if (refusal !== null) throw new CreateNoteError("excluded", refusal);
+  }
+
   // The occupancy gate runs on the plan too: a dry run that reports a
   // move it cannot perform would preview a lie.
   assertDestinationsFree(planned, sourceFolder.abs, destination);
@@ -1150,7 +1170,7 @@ export async function folderLifecycle(
     vault,
     input.configPath,
     plannedPairs.map((pair) => ({ from: pair.from })),
-    { policy: input.policy, root: VAULT_ROOT_REL, apply: false },
+    { policy: input.policy, root: VAULT_ROOT_REL, viewPage, apply: false },
   );
   const inboundFiles = probe.matched.filter(reported);
   const filesScanned = vaultFiles.filter(reported).length;
@@ -1356,6 +1376,7 @@ export async function folderLifecycle(
     const pass = retargetWikilinks(vault, input.configPath, appliedPairs, {
       policy: input.policy,
       root: VAULT_ROOT_REL,
+      viewPage,
       apply: true,
       neverRewrite: APPEND_ONLY_REL,
     });

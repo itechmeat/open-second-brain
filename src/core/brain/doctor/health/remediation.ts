@@ -22,7 +22,7 @@ import { chmodSync, existsSync, lstatSync, readdirSync } from "node:fs";
 import type { PlatformDirsEnv } from "../../../paths/index.ts";
 import { join } from "node:path";
 
-import { ensureInsideVault, vaultRelative } from "../../../path-safety.ts";
+import { ensureInsideVault, linkBelow, vaultRelative } from "../../../path-safety.ts";
 import { parseFrontmatter, writeFrontmatterAtomic } from "../../../vault.ts";
 import { REPAIR_VERDICT, requireRepairCapability } from "../../applier-capability.ts";
 import { computeContentHash, verifyContentHash } from "../../../integrity/index.ts";
@@ -362,8 +362,8 @@ function restampContentHash(
  * path is re-validated through `ensureInsideVault` and re-stat'd so the
  * canonical mode is derived at apply time, keeping the operation
  * idempotent (an already-tight entry writes nothing). Returns true when
- * a chmod happened, false when the entry is gone, a symlink, or already
- * owner-only.
+ * a chmod happened, false when the entry is gone, reached through a
+ * symlink, or already owner-only.
  */
 function hardenPermissions(vault: string, relPath: string): boolean {
   let abs: string;
@@ -378,10 +378,12 @@ function hardenPermissions(vault: string, relPath: string): boolean {
   } catch {
     return false;
   }
-  if (st.isSymbolicLink()) return false;
   const isDir = st.isDirectory();
   if (!isDir && !st.isFile()) return false;
   if ((st.mode & NON_OWNER_MODE_MASK) === 0) return false; // already hardened
+  // `chmod` follows links: every part of the path is looked at right before
+  // it, since a folder of it may have been replaced since the plan.
+  if (linkBelow(abs, vault)) return false;
   chmodSync(abs, isDir ? DIR_TARGET_MODE : FILE_TARGET_MODE);
   return true;
 }

@@ -32,7 +32,9 @@ import {
   dreamAgentVerification,
   readDreamAgentLastRun,
 } from "../../core/dream/queue/agent-verified.ts";
-import { CliError, parseFlags } from "../argparse.ts";
+import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
+import { withConfigFile } from "../../core/paths/index.ts";
+import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { sortedReplacer } from "../helpers.ts";
 
 export const DREAM_AGENT_USAGE = [
@@ -52,12 +54,19 @@ function describe(command: DreamAgentCommand): string {
 }
 
 export async function cmdAgent(argv: ReadonlyArray<string>): Promise<number> {
-  const { flags, positional } = parseFlags(argv, {
+  const parsed = parseFlags(argv, {
     command: { type: "string" },
     fallback: { type: "string-array" },
     config: { type: "string" },
     json: { type: "boolean" },
   });
+  // Every read and write below, the default ones too, is of this config's brain.
+  return withConfigFile(parsed.flags["config"] as string | undefined, () =>
+    agentUnderConfig(parsed),
+  );
+}
+
+async function agentUnderConfig({ flags, positional }: ParsedArgs): Promise<number> {
   const configPath = (flags["config"] as string | undefined) ?? defaultConfigPath();
   const json = flags["json"] === true;
   const verb = positional[0] ?? "show";
@@ -167,7 +176,11 @@ async function check(configPath: string, raw: string | undefined, json: boolean)
   if (command === null) {
     throw new CliError("no dream agent is set: pass --command or run `o2b dream agent set`");
   }
-  const result = await checkDreamAgent(command, { o2bCommand, configPath });
+  const result = await checkDreamAgent(command, {
+    o2bCommand,
+    configPath,
+    protectToOwner: restrictToOwner,
+  });
   if (json) {
     writeJson(
       result.ok

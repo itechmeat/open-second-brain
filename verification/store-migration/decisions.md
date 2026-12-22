@@ -95,7 +95,7 @@ is not fixed at `init`: a crash can kill or reuse a holder, a backup copy
 can be corrupted after the manifest is written and before its test
 restore, a shard record can arrive late or be delivered twice, an event
 shard can be lost after import and before verification, a removal can meet
-a destination collision or resume from its archive, lines can be appended
+a destination collision it cannot set aside or resume from its archive, lines can be appended
 and edited, a late store record can arrive, a switched device's records
 can be in flight or arrive, and a second runner can attempt the gate while
 the first holds it.

@@ -105,6 +105,12 @@ const UNARCHIVED_OUTSIDE: RecoverabilityFacts = Object.freeze({
   blastRadius: Object.freeze({ outsideBrainRoot: true }),
 });
 
+/** No archive behind it, and the bytes are inside the Brain tree and outside it. */
+const UNARCHIVED_BRAIN_AND_OUTSIDE: RecoverabilityFacts = Object.freeze({
+  recoveryPoint: false,
+  blastRadius: Object.freeze({ brainTopLevel: true, outsideBrainRoot: true }),
+});
+
 /** No archive behind it, and the bytes are the derived SQLite store. */
 const UNARCHIVED_DERIVED_STORE: RecoverabilityFacts = Object.freeze({
   recoveryPoint: false,
@@ -179,13 +185,14 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         "the archived copy from bytes already read into memory.",
     },
     "src/core/dream/dream-apply.ts": {
-      calls: ["renameSync"],
+      calls: ["renameSync", "unlinkSync"],
       recovery: UNARCHIVED_BRAIN,
       reason:
-        "moves each consumed signal from `inbox/` into its processed location. It runs " +
-        "inside the dream pass, whose pre-run archive covers the whole Brain tree - " +
-        "coverage this entry cannot claim itself, because the archive belongs to the " +
-        "caller and this module is reachable from tests without one.",
+        "moves each consumed signal from `inbox/` into its processed location, and removes the " +
+        "empty page that claimed a free inbox name when the rename onto it fails. Both run " +
+        "inside the dream pass, whose pre-run archive covers the whole Brain tree - coverage " +
+        "this entry cannot claim itself, because the archive belongs to the caller and this " +
+        "module is reachable from tests without one.",
     },
     "src/core/commitments/intentions.ts": {
       calls: ["renameSync", "rmSync"],
@@ -784,9 +791,9 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
     },
     "src/core/store-migration/backup.ts": {
       calls: ["rmSync"],
-      recovery: UNARCHIVED_OUTSIDE,
+      recovery: UNARCHIVED_BRAIN_AND_OUTSIDE,
       reason:
-        "removes the test-restore scratch folder, old backup snapshots beyond the current one and stale sync-copy files in the device-local migration folder; the verified current backup and manifest stay.",
+        "removes the test-restore scratch folder, old backup snapshots beyond the current one and stale sync-copy files in the device-local migration folder; a rollback puts a backed-up file, checked by hash, in its place in the vault through the shared atomic copy; the verified current backup and manifest stay.",
     },
     "src/core/runtime/device-config.ts": {
       calls: ["renameSync", "rmSync"],
@@ -804,7 +811,7 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
       calls: ["rmSync"],
       recovery: UNARCHIVED_OUTSIDE,
       reason:
-        "clears the rollback state and rollback replay journal in the device-local migration folder once a rollback ended; these are machine-local migration records outside every vault.",
+        "clears the rollback state, restore record and replay journal in the device-local migration folder once a rollback ended; these are machine-local migration records outside every vault.",
     },
     "src/core/store-migration/move-into-vault.ts": {
       calls: ["rmSync"],
@@ -813,16 +820,16 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         "clears the store relocation state record in the device-local folder of all stores when a run ended as refused or failed; no vault file is touched.",
     },
     "src/core/store-migration/removal.ts": {
-      calls: ["renameSync", "rmSync", "rmdirSync"],
+      calls: ["renameSync", "rmSync", "rmdirSync", "unlinkSync"],
       recovery: UNARCHIVED_BRAIN,
       reason:
-        "moves the legacy Brain and derived roots into a dated archive by rename or by verified copy then remove, removes the destination copy when its tree digest differs from the source, drops from the archive the entries the catalogue marks rebuildable, and clears empty folders and the journal after completion.",
+        "moves the legacy Brain and derived roots into a dated archive by rename or by verified copy then remove, unlinks a source file only while the destination holds the same bytes, renames a version the copy replaces beside the archive, drops from the archive the entries the catalogue marks rebuildable, and clears empty folders and the journal after completion.",
     },
     "src/core/store-migration/rollback.ts": {
-      calls: ["rmSync"],
+      calls: ["renameSync", "rmSync"],
       recovery: UNARCHIVED_BRAIN,
       reason:
-        "restores Brain from the migration snapshot whose extraction into a temporary folder outside the vault completed before any removal, keeps any late legacy items, and clears the rollback state and journal only when the restore finished; the snapshot stays for the resume.",
+        "restores Brain from the migration snapshot whose extraction and staging completed before any entry is replaced, removes files an interrupted restore left cut short once the tree is copied aside, keeps any late legacy items, and clears the rollback state and journal only when the restore finished; the snapshot stays for the resume.",
     },
     "src/core/store-migration/spill-map.ts": {
       calls: ["rmSync", "rmdirSync"],

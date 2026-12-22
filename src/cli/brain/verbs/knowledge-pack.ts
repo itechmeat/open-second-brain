@@ -22,6 +22,7 @@ import { permissionWarningSinkFor } from "../../../core/runtime/permission-warni
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import type { KnowledgePackPreview } from "../../../core/brain/portability/index.ts";
 import {
+  assertDestinationOutsideView,
   brainVerbContext,
   fail,
   info,
@@ -32,6 +33,7 @@ import {
   installedPackOperations,
   packInstallOperations,
   packReadOperations,
+  viewGuardOperations,
 } from "../helpers.ts";
 
 const USAGE =
@@ -94,13 +96,14 @@ async function exportPack(argv: string[]): Promise<number> {
   const { EGRESS_OUTCOME, EGRESS_REDACTION_NOTICE, redactForEgress } = egress;
   // A destination the caller names is no way past a migration gate.
   assertDestinationOutsideGatedVault(out);
-  const select = (flags["select"] as string[] | undefined) ?? [];
-
-  const { sealKnowledgePack, selectKnowledgePack, writeOkfBundle } = await (
+  const { OKF_PAGE_DIRS, sealKnowledgePack, selectKnowledgePack, writeOkfBundle } = await (
     await import("../../../core/brain/portability/index.ts")
   )
     .openPortability()
     .groups("knowledgePack", "okf");
+  await assertDestinationOutsideView(out, "folder", OKF_PAGE_DIRS);
+  const select = (flags["select"] as string[] | undefined) ?? [];
+
   const selected = selectKnowledgePack(vault, select, { policy: await packReadOperations() });
   const verdict = redactForEgress("brain-knowledge-pack-export", {
     okfManifest: selected.okfManifest,
@@ -274,7 +277,9 @@ async function uninstallPack(argv: string[]): Promise<number> {
     // One recovery point for the uninstall and every removal inside it.
     defaultConfigSnapshotGate(),
     {
-      policy: await installedPackOperations(),
+      policy: { ...(await installedPackOperations()), ...(await viewGuardOperations()) },
+      platformDirsEnv: processDirsEnv(),
+      configPath: config,
       confirm: flags["confirm"] === true,
       agent: resolveBrainAgent(flags, config),
     },

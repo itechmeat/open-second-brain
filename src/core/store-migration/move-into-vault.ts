@@ -34,6 +34,7 @@
 import { type Dirent, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { performance } from "node:perf_hooks";
+import { errorMessage } from "../strings.ts";
 
 import { resolveVault } from "../config.ts";
 import { DREAM_OWNER_STATE_DIR, DREAM_PASS_LOCK } from "./dream-owner-state.ts";
@@ -295,7 +296,7 @@ export function planMoveIntoVault(
   try {
     where = standing(options.configPath);
   } catch (err) {
-    return { kind: "refused", reason: messageOf(err), from: null, to: null };
+    return { kind: "refused", reason: errorMessage(err), from: null, to: null };
   }
   const refusal = refusalOf(where, options.carryOnly === true);
   if (refusal !== null) return refusal;
@@ -323,7 +324,7 @@ export function planMoveIntoVault(
     storeId = source.storeId;
     partitions = STORE_PARTITIONS.filter((p) => source.held.has(p));
   } catch (err) {
-    return { kind: "refused", reason: messageOf(err), from: where.from, to: where.to };
+    return { kind: "refused", reason: errorMessage(err), from: where.from, to: where.to };
   }
   let files = 0;
   let bytes = 0;
@@ -357,7 +358,7 @@ function writersAt(from: string, configPath: string | undefined, now: Date): str
       ...(vault === "" ? [] : storeWritersRunning(vault, dir, now)),
     ];
   } catch (err) {
-    return [`the store's locks cannot be read (${messageOf(err)})`];
+    return [`the store's locks cannot be read (${errorMessage(err)})`];
   }
 }
 
@@ -466,7 +467,7 @@ export function moveStoreIntoVault(options: MoveIntoVaultOptions = {}): MoveInto
   try {
     where = standing(options.configPath);
   } catch (err) {
-    return { kind: "refused", reason: messageOf(err), from: null, to: null };
+    return { kind: "refused", reason: errorMessage(err), from: null, to: null };
   }
   const refusal = refusalOf(where, options.carryOnly === true);
   if (refusal !== null) return refusal;
@@ -500,12 +501,12 @@ export function moveStoreIntoVault(options: MoveIntoVaultOptions = {}): MoveInto
           carry = carryLateWrites(options.configPath);
           settleCarry(outcome.from, outcome.to, carry, at);
         } catch (err) {
-          carry = { error: messageOf(err) };
+          carry = { error: errorMessage(err) };
           writeState({
             kind: "carry-failed",
             from: outcome.from,
             to: outcome.to,
-            reason: messageOf(err),
+            reason: errorMessage(err),
             at,
           });
         }
@@ -521,8 +522,8 @@ export function moveStoreIntoVault(options: MoveIntoVaultOptions = {}): MoveInto
       }
     }
   } catch (err) {
-    writeState({ kind: "failed", from, to, reason: messageOf(err), at });
-    return { kind: "failed", reason: messageOf(err), from, to };
+    writeState({ kind: "failed", from, to, reason: errorMessage(err), at });
+    return { kind: "failed", reason: errorMessage(err), from, to };
   }
 }
 
@@ -564,8 +565,8 @@ function carryLate(
     settleCarry(from, to, carry, at);
     return { kind: "carried", from, to, carry };
   } catch (err) {
-    writeState({ kind: "carry-failed", from, to, reason: messageOf(err), at });
-    return { kind: "failed", reason: messageOf(err), from, to };
+    writeState({ kind: "carry-failed", from, to, reason: errorMessage(err), at });
+    return { kind: "failed", reason: errorMessage(err), from, to };
   }
 }
 
@@ -666,10 +667,6 @@ export function relocationSurface(configPath?: string): RelocationSurface | null
   } catch {
     return null;
   }
-}
-
-function messageOf(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
 }
 
 function readdirSyncTyped(dir: string): Dirent[] {

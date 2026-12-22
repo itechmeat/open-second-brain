@@ -11,7 +11,7 @@ import {
   egressContentClassSplit,
   redactForEgress,
 } from "../../../core/egress/guard.ts";
-import { brainVerbContext, fail, parse } from "../helpers.ts";
+import { assertDestinationOutsideView, brainVerbContext, fail, parse } from "../helpers.ts";
 import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate.ts";
 
 /**
@@ -106,6 +106,7 @@ export async function cmdBrainOkfExport(argv: string[]): Promise<number> {
   const {
     OKF_INDEX_FILENAME,
     OKF_MANIFEST_FILENAME,
+    OKF_PAGE_DIRS,
     buildLog,
     buildOkfBundleFromPages,
     collectOkfPages,
@@ -117,6 +118,7 @@ export async function cmdBrainOkfExport(argv: string[]): Promise<number> {
   )
     .openPortability()
     .groups("okf");
+  await assertDestinationOutsideView(out, "folder", OKF_PAGE_DIRS);
 
   try {
     // The split runs over the pages the walk collected, and the bundle

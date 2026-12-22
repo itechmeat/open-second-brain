@@ -19,7 +19,7 @@
  *    point whose content was imported; with no watermark at all the
  *    import runs and the journal decides what it still lacks.
  *  - **Throttled from hooks.** The session-start trigger runs at most once
- *    an hour per device; the stamp is written before the import.
+ *    an hour per device and vault; the stamp is written before the import.
  *  - **Cheap when idle.** A per-file watermark (size, mtime, inode) of
  *    every legacy file a record mapping reads is kept in the device-local
  *    state. A run whose files all match it only lists and stats them; any
@@ -42,15 +42,16 @@ import { importLateLegacyWrites, type TransitionResult } from "./transition.ts";
 import {
   heldPartitions,
   legacyFileStamps,
-  readJson,
+  readVaultFile,
   readWatermark,
+  vaultFile,
   writeJson,
 } from "./transition-watermark.ts";
 
 /** How often the session-start trigger may run the import. */
 export const AUTO_TRANSITION_INTERVAL_MS = 60 * 60 * 1000;
 
-const THROTTLE_FILE = "transition-auto.json";
+const THROTTLE_FILE = "transition-auto";
 
 export type AutoTransitionTrigger = "dream" | "session-start" | "worker";
 
@@ -115,7 +116,7 @@ export function runAutoTransition(options: AutoTransitionOptions): AutoTransitio
     if (vault === null || !deviceSwitchedHere(store, store.device))
       return { status: "not-switched" };
     const dir = migrationDir(store);
-    const previous = readWatermark(store);
+    const previous = readWatermark(store, vault);
     // The devices in today's shard names count too: a device absent from
     // the initial tree (so from the cohort) that syncs its first shard
     // after every known device switched is still on the legacy layout.
@@ -123,7 +124,7 @@ export function runAutoTransition(options: AutoTransitionOptions): AutoTransitio
     const legacyLeft = legacyDevices(store, known).length > 0;
     const nowMs = (options.now ?? Date.now)();
     if (options.trigger === "session-start") {
-      const last = readJson<{ at?: number }>(join(dir, THROTTLE_FILE))?.at;
+      const last = readVaultFile<{ at?: number }>(dir, THROTTLE_FILE, vault)?.at;
       if (
         typeof last === "number" &&
         nowMs - last >= 0 &&
@@ -131,7 +132,7 @@ export function runAutoTransition(options: AutoTransitionOptions): AutoTransitio
       ) {
         return { status: "throttled" };
       }
-      writeJson(dir, THROTTLE_FILE, { at: nowMs });
+      writeJson(dir, vaultFile(THROTTLE_FILE, vault), { at: nowMs });
     }
     // Stats only: no legacy file is opened unless one changed.
     const stamps = legacyFileStamps(vault);

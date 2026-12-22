@@ -39,6 +39,7 @@ import {
   dualWrite,
   failedOnlyInShared,
   isSameStore,
+  SharedOnlyWriteError,
   storeFor,
   type DualWriteBuild,
   type DualWriteContext,
@@ -57,6 +58,7 @@ export type StoreWriteFailure =
   | "no-device"
   | "root-inside-vault"
   | "partition-unavailable"
+  | "shared-only"
   | "store-identity"
   | "store-error";
 
@@ -71,6 +73,9 @@ const REMEDIES: Readonly<Record<StoreWriteFailure, string>> = Object.freeze({
   "partition-unavailable":
     "Sync that partition's folder of the store to this machine, or make the write from a " +
     "machine that holds it.",
+  "shared-only":
+    "Make the write outside the private operation, and keep private text out of it: every " +
+    "machine reads these records.",
   "store-identity":
     "If the store or this machine's device id was changed on purpose, run `o2b init` to bind " +
     "this machine to the store again; otherwise restore the store this machine was bound to.",
@@ -101,6 +106,7 @@ function failureOf(err: unknown): StoreWriteFailure {
   if (err instanceof NoStoreError) return "no-store";
   if (err instanceof StoreRootInsideVaultError) return "root-inside-vault";
   if (err instanceof PartitionUnavailableError) return "partition-unavailable";
+  if (err instanceof SharedOnlyWriteError) return "shared-only";
   if (err instanceof StoreIdentityMismatchError) return "store-identity";
   return "store-error";
 }

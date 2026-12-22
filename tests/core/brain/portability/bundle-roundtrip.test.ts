@@ -36,10 +36,12 @@ import { join } from "node:path";
 import {
   BANK_BUNDLE_SCHEMA_VERSION,
   exportBankBundle,
-  importBankBundle,
   type BankBundle,
-  type BankImportResult,
 } from "../../../../src/core/brain/portability/bundle.ts";
+import {
+  openPortability,
+  type BankImportResult,
+} from "../../../../src/core/brain/portability/index.ts";
 import {
   PREFERENCE_FIELDS_NOT_RESTORED,
   PREFERENCE_RESTORE_FAILURE,
@@ -53,6 +55,8 @@ import { readPrefAudit } from "../../../../src/core/rules/pref-audit.ts";
 import { brainDirs, preferencePath } from "../../../../src/core/brain/paths.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../../src/core/brain/types.ts";
 import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
+
+const { importBankBundle } = await openPortability().bankImport();
 
 let src: string;
 let dest: string;

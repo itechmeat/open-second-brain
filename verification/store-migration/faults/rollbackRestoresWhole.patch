@@ -1,9 +1,9 @@
 --- a/src/core/store-migration/rollback.ts
 +++ b/src/core/store-migration/rollback.ts
-@@ -656,7 +656,7 @@
-     const scope = journalScopeFor(vault, store.device, dir, vaultId);
-     let state = readState(dir);
-     let legacyTreeKept: string | null = null;
+@@ -1135,7 +1135,7 @@
+       ...backup.files.map((f) => f.path).filter((p) => !p.startsWith(`${BRAIN_ROOT_REL}/`)),
+     ]);
+     const journal = replayJournal(dir);
 -    if (state === null || !state.restored) {
 +    if (true) {
        // Late legacy writes first, as the removal does (design D11a): what a

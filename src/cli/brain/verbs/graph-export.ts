@@ -11,7 +11,7 @@ import {
   egressContentClassSplit,
   redactForEgress,
 } from "../../../core/egress/guard.ts";
-import { brainVerbContext, fail, parse } from "../helpers.ts";
+import { assertDestinationOutsideView, brainVerbContext, fail, parse } from "../helpers.ts";
 import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate.ts";
 
 /**
@@ -99,6 +99,7 @@ export async function cmdBrainGraphExport(argv: string[]): Promise<number> {
   try {
     if (typeof flags["out"] === "string") {
       assertDestinationOutsideGatedVault(flags["out"]);
+      await assertDestinationOutsideView(flags["out"]);
       atomicWriteFileSync(flags["out"], json);
       process.stdout.write(`wrote ${flags["out"]}\n`);
     } else {

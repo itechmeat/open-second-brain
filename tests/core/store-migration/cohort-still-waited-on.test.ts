@@ -24,14 +24,12 @@ import { STORE_ROOT_ENV, STORE_VAULT_DIR } from "../../../src/core/store/constan
 import { retireDevice } from "../../../src/core/store/device-roster.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { AUTO_MIGRATION_OUTCOME, runAutoStoreMigration } from "./fixtures/auto-worker.ts";
-import {
-  runAutoLegacyRemoval,
-  shouldStartAutoLegacyRemoval,
-} from "../../../src/core/store-migration/auto-removal.ts";
+import { shouldStartAutoLegacyRemoval } from "../../../src/core/store-migration/auto-removal.ts";
 import { cohortRecordsInFlight } from "../../../src/core/store-migration/cohort-in-flight.ts";
 import * as migrationRecords from "../../../src/core/store-migration/migration-records.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeVaultFleet, type VaultFleet, type VaultMachine } from "./fixtures/vault-fleet.ts";
+import { runAutoLegacyRemoval } from "./fixtures/outcome.ts";
 
 // Whole migrations run here; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);

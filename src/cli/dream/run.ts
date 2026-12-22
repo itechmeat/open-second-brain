@@ -57,7 +57,8 @@ import {
 } from "../../core/brain/policy/index.ts";
 import { decideBudgetWithin, prepareClosedQuestions } from "../../core/topics/decide-auto.ts";
 import { readBoardDreamLogs } from "../../core/board/dream-reads.ts";
-import { CliError, parseFlags } from "../argparse.ts";
+import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
+import { withConfigFile } from "../../core/paths/index.ts";
 import { describeErrorChain, openRulePolicy } from "../brain/helpers.ts";
 import { sortedReplacer } from "../helpers.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
@@ -107,7 +108,7 @@ function refuse(
 }
 
 export async function cmdRun(argv: ReadonlyArray<string>): Promise<number> {
-  const { flags, positional } = parseFlags(argv, {
+  const parsed = parseFlags(argv, {
     claim: { type: "string" },
     vault: { type: "string" },
     "no-vault": { type: "boolean" },
@@ -115,6 +116,11 @@ export async function cmdRun(argv: ReadonlyArray<string>): Promise<number> {
     json: { type: "boolean" },
     "catch-up": { type: "string" },
   });
+  // Every read and write below, the default ones too, is of this config's brain.
+  return withConfigFile(parsed.flags["config"] as string | undefined, () => runUnderConfig(parsed));
+}
+
+async function runUnderConfig({ flags, positional }: ParsedArgs): Promise<number> {
   if (positional.length > 0) throw new CliError(`unexpected argument: ${positional[0]}`);
   const catchUpRaw = flags["catch-up"] as string | undefined;
   const catchUpMinutes = catchUpRaw === undefined ? undefined : Number(catchUpRaw);

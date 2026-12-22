@@ -69,6 +69,7 @@ import { createHash } from "node:crypto";
 
 import { requireBoardHost, type BoardHost } from "../paths/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
+import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { readLocal, resolveTarget, seenFor, type LocalRead } from "./action-writes.ts";
 import {
@@ -269,6 +270,11 @@ export function captureItems(
   if (context.directory !== null && context.homeDir === undefined) {
     return whole(REFUSAL_MALFORMED, "brain_board: a capture's directory needs the home folder");
   }
+  // A stopped brain refuses the call by name; below, a failed append is one item's failure.
+  assertStoreNativeWrite({
+    vault,
+    ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
+  });
   const session = context.session?.trim() || null;
   const transcriptPath = context.transcript?.path;
   if (transcriptPath !== undefined) {

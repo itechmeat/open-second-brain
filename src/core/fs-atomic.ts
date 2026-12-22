@@ -15,11 +15,14 @@ import { isUtf8 } from "node:buffer";
 import {
   closeSync,
   existsSync,
+  fchmodSync,
+  fstatSync,
   fsyncSync,
   linkSync,
   mkdirSync,
   openSync,
   readFileSync,
+  readSync,
   renameSync,
   unlinkSync,
   writeSync,
@@ -29,6 +32,12 @@ import { basename, dirname, join, resolve } from "node:path";
 export interface AtomicWriteOptions {
   /** File mode for the new inode; omitted callers keep the existing 0644 default. */
   readonly mode?: number;
+  /**
+   * Give the new inode exactly `mode`, past the umask, before its first
+   * byte, for callers that keep a file's own permissions. It is created no
+   * wider than `mode` either way.
+   */
+  readonly exactMode?: boolean;
   /**
    * Skip the write when the target already holds byte-identical content. Off
    * by default (a write always happens). When on, an unchanged target is left
@@ -185,17 +194,68 @@ export interface RenameRetrySeams {
 }
 
 /**
+ * The id line of a page the human view writer rendered
+ * (`view/pages.ts`, `view/topic-pages.ts`), at the start of any line: an
+ * owner may have put a property block or a title above it.
+ */
+const VIEW_PAGE_LINE_RE = /^\uFEFF?[ \t]*<!-- open-second-brain-view store=\S+ page=/mu;
+
+/** Whether `text` is a page of the human view, by the id line the view writer gives it. */
+export function isViewPageText(text: string): boolean {
+  return VIEW_PAGE_LINE_RE.test(text);
+}
+
+/**
+ * A write refused because its target is a page of the human view. The view
+ * reads every change of its pages as the owner's edit, with the owner's
+ * authority, so no other writer replaces one, whatever path, link or
+ * configuration led to it. The view writer itself does not write here
+ * (`view/page-io.ts`).
+ */
+export class ViewPageWriteError extends Error {
+  readonly code = "VIEW_PAGE" as const;
+  /** Absolute path of the page. */
+  readonly path: string;
+
+  constructor(path: string) {
+    super(
+      `${basename(path)} is a page of the human view, written by the view writer only: ` +
+        "a change there would count as the owner's edit. The write was refused and the page " +
+        "left as it is; record the change with the tool of what the page shows",
+    );
+    this.name = "ViewPageWriteError";
+    this.path = path;
+  }
+}
+
+/** Whether the file at `path` is a page of the human view; an absent or unreadable one is none. */
+export function isViewPageFile(path: string): boolean {
+  if (!path.toLowerCase().endsWith(".md")) return false;
+  try {
+    return isViewPageText(readFileSync(path, "utf8"));
+  } catch {
+    return false; // the write itself says what stands in its way
+  }
+}
+
+/** Throw {@link ViewPageWriteError} when the file at `target` is a page of the human view. */
+function assertNotViewPage(target: string): void {
+  if (isViewPageFile(target)) throw new ViewPageWriteError(target);
+}
+
+/**
  * Atomic overwrite. Returns `true` when it wrote, `false` when
  * `skipIfUnchanged` short-circuited an identical write.
  */
 export function atomicWriteFileSync(
   target: string,
-  contents: string,
+  contents: string | Uint8Array,
   opts: AtomicWriteOptions = {},
 ): boolean {
   const expected = opts.expectBefore;
   if (expected !== undefined) assertExpectedBefore(target, expected);
   if (opts.skipIfUnchanged && isUnchanged(target, contents)) return false;
+  assertNotViewPage(target);
   withTempFile(
     target,
     contents,
@@ -211,18 +271,71 @@ export function atomicWriteFileSync(
       renameWithRetry(tmpPath, target, opts.retry, opts.beforeRename);
     },
     opts.mode,
+    undefined,
+    opts.exactMode,
   );
   return true;
+}
+
+/** Bytes read and written per step of {@link atomicCopyFileSync}, whatever the file's size. */
+const COPY_CHUNK_BYTES = 1024 * 1024;
+
+/**
+ * Atomic overwrite of `target` with the bytes of the file `source`, copied
+ * in steps: the memory it takes does not grow with the file. The temp file
+ * beside the target has `mode` before its first byte.
+ */
+export function atomicCopyFileSync(
+  source: string,
+  target: string,
+  opts: Pick<AtomicWriteOptions, "mode" | "exactMode" | "expectBefore"> = {},
+): void {
+  const expected = opts.expectBefore;
+  if (expected !== undefined) assertExpectedBefore(target, expected);
+  const copy = (out: number): void => {
+    const from = openSync(source, "r");
+    try {
+      const chunk = Buffer.allocUnsafe(COPY_CHUNK_BYTES);
+      for (;;) {
+        const read = readSync(from, chunk, 0, chunk.length, null);
+        if (read === 0) return;
+        writeAll(out, chunk.subarray(0, read));
+      }
+    } finally {
+      closeSync(from);
+    }
+  };
+  withTempFile(
+    target,
+    copy,
+    (tmpPath) => {
+      if (expected !== undefined) assertExpectedBefore(target, expected);
+      renameWithRetry(tmpPath, target);
+    },
+    opts.mode,
+    undefined,
+    opts.exactMode,
+  );
+}
+
+/** Write all of `bytes` at the file position of `fd`. */
+function writeAll(fd: number, bytes: Uint8Array): void {
+  let written = 0;
+  while (written < bytes.byteLength) {
+    written += writeSync(fd, bytes, written, bytes.byteLength - written);
+  }
 }
 
 /**
  * True when `target` exists and already holds byte-identical `contents`. A
  * read error is treated as "changed" so a genuine write still proceeds.
  */
-function isUnchanged(target: string, contents: string): boolean {
+function isUnchanged(target: string, contents: string | Uint8Array): boolean {
   if (!existsSync(target)) return false;
   try {
-    return readFileSync(target, "utf8") === contents;
+    return typeof contents === "string"
+      ? readFileSync(target, "utf8") === contents
+      : readFileSync(target).equals(contents);
   } catch {
     return false;
   }
@@ -342,6 +455,7 @@ export function atomicWriteText(
   opts.validate?.(candidate);
   if (opts.skipIfUnchanged && isUnchanged(targetPath, candidate)) return false;
   const deadline = opts.deadline;
+  assertNotViewPage(targetPath);
   withTempFile(
     targetPath,
     candidate,
@@ -547,7 +661,7 @@ function findFileAlreadyExists(err: unknown, accept: (node: object) => boolean):
  */
 export function atomicCreateFileSyncExclusive(
   target: string,
-  contents: string,
+  contents: string | Uint8Array,
   opts: AtomicCreateExclusiveOptions = {},
 ): void {
   withTempFile(
@@ -585,8 +699,12 @@ export interface AtomicCreateExclusiveOptions {
   readonly mode?: number;
 }
 
+/** The longest file name common file systems take, in bytes. */
+const NAME_MAX_BYTES = 255;
+
 /**
- * Internal helper: write `contents` to a sibling temp file (atomic + fsynced),
+ * Internal helper: write `contents` (bytes, or a step that writes them to
+ * the open file) to a sibling temp file (atomic + fsynced),
  * then call `commit` to attach the temp inode to the final path. The temp
  * file is unlinked on any failure; durability fsync of the parent directory
  * is best-effort after a successful commit, and skipped when `flushDir`
@@ -594,10 +712,11 @@ export interface AtomicCreateExclusiveOptions {
  */
 function withTempFile(
   target: string,
-  contents: string,
+  contents: string | Uint8Array | ((fd: number) => void),
   commit: (tmpPath: string) => void,
   mode: number = 0o644,
   flushDir?: () => boolean,
+  exactMode = false,
 ): void {
   const dir = dirname(target);
   mkdirSync(dir, { recursive: true });
@@ -606,20 +725,19 @@ function withTempFile(
   // hit within the same millisecond (concurrent writers bypassing the
   // lockfile path). The random suffix makes openSync(..., "wx") safely
   // unique even in that race.
-  const tmpName = `.${basename(target)}.${process.pid}.${Date.now()}.${Math.random()
-    .toString(16)
-    .slice(2)}.tmp`;
+  const suffix = `.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`;
+  const named = `.${basename(target)}${suffix}`;
+  // A target whose name leaves no room for the suffix is staged under a fixed one.
+  const tmpName = Buffer.byteLength(named) <= NAME_MAX_BYTES ? named : `.long-name${suffix}`;
   const tmpPath = join(dir, tmpName);
 
   let fd: number | null = null;
   let committed = false;
   try {
     fd = openSync(tmpPath, "wx", mode);
-    const buf = Buffer.from(contents, "utf8");
-    let written = 0;
-    while (written < buf.byteLength) {
-      written += writeSync(fd, buf, written, buf.byteLength - written);
-    }
+    if (exactMode && (fstatSync(fd).mode & 0o7777) !== mode) fchmodSync(fd, mode);
+    if (typeof contents === "function") contents(fd);
+    else writeAll(fd, typeof contents === "string" ? Buffer.from(contents, "utf8") : contents);
     fsyncSync(fd);
     closeSync(fd);
     fd = null;

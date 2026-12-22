@@ -40,7 +40,7 @@ import { processLockHeld } from "../../store/process-lock.ts";
 import { processAlive } from "../../runtime/process-alive.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
 import type { ConfigDiscovery } from "../../types.ts";
-import { openDreamOwnerStore } from "../owner/gate.ts";
+import { dreamStopped, openDreamOwnerStore } from "../owner/gate.ts";
 import type { DreamOwner } from "../owner/fold.ts";
 import { dreamPassLockTarget, readDreamOwner } from "../owner/owner.ts";
 import {
@@ -196,6 +196,8 @@ export function dueDreamDayCheck(input: DueCheckInput): DreamDayCheckResult {
     updateDreamTriggerRecord(recordPath, storeRoot, change);
 
   const vault = input.vault !== undefined ? input.vault : resolveVault(config.path);
+  // A stopped brain starts no worker and records nothing: the next check looks again.
+  if (dreamStopped(vault)) return NOTHING;
   const opened = openDreamOwnerStore(vault, config.path);
   if (opened.store === null || !opened.store.partitions.has("shared")) {
     // A legacy tree is the served vault's own: the record is the store

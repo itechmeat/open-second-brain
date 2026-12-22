@@ -28,20 +28,29 @@ import { randomBytes } from "node:crypto";
 import {
   chmodSync,
   existsSync,
+  linkSync,
   mkdirSync,
   readFileSync,
   renameSync,
   rmSync,
   statSync,
-  writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { deviceTokenStorePath } from "../brain/secrets/device-token-path.ts";
+import type { OwnerProtection } from "../paths/index.ts";
 import { restrictToOwner } from "./owner-acl.ts";
 import { tokenStorePath } from "../brain/secrets/store.ts";
 import { discoverConfig, privateConfigMode } from "../config.ts";
-import { atomicWriteFileSync, renameWithRetry } from "../fs-atomic.ts";
+import {
+  atomicCopyFileSync,
+  atomicWriteFileSync,
+  isFileAlreadyExists,
+  renameWithRetry,
+} from "../fs-atomic.ts";
+
+/** The file name of the token map, in a vault's secrets as beside the machine config. */
+export { DEVICE_TOKEN_FILE } from "../brain/secrets/device-token-path.ts";
 
 const TOKEN_COPY_NOTE = "device-tokens.json";
 
@@ -51,11 +60,100 @@ const sha256 = (path: string): string =>
 /** What became of the vault's MCP token map. */
 export type DeviceTokenPlacement =
   | { readonly status: "none" }
-  | { readonly status: "copied" | "same" | "kept"; readonly path: string };
+  | {
+      readonly status: "copied" | "same" | "kept";
+      readonly path: string;
+      /** Where a device copy that could not be parsed was moved, when there was one. */
+      readonly set_aside?: string;
+    };
+
+/** Whether the token map at `path` parses as JSON. */
+function parses(path: string): boolean {
+  try {
+    JSON.parse(readFileSync(path, "utf8"));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Create `target` with the bytes of `source`, owner-only and whole or not
+ * at all. False when something is there already. The bytes are written in a
+ * folder of their own that is restricted to its owner first, and reach
+ * `target` with their restriction: Windows ignores the mode, and the folder
+ * of the machine config is not the secrets folder.
+ */
+export function createOwnerOnly(
+  source: string,
+  target: string,
+  protectToOwner: OwnerProtection,
+): boolean {
+  if (existsSync(target)) return false;
+  const staging = `${target}.place-${randomBytes(6).toString("hex")}`;
+  try {
+    mkdirSync(staging, { recursive: true, mode: 0o700 });
+    const staged = join(staging, "map.json");
+    const restricted = (path: string, kind: "directory" | "file"): void => {
+      if (protectToOwner(path, kind)) return;
+      throw new Error(
+        `the MCP token map was not placed at ${target}: ${path} could not be restricted to the ` +
+          "current user. Resolve the icacls warning above and run the command again",
+      );
+    };
+    restricted(staging, "directory");
+    atomicCopyFileSync(source, staged, { mode: 0o600, exactMode: true });
+    restricted(staged, "file");
+    try {
+      linkSync(staged, target);
+    } catch (error) {
+      if (isFileAlreadyExists(error)) return false;
+      // A file system without hard links: a rename, once nothing is there.
+      if (existsSync(target)) return false;
+      renameWithRetry(staged, target);
+    }
+  } finally {
+    rmSync(staging, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+  }
+  return true;
+}
+
+/** The note of the copy: where it is and what was copied. */
+interface TokenCopyNote {
+  readonly path: string;
+  readonly sha256: string;
+  /** The device file was there already, with the same bytes: a rollback leaves it. */
+  readonly found?: boolean;
+}
+
+function readTokenNote(migrationDir: string): TokenCopyNote | null {
+  try {
+    const note = JSON.parse(
+      readFileSync(join(migrationDir, TOKEN_COPY_NOTE), "utf8"),
+    ) as Partial<TokenCopyNote> | null;
+    return typeof note?.path === "string" && typeof note.sha256 === "string"
+      ? (note as TokenCopyNote)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeTokenNote(migrationDir: string, note: TokenCopyNote): void {
+  atomicWriteFileSync(join(migrationDir, TOKEN_COPY_NOTE), `${JSON.stringify(note)}\n`);
+}
 
 /**
  * Copy `vault`'s MCP token map to the device-config copy (see the module
- * header). `kept`: a different device copy was already there and stays.
+ * header). `kept`: a different device copy was already there and stays. One
+ * that does not parse authenticates nobody (an earlier release stopped in
+ * the middle of this copy): it is set aside and the vault's map is copied.
+ *
+ * The note is written before the copy, so a run stopped between the two, and
+ * run again, still knows the copy as its own: without it a rollback would
+ * bring the vault's old map back, revoked tokens included. A copy of its own
+ * that nobody changed gives way to the vault's map, which is the live one
+ * until the switch.
  */
 export function placeDeviceTokens(
   vault: string,
@@ -65,64 +163,116 @@ export function placeDeviceTokens(
   const source = tokenStorePath(vault, restrictToOwner);
   if (!existsSync(source)) return { status: "none" };
   const target = deviceTokenStorePath(configPath);
-  try {
-    // Owner-only from its first byte, and exclusive: a device copy already
-    // there, or one a concurrent mint writes meanwhile, is never replaced.
-    writeFileSync(target, readFileSync(source), { mode: 0o600, flag: "wx" });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+  const noted = readTokenNote(migrationDir);
+  let aside: string | null = null;
+  if (existsSync(target)) {
+    const [there, wanted] = [sha256(target), sha256(source)];
+    const own = noted !== null && noted.found !== true && noted.path === target;
+    if (there === wanted) {
+      if (!own || noted.sha256 !== there) {
+        writeTokenNote(migrationDir, {
+          path: target,
+          sha256: there,
+          ...(own ? {} : { found: true }),
+        });
+      }
+      return { status: "same", path: target };
+    }
+    if (own && noted.sha256 === there) rmSync(target, { force: true });
+    else if (!parses(target) && parses(source)) {
+      aside = `${target}.unreadable`;
+      try {
+        renameWithRetry(target, aside);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+        // Another process set it aside first.
+        aside = null;
+      }
+    }
+  }
+  const claimed = !existsSync(target);
+  if (claimed) {
+    writeTokenNote(migrationDir, { path: target, sha256: sha256(source) });
+  }
+  // Owner-only from its first byte, and exclusive: a device copy already
+  // there, or one a concurrent mint writes meanwhile, is never replaced.
+  if (!createOwnerOnly(source, target, restrictToOwner)) {
+    if (claimed) rmSync(join(migrationDir, TOKEN_COPY_NOTE), { force: true });
     return { status: sha256(target) === sha256(source) ? "same" : "kept", path: target };
   }
-  if (process.platform === "win32") restrictToOwner(target, "file");
-  atomicWriteFileSync(
-    join(migrationDir, TOKEN_COPY_NOTE),
-    `${JSON.stringify({ path: target, sha256: sha256(target) })}\n`,
-  );
-  return { status: "copied", path: target };
+  return { status: "copied", path: target, ...(aside !== null ? { set_aside: aside } : {}) };
 }
 
 /** Replace `target` with the bytes of `source`, owner-only, through a temp name. */
 function writeOwnerOnlyOver(source: string, target: string): void {
   const temp = `${target}.rollback-${randomBytes(6).toString("hex")}`;
-  writeFileSync(temp, readFileSync(source), { mode: 0o600, flag: "wx" });
+  createOwnerOnly(source, temp, restrictToOwner);
   try {
     renameWithRetry(temp, target);
   } finally {
     rmSync(temp, { force: true });
   }
-  if (process.platform === "win32") restrictToOwner(target, "file");
+}
+
+/** The token map in the vault, as a rollback found it. */
+export interface VaultTokenMap {
+  /**
+   * The file in the vault. Not `tokenStorePath`: while the device is switched
+   * that names the copy in this machine's state.
+   */
+  readonly path: string;
+  /** The hash of the version the rollback's restore put back, or null. */
+  readonly restored: string | null;
+}
+
+/**
+ * Whether the vault's map is one the device copy came after: the map the
+ * migration copied, or the one the rollback's restore put back.
+ */
+function isEarlierMap(map: VaultTokenMap, note: TokenCopyNote): boolean {
+  if (!existsSync(map.path)) return false;
+  const sum = sha256(map.path);
+  return sum === note.sha256 || sum === map.restored;
+}
+
+/**
+ * Give the vault's token map the content of the device copy while the device
+ * is still switched, and note it: once the switch is cleared the vault's map
+ * is read, and a rollback stopped right there would else leave it as it was
+ * before the migration, with every token revoked since live again. The copy
+ * stays until {@link removeDeviceTokens}.
+ */
+export function handBackDeviceTokens(migrationDir: string, map: VaultTokenMap): void {
+  const note = readTokenNote(migrationDir);
+  if (note === null || !existsSync(note.path)) return;
+  if (!isEarlierMap(map, note)) return;
+  if (sha256(map.path) !== sha256(note.path)) writeOwnerOnlyOver(note.path, map.path);
+  writeTokenNote(migrationDir, { ...note, sha256: sha256(map.path) });
 }
 
 /**
  * Undo {@link placeDeviceTokens} for a rollback (see the module header):
- * the copy the migration made is removed when unchanged; when it changed
- * since, it is written back over the vault's token map if that map did
- * not change since the copy, else set aside as `<file>.rolled-back`
- * (nothing is deleted that the migration did not write). Returns the path
- * set aside, or null.
+ * the device copy is written back over the vault's token map when that map
+ * is an earlier one ({@link isEarlierMap}), then removed; when both changed
+ * since the copy it is set aside as `<file>.rolled-back`. Nothing is deleted
+ * that the migration did not write. Returns the path set aside, or null.
  */
-export function removeDeviceTokens(migrationDir: string, vault: string): string | null {
-  const note = join(migrationDir, TOKEN_COPY_NOTE);
-  let copy: { path?: unknown; sha256?: unknown };
-  try {
-    copy = JSON.parse(readFileSync(note, "utf8")) as typeof copy;
-  } catch {
-    return null;
-  }
+export function removeDeviceTokens(migrationDir: string, map: VaultTokenMap): string | null {
+  const note = readTokenNote(migrationDir);
+  if (note === null) return null;
   let aside: string | null = null;
-  if (typeof copy.path === "string" && existsSync(copy.path)) {
-    const perVault = tokenStorePath(vault, restrictToOwner);
-    if (sha256(copy.path) === copy.sha256) rmSync(copy.path, { force: true });
-    else if (existsSync(perVault) && sha256(perVault) === copy.sha256) {
-      // The device copy is the up-to-date map: it becomes the vault's again.
-      writeOwnerOnlyOver(copy.path, perVault);
-      rmSync(copy.path, { force: true });
+  if (existsSync(note.path)) {
+    handBackDeviceTokens(migrationDir, map);
+    const device = sha256(note.path);
+    const same = existsSync(map.path) && sha256(map.path) === device;
+    if (same || device === note.sha256) {
+      if (note.found !== true) rmSync(note.path, { force: true });
     } else {
-      aside = `${copy.path}.rolled-back`;
-      renameSync(copy.path, aside);
+      aside = `${note.path}.rolled-back`;
+      renameSync(note.path, aside);
     }
   }
-  rmSync(note, { force: true });
+  rmSync(join(migrationDir, TOKEN_COPY_NOTE), { force: true });
   return aside;
 }
 

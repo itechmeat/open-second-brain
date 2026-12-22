@@ -36,7 +36,7 @@
  */
 
 import { parseFlags } from "../argparse.ts";
-import { searchConfigOperations } from "../helpers.ts";
+import { assertDestinationOutsideView, searchConfigOperations } from "../helpers.ts";
 import { ok } from "../output.ts";
 import { readSingleLine } from "../brain/rollback-prompt.ts";
 import type { LaneConsentVerdict } from "../../core/brain/policy/index.ts";
@@ -215,13 +215,16 @@ function installEnvForArgs(args: ParsedInstallArgs): InstallEnv {
   });
 }
 
-function buildApplyOpts(
+async function buildApplyOpts(
   args: ParsedInstallArgs,
   stdout: NodeJS.WriteStream,
   stderr: NodeJS.WriteStream,
-): ApplyOpts {
+): Promise<ApplyOpts> {
   // A destination the caller names is no way past a migration gate.
-  if (args.out !== null) assertDestinationOutsideGatedVault(args.out);
+  if (args.out !== null) {
+    assertDestinationOutsideGatedVault(args.out);
+    await assertDestinationOutsideView(args.out);
+  }
   return {
     dryRun: args.dryRun,
     force: args.force,
@@ -499,7 +502,7 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
     throw e;
   }
 
-  const opts = buildApplyOpts(
+  const opts = await buildApplyOpts(
     args,
     process.stdout as NodeJS.WriteStream,
     process.stderr as NodeJS.WriteStream,

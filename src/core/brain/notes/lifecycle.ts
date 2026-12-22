@@ -932,11 +932,16 @@ export async function noteLifecycle(
   // Pass one: walk, count, write nothing. This is both the blast radius
   // the count guard asserts against and the population the basename
   // decision is made from.
+  const viewPage = (rel: string): boolean =>
+    input.policy.viewFolderRefusalWith(vault, rel, "the note tools", input.platformDirsEnv, {
+      editable: true,
+      configPath: input.configPath,
+    }) !== null;
   const probe = retargetWikilinks(
     vault,
     input.configPath,
     spellingsOf(source.relPath).map((from) => ({ from })),
-    { policy: input.policy, root: VAULT_ROOT_REL, apply: false },
+    { policy: input.policy, root: VAULT_ROOT_REL, viewPage, apply: false },
   );
   const reported = (rel: string): boolean => input.readable?.(rel) ?? true;
   const basename =
@@ -961,7 +966,7 @@ export async function noteLifecycle(
           vault,
           input.configPath,
           repairs.map((r) => ({ from: r.from })),
-          { policy: input.policy, root: VAULT_ROOT_REL, apply: false },
+          { policy: input.policy, root: VAULT_ROOT_REL, viewPage, apply: false },
         ).matched
       : [];
   const matched = [...new Set([...probe.matched, ...repairMatched])].toSorted();
@@ -1114,6 +1119,7 @@ export async function noteLifecycle(
         ? retargetWikilinks(vault, input.configPath, repairs, {
             policy: input.policy,
             root: VAULT_ROOT_REL,
+            viewPage,
             apply: true,
             neverRewrite: APPEND_ONLY_REL,
           })
@@ -1121,6 +1127,7 @@ export async function noteLifecycle(
     const mainPass = retargetWikilinks(vault, input.configPath, mainRetargets, {
       policy: input.policy,
       root: VAULT_ROOT_REL,
+      viewPage,
       apply: true,
       neverRewrite: APPEND_ONLY_REL,
     });

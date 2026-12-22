@@ -30,8 +30,12 @@ interface Forwarded {
 
 const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./bundle.ts": {
-    values: ["BankImportError", "exportBankBundleDetailed", "importBankBundle"],
-    types: ["BankExportPolicy", "BankImportPolicy"],
+    values: ["exportBankBundleDetailed"],
+    types: ["BankExportPolicy"],
+  },
+  "./bundle-import.ts": {
+    values: ["BankImportError", "importBankBundle"],
+    types: ["BankImportPolicy", "BankImportResult"],
   },
   "./export.ts": {
     values: [
@@ -64,12 +68,19 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
       "selectKnowledgePack",
       "uninstallKnowledgePack",
     ],
-    types: ["InstalledPackPort", "KnowledgePackPreview", "PackInstallPolicy", "PackReadPort"],
+    types: [
+      "InstalledPackPort",
+      "KnowledgePackPreview",
+      "PackInstallPolicy",
+      "PackReadPort",
+      "PackUninstallPolicy",
+    ],
   },
   "./okf.ts": {
     values: [
       "OKF_INDEX_FILENAME",
       "OKF_MANIFEST_FILENAME",
+      "OKF_PAGE_DIRS",
       "buildLog",
       "buildOkfBundleFromPages",
       "collectOkfPages",
@@ -132,8 +143,8 @@ const KERNEL_NAMES: Readonly<Record<string, ReadonlyArray<string>>> = {
   ],
 };
 
-const MEMBER_COUNT = 44;
-const TYPE_COUNT = 18;
+const MEMBER_COUNT = 45;
+const TYPE_COUNT = 20;
 /** Names only tests take from a module file. */
 const PRIVATE_NAMES = ["probeOriginReach", "stripOkfMachinery"] as const;
 /** The compiler codes of an import of a name a module does not export. */

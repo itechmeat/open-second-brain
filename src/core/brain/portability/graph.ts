@@ -33,7 +33,8 @@ import {
 } from "../../graph/frontmatter-relations.ts";
 import { REDACTION_PLACEHOLDER } from "../../redactor.ts";
 import { BRAIN_ROOT_REL, ensureInsideVault, isUnderBrainRoot } from "../paths.ts";
-import { realVaultRelative } from "../../path-safety.ts";
+import { isViewPageFile } from "../../fs-atomic.ts";
+import { realVaultRelative, toPosix } from "../../path-safety.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
 import { renderStub } from "../wikilink.ts";
@@ -42,7 +43,7 @@ import {
   requirePolicyOperations,
   type PlatformDirsEnv,
 } from "../../paths/index.ts";
-import type { RuleCallerPort, RulesVaultMapGroup } from "../../rules/index.ts";
+import type { RuleCallerPort, RulesGatesGroup, RulesVaultMapGroup } from "../../rules/index.ts";
 
 export const GRAPH_VERSION = "1";
 
@@ -206,9 +207,13 @@ function readExisting(path: string): { links: string[]; relations: Record<string
   return { links, relations };
 }
 
-/** The vault map readers and the settings operations the import reads from its caller. */
+/** The view folder guard the imports and the pack uninstall read from their caller. */
+export type ViewFolderGuardPort = Pick<RulesGatesGroup, "viewFolderRefusalWith">;
+
+/** The vault map readers, the settings operations and the view folder guard the import reads from its caller. */
 export type GraphImportPolicy = Pick<RulesVaultMapGroup, "loadVaultMap" | "resolveTokens"> &
-  Pick<RuleCallerPort, "getBrainSettingAt" | "carryOverBrainSetting">;
+  Pick<RuleCallerPort, "getBrainSettingAt" | "carryOverBrainSetting"> &
+  ViewFolderGuardPort;
 
 /** Every member of {@link GraphImportPolicy}, checked before the first read or write. */
 export const GRAPH_IMPORT_MEMBERS: ReadonlyArray<keyof GraphImportPolicy> = Object.freeze([
@@ -216,6 +221,7 @@ export const GRAPH_IMPORT_MEMBERS: ReadonlyArray<keyof GraphImportPolicy> = Obje
   "resolveTokens",
   "getBrainSettingAt",
   "carryOverBrainSetting",
+  "viewFolderRefusalWith",
 ]);
 
 /**
@@ -250,6 +256,10 @@ export function importVaultGraph(
     rejected: [],
   };
 
+  const isViewPath = (rel: string): boolean =>
+    opts.policy.viewFolderRefusalWith(vault, rel, "a graph import", opts.platformDirsEnv, {
+      configPath: opts.configPath,
+    }) !== null;
   const vaultMap = opts.policy.loadVaultMap(
     vault,
     opts.platformDirsEnv,
@@ -314,6 +324,16 @@ export function importVaultGraph(
       landsAt = null;
     }
     if (landsAt === null || isUnderBrainRoot(landsAt)) {
+      result.rejected.push(node.path);
+      continue;
+    }
+    // A page of the human view is the view writer's, a missing one too: the
+    // view would read an imported page as the owner's edit.
+    const named = toPosix(relative(vault, path));
+    if (
+      [named, landsAt].some((rel) => isViewPath(rel)) ||
+      (mode !== "skip" && isViewPageFile(path))
+    ) {
       result.rejected.push(node.path);
       continue;
     }

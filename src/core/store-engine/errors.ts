@@ -6,6 +6,7 @@
  */
 
 import {
+  STORE_FORMAT_VERSION,
   STORE_IDENTITY_FILE,
   STORE_LINE_CAP_BYTES,
   type StorePartition,
@@ -44,6 +45,22 @@ export class LinkedVaultStoreFolderError extends StoreOpenError {
   constructor(readonly path: string) {
     super(`${path} ${VAULT_STORE_LINK_WHY}. To use the store, ${VAULT_STORE_LINK_REMEDY}`);
     this.name = "LinkedVaultStoreFolderError";
+  }
+}
+
+/**
+ * The identity file names a store format this release does not know:
+ * appending to it, or folding it without the records this release cannot
+ * read, would damage a store a newer release keeps.
+ */
+export class StoreFormatError extends StoreOpenError {
+  constructor(path: string, format: unknown) {
+    super(
+      `${path} names store format ${JSON.stringify(format)}, which this release does not know ` +
+        `(it knows format ${STORE_FORMAT_VERSION}), so the store is not opened and nothing was ` +
+        "written to it; update Open Second Brain on this machine",
+    );
+    this.name = "StoreFormatError";
   }
 }
 
