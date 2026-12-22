@@ -18,7 +18,8 @@
  *
  * The reading is a whole-vault byte figure: it moves when a page the
  * caller may not read appears or goes, and no filtered form of it exists.
- * Below local reach (`ctx.reach`) it is therefore not reported - the same
+ * Below local reach (`withholdsPrivate`: the reach a caller named, or the
+ * mark of a pass that names none, such as the repair preview) it is therefore not reported - the same
  * local-reach rule `brain_storage` refuses its census under - and the
  * check lands the UNCERTAIN entry naming the reach instead, never a
  * quiet pass and never the figures. The check's own shell callers pass
@@ -32,7 +33,6 @@
  */
 
 import { resolveStorage } from "../policy/config-exports.ts";
-import { TRANSPORT_REACH } from "../../graph/transport-reach.ts";
 import {
   STORAGE_FORECAST_TIER,
   forecastStorageUsage,
@@ -41,6 +41,7 @@ import {
 import { measureStorageUsage } from "../../upkeep/storage/usage.ts";
 import { brainDirs } from "../paths.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
+import { withholdsPrivate } from "./store-check.ts";
 import { pushUncertain } from "../../integrity/index.ts";
 import {
   STORAGE_CAPACITY_CRITICAL_CODE,
@@ -77,7 +78,7 @@ export const storageCapacityCheck: DoctorCheck = {
     // code - fullness unknown, stated by name, no figures - and the warn
     // and critical issues are never emitted, because either would carry
     // the census in its message.
-    if (ctx.reach !== undefined && ctx.reach !== TRANSPORT_REACH.local) {
+    if (withholdsPrivate(ctx)) {
       pushUncertain(out.uncertain, {
         code: STORAGE_CAPACITY_UNMEASURED_CODE,
         path: brainDirs(ctx.vault).brain,
