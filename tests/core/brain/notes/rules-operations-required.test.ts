@@ -38,7 +38,11 @@ import { scanOpenLoops } from "../../../../src/core/commitments/open-loops.ts";
 import { renderDigest } from "../../../../src/core/delivery/digest.ts";
 import { buildTodayDashboard } from "../../../../src/core/brain/temporal/today-dashboard.ts";
 import { openClaims } from "../../../../src/core/claims/index.ts";
-import { captureSessionLifecycleEvent } from "../../../../src/core/brain/session-lifecycle.ts";
+import {
+  captureSessionLifecycleEvent,
+  lifecycleEventNeedsDedup,
+} from "../../../../src/core/brain/session-lifecycle.ts";
+import { saveSessionCheckpoint } from "../../../../src/core/brain/session-checkpoint.ts";
 import { noteOwnerGateVerdict } from "../../../../src/core/brain/notes/create-note.ts";
 import {
   previewCaptureMarker,
@@ -215,7 +219,10 @@ const OWNER_GATE = [
   "appendDecisionLedger",
   "refuseCrossOwnerWrite",
 ];
-const CAPTURE = ["loadBrainConfigDetailedAt", ...SIGNAL_WRITER];
+const CAPTURE_MARKERS = ["discoverMarkersDetailed", "isFeedbackMarker"];
+const SIGNAL_COMMIT = ["loadBrainConfigDetailedAt", ...SIGNAL_WRITER];
+const CAPTURE = [...SIGNAL_COMMIT, ...CAPTURE_MARKERS];
+const CHECKPOINT = ["appendBrainNote", ...SIGNAL_WRITER];
 const FACT_MARKER = {
   kind: "fact",
   topic: "t",
@@ -527,6 +534,25 @@ const ENTRIES: ReadonlyArray<Entry> = [
       ),
   },
   {
+    name: "lifecycleEventNeedsDedup",
+    members: CAPTURE_MARKERS,
+    // An event without text: the refusal still comes before the early return.
+    invoke: (policy) => lifecycleEventNeedsDedup({ hook_event_name: "Stop" }, policy),
+  },
+  {
+    name: "saveSessionCheckpoint",
+    members: CHECKPOINT,
+    // No diary line and a failing signal: neither hides the missing member.
+    invoke: (policy) =>
+      saveSessionCheckpoint(vault, {
+        policy,
+        platformDirsEnv: processDirsEnv(),
+        sessionId: "session",
+        agent: "claude",
+        signals: [{ topic: "", signal: "positive", principle: "" }],
+      }),
+  },
+  {
     name: "routeExtractedFacts",
     members: SIGNAL_WRITER,
     invoke: (policy) =>
@@ -557,7 +583,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     name: "commitExtractedSignals",
-    members: CAPTURE,
+    members: SIGNAL_COMMIT,
     invoke: async (policy) => {
       const { commitExtractedSignals } = await openRules().extraction();
       return commitExtractedSignals(

@@ -14,6 +14,7 @@ import type {
   RetiredReadPolicy,
   WikilinkRetargetPolicy,
   SessionSubmitPolicy,
+  NotesLogGroup,
   NotesMarkersGroup,
   NotesPageIdsGroup,
   NotesRecordReadsGroup,
@@ -263,6 +264,12 @@ export async function intakeReviewOperations(): Promise<IntakeReviewPort> {
     stageForReview: notes.stageForReview,
     markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR,
   };
+}
+
+/** The log note writer a session checkpoint appends its diary line with. */
+export async function logNoteOperation(): Promise<NotesLogGroup> {
+  const notes = await (await import("../core/brain/notes/index.ts")).openNotes().groups("log");
+  return { appendBrainNote: notes.appendBrainNote };
 }
 
 /** What a write batch reads beside a note write: the evidence writer and its judges. */

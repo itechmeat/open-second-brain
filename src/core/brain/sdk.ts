@@ -32,7 +32,6 @@ import { openPolicy } from "./policy/index.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import type { DestructiveSnapshotGate } from "./types.ts";
 import { openNotes, type CreateNoteInput, type CreateNoteResult } from "./notes/index.ts";
-import { createNote } from "./notes/create-note.ts";
 import type { ExportedPreferencesJson, LlmsTxtExport } from "./portability/export.ts";
 import {
   exportPreferencesJson,
@@ -177,6 +176,9 @@ async function productOperations(): Promise<BrainSdkOperations> {
 }
 
 const PRODUCT_OPERATIONS: BrainSdkOperations = Object.freeze(await productOperations());
+
+/** The note writer, loaded with this file so that the method stays synchronous. */
+const { createNote } = await openNotes().create();
 
 /**
  * Build an in-process Brain facade bound to one vault. Each method

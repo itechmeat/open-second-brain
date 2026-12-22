@@ -703,6 +703,21 @@ export async function packInstallOperations(): Promise<PackInstallPolicy> {
   };
 }
 
+/** The marker operations the capture of a session event reads. */
+export async function captureMarkerOperations(): Promise<
+  Pick<NotesMarkersGroup, "discoverMarkersDetailed" | "isFeedbackMarker">
+> {
+  const notes = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("markers");
+  return {
+    discoverMarkersDetailed: notes.discoverMarkersDetailed,
+    isFeedbackMarker: notes.isFeedbackMarker,
+  };
+}
+
 /** What a bank bundle import reads: the vault map and the restore of its preferences. */
 export async function bankImportOperations(): Promise<BankImportPolicy> {
   return { ...(await packInstallOperations()), ...(await graphImportOperations()) };

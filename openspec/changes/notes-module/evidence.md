@@ -248,3 +248,19 @@ Measured against the tree that holds the first group and the change `link-graph-
 | MCP resources `o2b://digest/latest`, `o2b://status`, `o2b://backlinks/{id}` | 1613, 1605, 1611 | 1608, 1599, 1605 |
 
 The 23 hook entries load the same number of files as on the base. Exit code, answer and written files of each route are those of the base, apart from times, run ids and index paths. `tests/cli/notes-caller-routes.test.ts` and `tests/mcp/notes-caller-routes.test.ts` pin the routes that take the operations.
+
+## Third group of the synchronous importers (design Decision 16)
+
+Measured against the tree that holds the first two groups and the changes `link-graph-module` and `portability-module`. The load comparison of `core/brain/notes` prints `findings 0`; its five added load points are the files that now load where an event or a tool asks for them: the handoff writer, the feedback check, the response reader, the idea lineage and the note history. No importer under `src/` or `hooks/` keeps a recorded edge into the module.
+
+| Route | Base files | Head files |
+| --- | --- | --- |
+| Hook `session-capture`: prompt, marked prompt, tool use, session start and end, compaction | 647 each | 645 each |
+| Hook `session-capture`: marked prompt handed to the worker | 637 | 635 |
+| Hook `session-capture`: replayed feedback call, handoff note | 661, 647 | 661, 647 |
+| CLI `session-hook` | 743 | 741 |
+| MCP `brain_session_checkpoint`, with and without a diary line | 1593 | 1593 |
+| MCP `brain_idea_lineage`, `brain_note_history` | 1585 each | 1583 each |
+| MCP `brain_trigger` list, `o2b://status` | 1585, 1593 | 1582, 1590 |
+
+The other hook entries load the same number of files as on the base. In 120 interleaved runs each, the median processor time of the whole hook is 309.1 milliseconds for an ordinary prompt against 308.6 on the base (95 percent intervals 308.8 to 309.7 and 308.0 to 309.5) and 333.9 for a marked prompt against 334.3. Every event leaves the same number of store records as on the base. The route tests pin the hook, command and tool routes above, and the pins of the notes, link graph and portability route tests are lowered to the figures of this tree.

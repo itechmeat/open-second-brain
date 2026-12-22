@@ -161,21 +161,21 @@ Every command and tool registered by `core/brain/notes` whose handler reaches no
 
 ### Requirement: Handlers without a notes edge stay as they are
 
-Owned registrations whose handler reaches no notes code (`note-history`, `tiers`, `synthesis-tools` and `admin-tools`) SHALL keep their registrations and take no door. A command or tool file of another module that reaches notes code SHALL take it through the door as the owned handlers do, so that no file under `src/cli/` or `src/mcp/` imports an inner notes file.
+Owned registrations whose handler reaches no notes code (`note-history`, `tiers` and `admin-tools`, and the tools of `synthesis-tools` other than `brain_session_checkpoint`) SHALL keep their registrations and take no door. A command or tool file of another module that reaches notes code SHALL take it through the door as the owned handlers do, so that no file under `src/cli/` or `src/mcp/` imports an inner notes file.
 
 #### Scenario: A non-owned handler
 
 - **WHEN** the baseline is read after the declaration
 - **THEN** it holds no D1 entry from a file under `src/cli/` or `src/mcp/` to a file of the module
 
-### Requirement: Synchronous callers of other domain modules keep their recorded edges until their own change
+### Requirement: No source file outside the module keeps a recorded edge into it
 
-An importer under `src/core/` that calls a notes operation synchronously below its entry SHALL keep the edge that the declaration records, with the disposition of design Decision 13 item 9, and no other source file SHALL hold one. The number of those importers SHALL only fall.
+A file under `src/` or `hooks/` outside the module SHALL reach a notes operation through the door, or take it from its caller, and the baseline SHALL hold no edge from such a file to an inner file of the module.
 
 #### Scenario: The recorded importers
 
-- **WHEN** the D1 entries whose target lies in the module and whose file lies under `src/` are listed
-- **THEN** they name the three files design Decision 13 item 9 lists as staying and no other
+- **WHEN** the D1 entries whose target lies in the module and whose file lies under `src/` or `hooks/` are listed
+- **THEN** the list is empty
 
 ### Requirement: A synchronous importer takes notes operations from its caller
 
@@ -195,6 +195,16 @@ A function of another module that reads a notes operation synchronously SHALL ta
 
 - **WHEN** the doctor pass, the repair, the stale dependency audit or the lint of written pages runs without one of its members
 - **THEN** it raises a `TypeError` naming that member before any check runs, and no report is returned
+
+#### Scenario: A session save or capture
+
+- **WHEN** a session checkpoint runs without `appendBrainNote`, with or without a diary line, or a session capture or its dedup check runs without a marker reader
+- **THEN** it raises a `TypeError` naming that member, no item is collected as failed, and nothing is written
+
+#### Scenario: The published SDK call
+
+- **WHEN** a program calls `createBrain(vault)` with the vault alone and then `createNote`
+- **THEN** the note is written synchronously, as before
 
 #### Scenario: The review queue is missing
 

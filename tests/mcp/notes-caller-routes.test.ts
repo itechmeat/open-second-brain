@@ -53,7 +53,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { operation: "list" },
     answer: DONE,
     readsRules: false,
-    pin: 1591,
+    pin: 1582,
     base: 1684,
   },
   {
@@ -62,7 +62,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { operation: "history" },
     answer: DONE,
     readsRules: false,
-    pin: 1591,
+    pin: 1582,
     base: 1684,
   },
   {
@@ -72,7 +72,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { operation: "dismiss", id: "trg-absent" },
     answer: { isError: true, code: "trigger_transition_refused" },
     readsRules: false,
-    pin: 1591,
+    pin: 1582,
     base: 1684,
   },
   {
@@ -81,7 +81,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { operation: "scan" },
     answer: DONE,
     readsRules: true,
-    pin: 1611,
+    pin: 1602,
     base: 1684,
   },
   {
@@ -90,7 +90,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { mode: "archive_get", hash: HASH },
     answer: DONE,
     readsRules: false,
-    pin: 1591,
+    pin: 1582,
     base: 1684,
   },
   {
@@ -99,7 +99,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { mode: "scan" },
     answer: DONE,
     readsRules: false,
-    pin: 1591,
+    pin: 1582,
     base: 1684,
   },
   {
@@ -108,7 +108,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { mode: "refresh", dry_run: true },
     answer: DONE,
     readsRules: false,
-    pin: 1599,
+    pin: 1590,
     base: 1684,
   },
   {
@@ -117,7 +117,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { mode: "apply", ids: ["absent"], dry_run: true },
     answer: DONE,
     readsRules: true,
-    pin: 1604,
+    pin: 1595,
     base: 1684,
   },
   {
@@ -126,7 +126,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { action: "list" },
     answer: DONE,
     readsRules: false,
-    pin: 1591,
+    pin: 1582,
     base: 1660,
   },
   {
@@ -135,7 +135,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { action: "write", target: "Ghost", apply: true },
     answer: DONE,
     readsRules: true,
-    pin: 1614,
+    pin: 1605,
     base: 1684,
   },
   {
@@ -149,7 +149,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     answer: DONE,
     readsRules: false,
-    pin: 1604,
+    pin: 1595,
     base: 1684,
   },
   {
@@ -158,7 +158,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { file_path: "source.md" },
     answer: DONE,
     readsRules: true,
-    pin: 1614,
+    pin: 1605,
     base: 1677,
   },
   {
@@ -167,7 +167,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { source_path: "source.md", claims: [{ text: "The sky is blue." }] },
     answer: DONE,
     readsRules: false,
-    pin: 1594,
+    pin: 1585,
     base: 1618,
   },
   {
@@ -176,7 +176,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { view: "today" },
     answer: DONE,
     readsRules: true,
-    pin: 1609,
+    pin: 1600,
     base: 1629,
   },
   {
@@ -185,7 +185,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { view: "digest" },
     answer: DONE,
     readsRules: false,
-    pin: 1606,
+    pin: 1597,
     base: 1626,
   },
   {
@@ -194,7 +194,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { view: "operator" },
     answer: DONE,
     readsRules: true,
-    pin: 1611,
+    pin: 1602,
     base: 1628,
   },
   {
@@ -203,7 +203,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: {},
     answer: DONE,
     readsRules: true,
-    pin: 1611,
+    pin: 1602,
     base: 1628,
   },
   {
@@ -212,7 +212,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: {},
     answer: DONE,
     readsRules: true,
-    pin: 1611,
+    pin: 1602,
     base: 1612,
   },
   {
@@ -221,7 +221,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: {},
     answer: DONE,
     readsRules: true,
-    pin: 1611,
+    pin: 1605,
     base: 1612,
   },
   {
@@ -234,7 +234,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     answer: DONE,
     readsRules: false,
-    pin: 1597,
+    pin: 1588,
     base: 1597,
   },
   {
@@ -243,7 +243,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { path: "Notes/new.md", content: "see [[pref-none]]" },
     answer: DONE,
     readsRules: true,
-    pin: 1612,
+    pin: 1603,
     base: 1613,
   },
   {
@@ -252,8 +252,41 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { action: "correct", target: "source.md", value: "x" },
     answer: DONE,
     readsRules: true,
-    pin: 1610,
+    pin: 1601,
     base: 1634,
+  },
+  {
+    label: "brain_session_checkpoint",
+    name: "brain_session_checkpoint",
+    args: {
+      session_id: "route-pin",
+      request: "Pin the route.",
+      diary: "The route is pinned.",
+      signals: [{ topic: "route-pin", signal: "positive", principle: "Pin every route" }],
+    },
+    answer: DONE,
+    readsRules: false,
+    pin: 1593,
+    base: 1593,
+  },
+  {
+    // An id the fixture does not hold: the tool loads its reader and refuses the id by name.
+    label: "brain_idea_lineage",
+    name: "brain_idea_lineage",
+    args: { id: "pref-route-pin" },
+    answer: { isError: true, code: "invalid_params" },
+    readsRules: false,
+    pin: 1583,
+    base: 1585,
+  },
+  {
+    label: "brain_note_history",
+    name: "brain_note_history",
+    args: { path: "source.md" },
+    answer: DONE,
+    readsRules: false,
+    pin: 1583,
+    base: 1585,
   },
 ];
 
@@ -320,15 +353,15 @@ interface ResourceRead {
 }
 
 const RESOURCES: ReadonlyArray<ResourceRead> = [
-  { uri: "o2b://preferences/active", opens: false, pin: 1599, base: 1626 },
-  { uri: "o2b://lessons", opens: false, pin: 1599, base: 1626 },
-  { uri: "o2b://digest/latest", opens: true, pin: 1608, base: 1626 },
-  { uri: "o2b://status", opens: false, pin: 1599, base: 1626 },
-  { uri: "o2b://preference/pref-route-pin", opens: false, pin: 1599, base: 1626 },
-  { uri: "o2b://rule-topic/route-pin", opens: false, pin: 1599, base: 1626 },
-  { uri: "o2b://topic/route-pin", opens: false, pin: 1599, base: 1626 },
-  { uri: "o2b://log/2026-06-01", opens: false, pin: 1599, base: 1626 },
-  { uri: "o2b://backlinks/pref-route-pin", opens: false, pin: 1605, base: 1626 },
+  { uri: "o2b://preferences/active", opens: false, pin: 1590, base: 1626 },
+  { uri: "o2b://lessons", opens: false, pin: 1590, base: 1626 },
+  { uri: "o2b://digest/latest", opens: true, pin: 1599, base: 1626 },
+  { uri: "o2b://status", opens: false, pin: 1590, base: 1626 },
+  { uri: "o2b://preference/pref-route-pin", opens: false, pin: 1590, base: 1626 },
+  { uri: "o2b://rule-topic/route-pin", opens: false, pin: 1590, base: 1626 },
+  { uri: "o2b://topic/route-pin", opens: false, pin: 1590, base: 1626 },
+  { uri: "o2b://log/2026-06-01", opens: false, pin: 1590, base: 1626 },
+  { uri: "o2b://backlinks/pref-route-pin", opens: false, pin: 1596, base: 1626 },
 ];
 
 const NOTES_OPENER = "src/core/brain/notes/open.ts";

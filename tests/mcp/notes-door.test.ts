@@ -59,7 +59,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { text: "route pin note" },
     answer: { agent: AGENT },
     opens: true,
-    pin: 1599,
+    pin: 1585,
     base: 1655,
   },
   {
@@ -68,7 +68,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: {},
     answer: { action: "list", total_matched: 0, writes: [] },
     opens: true,
-    pin: 1604,
+    pin: 1589,
     base: 1655,
   },
   {
@@ -77,7 +77,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { action: "plan_revert", agent: "nobody" },
     answer: { action: "plan_revert", entries: [] },
     opens: true,
-    pin: 1604,
+    pin: 1589,
     base: 1655,
   },
   {
@@ -86,7 +86,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: {},
     answer: { total_matched: 0, destinations: [] },
     opens: true,
-    pin: 1604,
+    pin: 1589,
     base: 1655,
   },
   {
@@ -96,7 +96,7 @@ const ROUTES: ReadonlyArray<Route> = [
     answer: { created: true, outcome: "created", path: "Notes/z.md" },
     opens: true,
     note: ["Notes/z.md", "fresh body"],
-    pin: 1613,
+    pin: 1603,
     base: 1665,
   },
   {
@@ -106,7 +106,7 @@ const ROUTES: ReadonlyArray<Route> = [
     answer: { updated: true, path: "Notes/a.md" },
     opens: true,
     note: ["Notes/a.md", "new body"],
-    pin: 1617,
+    pin: 1608,
     base: 1665,
   },
   {
@@ -116,7 +116,7 @@ const ROUTES: ReadonlyArray<Route> = [
     answer: { appended: true, path: "Notes/a.md" },
     opens: true,
     note: ["Notes/a.md", "one more line"],
-    pin: 1617,
+    pin: 1608,
     base: 1665,
   },
   {
@@ -128,7 +128,7 @@ const ROUTES: ReadonlyArray<Route> = [
     answer: { applied: 1 },
     opens: true,
     note: ["Notes/y.md", "batch body"],
-    pin: 1617,
+    pin: 1608,
     base: 1665,
   },
   {
@@ -137,7 +137,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { op: "open", target: "Brain/notes/x.md" },
     answer: { status: "needs-llm-step", target_path: "Brain/notes/x.md" },
     opens: true,
-    pin: 1606,
+    pin: 1592,
     base: 1655,
   },
   {
@@ -146,7 +146,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { op: "list" },
     answer: { total: 0, sessions: [] },
     opens: true,
-    pin: 1606,
+    pin: 1592,
     base: 1655,
   },
   {
@@ -156,7 +156,7 @@ const ROUTES: ReadonlyArray<Route> = [
     answer: { action: "rename", from: "Notes/a.md", to: "Notes/b.md", applied: false },
     opens: true,
     note: ["Notes/a.md", "body [[Ghost]]"],
-    pin: 1612,
+    pin: 1600,
     base: 1658,
   },
   {
@@ -166,7 +166,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { action: "list" },
     answer: { state: "index_missing", targets: [] },
     opens: false,
-    pin: 1597,
+    pin: 1582,
     base: 1655,
   },
   {
@@ -175,7 +175,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { action: "write", target: "Ghost" },
     answer: { action: "write", target: "Ghost", path: "Ghost.md", applied: false },
     opens: true,
-    pin: 1617,
+    pin: 1605,
     base: 1666,
   },
 ];

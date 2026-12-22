@@ -72,6 +72,7 @@ const rules = await openRules().groups(
 
 const notes = await openNotes().groups(
   "artifacts",
+  "log",
   "markers",
   "pageIds",
   "pending",
@@ -83,14 +84,17 @@ const notes = await openNotes().groups(
 /** The notes operations the synchronous functions of other modules read from their caller. */
 type NotesPortOperations = Pick<
   NotesGroupsOf<
-    "artifacts" | "markers" | "pageIds" | "pending" | "recordReads" | "retarget" | "walk"
+    "artifacts" | "log" | "markers" | "pageIds" | "pending" | "recordReads" | "retarget" | "walk"
   >,
   | "MergeChainError"
+  | "appendBrainNote"
   | "assertStagedTargetsAtReach"
   | "basenameCollides"
   | "buildNoteWalkRules"
   | "collectAllBasenames"
   | "discoverMarkers"
+  | "discoverMarkersDetailed"
+  | "isFeedbackMarker"
   | "listPendingLane"
   | "listPendingPages"
   | "pageIdToPath"
@@ -199,11 +203,14 @@ export const testRulePolicy: RuleCallerPort &
   resolveTokens: rules.resolveTokens,
   ...testMarkerGrammar,
   MergeChainError: notes.MergeChainError,
+  appendBrainNote: notes.appendBrainNote,
   assertStagedTargetsAtReach: notes.assertStagedTargetsAtReach,
   basenameCollides: notes.basenameCollides,
   buildNoteWalkRules: notes.buildNoteWalkRules,
   collectAllBasenames: notes.collectAllBasenames,
   discoverMarkers: notes.discoverMarkers,
+  discoverMarkersDetailed: notes.discoverMarkersDetailed,
+  isFeedbackMarker: notes.isFeedbackMarker,
   listPendingLane: notes.listPendingLane,
   listPendingPages: notes.listPendingPages,
   pageIdToPath: notes.pageIdToPath,
