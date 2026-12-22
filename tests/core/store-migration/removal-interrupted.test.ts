@@ -4,7 +4,8 @@
  * every file that was in the vault is afterwards whole in the vault or in
  * the archive, and only a removal that archived everything says so.
  */
-import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import {
   cpSync,
   existsSync,
@@ -341,6 +342,33 @@ describe("a tree put back into the vault across volumes", () => {
     const message = autoRemovalNoticeFor(state!, new Date(AT), true)!.message;
     expect(message.split(replaced)).toHaveLength(2);
     expect(existsSync(earlier)).toBe(true);
+  });
+
+  test("an automatic removal names the folder a failed move displaced a page into", () => {
+    const r = heldBack();
+    r.a.write(PAGE, "written since\n");
+    const replaced = `${r.archive}.replaced`;
+    expect(existsSync(replaced)).toBe(false);
+    const real = fs.cpSync;
+    const spy = spyOn(fs, "cpSync").mockImplementation(((...args: Parameters<typeof fs.cpSync>) => {
+      if (String(args[0]) === at(r.a.vault, PAGE)) {
+        throw Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" });
+      }
+      return real(...args);
+    }) as never);
+    const setting = process.env[AUTO_STORE_MIGRATION_ENV];
+    process.env[AUTO_STORE_MIGRATION_ENV] = "true";
+    let state: AutoRemovalState | null = null;
+    try {
+      state = runAutoLegacyRemoval(r.a.vault, { now: new Date(AT) });
+    } finally {
+      spy.mockRestore();
+      if (setting === undefined) delete process.env[AUTO_STORE_MIGRATION_ENV];
+      else process.env[AUTO_STORE_MIGRATION_ENV] = setting;
+    }
+    expect(state).toMatchObject({ outcome: "refused", replaced });
+    expect(state!.reason).toMatch(/ENOSPC/);
+    expect(readFileSync(at(replaced, PAGE), "utf8")).toBe(r.before.get(PAGE)!);
   });
 
   test("a page an earlier release put back by half refuses, and changes nothing", () => {

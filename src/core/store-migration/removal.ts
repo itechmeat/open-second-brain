@@ -528,6 +528,19 @@ export function readRemovalInProgress(store: StoreHandle): RemovalInProgress | n
   return null;
 }
 
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** Name the folder of versions a stopped removal displaced, when it left one. */
+function withReplacedFolder(store: StoreHandle, vault: string, error: unknown): unknown {
+  if (error instanceof RemovalStoppedError) return error;
+  const journal = readRemovalInProgress(store);
+  if (journal === null || !sameVaultPath(journal.vault, vault)) return error;
+  const replaced = replacedKept(vault, journal.archive, migrationCatalogue(vault));
+  return replaced === undefined ? error : new RemovalStoppedError(messageOf(error), replaced);
+}
+
 export interface RemovalOptions {
   readonly force?: boolean;
   readonly agent: string;
@@ -657,7 +670,7 @@ export function removeLegacyTree(
     return removeUnderGate(vault, store, options, { catalogue, roots, resumed });
   } catch (error) {
     failure = { error };
-    throw error;
+    throw withReplacedFolder(store, vault, error);
   } finally {
     releaseGateAfter(vault, runId, failure);
   }
