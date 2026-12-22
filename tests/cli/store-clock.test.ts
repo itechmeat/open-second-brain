@@ -148,6 +148,38 @@ describe("store clock restore", () => {
     expect(JSON.parse(readFileSync(clock, "utf8"))).toEqual({ hlc: `${AHEAD}.0` });
   });
 
+  test("says in text and JSON that the clock was set far ahead of this machine's date", async () => {
+    const clock = await damagedStore();
+    put(SHARD, line({ device: "dev-a", physical: AHEAD, id: 1 }));
+    const text = await cli(["clock", "restore"]);
+    expect(text.returncode).toBe(0);
+    expect(text.stdout).toMatch(
+      /Warning: the clock now stands \d{5} days ahead of this machine's date/,
+    );
+    writeFileSync(clock, "half a clo");
+    const answer = JSON.parse((await cli(["clock", "restore", "--json"])).stdout);
+    expect(answer.ahead_ms).toBeGreaterThan(24 * 60 * 60 * 1000);
+    expect(answer.warning).toContain("days ahead");
+  });
+
+  test("names the records of other devices it left out, with their number and the reason", async () => {
+    const clock = await damagedStore();
+    const rel = "events/dev-b/2126-01.jsonl";
+    const lines = [1, 2].map((id) => line({ device: "dev-b", physical: AHEAD + id, id }));
+    put(rel, lines.join(""));
+    const text = await cli(["clock", "restore"]);
+    expect(text.returncode).toBe(0);
+    expect(text.stdout).toContain("Left out, records of other devices:");
+    expect(text.stdout).toContain(`shared/${rel}: 2 records are stamped more than a day ahead`);
+    expect(text.stdout).toContain("check the date");
+    expect(text.stdout).not.toContain("Warning");
+    writeFileSync(clock, "half a clo");
+    const answer = JSON.parse((await cli(["clock", "restore", "--json"])).stdout);
+    expect(answer.left_out).toMatchObject([{ shard: `shared/${rel}`, records: 2 }]);
+    expect(answer).toMatchObject({ ahead_ms: 0, unreadable_lines: [] });
+    expect(answer).not.toHaveProperty("warning");
+  });
+
   test("says what to do about a clock that cannot be read, and changes nothing", async () => {
     const clock = await damagedStore();
     rmSync(clock);

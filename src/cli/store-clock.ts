@@ -8,7 +8,8 @@
  * Exit codes: 0 for an answer (`restored`, or `valid` when the clock reads
  * and was left as it is), 1 for a refusal (`no-store`, `partition-lost`,
  * `store-open-error`, `store-root-in-vault`, `config`, `no-device`,
- * `incomplete-store`, `clock-unreadable`, `clock-busy`), 2 for a broken
+ * `incomplete-store`, `clock-unreadable`, `clock-busy`,
+ * `clock-out-of-range`), 2 for a broken
  * argv. Under `--json` every refusal and usage error is a
  * `{ ok: false, reason, error }` answer on stdout.
  */
@@ -41,12 +42,12 @@ const EXIT = Object.freeze({ ok: 0, refused: 1, usage: 2 } as const);
 const LIMITS =
   "Not covered: a record of this device that is on no shard here (a partition this machine does " +
   "not hold, a lost shard, a quarantined line), and a stamp taken over from another device whose " +
-  "record is no longer here. If such a record comes back, a new one may order before it.";
+  "record is no longer here or was left out. If such a record comes back, a new one may order before it.";
 
 /** A refusal of this verb itself, with its JSON reason. */
 class ClockVerbRefusal extends Error {
   constructor(
-    readonly reason: "no-device" | "clock-unreadable" | "clock-busy",
+    readonly reason: "no-device" | "clock-unreadable" | "clock-busy" | "clock-out-of-range",
     message: string,
   ) {
     super(message);
@@ -120,6 +121,12 @@ function restoreHere(
     const result = restoreClock({ root: store.root, deviceStateDir, device, partitions, force });
     return { path, result };
   } catch (err) {
+    if (err instanceof RangeError) {
+      throw new ClockVerbRefusal(
+        "clock-out-of-range",
+        `${err.message}. Correct this machine's date, then run the command again`,
+      );
+    }
     const code = (err as NodeJS.ErrnoException).code;
     if (typeof code !== "string") throw err;
     if (code === "ELOCKED") {
@@ -146,9 +153,25 @@ function renderText(path: string, result: ClockRestoreResult): string {
     ...(result.kept !== null ? [`The damaged file is kept as ${result.kept}.`] : []),
     ...(result.uncounted.length > 0 ? ["Not counted, because it could not be read whole:"] : []),
     ...result.uncounted.map((s) => `  ${s.shard}: ${s.reason}`),
+    ...(result.leftOut.length > 0 ? ["Left out, records of other devices:"] : []),
+    ...result.leftOut.map((s) => `  ${s.shard}: ${s.reason}`),
+    ...(result.unreadable.length > 0 ? ["Counted, though no reader accepts the line:"] : []),
+    ...result.unreadable.map((s) => `  ${s.shard}: ${s.reason}`),
+    ...(result.aheadMs > 0 ? [aheadWarning(result.aheadMs)] : []),
     LIMITS,
   ];
   return `${lines.join("\n")}\n`;
+}
+
+/** Said whenever the clock was set far ahead: until then every new record carries its date. */
+function aheadWarning(aheadMs: number): string {
+  const days = Math.floor(aheadMs / (24 * 60 * 60 * 1000));
+  return (
+    `Warning: the clock now stands ${days} day${days === 1 ? "" : "s"} ahead of this machine's ` +
+    "date, because a record of this device is stamped there. New records carry that date until " +
+    "this machine reaches it, and other devices do not take the stamp over. If this machine's " +
+    "date is behind, correct it."
+  );
 }
 
 function renderJson(path: string, result: ClockRestoreResult): string {
@@ -159,6 +182,10 @@ function renderJson(path: string, result: ClockRestoreResult): string {
     clock: formatHlc(result.clock),
     kept: result.kept,
     uncounted: result.uncounted,
+    left_out: result.leftOut,
+    unreadable_lines: result.unreadable,
+    ahead_ms: result.aheadMs,
+    ...(result.aheadMs > 0 ? { warning: aheadWarning(result.aheadMs) } : {}),
     ...(result.status === "restored" ? { limits: LIMITS } : {}),
   };
   return `${JSON.stringify(body, sortedReplacer, 2)}\n`;

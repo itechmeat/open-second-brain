@@ -24,12 +24,15 @@ import {
   type ClockRestoreInput,
 } from "../../../src/core/store/clock-restore.ts";
 import { clockFilePath, observeClock, readClock } from "../../../src/core/store/clock-store.ts";
+import { readShard } from "../../../src/core/store/reader.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
 import {
   compareHlc,
+  compareRecords,
   HLC_MAX_DRIFT_MS,
   parseHlc,
   StoreClockDamagedError,
+  type StoreRecord,
 } from "../../../src/core/store-engine/index.ts";
 import { blobLine, line } from "../../contract/store-door/fixtures.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
@@ -73,6 +76,15 @@ function restore(options: Partial<ClockRestoreInput> = {}) {
   });
 }
 
+function thrownBy(fn: () => unknown): unknown {
+  try {
+    fn();
+  } catch (err) {
+    return err;
+  }
+  throw new Error("nothing was thrown");
+}
+
 const own = (physical: number, id: number): string => line({ device: "dev-a", physical, id });
 const peer = (physical: number, id: number): string => line({ device: "dev-peer", physical, id });
 
@@ -80,18 +92,65 @@ describe("the floor", () => {
   test("is this device's newest record in any partition, however far ahead of the wall clock", () => {
     const ahead = NOW + 40 * HLC_MAX_DRIFT_MS;
     put(OWN, own(NOW - 5, 1));
-    put(OWN, own(ahead, 2), "private");
+    put("events/dev-a/2026-02.jsonl", own(ahead, 2), "private");
     damage();
     const result = restore();
     expect(result.status).toBe("restored");
     expect(result.clock).toEqual({ physical: ahead, counter: 0 });
     expect(readClock(store.deviceStateDir, "dev-a")).toEqual(result.clock);
+    expect(result.aheadMs).toBe(ahead - NOW);
   });
 
   test("is a peer's record within the drift bound, and never one beyond it", () => {
     put(PEER, peer(NOW + HLC_MAX_DRIFT_MS, 1) + peer(NOW + HLC_MAX_DRIFT_MS + 1, 2));
     damage();
-    expect(restore().clock).toEqual({ physical: NOW + HLC_MAX_DRIFT_MS, counter: 0 });
+    const result = restore();
+    expect(result.clock).toEqual({ physical: NOW + HLC_MAX_DRIFT_MS, counter: 0 });
+    expect(result.aheadMs).toBe(0);
+  });
+
+  test("a peer's records beyond the drift bound are named, with their number and the reason", () => {
+    const beyond = NOW + HLC_MAX_DRIFT_MS + 1;
+    put(PEER, peer(NOW, 1) + peer(beyond, 2) + peer(beyond + 5, 3));
+    put(PEER, peer(beyond, 4), "private");
+    damage();
+    const { leftOut } = restore();
+    expect(leftOut.map(({ shard, records }) => ({ shard, records }))).toEqual([
+      { shard: `shared/${PEER}`, records: 2 },
+      { shard: `private/${PEER}`, records: 1 },
+    ]);
+    for (const { reason } of leftOut) expect(reason).toContain("ahead of this machine's date");
+  });
+
+  test("a record of this device in a shard of another month is not taken over, but named", () => {
+    const elsewhere = Date.UTC(2126, 0, 15);
+    put(OWN, own(NOW - 5, 1) + own(elsewhere, 2) + own(elsewhere + 1, 3));
+    damage();
+    const refused = thrownBy(() => restore()) as ClockRestoreIncompleteError;
+    expect(refused).toBeInstanceOf(ClockRestoreIncompleteError);
+    expect(refused.shards).toHaveLength(1);
+    expect(refused.message).toContain(`shared/${OWN}`);
+    expect(refused.message).toContain("2 records");
+    expect(refused.message).toContain("2126-01");
+    expect(readFileSync(clock, "utf8")).toBe("{not a clock");
+    const forced = restore({ force: true });
+    expect(forced.clock).toEqual({ physical: NOW, counter: 0 });
+    expect(forced.uncounted).toEqual([...refused.shards]);
+  });
+
+  test("a peer's record in a shard of another month is left out and named", () => {
+    put("events/dev-peer/2025-12.jsonl", peer(NOW + 5, 1));
+    damage();
+    const result = restore();
+    expect(result.clock).toEqual({ physical: NOW, counter: 0 });
+    expect(result.leftOut).toHaveLength(1);
+    expect(result.leftOut[0]!.reason).toContain("2026-01");
+  });
+
+  test("the wall clock past the last year a shard is named by is refused, and nothing is saved", () => {
+    damage();
+    expect(() => restore({ now: () => Date.UTC(10_000, 0, 1) })).toThrow(/year 9999/);
+    expect(readFileSync(clock, "utf8")).toBe("{not a clock");
   });
 
   test("is the wall clock when every record is behind it", () => {
@@ -139,6 +198,9 @@ describe("the file", () => {
       clock: { physical: NOW + 9, counter: 0 },
       kept: null,
       uncounted: [],
+      leftOut: [],
+      unreadable: [],
+      aheadMs: 0,
     });
   });
 
@@ -150,6 +212,9 @@ describe("the file", () => {
       clock: { physical: 5, counter: 0 },
       kept: null,
       uncounted: [],
+      leftOut: [],
+      unreadable: [],
+      aheadMs: 0,
     });
     expect(readFileSync(clock, "utf8")).toBe('{"hlc":"5.0"}\n');
   });
@@ -249,5 +314,98 @@ describe("the older clock code", () => {
     expect(observeClock(store.deviceStateDir, "dev-a", remote, () => NOW)).toBeNull();
     expect(readFileSync(clock, "utf8")).toBe("half a clo");
     expect(existsSync(`${clock}.lock`)).toBe(false);
+  });
+});
+
+describe("a line stamped past the largest counter", () => {
+  const LARGEST = 9_999_999_999;
+  const AT = NOW + 60_000;
+  /** What an older release wrote after the largest counter: a stamp no reader accepts. */
+  const overlong = (device: string, physical: number, id: number, counter = LARGEST + 1): string =>
+    line({ device, physical, counter: 0, id }).replace(
+      `"hlc":"${physical}.0"`,
+      `"hlc":"${physical}.${counter}"`,
+    );
+  const readable = (): StoreRecord[] =>
+    readShard(join(store.root, "shared", OWN), { partitionRoot: join(store.root, "shared") })
+      .records.map((r) => r.record)
+      .filter((r) => r.device === "dev-a");
+
+  for (const [name, after] of [
+    ["the last line", ""],
+    ["a line before others", own(NOW - 1, 9)],
+  ] as const) {
+    test(`${name}: restore goes past it without --force, names it and changes no line`, () => {
+      const path = put(
+        OWN,
+        line({ device: "dev-a", physical: AT, counter: LARGEST, id: 1 }) +
+          overlong("dev-a", AT, 2) +
+          after,
+      );
+      const bytes = readFileSync(path, "utf8");
+      damage(`{"hlc":"${AT}.${LARGEST + 1}"}`);
+      const result = restore();
+      expect(result.clock).toEqual({ physical: AT + 1, counter: 0 });
+      expect(result.uncounted).toEqual([]);
+      expect(result.unreadable).toHaveLength(1);
+      expect(result.unreadable[0]!.shard).toBe(`shared/${OWN}`);
+      expect(result.unreadable[0]!.reason).toContain(`${AT}.${LARGEST + 1}`);
+      const before = readable();
+      const input = {
+        partition: "shared",
+        stream: "events",
+        kind: "k",
+        agent: "t",
+        body: {},
+      } as const;
+      const next = appendRecord(store, input, { now: () => NOW }).record;
+      expect(readFileSync(path, "utf8").startsWith(bytes)).toBe(true);
+      const now = readable();
+      expect(now.map((r) => r.id)).toEqual([...before.map((r) => r.id), next.id]);
+      for (const r of before) expect(compareRecords(r, next)).toBeLessThan(0);
+      expect(compareHlc(parseHlc(next.hlc)!, { physical: AT, counter: LARGEST })).toBeGreaterThan(
+        0,
+      );
+    });
+  }
+
+  test("with --force, beside another damaged line, the next record is readable too", () => {
+    put(OWN, `${overlong("dev-a", AT, 2)}not a record\n${own(NOW - 1, 3)}`);
+    damage();
+    expect(() => restore()).toThrow(ClockRestoreIncompleteError);
+    expect(restore({ force: true }).clock).toEqual({ physical: AT + 1, counter: 0 });
+    const input = {
+      partition: "shared",
+      stream: "events",
+      kind: "k",
+      agent: "t",
+      body: {},
+    } as const;
+    const next = appendRecord(store, input, { now: () => NOW }).record;
+    expect(readable().map((r) => r.id)).toContain(next.id);
+  });
+
+  test("behind a damaged line, and in the last millisecond of a month, it still counts", () => {
+    const end = Date.UTC(2026, 1, 1) - 1;
+    put(OWN, `not a record\n${overlong("dev-a", end, 2)}`);
+    damage();
+    const forced = restore({ force: true });
+    expect(forced.clock).toEqual({ physical: end + 1, counter: 0 });
+    expect(forced.uncounted).toHaveLength(1);
+    expect(forced.unreadable).toHaveLength(1);
+  });
+
+  test("another fault in the same line stays a refusal", () => {
+    put(OWN, overlong("dev-a", AT, 2).replace('"agent":', '"agnt":'));
+    damage();
+    expect(() => restore()).toThrow(ClockRestoreIncompleteError);
+  });
+
+  test("a peer's such line is read the same way, within the drift bound only", () => {
+    put(PEER, overlong("dev-peer", AT, 2));
+    damage();
+    const result = restore();
+    expect(result.clock).toEqual({ physical: AT + 1, counter: 0 });
+    expect(result.unreadable).toHaveLength(1);
   });
 });
