@@ -232,9 +232,9 @@ function openerGroupFiles(open: string): Array<{ readonly group: string; readonl
 export function reachableModules(roots: CensusRoots = ROOTS): string[] {
   const seen = new Set<string>();
   const queue = tsFiles(join(roots.src, "mcp"));
-  const { notes, portability, linkGraph, decisionModel, search } = lightDoorsOf(roots.src);
+  const { notes, portability, linkGraph, decisionModel, search, upkeep } = lightDoorsOf(roots.src);
   /** The doors followed group by group, each with the groups a reachable module loads. */
-  const byGroup = [notes, portability, linkGraph, decisionModel, search].map((door) => ({
+  const byGroup = [notes, portability, linkGraph, decisionModel, search, upkeep].map((door) => ({
     door,
     loaded: new Set<string>(),
   }));
@@ -1112,6 +1112,7 @@ interface LightDoors {
   readonly linkGraph: LightDoor;
   readonly decisionModel: LightDoor;
   readonly search: LightDoor;
+  readonly upkeep: LightDoor;
 }
 
 /** The opener of `door` as `file` names it. */
@@ -1137,6 +1138,7 @@ function lightDoorsOf(src: string): LightDoors {
     linkGraph: doorOf("brain/link-graph", "openLinkGraph"),
     decisionModel: doorOf("decision-model", "openDecisionModel"),
     search: doorOf("search", "openSearch"),
+    upkeep: doorOf("upkeep", "openUpkeep"),
   };
 }
 
@@ -1262,8 +1264,9 @@ function callGraph(
   const nodes = new Map<string, Node>();
   const byFile = new Map<string, Map<string, Node[]>>();
   const links = new Map<string, ModuleLinks>();
-  const { rules, claims, notes, portability, linkGraph, decisionModel, search } = lightDoors;
-  const doors = [rules, claims, notes, portability, linkGraph, decisionModel, search];
+  const { rules, claims, notes, portability, linkGraph, decisionModel, search, upkeep } =
+    lightDoors;
+  const doors = [rules, claims, notes, portability, linkGraph, decisionModel, search, upkeep];
   const linkOf = (file: string): ModuleLinks => {
     let l = links.get(file);
     if (l === undefined) {
