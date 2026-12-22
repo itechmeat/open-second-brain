@@ -467,10 +467,10 @@ export async function runSearch(
   // The first index is still being built: this answer comes from what it
   // has indexed so far, and says so.
   const servedBuild = indexBuildServed(store);
-  if (catchUps[0]?.skipped === "no-index" || catchUps[0]?.skipped === "not-current") {
-    catchUps.push(await catchUpBrainStore(effectiveConfig, { force: true }));
-  }
   try {
+    if (catchUps[0]?.skipped === "no-index" || catchUps[0]?.skipped === "not-current") {
+      catchUps.push(await catchUpBrainStore(effectiveConfig, { force: true }));
+    }
     const warnings: string[] = [];
     // The typed sink that rides beside `warnings` (evidence-at-the-boundary,
     // C2): every lane that pushes a sentence below also pushes a code, so a

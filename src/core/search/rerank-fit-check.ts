@@ -26,6 +26,7 @@
  * or store write happens on its path.
  */
 
+import { MissingOperationError } from "../paths/index.ts";
 import { search } from "./search.ts";
 import { TRANSPORT_REACH } from "../graph/transport-reach.ts";
 import { readQueryDemand } from "./query-demand.ts";
@@ -331,9 +332,14 @@ export async function rerankFitCheck(
   // signal, the empty-correlations guard below reports inapplicable/
   // insufficient-signal - never a silent "fits".
   const perQuery = await Promise.all(
-    queries
-      .slice(0, maxQueries)
-      .map((query) => correlateQuery(query, fetchCandidates, provider).catch(() => null)),
+    queries.slice(0, maxQueries).map(async (query) => {
+      try {
+        return await correlateQuery(query, fetchCandidates, provider);
+      } catch (error) {
+        if (error instanceof MissingOperationError) throw error;
+        return null;
+      }
+    }),
   );
   const correlations = perQuery.filter((c): c is number => c !== null);
 

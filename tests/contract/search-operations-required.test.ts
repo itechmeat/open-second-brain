@@ -264,6 +264,20 @@ describe("the scope of a walk", () => {
     await expectEachRequired<WalkScope>(walkScope, WALK_SCOPE_MEMBERS, (scope) =>
       measureVault(env.vault, restrictToOwner, processDirsEnv(), searchOperations, "unused", scope),
     );
+    // A vault that is not there: the refusal comes before the measurement looks at it.
+    await expectEachRequired<SearchConfigOperations>(
+      searchOperations,
+      SEARCH_CONFIG_MEMBERS.always,
+      (operations) =>
+        measureVault(
+          join(env.vault, "absent"),
+          restrictToOwner,
+          processDirsEnv(),
+          operations,
+          "unused",
+          walkScope,
+        ),
+    );
   });
 
   test("an index that does not open is still an unmeasured count", async () => {
