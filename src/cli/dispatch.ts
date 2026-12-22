@@ -51,6 +51,7 @@ import {
   setConfigValue,
   validateTimezoneName,
 } from "../core/config.ts";
+import { withConfigFile } from "../core/paths/index.ts";
 import { BrainConfigError } from "../core/brain/policy/errors.ts";
 import { EGRESS_OUTCOME, redactForEgress } from "../core/egress/guard.ts";
 // The named-secret resolver fills `config.ts`'s port
@@ -1874,6 +1875,45 @@ function runCommandLine(argv: string[]): Promise<number> {
 }
 
 /**
+ * The commands that read or write a brain with the config `--config` names
+ * as the config of the whole run ({@link withConfigFile}): what they call
+ * asks for the default on its own in many places, and would find the brain
+ * of the environment there. `dream` opens the scope in its verbs and `mcp`
+ * in its server; `topic` hands the path on and records the agent of the
+ * environment; the rest hand the path on too, or write the config of a host
+ * and compare it with the one the environment names.
+ */
+const CONFIG_SCOPED_COMMANDS: ReadonlySet<string> = new Set([
+  "brain",
+  "decision-model",
+  "doctor",
+  "onboarding",
+  "search",
+  "status",
+]);
+
+/**
+ * The value of `--config` on a command line, by the rules of `parseFlags`:
+ * either spelling, the last one wins, nothing after `--` counts. A command
+ * that takes no `--config` refuses the flag before it does anything.
+ */
+function givenConfigPath(argv: ReadonlyArray<string>): string | undefined {
+  let given: string | undefined;
+  for (let i = 0; i < argv.length && argv[i] !== "--"; i++) {
+    const token = argv[i]!;
+    if (token === "--config") given = argv[++i];
+    else if (token.startsWith("--config=")) given = token.slice("--config=".length);
+  }
+  return given;
+}
+
+/** Run one command line, under the config it names ({@link CONFIG_SCOPED_COMMANDS}). */
+export async function dispatchCommand(command: string, rest: string[]): Promise<number> {
+  const given = CONFIG_SCOPED_COMMANDS.has(command) ? givenConfigPath(rest) : undefined;
+  return await withConfigFile(given, () => routeCommand(command, rest));
+}
+
+/**
  * Route one command line to its handler, and map the refusals the handlers
  * throw onto what the shell sees: a usage error (`CliError`) is `error:
  * <message>` and exit 2, and a machine that cannot answer is exit 1.
@@ -1881,7 +1921,7 @@ function runCommandLine(argv: string[]): Promise<number> {
  * A handler that lives in another file is imported in its own `case`, so
  * the command loads that file's graph and none of its siblings'.
  */
-export async function dispatchCommand(command: string, rest: string[]): Promise<number> {
+async function routeCommand(command: string, rest: string[]): Promise<number> {
   try {
     switch (command) {
       case "status":

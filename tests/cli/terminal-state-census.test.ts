@@ -413,7 +413,7 @@ function dispatcherCases(file: string, marker: string): ReadonlyArray<readonly [
 }
 
 const DISPATCHERS: ReadonlyArray<readonly [string, string, string]> = [
-  ["o2b", "dispatch.ts", "async function dispatchCommand"],
+  ["o2b", "dispatch.ts", "async function routeCommand"],
   ["o2b brain", "brain.ts", "export async function handleBrainSubcommand"],
   ["o2b search", "search.ts", "export async function handleSearchSubcommand"],
 ];
