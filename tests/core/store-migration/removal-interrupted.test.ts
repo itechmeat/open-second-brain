@@ -712,6 +712,29 @@ describe("a removal run again without its archive", () => {
     expect(remove(r).result?.removed).toBe(true);
   });
 
+  test("a root that was empty and took a file before its move is a lost one", () => {
+    const r = ready();
+    const root = join(r.a.vault, ".open-second-brain");
+    rmSync(root, { recursive: true });
+    mkdirSync(root);
+    const real = fs.renameSync;
+    const spy = spyOn(fs, "renameSync").mockImplementation((from, to) => {
+      real(from, to);
+      if (basename(String(to)) === "removal.json") writeFileSync(join(root, "late.json"), "{}\n");
+      if (String(from) === root) throw new Error(STOPPED);
+    });
+    try {
+      expect(() =>
+        removeLegacyTree(r.a.vault, r.a.store(), { agent: "t", force: true, now: new Date(AT) }),
+      ).toThrow(STOPPED);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(existsSync(join(r.archive, ".open-second-brain", "late.json"))).toBe(true);
+    rmSync(join(r.archive, ".open-second-brain"), { recursive: true });
+    expect(() => remove(r)).toThrow(`moved .open-second-brain into ${r.archive}`);
+  });
+
   test.skipIf(IS_WINDOWS)("a relative link that dangles in the archive is not a lost root", () => {
     const r = ready();
     renameSync(join(r.a.vault, "Brain"), join(r.a.vault, "real"));
