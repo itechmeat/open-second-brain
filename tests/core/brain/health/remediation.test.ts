@@ -372,13 +372,16 @@ test("a page left as it is is a skipped step that says why", () => {
     staleClaims: [],
     conceptGaps: [],
   };
-  const outcome = applyRemediation(vault, planRemediation(findings, { stepCap: 10 }), {
-    platformDirsEnv: processDirsEnv(),
-    dryRun: false,
-  });
-  expect(outcome.applied).toEqual([]);
-  expect(outcome.skipped.map((s) => s.detail)).toEqual([
-    expect.stringContaining("left as it is: the page is not valid UTF-8"),
-  ]);
-  expect(readFileSync(page)).toEqual(before);
+  // The preview says the same as the run.
+  for (const dryRun of [true, false]) {
+    const outcome = applyRemediation(vault, planRemediation(findings, { stepCap: 10 }), {
+      platformDirsEnv: processDirsEnv(),
+      dryRun,
+    });
+    expect(outcome.applied).toEqual([]);
+    expect(outcome.skipped.map((s) => s.detail)).toEqual([
+      expect.stringContaining("left as it is: the page is not valid UTF-8"),
+    ]);
+    expect(readFileSync(page)).toEqual(before);
+  }
 });

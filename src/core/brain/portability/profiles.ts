@@ -15,8 +15,8 @@
  * This file holds the writers and the listing.
  */
 
-import { existsSync, mkdirSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { mkdirSync, statSync } from "node:fs";
+import { dirname } from "node:path";
 
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { lockDirSync } from "../../fs-lock.ts";

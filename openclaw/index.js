@@ -149,6 +149,8 @@ function accessOf(target) {
 }
 function keepAccess(fd, original) {
   let mode = original.mode & 511;
+  if ((mode & 256) === 0)
+    mode |= PRIVATE_MODE;
   const own = fstatSync(fd);
   const sameOwner = own.uid === original.uid && own.gid === original.gid;
   if (!sameOwner && !tryChown(fd, original.uid, original.gid) && !tryChown(fd, own.uid, original.gid)) {

@@ -43,7 +43,6 @@ import { renderGitDigest } from "./digest.ts";
 import { repoKey as deriveRepoKey } from "./identity.ts";
 import {
   isRepository,
-  readCommits,
   readCommitsBySha,
   readHeadSha,
   readHistoryGraph,
@@ -204,10 +203,38 @@ function readBounded(
     const part = wanted.slice(at, at + maxCount - commits.length);
     at += part.length;
     const read = readOrRefuse(readCommitsBySha(repo, part), repo);
-    commits.push(...read);
-    unparsed.push(...unparsedOf(part, read));
+    // One by one: a spread passes every commit as an argument, and a named
+    // bound can ask for more of them than a call takes.
+    for (const commit of read) commits.push(commit);
+    for (const sha of unparsedOf(part, read)) unparsed.push(sha);
   }
   return { commits, unparsed, left: wanted.length - at };
+}
+
+/**
+ * What is missing from `known` of the newest `maxCount` commits git can
+ * give, out of `names`, newest first; `left` counts the names not reached.
+ */
+function readNewest(
+  repo: string,
+  names: ReadonlyArray<string>,
+  known: ReadonlySet<string>,
+  maxCount: number,
+): { commits: GitCommit[]; unparsed: string[]; left: number } {
+  const commits: GitCommit[] = [];
+  const unparsed: string[] = [];
+  let at = 0;
+  let held = 0;
+  while (at < names.length && held < maxCount) {
+    const part = names.slice(at, at + maxCount - held);
+    at += part.length;
+    const asked = part.filter((sha) => !known.has(sha));
+    const read = readBounded(repo, asked, asked.length);
+    for (const commit of read.commits) commits.push(commit);
+    for (const sha of read.unparsed) unparsed.push(sha);
+    held += part.length - read.unparsed.length;
+  }
+  return { commits, unparsed, left: names.length - at };
 }
 
 /** `value`, or a refusal: a run that could not read git must not look like one that found nothing. */
@@ -229,7 +256,7 @@ export function ingestGitHistory(
   assertVaultIdentityForWrite(vault);
   const repo = resolve(repoPath);
   const key = deriveRepoKey(repo);
-  const maxCount = opts.maxCount ?? DEFAULT_MAX_COUNT;
+  const maxCount = Math.max(1, Math.floor(opts.maxCount ?? DEFAULT_MAX_COUNT) || 1);
   const now = (opts.now ?? new Date()).toISOString();
 
   // Watermark probe decides the walk mode; degraded probes re-scan.
@@ -277,26 +304,34 @@ export function ingestGitHistory(
   let range: ReadonlySet<string> = new Set();
   if (head !== null && sinceSha !== undefined) {
     range = new Set(readOrRefuse(revListRange(repo, sinceSha, head), repo));
-    const newest = new Set(
-      opts.maxCount === undefined ? [] : readOrRefuse(readNewestShas(repo, maxCount), repo),
-    );
+    // The newest ones first when they were asked for, then the oldest left.
+    const newest =
+      opts.maxCount === undefined
+        ? { commits: [], unparsed: [] }
+        : readNewest(repo, readOrRefuse(readNewestShas(repo, head), repo), known, maxCount);
+    const done = new Set([...newest.commits.map((commit) => commit.sha), ...newest.unparsed]);
     const unread =
       provenHead === null
-        ? unreadCommits(history, known, new Set([...range, ...newest]))
+        ? unreadCommits(history, known, range)
         : [...range].filter((sha) => !known.has(sha));
-    // The newest ones first when they were asked for, all in the order of the history.
-    const first = unread.filter((sha) => newest.has(sha));
-    const rest = unread.filter((sha) => !newest.has(sha));
-    const read = readBounded(repo, [...first, ...rest], maxCount);
-    const place = new Map(unread.map((sha, index) => [sha, index]));
-    commits = read.commits.toSorted((a, b) => place.get(a.sha)! - place.get(b.sha)!);
-    unparsed = read.unparsed;
-    remaining = read.left;
+    const rest = readBounded(
+      repo,
+      unread.filter((sha) => !done.has(sha)),
+      maxCount - newest.commits.length,
+    );
+    const order = provenHead === null ? history.map((entry) => entry.sha) : [...range];
+    const place = new Map(order.map((sha, index) => [sha, index]));
+    commits = [...newest.commits, ...rest.commits].toSorted(
+      (a, b) => place.get(a.sha)! - place.get(b.sha)!,
+    );
+    unparsed = [...newest.unparsed, ...rest.unparsed];
+    remaining = rest.left;
   } else if (head !== null) {
-    commits = readOrRefuse(readCommits(repo, { maxCount }), repo);
-    const asked = readOrRefuse(readNewestShas(repo, maxCount), repo);
-    unparsed = unparsedOf(asked, commits);
-    bounded = history.length > asked.length;
+    const names = readOrRefuse(readNewestShas(repo, head), repo);
+    const newest = readNewest(repo, names, new Set(), maxCount);
+    commits = newest.commits.toReversed();
+    unparsed = newest.unparsed;
+    bounded = newest.left > 0;
   }
   if (unparsed.length > 0) {
     warning =

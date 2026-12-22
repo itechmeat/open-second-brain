@@ -274,6 +274,10 @@ export interface BoundVault {
   readonly there: boolean;
 }
 
+/** Whether two known ids differ; one not recorded or not to be had says nothing. */
+const differs = (one: string | null | undefined, other: string | null): boolean =>
+  typeof one === "string" && other !== null && one !== other;
+
 /**
  * Every vault this machine bound to the store at `root`: the bound one and
  * those bound before it. For a caller that must not miss one, so a file
@@ -290,15 +294,20 @@ export function vaultsBoundToStore(root: string, storeId: string | null): BoundV
     if (earlier === null) throw new VaultBindingsUnreadableError(path);
     for (const one of [entry, ...earlier]) if (!found.has(one.vault)) found.set(one.vault, one);
   }
-  return [...found.values()].map(({ vault, ino }) => {
+  return [...found.values()].map(({ vault, dev, ino }) => {
     const there = existsSync(vault);
     // An unmounted disk leaves an empty folder with another file id.
-    const now = there ? identityOf(vault).ino : null;
+    const now = there ? identityOf(vault) : null;
     let gone: string | null = null;
     if (!there) {
       gone = "it is a vault bound to this brain store, and it is not there now";
-    } else if (ino !== null && now !== null && ino !== now) {
+    } else if (now !== null && differs(ino, now.ino)) {
       gone = "another folder is there now than the vault bound to this brain store";
+    } else if (now !== null && differs(dev, now.dev)) {
+      // Some file systems get another number with each mount.
+      gone =
+        "its disk has another number than when the vault was bound to this brain store; " +
+        "if it is the same vault, bind it again, and the vault in use after it";
     }
     return { vault, gone, there };
   });

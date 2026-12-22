@@ -551,6 +551,10 @@ const COMPLEX_ITEM_RE = /^(?:[|>{&*!-]|\[(?!\[)|[^"'\s][^"']*:(?:\s|$))/;
  * {@link formatFrontmatter} comes out byte for byte as that function would
  * write the changed map.
  *
+ * A `body` made from the page's own text keeps the indentation of its first
+ * line, which the parser trims off. With `newText` it is a text of the
+ * caller's, and that indentation stays only under an unchanged first line.
+ *
  * @throws {FrontmatterEditError} when the changed field itself holds such
  *   content, or the result would not read back as asked.
  */
@@ -558,6 +562,7 @@ export function editFrontmatterText(
   raw: string,
   changes: FrontmatterChanges,
   body?: string,
+  newText = false,
 ): string {
   const mark = raw.charCodeAt(0) === BYTE_ORDER_MARK ? raw.slice(0, 1) : "";
   const text = raw.slice(mark.length);
@@ -611,8 +616,10 @@ export function editFrontmatterText(
     head = open + lines.map((line) => `${line}\n`).join("") + close;
   }
   if (changesBody) {
-    // The empty lines before the text stay; the indentation of its old first line does not.
-    const lead = /^\s*/.exec(rest)![0].replace(/[^\n]*$/, "");
+    const firstLine = (of: string): string => of.split("\n", 1)[0]!.trimEnd();
+    const indented = !newText || firstLine(newBody) === firstLine(currentBody);
+    const space = /^\s*/.exec(rest)![0];
+    const lead = indented ? space : space.replace(/[^\n]*$/, "");
     const tail = rest.slice(rest.trimEnd().length);
     if (newBody === "") {
       head = head.trimEnd() + eol;
@@ -621,7 +628,7 @@ export function editFrontmatterText(
       head = head === "" ? "" : `${head.trimEnd()}${eol}${eol}`;
       rest = `${newBody}${eol}`;
     } else {
-      head = head.replace(/[^\S\n]+$/, "");
+      if (!indented) head = head.replace(/[^\S\n]+$/, "");
       rest = lead + newBody + tail;
     }
   }
@@ -647,7 +654,10 @@ const COMMENT_RE = /(?:^|\s)#/;
 
 /** `value` without its quoted scalars. A quote inside a plain scalar (`Bob's`) opens none. */
 function withoutQuoted(value: string): string {
-  return value.replace(/(^|[[,])\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')/g, "$1");
+  // Only in an inline list does a bracket or a comma come before a value.
+  return value.startsWith("[")
+    ? value.replace(/([[,])\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')/g, "$1")
+    : value.replace(/^\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')/, "");
 }
 
 /** Set (`line`) or remove (`null`) the top-level field `key` in the lines of a block. */

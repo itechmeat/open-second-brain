@@ -213,6 +213,7 @@ const WRITE_BATCH_CODES = exhaustiveMembers<WriteBatchErrorCode>()([
   "exists",
   "target_missing",
   "target_unreadable",
+  "target_changed",
   "target_frontmatter_lossy",
   "blank_overwrite_refused",
   "reserved_frontmatter_key",

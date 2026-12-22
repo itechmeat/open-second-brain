@@ -222,7 +222,8 @@ test("a successor that cannot be changed safely leaves the predecessor untouched
       at: AT,
       agent: "t",
     }),
-  ).toThrow("not valid UTF-8");
+  ).toThrow(/: Brain\/preferences\/pref-new\.md was left as it is: .*not valid UTF-8/);
   // Not written and rolled back: the file itself is the same one.
-  expect(statSync(pred, { bigint: true }).ino).toBe(before.ino);
+  const { ino, mtimeNs } = statSync(pred, { bigint: true });
+  expect([ino, mtimeNs]).toEqual([before.ino, before.mtimeNs]);
 });

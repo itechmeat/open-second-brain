@@ -185,6 +185,7 @@ describe.skipIf(process.platform !== "win32")("a drive-relative target on Window
       configPath: defaultConfigPath(),
     });
     expect(report.entries.map((entry) => entry.status)).toEqual(["would-apply", "invalid-target"]);
+    expect(report.entries[0]!.resolvedPath).toBe("Notes/paper.md");
   });
 });
 
@@ -681,15 +682,22 @@ test("a page that cannot be changed safely is one refused row, and the others ar
     "@o2b set note=held field=status value=queued",
     "@o2b set note=paper field=status value=queued",
   );
-  const report = await applyMarkerWritebacks(vault, {
-    policy: testRulePolicy,
-    platformDirsEnv: processDirsEnv(),
-    files: ["Notes/journal.md"],
-    apply: true,
-    agent: "claude-dev-agent",
-    now: NOW,
-    configPath: defaultConfigPath(),
-  });
+  const run = (apply: boolean) =>
+    applyMarkerWritebacks(vault, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      files: ["Notes/journal.md"],
+      apply,
+      agent: "claude-dev-agent",
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
+  const paper = readSource("Notes/paper.md");
+  const preview = await run(false);
+  expect(preview.entries.map((e) => e.status)).toEqual(["refused", "would-apply"]);
+  expect(readSource("Notes/paper.md")).toBe(paper);
+
+  const report = await run(true);
   expect(report.entries.map((e) => e.status)).toEqual(["refused", "applied"]);
   expect(report.entries[0]!.error).toContain('"attributes"');
   expect(readFileSync(held, "utf8")).toBe(page);

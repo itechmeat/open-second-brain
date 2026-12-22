@@ -16,7 +16,7 @@ A writer that changes named frontmatter fields or the text of an existing page S
 
 ### Requirement: A change that would lose something is refused
 
-The system SHALL leave a page as it was and give a reason without an absolute path when the changed field holds a comment, a nested value or block text, when the page cannot be read or is not UTF-8, when its frontmatter block is not closed, or when the page changed since it was read.
+The system SHALL leave a page as it was and give a reason without an absolute path when the changed field holds a comment, a nested value or block text, when the page cannot be read or is not UTF-8, when its frontmatter block is not closed, or when the page changed since it was read. A graph import SHALL list such a page as rejected and need not give the reason.
 
 #### Scenario: Page that is not UTF-8
 
@@ -31,4 +31,4 @@ The system SHALL leave a page as it was and give a reason without an absolute pa
 #### Scenario: Graph import meets a page it cannot change
 
 - **WHEN** a graph import in merge mode cannot change one page safely
-- **THEN** it lists the page as rejected with the reason, and goes on with the others
+- **THEN** it lists the page as rejected, and goes on with the others

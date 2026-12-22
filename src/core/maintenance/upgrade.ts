@@ -360,6 +360,8 @@ export function applyUpgrade(vault: string, opts: ApplyUpgradeOptions): UpgradeA
 function linkStays(vault: string, file: UpgradeFilePlan): boolean {
   if (file.before === null || file.path.startsWith(`${BRAIN_PREFERENCES_REL}/`)) return false;
   const path = join(vault, file.path);
+  // Gone since the plan: the compare of the write reports it.
+  if (!existsSync(path)) return false;
   if (!lstatSync(path).isSymbolicLink()) return false;
   return realpathSync(path).startsWith(`${realpathSync(brainDirs(vault).brain)}${sep}`);
 }

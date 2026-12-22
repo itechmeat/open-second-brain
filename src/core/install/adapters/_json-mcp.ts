@@ -19,7 +19,12 @@
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { HOST_FILE_WRITE, atomicWriteFileSync, readHostFile } from "../../fs-atomic.ts";
+import {
+  HOST_FILE_WRITE,
+  atomicWriteFileSync,
+  hostFileExists,
+  readHostFile,
+} from "../../fs-atomic.ts";
 import { renderUnifiedDiff } from "../../diff.ts";
 import { redactStructured } from "../../redactor.ts";
 import type { InstallTargetId } from "../../runtime/host-facts.ts";
@@ -462,7 +467,7 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
         );
       }
 
-      if (!existsSync(path)) {
+      if (!hostFileExists(path)) {
         skipped.push([path, "config file no longer present"]);
         if (!opts.dryRun) removeEntry(env.vault, spec.target);
         return { target: spec.target, removed_keys, removed_paths, skipped };

@@ -44,7 +44,7 @@ import { existsSync, mkdirSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
 import type { FrontmatterMap } from "../../types.ts";
-import { atomicWriteFileSync, FileDriftError } from "../../fs-atomic.ts";
+import { atomicWriteFileSync, FileDriftError, fileMatchesExpected } from "../../fs-atomic.ts";
 import {
   NOTE_WRITE_POLICY_MEMBERS,
   createNote,
@@ -59,6 +59,7 @@ import {
   editFrontmatterText,
   formatFrontmatter,
   matchFrontmatterBlock,
+  parseFrontmatterText,
   OPENING_FENCE_RE,
   parseFrontmatterTextWithNotices,
   readPageForEdit,
@@ -286,6 +287,8 @@ export type ReceiptedWriteBatchResult = WriteBatchResult & { readonly receipt: W
 
 /** A validated operation paired with the closure that commits it. */
 interface PlannedOperation {
+  /** Throws when the target changed since it was read; asked for all before the first commit. */
+  readonly check?: () => void;
   readonly commit: () => WriteBatchOpResult;
 }
 
@@ -433,6 +436,7 @@ export function applyWriteBatch(
       projectOperation(vault, operation, index, noteTargets, opts, privacy, memo),
     );
 
+    for (const operation of planned) operation.check?.();
     const results = planned.map((p) => p.commit());
     const result: WriteBatchResult = { applied: operations.length, results, done: true };
     if (idempotency !== undefined && requestId !== undefined) {
@@ -992,6 +996,7 @@ function projectUpdateNote(
   const body = op.body !== undefined ? op.body : state.body;
   const contents = editExistingNote(state, frontmatter, body, target.relPath, index);
   return {
+    check: unchangedSince(target, index, state.raw, contents),
     commit: () => {
       const audit = commitNoteRewrite(
         vault,
@@ -1100,6 +1105,7 @@ function projectAppendNote(
     index,
   );
   return {
+    check: unchangedSince(target, index, state.raw, contents),
     commit: () => {
       const audit = commitNoteRewrite(
         vault,
@@ -1148,17 +1154,41 @@ function projectAppendNote(
  */
 type CommittedNoteRewrite = ({ readonly wrote: true } & NoteWriteAudit) | { readonly wrote: false };
 
+/** The refusal of a rewrite whose note changed since it was read; `written` operations stand. */
+function noteChanged(relPath: string, index: number, written: number): WriteBatchError {
+  const reason = "the note changed while this write was being prepared";
+  return new WriteBatchError(
+    "target_changed",
+    index,
+    `operation ${index}: note ${relPath} was left as it is: ${reason}` +
+      (written > 0 ? "; the operations before it are written" : ""),
+    { path: relPath, reason, operations_written: written },
+  );
+}
+
+/** The {@link PlannedOperation.check} of a rewrite of the note that held `before`. */
+function unchangedSince(
+  target: { readonly relPath: string; readonly abs: string },
+  index: number,
+  before: string,
+  contents: string,
+): () => void {
+  return () => {
+    if (before === contents || fileMatchesExpected(target.abs, before)) return;
+    if (!fileMatchesExpected(target.abs, contents)) throw noteChanged(target.relPath, index, 0);
+  };
+}
+
 /**
  * Commit one note rewrite and attribute it: for a rewrite that changes
  * the bytes, keep the bytes it replaces, write, and record the event.
  *
- * The write runs with `skipIfUnchanged`, so a byte-identical re-apply
- * leaves the target untouched - no temp file, no rename, no mtime bump
- * for the recency and validity consumers to misread - and the returned
- * verdict is the one source of truth for what happened. A skipped write
- * stores no before-image (the prior bytes are still the bytes on disk;
- * an image would claim a replace that never occurred) and records no
- * note-write event (no audit line exists for a write that did not
+ * A byte-identical re-apply leaves the target untouched - no temp file, no
+ * rename, no mtime bump for the recency and validity consumers to misread -
+ * and the returned verdict is the one source of truth for what happened. A
+ * skipped write stores no before-image (the prior bytes are still the bytes
+ * on disk; an image would claim a replace that never occurred) and records
+ * no note-write event (no audit line exists for a write that did not
  * happen).
  *
  * The order is the design's: image, then write, then record. Whether an
@@ -1167,8 +1197,8 @@ type CommittedNoteRewrite = ({ readonly wrote: true } & NoteWriteAudit) | { read
  * prior bytes replaced without their copy - a retry would otherwise see
  * the new bytes, skip as unchanged and never reach the ledger. The store
  * is content-addressed and idempotent, so an image stored for a write
- * that `skipIfUnchanged` then skips (the target changed underneath to
- * the new bytes) is harmless.
+ * that is then skipped (the target changed underneath to the new bytes)
+ * is harmless.
  */
 function commitNoteRewrite(
   vault: string,
@@ -1183,24 +1213,14 @@ function commitNoteRewrite(
   if (before === contents) return { wrote: false };
   storeBeforeImage(vault, before);
   mkdirSync(dirname(target.abs), { recursive: true });
-  let wrote: boolean;
   try {
-    wrote = atomicWriteFileSync(target.abs, contents, {
-      skipIfUnchanged: true,
-      expectBefore: before,
-    });
+    atomicWriteFileSync(target.abs, contents, { expectBefore: before });
   } catch (err) {
     if (!(err instanceof FileDriftError)) throw err;
-    const reason = "the note changed while this write was being prepared";
-    throw new WriteBatchError(
-      "target_unreadable",
-      index,
-      `operation ${index}: note ${target.relPath} was left as it is: ${reason}` +
-        (index > 0 ? "; the operations before it are written" : ""),
-      { path: target.relPath, reason },
-    );
+    // Another writer brought the very same bytes: nothing is left to do.
+    if (fileMatchesExpected(target.abs, contents)) return { wrote: false };
+    throw noteChanged(target.relPath, index, index);
   }
-  if (!wrote) return { wrote: false };
   const audit = timeStageSync(ROUTE_STAGE.writeReceipt, () =>
     recordNoteWrite(vault, {
       op,
@@ -1424,10 +1444,13 @@ function editExistingNote(
     !OPENING_FENCE_RE.test(text) &&
     body.trim() !== state.body
   ) {
-    return mark + formatFrontmatter(fields, body.trim());
+    const page = formatFrontmatter(fields, body.trim());
+    // Text that opens like a field above a rule would be read as a block
+    // after an empty one; such a page is edited without it.
+    if (parseFrontmatterText(page)[1] === body.trim()) return mark + page;
   }
   try {
-    return editFrontmatterText(state.raw, fields, body);
+    return editFrontmatterText(state.raw, fields, body, true);
   } catch (err) {
     if (!(err instanceof FrontmatterEditError)) throw err;
     throw new WriteBatchError(

@@ -816,9 +816,10 @@ function addDays(date: Date, days: number): Date {
  * fresh restore target before `brain init` - gets the shipped default,
  * because a missing config is not a reason to restore the row live. A
  * window that is read and is no positive integer is refused, so no value
- * lands a rule without a trial.
+ * lands a rule without a trial. A caller that writes something before the
+ * restore calls this first, so the refusal comes before that write.
  */
-function unconfirmedWindowDays(
+export function unconfirmedWindowDays(
   vault: string,
   configPath: string,
   policy: Pick<PreferenceRestorePolicy, "loadBrainConfig">,

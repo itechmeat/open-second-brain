@@ -504,7 +504,41 @@ describe("payload gc with several vaults on one store", () => {
     });
     expect(result).toMatchObject({ orphans: [], unread: [] });
     expect(kept(sha)).toBe(true);
+    // Read, but it is not the vault that was bound.
+    expect(result.vaultsRead).not.toContain(place);
   });
+
+  test.skipIf(process.platform === "win32")(
+    "the same number on another disk is another folder",
+    () => {
+      switchMachine();
+      const sha = storePayload("QUJD");
+      const [second, third] = [vaultAt("second"), vaultAt("third")];
+      for (const vault of [third, second]) bind(vault);
+      const place = realpathSync(third);
+      const file = JSON.parse(readFileSync(vaultBindingPath(), "utf8")) as object;
+      const moved = JSON.stringify(file, (key, value: unknown) => (key === "dev" ? "1" : value));
+      writeFileSync(vaultBindingPath(), moved);
+      const gap = gcOf(second).unread.find(({ path }) => path === place);
+      expect(gap?.reason).toContain("bind it again, and the vault in use after it");
+      expect(kept(sha)).toBe(true);
+    },
+  );
+
+  test.skipIf(process.platform === "win32")(
+    "a bound vault counts as read when another one's path now leads to it",
+    () => {
+      switchMachine();
+      storePayload("QUJD");
+      const [second, third] = [vaultAt("second"), vaultAt("third")];
+      for (const vault of [third, second]) bind(vault);
+      const place = realpathSync(second);
+      rmSync(third, { recursive: true });
+      symlinkSync(second, third);
+      const result = gc(false);
+      expect(result.vaultsRead.map((vault) => realpathSync(vault))).toContain(place);
+    },
+  );
 
   test.skipIf(process.platform === "win32")("a vault named through a link is read once", () => {
     switchMachine();

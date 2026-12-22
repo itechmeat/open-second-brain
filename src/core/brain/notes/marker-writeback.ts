@@ -408,33 +408,14 @@ export async function applyMarkerWritebacks(
 
       const priorValue = opts.policy.readAttributes(metadata)[normalizedField] ?? null;
 
-      // ---- 3. Report mode stops here - nothing is written. -------------
-      if (!opts.apply) {
-        entries.push(
-          makeEntry({
-            status: "would-apply",
-            sourcePath: file,
-            sourceLine: marker.originLine,
-            rawTarget,
-            field: normalizedField,
-            value: normalizedValue,
-            resolvedPath,
-            priorValue,
-            error: null,
-            errorCode: null,
-            candidates: [],
-          }),
-        );
-        continue;
-      }
-
-      // ---- 4. Apply mode: write, audit, mark for consumption. ----------
+      // ---- 3. Write. Report mode takes the same path short of the write. -
       // The frontmatter WRITE itself still propagates on failure - a
       // mutation that never landed is a hard error, not a partial state.
-      // The one exception is a governance refusal: the walls ran in step
-      // 1b, but the filesystem or the binding can change between that
-      // check and this write, and a refusal here is still a verdict about
-      // THIS marker, not a reason to abandon the rest of the run.
+      // Two refusals are a verdict instead: a page that cannot be changed
+      // safely, and a governance refusal. The walls ran in step 1b, but the
+      // filesystem or the binding can change between that check and this
+      // write. Either is a verdict about THIS marker, not a reason to
+      // abandon the rest of the run.
       try {
         opts.policy.assignNoteAttribute(
           vault,
@@ -443,6 +424,7 @@ export async function applyMarkerWritebacks(
             field: normalizedField,
             value: normalizedValue,
             pack,
+            ...(opts.apply ? {} : { dryRun: true as const }),
             // The same caller-named write check the attribute write ran before.
             governWritePath: opts.policy.governCallerNamedWritePath,
           },
@@ -474,6 +456,27 @@ export async function applyMarkerWritebacks(
         );
         continue;
       }
+      // ---- 4. Report mode stops here - nothing was written. ------------
+      if (!opts.apply) {
+        entries.push(
+          makeEntry({
+            status: "would-apply",
+            sourcePath: file,
+            sourceLine: marker.originLine,
+            rawTarget,
+            field: normalizedField,
+            value: normalizedValue,
+            resolvedPath,
+            priorValue,
+            error: null,
+            errorCode: null,
+            candidates: [],
+          }),
+        );
+        continue;
+      }
+
+      // ---- 5. Audit, and mark for consumption. -------------------------
       // Post-write steps are hardened per marker. Once the attribute is on
       // disk, an audit-append failure must NOT throw the whole run: the
       // mutation already stands, so we surface an honest `applied-unconsumed`

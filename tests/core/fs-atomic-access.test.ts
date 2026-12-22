@@ -30,7 +30,7 @@ import {
   atomicWriteFileSync,
   atomicWriteText,
 } from "../../src/core/fs-atomic.ts";
-import { IS_WINDOWS } from "../helpers/platform.ts";
+import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../helpers/platform.ts";
 
 let tmp: string;
 
@@ -76,6 +76,18 @@ describe.skipIf(IS_WINDOWS)("the mode of a file that is replaced", () => {
       expect(modeOf(target)).toBe(mode);
     });
   }
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "opens to the owner alone when the file was closed to them",
+    () => {
+      const target = join(tmp, "f");
+      writeFileSync(target, "before");
+      chmodSync(target, 0o000);
+      atomicWriteFileSync(target, "after");
+      expect(modeOf(target)).toBe(0o600);
+      expect(readFileSync(target, "utf8")).toBe("after");
+    },
+  );
 
   test("a caller that names a mode still decides", () => {
     const target = join(tmp, "f");

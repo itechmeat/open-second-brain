@@ -105,11 +105,12 @@ const PREFERENCE_ID_RE = /^(?:pref|ret)-[A-Za-z0-9][A-Za-z0-9._-]*$/;
 /** The caller named something this surface cannot address, or a page it cannot change (`problem`). */
 export class InvalidExpirationTargetError extends Error {
   readonly id: string;
-  constructor(id: string, problem?: string) {
+  constructor(id: string, problem?: string, options?: ErrorOptions) {
     super(
       problem ??
         `invalid expiration target ${JSON.stringify(id)} - expected sig-<date>-<slug>, ` +
           "pref-<slug> or ret-<slug>",
+      options,
     );
     this.name = EXPIRATION_REFUSAL_CODE.invalidTarget;
     this.id = id;
@@ -381,6 +382,7 @@ export function setExpiration(
       throw new InvalidExpirationTargetError(
         trimmed,
         `${relPath} was left as it is: ${err.message}`,
+        { cause: err },
       );
     }
   };

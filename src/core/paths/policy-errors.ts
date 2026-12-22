@@ -345,6 +345,9 @@ export type WriteBatchErrorCode =
   // covers a note carrying the read-only attribute, which the rewrite's
   // rename could not replace (see `refuseReadOnlyAttribute`).
   | "target_unreadable"
+  // The note holds other bytes than when this batch read it. A retry reads
+  // it again. `operations_written` says how many operations stand.
+  | "target_changed"
   // nothing-writes-silently, unit B. The target was read and the
   // frontmatter scanner reported a line it could not express as a
   // key/value pair or a list item, so that line is absent from the parsed

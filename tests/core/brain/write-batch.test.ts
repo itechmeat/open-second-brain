@@ -899,14 +899,32 @@ describe("applyWriteBatch note operations", () => {
     expect(readFileSync(plain, "utf8")).toBe("---\ntitle: Open\n\nText.\n");
   });
 
-  test("a note changed by another program while the batch was prepared is left alone", () => {
+  test("an append keeps a first line that looks like a field above a rule as text", () => {
+    const plain = join(vault, "Notes", "Plain.md");
+    mkdirSync(dirname(plain), { recursive: true });
+    writeFileSync(plain, "Status: done\n\n---\nMore\n");
+    applyWriteBatch(vault, [{ kind: "append_note", path: "Notes/Plain.md", content: "tail" }], {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
+    const [fields, text] = parseFrontmatterText(readFileSync(plain, "utf8"));
+    expect(fields).toEqual({});
+    expect(text).toBe("Status: done\n\n---\nMore\n\ntail");
+  });
+
+  test("a note changed by another program while the batch was prepared stops the whole batch", () => {
     const abs = seedNote("Notes/Busy.md", "body", "title: Busy");
     seedNote("Notes/Next.md", "body", "title: Next");
+    const before = seedNote("Notes/Before.md", "body", "title: Before");
+    const untouched = readFileSync(before, "utf8");
     const theirs = "---\ntitle: Busy\n---\n\nTheir text.\n";
-    expect(() =>
+    let refusal: unknown;
+    try {
       applyWriteBatch(
         vault,
         [
+          { kind: "update_note", path: "Notes/Before.md", body: "Mine." },
           { kind: "update_note", path: "Notes/Busy.md", body: "Mine." },
           { kind: "update_note", path: "Notes/Next.md", body: "Mine." },
         ],
@@ -920,9 +938,16 @@ describe("applyWriteBatch note operations", () => {
             return true;
           },
         },
-      ),
-    ).toThrow("changed while this write was being prepared");
+      );
+    } catch (err) {
+      refusal = err;
+    }
+    expect(refusal).toMatchObject({
+      code: "target_changed",
+      details: { path: "Notes/Busy.md", operations_written: 0 },
+    });
     expect(readFileSync(abs, "utf8")).toBe(theirs);
+    expect(readFileSync(before, "utf8")).toBe(untouched);
   });
 
   test("an update and an append keep a comment and a nested value of the note", () => {

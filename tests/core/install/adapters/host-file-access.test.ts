@@ -15,6 +15,7 @@ import {
   mkdtempSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -207,6 +208,23 @@ describe.skipIf(IS_WINDOWS)("the configuration file of a host", () => {
         uninstall(target);
         expect(readFileSync(file, "utf8")).not.toBe(installed);
       });
+
+      test.skipIf(IS_WINDOWS)("stays installed while the folder its link names is away", () => {
+        const file = join(env.home, rel);
+        const folder = join(root, "elsewhere");
+        const real = join(folder, basename(rel));
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(real, body);
+        symlinkSync(real, file);
+        install(target);
+        const installed = readFileSync(real, "utf8");
+        renameSync(folder, join(root, "away"));
+        expect(() => uninstall(target)).toThrow();
+        renameSync(join(root, "away"), folder);
+        expect(readFileSync(real, "utf8")).toBe(installed);
+        uninstall(target);
+        expect(readFileSync(real, "utf8")).not.toBe(installed);
+      });
     });
   }
 
@@ -220,6 +238,34 @@ describe.skipIf(IS_WINDOWS)("the configuration file of a host", () => {
     expect(lstatSync(hooks).isSymbolicLink()).toBe(false);
     expect(readFileSync(real, "utf8")).toBe("{}");
   });
+
+  test.skipIf(IS_WINDOWS)(
+    "an opencode.json link to a removed file does not hide the .jsonc",
+    () => {
+      const dir = join(env.home, ".config/opencode");
+      const file = join(dir, "opencode.jsonc");
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(file, "{ // kept\n}\n");
+      install("opencode");
+      symlinkSync(join(root, "elsewhere", "removed.json"), join(dir, "opencode.json"));
+      uninstall("opencode");
+      expect(readFileSync(file, "utf8")).not.toContain("open-second-brain");
+    },
+  );
+
+  test.skipIf(IS_WINDOWS)(
+    "an opencode.jsonc link to a file not written yet is written through",
+    () => {
+      const dir = join(env.home, ".config/opencode");
+      const real = join(root, "elsewhere", "opencode.jsonc");
+      mkdirSync(dir, { recursive: true });
+      symlinkSync(real, join(dir, "opencode.jsonc"));
+      install("opencode");
+      expect(readFileSync(real, "utf8")).toContain("open-second-brain");
+      expect(lstatSync(join(dir, "opencode.jsonc")).isSymbolicLink()).toBe(true);
+      expect(fs.existsSync(join(dir, "opencode.json"))).toBe(false);
+    },
+  );
 
   test("the configuration opencode no longer reads keeps its mode when our keys leave it", () => {
     const file = join(env.home, ".config/opencode/mcp.json");

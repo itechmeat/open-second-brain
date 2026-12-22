@@ -29,6 +29,7 @@ import { normalizeAgentArgument } from "../../agent-identity.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import {
   type FrontmatterChanges,
+  FrontmatterEditError,
   editFrontmatterText,
   readPageForEdit,
   writeEditedPage,
@@ -185,6 +186,16 @@ export function temporalReplace(input: TemporalReplaceInput): TemporalReplaceRes
   return { at: stored, predecessor: relPred, successor: relSucc, agent, loggedAt };
 }
 
+/** Run `step`; its refusal to change the page names the page. */
+function namingPage<T>(rel: string, step: () => T): T {
+  try {
+    return step();
+  } catch (err) {
+    if (!(err instanceof FrontmatterEditError)) throw err;
+    throw new FrontmatterEditError(`${rel} was left as it is: ${err.message}`, { cause: err });
+  }
+}
+
 /**
  * Write the facts that are page files, in order, with the patch of each
  * applied. A failed later write rolls the earlier ones back to their
@@ -195,13 +206,15 @@ function writePagePair(onDisk: ReadonlyArray<MemoryPatch>, relPred: string, relS
   try {
     // Both changes are made before the first write, so a page that cannot
     // be changed safely stops the pair with nothing written.
-    const edits = onDisk.map(({ target, patch }) => {
-      const bytes = readPageForEdit(target.abs);
-      const next = editFrontmatterText(bytes, patch as FrontmatterChanges);
-      return { abs: target.abs, rel: target.rel, bytes, next };
-    });
+    const edits = onDisk.map(({ target, patch }) =>
+      namingPage(target.rel, () => {
+        const bytes = readPageForEdit(target.abs);
+        const next = editFrontmatterText(bytes, patch as FrontmatterChanges);
+        return { abs: target.abs, rel: target.rel, bytes, next };
+      }),
+    );
     for (const { next, ...page } of edits) {
-      writeEditedPage(page.abs, page.bytes, next);
+      namingPage(page.rel, () => writeEditedPage(page.abs, page.bytes, next));
       written.push(page);
     }
   } catch (err) {

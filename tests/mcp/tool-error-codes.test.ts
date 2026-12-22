@@ -136,6 +136,7 @@ const TYPE_ONLY_MEMBERS = [
   "exists",
   "target_missing",
   "target_unreadable",
+  "target_changed",
   "target_frontmatter_lossy",
   "blank_overwrite_refused",
   "reserved_frontmatter_key",

@@ -23,7 +23,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { HOST_FILE_WRITE, atomicWriteFileSync } from "../../fs-atomic.ts";
+import { HOST_FILE_WRITE, atomicWriteFileSync, hostFileExists } from "../../fs-atomic.ts";
 import {
   insertManagedBlock,
   removeManagedBlock,
@@ -237,7 +237,7 @@ export const aiderAdapter: InstallAdapter = {
     }
 
     // Remove managed block from conf file
-    if (existsSync(conf)) {
+    if (hostFileExists(conf)) {
       const raw = readFileSync(conf, "utf8");
       if (hasManagedBlock(raw)) {
         const next = removeManagedBlock(raw);
