@@ -66,7 +66,7 @@ import {
   readFileSync,
   rmSync,
 } from "node:fs";
-import { basename, dirname, join, relative, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 
 import {
   BRAIN_RESTORE_STAGING_PREFIX,
@@ -844,8 +844,9 @@ function keepLegacyTree(
  * What a resumed rollback does before its replay replaces a page of the
  * tree an earlier run restored: a page that holds neither the bytes of the
  * snapshot nor what the replay writes is an edit made in between, and is
- * copied to `dir/rollback-kept` first, noted before it is replaced so that a
- * run stopped here names it too. The version of the store is written back.
+ * copied to `dir/rollback-kept` first, by its path in the vault so that no two
+ * pages share a copy, and noted before it is replaced so that a run stopped
+ * here names it too. The version of the store is written back.
  * The snapshot is extracted once a page needs it; `close` removes it.
  */
 function keepEdited(
@@ -862,19 +863,32 @@ function keepEdited(
   let state = restored;
   let snapshot: ReturnType<typeof extractSnapshotToTemp> | null = null;
   let into: string | null = null;
+  const seen = new Set<string>();
   const beforeReplace = (path: string, next: string | null): void => {
+    // Replaced again by this run, now or after its second read of the store:
+    // what stands there is what the run wrote itself.
+    if (seen.has(path)) return;
+    seen.add(path);
     if (entryAt(path)?.isFile() !== true) return;
     if (next !== null && readFileSync(path, "utf8") === next) return;
-    const rel = relative(vault, path).split(sep);
-    snapshot ??= extract();
-    // Below the folder as below `Brain/`, where a copy of the whole tree has it.
-    const inBrain = rel.slice(1);
-    if (sameEntry(path, join(snapshot.brainRoot, ...inBrain))) return;
+    const relPath = relative(vault, path);
+    if (
+      relPath === "" ||
+      relPath === ".." ||
+      relPath.startsWith(`..${sep}`) ||
+      isAbsolute(relPath)
+    ) {
+      throw new Error(`the replaced ${path} is outside the vault`);
+    }
+    const rel = relPath.split(sep);
+    // A page outside Brain has no snapshot entry to compare with.
+    if (rel[0] === BRAIN_ROOT_REL) {
+      snapshot ??= extract();
+      if (sameEntry(path, join(snapshot.brainRoot, ...rel.slice(1)))) return;
+    }
     const first = state.legacy_tree_kept ?? keptPath(dir);
     into ??= freeName(first);
-    const copy = join(into, ...inBrain);
-    // Replaced twice in one replay: the first copy is the edit.
-    if (existsSync(copy)) return;
+    const copy = join(into, ...rel);
     prepareCopiesFolder(join(dir, ROLLBACK_KEPT_DIR), protectToOwner);
     mkdirSync(dirname(copy), { recursive: true });
     cpSync(path, copy);

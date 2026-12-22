@@ -40,7 +40,7 @@ import {
   realpathSync,
   rmSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { canonicalJson } from "../integrity/index.ts";
@@ -163,10 +163,12 @@ export type BeforeReplace = (path: string, next: string | null) => void;
  * any other link (its file gone, or outside the vault) gives way to the page.
  */
 function write(vault: string, path: string, text: string, before?: BeforeReplace): void {
-  before?.(path, text);
   const linked = lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true;
   const followed = linked && existsSync(path) && realpathInsideVault(path, vault);
   const target = followed ? realpathSync(path) : path;
+  // The hook files its copy by the path below the configured vault path.
+  const hookPath = followed ? join(vault, relative(realpathSync(vault), target)) : target;
+  before?.(hookPath, text);
   const there = lstatSync(target, { throwIfNoEntry: false });
   atomicWriteFileSync(
     target,

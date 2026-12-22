@@ -6,9 +6,11 @@
  */
 import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   readlinkSync,
   rmSync,
@@ -17,9 +19,10 @@ import {
   truncateSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { BRAIN_RESTORE_STAGING_PREFIX } from "../../../src/core/brain/path-constants.ts";
+import { isAtomicWriteTemp } from "../../../src/core/fs-atomic.ts";
 import { writeVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
 import { migrationGatePath, readMigrationGate } from "../../../src/core/migration-gate.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
@@ -40,6 +43,7 @@ import {
 } from "../../../src/core/store-migration/rollback.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { tempDirs } from "../../helpers/temp-dir.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { rollback } from "./fixtures/outcome.ts";
@@ -49,6 +53,8 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const PAGE = "preferences/pref-open.md";
 const LOG = "log/2026-11-01.dev-a.jsonl";
+
+const temp = tempDirs();
 
 let fleet: Fleet | null = null;
 let faults: StoppedFs | null = null;
@@ -307,6 +313,44 @@ test("a stop while a backed-up file is put back leaves the file that was there",
   expect([...legacyTree(m.brain)]).toEqual([...before]);
 });
 
+test("a backed-up file whose name fills the file system is restored", () => {
+  const vault = temp("o2b-restore-long-vault-");
+  const dir = temp("o2b-restore-long-backup-");
+  const name = `${"n".repeat(240)}.md`;
+  const source = join(dir, "files", "Brain", name);
+  mkdirSync(dirname(source), { recursive: true });
+  writeFileSync(source, "restored text\n");
+  const backup = {
+    dir,
+    snapshot: null,
+    files: [
+      {
+        path: `Brain/${name}`,
+        sha256: createHash("sha256").update("restored text\n").digest("hex"),
+        bytes: Buffer.byteLength("restored text\n"),
+      },
+    ],
+    vault: { vault_id: null, path: vault },
+  };
+  const temps: string[] = [];
+  const real = fs.renameSync;
+  const spy = spyOn(fs, "renameSync").mockImplementation(((
+    ...args: Parameters<typeof fs.renameSync>
+  ) => {
+    temps.push(basename(String(args[0])));
+    return real(...args);
+  }) as never);
+  try {
+    expect(restoreMigrationBackups(vault, backup, restrictToOwner)).toBe(1);
+  } finally {
+    spy.mockRestore();
+  }
+  expect(temps).toHaveLength(1);
+  expect(isAtomicWriteTemp(temps[0]!)).toBe(true);
+  expect(readFileSync(join(vault, "Brain", name), "utf8")).toBe("restored text\n");
+  expect(readdirSync(join(vault, "Brain"))).toEqual([name]);
+});
+
 test("a restore whose staging copy fails leaves the tree, and no half copy, in the vault", () => {
   const m = migrated();
   const before = legacyTree(m.brain);
@@ -430,7 +474,7 @@ describe("a rollback stopped after the tree was restored", () => {
   const editsOf = (result: RollbackResult): string => `${result.legacy_tree_kept!}.2`;
 
   const keptText = (result: RollbackResult, rel: string): string =>
-    readFileSync(join(editsOf(result), ...rel.split("/")), "utf8");
+    readFileSync(join(editsOf(result), "Brain", ...rel.split("/")), "utf8");
 
   const count = (m: Migrated): number => m.a.records().length;
 
@@ -449,7 +493,10 @@ describe("a rollback stopped after the tree was restored", () => {
     expect(keptText(result, PAGE)).toBe(edited(m, PAGE));
     expect(keptText(result, "pinned.md")).toBe("Pinned between the runs.\n");
     // Only the edits: not every page the replay wrote.
-    expect([...treeOf(editsOf(result)).keys()].toSorted()).toEqual(["pinned.md", PAGE]);
+    expect([...treeOf(editsOf(result)).keys()].toSorted()).toEqual([
+      "Brain/pinned.md",
+      `Brain/${PAGE}`,
+    ]);
     expect(text(m, NEW)).toContain(EDIT);
     expect(existsSync(path(m, inbox))).toBe(true);
     // The store gained the switch back and nothing else, and no row came back twice.
@@ -479,6 +526,36 @@ describe("a rollback stopped after the tree was restored", () => {
     const result = rollback(m.a.vault);
     expect(text(m, PAGE)).toContain(STORED);
     expect(existsSync(editsOf(result))).toBe(false);
+  });
+
+  test("a page the second read of the store writes again is no edit, and an edit is kept once", () => {
+    for (const edit of [false, true]) {
+      const m = changedSince();
+      stopBeforePages(m);
+      if (edit) editPages(m);
+      const result = rollback(m.a.vault, {
+        hooks: {
+          afterSwitchCleared: () => {
+            appendRecord(m.a.store(), {
+              partition: "shared",
+              stream: "events",
+              kind: "preference-set",
+              agent: "t",
+              body: {
+                authority: "human",
+                preference: "pref-open",
+                fields: { principle: "Written while the rollback ran" },
+              },
+            });
+          },
+        },
+      });
+      expect(text(m, PAGE)).toContain("Written while the rollback ran");
+      expect(existsSync(editsOf(result))).toBe(edit);
+      if (edit) expect(keptText(result, PAGE)).toBe(edited(m, PAGE));
+      fleet!.cleanup();
+      fleet = null;
+    }
   });
 
   test("a stop in the middle of writing a page back leaves the page whole", () => {
@@ -519,6 +596,79 @@ describe("a rollback stopped after the tree was restored", () => {
     expect(text(m, PAGE)).toContain(STORED);
     expect(keptText(result, PAGE)).toBe(commented);
   });
+
+  test.skipIf(process.platform === "win32")(
+    "an edit of the file a linked page writes to is kept",
+    () => {
+      const m = migrated();
+      appendRecord(m.a.store(), {
+        partition: "private",
+        stream: "events",
+        kind: "pinned-set",
+        agent: "t",
+        body: { authority: "human", content: "Pinned after the switch." },
+      });
+      const afterReplayed = (): never => {
+        throw new Error(STOPPED);
+      };
+      expect(() => rollback(m.a.vault, { hooks: { afterReplayed } })).toThrow(
+        /stopped by the test.*kept in .*rollback-kept/,
+      );
+      rmSync(path(m, "pinned.md"));
+      symlinkSync("../notes.md", path(m, "pinned.md"));
+      const edit = "Notes edited between the runs.\n";
+      writeFileSync(join(m.a.vault, "notes.md"), edit);
+      const result = rollback(m.a.vault);
+      expect(readlinkSync(path(m, "pinned.md"))).toBe("../notes.md");
+      expect(readFileSync(join(m.a.vault, "notes.md"), "utf8")).toBe("Pinned after the switch.\n");
+      expect(readFileSync(join(editsOf(result), "notes.md"), "utf8")).toBe(edit);
+    },
+  );
+
+  test.skipIf(process.platform === "win32")(
+    "edits of a page outside Brain/ and of a page below Brain/ never share a kept copy",
+    () => {
+      const page = "outside-Brain/notes.md";
+      const m = migrated((vault) => {
+        mkdirSync(join(vault, "Brain", "outside-Brain"), { recursive: true });
+        writeFileSync(join(vault, "Brain", ...page.split("/")), "Lane page.\n");
+      });
+      const put = (kind: string, body: Record<string, unknown>): void => {
+        appendRecord(m.a.store(), {
+          partition: "private",
+          stream: "events",
+          kind,
+          agent: "t",
+          body,
+        });
+      };
+      const lane = m.a
+        .records()
+        .find((r) => r.kind === "lane-entry" && JSON.stringify(r.body).includes(page))!;
+      put("lane-entry", {
+        authority: "human",
+        lane: lane.body["lane"],
+        entry: lane.body["entry"],
+        fields: {},
+        text: "Lane page of the store.\n",
+      });
+      put("pinned-set", { authority: "human", content: "Pinned after the switch." });
+      stopBeforePages(m);
+      rmSync(path(m, "pinned.md"));
+      symlinkSync("../notes.md", path(m, "pinned.md"));
+      writeFileSync(join(m.a.vault, "notes.md"), "Notes edited between the runs.\n");
+      m.a.write(`Brain/${page}`, "Lane page edited between the runs.\n");
+
+      const result = rollback(m.a.vault);
+
+      expect(text(m, page)).toContain("Lane page of the store.");
+      expect(readFileSync(join(m.a.vault, "notes.md"), "utf8")).toBe("Pinned after the switch.\n");
+      expect([...treeOf(editsOf(result))].toSorted()).toEqual([
+        [`Brain/${page}`, "Lane page edited between the runs.\n"],
+        ["notes.md", "Notes edited between the runs.\n"],
+      ]);
+    },
+  );
 
   test("an edit of a page already written back is kept, and named after another stop", () => {
     const m = changedSince();

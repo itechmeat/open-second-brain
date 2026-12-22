@@ -4,7 +4,8 @@
  * every file that was in the vault is afterwards whole in the vault or in
  * the archive, and only a removal that archived everything says so.
  */
-import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import {
   cpSync,
   existsSync,
@@ -22,6 +23,7 @@ import { basename, dirname, join, relative, sep } from "node:path";
 import { AUTO_STORE_MIGRATION_ENV } from "../../../src/core/config.ts";
 import type { OwnerProtection } from "../../../src/core/paths/index.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
 import {
   autoRemovalNoticeFor,
   type AutoRemovalState,
@@ -30,6 +32,7 @@ import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import {
   LEGACY_ARCHIVE_DIR,
   readRemovalInProgress,
+  RemovalStoppedError,
   SECRET_STAGING,
   type RemovalResult,
 } from "../../../src/core/store-migration/removal.ts";
@@ -417,6 +420,203 @@ describe("a tree put back into the vault across volumes", () => {
     const message = autoRemovalNoticeFor(state!, new Date(AT), true)!.message;
     expect(message.split(replaced)).toHaveLength(2);
     expect(existsSync(earlier)).toBe(true);
+  });
+
+  test("an automatic removal names the folder a failed move displaced a page into", () => {
+    const r = heldBack();
+    r.a.write(PAGE, "written since\n");
+    const replaced = `${r.archive}.replaced`;
+    expect(existsSync(replaced)).toBe(false);
+    const real = fs.cpSync;
+    const spy = spyOn(fs, "cpSync").mockImplementation(((...args: Parameters<typeof fs.cpSync>) => {
+      if (String(args[0]) === at(r.a.vault, PAGE)) {
+        throw Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" });
+      }
+      return real(...args);
+    }) as never);
+    const setting = process.env[AUTO_STORE_MIGRATION_ENV];
+    process.env[AUTO_STORE_MIGRATION_ENV] = "true";
+    let state: AutoRemovalState | null = null;
+    try {
+      state = runAutoLegacyRemoval(r.a.vault, { now: new Date(AT) });
+    } finally {
+      spy.mockRestore();
+      if (setting === undefined) delete process.env[AUTO_STORE_MIGRATION_ENV];
+      else process.env[AUTO_STORE_MIGRATION_ENV] = setting;
+    }
+    expect(state).toMatchObject({ outcome: "refused", replaced });
+    expect(state!.reason).toMatch(/ENOSPC/);
+    expect(readFileSync(at(replaced, PAGE), "utf8")).toBe(r.before.get(PAGE)!);
+  });
+
+  test("a removal stopped by a file system fault keeps that fault as its cause", () => {
+    const r = heldBack();
+    r.a.write(PAGE, "written since\n");
+    const replaced = `${r.archive}.replaced`;
+    const fault = Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" });
+    const real = fs.cpSync;
+    const spy = spyOn(fs, "cpSync").mockImplementation(((...args: Parameters<typeof fs.cpSync>) => {
+      if (String(args[0]) === at(r.a.vault, PAGE)) throw fault;
+      return real(...args);
+    }) as never);
+    let error: unknown;
+    try {
+      removeLegacyTree(r.a.vault, r.a.store(), {
+        agent: "t",
+        force: true,
+        now: new Date(AT),
+      });
+    } catch (caught) {
+      error = caught;
+    } finally {
+      spy.mockRestore();
+    }
+    expect(error).toBeInstanceOf(RemovalStoppedError);
+    const stopped = error as RemovalStoppedError;
+    expect(stopped.replaced).toBe(replaced);
+    expect(stopped.cause).toBe(fault);
+  });
+
+  test("a file where the displaced versions' folder belongs is not named as one", () => {
+    const r = ready();
+    mkdirSync(r.archive, { recursive: true });
+    writeFileSync(join(r.archive, "Brain"), "taken\n");
+    const replaced = `${r.archive}.replaced`;
+    writeFileSync(replaced, "not a folder\n");
+    let error: unknown;
+    try {
+      removeLegacyTree(r.a.vault, r.a.store(), { agent: "t", force: true, now: new Date(AT) });
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(RemovalStoppedError);
+    expect((error as Error).message).not.toContain(`kept in ${replaced}`);
+  });
+
+  test("a resumed removal names the versions it already replaced before a check stops it", () => {
+    const r = heldBack();
+    const replaced = `${r.archive}.replaced`;
+    mkdirSync(join(replaced, "Brain"), { recursive: true });
+    writeFileSync(join(replaced, "Brain", "earlier.md"), "earlier\n");
+    const original = readFileSync(at(r.archive, PAGE), "utf8");
+    r.a.write(PAGE, original.slice(0, 10));
+    let error: unknown;
+    try {
+      removeLegacyTree(r.a.vault, r.a.store(), {
+        agent: "t",
+        force: true,
+        now: new Date(AT),
+      });
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(RemovalStoppedError);
+    const stopped = error as RemovalStoppedError;
+    expect(stopped.replaced).toBe(replaced);
+    expect(stopped.summary).toMatch(/shorter in the vault/);
+  });
+
+  describe("a resumed removal a check refuses names the versions an earlier run replaced", () => {
+    const OLD = "replaced by the stopped run\n";
+    const replacedOf = (r: Ready): string => `${r.archive}.replaced`;
+    const displace = (r: Ready, ...rels: string[]): void => {
+      for (const rel of rels) {
+        const path = at(replacedOf(r), rel);
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, OLD);
+      }
+    };
+    /** A settings shard of a peer with a line that does not parse. */
+    const unreadLine = (r: Ready): void => {
+      const peer = openStore({ root: r.a.storeRoot, device: "dev-p" });
+      for (const value of ["en", "fr"]) {
+        appendRecord(peer, {
+          partition: "shared",
+          stream: "settings",
+          kind: "setting-set",
+          agent: "t",
+          body: { authority: "human", key: "view.language", value },
+        });
+      }
+      const dir = join(r.a.storeRoot, "shared", "settings", "dev-p");
+      const shard = join(dir, readdirSync(dir)[0]!);
+      writeFileSync(shard, readFileSync(shard, "utf8").replace('"kind":', '"kind";'));
+    };
+    /** A Brain log another device's sync is still writing: it may say that device switched. */
+    const tornLog = (r: Ready): void => r.a.write("Brain/log/2026-11-08.dev-z.jsonl", '{"torn');
+    const refusal = (r: Ready, beforeGate: () => void = () => {}): unknown => {
+      try {
+        removeLegacyTree(r.a.vault, r.a.store(), { agent: "t", now: new Date(AT), beforeGate });
+      } catch (error) {
+        return error;
+      }
+      throw new Error("not refused");
+    };
+    const automatic = (r: Ready): AutoRemovalState | null => {
+      const setting = process.env[AUTO_STORE_MIGRATION_ENV];
+      process.env[AUTO_STORE_MIGRATION_ENV] = "true";
+      try {
+        return runAutoLegacyRemoval(r.a.vault, { now: new Date(AT) });
+      } finally {
+        if (setting === undefined) delete process.env[AUTO_STORE_MIGRATION_ENV];
+        else process.env[AUTO_STORE_MIGRATION_ENV] = setting;
+      }
+    };
+
+    for (const [what, hold, reason] of [
+      ["a shard read in part", unreadLine, /cannot be read in full/],
+      ["records in flight", tornLog, /cannot tell which devices switched/],
+    ] as const) {
+      test(`${what}, before the gate: nothing is tidied`, () => {
+        const r = heldBack();
+        displace(r, PAGE, INDEX);
+        hold(r);
+        const error = refusal(r, () => {
+          throw new Error("the gate was reached");
+        });
+        expect(error).toBeInstanceOf(RemovalStoppedError);
+        expect(error).toMatchObject({ replaced: replacedOf(r) });
+        expect((error as RemovalStoppedError).summary).toMatch(reason);
+        expect(readFileSync(at(replacedOf(r), INDEX), "utf8")).toBe(OLD);
+      });
+
+      test(`${what}, found once the gate is held`, () => {
+        const r = heldBack();
+        displace(r, PAGE);
+        const error = refusal(r, () => hold(r));
+        expect(error).toBeInstanceOf(RemovalStoppedError);
+        expect(error).toMatchObject({ replaced: replacedOf(r) });
+      });
+
+      test(`${what}, in the state of an automatic removal`, () => {
+        const r = heldBack();
+        displace(r, PAGE);
+        hold(r);
+        const state = automatic(r);
+        expect(state).toMatchObject({ replaced: replacedOf(r) });
+        expect(state!.reason).toMatch(reason);
+      });
+    }
+
+    test("a folder that holds only an index, or another vault's, is not named", () => {
+      const r = heldBack();
+      displace(r, INDEX);
+      unreadLine(r);
+      expect(refusal(r)).not.toBeInstanceOf(RemovalStoppedError);
+      displace(r, PAGE);
+      const journalPath = join(migrationDir(r.a.store()), "removal.json");
+      const entry = JSON.parse(readFileSync(journalPath, "utf8")) as Record<string, unknown>;
+      writeFileSync(journalPath, JSON.stringify({ ...entry, vault: fleet!.parent }));
+      expect(refusal(r)).not.toBeInstanceOf(RemovalStoppedError);
+    });
+  });
+
+  test("a stopped removal summary keeps notes added after construction", () => {
+    const stopped = new RemovalStoppedError("the move stopped", "/state/archive.replaced");
+    stopped.message += "; the gate stays closed";
+    expect(stopped.message).toContain("kept in /state/archive.replaced");
+    expect(stopped.summary).toBe("the move stopped; the gate stays closed");
   });
 
   test("a page an earlier release put back by half refuses, and changes nothing", () => {
