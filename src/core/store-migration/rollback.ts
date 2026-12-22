@@ -81,6 +81,7 @@ import {
   lockSiblingOriginal,
   renameWithRetry,
 } from "../fs-atomic.ts";
+import { sha256HexOfFile } from "../integrity/index.ts";
 import { requireOwnerProtection, type OwnerProtection } from "../paths/index.ts";
 import { snapshotPath } from "../state/machine-state-paths.ts";
 import { extractSnapshotToTemp } from "../snapshots/snapshot.ts";
@@ -100,6 +101,7 @@ import {
   entriesOf,
   entryAt,
   filesCutShort,
+  isGone,
   journalScopeFor,
   prepareCopiesFolder,
   readMigrationBackup,
@@ -423,17 +425,26 @@ function replayJournal(dir: string): {
 
 /**
  * The snapshot's tree in a temporary folder: from its archive, or, when
- * that is gone or does not extract, from the copy in the backup, then from
- * the one the migration wrote into the vault. A damaged archive is kept as
- * `<name>.damaged`; when no copy can be used, it goes back where it was,
- * and one a killed run left there is named.
+ * that is gone, does not extract or is not the one the backup's manifest
+ * names by its hash (`sha256`, absent in one of 2.6.4 or earlier), from the
+ * copy in the backup, then from the one the migration wrote into the vault.
+ * An archive passed over is kept as `<name>.damaged`; when no copy can be
+ * used, it goes back where it was, and one a killed run left there is named.
  */
 function extractSnapshot(
   vault: string,
   runId: string,
   archiveCopy: string | null,
+  sha256: string | undefined,
 ): ReturnType<typeof extractSnapshotToTemp> {
   const archive = snapshotPath(vault, runId);
+  const verified = (found: string, path: string): void => {
+    if (sha256 === undefined || found === sha256) return;
+    throw new RollbackRefusedError(
+      `the migration snapshot ${path} is not the one the backup's manifest names, and no whole ` +
+        "copy of it is left",
+    );
+  };
   const damaged = `${archive}.damaged`;
   let failure: unknown = new RollbackRefusedError(
     existsSync(damaged)
@@ -444,6 +455,7 @@ function extractSnapshot(
   const present = existsSync(archive);
   if (present) {
     try {
+      if (sha256 !== undefined) verified(sha256HexOfFile(archive), archive);
       return extractSnapshotToTemp(vault, runId);
     } catch (error) {
       failure = error;
@@ -458,7 +470,7 @@ function extractSnapshot(
   mkdirSync(join(archive, ".."), { recursive: true });
   for (const copy of copies) {
     try {
-      atomicCopyFileSync(copy, archive, { mode: 0o600 });
+      verified(atomicCopyFileSync(copy, archive, { mode: 0o600 }), copy);
       return extractSnapshotToTemp(vault, runId);
     } catch (error) {
       failure = error;
@@ -904,7 +916,12 @@ function changedOutsideImport(vault: string, snapshotBrain: string): string[] {
         const target = path.slice(0, -LOCK_SIBLING_SUFFIX.length);
         if (locked !== null && locators.some((l) => claims(l, target, locked))) return false;
       }
-      return !sameEntry(path, join(snapshotBrain, rel));
+      try {
+        return !sameEntry(path, join(snapshotBrain, rel));
+      } catch (error) {
+        if (isGone(error, path)) return false;
+        throw error;
+      }
     })
     .map((rel) => join(brain, rel));
 }
@@ -922,7 +939,8 @@ function vaultParts(vault: string, path: string): string[] {
  * Copies a file of the vault to `dir/rollback-kept`, by its path in the
  * vault so that no two files share a copy, and notes the folder the report
  * names (`first` when an earlier copy is named already) before the file is
- * replaced, so that a run stopped here names it too.
+ * replaced, so that a run stopped here names it too. A file gone before it
+ * could be copied leaves nothing to keep.
  */
 function keptCopies(
   dir: string,
@@ -937,7 +955,12 @@ function keptCopies(
     const copy = join(into, ...rel);
     prepareCopiesFolder(join(dir, ROLLBACK_KEPT_DIR), protectToOwner);
     mkdirSync(dirname(copy), { recursive: true });
-    cpSync(path, copy, { verbatimSymlinks: true });
+    try {
+      cpSync(path, copy, { verbatimSymlinks: true });
+    } catch (error) {
+      if (isGone(error, path)) return;
+      throw error;
+    }
     note(named);
   };
 }
@@ -1137,6 +1160,8 @@ export function rollbackMigration(
       );
     }
     const scope = journalScopeFor(vault, store.device, dir, vaultId);
+    const snapshotTree = (): ReturnType<typeof extractSnapshotToTemp> =>
+      extractSnapshot(vault, backup.snapshot, snapshotCopyIn(backup), backup.snapshot_sha256);
     let state = readState(dir, () => deviceSwitchedHere(store, store.device));
     const resumed = state?.restored === true;
     // Before the tree is touched, by the restore or by a resumed replay.
@@ -1163,7 +1188,7 @@ export function rollbackMigration(
           legacy_tree_kept: null,
         },
       );
-      const extracted = extractSnapshot(vault, backup.snapshot, snapshotCopyIn(backup));
+      const extracted = snapshotTree();
       try {
         noted = dropHalfRestored(
           vault,
@@ -1250,7 +1275,7 @@ export function rollbackMigration(
       vault,
       dir,
       { ...state, legacy_tree_kept: treeKept },
-      () => extractSnapshot(vault, backup.snapshot, snapshotCopyIn(backup)),
+      snapshotTree,
       options.protectToOwner,
     );
     edits = kept;

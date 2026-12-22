@@ -36,7 +36,7 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { atomicCopyFileSync, atomicWriteFileSync } from "../fs-atomic.ts";
 import { compareFiles } from "../fs/index.ts";
 import { sha256HexOfFile } from "../integrity/index.ts";
-import { linkBelow, realpathInsideVault } from "../path-safety.ts";
+import { linkBelow, pathIsInside, realpathInsideVault } from "../path-safety.ts";
 
 import { requireOwnerProtection, type OwnerProtection } from "../brain/secrets/owner-protection.ts";
 import { WRITE_LANE } from "../brain/freeze-marker.ts";
@@ -508,6 +508,12 @@ export function refuseLinkedPlaces(
 ): void {
   for (const place of places) {
     const target = join(vault, ...place.split("/"));
+    if (!pathIsInside(target, vault)) {
+      throw new MigrationBackupError(
+        `the backup manifest names ${place}, a path outside the vault, which no migration ` +
+          `writes, so ${done}; put the manifest back as the migration wrote it, then roll back again`,
+      );
+    }
     if (linkBelow(target, vault) || !realpathInsideVault(target, vault)) {
       throw new MigrationBackupError(
         `the vault place of ${place} leads out of the vault by a link, so ${done}; ` +
@@ -554,9 +560,11 @@ export function restoreMigrationBackups(
     }
     // Again: hashing and copying aside may have taken minutes since the first look.
     refuseLinkedPlaces(vault, [row.path], "it was not put back");
+    // The file may have come or gone in that time too: its mode is that of now.
+    const now = lstatSync(target, { throwIfNoEntry: false });
     if (secret) mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
     atomicCopyFileSync(source, target, {
-      mode: present && !secret ? lstatSync(target).mode & 0o777 : 0o600,
+      mode: now?.isFile() === true && !secret ? now.mode & 0o777 : 0o600,
       exactMode: true,
     });
   }
@@ -653,12 +661,28 @@ export function prepareCopiesFolder(dir: string, protectToOwner: OwnerProtection
   ensureOwnerOnlyRoot(dir, protectToOwner);
 }
 
-/** Every entry of the tree at `root`, itself first, a folder before what it holds. */
+/**
+ * Every entry of the tree at `root`, itself first, a folder before what it
+ * holds. An entry gone since its folder was listed (a sync client) is named
+ * and holds nothing.
+ */
 export function* entriesOf(root: string, rel = ""): IterableIterator<string> {
   yield rel;
   const path = join(root, rel);
-  if (!lstatSync(path).isDirectory()) return;
-  for (const name of readdirSync(path).toSorted()) yield* entriesOf(root, join(rel, name));
+  let names: string[];
+  try {
+    if (!lstatSync(path).isDirectory()) return;
+    names = readdirSync(path).toSorted();
+  } catch (error) {
+    if (rel !== "" && isGone(error, path)) return;
+    throw error;
+  }
+  for (const name of names) yield* entriesOf(root, join(rel, name));
+}
+
+/** Whether `error` was met because nothing stands at `path` any more. */
+export function isGone(error: unknown, path: string): boolean {
+  return (error as NodeJS.ErrnoException).code === "ENOENT" && entryAt(path) === undefined;
 }
 
 /** What stands at `path`, or undefined: nothing, or a file where a folder of the path would be. */
@@ -701,9 +725,14 @@ export function filesCutShort(
   const cut: string[] = [];
   for (const rel of entriesOf(root)) {
     const [found, full] = [join(root, rel), join(whole, rel)];
-    const [one, two] = [lstatSync(found), entryAt(full)];
-    if (!one.isFile() || two?.isFile() !== true || one.size > two.size || skip(rel)) continue;
-    if (compareFiles(found, full) === "cut") cut.push(rel);
+    const [one, two] = [entryAt(found), entryAt(full)];
+    if (one?.isFile() !== true || two?.isFile() !== true) continue;
+    if (one.size > two.size || skip(rel)) continue;
+    try {
+      if (compareFiles(found, full) === "cut") cut.push(rel);
+    } catch (error) {
+      if (!isGone(error, found)) throw error;
+    }
   }
   return cut;
 }

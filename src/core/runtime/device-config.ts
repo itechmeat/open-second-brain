@@ -203,14 +203,17 @@ export function placeDeviceTokens(
   // Owner-only from its first byte, and exclusive: a device copy already
   // there, or one a concurrent mint writes meanwhile, is never replaced.
   if (!createOwnerOnly(source, target, restrictToOwner)) {
-    // The note stays only for the copy an earlier run made of this very map,
-    // changed since: a rollback hands that one back. Any other map there is
+    // The note of a copy an earlier run made stays, whatever changed since: a
+    // rollback hands that map back or sets it aside. A map someone else made
+    // with the same bytes is noted as found, as above. Any other map there is
     // not the migration's to hand back or to remove.
-    const changedCopy =
-      !claimed && noted?.placed === true && noted.path === target && noted.sha256 === wanted;
-    if (!changedCopy) rmSync(join(migrationDir, TOKEN_COPY_NOTE), { force: true });
+    const changedCopy = !claimed && noted?.placed === true && noted.path === target;
+    const same = sha256(target) === wanted;
+    if (!changedCopy && same) {
+      writeTokenNote(migrationDir, { path: target, sha256: wanted, found: true });
+    } else if (!changedCopy) rmSync(join(migrationDir, TOKEN_COPY_NOTE), { force: true });
     return {
-      status: sha256(target) === wanted ? "same" : "kept",
+      status: same ? "same" : "kept",
       path: target,
       ...(aside !== null ? { set_aside: aside } : {}),
     };

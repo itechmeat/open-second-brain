@@ -265,6 +265,26 @@ describe("a revoked token stays revoked", () => {
     expect(accepted(a, materials)).toEqual([false, true]);
   });
 
+  test("when both maps changed after a stop and before the run again", () => {
+    const { a, device, materials } = minted();
+    const atStep = (step: string): void => {
+      if (step === MIGRATION_STEP.migrationDone) throw new Error("stopped");
+    };
+    expect(() => runMigration(a.vault, { ...FAST, hooks: { atStep } })).toThrow("stopped");
+    a.use();
+    writeFileSync(device, JSON.stringify(JSON.parse(readFileSync(device, "utf8"))));
+    // The vault's map is still the live one here.
+    revoke(a, NAMES[1]);
+    const again = runMigration(a.vault, { ...FAST, resume: true });
+    expect(again.device_tokens?.status).toBe("kept");
+    // After the switch the device's map is.
+    revoke(a, NAMES[0]);
+    const afterSwitch = accepted(a, materials);
+    expect(afterSwitch[0]).toBe(false);
+    rollback(a.vault);
+    expect(accepted(a, materials)).toEqual(afterSwitch);
+  });
+
   test("when the same map was on the device before the migration, which stays", () => {
     const { a, device, materials } = minted();
     copyFileSync(tokenStorePath(a.vault, restrictToOwner), device);
@@ -351,6 +371,22 @@ describe("a map of this device that is not the migration's copy", () => {
         material,
       ),
     ).toMatchObject({ agent: "one" });
+  });
+
+  test("made with the same bytes while the copy is placed, is noted as found", () => {
+    const { a, device } = minted();
+    const dir = join(dirname(a.vault), "migration");
+    mkdirSync(dir);
+    const own = tokenStorePath(a.vault, restrictToOwner);
+    atPlacing(
+      device,
+      () => copyFileSync(own, device),
+      () => expect(placeDeviceTokens(a.vault, defaultConfigPath(), dir).status).toBe("same"),
+    );
+    expect(JSON.parse(readFileSync(join(dir, "device-tokens.json"), "utf8"))).toMatchObject({
+      path: device,
+      found: true,
+    });
   });
 
   test("made while a cut one was set aside, is kept, and the one set aside is named", () => {

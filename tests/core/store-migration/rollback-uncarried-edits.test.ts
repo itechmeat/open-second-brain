@@ -88,6 +88,33 @@ describe("a legacy file no import carries, changed after the switch", () => {
     expect(existsSync(join(a.vault, "Brain/preferences/pref-late.md"))).toBe(true);
   });
 
+  // Opened by the look for cut files, by the comparison with the snapshot, then copied.
+  for (const [step, call, nth] of [
+    ["looked at", "openSync", 1],
+    ["compared", "openSync", 2],
+    ["copied", "cpSync", 1],
+  ] as const) {
+    test(`a file gone while it is ${step} does not stop the rollback`, () => {
+      const a = switched();
+      const path = join(a.vault, ...SKILL.split("/"));
+      // Of the same length, so that only its bytes tell it apart.
+      a.write(SKILL, "# Mini\n");
+      const real = fs[call] as (...args: unknown[]) => unknown;
+      let calls = 0;
+      const spy = spyOn(fs, call).mockImplementation(((...args: unknown[]) => {
+        if (String(args[0]) === path && (calls += 1) === nth) rmSync(path);
+        return real(...args);
+      }) as never);
+      try {
+        expect(rollback(a.vault).legacy_tree_kept).toBeNull();
+      } finally {
+        spy.mockRestore();
+      }
+      expect(calls).toBeGreaterThanOrEqual(nth);
+      expect(readFileSync(path, "utf8")).toBe("# Mine\n");
+    });
+  }
+
   test("a file gone before its turn to be copied aside does not stop the rollback", () => {
     const a = switched();
     a.write(SKILL, "# Mine, edited\n");

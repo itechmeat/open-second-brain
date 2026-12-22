@@ -2397,7 +2397,8 @@ machine since the switch.
 When the place of a
 backed-up file in the vault is reached through a link, no backed-up file is
 put back and the rollback stops with the path: replace the link with a plain
-folder or file, then roll back again. A damaged snapshot archive is kept as
+folder or file, then roll back again. A snapshot archive that is damaged, or is
+not the one the backup manifest names by its hash, is kept as
 `<name>.damaged` and a copy of it is used. When the record of a removal of
 the legacy tree is there and cannot be read, the rollback refuses, names the
 file and says what to do with it: rename it, never delete it, since it may

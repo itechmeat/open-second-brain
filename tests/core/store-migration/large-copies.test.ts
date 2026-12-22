@@ -225,6 +225,31 @@ describe("atomicCopyFileSync", () => {
     expect(fs.readdirSync(dir).toSorted()).toEqual(["source", "target"]);
   });
 
+  test("on Windows the temp name is removed once another process lets go of it", () => {
+    const [source, target] = [join(dir, "source"), join(dir, "target")];
+    fs.writeFileSync(source, "copy");
+    const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+    const real = fs.unlinkSync;
+    let held = 2;
+    const unlink = spyOn(fs, "unlinkSync").mockImplementation((path) => {
+      if (String(path).endsWith(".tmp") && (held -= 1) >= 0) {
+        throw Object.assign(new Error("EBUSY: resource busy"), { code: "EBUSY" });
+      }
+      real(path);
+    });
+    Object.defineProperty(process, "platform", { ...platform, value: "win32" });
+    let written: string;
+    try {
+      written = atomicCopyFileSync(source, target, { expectBefore: null });
+    } finally {
+      Object.defineProperty(process, "platform", platform);
+      unlink.mockRestore();
+    }
+    expect(held).toBeLessThan(0);
+    expect(written).toBe(sha256HexOfFile(target));
+    expect(fs.readdirSync(dir).toSorted()).toEqual(["source", "target"]);
+  });
+
   test("without hard links a copy still lands, and only where nothing is", () => {
     const [source, target] = [join(dir, "source"), join(dir, "target")];
     fs.writeFileSync(source, "copy");

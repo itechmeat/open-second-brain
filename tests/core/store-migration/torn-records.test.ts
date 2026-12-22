@@ -20,7 +20,12 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-import { AUTO_LEGACY_REMOVAL_ENV, AUTO_STORE_MIGRATION_ENV } from "../../../src/core/config.ts";
+import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
+import {
+  AUTO_LEGACY_REMOVAL_ENV,
+  AUTO_STORE_MIGRATION_ENV,
+  defaultConfigPath,
+} from "../../../src/core/config.ts";
 import type { OwnerProtection } from "../../../src/core/paths/index.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { legacyArchivePath } from "../../../src/core/store/legacy-kept.ts";
@@ -29,6 +34,7 @@ import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import { rollback as realRollback } from "../../../src/core/store-migration/outcome.ts";
 import { RollbackRefusedError } from "../../../src/core/store-migration/rollback.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
+import { createSnapshot } from "../../../src/core/snapshots/snapshot.ts";
 import { snapshotPath } from "../../../src/core/state/machine-state-paths.ts";
 import { writeRemovalMarker } from "../../../src/core/store/removal-marker.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
@@ -59,10 +65,11 @@ afterEach(() => {
   }
 });
 
-function switched(): Machine {
+function switched(prepare?: (a: Machine) => void): Machine {
   fleet = makeFleet(["dev-a"]);
   const a = fleet.machine("dev-a");
   a.use();
+  prepare?.(a);
   expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
   a.use();
   return a;
@@ -336,6 +343,25 @@ describe("the snapshot archive", () => {
     expect(lstatSync(`${archive}.damaged`).size).toBe(40);
   });
 
+  test("an archive that extracts but is another one gives way too", () => {
+    const page = "Brain/preferences/pref-open.md";
+    let other = "";
+    const a = switched((machine) => {
+      const before = readFileSync(join(machine.vault, page), "utf8");
+      machine.write(page, "---\nid: pref-open\nprinciple: Another tree\n---\n");
+      const reason = { reason: BRAIN_SNAPSHOT_REASON.dream };
+      const taken = createSnapshot(machine.vault, "other-tree", reason, defaultConfigPath()).path;
+      other = join(dirname(machine.vault), "other.tar.zst");
+      renameSync(taken, other);
+      machine.write(page, before);
+    });
+    const archive = cutArchive(a);
+    copyFileSync(other, archive);
+    rollback(a.vault);
+    expect(readFileSync(`${archive}.damaged`).equals(readFileSync(other))).toBe(true);
+    expect(readFileSync(join(a.vault, page), "utf8")).not.toContain("Another tree");
+  });
+
   test("with the backup's copy damaged too, the one in the vault is used", () => {
     const a = switched();
     cutArchive(a);
@@ -429,7 +455,7 @@ describe("the backup restore of a rollback", () => {
     writeFileSync(manifest, JSON.stringify({ ...parsed, files: [...parsed.files, row] }));
     const page = join(a.vault, "Brain", "preferences", "pref-open.md");
     const before = lstatSync(page).ino;
-    expect(() => rollback(a.vault)).toThrow(/leads out of the vault/);
+    expect(() => rollback(a.vault)).toThrow(/a path outside the vault/);
     expect(lstatSync(page).ino).toBe(before);
   });
 

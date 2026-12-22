@@ -71,7 +71,7 @@ A skill, a token map, a state file or a restored file SHALL be published under i
 
 #### Scenario: The snapshot archive is damaged
 
-- **WHEN** a rollback cannot extract the snapshot archive and a copy of it extracts
+- **WHEN** a rollback cannot extract the snapshot archive, or its hash is not the one the backup manifest holds, and a copy of it is whole
 - **THEN** it restores from the copy and keeps the damaged archive beside it
 
 ### Requirement: A restore stays in the vault and keeps secrets private
@@ -134,6 +134,11 @@ The migration SHALL note its copy of the MCP token map before it makes it, and a
 - **WHEN** a migration stopped before or after it copied the token map, was run again, a token was revoked, and the machine is rolled back
 - **THEN** the revoked token authenticates nobody and every other token still works
 
+#### Scenario: Both maps changed before the migration was run again
+
+- **WHEN** a migration stopped after it copied the token map, both maps changed, it was run again, a token was revoked, and the machine is rolled back
+- **THEN** the token revoked after the switch authenticates nobody
+
 #### Scenario: The rollback stops once the switch is cleared
 
 - **WHEN** a token was revoked after the switch and the rollback stops right after it cleared the switch
@@ -181,6 +186,11 @@ A file whose copy is gone and whose bound bytes are in the vault SHALL count as 
 
 - **WHEN** a rollback put some files back, stopped, and is run again
 - **THEN** it restores the rest, refuses nothing, and removes the manifest
+
+#### Scenario: A copy cannot be deleted
+
+- **WHEN** a file is back in the vault and the deletion of its copy is refused
+- **THEN** the rollback counts the file as restored, names the copy as `copy_not_removed`, keeps the manifest and exits 1
 
 ### Requirement: A state move and its rollback agree on what state is
 
