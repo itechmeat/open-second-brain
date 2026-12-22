@@ -86,7 +86,7 @@ import { resolveSkillsDir } from "../config.ts";
 import { ensureInsideVault } from "../path-safety.ts";
 import { SKILL_FILE_NAME } from "./skills.ts";
 import { requireNextStep } from "../brain/next-step.ts";
-import { BRAIN_SKILL_ACCEPT_JOURNAL_REL } from "../brain/paths.ts";
+import { BRAIN_ROOT_REL, BRAIN_SKILL_ACCEPT_JOURNAL_REL } from "../brain/paths.ts";
 import {
   skillAcceptJournalPath,
   skillAcceptPriorContentPath,
@@ -356,7 +356,8 @@ function resolveJournalSkillsRoot(vault: string): string {
 /**
  * The parse-time refusal for a journal-supplied `materialized_path` on a
  * marker whose target did not exist (the rollback's deletion shape), or
- * null when the accept sequence itself could have written it.
+ * null when the accept sequence itself could have written it. Inside the
+ * vault {@link isAcceptTargetInVault} says which files those are.
  *
  * `skillsRoot` is the root the marker itself recorded when it names one,
  * else the default resolution; `skillsRootRecorded` says which. A value
@@ -384,7 +385,13 @@ function refusedMaterializedPathDetail(
       "absolute paths, so this marker was hand-edited and is not a recovery input"
     );
   }
-  if (isLexicallyInside(value, vault)) return null;
+  if (isLexicallyInside(value, vault)) {
+    if (isAcceptTargetInVault(value, vault)) return null;
+    return (
+      `materialized_path '${value}' is neither a file of ${BRAIN_ROOT_REL}/ nor a materialized ` +
+      `${SKILL_FILE_NAME} path of the vault; a hand-edited journal is not a recovery input`
+    );
+  }
   if (isLexicallyInside(value, skillsRoot)) {
     if (!skillsRootRecorded) return null;
     if (basename(value) === SKILL_FILE_NAME) return null;
@@ -398,6 +405,18 @@ function refusedMaterializedPathDetail(
     : `materialized_path '${value}' resolves outside the vault and the skills root ` +
         `(${skillsRoot}) and is not a materialized ${SKILL_FILE_NAME} path; a hand-edited ` +
         "journal is not a recovery input";
+}
+
+/**
+ * Whether the accept sequence can have written `target`, a file of `vault`: a
+ * file of `Brain/`, or a skill page of a skills root kept in the vault. Any
+ * other file there is a note of the user or a page of the human view, and
+ * the journal, which a sync brings along, is no word to change one on.
+ */
+export function isAcceptTargetInVault(target: string, vault: string): boolean {
+  return (
+    basename(target) === SKILL_FILE_NAME || isLexicallyInside(target, join(vault, BRAIN_ROOT_REL))
+  );
 }
 
 /**

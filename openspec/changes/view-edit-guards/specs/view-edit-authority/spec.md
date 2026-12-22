@@ -36,6 +36,11 @@ A page of the human view whose edits are read back as the owner's SHALL be writt
 - **WHEN** the view folder is the vault root and an agent or an import writes `topics/plan.md`, which is no page of the view
 - **THEN** the write goes on
 
+#### Scenario: A journal of an interrupted skill accept that names a page
+
+- **WHEN** the journal of an interrupted skill accept names a file of the vault that is neither in `Brain/` nor a skill page, and the accept is rolled back
+- **THEN** the rollback refuses by name, and the file is neither written nor removed
+
 ### Requirement: The guard follows the page, not its spelling
 
 The refusal SHALL hold for every place of the view folder (the vault root, a folder in the vault, a folder that holds the vault), and for every spelling a file system may open the page under: letter case, Unicode form, ignored characters, trailing dots, and a link on the way. When the machine configuration cannot be read, the write SHALL be refused.
