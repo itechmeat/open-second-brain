@@ -124,3 +124,31 @@ A release that finds a store format it does not know SHALL refuse to open the st
 
 - **WHEN** an older release opens that store
 - **THEN** it writes nothing to it, and hooks finish without an error
+
+### Requirement: A marker from the synced vault changes no file outside it
+
+A recovery of a stopped skill accept SHALL remove or rewrite a file outside the vault, or one behind a link that leaves it, only where this machine recorded the same accept, and SHALL restore only the bytes that accept kept. Otherwise it SHALL leave such a file and SHALL name the marker, the file and the command that removes the marker alone.
+
+#### Scenario: A synced marker names a skill of another installation
+
+- **WHEN** a marker this machine did not write names an existing skill page outside the vault, with or without its own skills folder
+- **THEN** the page keeps its content, the recovery is refused with the way out, and accepting works again once the marker is removed
+
+#### Scenario: The kept copy was changed
+
+- **WHEN** the copy a rollback would restore outside the vault is not the one the accept kept
+- **THEN** nothing is written outside the vault
+
+#### Scenario: An accept of this machine stopped
+
+- **WHEN** the machine that started the accept recovers it
+- **THEN** its file outside the vault is removed or restored as before
+
+### Requirement: A skill-accept marker speaks for the proposal it is named after
+
+A marker whose file name is not that of the proposal it holds SHALL be treated as one that cannot be read.
+
+#### Scenario: A sync left a copy of an old marker
+
+- **WHEN** a copy of a resolved marker lies beside the markers under another name
+- **THEN** the accepted proposal stays accepted
