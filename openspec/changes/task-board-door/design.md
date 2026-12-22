@@ -1,0 +1,285 @@
+# Design
+
+## Context
+
+`src/core/board/` folds the private task board of this machine from its records, captures cards from sessions and notes, completes pledges, obligations and milestones, and takes part in the daily pass. The catalogue gives it layer `domain` and tier 1. The unit is the whole row, so no file moves.
+
+M is a measurement on the branch of the search module, P a projection. Task 0.1 repeats the measurements on the merged base.
+
+| Fact | Figure |
+| --- | --- |
+| Files, lines | 56, 17921 (M) |
+| Edges and names from outside | 435 edges, 124 names; every shipped importer has the class `eligible` (M) |
+| Exceptions a declaration needs today | 62, most of them files of storage; 14 edges reach the daily pass, 19 reach topics (M) |
+| Inner files of declared modules it imports | 4: `board-settings.ts` and `untrusted-source.ts` of policy, `gates/view-guard.ts` and `scoped-rule-key.ts` of rules (M) |
+| Host files it imports | 3: `src/core/config.ts`, `src/core/project-history/git/reader.ts`, `src/core/runtime/host-facts.ts` (M) |
+| Shims | 1: `src/core/brain/time.ts`, by `session-paths.ts` (M) |
+| Carried baseline entries | 12: 3 of C2 (7 uses), 8 of D1, 1 of R4 (M) |
+| Cycles | no cycle of files; the unit is in the one large cycle of units; no line of the cut list names it (M) |
+| `require`, dynamic imports, started programs | none (M) |
+| Values at module level that change | 2: `unreachedItems` and `applyReads` of `board-candidates-operation.ts`; 1 registration at load, `dream-operations.ts` (M) |
+| Exceptions of other declarations that name a board file | 2, both of `core/brain/sessions`: `machine-settings.ts`, `regular-file.ts` (M) |
+| Load points that hold a board file | 58 of 632 (M) |
+
+```bash
+bun run boundaries:measure -- --module core/board > "$T/board.txt"
+rg '^(inner|host|later|shim|carried|exception|allow|door)' "$T/board.txt"
+rg '^incoming' "$T/board.txt" | rg -v ' tests/'
+rg -n 'configuredBoardStore|lookAtConfigured|resolve(DeviceId|AgentName|ConfiguredStoreRoot)|discoverConfig|process\.env|homedir' src/core/board
+rg -n '\bcatch\b' src/core/board
+git grep -n '"core/board/' -- 'src/**/module.json'
+```
+
+**Preconditions.** The correction `dream-one-brain` before the slices of section 3, because it changes what a tool writes and this change must be able to state that no result changes. The change `dream-door` before section 4. `MissingOperationError` is on the base.
+
+**What changed since this design was first written, and why.**
+
+| Earlier statement | Now |
+| --- | --- |
+| Nine earlier changes merge first, topics among them | The base holds the kernel and storage work. Topics is needed by nothing here: whichever of the two is declared second turns the edges to the door of the first (Decision 8) |
+| The door exports about 68 values, with a ceiling of 75 added files and a fallback loader | The light door of rules, link graph and search is the accepted form. No route needs an allowance (Decision 6) |
+| The builder returns values for the host under the name `BoardHost` | That name exists: `BoardHost` in the `core/paths` door, filled by `BOARD_HOST` in `src/core/install/board-host.ts`. It is extended instead of doubled |
+| No board file names a configuration path | Functions of storage and of the view target take one. The board hands on the path it received and resolves nothing itself (Decision 4) |
+| The work operations are built for each pass | The dream keeps its registry, so what a pass knows arrives in the context of the operation (Decision 5) |
+| Characterization tests are to be written | They exist: `tests/contract/board-characterization.test.ts`, `tests/mcp/shared/board-open-connection.test.ts`, `tests/cli/board-door.test.ts`, `tests/mcp/board-door.test.ts` |
+
+## Decision 1. One pull request
+
+| Work | Acceptance | A violation that must fail |
+| --- | --- | --- |
+| Missing tests | each row of the second table of Decision 2 has a passing test | the guard of the row removed |
+| Names and inputs | no `inner`, `host`, `later` or `shim` line of `core/board` | one member left out at one entry |
+| Pass and state | no value of the dream is imported except by the registration | `readDreamWork` imported by `dream-reads.ts` |
+| Loads | the table of Decision 6 | a static import of `actions.ts` in `src/mcp/brain/board-tools.ts` |
+| Door and declaration | the gate accepts the module; the door closure is three files | a value of `actions.ts` exported by the door |
+
+The ports alone would leave a half-changed module, and the tests and names are too small for a pull request of their own. The slices stay separate commits until review ends, so that a reader can take them one by one.
+
+| Step of `docs/module-graduation.md` | Decided in |
+| --- | --- |
+| 1 measure, 2 level | Context, Decision 8 |
+| 3 dependencies | Decisions 3, 5 and 8 |
+| 4 context, host inputs, state | Decisions 4 and 5 |
+| 5 door and own imports | Decisions 3 and 7 |
+| 6 declaration | Decision 8 |
+| 7 handlers and importers | Decision 7 |
+| 8 contract page and tests | Decisions 2 and 8 |
+| 9 tier 2 evidence | not due: tier 1 |
+| 10 records and loads | Decisions 6 and 8 |
+
+## Decision 2. Promises
+
+**Held today.** Thirty guards were removed one at a time in a copy, and the tests that failed are named (M). Rows without a removed guard name the tests that assert the property: device files, retries, the owner of the pass, the export and the stale server. Paths are under `tests/core/board/` unless they begin with `tests/`.
+
+| Property | Held by |
+| --- | --- |
+| Below local reach the tool answers one fixed line and reads nothing | `tests/mcp/board-tools.test.ts`, `tests/mcp/board-door.test.ts`, `tests/contract/board-characterization.test.ts` |
+| Below local reach an action, a write, a capture, an intake, the projection, the expiry, the triggers, the capture health, the quiet questions and the queue's rereads answer their refusal or nothing | `actions.test.ts`, `write.test.ts`, `capture-order.test.ts`, `intake-order.test.ts`, `visibility.test.ts`, `triggers.test.ts`, `capture-health.test.ts`, `dream-step.test.ts`, `dream-offer-recovery.test.ts`, `dream-questions.test.ts` |
+| A machine without the private partition has no board; every call answers `needs-private` | `write.test.ts`, `tests/cli/brain-board.test.ts`, `tests/mcp/board-tools.test.ts` |
+| A lost partition takes the page and the transcript index with it | `tests/contract/board-characterization.test.ts`, case 4, alone |
+| Every record is private and of this device; another device's shard changes nothing | `write.test.ts`, with its censuses, `read-local.test.ts`, `visibility.test.ts` |
+| Work items of the board are private; an agent that may take no private item is offered none | `dream-operations.test.ts`, `dream-private-not-allowed.test.ts` |
+| A withheld note answers the same whether it exists or not; a hidden item answers `unknown-target` | `intake-order.test.ts`, `owner-scope.test.ts` |
+| A private page or a page of another scope is not shown to a caller who may not read it | `visibility.test.ts` |
+| A rendered page is no source of a card; a quote rests on a turn of its role | `intake.test.ts`, `intake-sources.test.ts`, `intake-order.test.ts` |
+| Card text stands in a fence, in the text form and in the session block; the page escapes it | `render-text.test.ts`, `tests/hooks/active-inject-board.test.ts`, `render-html-hostile.test.ts` |
+| An exported file carries no credential and does not enter a vault while a migration holds its gate | `tests/cli/brain-board.test.ts` |
+| A transition is judged before it is written; nothing is judged on a fold that may lack a record | `write.test.ts`, `store-incomplete.test.ts` |
+| A completion on a store that is not the configured one refuses pledges and obligations | `route-completion.test.ts` |
+| Device files are 0600 in a 0700 folder | `state-modes.test.ts` |
+| A retry makes no second card and no second completion | `retries.test.ts`, `capture-retries.test.ts`, `route-completion.test.ts` |
+| A machine that is not the owner of the pass gives no work and raises no trigger | `dream-step-pass.test.ts` |
+| A server whose files changed refuses every call | `tests/mcp/board-tools.test.ts` |
+
+**Without a test.** These are the first tasks. A test that fails on the present code is a finding: it is stated here and repaired before a slice touches its file.
+
+| Id | Property | Test to write |
+| --- | --- | --- |
+| G1 | Below local reach `completeItem`, `checkTask`, `withBoardPass`, `readBoardDreamLogs`, `boardItemSpec`, `boardSessionStore` and `boardSessionBlock` answer their refusal or nothing and read nothing. Removing each guard failed no test (M); the tool above them refuses first | `below-reach.test.ts`, one case for each function |
+| G2 | The reads made for one store are not applied to an item of another | a case in `dream-operations.test.ts` with reads of a second store |
+| G3 | A pledge or an obligation that a repair holds in quarantine is not on the board; a lane whose state cannot be read hides nothing silently | `projection-quarantine.test.ts`. The second half records what happens today, an empty quarantine list |
+| G4 | One configuration decides every read and write | `tests/contract/board-one-configuration.test.ts`: the environment names a decoy brain that must stay byte-identical and must not appear in an answer, for each action of the tool, the capture tool, the session block, the briefs, the doctor and the reads of the pass. It runs again in a copy where the scope of the correction only calls its argument (Decision 4) |
+| G5 | On a brain served from the store a freeze refuses every board write and every part of the pass, and nothing is written | `write-stops.test.ts` |
+| G6 | A held migration gate and a freeze on a brain that still keeps its pages: completing a pledge is refused; the writes of cards and placements go to the store | the same file, as a record of today's behaviour (open question 1) |
+| G7 | A missing operation is refused by name before the first read or write | one case for each entry and member (Decision 4), extending `host-inputs-required.test.ts` |
+| G8 | Two brains in one process do not affect each other, the memory of unreachable items included | `tests/contract/board-two-vaults.test.ts` |
+
+**The fault this change removes at its root.** With configuration A handed to the tool server and configuration B in its environment, on a machine served from the store (M):
+
+| Call | Before the correction |
+| --- | --- |
+| `show` | lists the pledges of B on the board of A |
+| `close` of a pledge | completes it in B and writes its grounds on the private board of B; A is unchanged |
+| `close` of a card of A | answers `unknown-target` |
+| `capture` | writes to A, as it should |
+
+On a brain that keeps its pages the page of A changes while the event and the grounds go to B. `writeAnswer` in `actions.ts` hands `completeItem` no configuration, and `completeItem`, `isConfiguredStore`, `readTopics` and the lane readers resolve the default one. With the correction every write goes to A (M).
+
+## Decision 3. Names that need no port
+
+| Names | Home |
+| --- | --- |
+| `fenceUntrustedContent`, `scopedRuleKey` | the `core/text` door, which declares both; the files of policy and rules forward them. Four and two files of the board change one import |
+| `isoSecond` of the shim | `isoSecondAt` of the `core/paths` door |
+| `BOARD_SETTINGS`, `BOARD_INBOX_EXPIRY_DAYS_DEFAULT`, type `BoardSetting` | `src/core/paths/policy-vocabulary.ts`, exported by the door. The settings registry of policy, the settings tool and the board import them there; `board-settings.ts` of policy is deleted |
+| `inVault` | `src/core/fs/path-inside.ts`, exported by the `core/fs` door; `view-guard.ts` imports it |
+| `realPathKeyLookup`, `realPathResolver` | the same file; `host-facts.ts` imports them for its own use and keeps its export |
+| the names `regular-file.ts` and `state-destination.ts` forward | the doors of `core/fs` and `core/paths`. Both files are deleted |
+| `readSessionDetectHead`, `tryReadSessionDetectHead` | `src/core/paths/session-adapter.ts`, beside the two bounds they read. The exception of `core/brain/sessions` for `regular-file.ts` is deleted |
+| `BOARD_ACTIONS`, `BOARD_SLICES`, `BOARD_READY_HEADING`, `BOARD_READY_ORIGIN`, `BOARD_FENCE_ORIGIN` | `constants.ts` of the board, so that tables and hooks read them without the actions, the slices and the renderers |
+
+After this `constants.ts` imports nothing, and no `inner` or `shim` line is left. No new file appears at any load point. The allowed list gains `core/text` and loses `core/rules` and `core/brain/policy`; the measurement decides.
+
+## Decision 4. Inputs from the caller
+
+**The store.** `BoardStoreSource`, a type of the board, is made for one configuration and reads nothing until it is called:
+
+| Member | Answer |
+| --- | --- |
+| `look()` | the handle of a read-only look, none, or the error of a store that cannot be inspected or of a device id that cannot be resolved |
+| `openWriter(vault)` | the validated handle for a write, or none |
+| `root(vault)` | the store root, for the removal of a lost page when no store can be opened |
+| `configPath` | the path, or `undefined` for the machine's own configuration; the key is always present. The board only hands it to functions of other modules that take one |
+
+The three functions stay apart because each has an answer the others cannot give. A handle looked up before the call would inspect the store below local reach, where the board answers before anything is resolved. The check that a store holds the board stays in the board.
+
+`src/core/runtime/board-store.ts`, new, builds the source with the code `read.ts`, `write.ts` and `actions.ts` have today. It imports no board file. `configuredBoardStore` and `lookAtConfiguredBoardStore` keep their names and take the source.
+
+**The order of an action stays the board's:** refuse a missing member; below local reach answer the fixed refusal and call nothing; remove a lost page over `root`; look, and throw the error of the look; answer `needs-private`; act.
+
+**The host.** `BoardHost` gains the members below; `BOARD_HOST` fills them. A function names only the members it reads.
+
+| Member | Replaces |
+| --- | --- |
+| `environment()`, the environment of the calling session, and `homeFolder()` | `process.env` and `homedir()` in `show.ts`, `dream-reads.ts` |
+| `machineConfig(configPath)` | `discoverConfig` in `show.ts`, `machine-settings.ts` |
+| `agentName(configPath)` | `resolveAgentName` in `write.ts`, `route-completion.ts` |
+| `repositoryLayout(directory, options)` | the git reader in `project-resolver.ts` |
+| `sessionRoots(context)`, of `SessionHost` | `resolveSessionRootsFor` and `SESSION_RUNTIME_IDS` in `session-logs.ts` |
+
+`claudeSessionRootsSettingOfProcess` becomes `claudeSessionRootsSettingOf(read)`, a pure function over what the caller read; `discover.ts` of the sessions module, host code, reads the configuration itself. Each site keeps its own rule for the home folder. `process.platform` is no process state and stays.
+
+**Who builds them.** Commands, tools, hooks and `session-lifecycle.ts` build the source at the call. Domain callers receive it and import nothing of the host: the today, weekly and morning briefs and the digest from their commands and tools, `lane-tasks.ts` from its two entries, the doctor as an optional `board` of its options from the entries of `brain doctor`, `brain health` and the health tool. The other callers of the doctor pass none; without it the capture health is skipped, which changes no answer they read, because the check writes only uncertain entries.
+
+**The configuration.** The scope of the correction is the safety net and no slice adds a use of it. Functions of other modules that take no configuration are covered by the scope alone: `listPledges`, `listObligations`, `fulfillPledge`, `completeObligation`, `readTriggers`, `createTriggers` and `readLineageLedger`. They take a vault and resolve the rest themselves. The contract page lists them with their owners, and G4 excludes them, and only them, from its second run.
+
+**A missing operation.** An entry checks its members in its first statement, before any `try`, early answer, read or write, and raises `MissingOperationError` with the name of the member through the helpers of the `core/paths` door. The three present host errors become subclasses with their names and messages. The board has 69 catches (M); those around a call that takes an input:
+
+| Place | Answer a missing operation could get | Rule |
+| --- | --- | --- |
+| `withBoardPass`, both paths | the summary of a pass without a board part | `boardDreamPassStep` checks its inputs when it is made, before the pass starts |
+| `guard` of `runBoardDreamStep` | the warning `board-step-failed` | rethrows the refusal first |
+| `readBoardDreamLogs` | no reads | the check stands before the `try`, as the check of the host does |
+| `sessionBoardSource`, `boardSessionBlock` | no block at session start | as above; the hook writes the name to standard error and goes on with the injection |
+| `localProjectedSources` | pledges or obligations reported as partial | rethrows |
+| `laneQuarantine` | nothing in quarantine, so a held item is shown | rethrows |
+| `purgeLostHtml` | a lost page left in place | the entry checks before it |
+| `CaptureRun.guarded` | `item-failed` | rethrows |
+| `writeGrounds` | a completion without its grounds | the entry checks before the completion |
+| `agentName` of `write.ts` | the author `agent` | the entry checks before it |
+
+## Decision 5. The daily pass and state
+
+`core/dream` is imported by type through its door. The values arrive so:
+
+| Values | From |
+| --- | --- |
+| `dreamQueueForPass`, `produceWork`, `dreamWorkItemBody`, `readDreamWork`, `recheckAccepted`, `dreamWorkInputHash`, `readDreamOwner`, `withDreamPassLock`, for the step of a pass | `BoardDreamInputs`, a parameter of `boardDreamPassStep`. The entries that build the host of a pass have awaited the groups `queue` and `owner` |
+| `readDreamWork`, for `readBoardDreamLogs` | its options, from the same group |
+| the same reads inside a work operation | the context of the operation, which the queue makes: `work` holds functions of the queue's own module |
+| the reads of a running apply | the context, as `boardReads`. `applyReads` and `withBoardApplyReads` end |
+| `registerDreamWorkOperation` | one value edge of `dream-operations.ts` stays (Decision 7) |
+
+`unreachedItems` holds ids of work items in one set for the process, so a thousand items of one store can evict those of another. It becomes a map by store id with the present bound and order for each store. It is an exception to S1 until the composition root holds a board handle. A handle passed through the queue was planned before; the registry has no place for one, and a store id as key gives the same separation.
+
+## Decision 6. Loads
+
+No pin is raised, and a pin with slack is lowered. D: `index.ts` and `open.ts` of the module. S: `board-store.ts`. The files that leave are `regular-file.ts`, `state-destination.ts`, `board-settings.ts` and, where only the board loads it, `view-guard.ts` or `untrusted-source.ts`. Traced in fresh processes on a brain with a card:
+
+| Point | Base, of it board (M) | Leaves (P) | May arrive |
+| --- | --- | --- | --- |
+| hook `active-inject` | 868, 35 | 3 | D, S |
+| hooks `pulse-reply`, `pulse-session-end` | 533, 25; 525, 25 | 3 | none |
+| hook `session-capture` | 491, 11 | 2 | S |
+| hooks `stop-log-guardrail`, `view-render` | 511, 16; 487, 16 | 2 | none |
+| hooks `subagent-inject`, `hygiene-digest` | 472, 1; 160, 1 | 2 | none |
+| `brain board`, every subcommand | 485, 42 | 4 | D, S |
+| `brain dream`; `dream status`, `dream queue` | 829, 39; 804, 39 | 5 | D, S |
+| `brain maintenance status` | 860, 39 | 5 | D, S |
+| `brain digest`, `brain morning-brief` | 550, 33; 517, 33 | 4 | S |
+| `brain today`, `brain weekly` | 449, 16; 383, 10 | 2 | S |
+| `brain doctor`, `brain health`, `brain summary`, `brain status` | 993, 958, 1003, 1038; 25 each | 2 | S |
+| `topic list`, `brain note`, `brain pulse show` | 422, 24; 409, 24; 471, 20 | 3 | none |
+| `brain settings list`, `status`, `view render` | 360, 1; 576, 1; 433, 16 | 2, 1, 2 | none |
+| `store partition leave` | 538, 5 | 1 | D, with the total of the base as the limit |
+| every MCP tool | 1496 to 1524, 54 | 3 or 4 | D, S |
+| start of the launcher | 122, 0 | none | none |
+
+`store partition leave` has one file less than the door needs, and the measured form was a refused one. If a traced form that succeeds does not fit, that importer keeps its edge. `active-inject` has no file to spare: a further file stops the slice.
+
+## Decision 7. The door
+
+`index.ts` exports `openBoard`, the constants of `constants.ts` that code outside reads while it loads, and types. `open.ts` has `groups` and one method for each group by literal relative dynamic imports. Members are identical bindings. Opening loads no file and holds no state. The closure is three files.
+
+| Group | Members from | First users |
+| --- | --- | --- |
+| `actions` | `actions.ts`: `runBoardAction`, `boardHeldHere`, `boardNotHeldAnswer` | `brain board`, `brain_board` |
+| `capture` | `capture.ts`: `captureItems`, `CAPTURE_MANUAL` | the capture tool, `brain board` |
+| `project` | `project-resolver.ts`: `resolveBoardProject` | `brain board`, `brain_board`, the session hook |
+| `export` | `export.ts`: `exportSlice` | `brain board export` |
+| `dreamLogs` | `dream-reads.ts`: `readBoardDreamLogs` | `brain dream`, `dream run`, `brain_dream`, the lane |
+| `session` | `session-block.ts`: `boardSessionBlock`, `boardSessionStore`, `sessionBoardSource`, `SESSION_BLOCK_MAX_CHARS`; `quiet-notice-day.ts`: `recordQuietNoticeDay` | the session hook |
+| `settings` | `machine-settings.ts`: `boardMachineSettings` | `brain pulse open` |
+| `departure` | `departure.ts`: `boardDeparture` | `store partition leave` |
+
+A group exists only for a caller that moves now. The briefs, the pulse board, the view and the pages get theirs when their own modules are declared, as stated additions. An asynchronous handler awaits its groups before its first read and passes members down; the session hook awaits `session` and `project` inside the guard that surrounds the block today. Two synchronous functions become asynchronous, `buildBoard` of the session hook and the handler of `store partition leave`; the callers of both are asynchronous already. `recordNoticeDelivered` stays synchronous and receives the member that keeps the day.
+
+**Recorded edges.** An importer that does not move keeps its edge with one disposition of `docs/module-graduation.md`. Type imports move to the door in every case.
+
+| Importers | Reason | Disposition |
+| --- | --- | --- |
+| Tests | Development | recorded (D5) |
+| `morning-brief.ts`, `today-dashboard.ts`, `weekly-brief.ts`; `digest.ts`, `digest-brief.ts` | Synchronous texts of undeclared modules | 3, the door when its own module is declared |
+| `board-check.ts`, `dream-queue-check.ts` of the doctor | Synchronous checks | 3 |
+| `dream-pass-steps.ts`; `lane-tasks.ts` for the registration | The step of a synchronous pass, and work at load | 3 |
+| `rename.ts` of the pulse board; six files of `src/core/view/`; `html-state.ts`, `opener.ts`, `render-html.ts` of `src/core/pages/` | Synchronous readers of undeclared modules | 3 |
+| `session-lifecycle.ts`; `discover.ts` of the sessions module | Synchronous, and two files more would pass the base of `session-capture` | 3 |
+| The registration by side effect: `dream.ts`, `note.ts`, `topic.ts`, `queue.ts`, `run.ts`, `status.ts` of the commands; `dream-tools.ts`, `evidence-tools.ts`, `topic-tools.ts`, `dream-executor.ts`, `resources-topic-readers.ts` of the tools | The order of registration is the order in which work is served | 5, open question 2 |
+
+`dream-operations.ts` keeps its one value edge into the dream for the same reason; it stays a D1 entry of the baseline. `tests/contract/board-door.test.ts` pins the list of recorded edges, and the test of the registry pins the set and order of the operations at each surface.
+
+## Decision 8. Declaration
+
+Layer `domain`, tier 1, level declared. `allow` and `exceptions` are the lines the measurement prints after the slices. No exception names a shim, a host file or a file of a later module. Unmet conditions of graduation: 1 (the registration edge), 2 (exceptions), 3 (recorded edges) and 5 (the exceptions to Review rules). The exception of the sessions module for `regular-file.ts` ends with the file; the one for `machine-settings.ts` becomes the recorded edge of `discover.ts`, whose reads of the machine configuration are its own.
+
+**Topics.** If topics has its door when this change lands, its edges become imports of that door where the names are read at load, and values of its groups through the inputs of Decision 4 elsewhere; a synchronous fold that cannot wait keeps a recorded edge. If it has none, the edges are exceptions, and the declaration of topics settles them. Neither order changes the board's door.
+
+**The remainder of storage.** Three rows of `docs/module-store-remainder.md` name the board: its setting names, `partition-leave.ts`, and the page paths in `store-paths.ts`. They stay; a leave of the partition must work without loading the board.
+
+`docs/modules/core/board.md` holds State, seven promises in the order of the specification, and Exceptions:
+
+- C1 caller reach: until no board file reads `store/caller-reach.ts` and the caller passes the reach. The store reads the same scope, and two sources could disagree.
+- C1 the configuration of the lane functions: until each function named in Decision 4 takes one.
+- S1 the unreachable work items, by store: until the composition root holds a board handle.
+
+## Decision 9. Tests
+
+1. Behaviour: the four characterization files, both route files and every test under `tests/core/board/` stay as they are, except for the way a test passes the store and the host.
+2. `tests/contract/board-door.test.ts`: groups, members, files, identical bindings, the door closure, recorded edges. `tests/helpers/board-groups.ts` holds the lists, and `tests/helpers/opener-forms.ts` learns the opener, so that both censuses keep their populations.
+3. `tests/contract/board-seams.test.ts`: no board file resolves a configuration, reads process state or imports a value of the dream except the registration; no `let`, `Set`, `Map` or `WeakMap` at module level except the one of Decision 5.
+4. `tests/contract/board-promises.test.ts`: one block for each promise, through the door.
+5. `tests/core/board/store-source-order.test.ts`: a source that records its calls holds the order of Decision 4.
+6. `tests/contract/board-loads.test.ts` and `tests/cli/board-routes.test.ts`: the table of Decision 6 as sets.
+7. The rows of the reach census keep their files and functions.
+
+## Risks
+
+- **A guard is lost while a parameter is added.** Eight of the thirty guards have no test today. G1 comes before any other slice of the same file.
+- **The decoy test passes because of the scope.** Its second run has none.
+- **The order of the queue changes.** The registration does not move, and a test pins the order at each surface.
+- **Two branches change the same lists.** `src/core/paths/index.ts`, the kernel door inventory and two sections of contract pages are shared with the dream change. The one that merges second takes both sides and regenerates.
+
+## Open questions
+
+1. **Freeze and migration on a brain that keeps its pages (2026-12-22, by 2027-01-31).** There `o2b brain freeze` and a held gate stop the pages, and pledges with them, but not the records of the store: cards, placements, topics and the board's part of a pass are written (M). The command reference says that a freeze stops every content write in the vault. No loss was shown: a rollback keeps and counts what has no older form. Topics behave the same way, so the answer belongs to storage and not to one module. Assumption: today's behaviour stays and G6 records it.
+2. **Registration at load (2026-12-22, by 2027-03-31).** Assumption: it stays until the dream takes its operations as a list.
