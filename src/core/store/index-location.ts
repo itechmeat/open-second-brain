@@ -3,7 +3,7 @@
  * (design D5, task 1.8).
  *
  * A store is "in use" when the resolved store root (environment, machine
- * config, then the per-user default; see `store/store-paths.ts`) holds at
+ * config, then the per-user default; see `store-paths.ts`) holds at
  * least one partition carrying the store identity file. Nothing here
  * creates a store or writes into one: the probe only reads `store.json`.
  *
@@ -15,32 +15,46 @@
  * characters and a store id a 26-character ULID, so the two never meet. When no store is in use
  * (every install before migration) the legacy vault location stays, and an
  * explicit `search_db_path` / `OPEN_SECOND_BRAIN_SEARCH_DB` override wins
- * in both cases (see `../paths.ts`).
+ * in both cases (see `src/core/search/paths.ts`).
  */
 
 import { mkdirSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { DERIVED_STORE_FILE } from "../../brain/path-constants.ts";
-import { sha256Hex } from "../../integrity/index.ts";
-import { atomicWriteFileSync } from "../../fs-atomic.ts";
-import { resolveDefaultConfigPath, type PlatformDirsEnv } from "../../paths/index.ts";
-import { STORE_PARTITIONS, type StorePartition } from "../../store/constants.ts";
-import { lostHeldPartitions } from "../../store/held-ledger.ts";
-import { readStoreId } from "../../store/store-open.ts";
-import { isUlid } from "../../store/ulid.ts";
+import { DERIVED_STORE_FILE } from "../brain/path-constants.ts";
+import { sha256Hex } from "../integrity/index.ts";
+import { atomicWriteFileSync } from "../fs-atomic.ts";
+import { resolveDefaultConfigPath, type PlatformDirsEnv } from "../paths/index.ts";
+import { STORE_PARTITIONS, type StorePartition } from "./constants.ts";
+import { lostHeldPartitions } from "./held-ledger.ts";
+import { readStoreId } from "./store-open.ts";
+import { isUlid } from "./ulid.ts";
 import {
   deviceStateDirFor,
   partitionDir,
   resolveStoreRoot,
   storesStateDir,
   StoreRootInsideVaultError,
-} from "../../store/store-paths.ts";
-import {
-  STORE_INDEX_DIR,
-  STORE_INDEX_ROOT_FILE,
-  STORE_INDEX_VAULT_KEY_LENGTH,
-} from "./constants.ts";
+} from "./store-paths.ts";
+
+/**
+ * Subdirectory of a store's device-local state directory that holds one
+ * index per vault: `<device state>/index/<vault key>/brain.sqlite`. The
+ * vault key keeps two vaults on one machine from sharing (and sweeping)
+ * one index.
+ */
+export const STORE_INDEX_DIR = "index";
+
+/**
+ * File in a store's {@link STORE_INDEX_DIR} naming the store root the
+ * store was last read at on this machine. A probe that answers `unknown`
+ * keeps only an index whose store was last seen at the root it probed, so
+ * a retired or moved store's index is never picked up.
+ */
+export const STORE_INDEX_ROOT_FILE = "store-root";
+
+/** Hex characters of the vault path hash that name a vault's index directory. */
+export const STORE_INDEX_VAULT_KEY_LENGTH = 16;
 
 /** A store the index reads, as this machine holds it. */
 export interface IndexedStore {

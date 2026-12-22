@@ -2,7 +2,7 @@
  * Resolve the on-disk location of the search index file.
  *
  * Default: `<vault>/.open-second-brain/brain.sqlite`. When a brain store
- * is in use (see `brain-store/location.ts`) the default is the store's
+ * is in use (see `src/core/store/index-location.ts`) the default is the store's
  * device-local state instead: `<device state>/index/<vault key>/brain.sqlite`.
  * Either default is overridable through CLI `--db` or config
  * `search_db_path`. With no vault the index can only live in the store's
@@ -33,7 +33,7 @@ import {
   storeIndexPath,
   type IndexedStore,
   type StoreProbe,
-} from "./brain-store/location.ts";
+} from "../store/index-location.ts";
 
 /** Environment variable that overrides the store location. */
 export const SEARCH_DB_ENV = "OPEN_SECOND_BRAIN_SEARCH_DB";

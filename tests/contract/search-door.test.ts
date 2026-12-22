@@ -67,7 +67,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     types: [],
   },
   "./brain-store/index-summary.ts": { values: ["readStoreIndexSummary"], types: [] },
-  "./brain-store/location.ts": { values: ["probeIndexedStore", "storeIndexPath"], types: [] },
+  "../store/index-location.ts": { values: ["probeIndexedStore", "storeIndexPath"], types: [] },
   "./build-progress.ts": { values: ["indexBuildDetails", "readIndexBuild"], types: [] },
   "./capability-tier.ts": {
     values: [

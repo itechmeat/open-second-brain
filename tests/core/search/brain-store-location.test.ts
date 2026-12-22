@@ -15,7 +15,7 @@ import {
   probeIndexedStore,
   resolveIndexedStore,
   storeIndexPath,
-} from "../../../src/core/search/brain-store/location.ts";
+} from "../../../src/core/store/index-location.ts";
 import {
   NoIndexLocationError,
   resolveConfiguredIndexPath,

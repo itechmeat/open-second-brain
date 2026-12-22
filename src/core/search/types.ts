@@ -28,7 +28,7 @@ import type { PolicyScopeGroup, VaultPathRule, VaultScopeRules } from "../brain/
 import type { NeedsLlmStep } from "../brain/llm-step.ts";
 import type { MaintenanceSpendReceipt } from "./maintenance-spend-receipt.ts";
 import type { EmbeddingPriceOverride, EmbeddingPriceSource } from "./embeddings/pricing.ts";
-import type { IndexedStore } from "./brain-store/location.ts";
+import type { IndexedStore } from "../store/index-location.ts";
 import type { SearchSource } from "./brain-store/constants.ts";
 import type { DegreePredicate } from "./property-filter.ts";
 import type { TemporalIntent } from "./temporal-intent.ts";

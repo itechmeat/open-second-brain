@@ -13,7 +13,7 @@ export const SEARCH_GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>>
   maintenance: ["./freshen.ts", "./self-heal.ts", "./index-repair.ts", "./store/writer-lock.ts"],
   store: ["./store.ts"],
   storeRecords: [
-    "./brain-store/location.ts",
+    "../store/index-location.ts",
     "./brain-store/constants.ts",
     "./store/state.ts",
     "./store/brain-records.ts",

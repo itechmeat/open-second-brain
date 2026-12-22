@@ -478,7 +478,6 @@
 {"rule":"D1","file":"tests/core/search/brain-store-index-summary.test.ts","target":"src/core/search/brain-store/catch-up.ts"}
 {"rule":"D1","file":"tests/core/search/brain-store-index-summary.test.ts","target":"src/core/search/brain-store/index-summary.ts"}
 {"rule":"D1","file":"tests/core/search/brain-store-index-summary.test.ts","target":"src/core/search/indexer.ts"}
-{"rule":"D1","file":"tests/core/search/brain-store-location.test.ts","target":"src/core/search/brain-store/location.ts"}
 {"rule":"D1","file":"tests/core/search/brain-store-location.test.ts","target":"src/core/search/paths.ts"}
 {"rule":"D1","file":"tests/core/search/brain-store-location.test.ts","target":"src/core/search/search-config.ts"}
 {"rule":"D1","file":"tests/core/search/brain-store-rebuild.test.ts","target":"src/core/search/brain-store/constants.ts"}
@@ -768,7 +767,6 @@
 {"rule":"D1","file":"tests/core/search/first-search-background-build.test.ts","target":"src/core/search/search.ts"}
 {"rule":"D1","file":"tests/core/search/first-search-background-build.test.ts","target":"src/core/search/store.ts"}
 {"rule":"D1","file":"tests/core/search/first-search-background-build.test.ts","target":"src/core/search/store/writer-lock.ts"}
-{"rule":"D1","file":"tests/core/search/fixtures/brain-store-index.ts","target":"src/core/search/brain-store/location.ts"}
 {"rule":"D1","file":"tests/core/search/fixtures/brain-store-index.ts","target":"src/core/search/types.ts"}
 {"rule":"D1","file":"tests/core/search/fixtures/store-rebuild-worker.ts","target":"src/core/search/self-heal.ts"}
 {"rule":"D1","file":"tests/core/search/freshen-config.test.ts","target":"src/core/search/search-config.ts"}

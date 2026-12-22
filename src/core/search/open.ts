@@ -104,7 +104,7 @@ export interface SearchStoreGroup extends Pick<typeof import("./store.ts"), "Sto
 /** The reads of the indexed brain store. */
 export interface SearchStoreRecordsGroup
   extends
-    Pick<typeof import("./brain-store/location.ts"), "probeIndexedStore" | "storeIndexPath">,
+    Pick<typeof import("../store/index-location.ts"), "probeIndexedStore" | "storeIndexPath">,
     Pick<
       typeof import("./brain-store/constants.ts"),
       "SEARCH_SOURCES" | "STORE_INDEX_GENERATION_KEY" | "isSearchSource"
@@ -685,7 +685,7 @@ export function openSearch(): SearchHandle {
     },
     async storeRecords(): Promise<SearchStoreRecordsGroup> {
       const [location, constants, state, brainRecords] = await Promise.all([
-        import("./brain-store/location.ts"),
+        import("../store/index-location.ts"),
         import("./brain-store/constants.ts"),
         import("./store/state.ts"),
         import("./store/brain-records.ts"),

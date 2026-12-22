@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9020297 bytes
-# Maximum unpacked size: 30870859 bytes
+# Maximum packed size: 9020073 bytes
+# Maximum unpacked size: 30870611 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -1613,7 +1613,6 @@ src/core/search/brain-store/entity-filter.ts
 src/core/search/brain-store/forgotten.ts
 src/core/search/brain-store/index-summary.ts
 src/core/search/brain-store/ingest.ts
-src/core/search/brain-store/location.ts
 src/core/search/brain-store/orphans.ts
 src/core/search/brain-store/prefix-hash.ts
 src/core/search/brain-store/record-text.ts
@@ -2020,6 +2019,7 @@ src/core/store/fresh-switch.ts
 src/core/store/gc-hint.ts
 src/core/store/held-ledger.ts
 src/core/store/holder-liveness.ts
+src/core/store/index-location.ts
 src/core/store/lane-authority.ts
 src/core/store/lane-dual-moves.ts
 src/core/store/lane-entry-store.ts

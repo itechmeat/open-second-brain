@@ -526,7 +526,7 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "src/core/store/store-paths.ts",
       "src/core/runtime/platform-dirs.ts",
       "src/core/paths/platform-dirs.ts",
-      "src/core/search/brain-store/location.ts",
+      "src/core/store/index-location.ts",
       "src/core/view/auto-render.ts",
       "src/core/store-migration/auto-state.ts",
       "src/core/board/scan-ledger.ts",
@@ -982,7 +982,7 @@ export const SOURCES_INVISIBLE_TO_THE_SWEEP: ReadonlyMap<string, string> = new M
       "token in the source to match on",
   ],
   [
-    "src/core/search/brain-store/location.ts",
+    "src/core/store/index-location.ts",
     "the store index path is `join(store.deviceStateDir, ...)`: the device-local state directory " +
       "arrives from `deviceStateDirFor()` in src/core/store/store-paths.ts, which IS swept, so " +
       "no home or XDG token appears in this file's own source",

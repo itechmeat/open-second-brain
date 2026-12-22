@@ -91,6 +91,7 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/gc-hint.ts | host | * | core/runtime | unit-declared:core/runtime | Runtime collector detection and its module-level row counter |
 | src/core/store/held-ledger.ts | compatibility | * | core/store-engine | file-gone | Legacy held partition ledger |
 | src/core/store/holder-liveness.ts | host | * | core/runtime | unit-declared:core/runtime | Holder liveness by process probes |
+| src/core/store/index-location.ts | portable | * | core/store-engine | file-gone | Where the search index of a vault lies beside the device-local state of a store; remembers the store root it last read |
 | src/core/store/lane-authority.ts | domain | * | core/store-engine | file-gone | Page projection of lane entries; storage reads the file itself |
 | src/core/store/lane-dual-moves.ts | domain | * | core/store-engine | file-gone | Page projection of lane entries; storage reads the file itself |
 | src/core/store/lane-entry-store.ts | domain | * | core/store-engine | file-gone | Page projection of lane entries; storage reads the file itself |
