@@ -340,7 +340,11 @@ describe("acceptBridge", () => {
     const sourceText = "---\ntype: paper\n---\n\n# Src\n\nBody.\n";
     writeFileSync(join(vault, "src.md"), sourceText);
     writeFileSync(join(vault, "tgt.md"), "---\ntype: person\n---\n\n# Tgt\n\nBody.\n");
-    const { loadSchemaPack } = await import("../../../src/core/claims/index.ts");
+    const { loadSchemaPack } = await (
+      await import("../../../src/core/claims/index.ts")
+    )
+      .openClaims()
+      .groups("schemaPack");
     const accept = await bridgeAcceptContext(vault, defaultConfigPath());
     expect(() =>
       acceptBridge(vault, "src.md", "tgt.md", { ...accept, pack: loadSchemaPack(vault) }),

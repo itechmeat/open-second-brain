@@ -34,7 +34,7 @@ import {
   retargetWikilinks,
 } from "../../../../src/core/brain/notes/wikilink-retarget.ts";
 import { buildTodayDashboard } from "../../../../src/core/brain/temporal/today-dashboard.ts";
-import { routeExtractedFacts } from "../../../../src/core/claims/index.ts";
+import { openClaims } from "../../../../src/core/claims/index.ts";
 import { captureSessionLifecycleEvent } from "../../../../src/core/brain/session-lifecycle.ts";
 import { noteOwnerGateVerdict } from "../../../../src/core/brain/notes/create-note.ts";
 import {
@@ -53,6 +53,8 @@ import { lintWrittenPages } from "../../../../src/core/upkeep/page-lint.ts";
 import { auditStaleDependencies } from "../../../../src/core/upkeep/stale-dependency.ts";
 import { DECLARED_SKILL_PROPOSALS } from "../../../../src/core/surface/skill-proposals.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+
+const { routeExtractedFacts } = await openClaims().groups("extraction");
 
 let tmp: string;
 let vault: string;

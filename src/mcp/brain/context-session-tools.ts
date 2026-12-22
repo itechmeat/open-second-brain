@@ -99,8 +99,10 @@ export async function toolBrainWriteSession(
       case "submit": {
         const id = requireSessionId();
         const text = coerceStr(args, "text", true)!;
-        // The write binding the commit reads, loaded where the tool submits.
-        const policy = await (await import("../rule-claims-operations.ts")).policyGroups("binding");
+        // The schema pack read and the write binding, loaded where the tool submits.
+        const policy = await (
+          await import("../rule-claims-operations.ts")
+        ).sessionSubmitOperations();
         return asRecord(
           dispatchSubmit(ctx.vault, {
             configPath: ctx.configPath ?? defaultConfigPath(),

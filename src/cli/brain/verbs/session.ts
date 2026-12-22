@@ -38,6 +38,7 @@ import {
   parse,
   policyGroups,
   resolveBrainAgent,
+  sessionSubmitOperations,
 } from "../helpers.ts";
 
 const USAGE =
@@ -143,9 +144,9 @@ export async function cmdBrainSession(argv: string[]): Promise<number> {
           process.stderr.write(`${USAGE}\n`);
           return 2;
         }
-        // The write binding the commit reads, loaded where the command
-        // submits.
-        const policy = await policyGroups("binding");
+        // The schema pack read and the write binding, loaded where the
+        // command submits.
+        const policy = await sessionSubmitOperations();
         const env = dispatchSubmit(vault, {
           configPath: defaultConfigPath(),
           sessionId: id,

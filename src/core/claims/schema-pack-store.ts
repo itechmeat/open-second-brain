@@ -32,7 +32,7 @@ import { configuredStore } from "../store/read/store-entities.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import { brainSettingKey } from "../text/index.ts";
 import type { PolicyHandle } from "../brain/policy/index.ts";
-import { SCHEMA_VOCAB_CATEGORIES } from "./schema-vocab.ts";
+import { SCHEMA_VOCAB_CATEGORIES } from "../paths/index.ts";
 
 /** The settings block the pack lives in. */
 const SCHEMA_BLOCK = "schema";

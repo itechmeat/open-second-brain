@@ -8,14 +8,13 @@ import { memoryFromStore, memorySource } from "../store/read/memory-ids.ts";
 import {
   DEFAULT_SCHEMA_VOCAB,
   SCHEMA_VOCAB_CATEGORIES,
-  normalizeSchemaToken,
   resolveSchemaVocabulary,
   type BrainSchemaVocabulary,
   type SchemaVocabularyCategory,
-} from "./schema-vocab.ts";
+} from "../paths/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { readStoreLogEventsReport } from "../store/read/log-events.ts";
-import { fencedLineMask, type FrontmatterMap } from "../text/index.ts";
+import { fencedLineMask, normalizeSchemaToken, type FrontmatterMap } from "../text/index.ts";
 import type { BrainSchemaDeclarations } from "../paths/index.ts";
 import { MAINTENANCE_LANE_REACH } from "../graph/transport-reach.ts";
 

@@ -1,11 +1,15 @@
 /**
- * The forms in which a file takes the rules handle, read off its text for
- * the two censuses that follow handle members to the files that define
- * them: the census of durable writes reachable from the MCP tool handlers
+ * The forms in which a file takes the handle of a light door, read off its
+ * text for the two censuses that follow handle members to the files that
+ * define them: the census of durable writes reachable from the MCP tool handlers
  * and the visibility census. Both read the same forms and refuse the same
  * ones. A reading of text cannot follow a value, so the rule is that a
  * form is followed exactly or refused, and a refusal fails the census
  * naming the file and the line.
+ *
+ * A light door exports one opener (`openRules` of `core/rules`,
+ * `openClaims` of `core/claims`). The caller names the doors it follows
+ * and every rule below holds for each; the examples show the rules door.
  *
  * Followed:
  *
@@ -37,11 +41,15 @@
  * (`helper(rules.writeSignal)`) are reads of one member, which both
  * censuses follow as they did.
  *
+ * Refused across doors: one name a file binds to members, a handle, the
+ * opener or the module of two doors. Both censuses resolve a name per file, so such a
+ * name would read the members of one door through the other.
+ *
  * The text is read through the lexer of `source-lexer.ts`: a comment or a
  * string never counts as a use, and every position keeps its line.
  */
 
-import { lexSource } from "./source-lexer.ts";
+import { lexSource, type LexedSource } from "./source-lexer.ts";
 
 const ID = `[A-Za-z_$][A-Za-z0-9_$]*`;
 const SPEC = `["'](?<spec>[^"']+)["']`;
@@ -67,17 +75,18 @@ const DOOR_IMPORT = new RegExp(
 );
 
 /**
- * A call of the opener, by the way it is reached: through the literal
- * door import, a name bound to the door, a name bound to the opener, or a
- * group method called on a handle bound to the opener.
+ * A call of `opener`, by the way it is reached: through the literal door
+ * import, a name bound to the door, a name bound to the opener, or a group
+ * method called on a handle bound to the opener.
  */
-const OPENER_CALL = new RegExp(
-  `${WHOLE}(?:(?<literal>(?:await\\s*)?\\(\\s*await\\s+import\\(\\s*${SPEC}\\s*\\)\\s*\\)\\s*\\.\\s*openRules\\s*\\(\\s*\\))` +
-    `|(?<doorName>${ID})\\s*\\.\\s*openRules\\s*\\(\\s*\\)` +
-    `|(?<alias>${ID})\\s*\\(\\s*\\)` +
-    `|(?<handle>${ID})\\s*\\.\\s*(?<handleGroup>${ID})\\s*\\(\\s*(?<handleArgs>${ARGS})\\s*\\))`,
-  "g",
-);
+const openerCall = (opener: string): RegExp =>
+  new RegExp(
+    `${WHOLE}(?:(?<literal>(?:await\\s*)?\\(\\s*await\\s+import\\(\\s*${SPEC}\\s*\\)\\s*\\)\\s*\\.\\s*${opener}\\s*\\(\\s*\\))` +
+      `|(?<doorName>${ID})\\s*\\.\\s*${opener}\\s*\\(\\s*\\)` +
+      `|(?<alias>${ID})\\s*\\(\\s*\\)` +
+      `|(?<handle>${ID})\\s*\\.\\s*(?<handleGroup>${ID})\\s*\\(\\s*(?<handleArgs>${ARGS})\\s*\\))`,
+    "g",
+  );
 
 /** The group call that follows an opener call. */
 const GROUP_CALL = new RegExp(`^\\s*\\.\\s*(${ID})\\s*\\(\\s*(${ARGS})\\s*\\)`);
@@ -121,14 +130,25 @@ const namedMembersOnly = (pattern: string): boolean =>
 /** How far before an opener call its binding may start. */
 const BINDING_WINDOW = 400;
 
-/** One refused use: its 0-based line and the line of code it sits on. */
-export interface RulesOpenerRefusal {
+/** A light door whose handle the censuses follow. */
+export interface DoorOpener {
+  /** The door's name in a refusal: `rules` in "the rules opener". */
+  readonly label: string;
+  /** The opener the door exports, such as `openRules`. */
+  readonly opener: string;
+  /** Whether an import specifier names the door. */
+  readonly isDoor: (specifier: string) => boolean;
+}
+
+/** One refused use: the door's label, its 0-based line and the line of code it sits on. */
+export interface OpenerRefusal {
+  readonly label: string;
   readonly line: number;
   readonly form: string;
 }
 
-/** What a file reads of the rules handle, and what it may not. */
-export interface RulesOpenerForms {
+/** What a file reads of the handle of one door, and what it may not. */
+export interface OpenerForms {
   /** Locals whose `<local>.<member>` reads a member of the opener. */
   readonly memberNamespaces: ReadonlySet<string>;
   /** A member destructured from a loaded group: the local name and the member it stands for. */
@@ -138,12 +158,12 @@ export interface RulesOpenerForms {
   /** The specifiers of the door the followed forms name, as written. */
   readonly doors: ReadonlySet<string>;
   /** Every use the censuses cannot follow, by line. */
-  readonly refusals: ReadonlyArray<RulesOpenerRefusal>;
+  readonly refusals: ReadonlyArray<OpenerRefusal>;
 }
 
 /** The message a census fails with: the file, the line and the refused form. */
-export function rulesOpenerRefusalMessage(file: string, refusal: RulesOpenerRefusal): string {
-  return `${file}:${refusal.line + 1}: the rules opener is used in a form the census does not follow: ${refusal.form}`;
+export function openerRefusalMessage(file: string, refusal: OpenerRefusal): string {
+  return `${file}:${refusal.line + 1}: the ${refusal.label} opener is used in a form the census does not follow: ${refusal.form}`;
 }
 
 const escapeRegex = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -166,39 +186,68 @@ function itemOf(raw: string): { readonly orig: string; readonly local: string } 
   return orig === undefined || orig === "" ? null : { orig, local: local ?? orig };
 }
 
+/** The forms of one door, with the 0-based line of every name a followed form binds. */
+interface BoundForms extends OpenerForms {
+  readonly bound: ReadonlyMap<string, number>;
+}
+
 /**
- * The opener forms of `text`, `isDoor` deciding whether an import
- * specifier names the rules door.
+ * The opener forms of `text` for each of `doors`, in their order. A name
+ * bound through two of them is a refusal of the later door.
  */
-export function rulesOpenerForms(
+export function openerForms(
   text: string,
-  isDoor: (specifier: string) => boolean,
-): RulesOpenerForms {
+  doors: ReadonlyArray<DoorOpener>,
+): ReadonlyArray<OpenerForms> {
   const views = lexSource(text);
+  const seen = new Map<string, string>();
+  return doors.map((door) => {
+    const { bound, refusals, ...forms } = formsOf(views, door);
+    const shared: OpenerRefusal[] = [];
+    for (const [name, line] of bound) {
+      const other = seen.get(name);
+      if (other === undefined) seen.set(name, door.label);
+      else {
+        const form = `\`${name}\` is bound through the ${other} opener too`;
+        shared.push({ label: door.label, line, form });
+      }
+    }
+    return { ...forms, refusals: [...refusals, ...shared].toSorted(byLine) };
+  });
+}
+
+const byLine = (a: OpenerRefusal, b: OpenerRefusal): number =>
+  a.line - b.line || a.form.localeCompare(b.form);
+
+function formsOf(views: LexedSource, { label, opener, isDoor }: DoorOpener): BoundForms {
   const src = views.withoutComments;
   const code = views.code;
-  const refusals: RulesOpenerRefusal[] = [];
+  const refusals: OpenerRefusal[] = [];
   const refuse = (index: number, form: string): void => {
-    refusals.push({ line: lineOf(src, index), form: `${form}: ${snippetOf(src, index)}` });
+    refusals.push({ label, line: lineOf(src, index), form: `${form}: ${snippetOf(src, index)}` });
   };
   /** The followed spans of the text: every binding and every followed use of the opener. */
   const spans: Array<[number, number]> = [];
   const followed = (index: number): boolean =>
     spans.some(([from, to]) => index >= from && index < to);
 
+  const bound = new Map<string, number>();
   const doorNames = new Map<string, string>();
   for (const m of src.matchAll(DOOR_NAME)) {
     const name = m.groups!.dynamic ?? m.groups!.star;
     if (name === undefined || !isDoor(m.groups!.spec!)) continue;
     doorNames.set(name, m.groups!.spec!);
+    bound.set(name, lineOf(src, m.index));
     spans.push([m.index, m.index + m[0].length]);
   }
-  const aliases = new Set<string>(["openRules"]);
+  const aliases = new Set<string>([opener]);
   for (const m of src.matchAll(DOOR_IMPORT)) {
     if (!isDoor(m.groups!.spec!)) continue;
     for (const raw of (m.groups!.list ?? m.groups!.destructured ?? "").split(",")) {
       const item = itemOf(raw);
-      if (item !== null && item.orig === "openRules") aliases.add(item.local);
+      if (item === null || item.orig !== opener) continue;
+      aliases.add(item.local);
+      if (item.local !== opener) bound.set(item.local, lineOf(src, m.index));
     }
     spans.push([m.index, m.index + m[0].length]);
   }
@@ -220,6 +269,7 @@ export function rulesOpenerForms(
       return;
     }
     memberAliases.set(local, member);
+    if (!bound.has(local)) bound.set(local, lineOf(src, index));
   };
   /** Record the items of a member destructuring list as aliases. */
   const addMemberAliases = (index: number, list: string): void => {
@@ -241,15 +291,16 @@ export function rulesOpenerForms(
       !binding[1]!.startsWith("{")
     ) {
       handles.add(binding[1]!);
+      bound.set(binding[1]!, lineOf(src, start));
       spans.push([Math.max(0, start - BINDING_WINDOW) + binding.index, end]);
     } else refuse(start, "the opener is called where no handle is bound");
   };
 
-  for (const m of src.matchAll(OPENER_CALL)) {
+  for (const m of src.matchAll(openerCall(opener))) {
     const g = m.groups!;
     const start = m.index;
     const end = start + m[0].length;
-    const callee = g.literal !== undefined ? "openRules" : (g.doorName ?? g.alias ?? g.handle)!;
+    const callee = g.literal !== undefined ? opener : (g.doorName ?? g.alias ?? g.handle)!;
     if (
       !new RegExp(`(?<![A-Za-z0-9_$])${escapeRegex(callee)}(?![A-Za-z0-9_$])`).test(
         code.slice(start, end),
@@ -297,12 +348,15 @@ export function rulesOpenerForms(
       refuse(start, "a group is loaded without a binding");
       continue;
     }
-    const bound = binding[1]!;
-    if (bound.startsWith("{")) {
-      const pattern = bound.slice(1, -1);
+    const target = binding[1]!;
+    if (target.startsWith("{")) {
+      const pattern = target.slice(1, -1);
       if (namedMembersOnly(pattern)) addMemberAliases(start, pattern);
       else refuse(start, "a loaded group is destructured with anything but plain member names");
-    } else memberNamespaces.add(bound);
+    } else {
+      memberNamespaces.add(target);
+      bound.set(target, lineOf(src, start));
+    }
     spans.push([Math.max(0, start - BINDING_WINDOW) + binding.index, afterGroup]);
   }
 
@@ -319,7 +373,7 @@ export function rulesOpenerForms(
     { names: handles, next: HANDLE_GROUP_CALL, what: "a bound handle", destructured: false },
     { names: new Set(doorNames.keys()), next: /^\s*\./, what: "a bound door", destructured: false },
     {
-      names: new Set([...aliases].filter((a) => a !== "openRules")),
+      names: new Set([...aliases].filter((a) => a !== opener)),
       next: /^\s*\(/,
       what: "a bound opener",
       destructured: false,
@@ -377,10 +431,9 @@ export function rulesOpenerForms(
     refuse(m.index, "the door is imported where no followed form binds it");
   }
   // Every other use of the opener's name.
-  for (const m of code.matchAll(new RegExp(`${ANY}openRules(?![A-Za-z0-9_$])`, "g"))) {
+  for (const m of code.matchAll(new RegExp(`${ANY}${opener}(?![A-Za-z0-9_$])`, "g"))) {
     const line = lineOf(src, m.index);
     if (!followed(m.index) && !refusals.some((r) => r.line === line)) refuse(m.index, "the opener");
   }
-  refusals.sort((a, b) => a.line - b.line || a.form.localeCompare(b.form));
-  return { memberNamespaces, memberAliases, inlineMembers, doors, refusals };
+  return { memberNamespaces, memberAliases, inlineMembers, doors, refusals, bound };
 }

@@ -8,38 +8,30 @@
 
 import type { RulePolicyPort } from "../brain/policy/index.ts";
 import type {
-  ClaimWindowRefusal,
-  FrontmatterTierConflictError,
-  appendClaimEvent,
-  buildClaimGraph,
-  buildEntityIndex,
-  correctionEndState,
-  guardEntityMerge,
-  isValidityPoint,
-  listDeadEnds,
-  loadSchemaPack,
-  mergeFrontmatterTiered,
-  readClaimEvents,
-  whatContests,
-  whatReplaced,
+  ClaimsClaimGraphGroup,
+  ClaimsDeadEndsGroup,
+  ClaimsEntityIndexGroup,
+  ClaimsGuardsGroup,
+  ClaimsLedgerGroup,
+  ClaimsSchemaPackGroup,
 } from "../claims/index.ts";
 
 /** The claims operations a rule writer reads from its caller. */
 export interface RuleClaimsPort {
-  readonly loadSchemaPack: typeof loadSchemaPack;
-  readonly listDeadEnds: typeof listDeadEnds;
-  readonly buildEntityIndex: typeof buildEntityIndex;
-  readonly guardEntityMerge: typeof guardEntityMerge;
-  readonly mergeFrontmatterTiered: typeof mergeFrontmatterTiered;
-  readonly FrontmatterTierConflictError: typeof FrontmatterTierConflictError;
-  readonly buildClaimGraph: typeof buildClaimGraph;
-  readonly whatContests: typeof whatContests;
-  readonly whatReplaced: typeof whatReplaced;
-  readonly readClaimEvents: typeof readClaimEvents;
-  readonly appendClaimEvent: typeof appendClaimEvent;
-  readonly ClaimWindowRefusal: typeof ClaimWindowRefusal;
-  readonly correctionEndState: typeof correctionEndState;
-  readonly isValidityPoint: typeof isValidityPoint;
+  readonly loadSchemaPack: ClaimsSchemaPackGroup["loadSchemaPack"];
+  readonly listDeadEnds: ClaimsDeadEndsGroup["listDeadEnds"];
+  readonly buildEntityIndex: ClaimsEntityIndexGroup["buildEntityIndex"];
+  readonly guardEntityMerge: ClaimsGuardsGroup["guardEntityMerge"];
+  readonly mergeFrontmatterTiered: ClaimsGuardsGroup["mergeFrontmatterTiered"];
+  readonly FrontmatterTierConflictError: ClaimsGuardsGroup["FrontmatterTierConflictError"];
+  readonly buildClaimGraph: ClaimsClaimGraphGroup["buildClaimGraph"];
+  readonly whatContests: ClaimsClaimGraphGroup["whatContests"];
+  readonly whatReplaced: ClaimsClaimGraphGroup["whatReplaced"];
+  readonly readClaimEvents: ClaimsLedgerGroup["readClaimEvents"];
+  readonly appendClaimEvent: ClaimsLedgerGroup["appendClaimEvent"];
+  readonly ClaimWindowRefusal: ClaimsLedgerGroup["ClaimWindowRefusal"];
+  readonly correctionEndState: ClaimsGuardsGroup["correctionEndState"];
+  readonly isValidityPoint: ClaimsGuardsGroup["isValidityPoint"];
 }
 
 /** The policy operations and the claims operations a rule writer's caller supplies. */

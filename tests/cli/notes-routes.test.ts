@@ -4,7 +4,8 @@
  * against a fresh copy of the rules output fixture, its resolved load
  * within the pinned figure. A figure includes the eager closure of each
  * door the command loads at its demand point: the policy door (four files)
- * and the rules door with its opener (two files), an accepted load of the
+ * and the rules door and the claims door with the opener of each (two
+ * files each), an accepted load of the
  * notes-owned, non-hot routes. `brain page-dedup --apply` belongs to the
  * upkeep module and loads no more than before it took the link rewrite's
  * operations from its caller.
@@ -36,19 +37,19 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS * 3);
 
 /** The resolved files each route loads in a fresh process on this head. */
 const HEAD_PINS = {
-  noteMove: 696,
+  noteMove: 694,
   sessionSubmit: 427,
-  sessionApprove: 427,
-  panelSubmit: 427,
-  scanInline: 535,
-  applyMarkers: 485,
-  pendingList: 427,
-  pendingListNotes: 403,
-  pendingApply: 408,
-  pendingPreview: 403,
-  pendingReject: 408,
-  pendingSignal: 432,
-  dedupApply: 402,
+  sessionApprove: 423,
+  panelSubmit: 423,
+  scanInline: 482,
+  applyMarkers: 428,
+  pendingList: 425,
+  pendingListNotes: 401,
+  pendingApply: 406,
+  pendingPreview: 401,
+  pendingReject: 406,
+  pendingSignal: 430,
+  dedupApply: 401,
 } as const;
 
 /**

@@ -38,7 +38,11 @@
  * skips, so a second run over the same files applies nothing.
  */
 
-import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
+import {
+  requirePolicyOperations,
+  resolveNotePath,
+  type PlatformDirsEnv,
+} from "../../paths/index.ts";
 import { readFileSync } from "node:fs";
 
 import { sanitiseTextField } from "../../redactor.ts";
@@ -46,7 +50,6 @@ import { parseFrontmatter } from "../../vault.ts";
 import { appendLogEvent } from "../log.ts";
 import { discoverMarkers, type ParsedMarker } from "./inline.ts";
 import { rewriteMarkers, type RewriteOp } from "./inline-rewrite.ts";
-import { resolveNotePath } from "../note-path.ts";
 import { NOTE_WALK_POLICY_MEMBERS } from "./note-walk.ts";
 import type { NoteAttributePolicy, NoteWalkPolicy, NotesBindingPort } from "./note-walk.ts";
 import type { RuleCallerPort } from "../../rules/index.ts";
