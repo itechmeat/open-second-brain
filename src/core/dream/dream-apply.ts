@@ -699,7 +699,8 @@ function settleSignalName<T extends { readonly id: string; readonly path: string
  * Give each planned signal the scan named afresh (`withFreeSignalIds`) its
  * new page in the inbox, id and file name alike, before a rule cites it.
  * The id changes first, then the name, each in one step: a pass stopped
- * between the two leaves one page, and the next one moves it by its id.
+ * between the two leaves one page. The next one moves a consumed signal by
+ * its id; an archived one keeps the file name it has, as every archive does.
  *
  * A consumed signal that cannot be renamed stops the pass here, before any
  * rule is written: a rule must not cite an id no signal has. No rule cites

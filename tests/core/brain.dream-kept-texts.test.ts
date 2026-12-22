@@ -4,7 +4,7 @@
  * replace nothing, and a retire that could not be written is never
  * reported as done.
  */
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import {
   chmodSync,
   existsSync,
@@ -314,10 +314,15 @@ describe("a consumed signal whose name is taken in processed/", () => {
       mkdirSync(brainDirs(vault).archived, { recursive: true });
       writeFileSync(processedSignalPath(vault, "2026-01-01", "a"), "another text\n");
       const inbox = brainDirs(vault).inbox;
+      const stderr = spyOn(process.stderr, "write").mockImplementation(() => true);
       chmodSync(inbox, 0o555);
       try {
         expect(pass("2026-05-14").retired.map((r) => r.id)).toEqual(["ret-trial"]);
+        expect(stderr.mock.calls.map(([text]) => String(text)).join("")).toContain(
+          "signal sig-2026-01-01-a.md could not be renamed to sig-2026-01-01-a-2",
+        );
       } finally {
+        stderr.mockRestore();
         chmodSync(inbox, 0o755);
       }
       expect(readFileSync(stale, "utf8")).toBe(before);
