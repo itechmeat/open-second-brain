@@ -48,7 +48,7 @@ import {
 import { runDecisionExecutor } from "../../../src/core/dream/queue/decision-executor.ts";
 import { answerWork, dreamQueueOn, takeWork } from "../../../src/core/dream/queue/queue.ts";
 import { readTopicQuestionState } from "../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../src/core/topics/decide-produce.ts";
+import { produceTopicQuestions } from "../../../src/core/topics/decide-auto.ts";
 import { bindTestDreamOwner } from "../../helpers/closed-answers.ts";
 import { runTopicPlanning } from "../../../src/core/topics/planning.ts";
 import { claimSettled, claimViewWriter, readViewWriter } from "../../../src/core/view/writer.ts";

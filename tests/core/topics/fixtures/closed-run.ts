@@ -7,7 +7,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { answerWork, takeWork } from "../../../../src/core/dream/queue/queue.ts";
 import { runDecisionExecutor } from "../../../../src/core/dream/queue/decision-executor.ts";
 import { readTopicQuestionState } from "../../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../../src/core/topics/decide-produce.ts";
+import { produceTopicQuestions } from "../../../../src/core/topics/decide-auto.ts";
 import {
   runTopicPlanning,
   type TopicPlanningReport,

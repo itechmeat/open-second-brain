@@ -21,7 +21,7 @@ import {
   closedQuestion,
   readTopicQuestionState,
 } from "../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../src/core/topics/decide-produce.ts";
+import { produceTopicQuestions } from "../../../src/core/topics/decide-auto.ts";
 import * as candidatesModule from "../../../src/core/topics/candidates.ts";
 import * as planModule from "../../../src/core/topics/plan.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";

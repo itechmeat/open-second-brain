@@ -40,7 +40,8 @@ import { quietCardQuestions, renderQuietQuestions } from "../board/dream-step.ts
 import { TRANSPORT_REACH } from "../graph/transport-reach.ts";
 import { withPrivateWithheld } from "../store/caller-reach.ts";
 import { readTopicReview, renderTopicReview } from "../topics/review.ts";
-import { requireTopicOperations, TOPIC_REVIEW_MEMBERS } from "../topics/verdicts.ts";
+import { TOPIC_REVIEW_MEMBERS } from "../topics/verdicts.ts";
+import { requireOperationFacts } from "../paths/index.ts";
 import { readerRefView } from "../brain/artifact-ref-view.ts";
 import { closedCollectError } from "../upkeep/maintenance/collect.ts";
 import { renderPrefLink, type LinkOutputFormat } from "../brain/wikilink.ts";
@@ -80,7 +81,7 @@ export function renderDigest(
   opts: RenderDigestOptions,
   configPath: string,
 ): RenderDigestResult {
-  requireTopicOperations(opts.topicReview, TOPIC_REVIEW_MEMBERS, "renderDigest");
+  requireOperationFacts(opts.topicReview, TOPIC_REVIEW_MEMBERS, "renderDigest");
   const format = opts.format ?? "markdown";
   const now = opts.now ?? new Date();
   const until = opts.until ?? now;

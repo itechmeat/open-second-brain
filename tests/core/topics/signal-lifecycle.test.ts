@@ -19,7 +19,7 @@ import {
   closedQuestions,
   readTopicQuestionState,
 } from "../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../src/core/topics/decide-produce.ts";
+import { produceTopicQuestions } from "../../../src/core/topics/decide-auto.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import { ask } from "./fixtures/closed-run.ts";

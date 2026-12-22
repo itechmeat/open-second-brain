@@ -23,7 +23,7 @@ import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { SETTING_SET_KIND } from "../../../../src/core/store/constants.ts";
 import { shardLockTarget } from "../../../../src/core/store/store-paths.ts";
 import { readTopicQuestionState } from "../../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../../src/core/topics/decide-produce.ts";
+import { produceTopicQuestions } from "../../../../src/core/topics/decide-auto.ts";
 import {
   TOPIC_WORDING_OPERATION,
   wordingRejection,

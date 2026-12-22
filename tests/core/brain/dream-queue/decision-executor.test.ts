@@ -23,7 +23,7 @@ import {
   writeThresholdEntry,
 } from "../../../../src/core/decision-model/thresholds.ts";
 import { readTopicQuestionState } from "../../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../../src/core/topics/decide-produce.ts";
+import { produceTopicQuestions } from "../../../../src/core/topics/decide-auto.ts";
 import { FakeDecisionProvider } from "../../../helpers/fake-decision-provider.ts";
 import { startFakeSystemOne } from "../../../helpers/fake-decision-provider.ts";
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";

@@ -21,7 +21,7 @@ import { TOPIC_USE_QUESTION_VERSION } from "../decision-model/questions-topics.t
 export type { TopicVerdictBody } from "../dream/topic-plan-types.ts";
 import type { TopicVerdictBody } from "../dream/topic-plan-types.ts";
 import type { DreamWorkState } from "../dream/queue/fold.ts";
-import { MissingOperationError } from "../paths/index.ts";
+import { MissingOperationError, requireOperationFacts } from "../paths/index.ts";
 import type { StorePartition } from "../store/constants.ts";
 import type { StoreRecord } from "../store/envelope.ts";
 
@@ -35,21 +35,6 @@ export const TOPIC_REVIEW_MEMBERS = Object.freeze([
   "readDreamWorkAt",
   "DREAM_WORK_LIFE_OVER_NOTE",
 ] as const satisfies ReadonlyArray<keyof TopicReviewOperations>);
-
-/** Refuse a call without one of the operations it needs, by the name of the missing one. */
-export function requireTopicOperations(
-  operations: unknown,
-  members: ReadonlyArray<string>,
-  consumer: string,
-): void {
-  for (const member of members) {
-    if ((operations as Record<string, unknown> | null | undefined)?.[member] === undefined) {
-      throw new MissingOperationError(
-        `${consumer} requires the topic operation ${member} from the caller`,
-      );
-    }
-  }
-}
 
 /**
  * Build the `verdict` field for a store record a dream-time use wrote in
@@ -381,7 +366,7 @@ export function standingMergeHints(
   partitions: ReadonlySet<StorePartition>,
   operations: TopicReviewOperations,
 ): TopicVerdicts["sameTopics"] | null {
-  requireTopicOperations(operations, TOPIC_REVIEW_MEMBERS, "standingMergeHints");
+  requireOperationFacts(operations, TOPIC_REVIEW_MEMBERS, "standingMergeHints");
   try {
     const work = operations.readDreamWorkAt(root, partitions);
     return work.unreadable.length > 0 ? null : standingVerdicts(work, operations).same;

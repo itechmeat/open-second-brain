@@ -41,7 +41,6 @@ import {
 import type { TopicFold, TopicState } from "./fold.ts";
 import { reviewTopics } from "./plan.ts";
 import {
-  requireTopicOperations,
   standingMergeHints,
   TOPIC_REVIEW_MEMBERS,
   type TopicReviewOperations,
@@ -60,6 +59,7 @@ import { readDecisionEvents, withHeldDecisions } from "./held-decisions.ts";
 import { configuredStore } from "../store/read/store-entities.ts";
 import { createTopicEvent, topicsUnreadable, writeTopicEvents, type TopicEvent } from "./write.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
+import { requireOperationFacts } from "../paths/index.ts";
 import { SESSION_FIELD } from "../text/index.ts";
 import { SETTING_TOPIC_QUIET_DAYS } from "../store/constants.ts";
 import type { TopicRuleView } from "./topic-names.ts";
@@ -688,7 +688,7 @@ export function runTopicAction(
   if (input.action === "show") throw new TopicActionError(SHOW_SERVED_BY_VIEW);
   const { reviewOperations } = context;
   if (input.action === "review") {
-    requireTopicOperations(reviewOperations, TOPIC_REVIEW_MEMBERS, "the topic review");
+    requireOperationFacts(reviewOperations, TOPIC_REVIEW_MEMBERS, "the topic review");
   }
   const now = (context.now ?? Date.now)();
   const read = readTopics(context.configPath);

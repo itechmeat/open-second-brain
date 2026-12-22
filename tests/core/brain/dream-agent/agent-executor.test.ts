@@ -14,7 +14,7 @@ import { dreamRunsDir } from "../../../../src/core/dream/queue/run-record.ts";
 import { CLOSED_OPERATIONS } from "../../../../src/core/topics/decide-operations.ts";
 import { prepareClosedQuestions } from "../../../helpers/dream-assembly.ts";
 import { readTopicQuestionState } from "../../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../../src/core/topics/decide-produce.ts";
+import { produceTopicQuestions } from "../../../../src/core/topics/decide-auto.ts";
 import { TOPIC_ASSIGN_KIND } from "../../../../src/core/topics/constants.ts";
 import { readPartition } from "../../../../src/core/store/state-digest.ts";
 import { join, relative } from "node:path";

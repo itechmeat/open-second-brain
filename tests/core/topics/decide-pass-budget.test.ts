@@ -17,7 +17,7 @@ import {
 } from "../../../src/core/dream/queue/decision-executor.ts";
 import { MIN_REQUEST_MS } from "../../../src/core/decision-model/request-floor.ts";
 import { readTopicQuestionState } from "../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../src/core/topics/decide-produce.ts";
+import { produceTopicQuestions } from "../../../src/core/topics/decide-auto.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { closedFixture, T0, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";

@@ -15,12 +15,12 @@ import { configuredStore } from "../store/read/store-entities.ts";
 import { reviewTopics, type TopicReview } from "./plan.ts";
 import { readTopicsOf } from "./read.ts";
 import {
-  requireTopicOperations,
   standingMergeHints,
   TOPIC_REVIEW_MEMBERS,
   type TopicReviewOperations,
 } from "./verdicts.ts";
 import type { TopicFold } from "./fold.ts";
+import { requireOperationFacts } from "../paths/index.ts";
 import { plainText } from "../text/index.ts";
 
 export interface TopicReviewRead {
@@ -36,7 +36,7 @@ export function readTopicReview(
   configPath: string | undefined,
   operations: TopicReviewOperations,
 ): TopicReviewRead | null {
-  requireTopicOperations(operations, TOPIC_REVIEW_MEMBERS, "the topic review");
+  requireOperationFacts(operations, TOPIC_REVIEW_MEMBERS, "the topic review");
   const store = configuredStore(configPath);
   if (store === null || !store.partitions.has("shared")) return null;
   const read = readTopicsOf(store);

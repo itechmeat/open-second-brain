@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9034495 bytes
-# Maximum unpacked size: 30923714 bytes
+# Maximum packed size: 9034651 bytes
+# Maximum unpacked size: 30924566 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -2144,7 +2144,6 @@ src/core/topics/candidates.ts
 src/core/topics/constants.ts
 src/core/topics/decide-auto.ts
 src/core/topics/decide-operations.ts
-src/core/topics/decide-produce.ts
 src/core/topics/decide-questions.ts
 src/core/topics/decision-titles.ts
 src/core/topics/digest-contributor.ts

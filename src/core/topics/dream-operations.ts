@@ -3,7 +3,7 @@
  * the unit that loads them. A caller awaits a set at the point where it
  * needs it, before it reads or writes anything, and passes it to the
  * operation; an operation called without a member refuses by its name
- * (`requireTopicOperations`).
+ * (`requireOperationFacts` of the paths door).
  */
 
 import type { TopicReviewOperations } from "./verdicts.ts";

@@ -53,15 +53,15 @@ The dream change moves the same callers to its own door. Section 4 here goes bef
 ## 0. Base
 
 - [x] 0.1 Measure files, names, edges, carried entries, catches, hooks and routes, and remove each guard once. The results stand in the design.
-- [ ] 0.2 Repeat it on the merged base with the commands of the design's context and `--save`. Add the successful forms of `topic show` and `brain note --topic`, and the maintenance lane with a free index lock.
-- [ ] 0.3 Record the set and order of the registered work operations at the doctor, `dream status`, `dream queue`, `dream owner`, `brain_dream_owner`, the executor server and a pass. Run the tests of `tests/core/topics` and the topic tests under `tests/cli`, `tests/mcp` and `tests/contract`, and record the counts.
+- [x] 0.2 Repeat it on the merged base with the commands of the design's context and `--save`. Add the successful forms of `topic show` and `brain note --topic`, and the maintenance lane with a free index lock. The figures stand in the evidence.
+- [x] 0.3 Record the set and order of the registered work operations at the doctor, `dream status`, `dream queue`, `dream owner`, `brain_dream_owner`, the executor server and a pass. Run the tests of `tests/core/topics` and the topic tests under `tests/cli`, `tests/mcp` and `tests/contract`, and record the counts.
 
 ## 1. Promises without a test (design Decision 2)
 
 - [x] 1.1 G1, G2, G3 and G10: `tests/core/topics/planning-refusals.test.ts`.
 - [x] 1.2 G4 for the seven closed questions. The row of the wording comes with 2.3.
 - [x] 1.3 G7: `tests/contract/topics-two-vaults.test.ts`, through the present files until 6.1.
-- [ ] 1.4 G8: `tests/cli/topics-one-store.test.ts`. The case of `dream run` needs the corrections of the dream and joins the branch after them.
+- [x] 1.4 G8: `tests/cli/topics-one-store.test.ts`. The case of `dream run` is held by `tests/cli/dream-one-brain.test.ts`, "o2b dream run --config learns from and writes to that brain only".
 - [x] 1.5 G9: a held migration gate, on a brain that keeps its pages and on one served from the store.
 - [x] 1.6 G11: `tests/core/topics/assign-lane-entry.test.ts`; no test held it.
 - [x] 1.7 G12 in `tests/core/topics/fold-undo-cycle.test.ts`.
@@ -88,8 +88,8 @@ Each is one commit that depends on no seam. 2.1 to 2.4 are merged from the chang
 
 Each slice begins with the failing cases of a missing member and brings the catches around it.
 
-- [ ] 4.1 T1. The listing prints no `host` line.
-- [ ] 4.2 T2 and the type of the owner protection; `decide-produce.ts` joins `decide-auto.ts`. A setting that cannot be read gives the default budget, as on the base.
+- [ ] 4.1 T1. The listing prints no `host` line. Done: the outcome of the last planning pass takes the device and the platform folders from the status block, and the closed questions refuse a missing host operation by name (`questions-host-facts.test.ts`). Open: the device and the agent of `decide-auto.ts` and `planning.ts`, whose callers are in the dream and the lane.
+- [ ] 4.2 T2 and the type of the owner protection; `decide-produce.ts` joins `decide-auto.ts`. Done: the type and the join. Open: T2, whose callers are in the dream and the lane. A setting that cannot be read gives the default budget, as on the base.
 - [ ] 4.3 T3 in the composer. Compare questions, thresholds and records with the base through a fake provider.
 - [ ] 4.4 T4 and T5. The step takes its operations from `dreamPassHost`.
 - [ ] 4.5 T6. The explicit registration at every surface, `dream owner` and `brain_dream_owner` among them; the effect import of `queue/rollup-work.ts` leaves; `tests/core/brain/dream-queue/surface-registrations.test.ts` runs the surfaces and compares set and order with 0.3. The callers of `runDoctor` are the commands, the tools and the repair file; each awaits the registration before the call.

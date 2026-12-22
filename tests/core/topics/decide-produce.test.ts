@@ -25,7 +25,7 @@ import {
   PRODUCE_CHUNK,
   produceTopicQuestions,
   TOPIC_REASK_MAX,
-} from "../../../src/core/topics/decide-produce.ts";
+} from "../../../src/core/topics/decide-auto.ts";
 import { closedFixture, T0, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 
 let f: ClosedFixture;

@@ -580,6 +580,7 @@ describe("a catch behind a port", () => {
 const RETHROWS: Readonly<Record<string, number>> = {
   "hooks/hygiene-digest.ts": 1,
   "hooks/nav-inject.ts": 1,
+  "src/cli/brain/verbs/digest.ts": 1,
   "src/cli/dispatch.ts": 1,
   "src/cli/search/helpers.ts": 1,
   "src/cli/search/verbs/query.ts": 1,
@@ -612,6 +613,8 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/core/search/search-config.ts": 1,
   "src/core/search/search.ts": 1,
   "src/core/search/self-heal.ts": 1,
+  "src/core/topics/decide-auto.ts": 1,
+  "src/core/topics/verdicts.ts": 1,
   "src/core/upkeep/hygiene/detectors/dedup.ts": 1,
   "src/core/upkeep/hygiene/detectors/document-dedup.ts": 1,
   "src/mcp/brain/hygiene-tools.ts": 1,

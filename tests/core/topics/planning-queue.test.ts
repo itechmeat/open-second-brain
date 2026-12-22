@@ -16,7 +16,7 @@ import {
   TOPIC_QUESTION_KIND,
 } from "../../../src/core/topics/constants.ts";
 import { readTopicQuestionState } from "../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../src/core/topics/decide-produce.ts";
+import { produceTopicQuestions } from "../../../src/core/topics/decide-auto.ts";
 import { readTopicReview } from "../../../src/core/topics/review.ts";
 import { topicReview } from "../../helpers/topic-review.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";

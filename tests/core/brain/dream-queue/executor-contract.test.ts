@@ -51,7 +51,7 @@ import {
   readTopicQuestionState,
   useOfOperation,
 } from "../../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../../src/core/topics/decide-produce.ts";
+import { produceTopicQuestions } from "../../../../src/core/topics/decide-auto.ts";
 import { DAY_MS } from "../../../../src/core/store/constants.ts";
 import { DECIDE_ASKS } from "../../../../src/core/topics/decide-questions.ts";
 import { openDreamExecutor, type DreamExecutorServer } from "../../../../src/mcp/dream-executor.ts";
