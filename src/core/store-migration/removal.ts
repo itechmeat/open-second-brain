@@ -53,6 +53,7 @@
  */
 
 import { pathPresent } from "../vault-unexaminable.ts";
+import { errorMessage } from "../strings.ts";
 import {
   cpSync,
   existsSync,
@@ -367,11 +368,13 @@ export class RemovalStoppedError extends Error {
     /** The message without the folder, for a report that names it itself. */
     readonly summary: string,
     readonly replaced: string | undefined,
+    cause?: unknown,
   ) {
     super(
       replaced === undefined
         ? summary
         : `${summary}; the versions the move replaced are kept in ${replaced}`,
+      cause === undefined ? undefined : { cause },
     );
   }
 }
@@ -528,17 +531,18 @@ export function readRemovalInProgress(store: StoreHandle): RemovalInProgress | n
   return null;
 }
 
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 /** Name the folder of versions a stopped removal displaced, when it left one. */
-function withReplacedFolder(store: StoreHandle, vault: string, error: unknown): unknown {
-  if (error instanceof RemovalStoppedError) return error;
-  const journal = readRemovalInProgress(store);
-  if (journal === null || !sameVaultPath(journal.vault, vault)) return error;
-  const replaced = replacedKept(vault, journal.archive, migrationCatalogue(vault));
-  return replaced === undefined ? error : new RemovalStoppedError(messageOf(error), replaced);
+function withReplacedFolder(vault: string, archive: string | undefined, error: unknown): unknown {
+  if (error instanceof RemovalStoppedError || archive === undefined) return error;
+  let replaced: string | undefined;
+  try {
+    replaced = replacedKept(vault, archive, migrationCatalogue(vault));
+  } catch {
+    // Only naming the folder: it never hides why the removal stopped.
+    return error;
+  }
+  if (replaced === undefined) return error;
+  return new RemovalStoppedError(errorMessage(error), replaced, error);
 }
 
 export interface RemovalOptions {
@@ -640,6 +644,7 @@ export function removeLegacyTree(
   holdGateFor(vault, runId, { takeOver: (held) => held.startsWith(REMOVAL_RUN_PREFIX) });
   recordMigrationGateProgress(runId, "moving the legacy tree out of the vault into its archive");
   let failure: { readonly error: unknown } | null = null;
+  const progress: { archive?: string } = {};
   try {
     // What the removal decided on before it held the gate, read again.
     const changed = removalChecks(store, options);
@@ -667,10 +672,12 @@ export function removeLegacyTree(
         ...cohortWithoutTree(vault, store, options),
       };
     }
-    return removeUnderGate(vault, store, options, { catalogue, roots, resumed });
+    return removeUnderGate(vault, store, options, { catalogue, roots, resumed, progress });
   } catch (error) {
-    failure = { error };
-    throw withReplacedFolder(store, vault, error);
+    const stopped = withReplacedFolder(vault, progress.archive, error);
+    // The gate release below adds its note to the error that is thrown.
+    failure = { error: stopped };
+    throw stopped;
   } finally {
     releaseGateAfter(vault, runId, failure);
   }
@@ -684,9 +691,10 @@ function removeUnderGate(
     readonly catalogue: ReturnType<typeof migrationCatalogue>;
     readonly roots: ReadonlyArray<string>;
     readonly resumed: RemovalInProgress | null;
+    readonly progress: { archive?: string };
   },
 ): RemovalResult {
-  const { catalogue, roots, resumed } = plan;
+  const { catalogue, roots, resumed, progress } = plan;
   if (resumed !== null) {
     refuseCutShort(vault, resumed.archive, roots, catalogue);
     // Half a copy of a file, when the stopped run was in the middle of one.
@@ -764,6 +772,7 @@ function removeUnderGate(
   const at = resumed?.at ?? (options.now ?? new Date()).toISOString();
   const archive =
     resumed?.archive ?? join(store.deviceStateDir, LEGACY_ARCHIVE_DIR, at.replace(/[:.]/g, "-"));
+  progress.archive = archive;
   mkdirSync(archive, { recursive: true });
   if (resumed === null) {
     mkdirSync(migrationDir(store), { recursive: true });

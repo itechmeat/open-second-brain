@@ -31,6 +31,7 @@
 
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { errorMessage } from "../strings.ts";
 
 import { resolveAutoLegacyRemoval } from "../config.ts";
 import {
@@ -330,10 +331,6 @@ function keptIn(replaced: string | undefined): Pick<AutoRemovalState, "replaced"
   return replaced === undefined ? {} : { replaced };
 }
 
-function messageOf(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
-
 /** The record of one removal answer. */
 function stateOf(result: RemovalResult, at: string): AutoRemovalState {
   if (result.removed) {
@@ -420,7 +417,7 @@ function publishOwnSwitchCut(vault: string, options: RunAutoLegacyRemovalOptions
     writeOwnCutCheck(vault, { at: now.toISOString(), done: true });
   } catch (err) {
     writeOwnCutCheck(vault, { at: now.toISOString(), done: false });
-    options.progress?.(`could not record this device's migration cut: ${messageOf(err)}`);
+    options.progress?.(`could not record this device's migration cut: ${errorMessage(err)}`);
   }
 }
 
@@ -468,7 +465,7 @@ export function runAutoLegacyRemoval(
       return null;
     }
   } catch (err) {
-    options.progress?.(`the automatic removal could not take its lock: ${messageOf(err)}`);
+    options.progress?.(`the automatic removal could not take its lock: ${errorMessage(err)}`);
     return null;
   }
   try {
@@ -513,7 +510,7 @@ export function runAutoLegacyRemoval(
         at,
         outcome: "refused",
         ...keptIn(stopped?.replaced),
-        reason: stopped?.summary ?? messageOf(err),
+        reason: stopped?.summary ?? errorMessage(err),
       };
     }
     // The waiting line keeps its day; a new removal is announced anew.
@@ -525,7 +522,7 @@ export function runAutoLegacyRemoval(
     options.progress?.(`the automatic removal of the legacy tree: ${recorded.outcome}`);
     return recorded;
   } catch (err) {
-    options.progress?.(`the automatic removal failed: ${messageOf(err)}`);
+    options.progress?.(`the automatic removal failed: ${errorMessage(err)}`);
     return null;
   } finally {
     try {

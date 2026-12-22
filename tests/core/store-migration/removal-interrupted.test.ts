@@ -30,6 +30,7 @@ import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import {
   LEGACY_ARCHIVE_DIR,
   readRemovalInProgress,
+  RemovalStoppedError,
   removeLegacyTree,
   type RemovalResult,
 } from "../../../src/core/store-migration/removal.ts";
@@ -369,6 +370,34 @@ describe("a tree put back into the vault across volumes", () => {
     expect(state).toMatchObject({ outcome: "refused", replaced });
     expect(state!.reason).toMatch(/ENOSPC/);
     expect(readFileSync(at(replaced, PAGE), "utf8")).toBe(r.before.get(PAGE)!);
+  });
+
+  test("a removal stopped by a file system fault keeps that fault as its cause", () => {
+    const r = heldBack();
+    r.a.write(PAGE, "written since\n");
+    const replaced = `${r.archive}.replaced`;
+    const fault = Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" });
+    const real = fs.cpSync;
+    const spy = spyOn(fs, "cpSync").mockImplementation(((...args: Parameters<typeof fs.cpSync>) => {
+      if (String(args[0]) === at(r.a.vault, PAGE)) throw fault;
+      return real(...args);
+    }) as never);
+    let error: unknown;
+    try {
+      removeLegacyTree(r.a.vault, r.a.store(), {
+        agent: "t",
+        force: true,
+        now: new Date(AT),
+      });
+    } catch (caught) {
+      error = caught;
+    } finally {
+      spy.mockRestore();
+    }
+    expect(error).toBeInstanceOf(RemovalStoppedError);
+    const stopped = error as RemovalStoppedError;
+    expect(stopped.replaced).toBe(replaced);
+    expect(stopped.cause).toBe(fault);
   });
 
   test("a page an earlier release put back by half refuses, and changes nothing", () => {
