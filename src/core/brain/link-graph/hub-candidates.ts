@@ -56,7 +56,12 @@ import { resolveUniqueMatch } from "../../graph/unique-match.ts";
 import { BRAIN_INTERNAL_STATE_REL } from "../path-constants.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { normaliseWikilinkTarget } from "../wikilink.ts";
-import { isHubBody, resolveHubThresholds, type LinkGraphSettingsPort } from "./moc-audit.ts";
+import {
+  assertSettingsPortOpen,
+  isHubBody,
+  resolveHubThresholds,
+  type LinkGraphSettingsPort,
+} from "./moc-audit.ts";
 import {
   HUB_CANDIDATE_CONFIDENCE,
   IDENTITY_STRENGTH,
@@ -429,6 +434,7 @@ export type IdeaHubStager = (vault: string, target: string) => number;
  */
 export function createIdeaHubStager(configPath: string, port: HubSelectionPort): IdeaHubStager {
   requireEntityScope(port, "createIdeaHubStager");
+  assertSettingsPortOpen(port);
   let hubPool: HubPagePool | undefined;
   return (vault, target) => {
     hubPool ??= loadHubPagePool(vault, configPath, port);

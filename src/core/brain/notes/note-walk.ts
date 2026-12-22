@@ -193,13 +193,23 @@ const NOTE_ROOTS_POLICY_MEMBERS = Object.freeze([
   "resolveTokens",
 ] as const satisfies ReadonlyArray<keyof NoteRootsPolicy>);
 
-/** The operations a whole note walk reads from its policy value. */
-export const NOTE_WALK_POLICY_MEMBERS = Object.freeze([
-  ...NOTE_ROOTS_POLICY_MEMBERS,
+/** The operation {@link buildNoteWalkRules} reads from its policy value. */
+const NOTE_WALK_RULES_MEMBERS = Object.freeze([
   "resolveVaultScopeAt",
+] as const satisfies ReadonlyArray<keyof NoteWalkRulesPolicy>);
+
+/** The operations {@link walkMarkdownFiles} reads from its policy value. */
+const NOTE_WALK_FILES_MEMBERS = Object.freeze([
   "matchScope",
   "mayDescend",
   "pathCovers",
+] as const satisfies ReadonlyArray<keyof NoteWalkFilesPolicy>);
+
+/** The operations a whole note walk reads from its policy value. */
+export const NOTE_WALK_POLICY_MEMBERS = Object.freeze([
+  ...NOTE_ROOTS_POLICY_MEMBERS,
+  ...NOTE_WALK_RULES_MEMBERS,
+  ...NOTE_WALK_FILES_MEMBERS,
 ] as const satisfies ReadonlyArray<keyof NoteWalkPolicy>);
 
 /** One markdown file discovered by {@link walkMarkdownFiles}. */
@@ -280,6 +290,7 @@ export function buildNoteWalkRules(
   policy: NoteWalkRulesPolicy,
   excludePrefixes?: ReadonlyArray<string>,
 ): VaultScopeRules {
+  requirePolicyOperations(policy, NOTE_WALK_RULES_MEMBERS, "buildNoteWalkRules");
   const scope = policy.resolveVaultScopeAt(vault, configPath);
   return {
     ignore: [
@@ -312,6 +323,7 @@ export function* walkMarkdownFiles(
   policy: NoteWalkFilesPolicy,
   opts?: WalkMarkdownOptions,
 ): Generator<NoteWalkFile> {
+  requirePolicyOperations(policy, NOTE_WALK_FILES_MEMBERS, "walkMarkdownFiles");
   const cap = opts?.maxFileSizeBytes;
   const stack: Array<{ abs: string; rel: string }> = [{ abs: vault, rel: "" }];
   while (stack.length > 0) {
