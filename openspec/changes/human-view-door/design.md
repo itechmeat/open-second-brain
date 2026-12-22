@@ -115,7 +115,9 @@ A second pull request would only merge a module with half of its ports. `view-ed
 - F8. Bytes kept once were not kept again after 30 days when no render had stood since. They are.
 - F9. The freeze of a vault with no pages was looked up in the state of the brain the environment names. The configuration of the pass decides.
 - F10. An export overwrote a page through a link of another name, and judged the view of the default configuration. Both are refused.
-- F11. A note that quotes the id line of a page in a fenced block could not be written. It can.
+- F11. A note that quotes the id line of a page in a code block could not be written. It can.
+- F12. An edited page under a freeze held back every page after it. The others render, and the pass then fails with the refusal.
+- F13. The import of late writes and the purge of the board page asked for the default configuration, in a pass that was given another. The whole automatic pass runs under the given one.
 
 **Without a test today; written first here.** "Survived" means that the guard was removed and all 84 test files that reach the view still passed (M). Whether a second guard stands behind it was not determined; the task finds out and tests the property, not the line.
 

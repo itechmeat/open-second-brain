@@ -266,6 +266,11 @@ While a vault is frozen or a migration holds it, no pass and no acceptance SHALL
 - **WHEN** the vault is frozen, the owner has edited a page and `o2b view render` runs on such a machine
 - **THEN** the command fails, the store gains no content record, and the page keeps the edit
 
+#### Scenario: The pages beside an edited page
+
+- **WHEN** a pass of a frozen vault meets an edited page and other pages have something new to show
+- **THEN** the other pages are rendered, the edited page keeps its bytes, and the pass then fails with the refusal
+
 #### Scenario: An edit that would be kept for recovery only
 
 - **WHEN** the vault is frozen and the owner has deleted most of a page, or edited a file of the board family
