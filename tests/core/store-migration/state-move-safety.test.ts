@@ -31,9 +31,11 @@ import {
   planStateMigration,
   planStateRollback,
   ROLLBACK_REFUSAL,
+  stateRollbackCommand,
   StateMigrationError,
   type MigrationPlan,
 } from "../../../src/core/store-migration/state-migrate.ts";
+import { STATE_SURFACES } from "../../../src/core/state/surfaces.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
 
 const INDEX = ".open-second-brain/brain.sqlite";
@@ -192,6 +194,28 @@ describe("an edit made while files move", () => {
     ]);
   });
 
+  test("a vault file that cannot be examined stays and is not named as safe to remove", () => {
+    const { vault, dest } = seed();
+    const index = join(vault, INDEX);
+    const ready = plan(vault, dest);
+    const real = fs.lstatSync;
+    const spy = spyOn(fs, "lstatSync").mockImplementation(((
+      path: fs.PathLike,
+      options?: { bigint?: boolean },
+    ) => {
+      if (String(path) === index && options?.bigint === true) throw new Error("EIO: i/o error");
+      return real(path, options as never);
+    }) as never);
+    try {
+      const result = applyStateMigration(ready, restrictToOwner);
+      expect(result.kept.map((k) => k.relative_path)).toEqual([INDEX]);
+      expect(result.kept[0]?.reason).toContain("EIO");
+    } finally {
+      spy.mockRestore();
+    }
+    expect(read(index)).toBe("index");
+  });
+
   test("a vault file whose copy is gone or changed is not deleted", () => {
     for (const damage of [
       (path: string) => rmSync(path),
@@ -295,9 +319,11 @@ describe("a move the filesystem stops", () => {
         applyStateMigration(
           ready,
           whileCopying(() => writeFileSync(join(vault, INDEX), "edited meanwhile")),
+          join(parent, "other.yaml"),
         ),
       ),
     );
+    expect(message).toContain(`\`${stateRollbackCommand(dest, join(parent, "other.yaml"))}\``);
     const [undeleted, only] = message.split("Do NOT remove");
     expect(undeleted).toContain(join(vault, KEYFILE));
     expect(undeleted).not.toContain(join(vault, INDEX));
@@ -310,8 +336,10 @@ describe("a move the filesystem stops", () => {
     const ready = planStateRollback({ destination: dest });
     const result = undeletable(join(dest, INDEX), () => applyStateRollback(ready, restrictToOwner));
     expect(result.refused.map((r) => [r.relative_path, r.code])).toEqual([
-      [INDEX, ROLLBACK_REFUSAL.unreadable],
+      [INDEX, ROLLBACK_REFUSAL.copyNotRemoved],
     ]);
+    expect(result.restored).toContain(INDEX);
+    expect(read(join(vault, INDEX))).toBe("index");
     expect(read(join(vault, KEYFILE))).toBe("key");
     expect(result.manifest_removed).toBe(false);
   });
@@ -336,17 +364,41 @@ test.skipIf(CHMOD_CANNOT_DENY)("a ledger folder that cannot be listed is one ref
   const { vault, dest } = seed();
   const folder = join(vault, ".open-second-brain");
   write(join(folder, "maintenance-runs.jsonl"), "{}\n");
+  // Several ledgers share this one, which is a state surface itself.
+  const log = join(vault, "Brain", "log");
+  const ledgers = STATE_SURFACES.filter((surface) => surface.sharded_ledger === true)
+    .map((surface) => surface.derive(vault, null))
+    .filter((path) => dirname(path) === log);
+  expect(ledgers.length).toBeGreaterThan(1);
+  for (const ledger of ledgers) write(ledger, "{}\n");
   // Files in it can be opened by name, but not listed.
-  chmodSync(folder, 0o300);
+  for (const dir of [folder, log]) chmodSync(dir, 0o300);
   try {
-    const refusals = plan(vault, dest).refusals;
-    expect(refusals.map((r) => [r.code, r.path])).toContainEqual([
-      MIGRATION_REFUSAL.unreadableSurface,
-      folder,
-    ]);
+    const refusals = plan(vault, dest).refusals.filter(
+      (r) => r.code === MIGRATION_REFUSAL.unreadableSurface,
+    );
+    for (const dir of [folder, log]) {
+      expect(refusals.filter((r) => r.path === dir)).toHaveLength(1);
+    }
   } finally {
-    chmodSync(folder, 0o755);
+    for (const dir of [folder, log]) chmodSync(dir, 0o755);
   }
+});
+
+test("the rollback command quotes its paths for the shell that reads it", () => {
+  expect(stateRollbackCommand("/a b/moved", "/c d/config.yaml", " --apply", "linux")).toBe(
+    "o2b state rollback --from '/a b/moved' --config '/c d/config.yaml' --apply",
+  );
+  expect(stateRollbackCommand("C:\\a b", null, "", "win32")).toBe(
+    'o2b state rollback --from "C:\\a b"',
+  );
+  expect(stateRollbackCommand("C:\\$a", null, "", "win32")).toBe(
+    'o2b state rollback --from "C:\\$a" (in cmd.exe; in PowerShell: ' +
+      "o2b state rollback --from 'C:\\$a')",
+  );
+  expect(stateRollbackCommand("C:\\%a%", null, "", "win32")).toBe(
+    "o2b state rollback --from 'C:\\%a%' (in PowerShell; cmd.exe cannot take this path literally)",
+  );
 });
 
 describe("a secret made in the vault while a rollback copies the same one", () => {

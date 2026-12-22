@@ -387,15 +387,45 @@ describe("an entry that vanishes while the tree is walked", () => {
     const shard = (n: number): string => inbox(`index-${n}.dev.jsonl`);
     let held = acquireLockSync(shard(0));
     writeFileSync(inbox("note.md"), "note\n");
+    let listings = 0;
 
     const listed = snapshotWhile((n) => {
+      listings = n;
       held.release();
       held = acquireLockSync(shard(n));
     });
     held.release();
 
+    expect(listings).toBe(3);
+
     expect(listed.filter((m) => m.endsWith(".lock"))).toEqual([]);
     expect(listed).toContain("Brain/inbox/note.md");
+  });
+
+  test.skipIf(IS_WINDOWS)("locks released while listed leave the archive its retry", () => {
+    const shard = (n: number): string => inbox(`index-${n}.dev.jsonl`);
+    let held = acquireLockSync(shard(0));
+    // Listed as an empty lock each time, and gone when tar first reads it.
+    const empty = inbox("note.md.lock");
+    writeFileSync(empty, "");
+    const path = process.env["PATH"];
+    process.env["PATH"] = shimPath(`rm -f '${empty}'`);
+    let listings = 0;
+    let listed: string[];
+    try {
+      listed = snapshotWhile((n) => {
+        listings = n;
+        if (n > 2) return;
+        held.release();
+        held = acquireLockSync(shard(n));
+      });
+    } finally {
+      process.env["PATH"] = path;
+      held.release();
+    }
+
+    expect(listings).toBe(4);
+    expect(listed.filter((m) => m.endsWith(".lock"))).toEqual([]);
   });
 
   test("a person's file named like a lock and renamed meanwhile is archived", () => {

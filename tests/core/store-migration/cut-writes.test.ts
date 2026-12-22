@@ -60,6 +60,33 @@ function machine(): Machine {
   return a;
 }
 
+/** A skill to place, with `during` run once its copy has its name and before it is checked. */
+function racedSkill(during: (skill: string, copy: string) => void): {
+  readonly a: Machine;
+  readonly target: string;
+  readonly place: () => void;
+} {
+  const a = machine();
+  a.write("Brain/skills/one/SKILL.md", "first\n");
+  const skill = join(a.vault, "Brain", "skills", "one", "SKILL.md");
+  const target = join(a.vault, "skills", "one", "SKILL.md");
+  const place = (): void => {
+    const real = fs.linkSync;
+    const spy = spyOn(fs, "linkSync").mockImplementation(((
+      ...args: Parameters<typeof fs.linkSync>
+    ) => {
+      real(...args);
+      if (args[1] === target) during(skill, target);
+    }) as never);
+    try {
+      placeVaultFiles(a.vault, migrationCatalogue(a.vault));
+    } finally {
+      spy.mockRestore();
+    }
+  };
+  return { a, target, place };
+}
+
 /** Run a copy step whose writes the kernel refuses past 8 KiB. */
 function cutWrite(...args: string[]): string {
   const child = join(import.meta.dir, "fixtures", "cut-write-child.ts");
@@ -157,24 +184,25 @@ describe("a copy the disk cut part way", () => {
   });
 
   test("a skill that changes while it is copied is not kept as the user's own", () => {
-    const a = machine();
-    a.write("Brain/skills/one/SKILL.md", "first\n");
-    const target = join(a.vault, "skills", "one", "SKILL.md");
-    const real = fs.linkSync;
-    const spy = spyOn(fs, "linkSync").mockImplementation(((
-      ...args: Parameters<typeof fs.linkSync>
-    ) => {
-      real(...args);
-      if (args[1] === target) a.write("Brain/skills/one/SKILL.md", "second\n");
-    }) as never);
-    try {
-      expect(() => placeVaultFiles(a.vault, migrationCatalogue(a.vault))).toThrow(/does not match/);
-    } finally {
-      spy.mockRestore();
-    }
+    const { a, target, place } = racedSkill((skill) => writeFileSync(skill, "second\n"));
+    expect(place).toThrow(/does not match/);
     expect(existsSync(target)).toBe(false);
     expect(placeVaultFiles(a.vault, migrationCatalogue(a.vault)).kept).toEqual([]);
     expect(readFileSync(target, "utf8")).toBe("second\n");
+  });
+
+  test("a skill removed while it is copied leaves no copy behind", () => {
+    const { target, place } = racedSkill((skill) => rmSync(skill));
+    expect(place).toThrow(/does not match/);
+    expect(existsSync(target)).toBe(false);
+  });
+
+  test("an edit of the copy made before it is checked stays", () => {
+    const { target, place } = racedSkill((_skill, copy) =>
+      writeFileSync(copy, "the user's edit\n"),
+    );
+    expect(place).toThrow(/does not match/);
+    expect(readFileSync(target, "utf8")).toBe("the user's edit\n");
   });
 
   test("a skill that differs is kept and named in the text report", () => {

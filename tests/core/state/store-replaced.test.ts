@@ -20,6 +20,7 @@ import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { recordSwitchMarker } from "../../../src/core/store/store-only.ts";
 import { vaultStoreRoot } from "../../../src/core/store/store-paths.ts";
+import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 
 let env: StoreEnv;
@@ -112,6 +113,22 @@ test("the store of another active profile brings its own freeze", () => {
   expect(configuredStoreId()).not.toBe(first);
   freeze(machineStateRoot(vault));
   expect(readFreezeMarker(vault)).not.toBeNull();
+});
+
+// Windows removes no folder a process works in.
+test.skipIf(IS_WINDOWS)("the freeze of a vault is read from a working folder that is gone", () => {
+  freeze(env.vault);
+  const back = process.cwd();
+  const gone = join(env.parent, "gone");
+  mkdirSync(gone);
+  process.chdir(gone);
+  try {
+    rmSync(gone, { recursive: true });
+    expect(() => process.cwd()).toThrow();
+    expect(readFreezeMarker(env.vault)).not.toBeNull();
+  } finally {
+    process.chdir(back);
+  }
 });
 
 test("a freeze whose move failed is found once the move can be made", () => {

@@ -28,6 +28,7 @@ import { dirname, join } from "node:path";
 
 import {
   MIGRATION_MANIFEST_FILE,
+  stateRollbackCommand,
   type MigrationPlan,
 } from "../../src/core/store-migration/state-migrate.ts";
 import { STATE_SURFACE_ID, STATE_SURFACES } from "../../src/core/state/surfaces.ts";
@@ -251,7 +252,9 @@ describe("o2b state rollback", () => {
     const migrated = await runCli([...move, "--apply", "--yes"]);
     expect(migrated.returncode).toBe(0);
     expect(existsSync(index)).toBe(false);
-    expect(migrated.stdout).toContain(`--from ${dest} --config ${config} --apply --yes`);
+    expect(migrated.stdout).toContain(
+      `roll back with: ${stateRollbackCommand(dest, config, " --apply --yes")}\n`,
+    );
 
     const args = ["state", "rollback", "--from", dest, "--config", config, "--apply", "--yes"];
     expect((await runCli(args)).returncode).toBe(0);

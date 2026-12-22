@@ -54,6 +54,27 @@ test("a cut file another process replaces meanwhile is live state and stays", ()
   expect(readFileSync(live, "utf8")).toBe("whole, and a later line");
 });
 
+test("a cut file another process removed but did not replace yet is restored", () => {
+  const backup = join(parent, "backup", "a.json");
+  const to = join(parent, "local");
+  const live = join(to, "a.json");
+  put(backup, "whole");
+  put(live, "who");
+  const real = fs.lstatSync;
+  let looks = 0;
+  // Once the cut file has its kept copy, the other process removes it and stops.
+  const spy = spyOn(fs, "lstatSync").mockImplementation(((path: string, options: never) => {
+    if (path === live && (looks += 1) === 2) rmSync(live);
+    return real(path, options);
+  }) as never);
+  try {
+    expect(restoreFile(backup, to, "a.json")).toBe(true);
+  } finally {
+    spy.mockRestore();
+  }
+  expect(readFileSync(live, "utf8")).toBe("whole");
+});
+
 describe("adoptFolder", () => {
   test("moves what the target lacks and keeps aside what differs, never replacing a kept copy", () => {
     const from = join(parent, "fresh", "k");

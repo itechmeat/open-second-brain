@@ -198,9 +198,9 @@ export function restoreFile(file: string, to: string, rel: string): boolean {
     if (!keepAside(target, join(dirname(to), ADOPT_CONFLICTS_DIR, "cut-restore"), rel)) {
       throw new Error(`the cut copy ${target} could not be kept aside`);
     }
-    // Another process may have put the whole file there meanwhile: that one is live state.
-    if (!isCutCopy(target, file)) return false;
-    unlinkSync(target);
+    // Another process may have put the whole file there meanwhile: that one is
+    // live state. Or it removed the cut one and has not published its copy yet.
+    if (isCutCopy(target, file)) unlinkSync(target);
   }
   return copyNoClobber(file, target);
 }

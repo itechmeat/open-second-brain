@@ -27,6 +27,7 @@ import {
   renderMigrationPlan,
   renderRefusals,
   renderRollbackPlan,
+  stateRollbackCommand,
   StateMigrationError,
   type MigrationPlan,
   type RollbackPlan,
@@ -140,8 +141,7 @@ async function cmdStateMigrate(argv: ReadonlyArray<string>): Promise<number> {
 
   const configPath = (flags["config"] as string | undefined) ?? defaultConfigPath();
   const vault = requireVault(flags["vault"] as string | undefined, configPath);
-  // The rollback has to read the setting that placed the search index as well.
-  const withConfig = flags["config"] === undefined ? "" : ` --config ${resolve(configPath)}`;
+  const namedConfig = flags["config"] === undefined ? null : resolve(configPath);
 
   let plan: MigrationPlan;
   try {
@@ -180,8 +180,8 @@ async function cmdStateMigrate(argv: ReadonlyArray<string>): Promise<number> {
     process.stderr.write(
       `${renderMigrationPlan(plan)}About to MOVE ${plan.manifest.entries.length} file(s) ` +
         `(${plan.manifest.total_bytes} bytes) out of ${plan.source}.\n` +
-        `A manifest is written to ${plan.destination} so \`o2b state rollback --from ` +
-        `${plan.destination}${withConfig}\` can put them back.\nProceed? [y/N] `,
+        `A manifest is written to ${plan.destination} so ` +
+        `\`${stateRollbackCommand(plan.destination, namedConfig)}\` can put them back.\nProceed? [y/N] `,
     );
     const answer = (await readSingleLine()).toLowerCase();
     if (answer !== "y" && answer !== "yes") {
@@ -191,14 +191,14 @@ async function cmdStateMigrate(argv: ReadonlyArray<string>): Promise<number> {
   }
 
   try {
-    const result = applyStateMigration(plan, restrictToOwner);
+    const result = applyStateMigration(plan, restrictToOwner, namedConfig);
     if (asJson) {
       process.stdout.write(`${JSON.stringify({ plan, result }, sortedReplacer, 2)}\n`);
     } else {
       process.stdout.write(
         `state migrate: moved ${result.moved.length} file(s), ${result.bytes} byte(s).\n` +
           `manifest: ${result.manifest_path}\n` +
-          `roll back with: o2b state rollback --from ${plan.destination}${withConfig} --apply --yes\n`,
+          `roll back with: ${stateRollbackCommand(plan.destination, namedConfig, " --apply --yes")}\n`,
       );
       if (result.kept.length > 0) {
         process.stdout.write(
@@ -303,7 +303,7 @@ async function cmdStateRollback(argv: ReadonlyArray<string>): Promise<number> {
       );
       if (result.refused.length > 0) {
         process.stdout.write(
-          `${result.refused.length} file(s) were not rolled back; the manifest at ` +
+          `${result.refused.length} file(s) were not fully rolled back; the manifest at ` +
             `${plan.manifest_path} is kept so they stay traceable:\n${renderRefusals(result.refused)}`,
         );
       }

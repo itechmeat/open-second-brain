@@ -92,6 +92,7 @@ import {
   sealWithDigest,
   sha256HexOfFile,
 } from "../integrity/index.ts";
+import { shellWord, windowsShellWords } from "../shell-quote.ts";
 import { isWriterLockHeld } from "../search/store/writer-lock.ts";
 import {
   inventoryStateSurfaces,
@@ -155,6 +156,7 @@ export const ROLLBACK_REFUSAL = Object.freeze({
   leadsOutside: "leads_outside",
   notAStatePath: "not_a_state_path",
   unreadable: "unreadable",
+  copyNotRemoved: "copy_not_removed",
 } as const);
 
 export type RollbackRefusalCode = (typeof ROLLBACK_REFUSAL)[keyof typeof ROLLBACK_REFUSAL];
@@ -312,7 +314,7 @@ export function planStateMigration(input: MigrationPlanInput): MigrationPlan {
           inVaultRoots.set(vaultRelative(source, shard)!, surface.id);
         }
       } catch (error) {
-        refusals.push(unreadableInTree(dirname(surface.path), error, "listed"));
+        refuseUnreadable(refusals, dirname(surface.path), error, "listed");
       }
     } else inVaultRoots.set(rel, surface.id);
   }
@@ -454,18 +456,22 @@ function removeBound(path: string, digest: string): LeftInPlace | null {
       ? null
       : `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
   };
-  const before = stamp();
-  const probe = digestOf(path);
-  if (probe.state === DIGEST_PROBE.absent) return null;
-  if (probe.state === DIGEST_PROBE.unreadable) return { changed: false, reason: probe.reason };
-  if (probe.digest !== digest) {
-    return {
-      changed: true,
-      reason: `changed since it was measured (bound ${digest}, now ${probe.digest})`,
-    };
-  }
-  if (stamp() !== before) {
-    return { changed: false, reason: "was written while it was being checked" };
+  try {
+    const before = stamp();
+    const probe = digestOf(path);
+    if (probe.state === DIGEST_PROBE.absent) return null;
+    if (probe.state === DIGEST_PROBE.unreadable) return { changed: false, reason: probe.reason };
+    if (probe.digest !== digest) {
+      return {
+        changed: true,
+        reason: `changed since it was measured (bound ${digest}, now ${probe.digest})`,
+      };
+    }
+    if (stamp() !== before) {
+      return { changed: false, reason: "was written while it was being checked" };
+    }
+  } catch (error) {
+    return { changed: false, reason: unreadReason(error) };
   }
   rmSync(path, { force: true });
   return null;
@@ -522,7 +528,7 @@ function collect(
   try {
     stat = lstatSync(path);
   } catch (error) {
-    refusals.push(unreadableInTree(path, error, "read"));
+    refuseUnreadable(refusals, path, error, "read");
     return;
   }
 
@@ -549,7 +555,7 @@ function collect(
     try {
       children = readdirSync(path).toSorted();
     } catch (error) {
-      refusals.push(unreadableInTree(path, error, "listed"));
+      refuseUnreadable(refusals, path, error, "listed");
       return;
     }
     for (const child of children) {
@@ -573,23 +579,33 @@ function collect(
   try {
     digest = sha256HexOfFile(path);
   } catch (error) {
-    refusals.push(unreadableInTree(path, error, "read"));
+    refuseUnreadable(refusals, path, error, "read");
     return;
   }
   entries.push({ relative_path: rel, bytes: stat.size, digest });
 }
 
-/** The one wording for "this run could not look at part of the state tree". */
-function unreadableInTree(path: string, error: unknown, verb: string): MigrationRefusal {
+/**
+ * The one wording for "this run could not look at part of the state tree",
+ * once per path: several ledgers live in one folder, a surface itself.
+ */
+function refuseUnreadable(
+  refusals: MigrationRefusal[],
+  path: string,
+  error: unknown,
+  verb: string,
+): void {
+  const code = MIGRATION_REFUSAL.unreadableSurface;
+  if (refusals.some((refusal) => refusal.code === code && refusal.path === path)) return;
   const err = error as NodeJS.ErrnoException;
-  return {
-    code: MIGRATION_REFUSAL.unreadableSurface,
+  refusals.push({
+    code,
     path,
     found: `could not be ${verb} (${err.code ?? "unknown error"}): ${err.message}`,
     remedy:
       "make the path readable to this user before migrating; a tree this run cannot " +
       "enumerate cannot be bound by a manifest, and an unbound file is not restorable",
-  };
+  });
 }
 
 function readLinkTarget(path: string): string {
@@ -860,17 +876,46 @@ export interface MigrationResult {
 }
 
 /**
+ * The command that undoes a move to `destination`, as an operator copies it.
+ * `config` is the machine config the move was run with, when it was named:
+ * the rollback has to read the setting that placed the search index as well.
+ * On Windows both shells' forms are given where they differ.
+ */
+export function stateRollbackCommand(
+  destination: string,
+  config: string | null = null,
+  flags = "",
+  platform: NodeJS.Platform = process.platform,
+): string {
+  const line = (word: (value: string) => string): string =>
+    `o2b state rollback --from ${word(destination)}` +
+    (config === null ? "" : ` --config ${word(config)}`) +
+    flags;
+  if (platform !== "win32") return line(shellWord);
+  const powershell = line((value) => windowsShellWords(value).powershell);
+  const paths = config === null ? [destination] : [destination, config];
+  if (paths.some((value) => windowsShellWords(value).cmd === null)) {
+    return `${powershell} (in PowerShell; cmd.exe cannot take this path literally)`;
+  }
+  const cmd = line((value) => windowsShellWords(value).cmd ?? value);
+  return cmd === powershell ? cmd : `${cmd} (in cmd.exe; in PowerShell: ${powershell})`;
+}
+
+/**
  * Copy every bound file, verify it landed, write the manifest, and only
  * then remove the sources.
  *
  * The order is the guarantee. A failure during the copy pass unwinds what
  * it copied and returns the source untouched; a failure after it leaves
  * both copies plus a manifest, which {@link planStateRollback} reads as
- * already-restored rather than as a conflict.
+ * already-restored rather than as a conflict. `config` is the machine config
+ * the plan was made with, when the operator named one, for the rollback command
+ * an error gives ({@link stateRollbackCommand}).
  */
 export function applyStateMigration(
   plan: MigrationPlan,
   protectToOwner: OwnerProtection,
+  config: string | null = null,
 ): MigrationResult {
   requireOwnerProtection(protectToOwner);
   // Moving the per-vault state out is a write into it: refused while a store
@@ -1000,8 +1045,9 @@ export function applyStateMigration(
     throw new StateMigrationError(
       `the manifest at ${manifestPath} was written, but ${undeleted.length} file(s) at ` +
         `${plan.source} could not be deleted: ${undeleted.join("; ")}. Their copies at ` +
-        `${plan.destination} are whole: undo the whole move with \`o2b state rollback --from ` +
-        `${plan.destination}\`, or fix the permissions on the source and remove these files by hand` +
+        `${plan.destination} are whole: undo the whole move with ` +
+        `\`${stateRollbackCommand(plan.destination, config)}\`, or fix the permissions on ` +
+        `the source and remove these files by hand` +
         (only.length === 0
           ? ""
           : `. Do NOT remove ${only.length} other file(s) left there before you check them, since ` +
@@ -1332,6 +1378,23 @@ function unreadableRefusal(relativePath: string, path: string, reason: string): 
   };
 }
 
+/** The one wording for a file that is back in the vault while its copy could not be deleted. */
+function copyNotRemovedRefusal(
+  relativePath: string,
+  path: string,
+  reason: string,
+): RollbackRefusal {
+  return {
+    code: ROLLBACK_REFUSAL.copyNotRemoved,
+    relative_path: relativePath,
+    path,
+    found: reason,
+    remedy:
+      "the file in the vault is restored and whole; make the copy deletable by this user and " +
+      "roll back again, which removes it and then the manifest",
+  };
+}
+
 /** The one wording for a copy that no longer holds the bound bytes, plan or apply. */
 function changedRefusal(relativePath: string, path: string, found: string): RollbackRefusal {
   return {
@@ -1514,20 +1577,25 @@ function digestOf(path: string): DigestProbe {
   } catch (error) {
     const err = error as NodeJS.ErrnoException;
     if (err.code === "ENOENT") return { state: DIGEST_PROBE.absent };
-    return {
-      state: DIGEST_PROBE.unreadable,
-      reason: `could not be read (${err.code ?? "unknown error"}): ${err.message}`,
-    };
+    return { state: DIGEST_PROBE.unreadable, reason: unreadReason(err) };
   }
 }
 
-/** {@link removeBound} of a copy that is back in the vault: a deletion that fails is a reason too. */
-function removeCopy(path: string, digest: string): LeftInPlace | null {
+/** Why a file could not be read, as a refusal says it. */
+function unreadReason(error: unknown): string {
+  const err = error as NodeJS.ErrnoException;
+  return `could not be read (${err.code ?? "unknown error"}): ${err.message}`;
+}
+
+/** {@link removeBound} of the copy of a file that is back in the vault; why it stays, or null. */
+function removeCopy(relativePath: string, path: string, digest: string): RollbackRefusal | null {
   try {
-    return removeBound(path, digest);
+    const stays = removeBound(path, digest);
+    if (stays === null) return null;
+    return (stays.changed ? changedRefusal : unreadableRefusal)(relativePath, path, stays.reason);
   } catch (error) {
     const reason = `is back in the vault, but its copy could not be deleted: ${(error as Error).message}`;
-    return { changed: false, reason };
+    return copyNotRemovedRefusal(relativePath, path, reason);
   }
 }
 
@@ -1644,11 +1712,10 @@ export function applyStateRollback(
         );
       }
     }
-    const stays = removeCopy(entry.from, bound.digest);
-    if (stays === null) restored.push(entry.relative_path);
-    else {
-      const refusal = stays.changed ? changedRefusal : unreadableRefusal;
-      refused.push(refusal(entry.relative_path, entry.from, stays.reason));
+    const stays = removeCopy(entry.relative_path, entry.from, bound.digest);
+    if (stays !== null) refused.push(stays);
+    if (stays === null || stays.code === ROLLBACK_REFUSAL.copyNotRemoved) {
+      restored.push(entry.relative_path);
     }
   }
   pruneEmptyDirectories(plan.destination, plan.manifest.canonical_roots);

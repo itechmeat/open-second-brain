@@ -2791,7 +2791,8 @@ prints the recorded root beside the override either way, so restoring
 somewhere else is something the operator reads rather than remembers typing.
 `--config <file>` names the machine config whose `search_db_path` placed the
 search index; after a migration run with `--config` the rollback needs the
-same one, and the command the migration prints carries it.
+same one, and every rollback command the migration prints carries it, the
+one in its error message included.
 
 The ladder is the migration's: a bare invocation (or `--dry-run`) plans and
 prints, `--apply --yes` performs it, and `--apply` without `--yes` prompts
@@ -2816,7 +2817,8 @@ thing it must never do is delete it.
 | `digest_mismatch`        | the destination copy has changed since the migration                                           |
 | `missing_at_destination` | the manifest binds it, nothing is there now, and the vault does not hold the bound bytes       |
 | `source_diverged`        | something has written the source path since the migration                                      |
-| `unreadable`             | this run could not read one end of it, saw it written meanwhile, or could not delete its copy  |
+| `unreadable`             | this run could not read one end of it, or saw it written meanwhile                             |
+| `copy_not_removed`       | the file is back in the vault, but its copy could not be deleted; the next rollback removes it |
 | `leads_outside`          | a symbolic link stands on the way to one end of it                                             |
 | `not_a_state_path`       | no state of this tool lives there; a search index a setting had put there comes back when `OPEN_SECOND_BRAIN_SEARCH_DB` or `search_db_path` names it |
 

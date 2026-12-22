@@ -42,6 +42,15 @@ function filesBelow(path: string): string[] {
     .flatMap((name) => filesBelow(join(path, name)));
 }
 
+/** The hash of the file at `path`, or null when it is gone or cannot be read. */
+function hashNow(path: string): string | null {
+  try {
+    return sha256HexOfFile(path);
+  } catch {
+    return null;
+  }
+}
+
 /** A copy that did not verify. */
 export class LocalStateMoveError extends Error {
   override readonly name = "LocalStateMoveError";
@@ -172,16 +181,17 @@ export function placeVaultFiles(
           );
         }
         // Whole or not at all: a cut copy would be kept as the user's own.
-        atomicCopyFileSync(file, target, {
+        const written = atomicCopyFileSync(file, target, {
           mode: lstatSync(file).mode & 0o777,
           exactMode: true,
           expectBefore: null,
         });
-        const copied = sha256HexOfFile(target);
-        if (copied !== sha256HexOfFile(file)) {
-          // The page changed under the copy: left there, the next run would
-          // keep it as the user's own. An edit made since is not removed.
-          if (sha256HexOfFile(target) === copied) rmSync(target, { force: true });
+        const stale = hashNow(file) !== written;
+        const whole = hashNow(target) === written;
+        if (stale || !whole) {
+          // The page changed or went away under the copy: left there, the next
+          // run would keep it as the user's own. An edit of the copy stays.
+          if (stale && whole) rmSync(target, { force: true });
           throw new LocalStateMoveError(`the vault copy of ${rel} does not match it`);
         }
         placed.push(rel);

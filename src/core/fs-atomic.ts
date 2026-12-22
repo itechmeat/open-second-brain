@@ -12,6 +12,7 @@
  */
 
 import { isUtf8 } from "node:buffer";
+import { createHash } from "node:crypto";
 import {
   closeSync,
   existsSync,
@@ -306,16 +307,20 @@ const COPY_CHUNK_BYTES = 1024 * 1024;
  * in steps: the memory it takes does not grow with the file. The temp file
  * beside the target has `mode` before its first byte. With `expectBefore:
  * null` the finished copy is linked into place, so a file made at any moment
- * before that is never replaced; only a file system without hard links falls
- * back to a rename, right after a last look.
+ * before that is never replaced. Where the link is refused for any reason but
+ * a file that is there (what a file system without hard links answers differs
+ * by platform), a rename right after a last look takes its place, and only a
+ * file made between those two could be replaced. Returns the SHA-256 (hex) of
+ * the bytes written, which tells this copy from a later edit of `target`.
  */
 export function atomicCopyFileSync(
   source: string,
   target: string,
   opts: Pick<AtomicWriteOptions, "mode" | "exactMode" | "expectBefore"> = {},
-): void {
+): string {
   const expected = opts.expectBefore;
   if (expected !== undefined) assertExpectedBefore(target, expected);
+  const written = createHash("sha256");
   const copy = (out: number): void => {
     const from = openSync(source, "r");
     try {
@@ -323,7 +328,9 @@ export function atomicCopyFileSync(
       for (;;) {
         const read = readSync(from, chunk, 0, chunk.length, null);
         if (read === 0) return;
-        writeAll(out, chunk.subarray(0, read));
+        const bytes = chunk.subarray(0, read);
+        written.update(bytes);
+        writeAll(out, bytes);
       }
     } finally {
       closeSync(from);
@@ -342,6 +349,7 @@ export function atomicCopyFileSync(
     undefined,
     opts.exactMode,
   );
+  return written.digest("hex");
 }
 
 /**
@@ -358,7 +366,7 @@ function linkedInto(tmpPath: string, target: string): boolean {
     return false;
   }
   try {
-    unlinkSync(tmpPath);
+    unlinkWithRetry(tmpPath);
   } catch {
     // the copy is in place; a walk knows the leftover name (`isAtomicWriteTemp`)
   }
@@ -502,6 +510,7 @@ export function atomicWriteText(
   opts.validate?.(candidate);
   if (opts.skipIfUnchanged && isUnchanged(targetPath, candidate)) return false;
   const deadline = opts.deadline;
+  // The one clock of the deadline: the page read, the rename and the directory flush.
   const clock = deadline?.now ?? Date.now;
   assertNotViewPage(
     targetPath,
@@ -515,13 +524,12 @@ export function atomicWriteText(
         renameWithRetry(tmpPath, targetPath);
         return;
       }
-      const now = deadline.now ?? Date.now;
       renameWithRetry(
         tmpPath,
         targetPath,
-        { now, budgetMs: Math.max(0, deadline.at - now()) },
+        { now: clock, budgetMs: Math.max(0, deadline.at - clock()) },
         () => {
-          if (now() >= deadline.at) {
+          if (clock() >= deadline.at) {
             throw new Error(`the deadline passed before ${targetPath} was renamed into place`);
           }
         },
@@ -530,7 +538,7 @@ export function atomicWriteText(
     opts.mode ?? 0o600,
     // A rename slow enough to pass the deadline still wrote the file: the
     // directory flush after it is not started.
-    deadline === undefined ? undefined : () => (deadline.now ?? Date.now)() < deadline.at,
+    deadline === undefined ? undefined : () => clock() < deadline.at,
   );
   return true;
 }
