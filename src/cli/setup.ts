@@ -540,24 +540,23 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
   if (wrote) {
     // Everything is written by now: a load that fails is a failed step of
     // the report, never the loss of the report.
-    const selftest = await searchConfigOperations(defaultConfigPath())
-      .then((searchOperations) =>
-        runDoctorSelftest({
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          searchOperations,
-        }),
-      )
-      .catch((error: unknown) => ({
-        ok: false,
-        stages: [
-          {
-            name: "load",
-            ok: false,
-            message: error instanceof Error ? error.message : String(error),
-          },
-        ],
-      }));
+    let selftest: Pick<Awaited<ReturnType<typeof runDoctorSelftest>>, "ok"> & {
+      readonly stages: ReadonlyArray<{
+        readonly name: string;
+        readonly ok: boolean;
+        readonly message: string;
+      }>;
+    };
+    try {
+      selftest = await runDoctorSelftest({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        searchOperations: await searchConfigOperations(defaultConfigPath()),
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      selftest = { ok: false, stages: [{ name: "load", ok: false, message }] };
+    }
     const failedStages = selftest.stages
       .filter((stage) => !stage.ok)
       .map((stage) => `${stage.name}: ${stage.message}`);

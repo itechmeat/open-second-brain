@@ -155,12 +155,12 @@ export async function cmdSearchQuery(argv: ReadonlyArray<string>): Promise<numbe
 
   if (flagBoolean(flags, "auto-refresh")) {
     // Only a refresh reads the index writer; a plain query never loads it.
-    const { indexVault } = await (
-      await import("../../../core/search/index.ts")
-    )
-      .openSearch()
-      .index();
     try {
+      const { indexVault } = await (
+        await import("../../../core/search/index.ts")
+      )
+        .openSearch()
+        .index();
       await indexVault(cfg);
     } catch (e) {
       if (e instanceof MissingOperationError) throw e;

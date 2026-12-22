@@ -179,12 +179,16 @@ export async function cmdBrainMigrateStore(argv: string[]): Promise<number> {
 
   if (json) writeJson(plan);
   else {
-    const { describeIndexEstimate } = await (
-      await import("../../../core/search/index.ts")
-    )
-      .openSearch()
-      .render();
-    process.stdout.write(renderDryRun(plan, { describeIndexEstimate }));
+    try {
+      const { describeIndexEstimate } = await (
+        await import("../../../core/search/index.ts")
+      )
+        .openSearch()
+        .render();
+      process.stdout.write(renderDryRun(plan, { describeIndexEstimate }));
+    } catch (exc) {
+      return failWith("render the brain store migration plan", exc);
+    }
   }
   return plan.ok ? 0 : 1;
 }
