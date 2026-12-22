@@ -30,6 +30,7 @@ import {
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -89,7 +90,7 @@ describe("lintConsolidate in report mode is a pure read", () => {
     const before = readFileSync(log, "utf8");
     makeVaultIdentityMismatch();
 
-    const report = lintConsolidate(vault, { apply: false });
+    const report = lintConsolidate(vault, { policy: testRulePolicy, apply: false });
 
     expect(report.applied).toBe(false);
     expect(report.fixes).toHaveLength(1);
@@ -103,14 +104,16 @@ describe("lintConsolidate in report mode is a pure read", () => {
     const before = readFileSync(log, "utf8");
     makeVaultIdentityMismatch();
 
-    expect(() => lintConsolidate(vault, { apply: true })).toThrow(VaultIdentityMismatchError);
+    expect(() => lintConsolidate(vault, { policy: testRulePolicy, apply: true })).toThrow(
+      VaultIdentityMismatchError,
+    );
     // The refusal lands before the first byte, which is the placement rule.
     expect(readFileSync(log, "utf8")).toBe(before);
   });
 
   test("apply mode on a healthy root writes, so the guard did not become a no-op", () => {
     const log = seedMergedPair();
-    const report = lintConsolidate(vault, { apply: true });
+    const report = lintConsolidate(vault, { policy: testRulePolicy, apply: true });
     expect(report.filesWritten).toBeGreaterThan(0);
     expect(readFileSync(log, "utf8")).toContain("[[pref-canon]]");
   });

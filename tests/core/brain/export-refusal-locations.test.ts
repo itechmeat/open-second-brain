@@ -37,6 +37,7 @@ import { brainDirs, preferencePath } from "../../../src/core/brain/paths.ts";
 import { writePreference } from "../../../src/core/rules/preference.ts";
 import { restorePreferences } from "../../../src/core/brain/portability/preference-restore.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
+import { testPortabilityPolicy } from "../../helpers/portability-policy.ts";
 
 let src: string;
 let dest: string;
@@ -107,7 +108,7 @@ describe("the export refusal names a vault-relative location", () => {
 
     let raised: unknown;
     try {
-      collectExportRows(src);
+      collectExportRows(src, testPortabilityPolicy);
     } catch (exc) {
       raised = exc;
     }
@@ -134,7 +135,7 @@ describe("the export refusal names a vault-relative location", () => {
 
     let raised: unknown;
     try {
-      collectExportRows(src);
+      collectExportRows(src, testPortabilityPolicy);
     } catch (exc) {
       raised = exc;
     }
@@ -153,14 +154,14 @@ describe("the export refusal names a vault-relative location", () => {
 describe("the bank import survives an unreadable rule in the destination", () => {
   test("the import lands and names the file the topic scan could not read", () => {
     seed(src, "alpha-rule", "writing");
-    const rows = collectExportRows(src);
+    const rows = collectExportRows(src, testPortabilityPolicy);
     // The destination already holds one good rule and one the parser
     // cannot read. Neither is what the bundle carries.
     seed(dest, "existing-rule", "reviewing");
     const brokenRel = seedUnparseable(dest, "legacy-rule");
 
     const result = restorePreferences(dest, rows, {
-      policy: testRulePolicy,
+      policy: testPortabilityPolicy,
       platformDirsEnv: processDirsEnv(),
       agent: "bank-import",
       configPath: defaultConfigPath(),
@@ -180,8 +181,8 @@ describe("the bank import survives an unreadable rule in the destination", () =>
     seed(src, "alpha-rule");
     seed(dest, "existing-rule", "reviewing");
 
-    const result = restorePreferences(dest, collectExportRows(src), {
-      policy: testRulePolicy,
+    const result = restorePreferences(dest, collectExportRows(src, testPortabilityPolicy), {
+      policy: testPortabilityPolicy,
       platformDirsEnv: processDirsEnv(),
       agent: "bank-import",
       configPath: defaultConfigPath(),
@@ -199,8 +200,8 @@ describe("the bank import survives an unreadable rule in the destination", () =>
     seed(dest, "existing-rule", "Code Review");
     seedUnparseable(dest, "legacy-rule");
 
-    const result = restorePreferences(dest, collectExportRows(src), {
-      policy: testRulePolicy,
+    const result = restorePreferences(dest, collectExportRows(src, testPortabilityPolicy), {
+      policy: testPortabilityPolicy,
       platformDirsEnv: processDirsEnv(),
       agent: "bank-import",
       configPath: defaultConfigPath(),
@@ -217,12 +218,12 @@ describe("the partial collector is the only one that tolerates a failure", () =>
     seed(src, "alpha-rule");
     const rel = seedUnparseable(src, "broken-rule");
 
-    const collection = collectPreferenceRows(src);
+    const collection = collectPreferenceRows(src, testPortabilityPolicy);
 
     expect(collection.rows.map((r) => r.id)).toEqual(["pref-alpha-rule"]);
     expect(collection.failures.map((f) => f.path)).toEqual([rel]);
     // The refusing wrapper is the same walk: a caller that cannot use a
     // partial answer still gets none.
-    expect(() => collectExportRows(src)).toThrow(PreferenceParseError);
+    expect(() => collectExportRows(src, testPortabilityPolicy)).toThrow(PreferenceParseError);
   });
 });

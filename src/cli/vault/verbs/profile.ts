@@ -1,9 +1,4 @@
 import { defaultConfigPath } from "../../../core/config.ts";
-import {
-  createProfile,
-  listProfiles,
-  switchProfile,
-} from "../../../core/brain/portability/profiles.ts";
 import { parseFlags } from "../../argparse.ts";
 import { fail, info, writeJson } from "../../output.ts";
 
@@ -16,6 +11,12 @@ export async function cmdVaultProfile(argv: ReadonlyArray<string>): Promise<numb
   const { flags, positional } = parseFlags(argv, { json: { type: "boolean" } });
   const sub = positional[0] ?? "list";
   const configPath = defaultConfigPath();
+
+  const { createProfile, listProfiles, switchProfile } = await (
+    await import("../../../core/brain/portability/index.ts")
+  )
+    .openPortability()
+    .groups("profiles");
 
   switch (sub) {
     case "list": {

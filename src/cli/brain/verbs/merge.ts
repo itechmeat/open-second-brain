@@ -6,10 +6,10 @@ import {
   ok,
   okJson,
   parse,
-  readSingleLine,
   openRulePolicy,
   resolveBrainAgent,
 } from "../helpers.ts";
+import { readSingleLine } from "../rollback-prompt.ts";
 
 export async function cmdBrainMerge(argv: string[]): Promise<number> {
   const rules = await (

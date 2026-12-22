@@ -6,7 +6,7 @@
 
 import { lintConsolidate } from "../../../core/upkeep/lint-consolidate.ts";
 import { describeErrorChain } from "../../output.ts";
-import { brainVerbContext, fail, okJson, parse } from "../helpers.ts";
+import { brainVerbContext, fail, mergedLinkOperations, okJson, parse } from "../helpers.ts";
 
 export async function cmdBrainLint(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
@@ -27,9 +27,10 @@ export async function cmdBrainLint(argv: string[]): Promise<number> {
     return fail("brain lint --apply requires --yes in non-interactive mode");
   }
 
+  const policy = await mergedLinkOperations();
   let report: ReturnType<typeof lintConsolidate>;
   try {
-    report = lintConsolidate(vault, { apply });
+    report = lintConsolidate(vault, { apply, policy });
   } catch (err) {
     return fail(`brain lint failed: ${describeErrorChain(err)}`);
   }

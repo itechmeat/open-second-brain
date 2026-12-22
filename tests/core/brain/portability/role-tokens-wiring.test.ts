@@ -19,6 +19,7 @@ import { scanInline } from "../../../../src/core/brain/notes/inline-scan.ts";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { DECLARED_SKILL_PROPOSALS } from "../../../../src/core/surface/skill-proposals.ts";
+import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
 
 let vault: string;
 let configHome: string;
@@ -47,7 +48,7 @@ describe("graph import token resolution", () => {
       nodes: [{ path: "{{projects}}/Foo.md", title: "Foo", links: [], relations: {} }],
     };
     const res = importVaultGraph(vault, graph, {
-      policy: testRulePolicy,
+      policy: testPortabilityPolicy,
       platformDirsEnv: processDirsEnv(),
       mode: "overwrite",
       configPath: defaultConfigPath(),
@@ -62,7 +63,7 @@ describe("graph import token resolution", () => {
       nodes: [{ path: "{{projects}}/Bar.md", title: "Bar", links: [], relations: {} }],
     };
     importVaultGraph(vault, graph, {
-      policy: testRulePolicy,
+      policy: testPortabilityPolicy,
       platformDirsEnv: processDirsEnv(),
       mode: "overwrite",
       configPath: defaultConfigPath(),

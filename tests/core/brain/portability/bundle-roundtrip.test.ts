@@ -52,6 +52,7 @@ import {
 import { readPrefAudit } from "../../../../src/core/rules/pref-audit.ts";
 import { brainDirs, preferencePath } from "../../../../src/core/brain/paths.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../../src/core/brain/types.ts";
+import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
 
 let src: string;
 let dest: string;
@@ -107,7 +108,7 @@ describe("bank bundle preference round-trip", () => {
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
-    const bundle = exportBankBundle(src);
+    const bundle = exportBankBundle(src, { policy: testPortabilityPolicy });
     // `trustedRestore` on purpose: this test's subject is EXPORT/IMPORT
     // field fidelity, so the untrusted default's status demotion
     // (t_sec_bank_demote, owned by legacy-bundle-restore.test.ts) would
@@ -116,7 +117,7 @@ describe("bank bundle preference round-trip", () => {
       dest,
       bundle,
       {
-        policy: testRulePolicy,
+        policy: testPortabilityPolicy,
         platformDirsEnv: processDirsEnv(),
         mode: "skip",
         trustedRestore: true,
@@ -125,7 +126,9 @@ describe("bank bundle preference round-trip", () => {
     );
 
     const before = bundle.preferences[0]!;
-    const after = exportBankBundle(dest).preferences.find((r) => r.id === before.id);
+    const after = exportBankBundle(dest, { policy: testPortabilityPolicy }).preferences.find(
+      (r) => r.id === before.id,
+    );
     expect(after).toBeDefined();
 
     // The field set is derived from what the exporter actually emitted,
@@ -155,11 +158,11 @@ describe("bank bundle preference round-trip", () => {
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
-    const bundle = exportBankBundle(src);
+    const bundle = exportBankBundle(src, { policy: testPortabilityPolicy });
     const result = importBankBundle(
       dest,
       bundle,
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), mode: "skip" },
+      { policy: testPortabilityPolicy, platformDirsEnv: processDirsEnv(), mode: "skip" },
       defaultConfigPath(),
     );
 
@@ -205,9 +208,9 @@ describe("bank bundle preference round-trip", () => {
     // untrusted default restarts every row's trial window (M4).
     const result = importBankBundle(
       dest,
-      exportBankBundle(src),
+      exportBankBundle(src, { policy: testPortabilityPolicy }),
       {
-        policy: testRulePolicy,
+        policy: testPortabilityPolicy,
         platformDirsEnv: processDirsEnv(),
         mode: "skip",
         trustedRestore: true,
@@ -216,7 +219,9 @@ describe("bank bundle preference round-trip", () => {
     );
     expect(result.preferences.failed).toEqual([]);
 
-    const restored = exportBankBundle(dest).preferences.find((r) => r.id === "pref-trial-rule")!;
+    const restored = exportBankBundle(dest, { policy: testPortabilityPolicy }).preferences.find(
+      (r) => r.id === "pref-trial-rule",
+    )!;
     expect(restored.unconfirmed_until).toBe("2026-09-30T00:00:00Z");
     expect(restored.status).toBe(BRAIN_PREFERENCE_STATUS.unconfirmed);
     expect(restored.confirmed_at).toBeNull();
@@ -232,8 +237,8 @@ describe("bank bundle preference round-trip", () => {
     });
     const result = importBankBundle(
       dest,
-      exportBankBundle(src),
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), mode: "skip" },
+      exportBankBundle(src, { policy: testPortabilityPolicy }),
+      { policy: testPortabilityPolicy, platformDirsEnv: processDirsEnv(), mode: "skip" },
       defaultConfigPath(),
     );
     expect(result.preferences.restored).toContain("pref-alpha-rule");
@@ -252,7 +257,7 @@ describe("bank bundle preference round-trip", () => {
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
-    const bundle = exportBankBundle(src);
+    const bundle = exportBankBundle(src, { policy: testPortabilityPolicy });
     // The target already carries a newer edit of the same rule.
     writePreference(
       dest,
@@ -271,7 +276,7 @@ describe("bank bundle preference round-trip", () => {
     const result = importBankBundle(
       dest,
       bundle,
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), mode: "skip" },
+      { policy: testPortabilityPolicy, platformDirsEnv: processDirsEnv(), mode: "skip" },
       defaultConfigPath(),
     );
     expect(result.preferences.restored).toEqual([]);
@@ -289,7 +294,7 @@ describe("bank bundle preference round-trip", () => {
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
-    const bundle = exportBankBundle(src);
+    const bundle = exportBankBundle(src, { policy: testPortabilityPolicy });
     writePreference(
       dest,
       richPreference({ revision: 5, principle: "a different rule that shares a revision number" }),
@@ -304,7 +309,7 @@ describe("bank bundle preference round-trip", () => {
     const result = importBankBundle(
       dest,
       bundle,
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), mode: "skip" },
+      { policy: testPortabilityPolicy, platformDirsEnv: processDirsEnv(), mode: "skip" },
       defaultConfigPath(),
     );
     expect(result.preferences.failed[0]!.reason).toBe(PREFERENCE_RESTORE_FAILURE.revisionConflict);
@@ -323,7 +328,7 @@ describe("bank bundle preference round-trip", () => {
         configPath: defaultConfigPath(),
       },
     );
-    const bundle = exportBankBundle(src);
+    const bundle = exportBankBundle(src, { policy: testPortabilityPolicy });
     writePreference(dest, richPreference({ revision: 2 }), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
@@ -334,12 +339,12 @@ describe("bank bundle preference round-trip", () => {
     const result = importBankBundle(
       dest,
       bundle,
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), mode: "skip" },
+      { policy: testPortabilityPolicy, platformDirsEnv: processDirsEnv(), mode: "skip" },
       defaultConfigPath(),
     );
     expect(result.preferences.failed).toEqual([]);
     expect(result.preferences.restored).toContain("pref-alpha-rule");
-    const restored = exportBankBundle(dest).preferences[0]!;
+    const restored = exportBankBundle(dest, { policy: testPortabilityPolicy }).preferences[0]!;
     expect(restored.revision).toBe(9);
     expect(restored.principle).toBe("the newer rule from the bank");
   });
@@ -350,14 +355,14 @@ describe("bank bundle preference round-trip", () => {
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
-    const older = exportBankBundle(src).preferences[0]!;
+    const older = exportBankBundle(src, { policy: testPortabilityPolicy }).preferences[0]!;
     writePreference(src, richPreference({ revision: 6, principle: "the newer rule of the pair" }), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       overwrite: true,
       configPath: defaultConfigPath(),
     });
-    const newer = exportBankBundle(src).preferences[0]!;
+    const newer = exportBankBundle(src, { policy: testPortabilityPolicy }).preferences[0]!;
 
     const outcome = (rows: ReadonlyArray<ExportedPreferenceRow>): string => {
       const target = mkdtempSync(join(tmpdir(), "o2b-bundle-rt-order-"));
@@ -370,10 +375,11 @@ describe("bank bundle preference round-trip", () => {
             graph: { nodes: [] },
             preferences: rows,
           },
-          { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+          { policy: testPortabilityPolicy, platformDirsEnv: processDirsEnv() },
           defaultConfigPath(),
         );
-        return exportBankBundle(target).preferences[0]!.principle;
+        return exportBankBundle(target, { policy: testPortabilityPolicy }).preferences[0]!
+          .principle;
       } finally {
         rmSync(target, { recursive: true, force: true });
       }
@@ -390,7 +396,7 @@ describe("bank bundle preference round-trip", () => {
       configPath: defaultConfigPath(),
     });
     writeFileSync(join(src, "Notes.md"), "---\ntitle: Notes\n---\nbody\n");
-    const bundle = exportBankBundle(src);
+    const bundle = exportBankBundle(src, { policy: testPortabilityPolicy });
     // The shape a pre-restore export produced: no trial window, no revision.
     const legacyRows = bundle.preferences.map((row) => {
       const { unconfirmed_until: _window, revision: _revision, ...rest } = row;
@@ -411,7 +417,7 @@ describe("bank bundle preference round-trip", () => {
       dest,
       legacy,
       {
-        policy: testRulePolicy,
+        policy: testPortabilityPolicy,
         platformDirsEnv: processDirsEnv(),
         mode: "skip",
         trustedRestore: true,
@@ -438,7 +444,7 @@ describe("bank bundle preference round-trip", () => {
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
-    const bundle = exportBankBundle(src);
+    const bundle = exportBankBundle(src, { policy: testPortabilityPolicy });
     const mixed = {
       ...bundle,
       preferences: [{ id: 42 }, ...bundle.preferences, { id: "pref-x", topic: "t" }],
@@ -446,7 +452,7 @@ describe("bank bundle preference round-trip", () => {
     const result = importBankBundle(
       dest,
       mixed,
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), mode: "skip" },
+      { policy: testPortabilityPolicy, platformDirsEnv: processDirsEnv(), mode: "skip" },
       defaultConfigPath(),
     );
     expect(result.preferences.carried).toBe(3);
@@ -468,7 +474,7 @@ describe("bank bundle preference round-trip", () => {
         graph: { nodes: [] },
         preferences: "not-an-array",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testPortabilityPolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(result.preferences.carried).toBe(1);
@@ -483,7 +489,7 @@ describe("bank bundle preference round-trip", () => {
         schema: BANK_BUNDLE_SCHEMA_VERSION,
         graph: { nodes: [] },
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testPortabilityPolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(result.preferences.carried).toBe(0);

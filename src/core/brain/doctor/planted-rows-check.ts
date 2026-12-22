@@ -77,7 +77,7 @@ export const plantedRowsCheck: DoctorCheck = {
     // published dedupe must not drop a staged copy in favor of a
     // hash-equal twin this filter would remove, or both rows would
     // vanish from the report.
-    const plan = planPlantedRows(ctx.vault, ctx.readable);
+    const plan = planPlantedRows(ctx.vault, ctx.policy, ctx.readable);
     const readable =
       ctx.readable === undefined ? plan.planted : plan.planted.filter((p) => ctx.readable!(p.path));
     if (readable.length === 0) return;

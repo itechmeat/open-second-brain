@@ -49,10 +49,14 @@ interface HookPin {
   readonly name: string;
   readonly event: string;
   readonly pin: number;
+  /** The figure before the session capture took its marker readers through the notes door. */
+  readonly base: number;
   /** A row of its own when one entry is pinned on more than one route. */
   readonly route?: string;
   /** Payload fields beyond the minimal payload of the event. */
   readonly extra?: Readonly<Record<string, unknown>>;
+  /** Environment beyond the one every traced hook runs under. */
+  readonly env?: Readonly<Record<string, string>>;
   /** A file the route must load: proof that the run got past the entry's early gates. */
   readonly reaches?: string;
   /** The route must deliver the rendered memory context, not fail open to nothing. */
@@ -67,6 +71,12 @@ interface HookPin {
 /** The claims door the memory entries load at their memory path. */
 const CLAIMS_DOOR = "src/core/claims/index.ts";
 
+/** The notes door the session capture takes its marker operations from. */
+const NOTES_DOOR = "src/core/brain/notes/index.ts";
+
+/** A recorded session transcript the handoff note is written from. */
+const TRANSCRIPT = join(import.meta.dir, "..", "fixtures", "sessions", "claude-minimal.jsonl");
+
 /** The fixture preference the rendered active body carries. */
 const RENDERED_MEMORY_MARKER = CONCISE_PREFERENCE_ID;
 
@@ -78,45 +88,78 @@ interface HookOutput {
 const HOOKS: ReadonlyArray<HookPin> = [
   // Measured on the inline capture route: the fixture hook disables deferred
   // capture so no worker outlives the traced process.
-  { name: "session-capture", event: "UserPromptSubmit", pin: 649 },
-  { name: "recall-inject", event: "UserPromptSubmit", pin: 548 },
-  { name: "nav-inject", event: "UserPromptSubmit", pin: 527 },
-  { name: "neighbour-updates", event: "UserPromptSubmit", pin: 560 },
-  { name: "counterparty-brief", event: "UserPromptSubmit", pin: 251 },
-  { name: "pulse-reply", event: "UserPromptSubmit", pin: 535 },
-  { name: "reground-deliver", event: "UserPromptSubmit", pin: 162 },
-  { name: "post-write-reminder", event: "PostToolUse", pin: 84 },
-  { name: "subagent-inject", event: "PostToolUse", pin: 668 },
+  { name: "session-capture", event: "UserPromptSubmit", pin: 645, base: 647, reaches: NOTES_DOOR },
+  {
+    name: "session-capture",
+    event: "UserPromptSubmit",
+    pin: 645,
+    base: 647,
+    route: "marked prompt",
+    extra: { prompt: '@o2b feedback positive topic=pins principle="Pin every route"' },
+    reaches: NOTES_DOOR,
+  },
+  {
+    name: "session-capture",
+    event: "PostToolUse",
+    pin: 661,
+    base: 661,
+    route: "replayed feedback call",
+    extra: {
+      tool_name: "brain_feedback",
+      tool_input: { topic: "pins", signal: "positive", principle: "Pin every route" },
+    },
+    reaches: "src/core/brain/sessions/validate-feedback.ts",
+  },
+  {
+    name: "session-capture",
+    event: "SessionEnd",
+    pin: 647,
+    base: 647,
+    route: "handoff note",
+    extra: { transcript_path: TRANSCRIPT },
+    env: { OPEN_SECOND_BRAIN_SESSION_HANDOFF: "true" },
+    reaches: "src/core/delivery/handoff.ts",
+  },
+  { name: "recall-inject", event: "UserPromptSubmit", pin: 543, base: 543 },
+  { name: "nav-inject", event: "UserPromptSubmit", pin: 525, base: 525 },
+  { name: "neighbour-updates", event: "UserPromptSubmit", pin: 558, base: 558 },
+  { name: "counterparty-brief", event: "UserPromptSubmit", pin: 249, base: 249 },
+  { name: "pulse-reply", event: "UserPromptSubmit", pin: 533, base: 533 },
+  { name: "reground-deliver", event: "UserPromptSubmit", pin: 160, base: 160 },
+  { name: "post-write-reminder", event: "PostToolUse", pin: 84, base: 84 },
+  { name: "subagent-inject", event: "PostToolUse", pin: 666, base: 666 },
   {
     name: "subagent-inject",
     event: "SubagentStart",
-    pin: 671,
+    pin: 669,
+    base: 669,
     route: "sub-agent delivery",
     extra: { agent_id: "hook-load-pin-agent" },
     reaches: CLAIMS_DOOR,
     rendersMemory: true,
   },
-  { name: "pretool-orient", event: "PreToolUse", pin: 215 },
-  { name: "pretool-host-backup", event: "PreToolUse", pin: 74 },
-  { name: "pulse-gate", event: "PreToolUse", pin: 76 },
+  { name: "pretool-orient", event: "PreToolUse", pin: 213, base: 213 },
+  { name: "pretool-host-backup", event: "PreToolUse", pin: 74, base: 74 },
+  { name: "pulse-gate", event: "PreToolUse", pin: 76, base: 76 },
   {
     name: "active-inject",
     event: "SessionStart",
-    pin: 932,
+    pin: 930,
+    base: 930,
     reaches: CLAIMS_DOOR,
     rendersMemory: true,
     indexed: true,
   },
-  { name: "gap-agenda", event: "SessionStart", pin: 237 },
-  { name: "backlog-nudge", event: "SessionStart", pin: 173 },
-  { name: "log-catchup", event: "SessionStart", pin: 225 },
-  { name: "view-render", event: "SessionStart", pin: 489 },
-  { name: "stop-log-guardrail", event: "Stop", pin: 513 },
-  { name: "answer-quote-check", event: "Stop", pin: 267 },
-  { name: "hygiene-digest", event: "Stop", pin: 162 },
-  { name: "stop-advisory-deliver", event: "Stop", pin: 95 },
-  { name: "pulse-session-end", event: "SessionEnd", pin: 527 },
-  { name: "gap-promote", event: "SessionEnd", pin: 541 },
+  { name: "gap-agenda", event: "SessionStart", pin: 235, base: 235 },
+  { name: "backlog-nudge", event: "SessionStart", pin: 171, base: 171 },
+  { name: "log-catchup", event: "SessionStart", pin: 223, base: 223 },
+  { name: "view-render", event: "SessionStart", pin: 487, base: 487 },
+  { name: "stop-log-guardrail", event: "Stop", pin: 511, base: 511 },
+  { name: "answer-quote-check", event: "Stop", pin: 265, base: 265 },
+  { name: "hygiene-digest", event: "Stop", pin: 160, base: 160 },
+  { name: "stop-advisory-deliver", event: "Stop", pin: 92, base: 92 },
+  { name: "pulse-session-end", event: "SessionEnd", pin: 525, base: 525 },
+  { name: "gap-promote", event: "SessionEnd", pin: 536, base: 536 },
 ];
 
 const SESSION_ID = "hook-load-pin-session";
@@ -222,7 +265,7 @@ describe("the load pins of the hook entries", () => {
         const trace = traceHookEntry(
           hook.name,
           payloadFor(hook, f),
-          hookEnv(f),
+          { ...hookEnv(f), ...hook.env },
           f.root,
           ROUTE_NOW_ISO,
         );
@@ -241,6 +284,7 @@ describe("the load pins of the hook entries", () => {
           );
         }
         expect(files.length).toBeLessThanOrEqual(hook.pin);
+        expect(hook.pin).toBeLessThanOrEqual(hook.base);
       },
       timeout,
     );

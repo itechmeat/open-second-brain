@@ -9,7 +9,7 @@
  *     (`_status: "retired"`, `retired_at`, `retired_reason`, optional
  *     `superseded_by`, `retired_by`, old-id alias) and the write-then-
  *     unlink move with a dir-containment precondition.
- *   - `pending.ts` `rejectPending` - the signal-specific shape: the file
+ *   - `pending-lanes.ts` `rejectPendingLane` - the signal-specific shape: the file
  *     KEEPS `kind: brain-signal` (a retired signal is still a signal,
  *     readable via `parseSignal`) and the `brain/signal` tag is swapped
  *     for `brain/retired`.

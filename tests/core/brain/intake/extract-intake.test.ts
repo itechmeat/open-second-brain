@@ -11,6 +11,7 @@
  * the registry's own duplicate-refusing upsert.
  */
 
+import { testMarkerGrammar, testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -62,6 +63,7 @@ function citing(rel: string): Provenance {
 
 function opts(agent: string, rel = DEFAULT_SOURCE): IntakeOptions {
   return {
+    policy: testRulePolicy,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     platformDirsEnv: processDirsEnv(),
     agent,
@@ -250,6 +252,7 @@ describe("intakeExtraction - validation refuses malformed payloads with no parti
 /** Provenance citing a URL: no vault bytes, so the intake classifies untrusted. */
 function untrustedOpts(agent: string): IntakeOptions {
   return {
+    policy: testRulePolicy,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     platformDirsEnv: processDirsEnv(),
     agent,
@@ -306,7 +309,9 @@ describe("intakeExtraction - markdown neutralization on the untrusted lane", () 
       expect(page.meta["aliases"]).toEqual(["Alice \\[\\[evil\\]\\]"]);
       // The quarantined page is silent for the planted-rows audit.
       const rel = `Brain/entities/person/${id}.md`;
-      expect(planPlantedRows(vault).planted.filter((p) => p.path === rel)).toEqual([]);
+      expect(
+        planPlantedRows(vault, testMarkerGrammar).planted.filter((p) => p.path === rel),
+      ).toEqual([]);
       // Identity is untouched: the frontmatter name stays the third-party
       // record verbatim, and the id keys on it exactly as before (the
       // escaped H1 is a rendering of the record, not a different record).
@@ -331,7 +336,7 @@ describe("intakeExtraction - markdown neutralization on the untrusted lane", () 
     expect(page.body).toContain(`# ${PLANTED_NAME}`);
     expect(page.meta["aliases"]).toBeUndefined();
     const rel = `Brain/entities/person/${id}.md`;
-    const planted = planPlantedRows(vault).planted.find((p) => p.path === rel);
+    const planted = planPlantedRows(vault, testMarkerGrammar).planted.find((p) => p.path === rel);
     expect(planted).toBeDefined();
     expect(planted!.kinds).toEqual(["wikilink"]);
     expect(planted!.count).toBe(1);

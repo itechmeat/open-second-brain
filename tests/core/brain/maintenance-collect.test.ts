@@ -17,6 +17,7 @@ import {
   type MaintenanceCollectError,
 } from "../../../src/core/upkeep/maintenance/collect.ts";
 import { storePagesIn } from "../../../src/core/rules/memory-pages.ts";
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 
 let tmp: string;
 let vault: string;
@@ -41,6 +42,7 @@ describe("collectMaintenanceActions", () => {
 
     const errors: MaintenanceCollectError[] = [];
     const actions = collectMaintenanceActions(vault, {
+      policy: testRulePolicy,
       storePagesIn,
       onError: (e) => errors.push(e),
     });
@@ -57,6 +59,7 @@ describe("collectMaintenanceActions", () => {
 
     const errors: MaintenanceCollectError[] = [];
     const actions = collectMaintenanceActions(vault, {
+      policy: testRulePolicy,
       storePagesIn,
       onError: (e) => errors.push(e),
     });
@@ -77,7 +80,11 @@ describe("collectMaintenanceActions", () => {
     writeFileSync(join(vault, "Brain", "inbox"), "not a directory", "utf8");
 
     const errors: MaintenanceCollectError[] = [];
-    collectMaintenanceActions(vault, { storePagesIn, onError: (e) => errors.push(e) });
+    collectMaintenanceActions(vault, {
+      policy: testRulePolicy,
+      storePagesIn,
+      onError: (e) => errors.push(e),
+    });
 
     const signals = errors.map((e) => e.signal).toSorted();
     expect(signals).toContain("dedup");
@@ -104,6 +111,7 @@ describe("collectMaintenanceActions — the visibility predicate applies before 
     for (let i = 0; i < 12; i += 1) writeStale(`theirs-${i}`, "2020-01-01T00:00:00Z", "agent-a");
     for (let i = 0; i < 10; i += 1) writeStale(`ours-${i}`, "2024-01-01T00:00:00Z");
     const actions = collectMaintenanceActions(vault, {
+      policy: testRulePolicy,
       storePagesIn,
       visible: (ref) => !(ref ?? "").includes("theirs"),
     });
@@ -119,6 +127,7 @@ describe("collectMaintenanceActions — the visibility predicate applies before 
     writeStale("dup-visible", "2025-02-01T00:00:00Z", undefined, "shared", "the shared principle");
     writeStale("dup-hidden", "2025-03-01T00:00:00Z", "agent-a", "shared", "the shared principle");
     const actions = collectMaintenanceActions(vault, {
+      policy: testRulePolicy,
       storePagesIn,
       visible: (ref) => !(ref ?? "").includes("hidden"),
     });
@@ -137,8 +146,12 @@ describe("collectMaintenanceActions — the visibility predicate applies before 
     writeStale("lone", "2020-01-01T00:00:00Z", "agent-a");
     writeStale("other", "2024-01-01T00:00:00Z");
 
-    const plain = collectMaintenanceActions(vault, { storePagesIn });
-    const open = collectMaintenanceActions(vault, { storePagesIn, visible: () => true });
+    const plain = collectMaintenanceActions(vault, { policy: testRulePolicy, storePagesIn });
+    const open = collectMaintenanceActions(vault, {
+      policy: testRulePolicy,
+      storePagesIn,
+      visible: () => true,
+    });
     expect(JSON.stringify(open)).toBe(JSON.stringify(plain));
     expect(plain.length).toBeGreaterThan(0);
     expect(plain.some((a) => a.target === "pref-lone")).toBe(true);

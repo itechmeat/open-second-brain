@@ -63,6 +63,7 @@ import {
   removeRulesBlock,
   writeRulesBlock,
 } from "../../../core/install/rules-block.ts";
+import { renderUnifiedDiff } from "../../../core/diff.ts";
 import {
   brainVerbContext,
   fail,
@@ -70,12 +71,11 @@ import {
   okJson,
   openRulePolicy,
   parse,
-  readSingleLine,
-  renderUnifiedDiff,
   resolveBrainAgent,
   usageError,
   writeJson,
 } from "../helpers.ts";
+import { readSingleLine } from "../rollback-prompt.ts";
 
 /**
  * The digest group of the rules handle. Each verb binds it where it reads

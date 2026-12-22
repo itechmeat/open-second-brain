@@ -10,7 +10,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * default and writes nothing; a rerun after apply is a no-op.
  */
 
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { testMarkerGrammar, testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -73,16 +73,19 @@ function prov(seconds: number): CaptureProvenance {
 
 function seed() {
   writeCaptureNote(vault, {
+    ...testMarkerGrammar,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: "https://example.com/article",
     provenance: prov(1),
   });
   writeCaptureNote(vault, {
+    ...testMarkerGrammar,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: `${CAPTURE_OBLIGATION_MARKER}:weekly review the backlog`,
     provenance: prov(2),
   });
   writeCaptureNote(vault, {
+    ...testMarkerGrammar,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: "a standalone atomic idea",
     provenance: prov(3),
@@ -178,6 +181,7 @@ test("rerun after apply is a no-op via the processed-marker idempotency", () => 
 
 test("an idea whose slug already exists merges instead of forking", () => {
   writeCaptureNote(vault, {
+    ...testMarkerGrammar,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: "shared idea title",
     provenance: prov(1),
@@ -195,6 +199,7 @@ test("an idea whose slug already exists merges instead of forking", () => {
     configPath: defaultConfigPath(),
   });
   writeCaptureNote(vault, {
+    ...testMarkerGrammar,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: "shared idea title",
     provenance: prov(2),
@@ -222,6 +227,7 @@ test("an idea whose slug already exists merges instead of forking", () => {
 
 test("an obligation marker without a title is unroutable and left in place", () => {
   writeCaptureNote(vault, {
+    ...testMarkerGrammar,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: `${CAPTURE_OBLIGATION_MARKER}:weekly   `,
     provenance: prov(1),
@@ -249,6 +255,7 @@ test("an obligation marker without a title is unroutable and left in place", () 
 test("a route that succeeds but whose archive fails is a distinct state; a re-run does not duplicate the idea note", () => {
   const body = "an idea that survives a broken archive";
   writeCaptureNote(vault, {
+    ...testMarkerGrammar,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body,
     provenance: prov(1),
@@ -322,6 +329,7 @@ describe("the drain's ingest route under a capacity cap", () => {
   test("a critical vault refuses the source-reference route by name, in both modes", () => {
     configureCriticalCap();
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "https://example.com/article",
       provenance: prov(1),
@@ -360,6 +368,7 @@ describe("the drain's ingest route under a capacity cap", () => {
       "utf8",
     );
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "https://example.com/article",
       provenance: prov(1),
@@ -389,6 +398,7 @@ describe("the drain's ingest route under a capacity cap", () => {
       "utf8",
     );
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "https://example.com/article",
       provenance: prov(1),
@@ -412,6 +422,7 @@ describe("the drain's ingest route under a capacity cap", () => {
   test("the refusal never writes a summary page", () => {
     configureCriticalCap();
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "https://example.com/article",
       provenance: prov(1),
@@ -437,11 +448,13 @@ describe("the drain's ingest route under a capacity cap", () => {
     // moving while the wall is closed.
     configureCriticalCap();
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "https://example.com/article",
       provenance: prov(1),
     });
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "a standalone atomic idea",
       provenance: prov(2),
@@ -466,6 +479,7 @@ describe("the drain's ingest route under a capacity cap", () => {
 
 test("an obligation marker defaults the cadence when none is given", () => {
   writeCaptureNote(vault, {
+    ...testMarkerGrammar,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: `${CAPTURE_OBLIGATION_MARKER} tidy the desk`,
     provenance: prov(1),
@@ -500,6 +514,7 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
 
   function seedIdea(): void {
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "a standalone atomic idea",
       provenance: prov(1),
@@ -615,11 +630,13 @@ test("two ideas that differ only in their words outside the Latin script land in
   // old Latin-only slug `release-checklist`.
   const [a = "", b = "", c = ""] = wordsOutsideLatin(3, 4, "lower");
   writeCaptureNote(vault, {
+    ...testMarkerGrammar,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: `${capitalised(a)}-${b} release checklist`,
     provenance: prov(1),
   });
   writeCaptureNote(vault, {
+    ...testMarkerGrammar,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: `${capitalised(c)} release checklist`,
     provenance: prov(2),
@@ -647,11 +664,13 @@ test("two ideas that differ only in their words outside the Latin script land in
 
 test("an idea whose words are a Windows device name never lands in a note named for the device", () => {
   writeCaptureNote(vault, {
+    ...testMarkerGrammar,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: "COM¹",
     provenance: prov(1),
   });
   writeCaptureNote(vault, {
+    ...testMarkerGrammar,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: "nul",
     provenance: prov(2),
@@ -683,6 +702,7 @@ test("an idea stored under its old Latin-only slug takes the same idea again, a 
   // Words of caseless letters outside the Latin script beside Latin words.
   const [same = "", other = ""] = wordsOutsideLatin(2, 5, "caseless");
   writeCaptureNote(vault, {
+    ...testMarkerGrammar,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: `${same} release checklist`,
     provenance: prov(1),
@@ -704,11 +724,13 @@ test("an idea stored under its old Latin-only slug takes the same idea again, a 
   renameSync(join(dir, `${same}-release-checklist.md`), join(dir, "release-checklist.md"));
 
   writeCaptureNote(vault, {
+    ...testMarkerGrammar,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: `${same} release checklist`,
     provenance: prov(2),
   });
   writeCaptureNote(vault, {
+    ...testMarkerGrammar,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: `${other} release checklist`,
     provenance: prov(3),
@@ -737,6 +759,7 @@ test("an idea stored under its old Latin-only slug takes the same idea again, a 
 test("a replayed multiline idea resolves to the old Latin-only note that holds it and is not appended twice", () => {
   const body = `${IDEOGRAPH_WORD} release\n\nchecklist`;
   writeCaptureNote(vault, {
+    ...testMarkerGrammar,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body,
     provenance: prov(1),
@@ -759,6 +782,7 @@ test("a replayed multiline idea resolves to the old Latin-only note that holds i
   renameSync(join(dir, created!), join(dir, "release-checklist.md"));
 
   writeCaptureNote(vault, {
+    ...testMarkerGrammar,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body,
     provenance: prov(2),
@@ -784,6 +808,7 @@ test("a replayed multiline idea resolves to the old Latin-only note that holds i
 test("a multiline idea replayed into its own note is not appended twice", () => {
   const body = `${IDEOGRAPH_WORD} release\n\nchecklist`;
   writeCaptureNote(vault, {
+    ...testMarkerGrammar,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body,
     provenance: prov(1),
@@ -801,6 +826,7 @@ test("a multiline idea replayed into its own note is not appended twice", () => 
     configPath: defaultConfigPath(),
   });
   writeCaptureNote(vault, {
+    ...testMarkerGrammar,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body,
     provenance: prov(2),
@@ -826,6 +852,7 @@ test("a multiline idea replayed into its own note is not appended twice", () => 
 
 test("an obligation marker whose title an older release stored under the Latin-only slug is not opened twice", () => {
   writeCaptureNote(vault, {
+    ...testMarkerGrammar,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: `${CAPTURE_OBLIGATION_MARKER} ${MARKED_WORD} release checklist`,
     provenance: prov(1),
@@ -847,6 +874,7 @@ test("an obligation marker whose title an older release stored under the Latin-o
   renameSync(join(dir, `${first!.slug}.md`), join(dir, "release-checklist.md"));
 
   writeCaptureNote(vault, {
+    ...testMarkerGrammar,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: `${CAPTURE_OBLIGATION_MARKER} ${MARKED_WORD} release checklist`,
     provenance: prov(2),
@@ -917,6 +945,7 @@ describe("required operations", () => {
 test("an idea joins an existing note without touching its fields, or names the note it left alone", () => {
   const drainIdea = (seconds: number) => {
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "a standalone atomic idea",
       provenance: prov(seconds),

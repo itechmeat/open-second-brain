@@ -5,7 +5,7 @@
  */
 
 import type { RecallInjectFault } from "../decision-model/index.ts";
-import type { RecallSource } from "../brain/portability/recall-sources.ts";
+import type { RecallSource } from "../brain/portability/index.ts";
 import type { RecallSliceSpec } from "../brain/types.ts";
 import type { RetrievalDegradationCode } from "./retrieval-trail.ts";
 import type { SurfacingGateReason } from "./surfacing-gate.ts";

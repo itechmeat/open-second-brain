@@ -27,6 +27,7 @@ import {
   okJson,
   parse,
   resolveBrainAgent,
+  intakeReviewOperations,
   openRulePolicy,
 } from "../helpers.ts";
 import { CAPTURE_DRAIN_OBLIGATIONS } from "../../../core/commitments/obligations.ts";
@@ -81,7 +82,7 @@ export async function cmdBrainInboxDrain(argv: string[]): Promise<number> {
     const { loadBrainConfig, resolveLinkGraph, BRAIN_LINK_GRAPH_DEFAULTS, DEFAULT_BRAIN_CONFIG } =
       await linkGraphPolicy.settings();
     report = drainInbox(vault, defaultConfigSnapshotGate(), {
-      policy: await openRulePolicy(),
+      policy: { ...(await openRulePolicy()), ...(await intakeReviewOperations()) },
       platformDirsEnv: processDirsEnv(),
       warn: permissionWarningSinkFor(vault, config),
       apply: flags["apply"] === true,

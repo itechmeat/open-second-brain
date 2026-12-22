@@ -27,7 +27,7 @@ import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { readLogDay } from "../../../src/core/brain/log-jsonl.ts";
 import { parseSignal, FACT_ROUTE_HOST } from "../../../src/core/rules/signal.ts";
-import { applyPending, listPending } from "../../../src/core/brain/pending.ts";
+import { applyPending, listPending } from "../../helpers/pending-signals.ts";
 import { filterExpired } from "../../../src/core/rules/expiration.ts";
 import { routeExtractedFacts, type ExtractedFact } from "../../../src/core/claims/fact-extract.ts";
 import {

@@ -29,7 +29,7 @@ import {
   PendingSignalNotFoundError,
   rejectPending,
   stagePendingSignal,
-} from "../../../src/core/brain/pending.ts";
+} from "../../helpers/pending-signals.ts";
 import type { DedupIndexEntry } from "../../../src/core/brain/dedup-hash.ts";
 import { FACT_ROUTE_HOST } from "../../../src/core/rules/signal.ts";
 import { ambientGuardrails } from "../../helpers/policy-capabilities.ts";
