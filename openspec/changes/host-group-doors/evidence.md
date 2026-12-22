@@ -79,6 +79,8 @@ The comparison of what the installer writes ran for all ten adapters in this ord
 | Promise | Test |
 | --- | --- |
 | G7, G8 for installs | `tests/contract/host-two-vaults.test.ts` |
+| G8 for the project history, and its reads that change nothing and store once | `tests/contract/project-history-promises.test.ts` |
+| G10 | `tests/core/runtime/garbage-and-quote-modes.test.ts` |
 | G9 | `tests/contract/openclaw-reach.test.ts` |
 | G1, G2, G3 | `tests/core/install/write-guards.test.ts`, from the correction |
 | G4 | `tests/contract/host-missing-operation.test.ts` |
@@ -108,6 +110,8 @@ The record of installs in the vault takes the time of a second run for aider, ge
 | `tests/contract/install-door.test.ts` | a value is exported beside the opener; the dispatcher imports an inner file | the names; the one path of the dispatcher |
 | `tests/mcp/http-token-auth.test.ts`, two servers | the token map of the first vault is read for every vault | the token of the other vault is refused |
 | `tests/cli/install-verb.test.ts`, the host routes | the installer of the watch service imports `web-port.ts` again | the limits of seven routes |
+| `tests/core/runtime/garbage-and-quote-modes.test.ts` | the memory threshold; the settings records of a switched vault | no collection below the threshold; the modes of the switched vault |
+| `tests/contract/project-history-promises.test.ts` | the stored commits are forgotten before an append; the folder of the first vault serves every vault | a commit is stored once; the second vault starts its own reading |
 
 The rethrow in `src/cli/setup.ts` can be removed without a failure of the table test, because the command refuses earlier, where it opens the reader. The census in `tests/contract/search-refusals.test.ts` holds that line.
 

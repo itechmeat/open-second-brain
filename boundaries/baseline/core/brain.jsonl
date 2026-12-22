@@ -190,7 +190,6 @@
 {"rule":"L4","file":"src/core/brain/vault-seed.ts","count":1}
 {"rule":"L4","file":"src/core/brain/wikilink.ts","count":1}
 {"rule":"L4","file":"src/core/brain/yaml-parse.ts","count":1}
-{"rule":"R4","file":"hooks/answer-quote-check.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/deep-synthesis.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/document-retire.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/idea-discovery.ts","target":"src/core/brain/time.ts"}

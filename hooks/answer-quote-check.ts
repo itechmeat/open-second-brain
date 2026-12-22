@@ -115,7 +115,7 @@ import {
 } from "../src/core/brain/policy/untrusted-source.ts";
 import { appendLogEvent } from "../src/core/brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../src/core/brain/types.ts";
-import { isoSecond } from "../src/core/brain/time.ts";
+import { isoSecondAt } from "../src/core/paths/index.ts";
 import { appendContinuityRecord } from "../src/core/audit/continuity/store.ts";
 import { CONTINUITY_SESSION_ID_KEY } from "../src/core/audit/continuity/types.ts";
 import { ensureInsideVault } from "../src/core/path-safety.ts";
@@ -1270,7 +1270,7 @@ function checkTurn(payload: HookPayloadBase, deferred: boolean): string | null {
     try {
       appendContinuityRecord(vault, {
         kind: "reply_presence",
-        createdAt: isoSecond(new Date()),
+        createdAt: isoSecondAt({ nowMs: Date.now() }),
         payload: {
           [CONTINUITY_SESSION_ID_KEY]: sessionId,
           checked,
@@ -1305,7 +1305,7 @@ function checkTurn(payload: HookPayloadBase, deferred: boolean): string | null {
     // findings - the ones a running `enforce` phase's evidence decided.
     try {
       appendLogEvent(vault, {
-        timestamp: isoSecond(new Date()),
+        timestamp: isoSecondAt({ nowMs: Date.now() }),
         // The `note` kind is the Brain log's designated audit-line home;
         // the pinned `session-lifecycle` shape belongs to the lifecycle
         // capture and is not this event's shape to borrow.

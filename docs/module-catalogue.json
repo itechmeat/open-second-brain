@@ -790,9 +790,9 @@
         "core/fs",
         "core/paths",
         "core/pulse",
-        "core/rules",
         "core/runtime",
-        "core/store-engine"
+        "core/store-engine",
+        "core/text"
       ],
       "intended": ["core/integrity", "core/maintenance", "core/store-migration", "core/view"]
     },

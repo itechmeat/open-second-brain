@@ -138,8 +138,8 @@ File names without a top folder are relative to `src/core/`. Every slice also ca
 
 - [ ] 8.1 Repeat 0.1 and 0.2 on the new base, saved in `$T/base2`.
 - [ ] 8.2 Repeat 0.3 for runtime, maintenance and project history.
-- [ ] 8.3 Tests of G10 and the remaining parts of G7 and G8. Then `quote-check-modes.ts` takes its two reads from the hooks, and `device-config.ts` the two token paths from the composer of the migration and from the rollback form.
-- [ ] 8.4 The quote check hook and its library take the names of `session-scope.ts` and `time.ts` from their owners, for the room of Decision 6.
+- [ ] 8.3 Tests of G10 and the remaining parts of G7 and G8. Then `quote-check-modes.ts` takes its two reads from the hooks, and `device-config.ts` the two token paths from the composer of the migration and from the rollback form. The tests of G10 and of G8 for the project history are done.
+- [x] 8.4 The quote check hook and its library take the names of `session-scope.ts` and `time.ts` from their owners, for the room of Decision 6. The hook loads 263 files instead of 265; its pin stays the limit for the door of policy.
 - [ ] 8.5 `planUpgrade`, `applyUpgrade` and `runSelfHealUpgrade` take `loadBrainConfig`. `upgrade.ts` leaves the shim of the time functions and the default configuration.
 - [ ] 8.6 Entry checks and catches of the table of Decision 5 in maintenance, `dispatch.ts` and `mcp-shared.ts`; the table test of 4.1 gains their rows. The server still starts when the refresh of the vault is refused, and names the member on standard error.
 
@@ -147,8 +147,8 @@ File names without a top folder are relative to `src/core/`. Every slice also ca
 
 - [ ] 9.1 Fold `session-only-env.ts` into `connection-context.ts`. Door test of the runtime first; then `index.ts` and `module.json`.
 - [ ] 9.2 Every declared module that lists a runtime file takes the door and drops the exception: sessions, install, serving. The launcher files of install keep the kernel names of 5.1.
-- [ ] 9.3 Door test of project history first; then its `index.ts`, `open.ts`, `module.json`. The two MCP tool files take the door. The door test, `index.ts`, `open.ts` and `knowledge-truth-tools.ts` are done; `synthesis-tools.ts`, which `task-board-door` changes as well, and `module.json` remain.
-- [ ] 9.4 End the edges of pages by the table of Decision 7, with the stated additions to the doors of the board and the pulse board and to `core/paths`. `web-board.ts` takes `scopedRuleKey` from the `core/text` door.
+- [ ] 9.3 Door test of project history first; then its `index.ts`, `open.ts`, `module.json`. The two MCP tool files take the door. The door test, `index.ts`, `open.ts` and `knowledge-truth-tools.ts` are done; `synthesis-tools.ts`, which `task-board-door` changes as well, and `module.json` remain. Its promise test is written.
+- [ ] 9.4 End the edges of pages by the table of Decision 7, with the stated additions to the doors of the board and the pulse board and to `core/paths`. `web-board.ts` takes `scopedRuleKey` from the `core/text` door. `web-board.ts` is done.
 - [ ] 9.5 Move the pages row in both forms of the catalogue and drop maintenance from its intended dependencies. Door test of pages first; then `index.ts`, `load-pages.ts` with the content of `html-paths.ts`, and `module.json`. No server file is in the closure of the door. `watch-module.ts` and `pulse-operations.ts` take the door.
 - [ ] 9.6 End the edges of maintenance by the same table. A test calls `ensureVaultCurrent` in the background without awaiting it, lets one turn of the event loop pass and requires the recorded starts. Then its door test, `index.ts`, `open.ts`, `module.json`; `watch-module.ts` opens this door.
 - [ ] 9.7 Resolve the five rows of the inventory that wait for the runtime, as Decision 8 says.

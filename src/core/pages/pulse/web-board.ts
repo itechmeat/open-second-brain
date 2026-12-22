@@ -31,7 +31,7 @@
  * process id, versions and start, never by a path.
  */
 
-import { scopedRuleKey } from "../../rules/scoped-rule-key.ts";
+import { scopedRuleKey } from "../../text/index.ts";
 import {
   PULSE_OUTSIDE_GROUP,
   PULSE_OUTSIDE_ID,
