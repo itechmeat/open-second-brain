@@ -407,12 +407,11 @@ export function buildPayloadInventory(
   ignoreUnread: ReadonlyArray<string> = [],
 ): PayloadInventory {
   const files = listStoredPayloadFiles(vault, configPath);
-  // With no payload stored there is none to keep or to remove: the store is
-  // not read, and a place that cannot be read withholds nothing.
-  const none = files.length === 0;
-  const scan = scanPayloadReferences(vault, configPath, none, ignoreUnread);
+  // Reference discovery scans the store, state and bound vaults even when
+  // the payload store is empty: a ref to a missing payload can live there.
+  const scan = scanPayloadReferences(vault, configPath, false, ignoreUnread);
   const { refs } = scan;
-  const unread = none ? Object.freeze([]) : scan.unread;
+  const unread = scan.unread;
   const storedSet = new Set(files.map((file) => file.sha256));
   const stored = files.map((file) => {
     const referrers = refs.get(file.sha256) ?? [];
