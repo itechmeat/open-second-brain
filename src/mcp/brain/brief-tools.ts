@@ -10,7 +10,7 @@ import { defaultConfigPath } from "../../core/config.ts";
 import { searchConfigOperations } from "../rule-claims-operations.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
 import { MCPError } from "../protocol.ts";
-import { INVALID_PARAMS } from "../../core/serving/index.ts";
+import { INVALID_PARAMS, loadDiagnosticHost } from "../../core/serving/index.ts";
 import { type ServerContext, type ToolDefinition, openRulePolicy } from "../tool-contract.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { AGENT_SCOPE_ARG_NAME, AGENT_SCOPE_SCHEMA } from "../coerce.ts";
@@ -52,6 +52,7 @@ const BRIEF_VIEW_HANDLERS: Readonly<
       ...(await (await import("../rule-claims-operations.ts")).doctorReadOperations()),
     };
     const searchOperations = await searchConfigOperations(defaultConfigPath());
+    const diagnosticHost = await loadDiagnosticHost();
     const { attestationIndexStampReader } = await (
       await import("../../core/search/index.ts")
     )
@@ -70,6 +71,7 @@ const BRIEF_VIEW_HANDLERS: Readonly<
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+            host: diagnosticHost,
             searchOperations,
           },
           defaultConfigPath(),

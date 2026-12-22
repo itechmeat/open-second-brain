@@ -46,7 +46,6 @@
 
 import { readdirSync } from "node:fs";
 
-import { resolveRecallInjectEnabled } from "../../config.ts";
 import { hookAuditDir } from "../../state/machine-state-paths.ts";
 import { summarizeRecallTelemetry } from "../../search/recall-telemetry.ts";
 import { RECALL_CHANNEL, RECALL_CHANNELS, type RecallChannel } from "../../audit/gate-telemetry.ts";
@@ -123,7 +122,7 @@ function installState(channel: RecallChannel, ctx: DoctorCheckContext): ChannelI
 function hookInstallState(ctx: DoctorCheckContext): ChannelInstallState {
   let enabled: boolean;
   try {
-    enabled = resolveRecallInjectEnabled(ctx.configPath);
+    enabled = ctx.host.resolveRecallInjectEnabled(ctx.configPath);
   } catch (err) {
     return {
       kind: "unknown",

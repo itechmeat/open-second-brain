@@ -30,7 +30,6 @@
 
 import { join } from "node:path";
 
-import { resolveAgentName } from "../../config.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { StoreUnavailableError } from "../../store/read/protection-store.ts";
 import { storeOpenFailureDetail, withholdsPrivate } from "./store-check.ts";
@@ -47,7 +46,6 @@ import {
 } from "../policy/permissions/document.ts";
 import { resolvePermission } from "../policy/permissions/resolve.ts";
 import { denyRulesOutside } from "../policy/permissions/legacy-conflict.ts";
-import { permissionWarningSinkFor } from "../../runtime/permission-warnings.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 
@@ -85,7 +83,7 @@ export const permissionsDocumentCheck: DoctorCheck = {
       const loaded = loadPermissionsDocumentFor(
         ctx.vault,
         ctx.configPath,
-        permissionWarningSinkFor(ctx.vault, ctx.configPath),
+        ctx.host.permissionWarningSinkFor(ctx.vault, ctx.configPath),
       );
       if (loaded.document === null) return;
       document = loaded.document;
@@ -120,7 +118,7 @@ export const permissionsDocumentCheck: DoctorCheck = {
     // The gate's own default subject, resolved the way the runtime resolves
     // it: an explicitly-invoked config path decides, otherwise the same
     // default discovery the write lanes fall back to.
-    const agent = resolveAgentName(ctx.configPath);
+    const agent = ctx.host.resolveAgentName(ctx.configPath);
     const decision = resolvePermission(document, { agent, via: "config" }, "write");
     if (decision.verdict !== "deny") return;
     out.issues.push({
@@ -157,7 +155,7 @@ export const permissionsLegacyOnlyCheck: DoctorCheck = {
     try {
       legacy = loadPermissionsDocument(
         ctx.vault,
-        permissionWarningSinkFor(ctx.vault, ctx.configPath),
+        ctx.host.permissionWarningSinkFor(ctx.vault, ctx.configPath),
       ).document;
     } catch (err) {
       if (!(err instanceof PermissionsDocumentError)) throw err;
@@ -171,7 +169,13 @@ export const permissionsLegacyOnlyCheck: DoctorCheck = {
       if (!(err instanceof PermissionsDocumentError)) throw err;
       return;
     }
-    if (!denyRulesOutside(legacy, stored, permissionWarningSinkFor(ctx.vault, ctx.configPath)))
+    if (
+      !denyRulesOutside(
+        legacy,
+        stored,
+        ctx.host.permissionWarningSinkFor(ctx.vault, ctx.configPath),
+      )
+    )
       return;
     if (stored === null && !isStoreOnly({ vault: ctx.vault, configPath: ctx.configPath })) return;
     out.issues.push({

@@ -17,6 +17,7 @@ import {
 import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
+import { loadDiagnosticHost } from "../../../core/serving/index.ts";
 
 /**
  * `o2b brain status` - unified operator status snapshot (O3). Composes
@@ -34,6 +35,7 @@ export async function cmdBrainStatus(argv: string[]): Promise<number> {
   const { config, vault } = brainVerbContext(flags, { vault: "optional" });
 
   let snapshot;
+  const diagnosticHost = await loadDiagnosticHost();
   const { attestationIndexStampReader } = await (
     await import("../../../core/search/index.ts")
   )
@@ -62,6 +64,7 @@ export async function cmdBrainStatus(argv: string[]): Promise<number> {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+            host: diagnosticHost,
             searchOperations,
           },
           config,

@@ -32,6 +32,7 @@ import { MCPServer } from "../../src/mcp/server.ts";
 import { applyRepair, type ApplyRepairOptions } from "../../src/core/brain/doctor/repair.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { attestationIndexStamp } from "../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../src/core/serving/diagnostic-host.ts";
 import { searchOperations } from "../helpers/search-ports.ts";
 
 const PRIVATE_SLUG = "zzwithheldrulezz";
@@ -204,6 +205,7 @@ describe("a reserved preference is absent from health and repair at remote reach
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         protectToOwner: restrictToOwner,
         env: process.env,
         configPath: a.configPath,

@@ -35,6 +35,7 @@ import {
 import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
+import { loadDiagnosticHost } from "../../../core/serving/index.ts";
 
 /**
  * Verb to lifecycle action, stated exhaustively.
@@ -130,6 +131,7 @@ export async function cmdBrainTrigger(argv: string[]): Promise<number> {
     const vault = resolveBrainVault(flags["vault"] as string | undefined, config);
 
     if (action === "scan") {
+      const diagnosticHost = await loadDiagnosticHost();
       const cooldownDays = resolveTriggerCooldownDays(config);
       const policy = { ...(await openRulePolicy()), ...(await doctorReadOperations()) };
       const searchOperations = await searchConfigOperations(defaultConfigPath());
@@ -148,6 +150,7 @@ export async function cmdBrainTrigger(argv: string[]): Promise<number> {
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
               readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+              host: diagnosticHost,
               searchOperations,
             },
             defaultConfigPath(),

@@ -66,6 +66,7 @@ import { mergePage } from "../../../src/core/upkeep/page-dedup.ts";
 import { collectPayloadGarbage } from "../../../src/core/upkeep/payload-inventory.ts";
 import { runBrainWatchdog } from "../../../src/core/upkeep/watchdog.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../../src/core/serving/diagnostic-host.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { treeEntries } from "../../helpers/vault-digest.ts";
@@ -441,6 +442,7 @@ const CONTENT_WRITERS: ReadonlyArray<ContentWriter> = [
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         protectToOwner: restrictToOwner,
         env: process.env,
         dryRun: false,

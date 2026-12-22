@@ -1,0 +1,55 @@
+/**
+ * What the doctor reads of the machine it runs on, and what belongs to host
+ * code of this installation. The entry code that runs a pass or a repair
+ * passes one record of these members; the module imports none of the files
+ * that hold them. A member read at the moment of use is a function here and
+ * is called there.
+ */
+
+import type { RulesBlockId } from "../../paths/index.ts";
+import type { SelfHealUpgradeLockHolder } from "../../store-migration/upgrade-state.ts";
+
+/** What git says about the derived store of a vault. */
+export interface DerivedStoreGitState {
+  /** Paths under the store in the git index, relative to the vault. */
+  readonly tracked: ReadonlyArray<string>;
+  /** Whether the store folder is covered by an ignore rule. */
+  readonly ignored: boolean;
+}
+
+/** The host members the checks, the repair and the remediation call. */
+export interface DoctorHost {
+  /** The settings of the configuration file at `path`, empty when there is none. */
+  readonly discoverConfig: (path?: string) => { readonly data: Readonly<Record<string, string>> };
+  /** The device id this machine wrote, or null. */
+  readonly readDeviceId: (configPath?: string | null) => string | null;
+  readonly resolveAgentName: (configPath?: string) => string;
+  readonly resolveAutoLegacyRemoval: (configPath?: string) => boolean;
+  readonly resolveRecallInjectEnabled: (configPath?: string) => boolean;
+  /** Where a warning of a permissions read goes; it reads nothing before the first warning. */
+  readonly permissionWarningSinkFor: (
+    vault: string | null,
+    configPath?: string | null,
+  ) => (path: string, field: string, message: string) => void;
+  /** Whether git tracks or ignores `storeDir` of `vault`, or null when it cannot answer. */
+  readonly derivedStoreGitState: (vault: string, storeDir: string) => DerivedStoreGitState | null;
+  /** The discipline jobs an earlier release left on this machine, or null. */
+  readonly findLegacyDisciplineJobs: () => {
+    readonly file: string;
+    readonly ids: ReadonlyArray<string>;
+  } | null;
+  readonly runDisciplineReport: (opts: {
+    readonly configPath: string;
+    readonly vault: string;
+    readonly now?: Date;
+  }) => {
+    readonly status: "ok" | "info" | "alert" | "disabled";
+    readonly localDate: string | null;
+  };
+  readonly yesterdayWindow: (now: Date, timezone: string) => { readonly localDate: string };
+  /** The body of a managed block of a rules file, or null when it has none. */
+  readonly readRulesBlock: (file: string, blockId: RulesBlockId) => string | null;
+  /** The class of the refusal {@link DoctorHost.readRulesBlock} throws. */
+  readonly RulesBlockError: abstract new (...args: never[]) => Error;
+  readonly selfHealUpgradeLockAdvice: (holder: SelfHealUpgradeLockHolder) => string;
+}

@@ -40,6 +40,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/ru
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../../../src/core/serving/diagnostic-host.ts";
 import { searchOperations } from "../../../helpers/search-ports.ts";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -111,7 +112,11 @@ interface RunResult {
   readonly uncertain: ReadonlyArray<DoctorUncertainEntry>;
 }
 
-function run(survey: EmbeddingSunsetSurvey = QUIET_SURVEY, now: Date = NOW): RunResult {
+function run(
+  survey: EmbeddingSunsetSurvey = QUIET_SURVEY,
+  now: Date = NOW,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): RunResult {
   const issues: DoctorIssue[] = [];
   const uncertain: DoctorUncertainEntry[] = [];
   makeRerankHealthCheck(survey).run(
@@ -122,6 +127,8 @@ function run(survey: EmbeddingSunsetSurvey = QUIET_SURVEY, now: Date = NOW): Run
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       searchOperations,
+      env,
+      host: diagnosticHost,
     } as unknown as DoctorCheckContext,
     {
       issues,
@@ -158,6 +165,13 @@ describe("silence where rerank is not a remote endpoint", () => {
 });
 
 describe("an enabled remote rerank that cannot resolve its endpoint is one error", () => {
+  test("the provider is read from the environment of the pass, not of the process", () => {
+    configure({ model: null });
+    const named = { ...process.env, OPEN_SECOND_BRAIN_SEARCH_RERANK_PROVIDER: "example-absent" };
+    expect(run(QUIET_SURVEY, NOW, named).issues[0]!.message).toContain("example-absent");
+    expect(run().issues[0]!.message).not.toContain("example-absent");
+  });
+
   const cases: ReadonlyArray<readonly [string, RerankConfig, string]> = [
     ["no base URL", { baseUrl: null }, "search_rerank_base_url"],
     ["no model", { model: null }, "search_rerank_model"],
@@ -378,6 +392,7 @@ describe("the check is config-only and registered", () => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         now: NOW,

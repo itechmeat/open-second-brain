@@ -33,7 +33,6 @@
  */
 
 import { MissingOperationError } from "../../paths/index.ts";
-import { discoverConfig } from "../../config.ts";
 import { assertHttpEgressEndpoint } from "../../search/embeddings/http-util.ts";
 import { resolveSearchConfig } from "../../search/search-config.ts";
 import {
@@ -89,9 +88,13 @@ const FAIL_CLOSED =
  * config path, exactly as `resolveSearchConfig` does, so the two can never
  * disagree about which name is in force.
  */
-function configuredProviderName(configPath: string | undefined): string | null {
-  const config = configPath ? discoverConfig(configPath).data : {};
-  return envOrConfig(process.env, config, PROVIDER_ENV, PROVIDER_KEY);
+function configuredProviderName({
+  configPath,
+  env,
+  host,
+}: Pick<DoctorCheckContext, "configPath" | "env" | "host">): string | null {
+  const config = configPath ? host.discoverConfig(configPath).data : {};
+  return envOrConfig(env, config, PROVIDER_ENV, PROVIDER_KEY);
 }
 
 /**
@@ -182,7 +185,7 @@ function endpointGaps(rerank: ResolvedRerankConfig, ctx: DoctorCheckContext): st
   // profile carries the base URL, the model and the key variable, never
   // the key itself, so an unset key value is not the name's doing.
   if (!blank(rerank.baseUrl) && !blank(rerank.model) && !blank(rerank.envKey)) return gaps;
-  const provider = configuredProviderName(ctx.configPath);
+  const provider = configuredProviderName(ctx);
   if (provider !== null && !loadRerankRegistry(ctx.vault).some((p) => p.name === provider)) {
     gaps.unshift(
       `${PROVIDER_KEY} names ${provider}, which no registered rerank profile carries, so its ` +

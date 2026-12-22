@@ -23,6 +23,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/
 import { addProviderProfile } from "../../src/core/search/embeddings/registry.ts";
 import { SearchError } from "../../src/core/search/types.ts";
 import { attestationIndexStamp } from "../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../src/core/serving/diagnostic-host.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { makeChunkHoldsCheck } from "../../src/core/brain/doctor/chunk-holds-check.ts";
@@ -125,6 +126,7 @@ const doctorOptions = () => ({
   policy: testRulePolicy,
   searchOperations,
   readIndexStamp: attestationIndexStamp,
+  host: diagnosticHost,
   readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
   env: process.env,
   configPath,
@@ -158,9 +160,11 @@ const doctorCheck = (
   check.run(
     {
       ...host,
+      host: diagnosticHost,
       vault: env.vault,
       configPath,
       now: new Date("2026-06-01T00:00:00Z"),
+      env: process.env,
       searchOperations: failingPort(error),
     } as never,
     out as never,

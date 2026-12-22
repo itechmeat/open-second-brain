@@ -29,6 +29,7 @@ import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { storePagesIn } from "../../../core/rules/memory-pages.ts";
+import { loadDiagnosticHost } from "../../../core/serving/index.ts";
 
 export async function cmdBrainSummary(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
@@ -72,6 +73,7 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
   }
 
   const searchOperations = await searchConfigOperations(defaultConfigPath());
+  const diagnosticHost = await loadDiagnosticHost();
   const { attestationIndexStampReader } = await (
     await import("../../../core/search/index.ts")
   )
@@ -97,6 +99,7 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+          host: diagnosticHost,
           searchOperations,
         },
         defaultConfigPath(),

@@ -42,6 +42,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/ru
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../../../src/core/serving/diagnostic-host.ts";
 import { searchOperations } from "../../../helpers/search-ports.ts";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -313,6 +314,7 @@ describe("the check runs from runDoctor itself", () => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         now: NOW,

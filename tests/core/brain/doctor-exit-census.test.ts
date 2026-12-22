@@ -100,7 +100,6 @@ const NON_CHECK_PARTS: Readonly<Record<string, string>> = Object.freeze({
   "src/core/brain/doctor/health/batch-inflation.ts": HEALTH_FEEDER_ROLE,
   "src/core/brain/doctor/health/concept-gap.ts": HEALTH_FEEDER_ROLE,
   "src/core/brain/doctor/health/contradiction.ts": HEALTH_FEEDER_ROLE,
-  "src/core/brain/doctor/health/iso-time.ts": HEALTH_FEEDER_ROLE,
   "src/core/brain/doctor/health/reconcile.ts": HEALTH_FEEDER_ROLE,
   "src/core/brain/doctor/health/remediation.ts": HEALTH_FEEDER_ROLE,
   "src/core/brain/doctor/health/stale-claim.ts": HEALTH_FEEDER_ROLE,

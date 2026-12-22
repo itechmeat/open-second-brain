@@ -46,6 +46,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../../src/core/serving/diagnostic-host.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -259,6 +260,7 @@ describe("the migration", () => {
       searchOperations,
       policy: testRulePolicy,
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -451,6 +453,7 @@ describe("the migration", () => {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       vault: bench.vault,
       now: new Date(),

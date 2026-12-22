@@ -41,6 +41,7 @@ import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import { storePagesIn } from "../../core/rules/memory-pages.ts";
 import { searchConfigOperations } from "../rule-claims-operations.ts";
+import { loadDiagnosticHost } from "../../core/serving/index.ts";
 
 /**
  * One reported issue, as an MCP caller sees it.
@@ -106,6 +107,7 @@ async function toolBrainDoctor(
   // gaps - are taken over the pages this caller may read, in the repair
   // preview as in the report.
   const readable = readableAtContextReachOrUndefined(ctx);
+  const diagnosticHost = await loadDiagnosticHost();
   const { attestationIndexStampReader, resolveSearchConfig } = await (
     await import("../../core/search/index.ts")
   )
@@ -120,6 +122,7 @@ async function toolBrainDoctor(
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+      host: diagnosticHost,
       env: callerEnv(),
       dryRun: !apply,
       // t_b6bcd984: `apply: true` IS the machine consent - the explicit
@@ -174,6 +177,7 @@ async function toolBrainDoctor(
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+      host: diagnosticHost,
       dbPath: resolveSearchConfig({
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -387,6 +391,7 @@ async function toolBrainHealth(
   // otherwise name its own words. `undefined` at local reach with the
   // owner gate off, so the operator's report is unchanged.
   const readable = readableAtContextReachOrUndefined(ctx);
+  const diagnosticHost = await loadDiagnosticHost();
   const { attestationIndexStampReader } = await (
     await import("../../core/search/index.ts")
   )
@@ -403,6 +408,7 @@ async function toolBrainHealth(
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+      host: diagnosticHost,
       searchOperations: await searchConfigOperations(defaultConfigPath()),
     },
     defaultConfigPath(),
@@ -497,6 +503,7 @@ async function toolBrainStatus(
     reachView(ctx.vault, contextReach(ctx)),
   );
   const doctorOperations = await searchConfigOperations(defaultConfigPath());
+  const diagnosticHost = await loadDiagnosticHost();
   const { attestationIndexStampReader } = await (
     await import("../../core/search/index.ts")
   )
@@ -520,6 +527,7 @@ async function toolBrainStatus(
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+          host: diagnosticHost,
           searchOperations: doctorOperations,
         },
         defaultConfigPath(),

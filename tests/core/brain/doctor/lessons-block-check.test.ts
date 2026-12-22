@@ -55,6 +55,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/ru
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../../../src/core/serving/diagnostic-host.ts";
 import { searchOperations } from "../../../helpers/search-ports.ts";
 
 const PRINCIPLE = "Always run the full test suite before merging";
@@ -161,6 +162,7 @@ function fixtureContext(): DoctorCheckContext {
     policy: testRulePolicy,
     protectToOwner: restrictToOwner,
     readIndexStamp: attestationIndexStamp,
+    host: diagnosticHost,
     platformDirsEnv: processDirsEnv(),
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     vault,
@@ -279,12 +281,14 @@ describe("lessons-block doctor check", () => {
     approveAndWrite(prefId);
     delete process.env[SCOPE_ENV];
     const selected = lessonsBlockStates(vault, {
+      host: diagnosticHost,
       policy: testRulePolicy,
       env: process.env,
       now: NOW,
       configPath,
     });
     const discovery = lessonsBlockStates(vault, {
+      host: diagnosticHost,
       policy: testRulePolicy,
       env: process.env,
       now: NOW,
@@ -307,6 +311,7 @@ describe("lessons-block doctor check", () => {
     expect(existsSync(join(vault, "CLAUDE.md"))).toBe(false);
 
     const states = lessonsBlockStates(vault, {
+      host: diagnosticHost,
       policy: testRulePolicy,
       env: process.env,
       now: NOW,
@@ -320,6 +325,7 @@ describe("lessons-block doctor check", () => {
     const prefPath = join(vault, "Brain", "preferences", `${prefId}.md`);
     writeFileSync(prefPath, readFileSync(prefPath, "utf8").replace(PRINCIPLE, `${PRINCIPLE} v3`));
     const stale = lessonsBlockStates(vault, {
+      host: diagnosticHost,
       policy: testRulePolicy,
       env: process.env,
       now: NOW,
@@ -351,6 +357,7 @@ describe("lessons-block doctor check", () => {
     expect(out.uncertain).toEqual([]);
     expect(
       lessonsBlockStates(vault, {
+        host: diagnosticHost,
         policy: testRulePolicy,
         env: process.env,
         now: NOW,

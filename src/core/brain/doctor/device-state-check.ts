@@ -16,7 +16,6 @@
  * tells its own entries from another's). Read-only.
  */
 
-import { readDeviceId } from "../../config.ts";
 import { foreignDeviceEntries } from "../../store/device-state-scan.ts";
 import { configuredStoreLocationFacts } from "../../store/store-location.ts";
 import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
@@ -31,7 +30,7 @@ function located(ctx: StoreSideCheckContext): { stateDir: string; device: string
   try {
     const { deviceStateDir } = configuredStoreLocationFacts(ctx.configPath);
     if (deviceStateDir.scope !== "store" || !deviceStateDir.exists) return null;
-    const device = readDeviceId(ctx.configPath);
+    const device = ctx.host.readDeviceId(ctx.configPath);
     return device === null ? null : { stateDir: deviceStateDir.path, device };
   } catch {
     // An unreadable config or store root is the store section's finding.

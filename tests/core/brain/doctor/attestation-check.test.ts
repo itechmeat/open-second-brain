@@ -53,6 +53,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/ru
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../../../src/core/serving/diagnostic-host.ts";
 import { searchOperations } from "../../../helpers/search-ports.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.
@@ -94,6 +95,7 @@ function fixtureContext(now: Date): DoctorCheckContext {
     searchOperations,
     policy: testRulePolicy,
     readIndexStamp: attestationIndexStamp,
+    host: diagnosticHost,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

@@ -9,6 +9,7 @@
  * the pass by being added to the registry array in `doctor.ts`.
  */
 
+import type { DoctorHost } from "./host.ts";
 import type { PayloadReferencesPort, StoreMemoryPort } from "../../upkeep/index.ts";
 import type { TransportReach } from "../../graph/transport-reach.ts";
 import type { SearchConfigOperations } from "../../search/index.ts";
@@ -121,6 +122,8 @@ export interface DoctorCheckContext {
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The search index stamp read, for the attestation verify recompute. */
   readonly readIndexStamp: (vault: string) => string | null;
+  /** What the checks read of this machine and of host code of the installation. */
+  readonly host: DoctorHost;
   /** Every valid wikilink target inside `Brain/`, keyed by basename. */
   readonly knownBasenames: ReadonlySet<string>;
   /**
@@ -171,6 +174,8 @@ export interface StoreSideCheckContext extends Pick<
   | "protectToOwner"
   | "platformDirsEnv"
   | "readIndexStamp"
+  | "env"
+  | "host"
 > {
   readonly vault: string | null;
 }

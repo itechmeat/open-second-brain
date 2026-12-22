@@ -12,16 +12,14 @@ import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { loadPermissionsDocumentFor } from "../policy/permissions/document-source.ts";
-import { permissionWarningSinkFor } from "../../runtime/permission-warnings.ts";
 
 import { ensureInsideVault, realpathInsideVault, vaultRelative } from "../../path-safety.ts";
-import { resolveAgentName } from "../../config.ts";
 import { readFreshenState } from "../../search/freshen.ts";
 import { BRAIN_LOG_AUDIT_DIRS } from "../audit-dirs.ts";
 import { continuityLogDir } from "../../audit/continuity/store.ts";
 import { scanDanglingWorkruns } from "../../dream/dream-workrun.ts";
 import { closeDatabase } from "../../sqlite-close.ts";
-import { gitStoreRootDir } from "../../project-history/git/store.ts";
+import { gitStoreRootDir } from "../../audit/attestation/store-facts.ts";
 import { idempotencyLogDir } from "../idempotency-ledger.ts";
 import { JSONL_LEDGER_EXT, listSyncConflictFiles } from "../ledger-shards.ts";
 import { brainStateDirPath } from "../../audit/lineage/ledger.ts";
@@ -339,20 +337,20 @@ export const DENY_CONSULTED_LANES_CODE = "deny-consulted-lanes";
  */
 export const denyConsultedLanesCheck: DoctorCheck = {
   failSoft: true,
-  run({ vault, configPath }, { issues }) {
+  run({ vault, configPath, host }, { issues }) {
     let document: ReturnType<typeof loadPermissionsDocumentFor>["document"];
     try {
       document = loadPermissionsDocumentFor(
         vault,
         configPath,
-        permissionWarningSinkFor(vault, configPath),
+        host.permissionWarningSinkFor(vault, configPath),
       ).document;
     } catch (err) {
       if (!(err instanceof PermissionsDocumentError)) throw err;
       return;
     }
     if (document === null) return;
-    const agent = resolveAgentName(configPath);
+    const agent = host.resolveAgentName(configPath);
     const decision = resolvePermission(document, { agent, via: "config" }, "ingest");
     if (decision.verdict === "deny") {
       issues.push({

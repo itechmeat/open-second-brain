@@ -110,6 +110,8 @@ export interface RunDoctorOptions {
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The search index stamp read, passed through to the context. */
   readonly readIndexStamp: (vault: string) => string | null;
+  /** What the checks read of the host, passed through to the context. */
+  readonly host: import("./host.ts").DoctorHost;
 }
 
 /**

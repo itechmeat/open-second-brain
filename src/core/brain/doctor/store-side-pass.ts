@@ -89,6 +89,7 @@ export function runStoreSideDoctor(
     protectToOwner: opts.protectToOwner,
     platformDirsEnv: opts.platformDirsEnv,
     readIndexStamp: opts.readIndexStamp,
+    host: opts.host,
     searchOperations: opts.searchOperations,
   };
   for (const check of storeSideChecks(opts.installationChecks ?? installationChecks())) {

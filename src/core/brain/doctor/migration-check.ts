@@ -35,7 +35,6 @@
  * removes the list the migration wrote.
  */
 
-import { resolveAutoLegacyRemoval } from "../../config.ts";
 import { relocationSurface } from "../../store-migration/move-into-vault.ts";
 import { pathPresent } from "../../vault-unexaminable.ts";
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from "node:fs";
@@ -280,7 +279,7 @@ function transitionFindings(ctx: DoctorCheckContext, out: DoctorFindings): void 
   const states = cohortStates(cohort);
   // The tree leaves on its own unless this machine turned that off
   // (`auto_legacy_removal`, `store-migration/auto-removal.ts`).
-  const automaticRemoval = resolveAutoLegacyRemoval(ctx.configPath ?? undefined);
+  const automaticRemoval = ctx.host.resolveAutoLegacyRemoval(ctx.configPath ?? undefined);
   if (cohort.pending.length > 0) {
     const pending = cohort.pending.map((d) => d.device);
     out.uncertain.push({

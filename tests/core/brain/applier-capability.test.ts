@@ -61,6 +61,7 @@ import {
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../../src/core/serving/diagnostic-host.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { hygieneGate } from "../../helpers/upkeep-ports.ts";
@@ -272,6 +273,7 @@ describe("write-guard placement is identical across the three appliers", () => {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         protectToOwner: restrictToOwner,
         env: process.env,
         dryRun: true,
@@ -309,6 +311,7 @@ describe("write-guard placement is identical across the three appliers", () => {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         protectToOwner: restrictToOwner,
         env: process.env,
         dryRun: false,

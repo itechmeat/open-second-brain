@@ -45,6 +45,7 @@ import {
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../../../src/core/serving/diagnostic-host.ts";
 import { searchOperations } from "../../../helpers/search-ports.ts";
 
 let bench: MigrationBench | null = null;
@@ -83,6 +84,7 @@ test("a dead evidenced_by of a stored preference is pruned in the store", () => 
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     readIndexStamp: attestationIndexStamp,
+    host: diagnosticHost,
     protectToOwner: restrictToOwner,
     env: process.env,
     dryRun: true,
@@ -101,6 +103,7 @@ test("a dead evidenced_by of a stored preference is pruned in the store", () => 
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     readIndexStamp: attestationIndexStamp,
+    host: diagnosticHost,
     protectToOwner: restrictToOwner,
     env: process.env,
     dryRun: false,
@@ -115,6 +118,7 @@ test("a dead evidenced_by of a stored preference is pruned in the store", () => 
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     readIndexStamp: attestationIndexStamp,
+    host: diagnosticHost,
     protectToOwner: restrictToOwner,
     env: process.env,
     dryRun: false,
@@ -170,6 +174,7 @@ test("a held private preference stays private when its evidence is pruned", () =
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     readIndexStamp: attestationIndexStamp,
+    host: diagnosticHost,
     protectToOwner: restrictToOwner,
     env: process.env,
     dryRun: false,
@@ -224,6 +229,7 @@ test("the prune writes nothing while the fold it reads may miss a record", () =>
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     readIndexStamp: attestationIndexStamp,
+    host: diagnosticHost,
     protectToOwner: restrictToOwner,
     env: process.env,
     dryRun: false,
@@ -267,6 +273,7 @@ test("a pruned evidence link leaves the stored prose of the preference too", () 
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     readIndexStamp: attestationIndexStamp,
+    host: diagnosticHost,
     protectToOwner: restrictToOwner,
     env: process.env,
     dryRun: false,
@@ -358,6 +365,7 @@ test("the pruned evidence list stays the agent's, so a later dream refresh super
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
@@ -499,6 +507,7 @@ test("a retired rule whose prose an earlier release stored with its list shows t
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
@@ -577,6 +586,7 @@ function repairWithStep(afterPlan: () => void, policy: typeof testRulePolicy = t
     policy,
     platformDirsEnv: processDirsEnv(),
     readIndexStamp: attestationIndexStamp,
+    host: diagnosticHost,
     protectToOwner: restrictToOwner,
     env: process.env,
     dryRun: false,

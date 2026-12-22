@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9092938 bytes
-# Maximum unpacked size: 31146685 bytes
+# Maximum packed size: 9095077 bytes
+# Maximum unpacked size: 31153480 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -585,11 +585,11 @@ src/core/brain/doctor/git-tracked-state-check.ts
 src/core/brain/doctor/health/batch-inflation.ts
 src/core/brain/doctor/health/concept-gap.ts
 src/core/brain/doctor/health/contradiction.ts
-src/core/brain/doctor/health/iso-time.ts
 src/core/brain/doctor/health/reconcile.ts
 src/core/brain/doctor/health/remediation.ts
 src/core/brain/doctor/health/stale-claim.ts
 src/core/brain/doctor/health/thesis.ts
+src/core/brain/doctor/host.ts
 src/core/brain/doctor/inbox-archive-check.ts
 src/core/brain/doctor/installation-checks.ts
 src/core/brain/doctor/lane-id-check.ts
@@ -1802,6 +1802,7 @@ src/core/search/vocabulary.ts
 src/core/search/walker.ts
 src/core/search/watch-runner.ts
 src/core/search/with-timeout.ts
+src/core/serving/diagnostic-host.ts
 src/core/serving/drain-state.ts
 src/core/serving/drain.ts
 src/core/serving/http.ts

@@ -64,8 +64,7 @@ import {
   isoDateAt,
   isoSecondAt,
 } from "../../../paths/index.ts";
-import { jaccard, tokenise } from "../../../text/index.ts";
-import { parseIsoUtc } from "./iso-time.ts";
+import { jaccard, tokenise, parseIsoUtc } from "../../../text/index.ts";
 import {
   assertLaneWrite,
   lanePageExists,

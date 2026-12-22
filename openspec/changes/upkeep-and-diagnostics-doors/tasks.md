@@ -54,7 +54,7 @@ C comes before D in `src/mcp/tool-error-codes.ts`, B before E in `src/core/searc
 | H door, declaration, importers | 5.1 to 5.6 | G, R | new `index.ts`, `open.ts`, `module.json`; `docs/module-catalogue.json` and `.md`, `docs/module-store-remainder.md`, `src/core/reliability/probe.ts`, `boundaries/`; the importers of design Decision 7 | `dream-door`: `dream.ts`, `summary.ts`, `dream-tools.ts`, `brief-view-tools.ts`, `review-candidates.ts`, `src/cli/dream/run.ts`; `topics-door`: `digest.ts`, `brief-view-tools.ts`, `src/cli/dream/run.ts`; `pulse-board-door`: `src/cli/dream/run.ts`; the generated files with every module being declared |
 | J0 the fields of the context | 6.0 | none | new `src/core/brain/doctor/host.ts`; doctor `check.ts`, two members added | `dream-door`: `check.ts` |
 | I ports of the doctor, free files | 6.1 | J0, J1, C, E, K | doctor: every file but `check.ts` and those of J2, `git-tracked-state-check.ts` included | `human-view-door`: `board-check.ts`, `view-writer-check.ts` |
-| J2 ports of the doctor, shared files | 6.3 | I | doctor `run.ts`, `store-side-pass.ts`, `dream-owner-check.ts`, `dream-queue-check.ts`, `dream-replay-check.ts`, `dream-trigger-check.ts`, `inbox-archive-check.ts`, `migration-check.ts`; new `src/mcp/diagnostic-host.ts` | `dream-door`: the first seven; `topics-door` and `pulse-board-door`: `dream-owner-check.ts`, `dream-replay-check.ts`; `task-board-door`: the options of the pass in `run.ts` |
+| J2 ports of the doctor, shared files | 6.3 | I | doctor `run.ts`, `store-side-pass.ts`, `dream-owner-check.ts`, `dream-queue-check.ts`, `dream-replay-check.ts`, `dream-trigger-check.ts`, `inbox-archive-check.ts`, `migration-check.ts`; new `src/core/serving/diagnostic-host.ts` | `dream-door`: the first seven; `topics-door` and `pulse-board-door`: `dream-owner-check.ts`, `dream-replay-check.ts`; `task-board-door`: the options of the pass in `run.ts` |
 | L refusals of the doctor | 7.1, 7.2 | I, J2, H | the doctor files of design Decision 5 | as J2 |
 | M door, declaration, importers | 8.1 to 8.5 | L, H | new `index.ts`, `open.ts`, `module.json`; removed `src/core/brain/health/edit-history.ts` with its row in `docs/modules/forwarding-paths.md`, and doctor `health/iso-time.ts`; `src/core/store/state-digest-check.ts` and its new home; the commands and tools of design Decision 7 | `dream-door`: `summary.ts`; the generated files as in H |
 | N acceptance | 9.1 to 9.7 | H, M | tests, contract pages, this folder | none |
@@ -125,10 +125,11 @@ The tests extend files that exist where one fits, so that one isolated test edit
 
 ## 6. Ports of the doctor (Decision 4)
 
-- [ ] 6.0 Write the type `DoctorHost` in `host.ts` and add it and the environment to the context and the options in `check.ts`.
+- [x] 6.0 Write the type `DoctorHost` in `host.ts` and add it and the environment to the context and the options in `check.ts`.
 - [ ] 6.1 Convert the checks after the merged correction, the alias verdicts, the health files, the remediation and the repair. The two checks take the environment of their context.
-- [ ] 6.2 Add `derivedStoreGitState` to the existing `reader.ts` after `host-file-and-history-guards` is merged. Its answers equal those of the check on a repository, a linked worktree, a folder without git and a machine without git.
-- [ ] 6.3 Write the record in `src/mcp/diagnostic-host.ts` and pass it from every caller of `runDoctor` and `applyRepair`. A test shows that each member is identical to its owner's export and that the file imports nothing of `mcp`. Convert the shared files and the installation checks, and pass the three upkeep groups. The option `installationChecks` and its tests stay as they are.
+- [x] 6.2 Add `derivedStoreGitState` to the existing `reader.ts` after `host-file-and-history-guards` is merged. Its answers equal those of the check on a repository, a linked worktree, a folder without git and a machine without git.
+- [x] 6.3.1 Write the record in `src/core/serving/diagnostic-host.ts` and pass it from every caller of `runDoctor` and `applyRepair`. A test shows that each member is identical to its owner's export and that the file imports no entry unit. Convert every check, the installation checks and the repair to the host members; the two checks that read the environment of the process take that of their context. A pass and a repair refuse a record that lacks a member before their first read.
+- [ ] 6.3.2 Convert the shared files to the operations of 6.1 and pass the three upkeep groups. The option `installationChecks` and its tests stay as they are.
 
 ## 7. Refusals of the doctor (Decision 5)
 
@@ -138,7 +139,8 @@ The tests extend files that exist where one fits, so that one isolated test edit
 ## 8. Door and declaration of the doctor (Decisions 7 and 8)
 
 - [ ] 8.1 Write the door test, then `open.ts` and `index.ts`. The group `semantic` does not load `run.ts`.
-- [ ] 8.2 Remove the forwarding file of the edit history with its register row, once the open pull request the row names no longer imports it, and the ISO delegate. Move the state digest check to its new file and end its row. Write `module.json`, the catalogue row and the outcome of Hypothesis 15.
+- [x] 8.2.1 Remove the ISO delegate `src/core/brain/doctor/health/iso-time.ts`; its five importers take the parser from the `core/text` door.
+- [ ] 8.2.2 Remove the forwarding file of the edit history with its register row, once the open pull request the row names no longer imports it. Move the state digest check to its new file and end its row. Write `module.json`, the catalogue row and the outcome of Hypothesis 15.
 - [ ] 8.3 Run the four commands of 5.3.
 - [ ] 8.4 Move the commands and tools of design Decision 7. `brain trigger` opens the doctor only for a scan. Trace each.
 - [ ] 8.5 Write `docs/modules/core/brain/doctor.md` and the promise test.

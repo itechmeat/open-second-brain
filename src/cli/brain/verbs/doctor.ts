@@ -47,6 +47,7 @@ import {
 import { readSingleLine } from "../rollback-prompt.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
+import { loadDiagnosticHost } from "../../../core/serving/index.ts";
 
 /**
  * One reported issue, machine-readable: the record the doctor produced
@@ -207,6 +208,7 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
   // One value for the whole run: the repair, its preview and the plain pass.
   const searchOperations = await searchConfigOperations(config ?? defaultConfigPath());
 
+  const diagnosticHost = await loadDiagnosticHost();
   const { attestationIndexStampReader, resolveSearchConfig } = await (
     await import("../../../core/search/index.ts")
   )
@@ -270,6 +272,7 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
             platformDirsEnv: processDirsEnv(),
             protectToOwner: restrictToOwner,
             readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+            host: diagnosticHost,
             env: process.env,
             dryRun: true,
             agent: resolveBrainAgent(flags, config),
@@ -307,6 +310,7 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+        host: diagnosticHost,
         searchOperations,
         env: process.env,
         dryRun,
@@ -340,6 +344,7 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+        host: diagnosticHost,
         dbPath: doctorDbPath(vault, config, searchOperations, { resolveSearchConfig }),
         searchOperations,
         // Checks that read a config gate (the recall-channel coverage check reads

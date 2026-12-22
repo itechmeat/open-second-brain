@@ -44,7 +44,7 @@ import {
 import { isAlreadyRecorded } from "../../core/brain/repeat-call.ts";
 import { resolveSessionScope } from "../../core/brain/session-scope.ts";
 import { MCPError } from "../protocol.ts";
-import { INVALID_PARAMS } from "../../core/serving/index.ts";
+import { INVALID_PARAMS, loadDiagnosticHost } from "../../core/serving/index.ts";
 import { TOOL_ERROR_CODE } from "../tool-error-codes.ts";
 import {
   contextReach,
@@ -235,6 +235,7 @@ async function toolBrainTrigger(
     .stamp();
   if (operation === "scan") {
     // Only a scan runs the doctor pass, so only it loads what the pass reads.
+    const diagnosticHost = await loadDiagnosticHost();
     const policy = {
       ...(await openRulePolicy()),
       ...(await (await import("../rule-claims-operations.ts")).doctorReadOperations()),
@@ -260,6 +261,7 @@ async function toolBrainTrigger(
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+            host: diagnosticHost,
             searchOperations,
           },
           defaultConfigPath(),

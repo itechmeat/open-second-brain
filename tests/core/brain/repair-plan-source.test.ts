@@ -31,6 +31,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../../src/core/serving/diagnostic-host.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 
 let tmp: string;
@@ -97,6 +98,7 @@ function doctorIssues(): ReadonlyArray<DoctorIssue> {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -117,6 +119,7 @@ describe("planRepair derives its plan from the findings it is given", () => {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         protectToOwner: restrictToOwner,
         env: process.env,
         issues: doctorIssues(),
@@ -128,6 +131,7 @@ describe("planRepair derives its plan from the findings it is given", () => {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         protectToOwner: restrictToOwner,
         env: process.env,
         configPath: defaultConfigPath(),
@@ -145,6 +149,7 @@ describe("planRepair derives its plan from the findings it is given", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       issues: withoutWalGap,
@@ -170,6 +175,7 @@ describe("planRepair derives its plan from the findings it is given", () => {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         protectToOwner: restrictToOwner,
         env: process.env,
         configPath: defaultConfigPath(),
@@ -180,6 +186,7 @@ describe("planRepair derives its plan from the findings it is given", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       issues: captured,
@@ -200,6 +207,7 @@ describe("planRepair derives its plan from the findings it is given", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       issues,
@@ -223,6 +231,7 @@ describe("a finding that cannot carry a fixer's input is named, not skipped", ()
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         protectToOwner: restrictToOwner,
         env: process.env,
         issues,
@@ -247,6 +256,7 @@ describe("a finding that cannot carry a fixer's input is named, not skipped", ()
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         protectToOwner: restrictToOwner,
         env: process.env,
         issues,
@@ -282,6 +292,7 @@ describe("plans for the existing fixable classes are unchanged", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       configPath: defaultConfigPath(),
@@ -324,6 +335,7 @@ describe("plans for the existing fixable classes are unchanged", () => {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         protectToOwner: restrictToOwner,
         env: process.env,
         configPath: defaultConfigPath(),

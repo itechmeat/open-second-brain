@@ -41,7 +41,8 @@ import {
   type LessonApprovalRow,
   type LessonsBlockPlan,
 } from "../../rules/lessons-promotion.ts";
-import { RULES_BLOCK_ID, RulesBlockError, readRulesBlock } from "../../install/rules-block.ts";
+import { RULES_BLOCK_ID } from "../../paths/index.ts";
+import type { DoctorHost } from "./host.ts";
 
 /** How a managed lessons block grades, in the census-registered vocabulary. */
 export const LESSONS_BLOCK_STATE = Object.freeze({
@@ -151,6 +152,7 @@ function gradeFile(
   configPath: string,
   env: Readonly<Record<string, string | undefined>>,
   policy: import("../../rules/lessons-promotion.ts").LessonsPromotionPolicy,
+  host: Pick<DoctorHost, "readRulesBlock" | "RulesBlockError">,
 ): Grade | null {
   // Defense in depth beside candidateFiles: any caller handing this
   // grader a ledger-supplied string gets the same fixed-list guard
@@ -164,9 +166,9 @@ function gradeFile(
   }
   let extracted: string | null;
   try {
-    extracted = readRulesBlock(path, RULES_BLOCK_ID.lessons);
+    extracted = host.readRulesBlock(path, RULES_BLOCK_ID.lessons);
   } catch (err) {
-    if (err instanceof RulesBlockError) {
+    if (err instanceof host.RulesBlockError) {
       return {
         state: LESSONS_BLOCK_STATE.drifted,
         staleIds: [],
@@ -234,6 +236,7 @@ export function lessonsBlockStates(
     readonly configPath: string;
     readonly env: Readonly<Record<string, string | undefined>>;
     readonly policy: import("../../rules/lessons-promotion.ts").LessonsPromotionPolicy;
+    readonly host: Pick<DoctorHost, "readRulesBlock" | "RulesBlockError">;
   },
 ): ReadonlyArray<LessonsBlockStateRow> {
   let ledger: ReadonlyArray<LessonApprovalRow>;
@@ -262,7 +265,16 @@ export function lessonsBlockStates(
   }
   for (const file of candidates) {
     try {
-      const grade = gradeFile(vault, file, ledger, now, opts.configPath, opts.env, opts.policy);
+      const grade = gradeFile(
+        vault,
+        file,
+        ledger,
+        now,
+        opts.configPath,
+        opts.env,
+        opts.policy,
+        opts.host,
+      );
       if (grade !== null) {
         rows.push({
           file,
@@ -302,7 +314,16 @@ export const lessonsBlockCheck: DoctorCheck = {
     for (const file of candidateFiles(ledger)) {
       let grade: Grade | null;
       try {
-        grade = gradeFile(ctx.vault, file, ledger, ctx.now, ctx.configPath, ctx.env, ctx.policy);
+        grade = gradeFile(
+          ctx.vault,
+          file,
+          ledger,
+          ctx.now,
+          ctx.configPath,
+          ctx.env,
+          ctx.policy,
+          ctx.host,
+        );
       } catch (err) {
         out.issues.push({
           severity: "warning",

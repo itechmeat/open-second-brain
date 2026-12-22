@@ -12,6 +12,7 @@ import {
 } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
+import { loadDiagnosticHost } from "../../../core/serving/index.ts";
 
 /**
  * `o2b brain health` - print the semantic-health report (contradictory
@@ -26,6 +27,7 @@ export async function cmdBrainHealth(argv: string[]): Promise<number> {
   const { vault } = brainVerbContext(flags);
 
   let result;
+  const diagnosticHost = await loadDiagnosticHost();
   const { attestationIndexStampReader } = await (
     await import("../../../core/search/index.ts")
   )
@@ -42,6 +44,7 @@ export async function cmdBrainHealth(argv: string[]): Promise<number> {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+        host: diagnosticHost,
         searchOperations: await searchConfigOperations(defaultConfigPath()),
       },
       defaultConfigPath(),

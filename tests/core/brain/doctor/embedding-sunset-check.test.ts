@@ -18,6 +18,7 @@ import { searchOperations } from "../../../helpers/search-ports.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../../../src/core/serving/diagnostic-host.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -94,6 +95,7 @@ function run(survey: EmbeddingSunsetSurvey, now: Date = NOW): RunResult {
       platformDirsEnv: processDirsEnv(),
       searchOperations,
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       vault,
       now,
       configPath,
@@ -163,6 +165,7 @@ describe("the SHIPPED survey reaches the warning, with no fixture", () => {
         platformDirsEnv: processDirsEnv(),
         searchOperations,
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         vault,
         now: NOW,
         configPath,
@@ -271,6 +274,7 @@ describe("an operator declaration layers over the survey, end to end", () => {
         platformDirsEnv: processDirsEnv(),
         searchOperations,
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         vault,
         now,
         configPath,

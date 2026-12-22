@@ -1955,11 +1955,13 @@ const SERVING_LEAVES: ReadonlyArray<string> = [
 /**
  * What the serving door may not reach by static run-time imports: the
  * transports and the drain, the token lookup, the shared control, lock,
- * C library, listener, descriptor channel and watch module, the
+ * C library, listener, descriptor channel and watch module, the host
+ * record of the diagnostics, the
  * configuration, the install environment, the token store, the pulse
  * watch, and the built-ins they load.
  */
 const SERVING_HEAVY: ReadonlyArray<string> = [
+  "src/core/serving/diagnostic-host.ts",
   "src/core/serving/http.ts",
   "src/core/serving/stdio.ts",
   "src/core/serving/drain.ts",

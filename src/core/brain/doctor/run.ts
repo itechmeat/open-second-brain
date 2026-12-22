@@ -97,6 +97,7 @@ import { removedToolReferenceCheck } from "./removed-tool-checks.ts";
 import { makeStaleDependencyCheck } from "./stale-dependency-check.ts";
 import { auditStaleDependencies } from "../../upkeep/stale-dependency.ts";
 import { frozenVaultCheck } from "./frozen-check.ts";
+import type { DoctorHost } from "./host.ts";
 import { deviceStateCheck } from "./device-state-check.ts";
 import { adoptConflictsCheck } from "./adopt-conflicts-check.ts";
 import { laneFolderCollisionCheck, laneIdMisfiledCheck } from "./lane-id-check.ts";
@@ -434,6 +435,7 @@ export function runDoctor(
   // Asked before any check: a check that fails soft would report a
   // missing reader as one more thing it could not measure.
   requireDoctorPolicy(opts?.policy, "runDoctor");
+  requireDoctorHost(opts?.host, "runDoctor");
   // The doctor writes nothing: a shard gone since this machine read it is
   // reported, and no shard is recorded as seen.
   // One pass verifies each store byte once: a shard the pass reads again
@@ -755,6 +757,7 @@ function runArchivedTreePass(
     platformDirsEnv: opts.platformDirsEnv,
     searchOperations: opts.searchOperations,
     readIndexStamp: opts.readIndexStamp,
+    host: opts.host,
     // On a switched vault the link targets are the store's record pages
     // plus two directory listings (the Brain/ root and its log folder, the
     // log days a retirement's `retired_by` names); no walk of the tree.
@@ -921,6 +924,7 @@ function resolveContext(
     platformDirsEnv: opts.platformDirsEnv,
     searchOperations: opts.searchOperations,
     readIndexStamp: opts.readIndexStamp,
+    host: opts.host,
     knownBasenames: opts.policy.collectAllBasenames(vault, opts.policy, {
       site: CONTEXT_SITE,
       consequence:
@@ -989,6 +993,28 @@ export function requireDoctorPolicy(policy: DoctorPolicy, consumer: string): voi
       `${consumer} requires the policy value ORPHAN_SESSION_SITE from the caller`,
     );
   }
+}
+
+/** The host members a pass and a repair read, asserted before any check runs. */
+const DOCTOR_HOST_MEMBERS = Object.freeze([
+  "discoverConfig",
+  "readDeviceId",
+  "resolveAgentName",
+  "resolveAutoLegacyRemoval",
+  "resolveRecallInjectEnabled",
+  "permissionWarningSinkFor",
+  "derivedStoreGitState",
+  "findLegacyDisciplineJobs",
+  "runDisciplineReport",
+  "yesterdayWindow",
+  "readRulesBlock",
+  "RulesBlockError",
+  "selfHealUpgradeLockAdvice",
+] as const satisfies ReadonlyArray<keyof DoctorHost>);
+
+/** Refuse by name, before any read or write, a host record that lacks a member. */
+export function requireDoctorHost(host: DoctorHost, consumer: string): void {
+  requirePolicyOperations(host, DOCTOR_HOST_MEMBERS, consumer);
 }
 
 /** Subsystem name the shared context reports an unreadable path under. */

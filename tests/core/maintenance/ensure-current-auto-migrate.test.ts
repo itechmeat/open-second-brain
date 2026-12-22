@@ -8,6 +8,7 @@
  * a fresh install starts nothing; a switched machine skips the step.
  */
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { diagnosticHost } from "../../../src/core/serving/diagnostic-host.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
@@ -716,6 +717,7 @@ describe("the managed-file upgrade and the migration", () => {
             searchOperations,
             policy: testRulePolicy,
             ...doctorHost(),
+            host: diagnosticHost,
             env: process.env,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             configPath,

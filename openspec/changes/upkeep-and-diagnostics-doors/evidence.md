@@ -48,6 +48,19 @@ Done the same way, each behaviour alone.
 | A group holds the bindings of their files | `upkeep-door.test.ts` | one member replaced by a wrapper | the identity of the member |
 | Nothing is written on a frozen vault | `freeze-write-lane.test.ts`, `upkeep-promises.test.ts` | the refusal of the freeze gate | no refusal |
 
+## The host values of the doctor
+
+| Guard | Test | Behaviour disabled | Failed assertion |
+| --- | --- | --- | --- |
+| A pass refuses a record that lacks a member | `doctor/diagnostic-host.test.ts` | the check at the start of `runDoctor` removed | the pass throws `MissingOperationError` with the name of the member |
+| A repair refuses before the pass inside it | the same | the check at the start of `applyRepair` removed | the refusal names `applyRepair` |
+| The rerank check reads the environment of its pass | `doctor/rerank-health-check.test.ts` | the environment of the process read again | the finding names the provider of the given environment |
+| The check of the dream queue reads the environment of its pass | `dream-agent/doctor-status.test.ts` | the environment of the process read again | `dream-agent-unset` is reported for an environment without the command |
+| The states of a lessons block use the reader of the caller | `doctor/lessons-block-check.test.ts` | the host value not handed on | the state of the block is `current` |
+| The check of tracked files uses the git reader of the caller | `doctor/git-tracked-state-check.test.ts` | the host value not handed on | one error for a committed store |
+
+Each run was made in a disposable copy, and the file was restored after it.
+
 ## A case that does not hold
 
 G7 with a planned folder `Brain/shared-folder` that holds `page.md` (mode 644), replaced after the plan by a link to the folder `notes` of the same vault, which holds a `page.md` of mode 644 too. The step for `Brain/shared-folder` is skipped. The step for `Brain/shared-folder/page.md` is applied, and `notes/page.md` has mode 600 afterwards. With the same link to a folder outside the vault nothing changes.

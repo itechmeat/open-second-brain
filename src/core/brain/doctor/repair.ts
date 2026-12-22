@@ -44,13 +44,13 @@
  *     lifecycle provenance or break a required field.
  */
 
+import type { DoctorHost } from "./host.ts";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import type { SearchConfigOperations } from "../../search/index.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
 import { basename, join } from "node:path";
 
 import { normalizeAgentArgument } from "../../agent-identity.ts";
-import { resolveAgentName } from "../../config.ts";
 import { renderUnifiedDiff } from "../../diff.ts";
 import type { TransportReach } from "../../graph/transport-reach.ts";
 import { vaultRelative } from "../../path-safety.ts";
@@ -60,7 +60,7 @@ import type { FrontmatterMap } from "../../types.ts";
 import { UnclassifiedRepairCodeError, requireMechanicalRepair } from "../applier-capability.ts";
 
 import type { KnownBasenamesPort } from "./check.ts";
-import { requireDoctorPolicy, runDoctor } from "./run.ts";
+import { requireDoctorHost, requireDoctorPolicy, runDoctor } from "./run.ts";
 import { MARKDOWN_NEUTRALIZE_MODE } from "../text/neutralize-markdown.ts";
 import { scanDanglingWorkruns, WORKRUN_PHASE } from "../../dream/dream-workrun.ts";
 import {
@@ -569,6 +569,8 @@ export interface PlanRepairOptions {
   readonly configPath: string;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly readIndexStamp: (vault: string) => string | null;
+  /** What the doctor pass and the repair read of the host. */
+  readonly host: DoctorHost;
   /** What a resolution of the search configuration takes from its caller. */
   readonly searchOperations: SearchConfigOperations;
   /**
@@ -625,6 +627,7 @@ export function planRepair(vault: string, opts: PlanRepairOptions): RepairPlan {
       opts.protectToOwner,
       opts.platformDirsEnv,
       opts.readIndexStamp,
+      opts.host,
       opts.searchOperations,
       opts.configPath,
       opts.policy,
@@ -670,6 +673,7 @@ function collectDoctorIssues(
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
   readIndexStamp: (vault: string) => string | null,
+  host: DoctorHost,
   searchOperations: SearchConfigOperations,
   configPath: string,
   policy: import("./check.ts").DoctorPolicy,
@@ -688,6 +692,7 @@ function collectDoctorIssues(
       protectToOwner,
       platformDirsEnv,
       readIndexStamp,
+      host,
       searchOperations,
       policy,
     },
@@ -737,6 +742,8 @@ export interface ApplyRepairOptions {
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly readIndexStamp: (vault: string) => string | null;
+  /** What the doctor pass and the repair read of the host. */
+  readonly host: DoctorHost;
   /** What a resolution of the search configuration takes from its caller. */
   readonly searchOperations: SearchConfigOperations;
   /** True previews without writing; false performs the fixes. */
@@ -827,6 +834,7 @@ function repairRefs(item: RepairItem): ReadonlyArray<string> {
  */
 export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutcome {
   requireDoctorPolicy(opts?.policy, "applyRepair");
+  requireDoctorHost(opts?.host, "applyRepair");
   // Vault-identity write guard (context-integrity-gates, Unit J), placed
   // per the one rule the three appliers now share: at the entry point,
   // before any other work, and only when the call will write. A dry run
@@ -849,6 +857,7 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
         protectToOwner: opts.protectToOwner,
         platformDirsEnv: opts.platformDirsEnv,
         readIndexStamp: opts.readIndexStamp,
+        host: opts.host,
         searchOperations: opts.searchOperations,
         configPath: opts.configPath,
       })
@@ -858,6 +867,7 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
         protectToOwner: opts.protectToOwner,
         platformDirsEnv: opts.platformDirsEnv,
         readIndexStamp: opts.readIndexStamp,
+        host: opts.host,
         searchOperations: opts.searchOperations,
         configPath: opts.configPath,
         issues: view.keep(
@@ -870,6 +880,7 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
             opts.protectToOwner,
             opts.platformDirsEnv,
             opts.readIndexStamp,
+            opts.host,
             opts.searchOperations,
             opts.configPath,
             opts.policy,
@@ -905,7 +916,8 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
     });
   }
 
-  const agent = normalizeAgentArgument(opts.agent ?? null) ?? resolveAgentName(opts.configPath);
+  const agent =
+    normalizeAgentArgument(opts.agent ?? null) ?? opts.host.resolveAgentName(opts.configPath);
   const timestamp = isoSecondAt({ nowMs: (opts.now ?? new Date()).getTime() });
   const approved = opts.approvedTargets === undefined ? null : new Set(opts.approvedTargets);
   const applied: AppliedFix[] = [];

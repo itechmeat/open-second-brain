@@ -13,9 +13,8 @@
 import { basename, dirname, resolve } from "node:path";
 import {
   readSelfHealUpgradeLock,
-  selfHealUpgradeLockAdvice,
   selfHealUpgradeLockPath,
-} from "../../maintenance/self-heal-upgrade-state.ts";
+} from "../../store-migration/upgrade-state.ts";
 import { existsSync } from "node:fs";
 
 import type { DegradationNotice } from "../../integrity/index.ts";
@@ -151,7 +150,7 @@ const STALE_LOCK_CODE = "stale-lock";
  */
 export const staleLockProbe: DoctorCheck = {
   failSoft: true,
-  run({ vault }, { uncertain }) {
+  run({ vault, host }, { uncertain }) {
     // On a store-only machine this path resolves under the device-local
     // state root, which the scan does not walk, and that is deliberate: no
     // writer of this release claims the upgrade lock there. The upgrade
@@ -171,7 +170,7 @@ export const staleLockProbe: DoctorCheck = {
         pushUncertain(uncertain, {
           code: STALE_LOCK_CODE,
           path: lockPath,
-          message: selfHealUpgradeLockAdvice(readSelfHealUpgradeLock(vault, new Date())),
+          message: host.selfHealUpgradeLockAdvice(readSelfHealUpgradeLock(vault, new Date())),
         });
         continue;
       }

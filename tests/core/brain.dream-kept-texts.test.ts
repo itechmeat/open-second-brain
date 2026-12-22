@@ -34,6 +34,7 @@ import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 import { dream } from "../helpers/dream.ts";
 import { attestationIndexStamp } from "../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../src/core/serving/diagnostic-host.ts";
 import { searchOperations } from "../helpers/search-ports.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../helpers/platform.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
@@ -197,6 +198,7 @@ describe("a consumed signal whose name is taken in processed/", () => {
         searchOperations,
         protectToOwner: restrictToOwner,
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       },

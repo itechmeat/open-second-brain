@@ -23,6 +23,7 @@ import {
 import { dirname, join } from "node:path";
 
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../../src/core/serving/diagnostic-host.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
@@ -120,6 +121,7 @@ function doctor(opts: { withholdsPrivate?: true; reach?: "remote" } = {}) {
       env: process.env,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       protectToOwner: restrictToOwner,
       ...opts,
