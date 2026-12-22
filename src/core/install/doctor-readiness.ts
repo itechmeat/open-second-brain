@@ -90,12 +90,7 @@ import { delimiter, join } from "node:path";
 
 import { defaultConfigPath, discoverConfig, resolveConfiguredSecret } from "../config.ts";
 import { homedir } from "node:os";
-import { decisionThresholdsPathFor, resolveDecisionModelConfig } from "../decision-model/config.ts";
-import {
-  measuredTuning,
-  measuredTuningSummary,
-  vaultDecisionModelWarnings,
-} from "../decision-model/diagnostics.ts";
+import { openDecisionModel } from "../decision-model/index.ts";
 import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import {
   COMMAND_PROBE_VERDICT,
@@ -683,6 +678,7 @@ function readinessEnv(opts: ReadinessOptions): NodeJS.ProcessEnv {
 
 export async function probeDecisionModel(opts: ReadinessOptions): Promise<ReadinessVerdict> {
   const verdict = await decisionModelVerdict(opts);
+  const { vaultDecisionModelWarnings } = await openDecisionModel().diagnostics();
   const vaultWarnings = vaultDecisionModelWarnings(opts.vault, opts.configPath);
   if (vaultWarnings.length === 0) return verdict;
   return { ...verdict, detail: `${verdict.detail}; vault: ${vaultWarnings.join("; ")}` };
@@ -700,6 +696,8 @@ async function decisionModelVerdict(opts: ReadinessOptions): Promise<ReadinessVe
     };
   }
   const probeEnv = readinessEnv(opts);
+  const { decisionThresholdsPathFor, resolveDecisionModelConfig } =
+    await openDecisionModel().config();
   const cfg = resolveDecisionModelConfig(
     {
       config: data,
@@ -745,6 +743,7 @@ async function decisionModelVerdict(opts: ReadinessOptions): Promise<ReadinessVe
               home: opts.env["HOME"] ?? homedir(),
               env: opts.env as Readonly<Record<string, string | undefined>>,
             };
+      const { measuredTuning, measuredTuningSummary } = await openDecisionModel().diagnostics();
       const tuning = measuredTuningSummary(measuredTuning(cfg, dirsEnv));
       return {
         status: READINESS_STATUS.pass,

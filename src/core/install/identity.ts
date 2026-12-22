@@ -22,7 +22,7 @@
  * idempotent and `--check` reports no drift after an apply.
  */
 
-import { deriveRuntimeAgentName } from "../agent-identity.ts";
+import { deriveRuntimeAgentName } from "../paths/index.ts";
 import type { McpPayload, McpServerEntry } from "./types.ts";
 
 function withIdentity(entry: McpServerEntry, runtimeId: string): McpServerEntry {

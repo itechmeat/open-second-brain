@@ -7,7 +7,7 @@
  */
 
 import type { DiagnosticSignal } from "./signal.ts";
-import { WRITE_REFUSAL_NEXT_COMMAND } from "../write-refusal-exit.ts";
+import { WRITE_REFUSAL_NEXT_COMMAND } from "../../../text/index.ts";
 import { ATTESTATION_CHECK_CODE, RECEIPT_CONTENT_DRIFT_CODE } from "./check-codes.ts";
 import {
   ATTESTATION_STORE_DAMAGED_CODE,

@@ -1,0 +1,3 @@
+{
+  "src/core/install/doctor-readiness.ts": ["src/core/decision-model/open.ts"]
+}

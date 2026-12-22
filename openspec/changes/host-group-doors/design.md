@@ -160,7 +160,7 @@ Whichever change merges second drops the edits the other made. Validated shims s
 
 **Small files folded into the file that is loaded with them:** `install/identity.ts` and `install/payload-equals.ts` into `install/payload-host.ts`; `pages/html-paths.ts` into the loader file of the pages door; `runtime/session-only-env.ts` into `runtime/connection-context.ts`. Nothing is left at the old path.
 
-**Direct replacements.** `pages/pulse/web-board.ts` takes `scopedRuleKey` from the `core/text` door; `serving/shared/launch.ts` takes the type `HarnessId` from the rules door; `install/friction.ts` takes `BrainConfigError` from the `core/paths` door; `install/doctor-readiness.ts` opens the groups `config` and `diagnostics` of `openDecisionModel` inside its asynchronous probes; `maintenance/upgrade.ts` takes the time functions from the owner of the shim. The constant `PULSE_WEB_PORT` goes to `pages/pulse/web-settings.ts`.
+**Direct replacements.** `pages/pulse/web-board.ts` takes `scopedRuleKey` from the `core/text` door; `serving/shared/launch.ts` takes the type `HarnessId` from the rules door; `install/friction.ts` takes `BrainConfigError` from the `core/paths` door; `install/doctor-readiness.ts` opens the groups `config` and `diagnostics` of `openDecisionModel` inside its asynchronous probes; for the two files that brings, `install/identity.ts`, until it is folded, takes the agent name rule from the `core/paths` door and `brain/policy/signals/table-states.ts` its command name from the `core/text` door; `maintenance/upgrade.ts` takes the time functions from the owner of the shim. The constant `PULSE_WEB_PORT` goes to `pages/pulse/web-settings.ts`.
 
 ## Decision 4. Operations from the caller
 
@@ -259,6 +259,7 @@ Total files at each route. The last two columns are projections. They leave out 
   - bootstrap: `brain/secrets/token-store.ts` takes the agent name check from the `core/paths` door, so `agent-identity.ts` leaves;
   - quote check: four files arrive with the policy door; the two forwarders leave, and so do `brain/session-scope.ts` and `brain/time.ts`, whose names the hook and its library take from their owners;
   - upgrade and view render: `commitments/pledges.ts`, `claims/tensions.ts` and `search/schema.ts` take the names of `graph/visibility.ts`, `graph/privacy-markers.ts` and `agent-identity.ts` from the `core/paths` door, and `pulse/identity.ts` takes the repository root from the `core/fs` door.
+- **The readiness check keeps its total without the other slices** (M). The door of the decision model and its opener arrive; `agent-identity.ts` and `brain/policy/write-refusal-exit.ts`, which only repeat names, leave, because on this route each had one importer.
 - **An ownership statement with a key kept in the store** loads the secrets door and has no measured base. Task 0.2 measures it, and the statement may load no more than then.
 - **Not traced:** serving over HTTP, the shared server and its clients, the watch service, the upgrade and migration workers, a bootstrap that mints a token, an uninstall that removes something. Tasks 0.2 and 8.1 trace them on scratch homes.
 
