@@ -55,7 +55,7 @@
 
 import { join } from "node:path";
 
-import { resolveAgentName, readDeviceId } from "../config.ts";
+import { resolveAgentName, readDeviceId, machinePlace } from "../config.ts";
 import { buildRecord, type StoreRecord } from "../store/envelope.ts";
 import { observeClock } from "../store/clock-store.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
@@ -648,7 +648,7 @@ function writeLocked(
     vault: call.vault ?? null,
     configPath: call.configPath,
     agent,
-    forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(call.configPath),
+    forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(machinePlace(call.configPath)),
   };
   let nameKey: string | null = null;
   // The hint of design D9.3: the first new notice of the batch, and whether

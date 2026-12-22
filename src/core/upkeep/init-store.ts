@@ -22,6 +22,7 @@ import {
   resolveAgentName,
   resolveDeviceId,
   resolveVault,
+  machinePlace,
 } from "../config.ts";
 import { ulidFromSeed } from "../store/ulid.ts";
 import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
@@ -96,7 +97,7 @@ export function ensureBrainStore(options: EnsureBrainStoreOptions = {}): EnsureB
   const dreamOwner =
     options.dreamOwnerFor !== undefined &&
     isNewBrain(options.dreamOwnerFor.vault, options.configPath)
-      ? claimDreamOwnerOnCreate(root, options.configPath)
+      ? claimDreamOwnerOnCreate(root, machinePlace(options.configPath))
       : null;
   bindThisDevice(root, created.storeId, options.configPath);
   return {

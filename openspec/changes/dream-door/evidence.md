@@ -24,3 +24,11 @@ One fault outside this module was seen on the way: `runMaintenance` of the maint
 `tests/contract/dream-operations.test.ts` takes each member away at each entry and expects the refusal by name with the brain unchanged, and it raises a refusal inside each catch of the scan, the retirement and both signal moves. The rows failed on the tree before the port, where no entry took operations.
 
 One hundred traced routes (commands, tools and hooks on scratch brains) were compared with the merged base: exits, printed text and written files are equal, and no route loads more files than on the base.
+
+## The place, the process and the agent programs (task 3.5)
+
+`tests/contract/dream-place.test.ts` takes each member of the three records away at each entry and expects the refusal by name with nothing written. Three entries read the environment as the default of an argument before that check; they resolve it after the check now. The same file runs a claim held by a live, a stopped and a reused process number.
+
+The status, the agent executor and the decision executor looked for the thresholds of the decision model beside the configuration the environment names. With another configuration given and no scope around the call, that was the other brain's file. They look beside the given one.
+
+The census of ambient reads lost its eight rows of this unit: fifteen direct reads of the process environment before, none after.

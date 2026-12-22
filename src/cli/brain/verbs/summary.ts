@@ -9,7 +9,7 @@
 
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { searchConfigOperations } from "../../helpers.ts";
-import { defaultConfigPath } from "../../../core/config.ts";
+import { defaultConfigPath, machinePlace } from "../../../core/config.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import { dream } from "../../../core/dream/dream.ts";
 import {
@@ -59,7 +59,7 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
     try {
       dreamSummary = dream(vault, {
         operations,
-        configPath: defaultConfigPath(),
+        place: machinePlace(defaultConfigPath()),
         policy,
         platformDirsEnv: processDirsEnv(),
         warn: permissionWarningSinkFor(vault),

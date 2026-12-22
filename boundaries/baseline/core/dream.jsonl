@@ -1,12 +1,3 @@
-{"rule":"C2","file":"src/core/dream/queue/agent-check.ts","count":1}
-{"rule":"C2","file":"src/core/dream/queue/agent-executor.ts","count":2}
-{"rule":"C2","file":"src/core/dream/queue/decision-executor.ts","count":1}
-{"rule":"C2","file":"src/core/dream/queue/status-view.ts","count":3}
-{"rule":"C2","file":"src/core/dream/trigger/check.ts","count":3}
-{"rule":"C2","file":"src/core/dream/trigger/outcome.ts","count":1}
-{"rule":"C2","file":"src/core/dream/trigger/record.ts","count":4}
-{"rule":"C2","file":"src/core/dream/trigger/status.ts","count":1}
-{"rule":"C3","file":"src/core/dream/queue/agent-check.ts","external":"node:child_process"}
 {"rule":"D1","file":"src/core/dream/owner/status.ts","target":"src/core/brain/policy/load.ts"}
 {"rule":"D1","file":"src/core/dream/queue/agent-executor.ts","target":"src/core/decision-model/config.ts"}
 {"rule":"D1","file":"src/core/dream/queue/decision-executor.ts","target":"src/core/decision-model/config-types.ts"}

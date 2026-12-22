@@ -33,14 +33,13 @@
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { resolveVault } from "../../config.ts";
 import { beginWorkerLogAttempt, workerLogAttemptHeader } from "../../store-migration/worker-log.ts";
 import { isLockContention } from "../../store/local-lock.ts";
 import { processLockHeld } from "../../store/process-lock.ts";
-import { processAlive } from "../../runtime/process-alive.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
 import type { ConfigDiscovery } from "../../types.ts";
 import { dreamStopped, openDreamOwnerStore } from "../owner/gate.ts";
+import type { DreamPlace, DreamProcess } from "../place.ts";
 import type { DreamOwner } from "../owner/fold.ts";
 import { dreamPassLockTarget, readDreamOwner } from "../owner/owner.ts";
 import {
@@ -90,6 +89,9 @@ export interface DueCheckInput {
   /** The host operations that build and start the detached dream worker. */
   readonly launcher: DetachedCommandLauncher;
   readonly config: ConfigDiscovery;
+  /** This machine under `config`. */
+  readonly place: DreamPlace;
+  readonly process: DreamProcess;
   readonly storeRoot: string;
   readonly recordPath: string;
   readonly now: () => number;
@@ -169,6 +171,7 @@ export function judgeClaim(
   nowMs: number,
   grace: number,
   passLockHeld: () => boolean,
+  processAlive: DreamProcess["processAlive"],
 ): ClaimVerdict {
   // No claim, or one that cannot be read now: nothing says its worker ended.
   if (seen.kind === "absent" || seen.kind === "inconclusive") return "standing";
@@ -189,16 +192,16 @@ export function judgeClaim(
 /** The due path. Throws only what the caller swallows; never waits for a lock holder. */
 export function dueDreamDayCheck(input: DueCheckInput): DreamDayCheckResult {
   const launcher = requireDetachedLauncher(input.launcher, "dream day check");
-  const { config, storeRoot, recordPath } = input;
+  const { config, place, storeRoot, recordPath } = input;
   const nowMs = input.now();
   const today = isoDateAt({ nowMs: nowMs });
   const update = (change: (r: DreamTriggerRecord) => DreamTriggerRecord | null) =>
     updateDreamTriggerRecord(recordPath, storeRoot, change);
 
-  const vault = input.vault !== undefined ? input.vault : resolveVault(config.path);
+  const vault = input.vault !== undefined ? input.vault : place.vault();
   // A stopped brain starts no worker and records nothing: the next check looks again.
   if (dreamStopped(vault)) return NOTHING;
-  const opened = openDreamOwnerStore(vault, config.path);
+  const opened = openDreamOwnerStore(vault, place);
   if (opened.store === null || !opened.store.partitions.has("shared")) {
     // A legacy tree is the served vault's own: the record is the store
     // root's, shared by every vault served on this machine, so it is not
@@ -258,7 +261,7 @@ export function dueDreamDayCheck(input: DueCheckInput): DreamDayCheckResult {
   const log = dreamWorkerLogPath(store);
   mkdirSync(dirname(log), { recursive: true });
   const command = launcher.command();
-  const token = createClaim(claimPath, nowMs);
+  const token = createClaim(claimPath, nowMs, input.process.pid);
   if (token === null) {
     const grace = claimGraceMs(config.path, input.env);
     // Judged again under the claim's lock: a claim replaced since, or a
@@ -270,7 +273,13 @@ export function dueDreamDayCheck(input: DueCheckInput): DreamDayCheckResult {
       removeClaimIf(claimPath, (seen) => {
         judged = true;
         unreadable = seen.kind === "unreadable";
-        verdict = judgeClaim(seen, nowMs, grace, () => processLockHeld(passLock, input.now));
+        verdict = judgeClaim(
+          seen,
+          nowMs,
+          grace,
+          () => processLockHeld(passLock, input.now),
+          input.process.processAlive,
+        );
         return verdict !== "standing";
       });
     } catch (err) {
@@ -330,7 +339,7 @@ export function dueDreamDayCheck(input: DueCheckInput): DreamDayCheckResult {
     }));
     beginWorkerLogAttempt(
       log,
-      workerLogAttemptHeader(new Date(nowMs), `started by process ${process.pid}`),
+      workerLogAttemptHeader(new Date(nowMs), `started by process ${input.process.pid}`),
     );
     // The worker runs on the vault the check served, not the one its own
     // config would resolve to; a check that served none starts a worker

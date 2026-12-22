@@ -1,5 +1,7 @@
 import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
-import { defaultConfigPath } from "../../core/config.ts";
+import { RUNNING_PROCESS } from "../../core/runtime/process-alive.ts";
+import { AGENT_PROGRAMS } from "../../core/runtime/run-program.ts";
+import { defaultConfigPath, machinePlace } from "../../core/config.ts";
 /**
  * `brain_dream` (task 3.19): the dream pass and its dry-run preview,
  * with the gate overrides, the reach-scoped rows and the change list the
@@ -206,7 +208,7 @@ export async function toolBrainDream(
   const operations = await loadDreamOperations();
   const previewScope = previewReadable !== undefined ? { previewReadable } : {};
   // The machine config the dream owner gate reads (`dream-owner/gate.ts`).
-  const configOpt = { configPath: ctx.configPath ?? defaultConfigPath() };
+  const place = machinePlace(ctx.configPath ?? defaultConfigPath());
 
   // Single-step requests (no-dead-ends, Unit E - operator surface).
   // Deliberately checked before any environment work: a step the pass
@@ -245,7 +247,7 @@ export async function toolBrainDream(
           operations,
           healEnrichment: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null).healEnrichment,
           safeguard: toolSafeguard(ctx, OPERATION.dream),
-          ...configOpt,
+          place,
           ...(onProgress ? { onProgress } : {}),
         }),
       };
@@ -283,15 +285,13 @@ export async function toolBrainDream(
       host: dreamPassHost(
         BOARD_HOST,
         PULSE_VIEW_OPERATIONS,
-        action === "apply"
-          ? await PULSE_VIEW_OPERATIONS.boardPage.load(configOpt.configPath)
-          : null,
+        action === "apply" ? await PULSE_VIEW_OPERATIONS.boardPage.load(place.configPath) : null,
       ),
       now,
       platformDirsEnv: processDirsEnv(),
       warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
       safeguard: toolSafeguard(ctx, OPERATION.dream),
-      ...configOpt,
+      place,
       readable,
       ...(agent ? { agentName: agent } : {}),
       ...(onProgress ? { onProgress } : {}),
@@ -369,13 +369,13 @@ export async function toolBrainDream(
         return {
           action,
           run_id: runIdArg,
-          removed: discardDreamBundle(ctx.vault, configOpt.configPath, runIdArg!),
+          removed: discardDreamBundle(ctx.vault, place, runIdArg!),
         };
       }
       default: {
         return {
           action,
-          bundles: listDreamBundles(ctx.vault, configOpt.configPath).map((b) => ({
+          bundles: listDreamBundles(ctx.vault, place.configPath).map((b) => ({
             run_id: b.runId,
             status: b.status,
             staged_at: b.stagedAt,
@@ -408,7 +408,7 @@ export async function toolBrainDream(
     const preview = dream(
       vault,
       {
-        configPath: configOpt.configPath,
+        place,
         operations,
         policy,
         platformDirsEnv: processDirsEnv(),
@@ -451,7 +451,8 @@ export async function toolBrainDream(
     platformDirsEnv: processDirsEnv(),
     boardHost: BOARD_HOST,
     o2bCommand,
-    configPath: configOpt.configPath,
+    place,
+    agentHost: AGENT_PROGRAMS,
     ...(nowDate ? { runAt: nowDate } : {}),
     ...(deadlineMs !== undefined ? { deadlineMs } : {}),
     ...(agent ? { agent } : {}),
@@ -461,14 +462,14 @@ export async function toolBrainDream(
   // The wall clock the day record is kept on (change
   // `dream-session-trigger`, design D4).
   const passStartedAt = new Date();
-  if (!dryRun) assertDreamOwner(vault, { live: true, ...configOpt });
+  if (!dryRun) assertDreamOwner(vault, { live: true, place });
   // The trigger's claim for the whole live run (front door, pass and
   // outcome), so a session's day check does not start a second one. A
   // claim another run holds throws lock contention here, before the
   // front door, as the pass lock refuses a second pass.
   const releaseRunClaim = dryRun
     ? () => {}
-    : holdDreamRunClaim(ctx.configPath ?? defaultConfigPath(), callerEnv());
+    : holdDreamRunClaim(place, RUNNING_PROCESS, callerEnv());
   let summary: ReturnType<typeof dream>;
   try {
     const closedQuestions =
@@ -483,7 +484,7 @@ export async function toolBrainDream(
       recordDreamOutcome(vault, {
         protectToOwner: ctx.protectToOwner,
         platformDirsEnv: processDirsEnv(),
-        configPath: configOpt.configPath,
+        place,
         startedAt: passStartedAt,
         result,
         by: "mcp",
@@ -508,12 +509,12 @@ export async function toolBrainDream(
           ...(agent ? { agentName: agent } : {}),
           ...(gates !== undefined ? { gates } : {}),
           ...(onProgress ? { onProgress } : {}),
-          configPath: configOpt.configPath,
+          place,
         },
         dreamPassHost(
           BOARD_HOST,
           PULSE_VIEW_OPERATIONS,
-          dryRun ? null : await PULSE_VIEW_OPERATIONS.boardPage.load(configOpt.configPath),
+          dryRun ? null : await PULSE_VIEW_OPERATIONS.boardPage.load(place.configPath),
         ),
       );
     } catch (exc) {

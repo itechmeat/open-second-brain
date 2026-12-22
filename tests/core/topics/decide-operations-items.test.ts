@@ -2,6 +2,7 @@
  * The `event-kind`, `question-resolved` and `milestone-done` operations
  * (change `dream-closed-questions`, design D3, task 2.1).
  */
+import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { dreamWorkOperation } from "../../../src/core/dream/queue/operations.ts";
@@ -17,7 +18,7 @@ import { TOPIC_MILESTONE_KIND, TOPIC_QUESTION_KIND } from "../../../src/core/top
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 
 let f: ClosedFixture;
-const context = () => ({ store: f.a, vault: null, now: f.still() });
+const context = () => ({ store: f.a, place: testPlace(), vault: null, now: f.still() });
 
 beforeEach(() => {
   f = closedFixture();

@@ -500,7 +500,7 @@ function executeRetires(input: DreamApplyInput): RetireOutcome {
   // preference, and when one is there the fold is read afresh (below).
   // The evidence gate keeps reading the snapshot: its counters decide
   // only whether to skip, never what to write.
-  const held = heldPreferences(operations, vault);
+  const held = heldPreferences(operations, vault, input.configPath);
   const retiredHere = new Set<string>();
 
   for (const r of plan.retires) {
@@ -623,14 +623,15 @@ function executeRetires(input: DreamApplyInput): RetireOutcome {
 function heldPreferences(
   operations: DreamOperations,
   vault: string | null,
+  configPath: string,
 ): HeldPreferences | null {
-  if (!operations.preferencesStoreOnly(vault)) return null;
+  if (!operations.preferencesStoreOnly(vault, configPath)) return null;
   // Marked before the read: a record that lands between the two is seen as
   // appended since, so it is checked rather than missed.
-  const store = configuredStore();
+  const store = configuredStore(configPath);
   const mark = store === null ? null : markEvents(store);
   const entries = new Map<string, StorePreference>();
-  for (const [id, entry] of readStoreEntities()?.preferences ?? []) {
+  for (const [id, entry] of readStoreEntities(configPath)?.preferences ?? []) {
     if (!id.startsWith("pref-") || !entry.state.exists || operations.isRetiredEntry(entry))
       continue;
     entries.set(id.slice("pref-".length), entry);
@@ -697,7 +698,7 @@ function settleSignalName<T extends { readonly id: string; readonly path: string
 function settleSignalNames(input: DreamApplyInput): void {
   const { operations, vault, plan } = input;
   const { writeWarning } = input.host;
-  if (vault === null || operations.signalsStoreOnly(vault)) return;
+  if (vault === null || operations.signalsStoreOnly(vault, input.configPath)) return;
   for (const [key, sig] of plan.signalsToMove) {
     plan.signalsToMove.set(key, settleSignalName(vault, sig));
   }
@@ -721,12 +722,12 @@ function moveConsumedSignals(input: DreamApplyInput): string[] {
   const { operations, vault, plan } = input;
   const { writeWarning } = input.host;
   const moved: string[] = [];
-  const storeOnly = operations.signalsStoreOnly(vault);
+  const storeOnly = operations.signalsStoreOnly(vault, input.configPath);
   // Held across the moves: recording one signal's move does not change
   // whether another is live or private, and each append would otherwise
   // rebuild the fold to judge the next one. Another writer's change reads
   // the store again (`holdStoreEntities`).
-  const held = storeOnly ? holdStoreEntities() : null;
+  const held = storeOnly ? holdStoreEntities(input.configPath) : null;
   if (held !== null) {
     return storeSignalMoves(
       input,
@@ -793,8 +794,8 @@ function archiveStaleSignals(input: DreamApplyInput): string[] {
   const { writeWarning } = input.host;
   const archived: string[] = [];
   if (plan.signalsToArchive.size === 0) return archived;
-  const storeOnly = operations.signalsStoreOnly(vault);
-  const held = storeOnly ? holdStoreEntities() : null;
+  const storeOnly = operations.signalsStoreOnly(vault, input.configPath);
+  const held = storeOnly ? holdStoreEntities(input.configPath) : null;
   if (held !== null) {
     return storeSignalMoves(
       input,
@@ -870,6 +871,7 @@ function storeSignalMoves(
   }
   const result = operations.writeStoreSignalStates({
     vault,
+    configPath: input.configPath,
     moves,
     authority: DREAM_AUTHORITY,
     held,

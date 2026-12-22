@@ -2,6 +2,7 @@
  * The `human-readable` operation (change `dream-closed-questions`,
  * design D3, task 2.1).
  */
+import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { dreamWorkOperation } from "../../../src/core/dream/queue/operations.ts";
@@ -67,9 +68,10 @@ describe("human-readable", () => {
     const item = f.items("human-readable").find((i) => i.id === id)!;
     const op = dreamWorkOperation("human-readable")!;
     expect(op.validate({ value: { provider: "p", model: "m", p: 0.1 } }, item)).toBeNull();
-    expect(op.currentInput(item, { store: f.a, vault: null, now: f.still() })?.input_hash).toBe(
-      item.body.input_hash,
-    );
+    expect(
+      op.currentInput(item, { place: testPlace(), store: f.a, vault: null, now: f.still() })
+        ?.input_hash,
+    ).toBe(item.body.input_hash);
     appendRecord(f.a, {
       partition: "shared",
       stream: "log",
@@ -77,6 +79,8 @@ describe("human-readable", () => {
       agent: "seed",
       body: { authority: "agent", record: note, keep: false },
     });
-    expect(op.currentInput(item, { store: f.a, vault: null, now: f.still() })).toBeNull();
+    expect(
+      op.currentInput(item, { place: testPlace(), store: f.a, vault: null, now: f.still() }),
+    ).toBeNull();
   });
 });

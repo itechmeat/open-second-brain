@@ -1,3 +1,4 @@
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { testDreamOperations } from "../../../helpers/dream-operations.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
@@ -292,7 +293,7 @@ describe("dream replay: private inputs stay out of shared", () => {
       operations: testDreamOperations,
       policy: testRulePolicy,
       now,
-      configPath: passConfig,
+      place: testPlace(passConfig),
       platformDirsEnv: processDirsEnv(),
     };
     const pass = openReplayPass(

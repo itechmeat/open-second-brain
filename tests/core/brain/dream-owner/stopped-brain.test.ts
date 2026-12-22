@@ -5,6 +5,7 @@
  * and every change of the work queue. A refused pass spends no claim, hands
  * no role over, starts no worker and records no failed day.
  */
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -84,11 +85,13 @@ describe("a migration holds this machine", () => {
     const before = digest();
     const res = await run("run");
     expect(res.stderr).toContain(HELD);
-    expect(dreamOwnerStatus(f.vault, { look: true }, f.configPath).releasedTo).toBeNull();
-    expect(maintainDreamOwner(f.vault, f.configPath)).toBeNull();
+    expect(
+      dreamOwnerStatus(f.vault, { look: true }, testPlace(f.configPath)).releasedTo,
+    ).toBeNull();
+    expect(maintainDreamOwner(f.vault, testPlace(f.configPath))).toBeNull();
     expect(digest()).toEqual(before);
     releaseMigrationGate(vault, RUN);
-    expect(maintainDreamOwner(f.vault, f.configPath)).toBe("dev-b");
+    expect(maintainDreamOwner(f.vault, testPlace(f.configPath))).toBe("dev-b");
   });
 
   test("a refused pass does not spend the one catch-up of a fresh claim", async () => {
@@ -129,7 +132,7 @@ describe("a migration holds this machine", () => {
     const queue = dreamQueueOn(f.store("dev-a"), {
       vault: f.vault,
       writer: "o2b",
-      configPath: f.configPath,
+      place: testPlace(f.configPath),
     });
     const item = (subject: string) =>
       produceWork(queue, {
@@ -158,7 +161,7 @@ describe("a migration holds this machine", () => {
 });
 
 test("a migration that began while the pass lock was waited for refuses the pass", () => {
-  const gate = assertDreamOwner(f.vault, { live: true, configPath: f.configPath });
+  const gate = assertDreamOwner(f.vault, { live: true, place: testPlace(f.configPath) });
   stop();
   let ran = false;
   expect(() =>
@@ -170,7 +173,7 @@ test("a migration that began while the pass lock was waited for refuses the pass
 });
 
 test("a pass stopped after its first write does not say that nothing was written", () => {
-  const gate = assertDreamOwner(f.vault, { live: true, configPath: f.configPath });
+  const gate = assertDreamOwner(f.vault, { live: true, place: testPlace(f.configPath) });
   let message = "";
   try {
     underDreamPassLock(f.vault, gate as Exclude<typeof gate, { status: "preview" }>, () => {

@@ -41,7 +41,7 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-graduatio
 - [x] 1.3 G1: the interrupted pass on a brain without a store.
 - [x] 1.4 G2 and G3: the failed snapshot and the restore.
 - [x] 1.5 G4: the bundle applied and not archived, in `dream-stage-lifecycle.test.ts`.
-- [ ] 1.6 G5 for `dream run`, the lane, the tools, the scan and the staged forms, with the scope of the correction in place. The second run, without the scope, lists the calls that lack a parameter; it is green at the end of section 3.
+- [x] 1.6 G5 for `dream run`, the lane, the tools, the scan and the staged forms, with the scope of the correction in place. The second run, without the scope, lists the calls that lack a parameter; at the end of section 3 only the calls of other units that Decision 4 lists are left.
 - [x] 1.7 G7: two brains in one process, with a failed claim release in each.
 
 ## 2. Names and ledgers (design Decisions 3 and 6)
@@ -58,7 +58,7 @@ Each of 3.4 to 3.6 begins with the failing rows of G6 for its port and brings th
 - [x] 3.2 The refusal helpers and the two error classes that become subclasses.
 - [ ] 3.3 Add the read groups `dreamPass` and `dreamScan` of rules, `dreamSettings` of policy, with door tests, group types and lines of the contract pages. Done. The group `laneRepair` of store migration waits for the door of that module; until then `dream.ts` imports the repair itself.
 - [x] 3.4 D1 and D2 with `pass-operations.ts`; then every caller of a pass and of the scan, tests through one fixture. Write `tests/contract/dream-operations.test.ts`.
-- [ ] 3.5 D3, D4, D5 and D7. Remove every ambient read the command of the context lists. Pass the configuration as a value through every call the second run of G5 names, among them those of `replay/window.ts`, `dream-report.ts` and `queue/decision-executor.ts`; add no use of `withConfigFile`. Exercise a live, a stopped and a reused process number.
+- [x] 3.5 D3, D4, D5 and D7. Remove every ambient read the command of the context lists. Pass the configuration as a value through every call the second run of G5 names, among them those of `replay/window.ts`, `dream-report.ts` and `queue/decision-executor.ts`; add no use of `withConfigFile`. Exercise a live, a stopped and a reused process number.
 - [ ] 3.6 D6 and the groups of the decision model in the two executors and the status. Compare prompts, limits, thresholds and records with the base through a fake provider and a fake launcher.
 
 ## 4. Refusals (design Decision 5)

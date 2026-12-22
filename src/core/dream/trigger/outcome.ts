@@ -29,9 +29,14 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { discoverConfig, defaultConfigPath } from "../../config.ts";
 import { isLockBusy, isLockContention } from "../../store/local-lock.ts";
-import { DreamNotOwnerError, isDreamStop, openDreamOwnerStore } from "../owner/gate.ts";
+import type { DreamPlace, DreamProcess } from "../place.ts";
+import {
+  DreamNotOwnerError,
+  isDreamStop,
+  openDreamOwnerStore,
+  requireDreamPlace,
+} from "../owner/gate.ts";
 import { readDreamOwner, withDreamPassLock } from "../owner/owner.ts";
 import {
   describeWaitingGroup,
@@ -48,7 +53,6 @@ import {
   DREAM_TRIGGER_RETRY_CAP_MS,
   type DreamRunBy,
 } from "./constants.ts";
-import { processAlive } from "../../runtime/process-alive.ts";
 import {
   OPERATION,
   resolveSafeguardTimeoutMs,
@@ -61,6 +65,7 @@ import {
   dreamTriggerLocation,
   dreamTriggerRecordPath,
   dreamTriggerStoreExists,
+  requireDreamProcess,
   updateDreamTriggerRecord,
   type DreamRunOutcome,
   type DreamTriggerRecord,
@@ -320,32 +325,25 @@ export function readReplayFacts(vault: string | null, configPath: string, at: Da
  */
 export function readQueueFacts(
   vault: string | null,
-  configPath: string,
+  place: DreamPlace,
   now: number,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
-  env: Readonly<Record<string, string | undefined>> = process.env,
+  given?: Readonly<Record<string, string | undefined>>,
 ): { readonly facts: QueueFacts; readonly note: string | null } {
-  const configOpt = { configPath };
-  const status = queueStatus(
-    vault,
-    { ...configOpt, now, protectToOwner, platformDirsEnv },
-    configPath,
-  );
+  requireDreamPlace(place, "readQueueFacts");
+  const env = given ?? place.dirs().env;
+  const status = queueStatus(vault, { place, now, protectToOwner, platformDirsEnv });
   if (!status.available) return { facts: null, note: null };
   // Per item, by why it waits: a use in shadow or private evidence the
   // chain may not receive is not answered by another pass.
-  const { answerable, unanswerable } = readyByAnswerability(
-    status,
-    {
-      ...configOpt,
-      env,
-      now,
-      protectToOwner,
-      platformDirsEnv,
-    },
-    configPath,
-  );
+  const { answerable, unanswerable } = readyByAnswerability(status, {
+    place,
+    env,
+    now,
+    protectToOwner,
+    platformDirsEnv,
+  });
   const facts = {
     unreadable: status.unreadable,
     privateUnknown: status.private === "unknown",
@@ -353,17 +351,13 @@ export function readQueueFacts(
     unanswerable,
   };
   if (Object.keys(unanswerable).length === 0) return { facts, note: null };
-  const groups = waitingByOperation(
-    status,
-    {
-      ...configOpt,
-      env,
-      now,
-      protectToOwner,
-      platformDirsEnv,
-    },
-    configPath,
-  ).filter((g) => unanswerable[g.operation] !== undefined);
+  const groups = waitingByOperation(status, {
+    place,
+    env,
+    now,
+    protectToOwner,
+    platformDirsEnv,
+  }).filter((g) => unanswerable[g.operation] !== undefined);
   const note =
     "Dream closed the day with work nothing on this machine answers: " +
     groups.map((g) => describeWaitingGroup(g)).join("; ") +
@@ -389,17 +383,20 @@ export function readQueueFacts(
  * Returns the release, which never throws.
  */
 export function holdDreamRunClaim(
-  configPath: string,
+  place: DreamPlace,
+  process: DreamProcess,
   env: Readonly<Record<string, string | undefined>>,
   now: () => number = Date.now,
 ): () => void {
+  requireDreamPlace(place, "holdDreamRunClaim");
+  requireDreamProcess(process, "holdDreamRunClaim");
   let path: string;
   let grace: number;
   try {
-    const storeRoot = configuredTriggerStoreRoot(discoverConfig(configPath));
+    const storeRoot = configuredTriggerStoreRoot(place.config(), place);
     if (!dreamTriggerStoreExists(storeRoot)) return NO_RELEASE;
-    path = dreamTriggerClaimPath(dreamTriggerRecordPath(storeRoot));
-    grace = runClaimGraceMs(configPath, env);
+    path = dreamTriggerClaimPath(dreamTriggerRecordPath(storeRoot, place.dirs()));
+    grace = runClaimGraceMs(place.configPath, env);
     mkdirSync(dirname(path), { recursive: true });
   } catch {
     return NO_RELEASE;
@@ -408,7 +405,7 @@ export function holdDreamRunClaim(
   for (let attempt = 0; attempt < 2; attempt++) {
     let token: string | null;
     try {
-      token = createClaim(path, now(), process.pid);
+      token = createClaim(path, now(), process.pid, process.pid);
     } catch {
       return NO_RELEASE;
     }
@@ -417,7 +414,7 @@ export function holdDreamRunClaim(
     try {
       removeClaimIf(path, (seen) => {
         if (seen.kind === "absent") return false;
-        if (runClaimStands(seen, now(), grace)) judged.standing = seen;
+        if (runClaimStands(seen, now(), grace, process.processAlive)) judged.standing = seen;
         return judged.standing === null;
       });
     } catch (err) {
@@ -466,6 +463,7 @@ export function runClaimStands(
   seen: Exclude<ClaimSeen, { kind: "absent" }>,
   nowMs: number,
   grace: number,
+  processAlive: DreamProcess["processAlive"],
 ): boolean {
   if (seen.kind === "inconclusive") return true;
   const age = nowMs - claimMadeAt(seen);
@@ -514,7 +512,7 @@ function message(err: unknown): string {
 export interface RecordDreamOutcomeOptions {
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
-  readonly configPath: string;
+  readonly place: DreamPlace;
   /** Wall clock when the pass started (its day is the day closed). */
   readonly startedAt: Date;
   /** The pass's result, or what it threw. */
@@ -568,6 +566,7 @@ export function recordDreamOutcomeResult(
   options: RecordDreamOutcomeOptions,
 ): DreamOutcomeRecording {
   const { result } = options;
+  const place = requireDreamPlace(options.place, "recordDreamOutcome");
   if ("threw" in result) {
     // A frozen brain or a migration stopped it: no attempt failed, and the
     // day stays open for the first check after the stop.
@@ -582,13 +581,11 @@ export function recordDreamOutcomeResult(
     }
   }
   try {
-    const opened = openDreamOwnerStore(vault, options.configPath);
+    const opened = openDreamOwnerStore(vault, place);
     if (opened.store === null) return SKIPPED;
     const store = opened.store;
     if (!store.partitions.has("shared")) return SKIPPED;
-    const { storeRoot, recordPath: path } = dreamTriggerLocation(
-      discoverConfig(options.configPath),
-    );
+    const { storeRoot, recordPath: path } = dreamTriggerLocation(place.config(), place);
     const now = options.now ?? Date.now;
     const written = withDreamPassLock(store, () => {
       const owner = readDreamOwner(store).owner;
@@ -605,13 +602,13 @@ export function recordDreamOutcomeResult(
         try {
           const queue = readQueueFacts(
             vault,
-            options.configPath,
+            place,
             endedAt.getTime(),
             options.protectToOwner,
             options.platformDirsEnv,
           );
           const completion = dayCompletion(
-            readReplayFacts(vault, options.configPath, options.startedAt),
+            readReplayFacts(vault, place.configPath, options.startedAt),
             queue.facts,
           );
           end = { kind: "returned", completion, note: queue.note };

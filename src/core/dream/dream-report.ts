@@ -60,6 +60,8 @@ export interface DreamReportInput {
   readonly retiredIds: ReadonlyMap<string, string>;
   /** True when the invoking agent differs from the vault's declared primary. */
   readonly isNonPrimary: boolean;
+  /** The machine config the events and the ledgers are written under. */
+  readonly configPath: string;
   readonly callerAgent: string;
   /** The dream owner of a brain that has one (`dream-owner/`); absent on an unbound brain. */
   readonly owner?: { readonly device: string; readonly agent: string };
@@ -119,7 +121,7 @@ export function writeDreamLog(input: DreamReportInput): void {
   };
   const flush = (): void => {
     if (audit === undefined) {
-      appendLogEvents(vault, raw);
+      appendLogEvents(vault, raw, { configPath: input.configPath });
     } else {
       const tagged: BrainLogEntry[] = [];
       raw.forEach((entry, index) => {
@@ -127,7 +129,7 @@ export function writeDreamLog(input: DreamReportInput): void {
         if (audit.existing.has(effect)) return;
         tagged.push({ ...entry, body: { ...entry.body, window: audit.window, effect } });
       });
-      appendLogEvents(vault, tagged);
+      appendLogEvents(vault, tagged, { configPath: input.configPath });
     }
     raw.length = 0;
     subjects.length = 0;
@@ -262,14 +264,15 @@ export function writeDreamLog(input: DreamReportInput): void {
   // fired. A below-threshold run never touches the ledger, so its
   // absence is the byte-identical opt-out.
   if (input.rollupPlan.fired && input.rollupProductionComplete !== false) {
-    writeRollupLedger(vault, input.rollupPlan.ledger);
+    writeRollupLedger(vault, input.rollupPlan.ledger, input.configPath);
   }
 
   // Cross-topic promotion (t_642bc2b8): persist the advanced per-owner
   // daily budget beside the rollup ledger, under the same discipline -
   // written only when a promotion actually fired, through the shared
   // atomic writer.
-  if (input.crossTopicLedger) writeCrossTopicLedger(vault, input.crossTopicLedger);
+  if (input.crossTopicLedger)
+    writeCrossTopicLedger(vault, input.crossTopicLedger, input.configPath);
 }
 
 /**

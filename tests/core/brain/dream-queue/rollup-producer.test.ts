@@ -1,3 +1,4 @@
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { testDreamOperations } from "../../../helpers/dream-operations.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
@@ -137,7 +138,7 @@ beforeEach(() => {
   claimDreamOwner(store(), "claude", { writer: "o2b", authority: "human" });
   withDeviceId("dev-a", () => {
     try {
-      assertDreamOwner(vault, { live: true, configPath });
+      assertDreamOwner(vault, { live: true, place: testPlace(configPath) });
     } catch {
       // the first look notes the claim
     }
@@ -315,7 +316,7 @@ describe("produceRollupWork", () => {
       },
     };
   }
-  const queue = () => dreamQueueOn(store(), { vault, writer: "o2b", configPath });
+  const queue = () => dreamQueueOn(store(), { vault, writer: "o2b", place: testPlace(configPath) });
 
   test("rollup apply refuses a target that climbs with backslashes, as Windows would read it", () => {
     for (const name of ["..\\..\\escape.md", "a/..\\../escape.md", "a/../escape.md"]) {
@@ -335,7 +336,7 @@ describe("produceRollupWork", () => {
             agent: "agent",
             model: "model",
           },
-          { store: store(), vault, now: Date.now(), configPath },
+          { store: store(), vault, now: Date.now(), place: testPlace(configPath) },
         ),
       ).toThrow("not under Brain/rollups/");
     }
@@ -373,7 +374,7 @@ describe("produceRollupWork", () => {
           agent: "agent",
           model: "model",
         },
-        { store: otherStore, vault, now: Date.now(), configPath: otherConfig },
+        { store: otherStore, vault, now: Date.now(), place: testPlace(otherConfig) },
       );
       expect(
         readStreamRecords(otherRoot, "private", { stream: "events" }).records.filter(
@@ -515,7 +516,7 @@ describe("produceRollupWork", () => {
     const current = dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.currentInput(currentHigher, {
       store: store(),
       vault,
-      configPath,
+      place: testPlace(configPath),
       now: NOW.getTime(),
     });
     expect(current).toEqual({

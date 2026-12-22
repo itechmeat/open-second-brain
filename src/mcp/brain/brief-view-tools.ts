@@ -1,6 +1,6 @@
 import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
 import { contextVault, openRulePolicy } from "../tool-contract.ts";
-import { defaultConfigPath } from "../../core/config.ts";
+import { defaultConfigPath, machinePlace } from "../../core/config.ts";
 /**
  * The per-view brief handlers (task 3.19): the morning brief, the
  * compiled digest, the daily, weekly and monthly reviews, the operator
@@ -588,7 +588,7 @@ export async function toolBrainOperatorSummary(
       dreamSummary = dream(ctx.vault, {
         operations,
         policy,
-        configPath: ctx.configPath ?? defaultConfigPath(),
+        place: machinePlace(ctx.configPath ?? undefined),
         platformDirsEnv: processDirsEnv(),
         warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
         dryRun: true,

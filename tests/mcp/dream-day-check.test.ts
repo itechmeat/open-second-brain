@@ -6,6 +6,7 @@
  * into the instructions of `initialize`, at local reach only. The check
  * itself is spied (`check.ts` is tested on its own); the clock is set.
  */
+import { testPlace } from "../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -142,7 +143,7 @@ describe("the dream day check of an MCP server", () => {
     await call(s);
     expect(calls).toEqual([{ notes: true }]);
     // This machine took the role: the owner check is cleared (`forget.ts`).
-    forgetDreamOwnerCheck(f.configPath);
+    forgetDreamOwnerCheck(testPlace(f.configPath));
     await call(s);
     await call(s);
     expect(calls).toEqual([{ notes: true }, { notes: false }]);

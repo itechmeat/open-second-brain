@@ -4,6 +4,7 @@
  * absent member by its name before it reads or writes anything, and no
  * catch of the pass turns such a refusal into a result.
  */
+import { testPlace } from "../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -76,7 +77,7 @@ function options(operations: DreamOperations, now = NOW) {
     operations,
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
-    configPath,
+    place: testPlace(configPath),
     now,
   };
 }
@@ -138,7 +139,11 @@ describe("an absent member is refused by name before the first read or write", (
     ],
     ["scanBrain", SCAN, (o) => scanBrain(vault, { operations: o, configPath })],
     ["scanInboxForArchive", SCAN, (o) => scanInboxForArchive(vault, o, configPath)],
-    ["runDreamStep", SCAN, (o) => runDreamStep(vault, "scan", { operations: o, configPath })],
+    [
+      "runDreamStep",
+      SCAN,
+      (o) => runDreamStep(vault, "scan", { operations: o, place: testPlace(configPath) }),
+    ],
     [
       "runDoctor",
       SCAN,
@@ -181,7 +186,9 @@ describe("an absent member is refused by name before the first read or write", (
     expect(new DreamHostMissingError().name).toBe("DreamHostMissingError");
     expect(new DreamHealEnrichmentMissingError()).toBeInstanceOf(MissingOperationError);
     expect(new DreamHealEnrichmentMissingError().name).toBe("DreamHealEnrichmentMissingError");
-    expect(() => runDreamStep(vault, "heal-enrich", { configPath })).toThrow(MissingOperationError);
+    expect(() => runDreamStep(vault, "heal-enrich", { place: testPlace(configPath) })).toThrow(
+      MissingOperationError,
+    );
   });
 });
 
@@ -309,6 +316,7 @@ describe("a refusal raised inside the pass is never a result of the pass", () =>
     };
     const apply = (own: Partial<DreamHost>) =>
       applyDreamPlan({
+        configPath,
         ...options(testDreamOperations),
         vault,
         host: testDreamHost({ writeWarning: (line) => void lines.push(line), ...own }),

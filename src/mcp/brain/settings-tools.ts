@@ -19,7 +19,7 @@ import { defaultConfigPath } from "../../core/config.ts";
 import { forgetDreamOwnerCheck } from "../../core/dream/trigger/forget.ts";
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { BOARD_SETTINGS } from "../../core/board/constants.ts";
-import { resolveAgentName } from "../../core/config.ts";
+import { resolveAgentName, machinePlace } from "../../core/config.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
@@ -107,7 +107,8 @@ async function toolBrainSettings(
             // token), so the audit trail tells callers apart; the config's
             // agent on stdio.
             agent: ctx.requestIdentity?.agent ?? resolveAgentName(ctx.configPath ?? undefined),
-            forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(ctx.configPath ?? undefined),
+            forgetDreamOwnerCheck: () =>
+              forgetDreamOwnerCheck(machinePlace(ctx.configPath ?? undefined)),
           };
           const result =
             action === "set"

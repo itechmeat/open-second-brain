@@ -18,6 +18,7 @@
  * the note, which count private work too, are not shown.
  */
 
+import { machinePlace } from "../../config.ts";
 import { DREAM_AUTO_ENV } from "../../dream/trigger/constants.ts";
 import { dreamDayStatus } from "../../dream/trigger/status.ts";
 import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
@@ -32,7 +33,7 @@ const DAY_MS = 86_400_000;
 export const dreamTriggerCheck: StoreSideDoctorCheck = {
   failSoft: true,
   run(ctx: StoreSideCheckContext, out: DoctorFindings): void {
-    const status = dreamDayStatus(ctx.vault, ctx.configPath, {
+    const status = dreamDayStatus(ctx.vault, machinePlace(ctx.configPath), {
       now: ctx.now.getTime(),
     });
     if (status.owner === null) return;

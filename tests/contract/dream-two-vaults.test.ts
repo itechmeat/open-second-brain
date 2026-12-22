@@ -4,6 +4,8 @@
  * alone, and a claim one of them failed to give back is given back for that
  * one only.
  */
+import { RUNNING_PROCESS } from "../../src/core/runtime/process-alive.ts";
+import { testPlace } from "../helpers/dream-place.ts";
 import { afterEach, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { existsSync } from "node:fs";
 
@@ -56,8 +58,8 @@ function did(brain: Brain, now: Date) {
     consumed: run.moved_to_processed.length,
     changed: run.changed,
     windows: run.windows,
-    replay: replayStatus(brain.vault, { configPath: brain.configPath, now }),
-    owner: dreamOwnerStatus(brain.vault, { look: true }, brain.configPath).enforced,
+    replay: replayStatus(brain.vault, { place: testPlace(brain.configPath), now }),
+    owner: dreamOwnerStatus(brain.vault, { look: true }, testPlace(brain.configPath)).enforced,
   };
 }
 
@@ -91,9 +93,12 @@ test("a bundle staged in one brain while the other learns is applied to its own 
 
 test("a claim that one brain failed to give back is given back for that brain only", () => {
   const { given, other } = (brains = makeTwoBrains());
-  const claimOf = (brain: Brain) => dreamTriggerClaimPath(dreamTriggerRecordPath(brain.store));
+  const claimOf = (brain: Brain) =>
+    dreamTriggerClaimPath(dreamTriggerRecordPath(brain.store, processDirsEnv()));
   const hold = (brain: Brain) =>
-    holdDreamRunClaim(brain.configPath, process.env, () => FIRST.getTime());
+    holdDreamRunClaim(testPlace(brain.configPath), RUNNING_PROCESS, process.env, () =>
+      FIRST.getTime(),
+    );
   const releases = [hold(given), hold(other)];
   const lock = spyOn(localLock, "withLocalLock").mockImplementation(() => {
     throw new Error("lock busy");

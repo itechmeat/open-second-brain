@@ -196,11 +196,13 @@ export function windowLedgerRecords(input: {
  * only the owner's device ran passes before the replay, so its files are
  * the whole history. Nothing when neither file exists.
  */
-export function importedLedgerRecords(vault: string | null): LedgerRecord[] {
+export function importedLedgerRecords(vault: string | null, configPath: string): LedgerRecord[] {
   const out: LedgerRecord[] = [];
   const window = LEDGER_IMPORT_WINDOW;
-  if (existsSync(crossTopicLedgerPath(vault))) {
-    for (const [owner, day] of Object.entries(readCrossTopicLedger(vault)?.last_promoted ?? {})) {
+  if (existsSync(crossTopicLedgerPath(vault, configPath))) {
+    for (const [owner, day] of Object.entries(
+      readCrossTopicLedger(vault, configPath)?.last_promoted ?? {},
+    )) {
       out.push({
         kind: DREAM_CROSS_TOPIC_SPENT_KIND,
         body: {
@@ -212,8 +214,8 @@ export function importedLedgerRecords(vault: string | null): LedgerRecord[] {
       });
     }
   }
-  if (existsSync(rollupLedgerPath(vault))) {
-    const ledger = readRollupLedger(vault);
+  if (existsSync(rollupLedgerPath(vault, configPath))) {
+    const ledger = readRollupLedger(vault, configPath);
     for (const rung of new Set([
       ...Object.keys(ledger?.baselines ?? {}),
       ...Object.keys(ledger?.produced ?? {}),

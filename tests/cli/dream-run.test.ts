@@ -6,6 +6,7 @@
  * the outcome is recorded. The last test starts one real detached worker
  * through the day check, keeps its handle and awaits its exit.
  */
+import { testPlace } from "../helpers/dream-place.ts";
 import {
   afterEach,
   beforeEach,
@@ -355,7 +356,7 @@ describe("o2b dream run --claim", () => {
       claimPath: claimPath(),
       token: "tok1",
       vault: () => f.vault,
-      configOpt: { configPath: f.configPath },
+      place: testPlace(f.configPath),
       startedAt: () => new Date(),
       exit: (code) => exits.push(code),
     });

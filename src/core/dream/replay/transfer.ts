@@ -12,7 +12,7 @@
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { readDeviceId } from "../../config.ts";
+import type { DreamPlace } from "../place.ts";
 import type { StorePartition } from "../../store/constants.ts";
 import { compareRecords } from "../../store-engine/index.ts";
 import { readShard } from "../../store/reader.ts";
@@ -224,12 +224,12 @@ export function waitForSync(
 export function replayWaitsForSync(
   vault: string | null,
   state: DreamReplayState,
-  configPath?: string,
+  place: DreamPlace,
 ): string | null {
   void vault;
-  const store = configuredStore(configPath);
+  const store = configuredStore(place.configPath);
   if (store === null) return null;
-  const device = readDeviceId(configPath ?? null);
+  const device = place.readDeviceId();
   if (device === null) return null;
   return waitForSync({ root: store.root, device, partitions: store.partitions }, state, {
     whole: true,

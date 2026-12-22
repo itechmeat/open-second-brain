@@ -4,6 +4,7 @@
  * shape, the input an item is produced for, and the two spellings of a
  * use's name.
  */
+import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
 import { dreamWorkOperation } from "../../../src/core/dream/queue/operations.ts";
@@ -41,6 +42,7 @@ function routeItem(record: string) {
 
 function inputOf(item: ReturnType<typeof routeItem>) {
   return dreamWorkOperation("topic-route")!.currentInput(item, {
+    place: testPlace(),
     store: f.a,
     vault: null,
     now: f.still(),

@@ -3,6 +3,8 @@
  * the configured store root, an atomic write, and a missing or corrupt
  * record read as unknown.
  */
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -35,10 +37,10 @@ describe("the record's path", () => {
   test("is keyed by the configured store root, under the state root", () => {
     const configPath = join(tmp, "config.yaml");
     const config = { path: configPath, exists: true, data: { store_root: "brain-store" } };
-    const root = configuredTriggerStoreRoot(config, {});
+    const root = configuredTriggerStoreRoot(config, testPlace(config.path), {});
     // A relative root is taken from the config file's folder, as the store takes it.
     expect(root).toBe(join(tmp, "brain-store"));
-    const path = dreamTriggerRecordPath(root);
+    const path = dreamTriggerRecordPath(root, processDirsEnv());
     expect(path).toBe(
       join(
         process.env["XDG_STATE_HOME"]!,
@@ -53,9 +55,11 @@ describe("the record's path", () => {
 
   test("the store root variable wins over the config, as it does for the store", () => {
     const config = { path: join(tmp, "config.yaml"), exists: true, data: { store_root: "x" } };
-    expect(configuredTriggerStoreRoot(config, { [STORE_ROOT_ENV]: join(tmp, "env-root") })).toBe(
-      join(tmp, "env-root"),
-    );
+    expect(
+      configuredTriggerStoreRoot(config, testPlace(config.path), {
+        [STORE_ROOT_ENV]: join(tmp, "env-root"),
+      }),
+    ).toBe(join(tmp, "env-root"));
   });
 });
 
@@ -78,7 +82,7 @@ describe("the root on a machine with a vault", () => {
     process.env["OPEN_SECOND_BRAIN_CONFIG"] = path;
     delete process.env[STORE_ROOT_ENV];
     try {
-      const root = configuredTriggerStoreRoot(config, {});
+      const root = configuredTriggerStoreRoot(config, testPlace(config.path), {});
       expect(root).toBe(join(vault, STORE_VAULT_DIR));
       expect(root).toBe(resolveConfiguredStoreRoot(path).root);
     } finally {
@@ -90,15 +94,21 @@ describe("the root on a machine with a vault", () => {
 
   test("an explicit `store_root` and the environment still win over the vault's folder", () => {
     const { config } = withVault({ store_root: join(tmp, "outside") });
-    expect(configuredTriggerStoreRoot(config, {})).toBe(join(tmp, "outside"));
-    expect(configuredTriggerStoreRoot(config, { [STORE_ROOT_ENV]: join(tmp, "env-root") })).toBe(
-      join(tmp, "env-root"),
+    expect(configuredTriggerStoreRoot(config, testPlace(config.path), {})).toBe(
+      join(tmp, "outside"),
     );
+    expect(
+      configuredTriggerStoreRoot(config, testPlace(config.path), {
+        [STORE_ROOT_ENV]: join(tmp, "env-root"),
+      }),
+    ).toBe(join(tmp, "env-root"));
   });
 
   test("a root the store refuses inside the vault is kept as named, for the due path to refuse", () => {
     const { vault, config } = withVault({ store_root: join(tmp, "vault", "inside") });
-    expect(configuredTriggerStoreRoot(config, {})).toBe(join(vault, "inside"));
+    expect(configuredTriggerStoreRoot(config, testPlace(config.path), {})).toBe(
+      join(vault, "inside"),
+    );
   });
 });
 

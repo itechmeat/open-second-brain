@@ -24,10 +24,12 @@
  * declined, not attempted and broken.
  */
 
+import { AGENT_PROGRAMS } from "../../../core/runtime/run-program.ts";
+import { RUNNING_PROCESS } from "../../../core/runtime/process-alive.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
 import "../../../core/board/dream-operations.ts";
-import { resolveAgentName, defaultConfigPath } from "../../../core/config.ts";
+import { resolveAgentName, defaultConfigPath, machinePlace } from "../../../core/config.ts";
 import { dream, type DreamGateOverrides } from "../../../core/dream/dream.ts";
 import { CountGuardError, assertExpectedCount } from "../../../core/brain/count-guard.ts";
 import { DREAM_GATE_NAMES, DREAM_STEP_RUNNABLE } from "../../../core/paths/index.ts";
@@ -292,7 +294,7 @@ async function brainDream(argv: string[]): Promise<number> {
   const verbContext = brainVerbContext(flags, { vault: "optional" });
   const { config, vault } = verbContext;
   const vaultFor = (what: string): string => requireBrainVaultFor(verbContext, what);
-  const configOpt = { configPath: config };
+  const place = machinePlace(config);
 
   const agentFlag = flags["agent"];
   let agent: string;
@@ -350,7 +352,7 @@ async function brainDream(argv: string[]): Promise<number> {
         operations,
         healEnrichment: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null).healEnrichment,
         safeguard: guard(),
-        configPath: config,
+        place,
         ...(stepObservation?.sink !== undefined ? { onProgress: stepObservation.sink } : {}),
       });
     } catch (exc) {
@@ -417,7 +419,7 @@ async function brainDream(argv: string[]): Promise<number> {
         now: now ?? new Date(),
         platformDirsEnv: processDirsEnv(),
         warn: permissionWarningSinkFor(vault, config),
-        ...configOpt,
+        place,
         safeguard: guard(),
         ...stagedProgress,
         ...(agent ? { agentName: agent } : {}),
@@ -450,7 +452,7 @@ async function brainDream(argv: string[]): Promise<number> {
         now: now ?? new Date(),
         platformDirsEnv: processDirsEnv(),
         warn: permissionWarningSinkFor(vault, config),
-        ...configOpt,
+        place,
         safeguard: guard(),
         ...stagedProgress,
         ...(agent ? { agentName: agent } : {}),
@@ -496,7 +498,7 @@ async function brainDream(argv: string[]): Promise<number> {
         now: now ?? new Date(),
         platformDirsEnv: processDirsEnv(),
         warn: permissionWarningSinkFor(vault, config),
-        ...configOpt,
+        place,
         safeguard: guard(),
         ...(agent ? { agentName: agent } : {}),
       });
@@ -528,7 +530,7 @@ async function brainDream(argv: string[]): Promise<number> {
 
     if (action === "discard") {
       const runId = positional[1]!;
-      const removed = discardDreamBundle(vaultFor(`dream ${action}`), config, runId);
+      const removed = discardDreamBundle(vaultFor(`dream ${action}`), place, runId);
       if (asJson) okJson({ run_id: runId, removed });
       else ok(removed ? `discarded ${runId}` : `no staged bundle named ${runId}`);
       return 0;
@@ -596,7 +598,7 @@ async function brainDream(argv: string[]): Promise<number> {
         {
           operations,
           policy,
-          configPath: defaultConfigPath(),
+          place,
           ...(now !== null ? { now } : {}),
           platformDirsEnv: processDirsEnv(),
           warn: permissionWarningSinkFor(vault, config),
@@ -658,7 +660,8 @@ async function brainDream(argv: string[]): Promise<number> {
     platformDirsEnv: processDirsEnv(),
     boardHost: BOARD_HOST,
     o2bCommand,
-    configPath: config,
+    place,
+    agentHost: AGENT_PROGRAMS,
     ...(now !== null ? { runAt: now } : {}),
     ...(agent ? { agent } : {}),
   };
@@ -668,7 +671,7 @@ async function brainDream(argv: string[]): Promise<number> {
   // `dream-session-trigger`, design D4): the day a live pass closes is the
   // day it started in.
   const startedAt = new Date();
-  if (!dryRun) assertDreamOwner(vault, { live: true, ...configOpt });
+  if (!dryRun) assertDreamOwner(vault, { live: true, place });
   // The trigger's claim for the whole live run (front door, pass and
   // outcome), so a session's day check does not start a second one; a
   // claim another run holds refuses this run before its front door, as
@@ -676,7 +679,7 @@ async function brainDream(argv: string[]): Promise<number> {
   let releaseRunClaim = (): void => {};
   if (!dryRun) {
     try {
-      releaseRunClaim = holdDreamRunClaim(config, process.env);
+      releaseRunClaim = holdDreamRunClaim(place, RUNNING_PROCESS, process.env);
     } catch (exc) {
       if (!isLockContention(exc)) throw exc;
       return fail(`dream failed: ${describeErrorChain(exc)}`);
@@ -694,7 +697,7 @@ async function brainDream(argv: string[]): Promise<number> {
       recordDreamOutcome(vault, {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
-        configPath: config,
+        place,
         startedAt,
         result,
         by: "cli",
@@ -716,7 +719,7 @@ async function brainDream(argv: string[]): Promise<number> {
           safeguard: guard(),
           ...(sink !== undefined ? { onProgress: sink } : {}),
           ...(gates !== null ? { gates } : {}),
-          configPath: config,
+          place,
         },
         dreamPassHost(
           BOARD_HOST,

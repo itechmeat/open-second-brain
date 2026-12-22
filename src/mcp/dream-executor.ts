@@ -21,6 +21,7 @@
  * live run appends one line to the run's call log.
  */
 
+import { machinePlace } from "../core/config.ts";
 import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
 
@@ -226,7 +227,7 @@ export function openDreamExecutor(options: DreamExecutorOptions): DreamExecutorO
       reason: "no dream run: this profile starts only for a run the worker made",
     };
   }
-  const opened = openDreamOwnerStore(options.vault, options.configPath);
+  const opened = openDreamOwnerStore(options.vault, machinePlace(options.configPath));
   if (opened.store === null) return { ok: false, reason: `no brain store (${opened.reason})` };
   const server = new DreamExecutorServer(opened.store, run, token, options);
   const check = server.check();
@@ -308,7 +309,7 @@ export class DreamExecutorServer {
       writer: record.agent,
       reads: this.#reads,
       boardHost: BOARD_HOST,
-      ...(this.#options.configPath !== undefined ? { configPath: this.#options.configPath } : {}),
+      place: machinePlace(this.#options.configPath),
       ...(this.#options.now !== undefined ? { now: this.#options.now } : {}),
     });
   }

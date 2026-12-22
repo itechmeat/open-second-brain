@@ -35,7 +35,7 @@ export function withTopicPass(
   const safeguard = opts.safeguard;
   const runAt = opts.now;
   const report = runAutoTopicPlanning({
-    ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+    configPath: opts.place.configPath,
     // The run's own clock, when it has one: quiet topics and record times
     // follow the date the run is for.
     ...(runAt !== undefined ? { now: () => runAt.getTime() } : {}),

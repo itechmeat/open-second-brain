@@ -23,7 +23,6 @@
 
 import { randomUUID } from "node:crypto";
 
-import { discoverConfig, resolveConfiguredSecret, resolveVault } from "../../config.ts";
 import {
   decisionModelModeFor,
   decisionThresholdsPathFor,
@@ -57,6 +56,8 @@ import {
   type ClosedOperation,
   type ClosedUse,
 } from "../../decision-model/topic-operation-vocabulary.ts";
+import { requireDreamPlace } from "../owner/gate.ts";
+import type { DreamPlace } from "../place.ts";
 import type { DreamWorkItem } from "./fold.ts";
 import { askedOperationNames, dreamWorkAsk, dreamWorkElsewhere } from "./operations.ts";
 import {
@@ -68,7 +69,7 @@ import {
   type TakenItem,
 } from "./queue.ts";
 import type { OwnerProtection } from "../../paths/index.ts";
-import { resolveDefaultConfigPath, type PlatformDirsEnv } from "../../paths/index.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 /** The agent an answer of this executor names. */
 export const DECISION_EXECUTOR_AGENT = "decision-model";
@@ -85,8 +86,8 @@ export interface DecisionExecutorOptions {
   readonly until: number;
   /** Wall clock (default `Date.now`). */
   readonly clock?: () => number;
-  /** The machine config the decision model is configured in. */
-  readonly configPath?: string;
+  /** This machine under the config the decision model is configured in. */
+  readonly place: DreamPlace;
   /** Config environment override (tests). */
   readonly env?: Readonly<Record<string, string | undefined>>;
   /** Injected provider (tests): replaces the whole chain. */
@@ -284,24 +285,21 @@ function builds(operation: string): boolean {
 export async function runDecisionExecutor(
   queue: DreamQueue,
   options: DecisionExecutorOptions,
-  configPath: string,
 ): Promise<DecisionExecutorResult> {
+  const place = requireDreamPlace(options.place, "runDecisionExecutor");
   const clock = options.clock ?? Date.now;
-  const env = options.env ?? process.env;
+  const env = options.env ?? place.dirs().env;
   const cfg = resolveDecisionModelConfig(
     {
       env,
-      config: discoverConfig(options.configPath).data,
-      vault: queue.vault ?? resolveVault(options.configPath),
+      config: place.config().data,
+      vault: queue.vault ?? place.vault(),
       protectToOwner: options.protectToOwner,
       markSource: options.platformDirsEnv,
-      thresholdsPath: decisionThresholdsPathFor(
-        env,
-        resolveDefaultConfigPath(options.platformDirsEnv),
-      ),
-      resolveSecret: resolveConfiguredSecret,
+      thresholdsPath: decisionThresholdsPathFor({}, place.configPath),
+      resolveSecret: place.resolveSecret,
     },
-    configPath,
+    place.configPath,
   );
   if (cfg.status !== "active") return { status: "not-configured" };
   const run = options.run ?? randomUUID();
@@ -361,7 +359,7 @@ export async function runDecisionExecutor(
         config: cfg,
         protectToOwner: options.protectToOwner,
         env,
-        resolveSecret: resolveConfiguredSecret,
+        resolveSecret: place.resolveSecret,
         onRequest: () => {
           asked[operation] += 1;
         },

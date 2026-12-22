@@ -39,9 +39,9 @@ export function withViewPass(
     const at = opts.now ?? new Date();
     holdBackMisfiled({
       now: at,
-      ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+      configPath: opts.place.configPath,
     });
-    writeRuleSummary(at, opts.configPath);
+    writeRuleSummary(at, opts.place.configPath);
   } catch {
     // the next pass checks again
   }
@@ -55,7 +55,7 @@ export function withViewPass(
       stage?.start();
     },
     budgetMs: opts.viewBudgetMs ?? VIEW_DREAM_BUDGET_MS,
-    ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+    configPath: opts.place.configPath,
   });
   if (started) stage?.done();
   if (result === null) return summary;

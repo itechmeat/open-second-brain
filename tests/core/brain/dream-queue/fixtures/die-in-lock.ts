@@ -6,6 +6,7 @@
  *
  * argv: <root> <device> <stateHome> <queue|run> <run id>
  */
+import { testPlace } from "../../../../helpers/dream-place.ts";
 import { dreamQueueOn, takeWork } from "../../../../../src/core/dream/queue/queue.ts";
 import { withDreamRunLock } from "../../../../../src/core/dream/queue/run-record.ts";
 import { openStore } from "../../../../../src/core/store/store-open.ts";
@@ -33,7 +34,7 @@ const die = (): never => {
   throw new Error("still alive after SIGKILL");
 };
 if (where === "queue") {
-  takeWork(dreamQueueOn(store, { vault: null, writer: "dying" }), {
+  takeWork(dreamQueueOn(store, { place: testPlace(), vault: null, writer: "dying" }), {
     run,
     filter: () => die(),
   });

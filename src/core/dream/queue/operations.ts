@@ -28,13 +28,15 @@ import type { DecisionModelUse } from "../../decision-model/index.ts";
 import type { BoardHost } from "../../paths/index.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
 import type { StorePartition } from "../../store/constants.ts";
+import type { DreamPlace } from "../place.ts";
 import type { DreamWorkAnswer, DreamWorkItem, DreamWorkTraits } from "./fold.ts";
 
 /** Where an operation reads and writes. */
 export interface DreamWorkContext {
   readonly store: StoreHandle;
   readonly vault: string | null;
-  readonly configPath?: string;
+  /** This machine under the config of the queue. */
+  readonly place: DreamPlace;
   /** The queue's clock reading the entry point runs at (ms). */
   readonly now: number;
   /** What a long-lived caller keeps between entry points ({@link DreamWorkReads}). */

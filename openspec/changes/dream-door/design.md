@@ -120,7 +120,7 @@ The corrections add edges out of the dream folders that task 0.2 counts: from `o
 | G2 | A pass whose snapshot cannot be made, or fails part way, leaves rules and signals as they were | cases beside "dream reports the archive directory" in `snapshot-gate.test.ts`, which asserts the message and no bytes |
 | G3 | Restoring the snapshot of a pass gives back every file the pass changed, and the next pass finds the same signals | `dream-snapshot-restore.test.ts` on a brain without a store. On a store the restore is refused, held by `tests/cli/brain-snapshot-store-only.test.ts` |
 | G4 | A bundle applied but not yet archived is refused as drifted when applied again, and nothing changes | a case in `dream-stage-lifecycle.test.ts` |
-| G5 | One configuration decides every read and write, by the value that is passed | `dream-one-configuration.test.ts`: the environment names a decoy store that must stay byte-identical, for each entry. It runs a second time in a disposable copy whose `withConfigFile` only calls its argument (Decision 4, "The configuration") |
+| G5 | One configuration decides every read and write, by the value that is passed | `dream-one-configuration.test.ts`: the environment names a decoy store that must stay byte-identical, for each entry. It runs a second time in a disposable copy whose `withConfigFile` only calls its argument, where the calls Decision 4 lists are the only ones left |
 | G6 | A missing operation is refused by name before the first read or write | one case for each entry and member (Decision 5) |
 | G7 | Two brains in one process do not affect each other, a failed claim release included | `tests/contract/dream-two-vaults.test.ts` |
 
@@ -153,10 +153,10 @@ There is no common container. A function declares a `Pick` of what it reads. `dr
 | D1 `DreamOperations` | the values listed below | `dream()`, `stageDream`, `applyDreamBundle`, the replay loop, for live and dry runs | every caller of a pass, from `loadDreamOperations` |
 | D2 `DreamScanOperations`, a `Pick` of D1 | what `dream-scan.ts` reads | `scanBrain`, `scanInboxForArchive`, `runDreamStep` | `brain reject`, `inbox-archive-check.ts`, from the same composer |
 | D3 `DreamHost`, extended | today's three members; `openReceiptBatch`; `collectBetweenSteps`; `writeWarning`, which is D7 of a pass | live passes | `src/core/upkeep/maintenance/dream-pass-steps.ts`, for its five entries |
-| D4 `DreamPlace` | device id, agent name, view target, configuration path, `PlatformDirsEnv`, environment, home folder, the store root of the trigger, the switch for near-duplicate siblings | owner, queue, replay, trigger | the caller, from the resolvers it uses today |
-| D5 `DreamProcess` | `pid`, platform, `processAlive`, clock | pass lock, claims, run records, day record | the caller |
-| D6 `DreamAgentHost` | `findProgram`, `runProgram`, the probe that starts a program, `resolveConfiguredSecret`, owner protection | `agent-check.ts`, `agent-executor.ts`, `decision-executor.ts`, `status-view.ts` | the entries that run or report the agent |
-| D7 `DreamWarnings` | one writer | the direct writes to standard error | the entry, with its present stream |
+| D4 `DreamPlace` | configuration path; readers of the platform, home folder and environment, of the configuration, the served vault, the device id, the agent name and the switch for near-duplicate siblings; the view target; the reader of a secret reference; the warning writer (D7) | owner, queue, replay, trigger, reports, the work agent | the caller, from `machinePlace(configPath)` in `src/core/config.ts` |
+| D5 `DreamProcess` | `pid`, `processAlive` | pass lock, claims, run records, day record | the caller, `RUNNING_PROCESS` of `src/core/runtime/process-alive.ts` |
+| D6 `DreamAgentHost` | `findProgram`, `programVersion`, `runProgram` | `agent-check.ts`, `agent-executor.ts`, `status-view.ts` | the entries that run or report the agent, `AGENT_PROGRAMS` of `src/core/runtime/run-program.ts` |
+| D7, no port of its own | the writer is `DreamHost.writeWarning` in a live pass and `DreamPlace.writeWarning` elsewhere | the direct writes to standard error | the entry, with its present stream |
 
 **What replaces each import of another module's inside:**
 
@@ -175,6 +175,14 @@ There is no common container. A function declares a `Pick` of what it reads. `dr
 | store migration | `requireDetachedLauncher` and its type | a required member of the due step; the type from the door |
 | decision model | values of `config`, `questions`, `questions-topics`, `request-floor`, `run`, `state`, `egress-guard`, `use-thresholds`, `topic-operation-vocabulary` | its present groups `config`, `run`, `questions`, `topicQuestions`, `operations`, `thresholds`, `egress`, awaited by the two executors; the status takes them as members |
 
+**The shape of D4 to D6.** `src/core/dream/place.ts` holds their types and nothing that runs.
+
+1. A member of D4 is a reader and not a value: a role, a device id or a setting that changes during a pass is seen where it is read today. A caller that reads one twice reads it twice.
+2. The three builders stand beside the functions they bind, in files each entry loads already. A file of their own would be one file more on every route, and most routes have no slack.
+3. The wall clock stays the optional argument it is today, and owner protection stays its own argument: it is already a required value of each function that needs it, with an owner in the paths door.
+4. Every member is checked in the first statement of an entry. A default that is read from the machine before that check is a read before the refusal, so such an argument is resolved after it.
+5. The thresholds of the decision model lie beside the given configuration, whatever the environment names.
+
 The opposite direction, imports of the dream's inside by others, is Decision 7.
 
 The new groups are needed because the existing ones are too wide: for the pass they would add 29 files to `brain dream` and 17 to `brain summary` (P). A read group repeats bindings over files a pass loads today.
@@ -189,7 +197,17 @@ The new groups are needed because the existing ones are too wide: for the pass t
 1. The port carries the value. D4 holds the configuration path, each function of the unit takes it from its caller and hands it to everything it calls, and no file of the unit asks for a default.
 2. The scope is the safety net only. It stays where the correction put it, at the entries, for readers of other units deep below a pass.
 3. No new code relies on the scope alone. No slice adds a call of `withConfigFile` or `operationConfigPath`, with one exception: the listing of the staged bundles was the one entry the correction left outside the scope, and G5 found it reading the decoy store. The door test pins the present callers. A lower function that takes no configuration gets a parameter, or is listed with its owner as a call only the scope covers.
-4. The proof is the second run of G5, in a copy where the scope does nothing: it must stay green for every call of the unit. An `AsyncLocalStorage` scope also does not reach another process, so the launched worker and the agent keep getting the path by argument and environment.
+4. The proof is the second run of G5, in a copy where the scope does nothing. An entry fails there only through a call the list below names; the list is measured by a copy that logs each read the scope alone answers. An `AsyncLocalStorage` scope also does not reach another process, so the launched worker and the agent keep getting the path by argument and environment.
+
+Calls only the scope covers, because the function of the other unit takes no configuration. Each gets its parameter in the change of its owner:
+
+| Owner | Calls |
+| --- | --- |
+| storage | the lane file functions of `lane-pages.ts` that the staged forms use; `assertStoreContentWrite`, called by the write gate of a pass |
+| rules | the default device and gates inside `writePreferenceTxn`, `moveToRetired`, `wouldRewritePreference`, the signal states, the evidence days and private counts, the active page and the lessons |
+| log, snapshots, metrics, intent review | the default gates inside the log append, the snapshot gate, `appendMetric` and the intent review |
+| store migration | `repairLaneEntryIds` |
+| board, view and the tools of the server | the readers of session logs, the reach filter and the artifact store, which run around a pass and not in this unit |
 
 **Synchronous callers.** A group is awaited by the nearest asynchronous caller and its members are passed down. No synchronous function becomes asynchronous except where this table says so:
 

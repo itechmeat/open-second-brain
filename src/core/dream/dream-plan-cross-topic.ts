@@ -178,13 +178,20 @@ export function resolveCrossTopicConfig(
 }
 
 /** Persist the ledger. Called only when a promotion fired. */
-export function writeCrossTopicLedger(vault: string | null, ledger: CrossTopicLedger): void {
+export function writeCrossTopicLedger(
+  vault: string | null,
+  ledger: CrossTopicLedger,
+  configPath?: string,
+): void {
   // Vault-identity write guard (context-integrity-gates, Unit J), the
   // same discipline as the rollup ledger: the shared atomic writer
   // keeps the write-site census exactly as it was. With no vault the
   // ledger is device-local state only (design D14 item 11).
   if (vault !== null) assertVaultIdentityForWrite(vault);
-  atomicWriteFileSync(crossTopicLedgerPath(vault), `${JSON.stringify(ledger, null, 2)}\n`);
+  atomicWriteFileSync(
+    crossTopicLedgerPath(vault, configPath),
+    `${JSON.stringify(ledger, null, 2)}\n`,
+  );
 }
 
 /** One eligible source preference, projected for the pair walk. */

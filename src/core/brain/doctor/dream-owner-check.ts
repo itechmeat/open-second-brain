@@ -24,6 +24,7 @@
  * in the legacy tree, a machine with no store or no device id.
  */
 
+import { machinePlace } from "../../config.ts";
 import { DREAM_OWNER_COMMAND, DREAM_OWNER_HERE_COMMAND } from "../../dream/owner/constants.ts";
 import { configuredAgentName, dreamOwnerStatus } from "../../dream/owner/status.ts";
 import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
@@ -36,7 +37,7 @@ export const DREAM_OWNER_AGENT_DIFFERS_CODE = "dream-owner-agent-differs";
 export const dreamOwnerCheck: StoreSideDoctorCheck = {
   failSoft: true,
   run(ctx: StoreSideCheckContext, out: DoctorFindings): void {
-    const status = dreamOwnerStatus(ctx.vault, { look: false }, ctx.configPath);
+    const status = dreamOwnerStatus(ctx.vault, { look: false }, machinePlace(ctx.configPath));
     if (!status.enforced) return;
     const owner = status.owner;
     if (owner === null) {
@@ -51,7 +52,7 @@ export const dreamOwnerCheck: StoreSideDoctorCheck = {
       });
       return;
     }
-    const here = configuredAgentName(ctx.configPath);
+    const here = configuredAgentName(machinePlace(ctx.configPath));
     if (!status.isOwner && here !== null && status.declaredPrimaryAgent === here) {
       out.uncertain.push({
         code: DREAM_OWNER_ELSEWHERE_CODE,

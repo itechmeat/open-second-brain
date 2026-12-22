@@ -6,6 +6,7 @@
  * `intake.test.ts`, sharing its fixture module (the transcripts) and the
  * queue operations' fixtures.
  */
+import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
 import { readLocal } from "../../../src/core/board/action-writes.ts";
@@ -90,7 +91,13 @@ describe("a dream candidate joins a card only on the same capture (14.1d)", () =
       dreamWorkOperation(CANDIDATES)!.apply(
         item!,
         { ...item!.answer!, value: { candidates: [both.candidates[0]] } },
-        { store: e.store(), vault: e.d.e.vault, now: Date.now(), boardHost: BOARD_HOST },
+        {
+          place: testPlace(),
+          store: e.store(),
+          vault: e.d.e.vault,
+          now: Date.now(),
+          boardHost: BOARD_HOST,
+        },
       ),
     );
     expect(titled(e, "renew the passport").length).toBe(1);

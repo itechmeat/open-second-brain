@@ -6,6 +6,7 @@
  * by the next pass, is a failure. The exit of such a pass follows the
  * record, and a pass whose ending could not be recorded fails.
  */
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { describe, expect, test } from "bun:test";
 
 import {
@@ -49,7 +50,7 @@ describe("a pass that ends at a busy store lock", () => {
       const recording = recordDreamOutcomeResult(null, {
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
-        configPath: x.f.configPath,
+        place: testPlace(x.f.configPath),
         startedAt,
         result: { threw: busyClock() },
         kept: { produced: 3, answered: 501 },
@@ -82,7 +83,7 @@ describe("a pass that ends at a busy store lock", () => {
         const recording = recordDreamOutcomeResult(null, {
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
-          configPath: x.f.configPath,
+          place: testPlace(x.f.configPath),
           startedAt,
           result: { threw: busyClock() },
           ...(kept !== undefined ? { kept } : {}),

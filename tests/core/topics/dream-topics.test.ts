@@ -1,3 +1,4 @@
+import { testPlace } from "../../helpers/dream-place.ts";
 import { testDreamOperations } from "../../helpers/dream-operations.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { shellWord } from "../../../src/core/shell-quote.ts";
@@ -122,7 +123,7 @@ describe("topic planning in a dream pass", () => {
       configPath: defaultConfigPath(),
     });
     const pass = {
-      queue: dreamQueueOn(store, { vault: null, writer: "test" }),
+      queue: dreamQueueOn(store, { place: testPlace(), vault: null, writer: "test" }),
       produced: 0,
       applied: 0,
       abstained: 0,
@@ -134,7 +135,7 @@ describe("topic planning in a dream pass", () => {
         operations: testDreamOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
-        configPath: defaultConfigPath(),
+        place: testPlace(defaultConfigPath()),
       },
       undefined,
       pass,
@@ -267,7 +268,7 @@ describe("topic planning in a dream pass", () => {
       policy: testRulePolicy,
       safeguard: expired,
       platformDirsEnv: processDirsEnv(),
-      configPath: defaultConfigPath(),
+      place: testPlace(defaultConfigPath()),
     });
     expect(out.topics).toBeUndefined();
     const records = readPartition(join(env.root, "shared")).flatMap((s) => s.records);
@@ -298,7 +299,7 @@ describe("topic planning in a dream pass", () => {
       policy: testRulePolicy,
       safeguard: expiring,
       platformDirsEnv: processDirsEnv(),
-      configPath: defaultConfigPath(),
+      place: testPlace(defaultConfigPath()),
     });
     expect(asked).toBe(2);
     expect(out.topics?.report.status).toBe("deferred");
@@ -339,7 +340,7 @@ describe("topic planning in a dream pass", () => {
       operations: testDreamOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
-      configPath: defaultConfigPath(),
+      place: testPlace(defaultConfigPath()),
     });
     expect(out.topics?.report.status).toBe("planned");
     const records = readPartition(join(env.root, "shared")).flatMap((s) => s.records);
@@ -371,7 +372,7 @@ describe("topic planning in a dream pass", () => {
         policy: testRulePolicy,
         now: later,
         platformDirsEnv: processDirsEnv(),
-        configPath: defaultConfigPath(),
+        place: testPlace(defaultConfigPath()),
       },
     );
     const report = out.topics?.report;

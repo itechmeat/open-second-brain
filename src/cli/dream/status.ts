@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../core/config.ts";
+import { defaultConfigPath, machinePlace } from "../../core/config.ts";
 /**
  * `o2b dream status [--vault <path>] [--config <file>] [--json]` (change
  * `dream-session-trigger`, design D7): the state of the dream day in one
@@ -53,28 +53,20 @@ export function cmdStatus(argv: ReadonlyArray<string>): number {
 function statusUnderConfig({ flags, positional }: ParsedArgs): number {
   if (positional.length > 0) throw new CliError(`unexpected argument: ${positional[0]}`);
   const configPath = (flags["config"] as string | undefined) ?? defaultConfigPath();
-  const configOpt = { configPath };
+  const place = machinePlace(configPath);
   const vault = (flags["vault"] as string | undefined) ?? resolveVault(configPath);
-  const day = dreamDayStatus(vault, configPath);
-  const queue = queueStatus(
-    vault,
-    {
-      ...configOpt,
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-    },
-    configPath,
-  );
-  const waiting = waitingByOperation(
-    queue,
-    {
-      ...configOpt,
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-    },
-    configPath,
-  );
-  const replay = replayStatus(vault, { ...configOpt, queue });
+  const day = dreamDayStatus(vault, place);
+  const queue = queueStatus(vault, {
+    place,
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+  });
+  const waiting = waitingByOperation(queue, {
+    place,
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+  });
+  const replay = replayStatus(vault, { place, queue });
   if (flags["json"] === true) {
     process.stdout.write(
       `${JSON.stringify(

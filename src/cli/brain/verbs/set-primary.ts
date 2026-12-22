@@ -1,4 +1,5 @@
 import { forgetDreamOwnerCheck } from "../../../core/dream/trigger/forget.ts";
+import { machinePlace } from "../../../core/config.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { setPrimaryAgent, type SetPrimaryAgentResult } from "../../../core/brain/set-primary.ts";
 import { DreamNotOwnerError, openDreamOwnerStore } from "../../../core/dream/owner/gate.ts";
@@ -24,7 +25,7 @@ function setPrimaryWithOwner<T>(
   name: string | null,
   write: () => T,
 ): T | DreamNotOwnerError {
-  const opened = openDreamOwnerStore(vault, config);
+  const opened = openDreamOwnerStore(vault, machinePlace(config));
   if (opened.store === null) return write();
   const store = opened.store;
   return withDreamPassLock(store, () => {
@@ -74,7 +75,7 @@ function setPrimaryInStore(
   const write = {
     authority: "human" as const,
     agent,
-    forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(config),
+    forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(machinePlace(config)),
   };
   const result =
     name === null

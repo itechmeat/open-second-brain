@@ -28,8 +28,11 @@ export interface CrossTopicLedger {
 }
 
 /** Read the ledger, or null when absent or unparseable (treated as fresh). */
-export function readCrossTopicLedger(vault: string | null): CrossTopicLedger | null {
-  const path = crossTopicLedgerPath(vault);
+export function readCrossTopicLedger(
+  vault: string | null,
+  configPath?: string,
+): CrossTopicLedger | null {
+  const path = crossTopicLedgerPath(vault, configPath);
   if (!existsSync(path)) return null;
   try {
     const parsed = JSON.parse(readFileSync(path, "utf8")) as Partial<CrossTopicLedger>;
@@ -54,8 +57,8 @@ export interface RollupLedger {
 }
 
 /** Read the ledger, or null when absent or unparseable (treated as fresh). */
-export function readRollupLedger(vault: string | null): RollupLedger | null {
-  const path = rollupLedgerPath(vault);
+export function readRollupLedger(vault: string | null, configPath?: string): RollupLedger | null {
+  const path = rollupLedgerPath(vault, configPath);
   if (!existsSync(path)) return null;
   try {
     const parsed = JSON.parse(readFileSync(path, "utf8")) as Partial<RollupLedger>;

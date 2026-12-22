@@ -1,3 +1,4 @@
+import { testPlace } from "../../helpers/dream-place.ts";
 import { testDreamOperations } from "../../helpers/dream-operations.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
@@ -92,7 +93,7 @@ describe("the dream pass step list", () => {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date("2026-05-14T20:00:00Z"),
-        configPath,
+        place: testPlace(configPath),
       },
       host,
     );
@@ -136,7 +137,7 @@ describe("the dream pass step list", () => {
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           now: new Date("2026-05-14T20:00:00Z"),
-          configPath,
+          place: testPlace(configPath),
         },
         host,
       ),
@@ -151,7 +152,7 @@ describe("the dream pass step list", () => {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date("2026-05-14T20:00:00Z"),
-        configPath,
+        place: testPlace(configPath),
       }),
     ).toThrow(DreamHostMissingError);
   });
@@ -163,7 +164,7 @@ describe("the dream pass step list", () => {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date("2026-05-14T20:00:00Z"),
-        configPath,
+        place: testPlace(configPath),
       }),
     ).toThrow(DreamHostMissingError);
   });
@@ -189,7 +190,7 @@ describe("the apply of accepted answers at the top of a live owner pass", () => 
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           now: onDay(31),
-          configPath: defaultConfigPath(),
+          place: testPlace(defaultConfigPath()),
         },
         testDreamHost({ passSteps, healEnrichment }),
       );

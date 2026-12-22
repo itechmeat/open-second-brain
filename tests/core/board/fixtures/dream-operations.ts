@@ -6,6 +6,7 @@
  * launched agent that takes and answers through the MCP dream executor in
  * this process. Nothing here keeps state between tests.
  */
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -89,7 +90,12 @@ export function plainTurns(count: number, start = 0): FixtureTurn[] {
 
 /** The queue of the env's store, gated like any caller outside a pass. */
 export function queueOf(env: OpsEnv): DreamQueue {
-  return dreamQueueOn(env.store(), { vault: env.d.e.vault, writer: "o2b", boardHost: BOARD_HOST });
+  return dreamQueueOn(env.store(), {
+    place: testPlace(),
+    vault: env.d.e.vault,
+    writer: "o2b",
+    boardHost: BOARD_HOST,
+  });
 }
 
 /**
@@ -105,6 +111,7 @@ export async function boardPass(env: OpsEnv) {
     // As the pass's own apply (`applyAtPassStart`): a queue that cannot be read applies nothing.
   }
   return runBoardDreamStep({
+    place: testPlace(),
     vault: env.d.e.vault,
     store: env.store(),
     nowMs: Date.now(),

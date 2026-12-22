@@ -4,6 +4,7 @@
  * class, including handshake instructions and error semantics.
  */
 
+import { RUNNING_PROCESS } from "../core/runtime/process-alive.ts";
 import type {
   JsonRpcErrorData,
   JsonRpcRequest,
@@ -20,6 +21,7 @@ import {
   installNamedSecretResolver,
   resolveAgentName,
   resolveMcpRouteMetricsEnabled,
+  machinePlace,
 } from "../core/config.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import { hostDetachedLauncher } from "../core/maintenance/detached-launcher.ts";
@@ -768,6 +770,11 @@ export class MCPServer {
     };
   }
 
+  /** This machine under the config the day check reads. */
+  private dreamPlace(): ReturnType<typeof machinePlace> {
+    return machinePlace(this.machineConfig?.path ?? this.configPath ?? undefined);
+  }
+
   /**
    * Run the dream day check once per UTC day of this server: at
    * `initialize` and at the first tool call of a new day. Returns the
@@ -780,9 +787,9 @@ export class MCPServer {
       // Checked today. Only a record written since (one `stat`) whose
       // owner check a verb on this machine cleared (taking the role,
       // setting `dream.auto`) is looked at again today.
-      const stamp = dreamDayRecordStamp(this.machineConfig);
+      const stamp = dreamDayRecordStamp(this.machineConfig, this.dreamPlace());
       if (stamp === this.dayChecked.stamp) return null;
-      if (!dreamOwnerCheckForgotten(this.machineConfig, today)) {
+      if (!dreamOwnerCheckForgotten(this.machineConfig, today, this.dreamPlace())) {
         this.dayChecked = { day: today, stamp };
         return null;
       }
@@ -803,11 +810,16 @@ export class MCPServer {
     if (refusal !== null) return null;
     // The vault this server serves, which may not be the configured one.
     const note = dreamDayCheck(this.machineConfig, {
+      place: this.dreamPlace(),
+      process: RUNNING_PROCESS,
       launcher: hostDetachedLauncher(),
       notes,
       vault: this.servedVault().vault,
     }).note;
-    this.dayChecked = { day: today, stamp: dreamDayRecordStamp(this.machineConfig) };
+    this.dayChecked = {
+      day: today,
+      stamp: dreamDayRecordStamp(this.machineConfig, this.dreamPlace()),
+    };
     return notes && note !== undefined ? note : null;
   }
 

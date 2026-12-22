@@ -12,11 +12,14 @@
  *    record the command as verified when it answered both and finished.
  */
 
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { AGENT_PROGRAMS } from "../../core/runtime/run-program.ts";
 import {
   defaultConfigPath,
   discoverConfig,
   setConfigJsonValue,
   setConfigValue,
+  machinePlace,
 } from "../../core/config.ts";
 import {
   DREAM_AGENT_COMMAND_KEY,
@@ -31,6 +34,7 @@ import { dreamAgentPresetNames } from "../../core/dream/queue/agent-presets.ts";
 import {
   dreamAgentVerification,
   readDreamAgentLastRun,
+  dreamAgentStateDir,
 } from "../../core/dream/queue/agent-verified.ts";
 import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
 import { withConfigFile } from "../../core/paths/index.ts";
@@ -92,8 +96,9 @@ function show(configPath: string, json: boolean): number {
     config: discoverConfig(configPath).data,
     env: process.env,
   });
-  const verification = cfg.command === null ? null : dreamAgentVerification(cfg.command);
-  const last = readDreamAgentLastRun();
+  const stateDir = dreamAgentStateDir(processDirsEnv());
+  const verification = cfg.command === null ? null : dreamAgentVerification(cfg.command, stateDir);
+  const last = readDreamAgentLastRun(stateDir);
   if (json) {
     writeJson({
       command:
@@ -178,7 +183,8 @@ async function check(configPath: string, raw: string | undefined, json: boolean)
   }
   const result = await checkDreamAgent(command, {
     o2bCommand,
-    configPath,
+    place: machinePlace(configPath),
+    agentHost: AGENT_PROGRAMS,
     protectToOwner: restrictToOwner,
   });
   if (json) {

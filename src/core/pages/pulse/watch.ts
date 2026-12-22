@@ -92,6 +92,7 @@ import {
   resolveAgentName,
   resolvePulseWatchIntervalS,
   resolveVault,
+  machinePlace,
 } from "../../config.ts";
 import { atomicWriteText } from "../../fs-atomic.ts";
 import { LockBusyError, withLocalLock, withLockWaitCap } from "../../store/local-lock.ts";
@@ -1021,7 +1022,7 @@ export async function startPulseWatch(
         vault: resolveVault(configPath),
         configPath,
         agent: resolveAgentName(configPath),
-        forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(configPath),
+        forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(machinePlace(configPath)),
       });
       woken = true;
       waiting?.abort();

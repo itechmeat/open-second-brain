@@ -10,6 +10,7 @@
  * `dream-plan.ts`; this module is only what a CALLER of `dream()` sees.
  */
 
+import type { DreamPlace } from "./place.ts";
 import type { TopicPlanningReport } from "./topic-plan-types.ts";
 import {
   MissingOperationError,
@@ -584,10 +585,10 @@ export interface DreamOptions {
   /** The warning sink of the caller for the permissions document read. */
   readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   /**
-   * The machine config whose brain store the topic planning and the view
-   * render at the end of the pass use (absent: the process's own).
+   * This machine under the config of the pass: its store, its owner role and
+   * its settings are read there.
    */
-  readonly configPath: string;
+  readonly place: DreamPlace;
   /**
    * What the asynchronous front door (`decide-auto.ts`) produced and asked
    * before the pass (change `dream-closed-questions`, design D1), carried
@@ -666,8 +667,7 @@ export interface DreamOptions {
   readonly previewReadable?: (rel: string) => boolean;
   /**
    * Whether the summary carries `retire_siblings`. Omitted, it resolves
-   * `near_duplicate_retire_siblings_enabled` from the default config; a
-   * caller with its own config path (the MCP server) resolves it there.
+   * `near_duplicate_retire_siblings_enabled` from the config of `place`.
    */
   readonly retireSiblingsEnabled?: boolean;
   /**

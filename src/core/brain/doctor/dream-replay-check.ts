@@ -22,6 +22,7 @@
  * machine with no store or without the `shared` partition.
  */
 
+import { machinePlace } from "../../config.ts";
 import { loadBrainConfig } from "../policy/config-exports.ts";
 import {
   daysBehind,
@@ -97,7 +98,7 @@ export const dreamReplayCheck: StoreSideDoctorCheck = {
       });
     }
     try {
-      const waiting = replayWaitsForSync(ctx.vault, state, ctx.configPath);
+      const waiting = replayWaitsForSync(ctx.vault, state, machinePlace(ctx.configPath));
       if (waiting !== null) {
         out.uncertain.push({ code: DREAM_REPLAY_WAITING_SYNC_CODE, message: waiting });
       }

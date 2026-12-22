@@ -1,3 +1,4 @@
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * A resumed window reuses its rollup target paths (dream replay task 5.1,
@@ -77,7 +78,7 @@ function rollupBrain(slugs: ReadonlyArray<string> = ["a", "b", "c"]): DreamRepla
   });
   // The claim settles at the look after the one that first saw it.
   try {
-    assertDreamOwner(f.vault, { live: true });
+    assertDreamOwner(f.vault, { place: testPlace(), live: true });
   } catch {
     // first look: unsettled
   }

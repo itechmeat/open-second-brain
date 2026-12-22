@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9033756 bytes
-# Maximum unpacked size: 30922489 bytes
+# Maximum packed size: 9038209 bytes
+# Maximum unpacked size: 30935282 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -1161,6 +1161,7 @@ src/core/dream/owner/pass-record.ts
 src/core/dream/owner/status.ts
 src/core/dream/pass-operations.ts
 src/core/dream/pin.ts
+src/core/dream/place.ts
 src/core/dream/queue/agent-check.ts
 src/core/dream/queue/agent-config.ts
 src/core/dream/queue/agent-executor.ts

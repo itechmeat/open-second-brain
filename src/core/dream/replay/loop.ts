@@ -215,7 +215,7 @@ export function replayWindows(input: {
   // The first replay on this brain takes over this device's ledger files,
   // once: only the owner's device ran passes before (design D7.1).
   if (state.coverage.size === 0 && !state.ledgers.any) {
-    for (const record of importedLedgerRecords(vault)) {
+    for (const record of importedLedgerRecords(vault, input.opts.place.configPath)) {
       writeReplayRecord(pass, record.kind, record.body);
     }
     state = readReplayState(pass);

@@ -17,6 +17,7 @@ import type { BrainConfig } from "../brain/types.ts";
 
 export function buildRollupPlan(
   vault: string | null,
+  configPath: string,
   cfg: BrainConfig,
   factCount: number,
   runId: string,
@@ -26,7 +27,7 @@ export function buildRollupPlan(
 ): RollupLadderPlan {
   return planRollupLadder({
     factCount,
-    ledger: ledger === undefined ? readRollupLedger(vault) : ledger,
+    ledger: ledger === undefined ? readRollupLedger(vault, configPath) : ledger,
     thresholds: resolveRollupThresholds(cfg),
     runId,
     linkCandidates,

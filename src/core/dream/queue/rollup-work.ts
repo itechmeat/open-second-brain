@@ -109,9 +109,9 @@ function apply(
   }
   const vault = laneVaultRoot(context.vault);
   const abs = join(vault, target);
-  const inStore = lanePagesInStore(vault, context.configPath);
+  const inStore = lanePagesInStore(vault, context.place.configPath);
   if (inStore) {
-    const existing = readLanePage(vault, abs, context.configPath);
+    const existing = readLanePage(vault, abs, context.place.configPath);
     if (existing?.frontmatter["written_by_item"] === item.id) return [target];
   } else if (context.vault === null) {
     throw new Error("rollup-summary: no vault to write the note in");
@@ -125,7 +125,7 @@ function apply(
   if (inStore) {
     writeLanePage(vault, abs, fields, body, {
       overwrite: true,
-      ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
+      configPath: context.place.configPath,
     });
   } else {
     assertNoteVaultForWrite(context.vault, "rollup notes");
@@ -141,7 +141,7 @@ function factIndex(context: DreamWorkContext): Map<string, boolean> {
     readPreferences(
       {
         vault: context.vault,
-        ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
+        configPath: context.place.configPath,
       },
       preferencePageProse,
     ).map((p) => [p.id, p.private]),
@@ -237,7 +237,7 @@ export function produceRollupWork(
         store: queue.store,
         vault: queue.vault,
         now: (queue.now ?? Date.now)(),
-        ...(queue.configPath !== undefined ? { configPath: queue.configPath } : {}),
+        place: queue.place,
       });
       const index = facts;
       // A fact the fold does not hold reads as private (design D5: the partition that leaks nothing).

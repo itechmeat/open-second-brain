@@ -6,9 +6,9 @@
  */
 
 import { UNCONFIGURED_AGENT_NAME } from "../../paths/index.ts";
-import { resolveAgentName } from "../../config.ts";
+import type { DreamPlace } from "../place.ts";
 import { loadBrainConfig } from "../../brain/policy/load.ts";
-import { lookAtDreamOwner, openDreamOwnerStore } from "./gate.ts";
+import { lookAtDreamOwner, openDreamOwnerStore, requireDreamPlace } from "./gate.ts";
 import type { DreamOwnerRequestOutcome } from "./fold.ts";
 import { claimSeen, readDreamOwner, releaseBlocked } from "./owner.ts";
 import { DreamOwnerSettingsUnreadableError } from "./owner.ts";
@@ -61,10 +61,11 @@ function declaredPrimaryAgent(vault: string | null, configPath: string): string 
 export function dreamOwnerStatus(
   vault: string | null,
   options: { readonly look: boolean },
-  configPath: string,
+  place: DreamPlace,
 ): DreamOwnerStatus {
+  const { configPath } = requireDreamPlace(place, "dreamOwnerStatus");
   const declared = declaredPrimaryAgent(vault, configPath);
-  const opened = openDreamOwnerStore(vault, configPath);
+  const opened = openDreamOwnerStore(vault, place);
   if (opened.store === null) {
     return {
       enforced: false,
@@ -86,7 +87,7 @@ export function dreamOwnerStatus(
   let unsettled = false;
   try {
     if (options.look) {
-      const look = lookAtDreamOwner(store, { configPath });
+      const look = lookAtDreamOwner(store, { place });
       state = look.state;
       releasedTo = look.released;
       unsettled = !look.settled;
@@ -131,8 +132,8 @@ export function dreamOwnerStatus(
 }
 
 /** The agent name this machine runs as, or `null` when none is configured. */
-export function configuredAgentName(configPath: string | undefined): string | null {
-  const name = resolveAgentName(configPath).trim();
+export function configuredAgentName(place: DreamPlace): string | null {
+  const name = requireDreamPlace(place, "configuredAgentName").agentName().trim();
   return name.length === 0 || name === UNCONFIGURED_AGENT_NAME ? null : name;
 }
 

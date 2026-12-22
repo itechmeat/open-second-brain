@@ -5,6 +5,7 @@
  * failed attempt written by an executor, and the applied mark planning
  * writes.
  */
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
 import {
@@ -95,7 +96,7 @@ beforeEach(() => {
   a = m.open("dev-a");
   claimDreamOwner(a, "claude", human);
   claimSettled(a, readDreamOwner(a, now));
-  q = dreamQueueOn(a, { vault: null, writer: "o2b", now });
+  q = dreamQueueOn(a, { place: testPlace(), vault: null, writer: "o2b", now });
 });
 
 afterEach(() => {
@@ -209,7 +210,7 @@ describe("produceWorkBatch", () => {
     clock = NOW;
     claimDreamOwner(a, "claude", human);
     claimSettled(a, readDreamOwner(a, now));
-    q = dreamQueueOn(a, { vault: null, writer: "o2b", now });
+    q = dreamQueueOn(a, { place: testPlace(), vault: null, writer: "o2b", now });
     const single = specs.map((s) => produceWork(q, s));
     expect(batch.items).toEqual(single);
   });

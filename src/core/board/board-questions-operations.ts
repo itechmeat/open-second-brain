@@ -39,6 +39,7 @@
  *    item of another device ends `rejected:other-device`.
  */
 
+import type { DreamPlace } from "../dream/place.ts";
 import type { DreamWorkAnswer, DreamWorkItem } from "../dream/queue/fold.ts";
 import type {
   DreamWorkContext,
@@ -271,7 +272,7 @@ export function samePairsToExamine(
  */
 function offerSubjects(
   store: StoreHandle,
-  vault: string | null,
+  at: { readonly vault: string | null; readonly place: DreamPlace },
   operation: string,
   subjects: ReadonlyArray<string>,
   bound: number,
@@ -289,7 +290,7 @@ function offerSubjects(
   for (const subject of subjects) {
     if (open >= bound) break;
     last = subject;
-    if (produceBoardItem(store, { vault, operation, subject, read }).status === "produced") {
+    if (produceBoardItem(store, { ...at, operation, subject, read }).status === "produced") {
       produced += 1;
       open += 1;
     }
@@ -306,9 +307,11 @@ function offerSubjects(
  */
 export function offerBoardQuestions(input: {
   readonly vault: string | null;
+  readonly place: DreamPlace;
   readonly store: StoreHandle;
 }): { readonly produced: number } {
   const { vault, store } = input;
+  const at = { vault, place: input.place };
   if (privateWithheld() || !boardHeld(store)) return { produced: 0 };
   const local = readLocal(store);
   if (local.incomplete.length > 0) return { produced: 0 };
@@ -322,7 +325,7 @@ export function offerBoardQuestions(input: {
   const ledger = readScanLedger(store.storeId);
   const same = offerSubjects(
     store,
-    vault,
+    at,
     BOARD_SAME_OPERATION,
     samePairsToExamine(pairs, ledger.sameAfter, BOARD_SAME_PAIRS_PER_PASS),
     BOARD_SAME_ITEMS_PER_PASS,
@@ -338,7 +341,7 @@ export function offerBoardQuestions(input: {
   if (topics.unreadable.length === 0) {
     produced += offerSubjects(
       store,
-      vault,
+      at,
       BOARD_ROUTE_OPERATION,
       routeSubjects(vault, cards.values(), topics),
       BOARD_ROUTE_ITEMS_PER_PASS,

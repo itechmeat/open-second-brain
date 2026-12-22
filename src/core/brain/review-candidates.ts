@@ -17,7 +17,7 @@ import type { PlatformDirsEnv } from "../paths/index.ts";
 import { vaultRelativeOf } from "./no-vault.ts";
 import { posix } from "node:path";
 
-import { resolveNearDuplicateRetireSiblingsEnabled } from "../config.ts";
+import { resolveNearDuplicateRetireSiblingsEnabled, machinePlace } from "../config.ts";
 import {
   SearchError,
   type ResolvedSearchConfig,
@@ -200,7 +200,7 @@ export async function buildReviewCandidates(
   const operations = await loadDreamOperations();
   const summary = dream(vault, {
     operations,
-    configPath: opts.configPath,
+    place: machinePlace(opts.configPath),
     policy: opts.policy,
     dryRun: true,
     platformDirsEnv: opts.platformDirsEnv,

@@ -55,6 +55,7 @@
  * holds the prefix of the terminal effect.
  */
 
+import type { DreamPlace } from "../dream/place.ts";
 import { createHash } from "node:crypto";
 import { lstatSync } from "node:fs";
 
@@ -321,6 +322,7 @@ function completedOf(fold: OfferQueueFold, path: string, device: string): number
  */
 export function offerSessionLogs(input: {
   readonly vault: string | null;
+  readonly place: DreamPlace;
   readonly store: StoreHandle;
   readonly logs: ReadonlyArray<BoardOfferLog>;
   readonly pointed?: ReadonlyMap<string, boolean>;
@@ -328,7 +330,7 @@ export function offerSessionLogs(input: {
   readonly produced: number;
   readonly warnings: ReadonlyArray<{ code: string; message: string }>;
 } {
-  const { vault, store, logs } = input;
+  const { vault, place, store, logs } = input;
   const warnings: Array<{ code: string; message: string }> = [];
   const before = readScanLedger(store.storeId);
   const queued = readDreamWork(store);
@@ -384,6 +386,7 @@ export function offerSessionLogs(input: {
       if (range === null) continue;
       const made = produceBoardItem(store, {
         vault,
+        place,
         operation: BOARD_CANDIDATES_OPERATION,
         subject: key,
         offer: {
@@ -433,7 +436,7 @@ export function offerSessionLogs(input: {
   if (accepted.length > 0) {
     const owner = readDreamOwner(store).owner;
     if (owner !== null && owner.device === store.device) {
-      recheckAccepted(dreamQueueForPass(store, owner, { vault, writer: "o2b" }), accepted);
+      recheckAccepted(dreamQueueForPass(store, owner, { vault, place, writer: "o2b" }), accepted);
     }
   }
   return { produced, warnings };
@@ -651,7 +654,7 @@ export function boardCandidatesOperation(deps: {
           readable: () => false,
           store: context.store,
           boardHost,
-          ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
+          configPath: context.place.configPath,
         },
       );
       if (intake.refused !== null && intake.written.length === 0) {

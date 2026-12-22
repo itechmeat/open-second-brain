@@ -19,7 +19,7 @@
  * would with nothing produced.
  */
 
-import { readDeviceId, resolveAgentName } from "../config.ts";
+import type { DreamAgentHost, DreamPlace } from "../dream/place.ts";
 import { runAgentExecutor } from "../dream/queue/agent-executor.ts";
 import { runDecisionExecutor } from "../dream/queue/decision-executor.ts";
 import { assertDreamOwner } from "../dream/owner/gate.ts";
@@ -43,8 +43,10 @@ export interface PrepareClosedQuestionsOptions {
   readonly boardHost: BoardHost;
   /** Builds this checkout's CLI argv prefix for managed model-work sessions. */
   readonly o2bCommand: () => ReadonlyArray<string>;
-  /** The machine config naming the store. */
-  readonly configPath: string;
+  /** This machine under the config naming the store. */
+  readonly place: DreamPlace;
+  /** How the dream agent's program is found and started. */
+  readonly agentHost: DreamAgentHost;
   /** Wall clock (default `Date.now`): the budget runs on it. */
   readonly now?: () => number;
   /** The date the dream run is for (its `now`), when it has one. */
@@ -104,23 +106,22 @@ export async function prepareClosedQuestions(
   options: PrepareClosedQuestionsOptions,
 ): Promise<ClosedQuestionsRun | undefined> {
   try {
-    const configPath = options.configPath;
-    const configOpt = { configPath };
+    const { place } = options;
     // No question is produced and no model asked for a pass that is refused.
-    const gate = assertDreamOwner(vault, { live: true, ...configOpt });
+    const gate = assertDreamOwner(vault, { live: true, place });
     if (gate.status !== "owner") return undefined;
-    if (readDeviceId(options.configPath) === null) return undefined;
+    if (place.readDeviceId() === null) return undefined;
     const clock = options.now ?? Date.now;
     const startedAt = Date.now();
     const budget = Math.min(
-      dreamModelBudgetMs(vault, configPath),
+      dreamModelBudgetMs(vault, place.configPath),
       options.deadlineMs ?? Number.POSITIVE_INFINITY,
     );
     const until = clock() + budget;
     const queue = dreamQueueOn(gate.store, {
       vault,
-      writer: options.agent ?? resolveAgentName(options.configPath),
-      ...configOpt,
+      writer: options.agent ?? place.agentName(),
+      place,
       boardHost: options.boardHost,
     });
     const at = options.runAt?.getTime() ?? clock();
@@ -130,19 +131,15 @@ export async function prepareClosedQuestions(
     // never stuck behind a pass that finds nothing else to change.
     const produce = () => produceTopicQuestions(queue, state, { until, clock });
     const produced = options.background === true ? withBackgroundLockWait(produce) : produce();
-    const executed = await runDecisionExecutor(
-      queue,
-      {
-        until,
-        clock,
-        protectToOwner: options.protectToOwner,
-        platformDirsEnv: options.platformDirsEnv,
-        ...configOpt,
-        ...(options.env !== undefined ? { env: options.env } : {}),
-        ...(options.provider !== undefined ? { provider: options.provider } : {}),
-      },
-      options.configPath,
-    );
+    const executed = await runDecisionExecutor(queue, {
+      until,
+      clock,
+      protectToOwner: options.protectToOwner,
+      platformDirsEnv: options.platformDirsEnv,
+      place,
+      ...(options.env !== undefined ? { env: options.env } : {}),
+      ...(options.provider !== undefined ? { provider: options.provider } : {}),
+    });
     // The launched agent (change `dream-launched-agent`, design D4): what
     // only an agent may answer, under its own budget, clamped to what the
     // caller has left.
@@ -150,7 +147,8 @@ export async function prepareClosedQuestions(
       protectToOwner: options.protectToOwner,
       platformDirsEnv: options.platformDirsEnv,
       o2bCommand: options.o2bCommand,
-      ...configOpt,
+      place,
+      agentHost: options.agentHost,
       ...(options.env !== undefined ? { env: options.env } : {}),
       ...(options.agentBudgetMs !== undefined ? { budgetMs: options.agentBudgetMs } : {}),
       ...(options.deadlineMs !== undefined

@@ -119,11 +119,15 @@ export function resolveRollupThresholds(cfg: BrainConfig): RollupThresholds {
 }
 
 /** Persist the ledger. Called only when a rung fired. */
-export function writeRollupLedger(vault: string | null, ledger: RollupLedger): void {
+export function writeRollupLedger(
+  vault: string | null,
+  ledger: RollupLedger,
+  configPath?: string,
+): void {
   // Vault-identity write guard (context-integrity-gates, Unit J). With no
   // vault the ledger is device-local state only (design D14 item 11).
   if (vault !== null) assertVaultIdentityForWrite(vault);
-  atomicWriteFileSync(rollupLedgerPath(vault), `${JSON.stringify(ledger, null, 2)}\n`);
+  atomicWriteFileSync(rollupLedgerPath(vault, configPath), `${JSON.stringify(ledger, null, 2)}\n`);
 }
 
 interface Rung {

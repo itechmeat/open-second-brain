@@ -6,6 +6,7 @@
  * in the store; on an unswitched machine it edits `_brain.yaml`.
  */
 
+import { machinePlace } from "../../../core/config.ts";
 import { forgetDreamOwnerCheck } from "../../../core/dream/trigger/forget.ts";
 import type { BrainSettingView, BrainSettingWrite } from "../../../core/brain/policy/index.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
@@ -104,7 +105,7 @@ export async function cmdBrainSettings(argv: string[]): Promise<number> {
     const write = {
       authority: "human" as const,
       agent: resolveBrainAgent(flags, context.config),
-      forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(context.config),
+      forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(machinePlace(context.config)),
     };
     const result =
       sub === "set"

@@ -13,6 +13,7 @@
  * `core/text/iso-time.ts`, the single source shared with the detectors.
  */
 
+import { machinePlace } from "../config.ts";
 import { existsSync, readFileSync } from "node:fs";
 
 import { atomicWriteText } from "../fs-atomic.ts";
@@ -72,7 +73,7 @@ export async function writeHealthBaseline(
       configPath,
       authority: "human" as const,
       agent,
-      forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(undefined),
+      forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(machinePlace()),
     };
     if (value === null) unsetBrainSetting(ctx, SILENCE_BEFORE_SETTING);
     else setBrainSetting(ctx, SILENCE_BEFORE_SETTING, value);

@@ -64,6 +64,7 @@
  * ({@link QUIET_QUESTIONS_MORE_COMMAND}).
  */
 
+import type { DreamPlace } from "../dream/place.ts";
 import { fenceUntrustedContent } from "../brain/policy/untrusted-source.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../graph/transport-reach.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
@@ -146,6 +147,8 @@ export const openCard = (card: BoardCard): boolean =>
   card.state === STATE_DEFERRED || (card.column !== null && card.column !== COLUMN_DONE);
 
 export interface BoardDreamContext {
+  /** The machine the pass runs on. */
+  readonly place: DreamPlace;
   readonly vault: string | null;
   readonly store: StoreHandle;
   readonly nowMs: number;
@@ -332,6 +335,7 @@ export function runBoardDreamStep(context: BoardDreamContext): BoardDreamStepRes
     warnings.push(
       ...offerSessionLogs({
         vault,
+        place: context.place,
         store,
         logs: reads.logs ?? [],
         ...(reads.pointed !== undefined ? { pointed: reads.pointed } : {}),
@@ -340,7 +344,7 @@ export function runBoardDreamStep(context: BoardDreamContext): BoardDreamStepRes
   });
   // The closed questions about the cards that exist (WP14 14.1e): on the dream owner's device only.
   guard("questions", () => {
-    if (context.owned) offerBoardQuestions({ vault, store });
+    if (context.owned) offerBoardQuestions({ vault, place: context.place, store });
   });
   return { warnings, offeredLogs, withheldLogs, ...(captureOff ? { captureOff: true } : {}) };
 }
@@ -399,12 +403,13 @@ export function withBoardPass(
   if (opts.dryRun === true) return summary;
   try {
     if (privateWithheld()) return summary;
-    const board = store ?? configuredBoardStore(opts.configPath);
+    const board = store ?? configuredBoardStore(opts.place.configPath);
     if (board === null || !boardHeld(board)) return summary;
     const run = (): DreamRunSummary => {
       const reads = opts.boardReads;
       const result = runBoardDreamStep({
         vault,
+        place: opts.place,
         store: board,
         nowMs: (opts.now ?? new Date()).getTime(),
         owned: store !== null && owned,

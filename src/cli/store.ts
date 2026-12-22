@@ -23,6 +23,7 @@ import {
   resolveAgentName,
   resolveDeviceId,
   resolveVault,
+  machinePlace,
 } from "../core/config.ts";
 import { STORE_PARTITIONS, type StorePartition } from "../core/store/constants.ts";
 import { recordFreshInstallSwitch, type FreshSwitchOutcome } from "../core/store/fresh-switch.ts";
@@ -158,7 +159,7 @@ function cmdStoreInit(argv: ReadonlyArray<string>): number {
     // vault that still holds a legacy tree is an existing brain (design D5).
     const dreamOwner =
       viewWriter !== null && result.partitions.includes("shared") && isNewBrain(configPath)
-        ? claimDreamOwnerOnCreate(root, configPath)
+        ? claimDreamOwnerOnCreate(root, machinePlace(configPath))
         : null;
     const freshSwitch = recordFreshSwitch(configPath);
     const lines = [renderResult(result)];

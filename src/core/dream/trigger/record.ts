@@ -22,16 +22,21 @@
 
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, rmSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 
-import { machineConfiguredVault, resolveVault } from "../../config.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
-import { stateRootDir, isoDateAt } from "../../paths/index.ts";
+import {
+  stateRootDir,
+  isoDateAt,
+  requireOperationFacts,
+  requirePolicyOperations,
+  type PlatformDirsEnv,
+} from "../../paths/index.ts";
 import { STORE_IDENTITY_FILE, STORE_PARTITIONS } from "../../store/constants.ts";
 import { withLocalLock } from "../../store/local-lock.ts";
 import { resolveStoreRoot, StoreRootInsideVaultError } from "../../store/store-paths.ts";
 import type { ConfigDiscovery } from "../../types.ts";
+import type { DreamPlace, DreamProcess } from "../place.ts";
 import {
   DREAM_TRIGGER_CLAIM_SUFFIX,
   DREAM_TRIGGER_DIR,
@@ -39,6 +44,20 @@ import {
   DREAM_TRIGGER_RETRY_CAP_MS,
   type DreamRunBy,
 } from "./constants.ts";
+
+/** What the record's location is resolved from. */
+export type DreamTriggerPlace = Pick<DreamPlace, "dirs" | "vault" | "machineVault">;
+
+/** Refuse a caller that left out a member the record's location is resolved from. */
+export function requireTriggerPlace(place: DreamTriggerPlace | undefined, consumer: string): void {
+  requirePolicyOperations(place, ["dirs", "vault", "machineVault"], consumer);
+}
+
+/** Refuse a caller that left out what a claim's holder is judged with. */
+export function requireDreamProcess(process: DreamProcess | undefined, consumer: string): void {
+  requirePolicyOperations(process, ["processAlive"], consumer);
+  requireOperationFacts(process, ["pid"], consumer);
+}
 
 /** How the last pass ended, as the record names it. */
 export type DreamRunOutcome =
@@ -160,10 +179,13 @@ export function emptyDreamTriggerRecord(storeRoot: string): DreamTriggerRecord {
  */
 export function configuredTriggerStoreRoot(
   config: ConfigDiscovery,
-  env: Readonly<Record<string, string | undefined>> = process.env,
+  place: DreamTriggerPlace,
+  given?: Readonly<Record<string, string | undefined>>,
 ): string {
+  requireTriggerPlace(place, "configuredTriggerStoreRoot");
+  const env = given ?? place.dirs().env;
   // Every call pays the vault lookup: a pointer walk up the working folder and a profiles read.
-  return triggerStoreRoot(config, env, resolveVault(config.path, { discovery: config }));
+  return triggerStoreRoot(config, { ...place.dirs(), env }, place.vault(config));
 }
 
 /**
@@ -172,23 +194,20 @@ export function configuredTriggerStoreRoot(
  * from {@link configuredTriggerStoreRoot} only on a machine with a vault
  * whose store sits at the default root, the vault's folder.
  */
-function legacyTriggerStoreRoot(
-  config: ConfigDiscovery,
-  env: Readonly<Record<string, string | undefined>>,
-): string {
-  return triggerStoreRoot(config, env, null);
+function legacyTriggerStoreRoot(config: ConfigDiscovery, dirs: PlatformDirsEnv): string {
+  return triggerStoreRoot(config, dirs, null);
 }
 
 function triggerStoreRoot(
   config: ConfigDiscovery,
-  env: Readonly<Record<string, string | undefined>>,
+  dirs: PlatformDirsEnv,
   vault: string | null,
 ): string {
   try {
     return resolveStoreRoot({
-      platform: process.platform,
-      home: homedir(),
-      env,
+      platform: dirs.platform,
+      home: dirs.home,
+      env: dirs.env,
       config: config.data,
       configPath: config.path,
       vault,
@@ -213,11 +232,17 @@ export interface DreamTriggerLocation {
  */
 export function dreamTriggerLocation(
   config: ConfigDiscovery,
-  env: Readonly<Record<string, string | undefined>> = process.env,
+  place: DreamTriggerPlace,
+  given?: Readonly<Record<string, string | undefined>>,
 ): DreamTriggerLocation {
-  const storeRoot = configuredTriggerStoreRoot(config, env);
-  const recordPath = dreamTriggerRecordPath(storeRoot, env);
-  if (!existsSync(recordPath)) adoptLegacyDreamTriggerRecord(config, env, storeRoot, recordPath);
+  requireTriggerPlace(place, "dreamTriggerLocation");
+  const env = given ?? place.dirs().env;
+  const dirs = { ...place.dirs(), env };
+  const storeRoot = configuredTriggerStoreRoot(config, place, env);
+  const recordPath = dreamTriggerRecordPath(storeRoot, dirs);
+  if (!existsSync(recordPath)) {
+    adoptLegacyDreamTriggerRecord(config, dirs, place.machineVault, storeRoot, recordPath);
+  }
   return { storeRoot, recordPath };
 }
 
@@ -251,17 +276,18 @@ export function dreamTriggerLocation(
  */
 export function adoptLegacyDreamTriggerRecord(
   config: ConfigDiscovery,
-  env: Readonly<Record<string, string | undefined>>,
+  dirs: PlatformDirsEnv,
+  machineVault: DreamPlace["machineVault"],
   storeRoot: string,
   recordPath: string,
 ): void {
   try {
-    const legacyRoot = legacyTriggerStoreRoot(config, env);
+    const legacyRoot = legacyTriggerStoreRoot(config, dirs);
     if (legacyRoot === storeRoot) return;
-    const legacyPath = dreamTriggerRecordPath(legacyRoot, env);
+    const legacyPath = dreamTriggerRecordPath(legacyRoot, dirs);
     // One `stat` on the common path: nothing under the old key.
     if (!existsSync(legacyPath)) return;
-    if (triggerStoreRoot(config, env, machineConfiguredVault(config)) !== storeRoot) return;
+    if (triggerStoreRoot(config, dirs, machineVault(config)) !== storeRoot) return;
     if (existsSync(dreamTriggerClaimPath(legacyPath))) return;
     withLocalLock(legacyPath, () => {
       const legacy = readDreamTriggerRecord(legacyPath, legacyRoot);
@@ -283,18 +309,14 @@ export function dreamTriggerKey(storeRoot: string): string {
 
 /**
  * Where the record of `storeRoot` lives on this machine: under the state
- * root the environment `env` names, the same environment the store root
+ * root the environment of `dirs` names, the same environment the store root
  * was resolved from and the one the store's own device-local state
  * (`store-paths.ts` `storesStateDir`) is resolved from for that caller, so
  * a caller whose environment names another state root never reads or
  * writes this machine's default one.
  */
-export function dreamTriggerRecordPath(
-  storeRoot: string,
-  env: Readonly<Record<string, string | undefined>> = process.env,
-): string {
-  const root = stateRootDir({ platform: process.platform, home: homedir(), env });
-  return join(root, DREAM_TRIGGER_DIR, `${dreamTriggerKey(storeRoot)}.json`);
+export function dreamTriggerRecordPath(storeRoot: string, dirs: PlatformDirsEnv): string {
+  return join(stateRootDir(dirs), DREAM_TRIGGER_DIR, `${dreamTriggerKey(storeRoot)}.json`);
 }
 
 /**

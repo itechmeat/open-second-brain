@@ -22,7 +22,6 @@ import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
 
-import { readDeviceId } from "../../config.ts";
 import { appendRecord, appendRecords, type AppendInput } from "../../store/appender.ts";
 import { STORE_PARTITIONS, type StorePartition } from "../../store/constants.ts";
 import type { StoreRecord } from "../../store/envelope.ts";
@@ -40,7 +39,13 @@ import { DREAM_OWNER_KINDS, type DreamOwner } from "../owner/fold.ts";
 import { foldSettings, settingValue } from "../../store/fold-settings.ts";
 import { DREAM_OWNER_HERE_COMMAND } from "../owner/constants.ts";
 import type { BoardHost } from "../../paths/index.ts";
-import { assertDreamMayWrite, assertDreamOwnerOn, recheckDreamOwner } from "../owner/gate.ts";
+import {
+  assertDreamMayWrite,
+  assertDreamOwnerOn,
+  recheckDreamOwner,
+  requireDreamPlace,
+} from "../owner/gate.ts";
+import type { DreamPlace } from "../place.ts";
 import { withDreamPassLock } from "../owner/owner.ts";
 import {
   DREAM_QUEUE_LOCK,
@@ -128,7 +133,8 @@ export interface DreamQueue {
   readonly vault: string | null;
   /** Identity written on each record envelope. */
   readonly writer: string;
-  readonly configPath?: string;
+  /** This machine under the config the queue's store was opened with. */
+  readonly place: DreamPlace;
   /** Wall clock (default `Date.now`). */
   readonly now?: () => number;
   /** Owner observed by the live pass; entry points still recheck under their lock. */
@@ -148,6 +154,7 @@ export function dreamQueueOn(
   store: StoreHandle,
   options: Omit<DreamQueue, "store" | "passOwner">,
 ): DreamQueue {
+  requireDreamPlace(options.place, "dreamQueueOn");
   return { store, ...options };
 }
 
@@ -161,6 +168,7 @@ export function dreamQueueForPass(
   owner: DreamOwner,
   options: Omit<DreamQueue, "store" | "passOwner">,
 ): DreamQueue {
+  requireDreamPlace(options.place, "dreamQueueForPass");
   return { store, ...options, passOwner: owner };
 }
 
@@ -425,7 +433,7 @@ function gate(queue: DreamQueue): DreamOwner {
     );
   }
   const result = assertDreamOwnerOn(queue.store, {
-    ...(queue.configPath !== undefined ? { configPath: queue.configPath } : {}),
+    place: queue.place,
     ...(queue.now !== undefined ? { now: queue.now } : {}),
   });
   if (result.status !== "owner") throw new DreamQueueUnboundError();
@@ -455,7 +463,7 @@ class Step {
       store: this.#queue.store,
       vault: this.#queue.vault,
       now: this.now,
-      ...(this.#queue.configPath !== undefined ? { configPath: this.#queue.configPath } : {}),
+      place: this.#queue.place,
       ...(this.#queue.reads !== undefined ? { reads: this.#queue.reads } : {}),
       ...(this.#queue.boardHost !== undefined ? { boardHost: this.#queue.boardHost } : {}),
     };
@@ -1935,26 +1943,23 @@ export function queueStatusAt(
 export function queueStatus(
   vault: string | null,
   options: {
-    readonly configPath?: string;
+    readonly place: DreamPlace;
     readonly now?: number;
     readonly withholdPrivate?: boolean;
-  } = {},
+  },
 ): DreamQueueStatus {
-  const context = {
-    vault,
-    ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
-  };
-  if (vault !== null && !isStoreOnly(context)) {
+  const { configPath } = requireDreamPlace(options.place, "queueStatus");
+  if (vault !== null && !isStoreOnly({ vault, configPath })) {
     return {
       available: false,
       reason: "legacy-tree",
       message: "the queue starts when the brain moves to the brain store",
     };
   }
-  const { root } = resolveConfiguredStoreRoot(options.configPath);
+  const { root } = resolveConfiguredStoreRoot(configPath);
   return queueStatusAt(root, {
     ...(options.now !== undefined ? { now: options.now } : {}),
     ...(options.withholdPrivate !== undefined ? { withholdPrivate: options.withholdPrivate } : {}),
-    device: readDeviceId(options.configPath ?? null),
+    device: options.place.readDeviceId(),
   });
 }

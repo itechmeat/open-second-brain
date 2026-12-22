@@ -4,6 +4,13 @@
  * keeps every byte, and each answer equals the one the same call gives when
  * the environment names the brain itself, so a read of the decoy shows too.
  */
+import { readStoreEntities } from "../../../src/core/store/read/store-entities.ts";
+import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { runCli } from "../../helpers/run-cli.ts";
+import { JSONRPC_VERSION } from "../../../src/core/serving/index.ts";
+import { MCPServer } from "../../../src/mcp/index.ts";
+import { RUNNING_PROCESS } from "../../../src/core/runtime/process-alive.ts";
+import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { dirname } from "node:path";
@@ -89,6 +96,20 @@ async function answer(
   return { said: words(await act(pair.given), pair.given), pair };
 }
 
+/** What a tool of a server started for `brain` answers. */
+async function tool(brain: Brain, name: string, args: Record<string, unknown>): Promise<unknown> {
+  const server = new MCPServer(
+    { vault: brain.vault, configPath: brain.configPath },
+    { reach: TRANSPORT_REACH.local },
+  );
+  return server.handleRequest({
+    jsonrpc: JSONRPC_VERSION,
+    id: 1,
+    method: "tools/call",
+    params: { name, arguments: args },
+  });
+}
+
 /** Each entry with a brain's own configuration as its only hint of the brain. */
 const ENTRIES: Readonly<Record<string, (brain: Brain) => unknown>> = {
   "a live pass": (b) => dream(b.vault, passOptions(b)),
@@ -96,11 +117,27 @@ const ENTRIES: Readonly<Record<string, (brain: Brain) => unknown>> = {
     dream(b.vault, passOptions(b));
     return dream(b.vault, passOptions(b, LATER));
   },
+  "the command that runs a pass": async (b) => {
+    const ran = await runCli(["dream", "run", "--config", b.configPath, "--json"], {
+      env: { OPEN_SECOND_BRAIN_CONFIG: process.env["OPEN_SECOND_BRAIN_CONFIG"]! },
+    });
+    // The run names its day by the wall clock, so only what it learned is compared.
+    expect(JSON.parse(ran.stdout)).toMatchObject({ ok: true, changed: true });
+    const learned = readStoreEntities(b.configPath)!;
+    expect([...learned.preferences.keys()]).toEqual(["pref-topic-given"]);
+    return [...learned.signals].map(([id, signal]) => [id, signal.state]);
+  },
+  "the tools of a pass and of the owner role": async (b) => [
+    await tool(b, "brain_dream", { action: "run", dry_run: true, now: NOW.toISOString() }),
+    await tool(b, "brain_dream", { action: "stage", now: NOW.toISOString() }),
+    await tool(b, "brain_dream", { action: "list" }),
+    await tool(b, "brain_dream_owner", { operation: "status" }),
+  ],
   "a dry pass": (b) => dream(b.vault, { ...passOptions(b), dryRun: true }),
   "the scan step": (b) => {
     // The other brain keeps its three signals in the inbox, so the counts differ.
     dream(b.vault, passOptions(b));
-    return runDreamStep(b.vault, "scan", { configPath: b.configPath });
+    return runDreamStep(b.vault, "scan", { place: testPlace(b.configPath) });
   },
   "a bundle staged, listed, checked and applied": (b) => {
     const staged = stageDream(b.vault, passOptions(b));
@@ -139,19 +176,15 @@ const ENTRIES: Readonly<Record<string, (brain: Brain) => unknown>> = {
   },
   "the state of the replay": (b) => {
     dream(b.vault, passOptions(b));
-    return replayStatus(b.vault, { configPath: b.configPath, now: LATER });
+    return replayStatus(b.vault, { place: testPlace(b.configPath), now: LATER });
   },
   "the state of the queue": (b) =>
-    queueStatus(
-      b.vault,
-      {
-        configPath: b.configPath,
-        now: NOW.getTime(),
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-      },
-      b.configPath,
-    ),
+    queueStatus(b.vault, {
+      place: testPlace(b.configPath),
+      now: NOW.getTime(),
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+    }),
   "the owner role taken, looked at and reported": (b) => {
     const store = openStore({ root: b.store, device: "dev-a" });
     const taken = takeDreamOwner(store, "tester", {
@@ -159,12 +192,12 @@ const ENTRIES: Readonly<Record<string, (brain: Brain) => unknown>> = {
       authority: "human",
       force: false,
     });
-    const look = lookAtDreamOwner(store, { configPath: b.configPath });
+    const look = lookAtDreamOwner(store, { place: testPlace(b.configPath) });
     return [
       taken.status,
       look.settled,
-      dreamOwnerStatus(b.vault, { look: true }, b.configPath),
-      assertDreamOwner(b.vault, { live: true, configPath: b.configPath }).status,
+      dreamOwnerStatus(b.vault, { look: true }, testPlace(b.configPath)),
+      assertDreamOwner(b.vault, { live: true, place: testPlace(b.configPath) }).status,
     ];
   },
   "the day check, a claim, an outcome and the state of the day": (b) => {
@@ -179,10 +212,12 @@ const ENTRIES: Readonly<Record<string, (brain: Brain) => unknown>> = {
         spawn: (argv) => void started.push(argv[0]),
       },
     });
-    const release = holdDreamRunClaim(b.configPath, process.env, () => NOW.getTime());
+    const release = holdDreamRunClaim(testPlace(b.configPath), RUNNING_PROCESS, process.env, () =>
+      NOW.getTime(),
+    );
     release();
     const recorded = recordDreamOutcome(b.vault, {
-      configPath: b.configPath,
+      place: testPlace(b.configPath),
       by: "cli",
       startedAt: NOW,
       result: { threw: new Error("stopped by the test") },
@@ -194,7 +229,7 @@ const ENTRIES: Readonly<Record<string, (brain: Brain) => unknown>> = {
       check.started,
       started,
       recorded,
-      dreamDayStatus(b.vault, b.configPath, { now: NOW.getTime() }),
+      dreamDayStatus(b.vault, testPlace(b.configPath), { now: NOW.getTime() }),
     ];
   },
 };

@@ -41,6 +41,7 @@
  * producing device, when the item is handed ({@link boardQuestionServed}).
  */
 
+import type { DreamPlace } from "../dream/place.ts";
 import { lstatSync, statSync } from "node:fs";
 
 import { readDreamOwner } from "../dream/owner/owner.ts";
@@ -384,6 +385,8 @@ export type ProduceBoardItemAnswer =
 /** What a producer asks for: an item of `operation` about `subject`. */
 export interface BoardItemRequest {
   readonly vault: string | null;
+  /** The machine the pass runs on, for the queue. */
+  readonly place: DreamPlace;
   readonly operation: string;
   readonly subject: string;
   readonly offer?: CandidatesOffer;
@@ -435,6 +438,7 @@ export function produceBoardItem(
     }
     const queue = dreamQueueForPass(store, owner, {
       vault: request.vault,
+      place: request.place,
       writer: request.writer ?? "o2b",
     });
     const made = produceWork(queue, { ...built, occurrence });

@@ -1,0 +1,262 @@
+/**
+ * What the dream module is told of the machine it runs on: every entry
+ * refuses an absent record or an absent member of it by name before its
+ * first read or write, and a claim's holder is judged by the process
+ * record the caller hands over (a live, a stopped and a reused number).
+ */
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+
+import { checkDreamAgent } from "../../src/core/dream/queue/agent-check.ts";
+import { runAgentExecutor } from "../../src/core/dream/queue/agent-executor.ts";
+import { runDecisionExecutor } from "../../src/core/dream/queue/decision-executor.ts";
+import { dreamQueueOn, queueStatus } from "../../src/core/dream/queue/queue.ts";
+import {
+  dreamAgentReady,
+  dreamAgentStatus,
+  executorFor,
+} from "../../src/core/dream/queue/status-view.ts";
+import { claimDreamOwnerOnCreate } from "../../src/core/dream/owner/create.ts";
+import {
+  assertDreamOwner,
+  maintainDreamOwner,
+  openDreamOwnerStore,
+} from "../../src/core/dream/owner/gate.ts";
+import { configuredAgentName, dreamOwnerStatus } from "../../src/core/dream/owner/status.ts";
+import type { DreamAgentHost, DreamPlace, DreamProcess } from "../../src/core/dream/place.ts";
+import { replayStatus } from "../../src/core/dream/replay/status-view.ts";
+import { dreamDayCheck } from "../../src/core/dream/trigger/check.ts";
+import { DREAM_TRIGGER_CLAIM_GRACE_MS } from "../../src/core/dream/trigger/constants.ts";
+import { forgetDreamOwnerCheck } from "../../src/core/dream/trigger/forget.ts";
+import {
+  DreamRunClaimHeldError,
+  holdDreamRunClaim,
+  recordDreamOutcome,
+} from "../../src/core/dream/trigger/outcome.ts";
+import { dreamDayStatus } from "../../src/core/dream/trigger/status.ts";
+import {
+  configuredTriggerStoreRoot,
+  dreamTriggerClaimPath,
+  dreamTriggerLocation,
+  dreamTriggerRecordPath,
+} from "../../src/core/dream/trigger/record.ts";
+import { discoverConfig } from "../../src/core/config.ts";
+import { hostDetachedLauncher } from "../../src/core/maintenance/detached-launcher.ts";
+import { MissingOperationError } from "../../src/core/paths/index.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { RUNNING_PROCESS } from "../../src/core/runtime/process-alive.ts";
+import { AGENT_PROGRAMS } from "../../src/core/runtime/run-program.ts";
+import { openStore } from "../../src/core/store/store-open.ts";
+import { testPlace } from "../helpers/dream-place.ts";
+import { brainEntries, makeTwoBrains, type TwoBrains } from "../helpers/two-brains.ts";
+
+let brains: TwoBrains;
+
+beforeEach(() => {
+  brains = makeTwoBrains();
+});
+
+afterEach(() => {
+  brains.cleanup();
+});
+
+const own = () => ({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() });
+const store = () => openStore({ root: brains.given.store, device: "dev-a" });
+const queue = () =>
+  dreamQueueOn(store(), {
+    place: testPlace(brains.given.configPath),
+    vault: brains.given.vault,
+    writer: "tester",
+  });
+const OWNER = { device: "dev-a", agent: "tester" } as Parameters<typeof runAgentExecutor>[1];
+const COMMAND = { program: "none", args: [], label: "none" } as unknown as Parameters<
+  typeof checkDreamAgent
+>[0];
+
+/** What one entry is handed: complete, or with one member left out. */
+interface Handed {
+  readonly place: DreamPlace;
+  readonly process: DreamProcess;
+  readonly agentHost: DreamAgentHost;
+}
+
+const complete = (): Handed => ({
+  place: testPlace(brains.given.configPath),
+  process: RUNNING_PROCESS,
+  agentHost: AGENT_PROGRAMS,
+});
+
+type Entry = (handed: Handed) => unknown;
+
+const TAKES_PLACE: Readonly<Record<string, Entry>> = {
+  openDreamOwnerStore: (h) => openDreamOwnerStore(brains.given.vault, h.place),
+  assertDreamOwner: (h) => assertDreamOwner(brains.given.vault, { live: true, place: h.place }),
+  maintainDreamOwner: (h) => maintainDreamOwner(brains.given.vault, h.place),
+  claimDreamOwnerOnCreate: (h) => claimDreamOwnerOnCreate(brains.given.store, h.place),
+  dreamOwnerStatus: (h) => dreamOwnerStatus(brains.given.vault, { look: true }, h.place),
+  configuredAgentName: (h) => configuredAgentName(h.place),
+  replayStatus: (h) => replayStatus(brains.given.vault, { place: h.place }),
+  queueStatus: (h) => queueStatus(brains.given.vault, { place: h.place, ...own() }),
+  dreamQueueOn: (h) =>
+    dreamQueueOn(store(), { place: h.place, vault: brains.given.vault, writer: "tester" }),
+  dreamDayStatus: (h) => dreamDayStatus(brains.given.vault, h.place),
+  dreamAgentReady: (h) => dreamAgentReady(h.place, process.env),
+  executorFor: (h) => executorFor("topic-route", { place: h.place, ...own() }),
+  dreamAgentStatus: (h) => dreamAgentStatus(h.place),
+  runDecisionExecutor: (h) =>
+    runDecisionExecutor(queue(), { place: h.place, until: Number.POSITIVE_INFINITY, ...own() }),
+  runAgentExecutor: (h) =>
+    runAgentExecutor(queue(), OWNER, {
+      place: h.place,
+      agentHost: h.agentHost,
+      o2bCommand: () => ["o2b"],
+      ...own(),
+    }),
+  checkDreamAgent: (h) =>
+    checkDreamAgent(COMMAND, {
+      place: h.place,
+      agentHost: h.agentHost,
+      o2bCommand: () => ["o2b"],
+      protectToOwner: restrictToOwner,
+    }),
+  holdDreamRunClaim: (h) => holdDreamRunClaim(h.place, h.process, process.env),
+  recordDreamOutcome: (h) =>
+    recordDreamOutcome(brains.given.vault, {
+      place: h.place,
+      by: "cli",
+      startedAt: new Date("2026-05-14T20:00:00Z"),
+      result: { returned: true },
+      ...own(),
+    }),
+};
+
+/** Entries that resolve the trigger's record only, so they ask for less of the record. */
+const TAKES_TRIGGER_PLACE: Readonly<Record<string, Entry>> = {
+  configuredTriggerStoreRoot: (h) =>
+    configuredTriggerStoreRoot(discoverConfig(brains.given.configPath), h.place),
+  dreamTriggerLocation: (h) =>
+    dreamTriggerLocation(discoverConfig(brains.given.configPath), h.place),
+  forgetDreamOwnerCheck: (h) => forgetDreamOwnerCheck(h.place),
+  dreamDayCheck: (h) =>
+    dreamDayCheck(discoverConfig(brains.given.configPath), {
+      place: h.place,
+      process: h.process,
+      launcher: hostDetachedLauncher(),
+    }),
+};
+
+async function refusal(entry: Entry, handed: Handed): Promise<unknown> {
+  try {
+    await entry(handed);
+  } catch (error) {
+    return error;
+  }
+  return null;
+}
+
+async function expectRefused(entry: Entry, handed: Handed, member: string): Promise<void> {
+  const before = brainEntries(brains.given);
+  const error = await refusal(entry, handed);
+  expect(error).toBeInstanceOf(MissingOperationError);
+  expect((error as Error).message).toContain(member);
+  expect(brainEntries(brains.given)).toEqual(before);
+}
+
+const without = <T extends object>(value: T, member: keyof T): T => {
+  const { [member]: _left, ...rest } = value;
+  return rest as T;
+};
+
+const PLACE_MEMBERS = Object.keys(testPlace("/none")) as Array<keyof DreamPlace>;
+
+describe("an absent part of the machine record is refused by name before the first read or write", () => {
+  test.each(Object.entries(TAKES_PLACE))(
+    "%s, each member and the whole record",
+    async (_, entry) => {
+      for (const member of PLACE_MEMBERS) {
+        const handed = complete();
+        await expectRefused(entry, { ...handed, place: without(handed.place, member) }, member);
+      }
+      const handed = { ...complete(), place: undefined as unknown as DreamPlace };
+      expect(await refusal(entry, handed)).toBeInstanceOf(MissingOperationError);
+    },
+  );
+
+  test.each(Object.entries(TAKES_TRIGGER_PLACE))(
+    "%s, what the record's place needs",
+    async (_, entry) => {
+      for (const member of ["dirs", "vault", "machineVault"] as const) {
+        const handed = complete();
+        await expectRefused(entry, { ...handed, place: without(handed.place, member) }, member);
+      }
+    },
+  );
+
+  test.each(["holdDreamRunClaim", "dreamDayCheck"])("%s, the process record", async (name) => {
+    const entry = (TAKES_PLACE[name] ?? TAKES_TRIGGER_PLACE[name])!;
+    for (const member of ["pid", "processAlive"] as const) {
+      const handed = complete();
+      await expectRefused(entry, { ...handed, process: without(handed.process, member) }, member);
+    }
+  });
+
+  test.each(["runAgentExecutor", "checkDreamAgent"])("%s, the agent's host", async (name) => {
+    for (const member of ["findProgram", "programVersion", "runProgram"] as const) {
+      const handed = complete();
+      const lacking = { ...handed, agentHost: without(handed.agentHost, member) };
+      await expectRefused(TAKES_PLACE[name]!, lacking, member);
+    }
+  });
+});
+
+describe("the holder of a run claim, judged by the process record", () => {
+  const NOW = Date.parse("2026-05-14T20:00:00Z");
+  const WORKER = 4_194_000;
+  const claimPath = () =>
+    dreamTriggerClaimPath(dreamTriggerRecordPath(brains.given.store, processDirsEnv()));
+  const hold = (alive: (pid: number) => boolean) =>
+    holdDreamRunClaim(
+      testPlace(brains.given.configPath),
+      { pid: process.pid, processAlive: alive },
+      process.env,
+      () => NOW,
+    );
+  /** A claim another run holds, made `age` ms ago. */
+  const seed = (age: number, worker: number | null) => {
+    mkdirSync(dirname(claimPath()), { recursive: true });
+    writeFileSync(
+      claimPath(),
+      JSON.stringify({ token: "other", at: NOW - age, pid: WORKER, worker_pid: worker }),
+    );
+  };
+
+  test("a live worker holds the claim however old it is, and is the one asked about", () => {
+    seed(30 * 86_400_000, WORKER);
+    const asked: number[] = [];
+    expect(() =>
+      hold((pid) => {
+        asked.push(pid);
+        return true;
+      }),
+    ).toThrow(DreamRunClaimHeldError);
+    expect(asked).toEqual([WORKER]);
+  });
+
+  test("a stopped worker's claim is removed and taken at once", () => {
+    seed(1000, WORKER);
+    const release = hold(() => false);
+    const taken = JSON.parse(readFileSync(claimPath(), "utf8"));
+    expect(taken).toMatchObject({ pid: process.pid, worker_pid: process.pid });
+    release();
+  });
+
+  test("a number reused by another program holds a claim no worker proved only until the deadline", () => {
+    // The number of the maker answers as alive, as a reused one does.
+    seed(DREAM_TRIGGER_CLAIM_GRACE_MS + 1000, null);
+    expect(() => hold(() => true)).toThrow(DreamRunClaimHeldError);
+    seed(30 * 86_400_000, null);
+    hold(() => true)();
+  });
+});

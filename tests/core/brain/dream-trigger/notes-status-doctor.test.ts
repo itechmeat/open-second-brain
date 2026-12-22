@@ -4,6 +4,7 @@
  * machines say one thing, once", "The state of the day is visible"). The
  * clock is injected; the spawn helper is spied and never run.
  */
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
 import type { DoctorFindings } from "../../../../src/core/brain/doctor/check.ts";
@@ -168,7 +169,7 @@ describe("the owner's note for a day closed with work nobody here answers", () =
       const record = recordDreamOutcome(null, {
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
-        configPath: x.f.configPath,
+        place: testPlace(x.f.configPath),
         startedAt: started,
         result: { returned: true },
         by: "cli",

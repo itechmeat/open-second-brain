@@ -38,7 +38,7 @@ export function openQueuePass(
       vault,
       writer,
       boardHost,
-      ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+      place: opts.place,
     }),
     produced: 0,
     applied: 0,

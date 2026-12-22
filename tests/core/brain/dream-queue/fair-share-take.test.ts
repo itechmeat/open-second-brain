@@ -3,6 +3,7 @@
  * a fixture store (spec `dream-work-queue` "No kind of question starves
  * another", "An item with a life is dropped when it ends").
  */
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 
 import {
@@ -76,7 +77,7 @@ beforeEach(() => {
   const human = { writer: "o2b", authority: "human" as const, now: () => (clock += 1) };
   claimDreamOwner(a, "claude", human);
   claimSettled(a, readDreamOwner(a, now));
-  q = dreamQueueOn(a, { vault: null, writer: "o2b", now });
+  q = dreamQueueOn(a, { place: testPlace(), vault: null, writer: "o2b", now });
 });
 
 afterEach(() => {

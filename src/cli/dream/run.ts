@@ -26,10 +26,13 @@
  * vault the machine config resolves to.
  */
 
+import type { DreamPlace } from "../../core/dream/place.ts";
+import { AGENT_PROGRAMS } from "../../core/runtime/run-program.ts";
+import { RUNNING_PROCESS } from "../../core/runtime/process-alive.ts";
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../core/maintenance/pulse-operations.ts";
 import "../../core/board/dream-operations.ts";
-import { discoverConfig, resolveVault, defaultConfigPath } from "../../core/config.ts";
+import { resolveVault, defaultConfigPath, machinePlace } from "../../core/config.ts";
 import { dream } from "../../core/dream/dream.ts";
 import { dreamPassHost } from "../../core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
@@ -138,16 +141,16 @@ async function runUnderConfig({ flags, positional }: ParsedArgs): Promise<number
   if (noVault && flags["vault"] !== undefined) {
     throw new CliError("--vault and --no-vault cannot be given together");
   }
-  const configOpt = { configPath };
+  const place = machinePlace(configPath);
 
   // The worker proves its claim before anything else and writes its pid
   // into it, so no check judges it lost while it lives: a stale or
   // foreign token runs nothing and leaves the claim to its holder.
   let claimPath: string | null = null;
   if (token !== undefined) {
-    const storeRoot = configuredTriggerStoreRoot(discoverConfig(configPath));
-    claimPath = dreamTriggerClaimPath(dreamTriggerRecordPath(storeRoot));
-    if (!adoptClaim(claimPath, token)) {
+    const storeRoot = configuredTriggerStoreRoot(place.config(), place);
+    claimPath = dreamTriggerClaimPath(dreamTriggerRecordPath(storeRoot, place.dirs()));
+    if (!adoptClaim(claimPath, token, process.pid)) {
       return refuse(json, "the dream trigger's claim does not hold this token; nothing was run", {
         reason: "claim-not-held",
       });
@@ -159,7 +162,7 @@ async function runUnderConfig({ flags, positional }: ParsedArgs): Promise<number
   let releaseRunClaim = NO_RELEASE;
   if (token === undefined) {
     try {
-      releaseRunClaim = holdDreamRunClaim(configPath, process.env);
+      releaseRunClaim = holdDreamRunClaim(place, RUNNING_PROCESS, process.env);
     } catch (err) {
       if (!isLockContention(err)) throw err;
       return refuse(json, `dream failed: ${describeErrorChain(err)}`, { reason: "pass-running" });
@@ -181,7 +184,7 @@ async function runUnderConfig({ flags, positional }: ParsedArgs): Promise<number
           claimPath,
           token,
           vault: () => (target !== undefined ? target : noVault ? null : resolveVault(configPath)),
-          configOpt,
+          place,
           startedAt: () => passStartedAt,
         })
       : null;
@@ -190,17 +193,10 @@ async function runUnderConfig({ flags, positional }: ParsedArgs): Promise<number
     const by = token !== undefined ? "worker" : "cli";
     const ran =
       catchUpMinutes !== undefined
-        ? await runCatchUp(
-            target,
-            configOpt,
-            json,
-            by,
-            Math.round(catchUpMinutes * 60_000),
-            (at) => {
-              passStartedAt = at;
-            },
-          )
-        : await runPass(target, configOpt, json, by);
+        ? await runCatchUp(target, place, json, by, Math.round(catchUpMinutes * 60_000), (at) => {
+            passStartedAt = at;
+          })
+        : await runPass(target, place, json, by);
     keepClaim = ran.unrecorded;
     return ran.code;
   } catch (err) {
@@ -224,7 +220,7 @@ export interface WorkerEndingContext {
   readonly token: string;
   /** The vault the pass runs on, read when an ending is recorded. */
   readonly vault: () => string | null;
-  readonly configOpt: { readonly configPath: string };
+  readonly place: DreamPlace;
   /** The start of the pass an ending belongs to, read when it is recorded. */
   readonly startedAt: () => Date;
   /** Ends the process (default `process.exit`). */
@@ -271,7 +267,7 @@ export function installWorkerEndings(ctx: WorkerEndingContext): WorkerEndings {
       vault = null;
     }
     const recording = recordDreamOutcomeResult(vault, {
-      ...ctx.configOpt,
+      place: ctx.place,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       startedAt: ctx.startedAt(),
@@ -343,7 +339,7 @@ function recorded(recording: DreamOutcomeRecording): DreamTriggerRecord | null {
  */
 async function runCatchUp(
   vault: string | null,
-  configOpt: { readonly configPath: string },
+  place: DreamPlace,
   json: boolean,
   by: "worker" | "cli",
   budgetMs: number,
@@ -357,7 +353,7 @@ async function runCatchUp(
     const started = new Date();
     onPassStart(started);
     // oxlint-disable-next-line no-await-in-loop -- passes run one after another
-    const pass = await runOnePass(vault, configOpt, json, by, left, started);
+    const pass = await runOnePass(vault, place, json, by, left, started);
     last = pass.run;
     passes.push({ ms: Date.now() - started.getTime(), ...pass.report });
     if (pass.run.code !== EXIT.ok) break;
@@ -377,17 +373,17 @@ async function runCatchUp(
 
 async function runPass(
   vault: string | null,
-  configOpt: { readonly configPath: string },
+  place: DreamPlace,
   json: boolean,
   by: "worker" | "cli",
 ): Promise<PassRun> {
-  return (await runOnePass(vault, configOpt, json, by, undefined)).run;
+  return (await runOnePass(vault, place, json, by, undefined)).run;
 }
 
 /** One pass; with `catchUpLeftMs`, the model work gets that much (a catch-up pass). */
 async function runOnePass(
   vault: string | null,
-  configOpt: { readonly configPath: string },
+  place: DreamPlace,
   json: boolean,
   by: "worker" | "cli",
   catchUpLeftMs: number | undefined,
@@ -410,7 +406,7 @@ async function runOnePass(
     report: { error: message, ...extra },
   });
   try {
-    assertDreamOwner(vault, { live: true, ...configOpt });
+    assertDreamOwner(vault, { live: true, place });
   } catch (err) {
     if (err instanceof DreamNotOwnerError) {
       const r = refusal(err.message, { code: err.code, reason: err.reason });
@@ -423,11 +419,7 @@ async function runOnePass(
   // budget, and the pass gets what is left. A catch-up pass gives the
   // model work what is left of the catch-up budget instead, and the pass
   // its own safeguard after it.
-  const timeoutMs = resolveSafeguardTimeoutMs(
-    OPERATION.dream,
-    configOpt.configPath ?? defaultConfigPath(),
-    process.env,
-  );
+  const timeoutMs = resolveSafeguardTimeoutMs(OPERATION.dream, place.configPath, process.env);
   const runSafeguard =
     catchUpLeftMs === undefined ? createSafeguard({ operation: OPERATION.dream, timeoutMs }) : null;
   const deadlineMs = catchUpLeftMs !== undefined ? catchUpLeftMs : decideBudgetWithin(timeoutMs, 0);
@@ -439,7 +431,8 @@ async function runOnePass(
           protectToOwner: restrictToOwner,
           boardHost: BOARD_HOST,
           o2bCommand,
-          ...configOpt,
+          place,
+          agentHost: AGENT_PROGRAMS,
           background: true,
           ...(deadlineMs !== undefined ? { deadlineMs } : {}),
           ...(catchUpLeftMs !== undefined ? { agentBudgetMs: catchUpLeftMs } : {}),
@@ -462,7 +455,7 @@ async function runOnePass(
   };
   // The board page step of the pass, its publisher loaded while the page
   // exists (the pass itself loads nothing).
-  const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(configOpt.configPath);
+  const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(place.configPath);
   const policy = await openRulePolicy();
   const { loadDreamOperations } = await import("../../core/dream/pass-operations.ts");
   const operations = await loadDreamOperations();
@@ -479,8 +472,8 @@ async function runOnePass(
           operations,
           policy,
           platformDirsEnv: processDirsEnv(),
-          warn: permissionWarningSinkFor(vault, configOpt.configPath),
-          ...configOpt,
+          warn: permissionWarningSinkFor(vault, place.configPath),
+          place,
           ...(closedQuestions !== undefined ? { closedQuestions } : {}),
           ...(boardReads !== undefined ? { boardReads } : {}),
           safeguard,
@@ -490,7 +483,7 @@ async function runOnePass(
     );
   } catch (err) {
     const recording = recordDreamOutcomeResult(vault, {
-      ...configOpt,
+      place,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       startedAt,
@@ -529,7 +522,7 @@ async function runOnePass(
     return out(done(r.code, recording), agentAnswered, { ...report, ...r.report });
   }
   const recording = recordDreamOutcomeResult(vault, {
-    ...configOpt,
+    place,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     startedAt,

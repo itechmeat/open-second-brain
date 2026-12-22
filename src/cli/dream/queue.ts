@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../core/config.ts";
+import { machinePlace } from "../../core/config.ts";
 /**
  * `o2b dream queue` (change `dream-work-queue`, design D8 item 3): the
  * queue of dream work that needs a model.
@@ -105,25 +105,17 @@ function list(
   if (state !== undefined && !(DREAM_WORK_STATES as ReadonlyArray<string>).includes(state)) {
     throw new CliError(`--state must be one of ${DREAM_WORK_STATES.join(", ")}`);
   }
-  const configOpt = { configPath: configPath ?? defaultConfigPath() };
-  const status = queueStatus(
-    vault,
-    {
-      ...configOpt,
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-    },
-    configOpt.configPath,
-  );
-  const waiting = waitingByOperation(
-    status,
-    {
-      ...configOpt,
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-    },
-    configOpt.configPath,
-  );
+  const place = machinePlace(configPath);
+  const status = queueStatus(vault, {
+    place,
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+  });
+  const waiting = waitingByOperation(status, {
+    place,
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+  });
   if (json) {
     if (!status.available) writeJson(status);
     else
@@ -166,14 +158,15 @@ function change(
   reason: string,
   json: boolean,
 ): number {
-  const opened = openDreamOwnerStore(vault, configPath);
+  const place = machinePlace(configPath);
+  const opened = openDreamOwnerStore(vault, place);
   if (opened.store === null) {
     return refuse(`there is no dream work queue here (${opened.reason})`, json);
   }
   const queue = dreamQueueOn(opened.store, {
     vault,
     writer: "o2b",
-    ...(configPath !== undefined ? { configPath } : {}),
+    place,
   });
   try {
     if (verb === "retry") retryWork(queue, id);

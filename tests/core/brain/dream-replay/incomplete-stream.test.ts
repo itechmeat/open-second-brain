@@ -4,6 +4,7 @@
  * design, so the pass and the surfaces that fold the stream must treat it
  * as unknown, not as absent.
  */
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -102,7 +103,7 @@ describe("dream replay: an incomplete read of the stream", () => {
     expect(() =>
       assertNoWindowsBehind(f.vault, new Date(`${dateOf(3)}T12:00:00.000Z`), f.configPath),
     ).toThrow(DreamReplayUnreadableError);
-    const status = replayStatus(f.vault, { configPath: f.configPath });
+    const status = replayStatus(f.vault, { place: testPlace(f.configPath) });
     expect(status.available).toBe(false);
     expect(status.available ? "" : status.message).toContain("unknown");
     const out: DoctorFindings = { issues: [], uncertain: [] };

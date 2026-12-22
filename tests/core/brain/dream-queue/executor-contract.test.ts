@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { testAgentStateDir, testPlace } from "../../../helpers/dream-place.ts";
 /**
  * The executor contract (change task-board, WP13 13.1; design D8 "The
  * executor contract"; spec board-dream "Every board operation has an
@@ -71,7 +71,7 @@ const host = () => ({ protectToOwner: restrictToOwner, platformDirsEnv: processD
 
 /** `agentOperations` with the host inputs supplied. */
 const operationsFor = (configPath: string, env: Parameters<typeof agentOperations>[1]) =>
-  agentOperations(configPath, env, restrictToOwner, processDirsEnv());
+  agentOperations(testPlace(configPath), env, restrictToOwner, processDirsEnv());
 
 const SEVEN = [
   "topic-route",
@@ -269,27 +269,19 @@ function takeAll(server: DreamExecutorServer): Array<Record<string, unknown>> {
 
 /** The status view's groups under `env`: operation to its use, reasons and executor. */
 function view(env: Record<string, string | undefined>) {
-  const groups = waitingByOperation(
-    queueStatusAt(f.m.root("dev-a"), { now: f.still() }),
-    {
-      ...host(),
-      configPath: f.configPath,
-      env,
-      now: f.still(),
-    },
-    defaultConfigPath(),
-  );
+  const groups = waitingByOperation(queueStatusAt(f.m.root("dev-a"), { now: f.still() }), {
+    ...host(),
+    place: testPlace(f.configPath),
+    env,
+    now: f.still(),
+  });
   return new Map(
     groups.map((g) => [
       g.operation,
       {
         use: g.use as string | null,
         reasons: g.reasons,
-        executor: executorFor(
-          g.operation,
-          { ...host(), configPath: f.configPath, env },
-          defaultConfigPath(),
-        ),
+        executor: executorFor(g.operation, { ...host(), place: testPlace(f.configPath), env }),
       },
     ]),
   );
@@ -302,25 +294,25 @@ function verifiedAgent(): Record<string, string> {
     OPEN_SECOND_BRAIN_DREAM_AGENT_COMMAND: JSON.stringify(["fake-agent"]),
   };
   const { command } = resolveDreamAgentConfig({ config: {}, env });
-  recordDreamAgentVerification(command!, { agent: "custom", model: "m", programVersion: null });
+  recordDreamAgentVerification(
+    command!,
+    { agent: "custom", model: "m", programVersion: null },
+    testAgentStateDir(),
+  );
   return env;
 }
 
 /** The decision executor's run under `env`, with a provider that answers nothing usable. */
 async function decide(env: Record<string, string | undefined>) {
   const provider = new FakeDecisionProvider({ answer: () => ({ invalid: true }) });
-  const result = await runDecisionExecutor(
-    f.queue,
-    {
-      ...host(),
-      until: Number.POSITIVE_INFINITY,
-      clock: f.still,
-      configPath: f.configPath,
-      provider,
-      env,
-    },
-    defaultConfigPath(),
-  );
+  const result = await runDecisionExecutor(f.queue, {
+    ...host(),
+    until: Number.POSITIVE_INFINITY,
+    clock: f.still,
+    place: testPlace(f.configPath),
+    provider,
+    env,
+  });
   return { result, uses: provider.requests.map((r) => r.use) };
 }
 

@@ -21,9 +21,10 @@
 import { statSync } from "node:fs";
 
 import type { ConfigDiscovery } from "../../types.ts";
-import { insideDreamSession, isoDateAt } from "../../paths/index.ts";
+import { insideDreamSession, isoDateAt, requirePolicyOperations } from "../../paths/index.ts";
 import { dreamAutoOffByEnv } from "./constants.ts";
 import type { DetachedCommandLauncher } from "../../store-migration/detached-launcher.ts";
+import type { DreamPlace, DreamProcess } from "../place.ts";
 import type { DreamDayCheckResult } from "./due.ts";
 import {
   configuredTriggerStoreRoot,
@@ -33,7 +34,10 @@ import {
   dreamTriggerRecordPath,
   dreamTriggerStoreExists,
   readDreamTriggerRecord,
+  requireDreamProcess,
+  requireTriggerPlace,
   showLineOnce,
+  type DreamTriggerPlace,
 } from "./record.ts";
 
 export type { DreamDayCheckResult } from "./due.ts";
@@ -41,11 +45,14 @@ export type { DreamDayCheckResult } from "./due.ts";
 type DueModule = typeof import("./due.ts");
 
 export interface DreamDayCheckOptions {
+  /** This machine under the config the check is given. */
+  readonly place: DreamPlace;
+  readonly process: DreamProcess;
   /** The host operations that build and start the detached dream worker. */
   readonly launcher: DetachedCommandLauncher;
   /** Wall clock (default `Date.now`). */
   readonly now?: () => number;
-  /** The environment the check reads and a worker inherits (default `process.env`). */
+  /** The environment the check reads and a worker inherits (default: the one of `place`). */
   readonly env?: Readonly<Record<string, string | undefined>>;
   /**
    * Whether the caller shows a note to the session (the hook, `initialize`):
@@ -69,14 +76,15 @@ function due(): DueModule {
 }
 
 function check(config: ConfigDiscovery, options: DreamDayCheckOptions): DreamDayCheckResult {
-  const env = options.env ?? process.env;
+  const { place } = options;
+  const env = options.env ?? place.dirs().env;
   if (insideDreamSession(env) || dreamAutoOffByEnv(env)) return NOTHING;
   const now = options.now ?? Date.now;
   const notes = options.notes === true;
   // The store root and the record's state root both from the caller's
   // environment: the one the store's own device-local state follows.
   // Keyed by the machine config's root even when `options.vault` (a server's `--vault`) names another vault.
-  const { storeRoot, recordPath } = dreamTriggerLocation(config, env);
+  const { storeRoot, recordPath } = dreamTriggerLocation(config, place, env);
   const nowMs = now();
   const today = isoDateAt({ nowMs: nowMs });
   const record = readDreamTriggerRecord(recordPath, storeRoot);
@@ -103,6 +111,8 @@ function check(config: ConfigDiscovery, options: DreamDayCheckOptions): DreamDay
   return due().dueDreamDayCheck({
     launcher: options.launcher,
     config,
+    place,
+    process: options.process,
     storeRoot,
     recordPath,
     now,
@@ -121,13 +131,16 @@ export function dreamDayCheck(
   config: ConfigDiscovery | null,
   options: DreamDayCheckOptions,
 ): DreamDayCheckResult {
+  requireTriggerPlace(options?.place, "dreamDayCheck");
+  requirePolicyOperations(options.place, ["writeWarning"], "dreamDayCheck");
+  requireDreamProcess(options.process, "dreamDayCheck");
   if (config === null) return NOTHING;
   try {
     return check(config, options);
   } catch (err) {
     try {
       const message = err instanceof Error ? err.message : String(err);
-      process.stderr.write(`open-second-brain: the dream day check failed: ${message}\n`);
+      options.place.writeWarning(`open-second-brain: the dream day check failed: ${message}\n`);
     } catch {
       // a closed stream: nothing more to say
     }
@@ -143,11 +156,13 @@ export function dreamDayCheck(
  */
 export function dreamDayRecordStamp(
   config: ConfigDiscovery | null,
-  env: Readonly<Record<string, string | undefined>> = process.env,
+  place: DreamTriggerPlace,
 ): number | null {
+  requireTriggerPlace(place, "dreamDayRecordStamp");
   if (config === null) return null;
   try {
-    return statSync(dreamTriggerRecordPath(configuredTriggerStoreRoot(config, env), env)).mtimeMs;
+    return statSync(dreamTriggerRecordPath(configuredTriggerStoreRoot(config, place), place.dirs()))
+      .mtimeMs;
   } catch {
     return null;
   }
@@ -161,12 +176,16 @@ export function dreamDayRecordStamp(
 export function dreamOwnerCheckForgotten(
   config: ConfigDiscovery | null,
   today: string,
-  env: Readonly<Record<string, string | undefined>> = process.env,
+  place: DreamTriggerPlace,
 ): boolean {
+  requireTriggerPlace(place, "dreamOwnerCheckForgotten");
   if (config === null) return false;
   try {
-    const storeRoot = configuredTriggerStoreRoot(config, env);
-    const record = readDreamTriggerRecord(dreamTriggerRecordPath(storeRoot, env), storeRoot);
+    const storeRoot = configuredTriggerStoreRoot(config, place);
+    const record = readDreamTriggerRecord(
+      dreamTriggerRecordPath(storeRoot, place.dirs()),
+      storeRoot,
+    );
     return record !== null && record.owner_checked_day !== today;
   } catch {
     return false;

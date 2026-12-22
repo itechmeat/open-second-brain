@@ -16,6 +16,7 @@
  * decision executor takes none: it takes only operations whose ask names
  * a decision model use.
  */
+import { testPlace } from "../../helpers/dream-place.ts";
 import {
   afterEach,
   describe,
@@ -112,7 +113,12 @@ async function produced(
     [SAME, [idOf(a), idOf(b)].toSorted().join("|")],
     [ROUTE, `${idOf(a)}|${t}`],
   ] as const) {
-    boardItemSpec.produceBoardItem(e.store(), { vault: e.d.e.vault, operation, subject });
+    boardItemSpec.produceBoardItem(e.store(), {
+      place: testPlace(),
+      vault: e.d.e.vault,
+      operation,
+      subject,
+    });
   }
   return { e, path };
 }
@@ -167,9 +173,9 @@ describe("the board's dream step produces a private item a candidate would come 
 describe("the launched agent executor's offer (dream_agent_private as the config resolves it)", () => {
   test("it may take every board operation while no decision model is active", () => {
     const e = (env = opsEnv("o2b-board-private-ops-"));
-    expect(agentOperations(e.d.e.configPath, {}, restrictToOwner, processDirsEnv())).toEqual(
-      expect.arrayContaining([...BOARD_OPERATIONS]),
-    );
+    expect(
+      agentOperations(testPlace(e.d.e.configPath), {}, restrictToOwner, processDirsEnv()),
+    ).toEqual(expect.arrayContaining([...BOARD_OPERATIONS]));
   });
 
   for (const op of BOARD_OPERATIONS) {
@@ -179,7 +185,7 @@ describe("the launched agent executor's offer (dream_agent_private as the config
       const result = await runAgentExecutor(queueOf(e), readDreamOwner(e.store()).owner!, {
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
-        configPath: e.d.e.configPath,
+        place: testPlace(e.d.e.configPath),
         env: {},
         operations: [op],
       });
@@ -194,7 +200,7 @@ describe("the launched agent executor's offer (dream_agent_private as the config
       const result = await runAgentExecutor(queueOf(e), readDreamOwner(e.store()).owner!, {
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
-        configPath: e.d.e.configPath,
+        place: testPlace(e.d.e.configPath),
         env: {},
         operations: [op],
       });
@@ -213,7 +219,7 @@ describe("the dream's front door hands the launched agent the board's host", () 
     const run = await prepareClosedQuestions(e.d.e.vault, {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      configPath: e.d.e.configPath,
+      place: testPlace(e.d.e.configPath),
       env: {},
     });
     expect(run?.agent).toEqual({ status: "skipped", reason: "no-command", answered: 0 });

@@ -1,4 +1,5 @@
 #!/usr/bin/env -S bun
+import { RUNNING_PROCESS } from "../src/core/runtime/process-alive.ts";
 import { defaultConfigPath } from "../src/core/config.ts";
 /**
  * SessionStart / PostCompact hook: inject the current `Brain/active.md`
@@ -153,7 +154,7 @@ import { armHookLockWait } from "./lib/lock-wait.ts";
 import { readRuleSummary, ruleSessionLines } from "../src/core/rules/rule-subject-summary.ts";
 import { configuredStore } from "../src/core/store/read/store-entities.ts";
 import { deviceStateDirFor } from "../src/core/store/store-paths.ts";
-import { resolveAgentName } from "../src/core/config.ts";
+import { machinePlace, resolveAgentName } from "../src/core/config.ts";
 import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../src/core/runtime/platform-dirs.ts";
 
@@ -332,7 +333,12 @@ async function main(): Promise<void> {
     // (`unshowDayNote`), so a later session of the day shows it.
     const dayCheck =
       hookEventName === "SessionStart"
-        ? dreamDayCheck(target.config, { launcher: hostDetachedLauncher(), notes: true })
+        ? dreamDayCheck(target.config, {
+            place: machinePlace(target.config?.path),
+            process: RUNNING_PROCESS,
+            launcher: hostDetachedLauncher(),
+            notes: true,
+          })
         : null;
     const dayNote = dayCheck?.note ?? null;
     const unshowDayNote = (delivered: string): void => {

@@ -21,7 +21,12 @@
  */
 
 import { forgetDreamOwnerCheck } from "../../../core/dream/trigger/forget.ts";
-import { defaultConfigPath, resolveAgentName, resolveVault } from "../../../core/config.ts";
+import {
+  defaultConfigPath,
+  resolveAgentName,
+  resolveVault,
+  machinePlace,
+} from "../../../core/config.ts";
 import {
   PULSE_OUTSIDE_GROUP,
   PULSE_OUTSIDE_ID,
@@ -159,7 +164,7 @@ function owner(sub: string, json: boolean): Owner | number {
       vault: resolveVault(configPath),
       configPath,
       agent: resolveAgentName(configPath),
-      forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(configPath),
+      forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(machinePlace(configPath)),
     },
     refused,
   };

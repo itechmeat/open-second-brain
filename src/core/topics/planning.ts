@@ -41,7 +41,7 @@
 import { TOPIC_WORDING_OPERATION, wordingInputHash } from "./wording-operation.ts";
 import { join } from "node:path";
 
-import { readDeviceId, resolveAgentName } from "../config.ts";
+import { readDeviceId, resolveAgentName, machinePlace } from "../config.ts";
 import { shellWord } from "../shell-quote.ts";
 import {
   appendedBeforeFailure,
@@ -236,7 +236,7 @@ function planningGate(
         dreamQueueOn(store, {
           vault: null,
           writer: options.agent,
-          ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
+          place: machinePlace(options.configPath),
           ...(options.now !== undefined ? { now: options.now } : {}),
         }),
     };

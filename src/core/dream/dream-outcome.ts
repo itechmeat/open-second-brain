@@ -6,7 +6,6 @@
  * `dream.ts`, which sequences them.
  */
 
-import { resolveNearDuplicateRetireSiblingsEnabled } from "../config.ts";
 import { shouldGateRetireFromConfirmed } from "./dream-apply.ts";
 import type { PlanState, ScanResult } from "./dream-plan.ts";
 import type { RefreshResult } from "./dream-refresh.ts";
@@ -37,12 +36,13 @@ export function withRetireSiblings(
   plan: PlanState,
   opts: {
     readonly operations: DreamOperations;
-    readonly enabled: boolean | undefined;
+    /** Whether the summary names them. */
+    readonly enabled: () => boolean;
     readonly gatedRetires: ReadonlyArray<DreamGatedRetireEntry>;
     readonly previewGateThreshold: number | undefined;
   },
 ): DreamRunSummary {
-  if (plan.retires.length === 0 || !(opts.enabled ?? resolveNearDuplicateRetireSiblingsEnabled())) {
+  if (plan.retires.length === 0 || !opts.enabled()) {
     return summary;
   }
   const gated = new Set(opts.gatedRetires.map((g) => g.pref_id));

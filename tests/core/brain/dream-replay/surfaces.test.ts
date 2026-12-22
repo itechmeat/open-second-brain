@@ -1,3 +1,4 @@
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * What the replay shows (dream replay task 8.1; spec "The status tells
@@ -83,7 +84,7 @@ describe("dream replay: the status", () => {
         { occurrence: `${dateOf(2)}:0`, state: "finished" },
       ],
     } as unknown as DreamQueueStatus;
-    const status = replayStatus(fx.vault, { now: end(10), queue });
+    const status = replayStatus(fx.vault, { place: testPlace(), now: end(10), queue });
     expect(status.available).toBe(true);
     if (!status.available) return;
     expect(status.sources).toBeGreaterThan(0);
@@ -97,7 +98,7 @@ describe("dream replay: the status", () => {
   });
 
   test("a brain not on the store is never reported as covered", () => {
-    expect(replayStatus(null).available).toBe(false);
+    expect(replayStatus(null, { place: testPlace() }).available).toBe(false);
   });
 });
 

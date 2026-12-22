@@ -26,15 +26,16 @@
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { discoverConfig, resolveConfiguredSecret, resolveVault } from "../../config.ts";
 import {
   decisionModelModeFor,
   decisionThresholdsPathFor,
   resolveDecisionModelConfig,
 } from "../../decision-model/config.ts";
-import { findProgram, runProgram, type RunProgramResult } from "../../runtime/run-program.ts";
+import type { RunProgramResult } from "../../runtime/run-program.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
 import type { DreamOwner } from "../owner/fold.ts";
+import { requireDreamPlace } from "../owner/gate.ts";
+import type { DreamAgentHost, DreamPlace } from "../place.ts";
 import type { OwnerProtection } from "../../paths/index.ts";
 import { dreamSessionTask } from "./dream-session.ts";
 import { resolveDreamAgentConfig, type DreamAgentCommand } from "./agent-config.ts";
@@ -61,13 +62,13 @@ import {
 } from "./run-record.ts";
 import { closeStaleWork, serveReadyWork } from "./serve.ts";
 import {
-  resolveDefaultConfigPath,
   type PlatformDirsEnv,
   DREAM_EXECUTOR_SERVER_NAME,
   DREAM_RUN_ENV,
   DREAM_TOKEN_ENV,
   DREAM_WORK_TAKE,
   insideDreamSession,
+  requirePolicyOperations,
 } from "../../paths/index.ts";
 
 /** Time kept back from the caller's deadline for the pass that follows. */
@@ -87,7 +88,10 @@ export interface AgentExecutorOptions {
   readonly platformDirsEnv: PlatformDirsEnv;
   /** Builds this checkout's CLI argv prefix for the started session server. */
   readonly o2bCommand: () => ReadonlyArray<string>;
-  readonly configPath: string;
+  /** This machine under the config of the pass. */
+  readonly place: DreamPlace;
+  /** How the agent's program is found and started. */
+  readonly agentHost: DreamAgentHost;
   /** Environment of the settings and of the started program (default `process.env`). */
   readonly env?: Readonly<Record<string, string | undefined>>;
   /** What is left of the caller's own deadline, in ms; absent for the dream verb. */
@@ -132,7 +136,7 @@ export type AgentExecutorResult =
  * answer.
  */
 export function agentOperations(
-  configPath: string,
+  place: DreamPlace,
   env: Readonly<Record<string, string | undefined>>,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
@@ -140,14 +144,14 @@ export function agentOperations(
   const cfg = resolveDecisionModelConfig(
     {
       env,
-      config: discoverConfig(configPath).data,
-      vault: resolveVault(configPath),
+      config: place.config().data,
+      vault: place.vault(),
       protectToOwner,
       markSource: platformDirsEnv,
-      thresholdsPath: decisionThresholdsPathFor(env, resolveDefaultConfigPath(platformDirsEnv)),
-      resolveSecret: resolveConfiguredSecret,
+      thresholdsPath: decisionThresholdsPathFor({}, place.configPath),
+      resolveSecret: place.resolveSecret,
     },
-    configPath,
+    place.configPath,
   );
   const closed = askedOperationNames().filter((op) => {
     if (isTextOperation(op)) return false;
@@ -190,8 +194,10 @@ export async function runAgentSession(
     readonly env: Readonly<Record<string, string | undefined>>;
     /** The host's owner restriction of the folder that holds the run's tokens and log. */
     readonly protectToOwner: OwnerProtection;
+    readonly agentHost: DreamAgentHost;
   },
 ): Promise<AgentSessionRun> {
+  requireAgentHost(input.agentHost, "runAgentSession");
   const store: StoreHandle = queue.store;
   const dsd = store.deviceStateDir;
   // Before the first file: the run record, the session's config with its
@@ -254,7 +260,7 @@ export async function runAgentSession(
     "{mcp_command}": serverProgram!,
     "{mcp_args_json}": JSON.stringify(serverArgs),
   };
-  const program = findProgram(command.program, input.env);
+  const program = input.agentHost.findProgram(command.program, input.env);
   let result: RunProgramResult;
   let calls: DreamRunCall[] = [];
   let releaseError: string | null = null;
@@ -262,7 +268,7 @@ export async function runAgentSession(
     result =
       program === null
         ? { status: "not-started", error: `${command.program} is not installed` }
-        : await runProgram({
+        : await input.agentHost.runProgram({
             program,
             args: command.args.map((a) => fill(a, values)),
             env: { ...input.env, ...sessionEnv },
@@ -310,6 +316,11 @@ export async function runAgentSession(
   };
 }
 
+/** Refuse a caller that left out an operation the agent's program is started with. */
+export function requireAgentHost(host: DreamAgentHost | undefined, consumer: string): void {
+  requirePolicyOperations(host, ["findProgram", "programVersion", "runProgram"], consumer);
+}
+
 /** Whether `session` stopped because a take met its item budget (work may be left). */
 function endedAtItemBudget(session: AgentSessionRun): boolean {
   return session.calls.some((c) => c.tool === DREAM_WORK_TAKE && c.outcome === "item-budget");
@@ -321,13 +332,16 @@ export async function runAgentExecutor(
   owner: DreamOwner,
   options: AgentExecutorOptions,
 ): Promise<AgentExecutorResult> {
-  const env = options.env ?? process.env;
+  const place = requireDreamPlace(options.place, "runAgentExecutor");
+  requireAgentHost(options.agentHost, "runAgentExecutor");
+  const dirs = place.dirs();
+  const env = options.env ?? dirs.env;
   // No recursion: a dream session never starts another one.
-  if (insideDreamSession(process.env) || insideDreamSession(env)) {
+  if (insideDreamSession(dirs.env) || insideDreamSession(env)) {
     return { status: "skipped", reason: "inside-session" };
   }
-  const cfg = resolveDreamAgentConfig({ config: discoverConfig(options.configPath).data, env });
-  const stateDir = dreamAgentStateDir();
+  const cfg = resolveDreamAgentConfig({ config: place.config().data, env });
+  const stateDir = dreamAgentStateDir(dirs);
   const skip = (
     reason: "no-work" | "no-command" | "unverified" | "no-time",
   ): AgentExecutorResult => {
@@ -351,7 +365,7 @@ export async function runAgentExecutor(
     options.commands ?? (cfg.command === null ? [] : [cfg.command, ...cfg.fallbacks]);
   const operations =
     options.operations ??
-    agentOperations(options.configPath, env, options.protectToOwner, options.platformDirsEnv);
+    agentOperations(place, env, options.protectToOwner, options.platformDirsEnv);
   const allowed = new Set(operations);
   // Ready work the session could be handed now: an item of an operation that
   // serves only once its serve built what it is handed, a stale one closed,
@@ -365,7 +379,7 @@ export async function runAgentExecutor(
         (cfg.privateAllowed || item.partition !== "private") &&
         !dreamWorkElsewhere(item, queue.store.device),
     });
-    if (work.failed > 0) process.stderr.write(`${AGENT_SERVE_FAILED_LINE}\n`);
+    if (work.failed > 0) place.writeWarning(`${AGENT_SERVE_FAILED_LINE}\n`);
     closeStaleWork(queue, work.stale);
     return work.handed.length > 0;
   };
@@ -398,7 +412,8 @@ export async function runAgentExecutor(
       privateAllowed: cfg.privateAllowed,
       items: options.items ?? cfg.items,
       batch: options.batch ?? cfg.batch,
-      configPath: options.configPath,
+      configPath: place.configPath,
+      agentHost: options.agentHost,
       env,
     });
     runs.push(session);

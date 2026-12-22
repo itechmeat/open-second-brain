@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../core/config.ts";
+import { machinePlace } from "../../core/config.ts";
 /**
  * `brain_dream_owner` (change `agent-neutral-dream`, design D4): the MCP
  * twin of `o2b dream owner`. One tool, three operations:
@@ -71,10 +71,10 @@ async function toolBrainDreamOwner(
   const local = contextReach(ctx) === TRANSPORT_REACH.local;
   if (operation !== "status" && !local) throw new MCPError(INVALID_PARAMS, LOCAL_REACH_ONLY);
   const vault = contextVault(ctx);
-  const configOpt = { configPath: ctx.configPath ?? defaultConfigPath() };
+  const place = machinePlace(ctx.configPath ?? undefined);
 
   if (operation === "status") {
-    const status = dreamOwnerStatus(vault, { look: local }, configOpt.configPath);
+    const status = dreamOwnerStatus(vault, { look: local }, place);
     return {
       operation,
       enforced: status.enforced,
@@ -93,49 +93,37 @@ async function toolBrainDreamOwner(
       queue: ((queue) =>
         queueSummaryJson(
           queue,
-          waitingByOperation(
-            queue,
-            {
-              ...configOpt,
-              protectToOwner: ctx.protectToOwner,
-              platformDirsEnv: processDirsEnv(),
-            },
-            configOpt.configPath,
-          ),
-        ))(
-        queueStatus(
-          vault,
-          {
-            ...configOpt,
-            withholdPrivate: !local,
+          waitingByOperation(queue, {
+            place,
             protectToOwner: ctx.protectToOwner,
             platformDirsEnv: processDirsEnv(),
-          },
-          configOpt.configPath,
-        ),
+          }),
+        ))(
+        queueStatus(vault, {
+          place,
+          withholdPrivate: !local,
+          protectToOwner: ctx.protectToOwner,
+          platformDirsEnv: processDirsEnv(),
+        }),
       ),
       replay: replayStatusJson(
         replayStatus(vault, {
-          ...configOpt,
-          queue: queueStatus(
-            vault,
-            {
-              ...configOpt,
-              withholdPrivate: !local,
-              protectToOwner: ctx.protectToOwner,
-              platformDirsEnv: processDirsEnv(),
-            },
-            configOpt.configPath,
-          ),
+          place,
+          queue: queueStatus(vault, {
+            place,
+            withholdPrivate: !local,
+            protectToOwner: ctx.protectToOwner,
+            platformDirsEnv: processDirsEnv(),
+          }),
         }),
       ),
-      agent: dreamAgentStatus(ctx.configPath ?? undefined),
+      agent: dreamAgentStatus(place),
     };
   }
 
-  const opened = openDreamOwnerStore(vault, ctx.configPath ?? undefined);
+  const opened = openDreamOwnerStore(vault, place);
   if (opened.store === null) {
-    const status = dreamOwnerStatus(vault, { look: false }, configOpt.configPath);
+    const status = dreamOwnerStatus(vault, { look: false }, place);
     throw new MCPError(
       INVALID_PARAMS,
       `brain_dream_owner: ${describeDreamOwnerStatus(status)[0]!}`,
@@ -144,8 +132,7 @@ async function toolBrainDreamOwner(
   const store = opened.store;
   // The agent the transport minted for this request (a per-agent token),
   // else the configured one.
-  const caller =
-    ctx.requestIdentity?.agent ?? configuredAgentName(ctx.configPath ?? undefined) ?? null;
+  const caller = ctx.requestIdentity?.agent ?? configuredAgentName(place) ?? null;
   const writer = { writer: caller ?? "agent", authority: "agent" as const };
 
   if (operation === "release") {
@@ -163,7 +150,7 @@ async function toolBrainDreamOwner(
         { owner: result.owner },
       );
     }
-    forgetDreamOwnerCheck(ctx.configPath ?? undefined);
+    forgetDreamOwnerCheck(place);
     return { operation, status: "released", device: store.device };
   }
 
@@ -179,7 +166,7 @@ async function toolBrainDreamOwner(
   }
   const result = takeDreamOwner(store, agent, { ...writer, force: false });
   // The day check of this machine looks at the role again today.
-  forgetDreamOwnerCheck(ctx.configPath ?? undefined);
+  forgetDreamOwnerCheck(place);
   return {
     operation,
     status: result.status,

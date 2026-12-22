@@ -190,9 +190,10 @@ function priorCounters(
   vault: string | null,
   slug: string,
   pref: { readonly applied_count: number; readonly violated_count: number },
+  configPath: string,
 ): { readonly applied: number; readonly violated: number } {
-  const entry = operations.preferencesStoreOnly(vault)
-    ? operations.storePreferenceEntry(slug)
+  const entry = operations.preferencesStoreOnly(vault, configPath)
+    ? operations.storePreferenceEntry(slug, configPath)
     : undefined;
   if (entry === undefined) return { applied: pref.applied_count, violated: pref.violated_count };
   const counters = countersForShared(entry);
@@ -253,7 +254,7 @@ export function planRefresh(
     // The counters the preference holds now, counted by the rule the scan
     // counts its evidence by: a shared preference's private uses are left
     // out (`evidence.ts`), or every pass would see them as a change.
-    const prior = priorCounters(operations, vault, slug, rec.pref);
+    const prior = priorCounters(operations, vault, slug, rec.pref, configPath);
 
     const ev = bySlug.get(slug) ?? [];
     const applied = ev.filter((e) => e.result === BRAIN_APPLY_RESULT.applied).length;

@@ -54,7 +54,7 @@ export function serveContext(queue: DreamQueue, now: number): DreamWorkContext {
     store: queue.store,
     vault: queue.vault,
     now,
-    ...(queue.configPath !== undefined ? { configPath: queue.configPath } : {}),
+    place: queue.place,
     ...(queue.reads !== undefined ? { reads: queue.reads } : {}),
     ...(queue.boardHost !== undefined ? { boardHost: queue.boardHost } : {}),
   };

@@ -20,6 +20,7 @@
  *    device's state holds it before the answer, and after the apply it is
  *    only in this device's board shard and the answer record.
  */
+import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -82,7 +83,13 @@ async function serveOn(
   item: Parameters<NonNullable<ReturnType<typeof dreamWorkOperation>>["currentInput"]>[0],
 ) {
   const serve = dreamWorkOperation(CANDIDATES)!.serve!;
-  return serve(item, { store, vault: null, now: Date.now(), boardHost: BOARD_HOST });
+  return serve(item, {
+    place: testPlace(),
+    store,
+    vault: null,
+    now: Date.now(),
+    boardHost: BOARD_HOST,
+  });
 }
 
 /** A log with one request of the user. */

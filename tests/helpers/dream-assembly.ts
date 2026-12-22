@@ -2,6 +2,9 @@
  * Test adapters for the dream assembly operations that take host inputs:
  * each wrapper supplies the production host operation the caller would.
  */
+import { RUNNING_PROCESS } from "../../src/core/runtime/process-alive.ts";
+import { AGENT_PROGRAMS } from "../../src/core/runtime/run-program.ts";
+import { testPlace } from "./dream-place.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import * as check from "../../src/core/dream/trigger/check.ts";
 import type { DreamDayCheckOptions } from "../../src/core/dream/trigger/check.ts";
@@ -40,11 +43,12 @@ export type { DreamDayCheckResult } from "../../src/core/dream/trigger/due.ts";
 
 export function dreamDayCheck(
   config: Parameters<typeof check.dreamDayCheck>[0],
-  options: Omit<DreamDayCheckOptions, "launcher"> & {
-    launcher?: DreamDayCheckOptions["launcher"];
-  } = {},
+  options: Omit<DreamDayCheckOptions, "launcher" | "place" | "process"> &
+    Partial<Pick<DreamDayCheckOptions, "launcher" | "place" | "process">> = {},
 ): ReturnType<typeof check.dreamDayCheck> {
   return check.dreamDayCheck(config, {
+    place: testPlace(config?.path),
+    process: RUNNING_PROCESS,
     ...options,
     launcher: options.launcher ?? hostDetachedLauncher(),
   });
@@ -72,12 +76,14 @@ export function buildLaneTasks(
 
 export function prepareClosedQuestions(
   vault: string | null,
-  options: Omit<decide.PrepareClosedQuestionsOptions, "o2bCommand" | "boardHost"> & {
+  options: Omit<decide.PrepareClosedQuestionsOptions, "o2bCommand" | "boardHost" | "agentHost"> & {
+    agentHost?: decide.PrepareClosedQuestionsOptions["agentHost"];
     o2bCommand?: decide.PrepareClosedQuestionsOptions["o2bCommand"];
     boardHost?: decide.PrepareClosedQuestionsOptions["boardHost"];
   },
 ): Promise<Awaited<ReturnType<typeof decide.prepareClosedQuestions>>> {
   return decide.prepareClosedQuestions(vault, {
+    agentHost: AGENT_PROGRAMS,
     ...options,
     o2bCommand: options.o2bCommand ?? o2bCommand,
     boardHost: options.boardHost ?? BOARD_HOST,
@@ -89,12 +95,14 @@ const healEnrichment: DreamHealEnrichment = (vault, options) => runHealEnrichmen
 export function runDreamStep(
   vault: string,
   requested: string,
-  options: Omit<step.DreamStepOptions, "healEnrichment"> & {
+  options: Omit<step.DreamStepOptions, "healEnrichment" | "place"> & {
+    place?: step.DreamStepOptions["place"];
     healEnrichment?: DreamHealEnrichment;
   } = {},
 ): ReturnType<typeof step.runDreamStep> {
   return step.runDreamStep(vault, requested, {
     operations: testDreamScanOperations,
+    place: testPlace(),
     ...options,
     healEnrichment: options.healEnrichment ?? healEnrichment,
   });
@@ -103,11 +111,13 @@ export function runDreamStep(
 export function runAgentExecutor(
   queue: Parameters<typeof executor.runAgentExecutor>[0],
   owner: Parameters<typeof executor.runAgentExecutor>[1],
-  options: Omit<executor.AgentExecutorOptions, "o2bCommand"> & {
+  options: Omit<executor.AgentExecutorOptions, "o2bCommand" | "agentHost"> & {
+    agentHost?: executor.AgentExecutorOptions["agentHost"];
     o2bCommand?: executor.AgentExecutorOptions["o2bCommand"];
   },
 ): ReturnType<typeof executor.runAgentExecutor> {
   return executor.runAgentExecutor(queue, owner, {
+    agentHost: AGENT_PROGRAMS,
     ...options,
     o2bCommand: options.o2bCommand ?? o2bCommand,
   });
@@ -117,13 +127,15 @@ export function checkDreamAgent(
   command: Parameters<typeof agentCheck.checkDreamAgent>[0],
   options: Omit<
     Parameters<typeof agentCheck.checkDreamAgent>[1],
-    "o2bCommand" | "protectToOwner"
+    "o2bCommand" | "protectToOwner" | "agentHost"
   > & {
+    agentHost?: Parameters<typeof agentCheck.checkDreamAgent>[1]["agentHost"];
     protectToOwner?: Parameters<typeof agentCheck.checkDreamAgent>[1]["protectToOwner"];
     o2bCommand?: Parameters<typeof agentCheck.checkDreamAgent>[1]["o2bCommand"];
   },
 ): ReturnType<typeof agentCheck.checkDreamAgent> {
   return agentCheck.checkDreamAgent(command, {
+    agentHost: AGENT_PROGRAMS,
     ...options,
     protectToOwner: options.protectToOwner ?? restrictToOwner,
     o2bCommand: options.o2bCommand ?? o2bCommand,
