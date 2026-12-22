@@ -275,7 +275,7 @@ function rawBody(raw: string): string {
 function wikilinkRepresentable(target: string): boolean {
   const link = `[[${target}]]`;
   for (const match of link.matchAll(RICH_WIKILINK_RE)) {
-    if (match[0] === link) return true;
+    if (match[0] === link && isLiveWikilinkSpan(link, 0, link.length)) return true;
   }
   return false;
 }
