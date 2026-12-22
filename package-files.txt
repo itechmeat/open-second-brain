@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9103078 bytes
-# Maximum unpacked size: 31184606 bytes
+# Maximum packed size: 9103824 bytes
+# Maximum unpacked size: 31205462 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -601,6 +601,7 @@ src/core/brain/doctor/log-checks.ts
 src/core/brain/doctor/mcp-token-agent-check.ts
 src/core/brain/doctor/merge-chain-check.ts
 src/core/brain/doctor/migration-check.ts
+src/core/brain/doctor/module.json
 src/core/brain/doctor/open.ts
 src/core/brain/doctor/orphan-session-check.ts
 src/core/brain/doctor/payload-checks.ts
