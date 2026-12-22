@@ -1,5 +1,5 @@
 import { test, expect, beforeEach, afterEach } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -206,4 +206,23 @@ test("isValidAt treats absent bounds as unbounded on that side", () => {
   expect(
     isValidAt({ valid_until: "2026-01-01T00:00:00Z" }, Date.parse("2027-01-01T00:00:00Z")),
   ).toBe(false);
+});
+
+test("a successor that cannot be changed safely leaves the predecessor untouched", () => {
+  const pred = join(vault, writeFact("old"));
+  const succ = join(vault, writeFact("new"));
+  writeFileSync(succ, Buffer.concat([readFileSync(succ), Buffer.from([0xe9, 0x0a])]));
+  const before = statSync(pred, { bigint: true });
+  expect(() =>
+    temporalReplace({
+      host: LIFECYCLE_HOST,
+      vault,
+      predecessor: "Brain/preferences/pref-old.md",
+      successor: "Brain/preferences/pref-new.md",
+      at: AT,
+      agent: "t",
+    }),
+  ).toThrow("not valid UTF-8");
+  // Not written and rolled back: the file itself is the same one.
+  expect(statSync(pred, { bigint: true }).ino).toBe(before.ino);
 });

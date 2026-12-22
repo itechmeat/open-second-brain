@@ -137,7 +137,10 @@ export async function cmdBrainTiers(argv: string[]): Promise<number> {
           editPageFrontmatter(path, next);
         } catch (err) {
           if (!(err instanceof FrontmatterEditError)) throw err;
-          return fail(`tiers restore: ${relPath} was left as it is: ${err.message}`);
+          const message = `tiers restore: ${relPath} was left as it is: ${err.message}`;
+          if (!asJson) return fail(message);
+          okJson({ ok: false, message });
+          return 1;
         }
         for (const r of rows) store.clearTierDrift(docId, r.field);
         if (asJson) okJson({ restored: rows.map((r) => r.field), path: relPath });

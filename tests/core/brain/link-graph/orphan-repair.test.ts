@@ -260,12 +260,15 @@ test("a page that cannot be changed safely is told apart from one that changed",
   const path = writeOrphan();
   appendFileSync(path, Buffer.from([0xe9, 0x0a]));
   const before = readFileSync(path);
-  const report = runOrphanRepair(vault, {
-    policy: testRulePolicy,
-    nowMs: NOW_MS,
-    apply: true,
-    confirm: ORPHAN_REPAIR_CONFIRM_PHRASE,
-  });
-  expect(report.decisions.map((d) => d.action)).toEqual(["skip-unsafe"]);
+  for (const apply of [false, true]) {
+    const report = runOrphanRepair(vault, {
+      policy: testRulePolicy,
+      nowMs: NOW_MS,
+      apply,
+      confirm: ORPHAN_REPAIR_CONFIRM_PHRASE,
+    });
+    expect(report.decisions.map((d) => d.action)).toEqual(["skip-unsafe"]);
+    expect(report.detached).toBe(0);
+  }
   expect(readFileSync(path)).toEqual(before);
 });

@@ -34,7 +34,13 @@
 
 import { normalizeAgentArgument } from "../../agent-identity.ts";
 import { sanitiseTextField } from "../../redactor.ts";
-import { type FrontmatterChanges, editPageFrontmatter } from "../../vault.ts";
+import {
+  type FrontmatterChanges,
+  editFrontmatterText,
+  editPageFrontmatter,
+  FrontmatterEditError,
+  readPageForEdit,
+} from "../../vault.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
 import {
   LIFECYCLE_STATUS_KEY,
@@ -493,22 +499,28 @@ export function correct(input: CorrectInput): CorrectResult {
   // window ends.
   // All or none: a retirement a higher-authority write would outrank is
   // refused before the ledger is touched, so a refused correction leaves no
-  // claim behind and a retry cannot append a second one.
-  if (!alreadyRetired && resolved.inStore) {
+  // claim behind and a retry cannot append a second one. The same holds for
+  // a page that cannot be changed without losing something.
+  if (!alreadyRetired) {
     const planned: Record<string, unknown> =
       policy.endState === "tombstone"
         ? { _status: "tombstoned", tombstoned_at: correctionTs, tombstone_reason: reason }
         : { [VALID_UNTIL_KEY]: policy.validUntil ?? correctionTs };
     if (successorId !== undefined) planned[SUPERSEDED_BY_KEY] = `[[${successorId}]]`;
     try {
-      assertPatchesApply(
-        input.vault,
-        [{ target: resolved, patch: planned }],
-        authorityFromOrigin(),
-        input.configPath,
-      );
+      if (resolved.inStore) {
+        assertPatchesApply(
+          input.vault,
+          [{ target: resolved, patch: planned }],
+          authorityFromOrigin(),
+          input.configPath,
+        );
+      } else {
+        editFrontmatterText(readPageForEdit(resolved.abs), planned as FrontmatterChanges);
+      }
     } catch (err) {
-      throw new CorrectionError(`correct: ${(err as Error).message}`, { cause: err });
+      const page = err instanceof FrontmatterEditError ? `${targetRel} was left as it is: ` : "";
+      throw new CorrectionError(`correct: ${page}${(err as Error).message}`, { cause: err });
     }
   }
 

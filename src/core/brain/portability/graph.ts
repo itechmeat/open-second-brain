@@ -36,6 +36,7 @@ import {
   extractFrontmatterRelations,
   normalizeRelationTarget,
 } from "../../graph/frontmatter-relations.ts";
+import { relationFromFrontmatterField } from "../../graph/relation-vocab.ts";
 import { REDACTION_PLACEHOLDER } from "../../redactor.ts";
 import { BRAIN_ROOT_REL, ensureInsideVault, isUnderBrainRoot } from "../paths.ts";
 import { realVaultRelative } from "../../path-safety.ts";
@@ -195,22 +196,10 @@ function hasRedactedIdentity(node: GraphNodeInput): boolean {
   return node.title !== undefined && node.title.includes(REDACTION_PLACEHOLDER);
 }
 
-function readExisting(path: string): { links: string[]; relations: Record<string, string[]> } {
-  const [meta, body] = parseFrontmatter(path);
-  const links = extractWikilinks(body)
-    .map((t) => normalizeRelationTarget(t))
-    .filter((t): t is string => t !== null);
-  const relations: Record<string, string[]> = {};
-  for (const edge of extractFrontmatterRelations(meta)) {
-    (relations[edge.relation] ??= []).push(edge.target);
-  }
-  return { links, relations };
-}
-
 /**
- * Add to the page at `path` the links and relations it lacks. A relation
- * the page has no field for becomes one when it names one target, as in a
- * stub; every other new target is a link in the text.
+ * Add to the page at `path` the links and relations it lacks. A relation of
+ * the known vocabulary the page has no value for becomes a field when it
+ * names one target; every other new target is a link in the text.
  */
 function mergeIntoPage(
   path: string,
@@ -220,20 +209,40 @@ function mergeIntoPage(
 ): void {
   const raw = readPageForEdit(path);
   const [meta, body] = parseFrontmatterText(raw);
-  const prev = readExisting(path);
-  const linked = new Set(prev.links);
+  const linked = new Set(normalizedTargets(extractWikilinks(body)));
+  const held = extractFrontmatterRelations(meta);
   const changes: Record<string, string> = Object.hasOwn(meta, "title") ? {} : { title };
-  const added = new Set(links.filter((target) => target !== "" && !linked.has(target)));
-  for (const [relation, targets] of Object.entries(relations)) {
-    const held = new Set(prev.relations[relation]);
-    const fresh = targets.filter((target) => target !== "" && !held.has(target));
-    if (fresh.length === 1 && !Object.hasOwn(meta, relation)) {
-      changes[relation] = `[[${fresh[0]}]]`;
-    } else for (const target of fresh) if (!linked.has(target)) added.add(target);
+  const added = new Set<string>();
+  const link = (target: string): void => {
+    if (linked.has(target)) return;
+    const text = `[[${target}]]`;
+    // A media target is no link to `extractWikilinks`, so it is looked for as text.
+    if (extractWikilinks(text).length === 0 && body.includes(text)) return;
+    added.add(target);
+  };
+  for (const target of normalizedTargets(links)) link(target);
+  for (const [name, targets] of Object.entries(relations)) {
+    const relation = relationFromFrontmatterField(name);
+    const own = held.filter((edge) => edge.relation === relation);
+    const fresh = normalizedTargets(targets).filter(
+      (target) => !own.some((edge) => edge.target === target),
+    );
+    if (relation !== null && own.length === 0 && fresh.length === 1) {
+      const empty = Object.keys(meta).find((key) => relationFromFrontmatterField(key) === relation);
+      changes[empty ?? relation] = `[[${fresh[0]}]]`;
+    } else {
+      for (const target of fresh) link(target);
+    }
   }
   const lines = [...added].toSorted().map((target) => `- [[${target}]]`);
   const next = lines.length === 0 ? body : [body, lines.join("\n")].filter(Boolean).join("\n\n");
   writeEditedPage(path, raw, editFrontmatterText(raw, changes, next));
+}
+
+function normalizedTargets(targets: ReadonlyArray<string>): string[] {
+  return [...new Set(targets.map((target) => normalizeRelationTarget(target)))].filter(
+    (target): target is string => target !== null,
+  );
 }
 
 /**

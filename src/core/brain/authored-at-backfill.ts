@@ -35,7 +35,13 @@ import { basename, join } from "node:path";
 
 import { BRAIN_INBOX_REL } from "./paths.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "./types.ts";
-import { editPageFrontmatter, FrontmatterEditError, parseFrontmatter } from "../vault.ts";
+import {
+  editFrontmatterText,
+  FrontmatterEditError,
+  parseFrontmatter,
+  readPageForEdit,
+  writeEditedPage,
+} from "../vault.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 import { readStoreEntities } from "../store/read/store-entities.ts";
 import { SIGNAL_FOLDER, signalPageRel } from "../store/read/memory-ids.ts";
@@ -111,7 +117,6 @@ interface InboxSignal {
   readonly id: string;
   readonly path: string;
   readonly meta: Record<string, unknown>;
-  readonly body: string;
 }
 
 /**
@@ -131,7 +136,6 @@ function inboxSignals(vault: string, skip: Skip): InboxSignal[] {
         id,
         path: join(vault, ...rel.split("/")),
         meta: { ...signal.frontmatter },
-        body: "",
       });
     }
     return out.toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
@@ -146,9 +150,9 @@ function inboxSignals(vault: string, skip: Skip): InboxSignal[] {
     try {
       // The parser answers a page it cannot read with an empty map.
       accessSync(path, constants.R_OK);
-      const [meta, body] = parseFrontmatter(path);
+      const [meta] = parseFrontmatter(path);
       const id = typeof meta["id"] === "string" ? meta["id"] : basename(path, ".md");
-      out.push({ id, path, meta: meta as Record<string, unknown>, body });
+      out.push({ id, path, meta: meta as Record<string, unknown> });
     } catch (err) {
       skip(path, err);
     }
@@ -189,6 +193,7 @@ export function planAuthoredAtBackfill(
     skipped.push(Object.freeze({ path, reason }));
   };
 
+  const storeOnly = signalsStoreOnly(vault);
   for (const signal of inboxSignals(vault, skip)) {
     const meta = signal.meta;
     if (meta["kind"] !== "brain-signal") continue;
@@ -200,6 +205,18 @@ export function planAuthoredAtBackfill(
     // carried a usable timestamp. Absent → no turn instant → leave unchanged.
     const instant = trimmedField(meta, "valid_from") ?? trimmedField(meta, "recorded_at");
     if (instant === null) continue;
+    // The change is made here in a dry run too, so both name the same pages.
+    let edit: { readonly raw: string; readonly next: string } | null = null;
+    if (!storeOnly) {
+      try {
+        const raw = readPageForEdit(signal.path);
+        edit = { raw, next: editFrontmatterText(raw, { authored_at: instant }) };
+      } catch (err) {
+        if (!(err instanceof FrontmatterEditError)) throw err;
+        skip(signal.path, err);
+        continue;
+      }
+    }
     candidates.push(Object.freeze({ path: signal.path, authoredAt: instant }));
     if (apply) {
       // The page on an unswitched machine (plus the dual write), one
@@ -210,7 +227,9 @@ export function planAuthoredAtBackfill(
           id: signal.id,
           fields: { authored_at: instant },
           legacyFrontmatter: meta,
-          legacy: () => editPageFrontmatter(signal.path, { authored_at: instant }),
+          legacy: () => {
+            if (edit !== null) writeEditedPage(signal.path, edit.raw, edit.next);
+          },
         });
       } catch (err) {
         // The page cannot be changed without losing something: left as it is.

@@ -44,7 +44,7 @@ import { existsSync, mkdirSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
 import type { FrontmatterMap } from "../../types.ts";
-import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { atomicWriteFileSync, FileDriftError } from "../../fs-atomic.ts";
 import {
   NOTE_WRITE_POLICY_MEMBERS,
   createNote,
@@ -59,7 +59,8 @@ import {
   editFrontmatterText,
   formatFrontmatter,
   matchFrontmatterBlock,
-  parseFrontmatterWithNotices,
+  OPENING_FENCE_RE,
+  parseFrontmatterTextWithNotices,
   readPageForEdit,
 } from "../../vault.ts";
 import { hasPrivacyDenyMarker, PRIVACY_MARKER_KEYS } from "../../graph/privacy-markers.ts";
@@ -995,6 +996,7 @@ function projectUpdateNote(
       const audit = commitNoteRewrite(
         vault,
         target,
+        index,
         state.raw,
         contents,
         NOTE_WRITE_OP.update,
@@ -1102,6 +1104,7 @@ function projectAppendNote(
       const audit = commitNoteRewrite(
         vault,
         target,
+        index,
         state.raw,
         contents,
         NOTE_WRITE_OP.append,
@@ -1170,6 +1173,7 @@ type CommittedNoteRewrite = ({ readonly wrote: true } & NoteWriteAudit) | { read
 function commitNoteRewrite(
   vault: string,
   target: { readonly relPath: string; readonly abs: string },
+  index: number,
   before: string,
   contents: string,
   op: NoteWriteOp,
@@ -1179,7 +1183,23 @@ function commitNoteRewrite(
   if (before === contents) return { wrote: false };
   storeBeforeImage(vault, before);
   mkdirSync(dirname(target.abs), { recursive: true });
-  const wrote = atomicWriteFileSync(target.abs, contents, { skipIfUnchanged: true });
+  let wrote: boolean;
+  try {
+    wrote = atomicWriteFileSync(target.abs, contents, {
+      skipIfUnchanged: true,
+      expectBefore: before,
+    });
+  } catch (err) {
+    if (!(err instanceof FileDriftError)) throw err;
+    const reason = "the note changed while this write was being prepared";
+    throw new WriteBatchError(
+      "target_unreadable",
+      index,
+      `operation ${index}: note ${target.relPath} was left as it is: ${reason}` +
+        (index > 0 ? "; the operations before it are written" : ""),
+      { path: target.relPath, reason },
+    );
+  }
   if (!wrote) return { wrote: false };
   const audit = timeStageSync(ROUTE_STAGE.writeReceipt, () =>
     recordNoteWrite(vault, {
@@ -1387,6 +1407,38 @@ function refuseReadOnlyAttribute(abs: string, relPath: string, index: number): v
   );
 }
 
+/** The note's bytes with `fields` and `body` changed and everything else kept. */
+function editExistingNote(
+  state: ExistingNote,
+  fields: FrontmatterMap,
+  body: string,
+  relPath: string,
+  index: number,
+): string {
+  // A page with no block has no field to lose. It gets one, empty when no
+  // field is set, so what follows is always read as text.
+  const mark = state.raw.startsWith("\uFEFF") ? "\uFEFF" : "";
+  const text = state.raw.slice(mark.length);
+  if (
+    matchFrontmatterBlock(text) === null &&
+    !OPENING_FENCE_RE.test(text) &&
+    body.trim() !== state.body
+  ) {
+    return mark + formatFrontmatter(fields, body.trim());
+  }
+  try {
+    return editFrontmatterText(state.raw, fields, body);
+  } catch (err) {
+    if (!(err instanceof FrontmatterEditError)) throw err;
+    throw new WriteBatchError(
+      "target_frontmatter_lossy",
+      index,
+      `operation ${index}: note ${relPath} was left as it is: ${err.message}`,
+      { path: relPath, reason: err.message },
+    );
+  }
+}
+
 /**
  * Read and parse an existing note, or throw a typed error naming which
  * of the two ways it was unavailable. update and append only touch
@@ -1403,40 +1455,11 @@ function refuseReadOnlyAttribute(abs: string, relPath: string, index: number): v
  *
  * A DROPPED frontmatter line raises for the same reason. The parse
  * succeeded, and the scanner reported by name a line it could not
- * express; the callers below re-serialise the parsed map with
- * `formatFrontmatter`, so that line would be deleted from disk by a
- * write the caller never asked to touch it - a frontmatter-only update
- * that answers `updated: true` while removing a field it never mentioned.
+ * express, so the note this write would answer about is not the note the
+ * reserved-key checks saw.
  * Both notices come off the same parse, and both mean the same thing:
  * part of the content this write would replace is unknown to it.
  */
-/** The note's bytes with `fields` and `body` changed and everything else kept. */
-function editExistingNote(
-  state: ExistingNote,
-  fields: FrontmatterMap,
-  body: string,
-  relPath: string,
-  index: number,
-): string {
-  // A page with no block has no field to lose. It gets one, empty when no
-  // field is set, so what follows is always read as text.
-  const mark = state.raw.startsWith("\uFEFF") ? "\uFEFF" : "";
-  if (matchFrontmatterBlock(state.raw.slice(mark.length)) === null) {
-    return mark + formatFrontmatter(fields, body);
-  }
-  try {
-    return editFrontmatterText(state.raw, fields, body);
-  } catch (err) {
-    if (!(err instanceof FrontmatterEditError)) throw err;
-    throw new WriteBatchError(
-      "target_frontmatter_lossy",
-      index,
-      `operation ${index}: note ${relPath} was left as it is: ${err.message}`,
-      { path: relPath, reason: err.message },
-    );
-  }
-}
-
 function readExistingNote(
   abs: string,
   relPath: string,
@@ -1455,19 +1478,23 @@ function readExistingNote(
     );
   }
   refuseReadOnlyAttribute(abs, relPath, index);
-  const [frontmatter, body, notices] = parseFrontmatterWithNotices(abs, {
-    site: READ_EXISTING_NOTE_SITE,
-  });
-  const unreadable = notices.find((n) => n.code === DEGRADATION_CODE.frontmatterUnreadable);
-  if (unreadable !== undefined) {
+  let raw: string;
+  try {
+    raw = readPageForEdit(abs);
+  } catch (err) {
+    if (!(err instanceof FrontmatterEditError)) throw err;
     throw new WriteBatchError(
       "target_unreadable",
       index,
       `operation ${index}: note ${relPath} exists but could not be read ` +
-        `(${unreadable.detail}), so the content this write would replace is unknown`,
-      { path: relPath, reason: unreadable.detail },
+        `(${err.message}), so the content this write would replace is unknown`,
+      { path: relPath, reason: err.message },
     );
   }
+  const [frontmatter, body, notices] = parseFrontmatterTextWithNotices(raw, {
+    site: READ_EXISTING_NOTE_SITE,
+    path: abs,
+  });
   const dropped = notices.filter((n) => n.code === DEGRADATION_CODE.frontmatterLineDropped);
   if (dropped.length > 0) {
     const reason = dropped.map((n) => n.detail).join("; ");
@@ -1477,23 +1504,6 @@ function readExistingNote(
       `operation ${index}: note ${relPath} has frontmatter this build cannot round-trip ` +
         `(${reason}), and rewriting it would delete those lines`,
       { path: relPath, reason },
-    );
-  }
-  // Read after the parse rather than before it: the two notices above
-  // are the named ways this file can be unavailable, and a raw read that
-  // ran first would have to invent a third.
-  // The strict read: a page that is not UTF-8 would come back changed in
-  // every byte the decoding replaced.
-  let raw: string;
-  try {
-    raw = readPageForEdit(abs);
-  } catch (err) {
-    if (!(err instanceof FrontmatterEditError)) throw err;
-    throw new WriteBatchError(
-      "target_unreadable",
-      index,
-      `operation ${index}: note ${relPath} was left as it is: ${err.message}`,
-      { path: relPath, reason: err.message },
     );
   }
   return { frontmatter: { ...frontmatter }, body, raw };

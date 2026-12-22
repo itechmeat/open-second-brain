@@ -193,10 +193,16 @@ export function temporalReplace(input: TemporalReplaceInput): TemporalReplaceRes
 function writePagePair(onDisk: ReadonlyArray<MemoryPatch>, relPred: string, relSucc: string): void {
   const written: Array<{ abs: string; rel: string; bytes: string }> = [];
   try {
-    for (const { target, patch } of onDisk) {
+    // Both changes are made before the first write, so a page that cannot
+    // be changed safely stops the pair with nothing written.
+    const edits = onDisk.map(({ target, patch }) => {
       const bytes = readPageForEdit(target.abs);
-      writeEditedPage(target.abs, bytes, editFrontmatterText(bytes, patch as FrontmatterChanges));
-      written.push({ abs: target.abs, rel: target.rel, bytes });
+      const next = editFrontmatterText(bytes, patch as FrontmatterChanges);
+      return { abs: target.abs, rel: target.rel, bytes, next };
+    });
+    for (const { next, ...page } of edits) {
+      writeEditedPage(page.abs, page.bytes, next);
+      written.push(page);
     }
   } catch (err) {
     for (const page of written) {

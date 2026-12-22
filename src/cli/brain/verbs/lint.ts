@@ -5,6 +5,7 @@
  */
 
 import { lintConsolidate } from "../../../core/upkeep/lint-consolidate.ts";
+import { describeErrorChain } from "../../output.ts";
 import { brainVerbContext, fail, okJson, parse } from "../helpers.ts";
 
 export async function cmdBrainLint(argv: string[]): Promise<number> {
@@ -30,7 +31,7 @@ export async function cmdBrainLint(argv: string[]): Promise<number> {
   try {
     report = lintConsolidate(vault, { apply });
   } catch (err) {
-    return fail(`brain lint failed: ${(err as Error).message ?? err}`);
+    return fail(`brain lint failed: ${describeErrorChain(err)}`);
   }
 
   if (flags["json"]) {

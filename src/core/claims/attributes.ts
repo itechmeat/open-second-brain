@@ -13,7 +13,12 @@
  * extractor is unchanged.
  */
 
-import { editPageFrontmatter, parseFrontmatter } from "../vault.ts";
+import {
+  editFrontmatterText,
+  parseFrontmatterText,
+  readPageForEdit,
+  writeEditedPage,
+} from "../vault.ts";
 import type { CallerNamedWriteCheck } from "./labels.ts";
 import { assertStandingRulesNotTargeted } from "../brain/paths.ts";
 import { normalizeSchemaToken } from "../text/index.ts";
@@ -172,7 +177,8 @@ export function assignNoteAttribute(
   assertStandingRulesNotTargeted(vault, relPath, ATTR_ASSIGN_SURFACE);
   governWritePath(vault, relPath, ATTR_ASSIGN_SURFACE, configPath);
   const path = resolveNotePathIn({ vaultRoot: vault }, relPath);
-  const [metadata] = parseFrontmatter(path);
+  const raw = readPageForEdit(path);
+  const [metadata] = parseFrontmatterText(raw);
   const rawType = metadata["type"];
   if (typeof rawType !== "string" || normalizeSchemaToken(rawType).length === 0) {
     throw new Error(`note declares no type in frontmatter: ${relPath}`);
@@ -185,7 +191,7 @@ export function assignNoteAttribute(
   );
   const changed = !sameEntries(existing, next);
   if (changed) {
-    editPageFrontmatter(path, { attributes: next });
+    writeEditedPage(path, raw, editFrontmatterText(raw, { attributes: next }));
   }
   return { path: relPath, attributes: next, changed };
 }
@@ -206,12 +212,14 @@ export function removeNoteAttribute(
   governWritePath(vault, relPath, ATTR_REMOVE_SURFACE, configPath);
   const field = normalizeSchemaToken(opts.field);
   const path = resolveNotePathIn({ vaultRoot: vault }, relPath);
-  const [metadata] = parseFrontmatter(path);
+  const raw = readPageForEdit(path);
+  const [metadata] = parseFrontmatterText(raw);
   const existing = readAttributeEntries(metadata);
   const next = existing.filter((entry) => !entry.startsWith(`${field}=`));
   const removed = next.length !== existing.length;
   if (removed) {
-    editPageFrontmatter(path, { attributes: next.length > 0 ? next : null });
+    const change = { attributes: next.length > 0 ? next : null };
+    writeEditedPage(path, raw, editFrontmatterText(raw, change));
   }
   return { path: relPath, attributes: next, changed: removed, removed };
 }

@@ -250,7 +250,9 @@ export async function toolBrainBridges(
     } catch (exc) {
       const message = (exc as Error).message ?? String(exc);
       if (
-        /outside the vault|does not exist|link constraint|drive-relative note path/.test(message)
+        /outside the vault|does not exist|link constraint|drive-relative note path|was left as it is/.test(
+          message,
+        )
       ) {
         throw new MCPError(INVALID_PARAMS, `brain_bridges accept: ${message}`);
       }

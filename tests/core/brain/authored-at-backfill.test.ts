@@ -145,7 +145,10 @@ test.skipIf(CHMOD_CANNOT_DENY)("a page it leaves as it is is named with the reas
   const before = readFileSync(latin);
   chmodSync(closed, 0o000);
   try {
+    // The dry run names the same pages, and none of them as a candidate.
+    expect(planAuthoredAtBackfill(vault).candidates).toEqual([]);
     const result = planAuthoredAtBackfill(vault, { apply: true });
+    expect(planAuthoredAtBackfill(vault).skipped).toEqual(result.skipped);
     expect(result.updated).toBe(0);
     expect(result.skipped.map((s) => s.path).toSorted()).toEqual([closed, latin].toSorted());
     expect(result.skipped.find((s) => s.path === latin)?.reason).toContain("UTF-8");

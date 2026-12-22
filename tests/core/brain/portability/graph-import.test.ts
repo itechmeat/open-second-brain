@@ -129,6 +129,54 @@ describe("importVaultGraph", () => {
     expect(readFileSync(join(vault, "Notes", "Alpha.md"), "utf8")).toBe(once);
   });
 
+  test("merge mode writes only known relations as fields, each target once, however it is spelled", () => {
+    const page = join(vault, "Notes", "Alpha.md");
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    writeFileSync(page, "---\ntitle: Alpha\nextends:\nrelated: [[Gamma]]\n---\nText.\n");
+    const node = {
+      ...GRAPH.nodes[0]!,
+      links: ["[[Beta]]", "Beta#part", "photo.png"],
+      relations: {
+        related: ["[[Gamma|the third]]"],
+        extends: ["Base"],
+        visibility: ["Plan"],
+        constructor: ["Site"],
+      },
+    };
+    const merge = () =>
+      importVaultGraph(
+        vault,
+        { nodes: [node] },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          mode: "merge",
+          configPath: defaultConfigPath(),
+        },
+      );
+    const merged =
+      '---\ntitle: Alpha\nextends: "[[Base]]"\nrelated: [[Gamma]]\n---\nText.\n\n' +
+      "- [[Beta]]\n- [[Plan]]\n- [[Site]]\n- [[photo.png]]\n";
+    for (let run = 0; run < 2; run++) {
+      expect(merge().merged).toEqual(["Notes/Alpha.md"]);
+      expect(readFileSync(page, "utf8")).toBe(merged);
+    }
+  });
+
+  test("merge mode rejects a page it cannot change and goes on", () => {
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    const latin = Buffer.from("---\ntitle: A\n---\nCaf\xe9\n", "latin1");
+    writeFileSync(join(vault, "Notes", "Alpha.md"), latin);
+    const res = importVaultGraph(vault, GRAPH, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      mode: "merge",
+      configPath: defaultConfigPath(),
+    });
+    expect(res).toMatchObject({ rejected: ["Notes/Alpha.md"], created: ["Notes/Beta.md"] });
+    expect(readFileSync(join(vault, "Notes", "Alpha.md"))).toEqual(latin);
+  });
+
   test("merge mode unions wikilinks with an existing page", () => {
     mkdirSync(join(vault, "Notes"), { recursive: true });
     writeFileSync(

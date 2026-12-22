@@ -46,6 +46,7 @@ import { ensureInsideVault } from "../../path-safety.ts";
 import {
   editFrontmatterText,
   formatFrontmatter,
+  FrontmatterEditError,
   parseFrontmatter,
   parseFrontmatterText,
   readPageForEdit,
@@ -350,7 +351,12 @@ function planIdea(vault: string, body: string, opts: DrainOptions): RoutePlan | 
     action: "note",
     reason: merge ? "atomic idea (merge into existing note)" : "atomic idea (create note)",
     execute: () => {
-      writeIdeaNote(vault, abs, body, opts, merge);
+      try {
+        writeIdeaNote(vault, abs, body, opts, merge);
+      } catch (err) {
+        if (!(err instanceof FrontmatterEditError)) throw err;
+        throw new Error(`${relPath} was left as it is: ${err.message}`, { cause: err });
+      }
       return relPath;
     },
   };

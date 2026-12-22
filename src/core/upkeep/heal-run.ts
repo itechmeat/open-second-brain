@@ -201,10 +201,11 @@ function healEnrichmentRun(
       if (writeEditedPage(p.path, raw, next)) changed.push(p.path);
     } catch (err) {
       // Best-effort: one page that cannot be changed must not fail the run.
-      const reason =
-        err instanceof FrontmatterEditError
-          ? err.message
-          : `the page could not be written (${(err as NodeJS.ErrnoException).code ?? "unknown error"})`;
+      // Anything but a refused edit or a failed write is a fault of this code.
+      const code = (err as NodeJS.ErrnoException | null)?.code;
+      const refused = err instanceof FrontmatterEditError;
+      if (!refused && typeof code !== "string") throw err;
+      const reason = refused ? err.message : `the page could not be written (${code})`;
       skipped.push({ path: p.path, reason });
     }
   }

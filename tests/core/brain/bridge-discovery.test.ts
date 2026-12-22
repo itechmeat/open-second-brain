@@ -184,6 +184,17 @@ describe("acceptBridge", () => {
     expect(again.changed).toBe(false);
   });
 
+  test("a source that cannot take the link is named, and stays as it is", async () => {
+    const accept = await bridgeAcceptContext(vault, defaultConfigPath());
+    const page = "---\nrelated: # none yet\n---\nBody.\n";
+    writeFileSync(join(vault, "src.md"), page);
+    writeFileSync(join(vault, "tgt.md"), "# Tgt\n\nBody.\n");
+    expect(() => acceptBridge(vault, "src.md", "tgt.md", accept)).toThrow(
+      "src.md was left as it is",
+    );
+    expect(readFileSync(join(vault, "src.md"), "utf8")).toBe(page);
+  });
+
   test("keeps every other byte of the source page", async () => {
     const accept = await bridgeAcceptContext(vault, defaultConfigPath());
     const head = "---\n# mine\nplace:\n  city: Lyon\nnote: |\n  one\n";

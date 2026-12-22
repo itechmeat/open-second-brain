@@ -859,6 +859,72 @@ describe("applyWriteBatch note operations", () => {
     expect(statSync(abs).isDirectory()).toBe(true);
   });
 
+  test("the same update twice writes once, whatever the text ends with and with or without a block", () => {
+    const io = {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    };
+    const plain = join(vault, "Notes", "Plain.md");
+    seedNote("Notes/Block.md", "body", "title: Block");
+    writeFileSync(plain, "body\n");
+    for (const path of ["Notes/Block.md", "Notes/Plain.md"]) {
+      const update: WriteOperation = { kind: "update_note", path, body: "New text.\n" };
+      applyWriteBatch(vault, [update], io);
+      const once = readFileSync(join(vault, path), "utf8");
+      expect(applyWriteBatch(vault, [update], io).results[0]).toMatchObject({ updated: false });
+      expect(readFileSync(join(vault, path), "utf8")).toBe(once);
+    }
+  });
+
+  test("a field added to a page without a block keeps its text byte for byte", () => {
+    const plain = join(vault, "Notes", "Plain.md");
+    mkdirSync(dirname(plain), { recursive: true });
+    const io = {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    };
+    const update: WriteOperation = {
+      kind: "update_note",
+      path: "Notes/Plain.md",
+      frontmatter: { reviewed: "yes" },
+    };
+    writeFileSync(plain, "Text.\r\n\r\n");
+    applyWriteBatch(vault, [update], io);
+    expect(readFileSync(plain, "utf8")).toBe("---\r\nreviewed: yes\r\n---\r\n\r\nText.\r\n\r\n");
+    // A block that is never closed may hold fields the write cannot see.
+    writeFileSync(plain, "---\ntitle: Open\n\nText.\n");
+    expect(() => applyWriteBatch(vault, [update], io)).toThrow("no closing line");
+    expect(readFileSync(plain, "utf8")).toBe("---\ntitle: Open\n\nText.\n");
+  });
+
+  test("a note changed by another program while the batch was prepared is left alone", () => {
+    const abs = seedNote("Notes/Busy.md", "body", "title: Busy");
+    seedNote("Notes/Next.md", "body", "title: Next");
+    const theirs = "---\ntitle: Busy\n---\n\nTheir text.\n";
+    expect(() =>
+      applyWriteBatch(
+        vault,
+        [
+          { kind: "update_note", path: "Notes/Busy.md", body: "Mine." },
+          { kind: "update_note", path: "Notes/Next.md", body: "Mine." },
+        ],
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+          // Asked for the second note once the first one was read.
+          readable: (rel) => {
+            if (rel === "Notes/Next.md") writeFileSync(abs, theirs);
+            return true;
+          },
+        },
+      ),
+    ).toThrow("changed while this write was being prepared");
+    expect(readFileSync(abs, "utf8")).toBe(theirs);
+  });
+
   test("an update and an append keep a comment and a nested value of the note", () => {
     const abs = seedNote("Notes/Rich.md", "body", "title: Rich\n# mine\nplace:\n  city: Lyon");
     const io = {

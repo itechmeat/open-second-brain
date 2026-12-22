@@ -314,6 +314,8 @@ export function planRemediation(
  *
  * Returns true when a write happened, false when the file is gone, the
  * hash was already correct, or the lock could not be acquired.
+ *
+ * @throws {FrontmatterEditError} when the page is left as it was.
  */
 function restampContentHash(
   vault: string,
@@ -350,10 +352,6 @@ function restampContentHash(
       },
     });
     return true;
-  } catch (err) {
-    // The page cannot be changed without losing something: left as it is.
-    if (err instanceof FrontmatterEditError) return false;
-    throw err;
   } finally {
     handle.release();
   }
@@ -417,7 +415,14 @@ export function applyRemediation(
     }
     let didWrite = false;
     if (step.action === "restamp-content-hash") {
-      didWrite = restampContentHash(vault, step.target, opts.platformDirsEnv);
+      try {
+        didWrite = restampContentHash(vault, step.target, opts.platformDirsEnv);
+      } catch (err) {
+        // The page cannot be changed without losing something: left as it is.
+        if (!(err instanceof FrontmatterEditError)) throw err;
+        skipped.push({ ...step, detail: `${step.detail}; left as it is: ${err.message}` });
+        continue;
+      }
     } else if (step.action === "harden-permissions") {
       didWrite = hardenPermissions(vault, step.target);
     }
