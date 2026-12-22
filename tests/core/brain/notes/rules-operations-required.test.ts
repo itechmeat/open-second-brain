@@ -64,7 +64,10 @@ import {
   operatorSummaryMaintenance,
 } from "../../../../src/core/upkeep/maintenance/collect.ts";
 import { mergePage, patchWikilinks } from "../../../../src/core/upkeep/page-dedup.ts";
-import { classifyDeadLetter } from "../../../../src/core/upkeep/dead-letter-recovery.ts";
+import {
+  classifyDeadLetter,
+  planRecovery,
+} from "../../../../src/core/upkeep/dead-letter-recovery.ts";
 import { lintWrittenPages } from "../../../../src/core/upkeep/page-lint.ts";
 import { drainInbox } from "../../../../src/core/sources/capture/inbox-drain.ts";
 import { ingestSource } from "../../../../src/core/sources/ingest/ingest.ts";
@@ -479,6 +482,23 @@ const ENTRIES: ReadonlyArray<Entry> = [
         vault,
         { lane: "unknown" } as never,
         { policy, platformDirsEnv: processDirsEnv() },
+        defaultConfigPath(),
+      ),
+  },
+  {
+    name: "planRecovery",
+    members: ["listPendingLane", "parseSignal", "parseStoreSignal", "resolveWriteApprovalLane"],
+    // The same letter: the refusal comes before its classification ends the plan.
+    invoke: (policy) =>
+      planRecovery(
+        vault,
+        { lane: "unknown", missing: [] } as never,
+        {
+          policy,
+          configPath: defaultConfigPath(),
+          env: {},
+          platformDirsEnv: processDirsEnv(),
+        },
         defaultConfigPath(),
       ),
   },

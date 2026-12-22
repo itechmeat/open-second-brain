@@ -29,6 +29,8 @@ import {
   makeFixture,
   type Fixture,
 } from "../helpers/rules-output-fixture.ts";
+import { machineStatePath } from "../../src/core/state/machine-state.ts";
+import { importSessionRecall } from "../../src/core/brain/session-recall.ts";
 import { traceCliRoute } from "../helpers/route-load-trace.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS * 2);
@@ -45,6 +47,60 @@ interface Route {
   readonly answer?: Record<string, unknown>;
   /** The exit code of the command on the fixture, when it is not zero. */
   readonly exitCode?: number;
+  /** Writes what the command needs into the fixture and answers the arguments to add. */
+  readonly seed?: (f: Fixture) => ReadonlyArray<string>;
+}
+
+const LETTER_SESSION = "route-pin-session";
+const LETTER_ID = "extract-signals-b046c8451488";
+
+/** A letter whose payload can run again: its session is known and its one item is missing. */
+function recoverableLetter(f: Fixture): ReadonlyArray<string> {
+  const saved = { ...process.env };
+  Object.assign(process.env, envFor(f));
+  try {
+    importSessionRecall(f.vault, {
+      sessionId: LETTER_SESSION,
+      turns: [{ turnId: "t1", timestamp: ROUTE_NOW_ISO, role: "user", text: "Pin every route." }],
+      createdAt: ROUTE_NOW_ISO,
+    });
+    // The record as a failed commit writes it, under the machine state of the fixture.
+    const dir = machineStatePath(f.vault, ".open-second-brain", "dead-letters");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, `${LETTER_ID}.json`),
+      JSON.stringify({
+        schema_version: 2,
+        id: LETTER_ID,
+        lane: "extract-signals",
+        step: "extract-signals",
+        reference: LETTER_SESSION,
+        target: "Brain/inbox",
+        attempted: 1,
+        found: 0,
+        missing: ["items[0]:route-pin"],
+        payload: {
+          items: [
+            {
+              topic: "route-pin",
+              signal: "positive",
+              principle: "Pin the load of every route in a test.",
+              confidence: 0.9,
+            },
+          ],
+        },
+        outcome: "partial",
+        first_error: "EIO: i/o error",
+        recorded_at: ROUTE_NOW_ISO,
+      }),
+    );
+    return [LETTER_ID];
+  } finally {
+    for (const key of Object.keys(envFor(f))) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+  }
 }
 
 const ROUTES: ReadonlyArray<Route> = [
@@ -188,6 +244,21 @@ const ROUTES: ReadonlyArray<Route> = [
     answer: {},
   },
   {
+    args: ["dead-letters", "recover", "--json"],
+    seed: recoverableLetter,
+    opens: true,
+    pin: 437,
+    base: 440,
+    answer: { ok: true, mode: "dry-run", items: [{ topic: "route-pin", verdict: "write" }] },
+  },
+  {
+    args: ["doctor", "--repair", "--apply", "--yes", "--json"],
+    opens: true,
+    pin: 1065,
+    base: 1068,
+    answer: {},
+  },
+  {
     // Without a payload the event is unknown: the capture still takes its operations.
     args: ["session-hook", "--json"],
     opens: true,
@@ -259,7 +330,8 @@ describe("the commands that hand notes operations to other modules", () => {
   for (const route of ROUTES) {
     test(`brain ${route.args.join(" ")} loads within its pinned figure`, () => {
       const f = newFixture();
-      const trace = traceCliRoute(["brain", ...route.args], envFor(f), f.root, ROUTE_NOW_ISO);
+      const args = ["brain", ...route.args, ...(route.seed?.(f) ?? [])];
+      const trace = traceCliRoute(args, envFor(f), f.root, ROUTE_NOW_ISO);
       expect(trace.exitCode).toBe(route.exitCode ?? 0);
       if (route.answer !== undefined) expect(JSON.parse(trace.stdout)).toMatchObject(route.answer);
       console.log(
