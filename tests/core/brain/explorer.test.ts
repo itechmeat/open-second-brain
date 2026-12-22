@@ -516,7 +516,7 @@ describe("buildLiveServer JSON routes", () => {
       policy: testRulePolicy,
       ...hostInputs(),
       configPath,
-      doctorPass: () => ({ warnings: [], errors: [] }) as never,
+      doctorPass: () => ({ warnings: [], errors: [] }),
     });
     try {
       expect((await fetch(new URL("/status.json", server.url))).status).toBe(200);

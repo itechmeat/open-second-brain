@@ -17,7 +17,6 @@ const inputs = {
   policy: testRulePolicy,
   protectToOwner: restrictToOwner,
   platformDirsEnv: processDirsEnv(),
-  searchOperations,
 };
 const server = buildLiveServer(vault, 0, {
   ...inputs,
