@@ -16,6 +16,11 @@
  *      we surface this caveat in the plan's `postNotes` so the
  *      operator can merge by hand.
  *
+ * The file is not checked before the block is added. The built-in YAML
+ * parser, absent from the oldest supported Bun, refuses files Aider loads
+ * (a flow list whose entries start at the first column), so its refusal is
+ * no proof that the file is broken.
+ *
  * If a future Aider release ships native MCP, switch this adapter to
  * the JSON-merge body. The interface stays the same.
  */
