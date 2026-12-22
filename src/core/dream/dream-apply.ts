@@ -714,8 +714,12 @@ function settleSignalName<T extends { readonly id: string; readonly path: string
       rewritten = true;
       renameWithRetry(sig.path, path, {}, () => {
         if (existsSync(path) && statSync(path).size > 0) throw new Error(NAME_TAKEN);
-        // Another writer's page has not the new id: it stays where it is.
-        if (readFileSync(sig.path, "utf8") !== renamed) throw new Error(PAGE_CHANGED);
+        // Another writer's page has not the new id: it stays where it is, and
+        // nothing of this pass is left in it to restore.
+        if (readFileSync(sig.path, "utf8") !== renamed) {
+          rewritten = false;
+          throw new Error(PAGE_CHANGED);
+        }
       });
     } catch (err) {
       try {

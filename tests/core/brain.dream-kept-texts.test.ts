@@ -398,9 +398,16 @@ describe("a consumed signal whose name is taken in processed/", () => {
       if (to === again) writeFileSync(again, edited);
     });
     try {
-      expect(() => pass("2026-05-15")).toThrow("the page changed while it was renamed");
+      // The whole message: nothing was left to restore, so no failed restore is reported.
+      expect(() => pass("2026-05-15")).toThrow(/: the page changed while it was renamed$/);
     } finally {
       race.mockRestore();
+    }
+    const { preferences } = brainDirs(vault);
+    const rules = readdirSync(preferences).filter((name) => name.endsWith(".md"));
+    expect(rules).not.toEqual([]);
+    for (const rule of rules) {
+      expect(readFileSync(join(preferences, rule), "utf8")).not.toContain("sig-2026-05-14-a-2");
     }
     expect(readFileSync(again, "utf8")).toBe(edited);
     expect(existsSync(claimed)).toBe(false);
