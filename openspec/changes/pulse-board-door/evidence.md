@@ -61,3 +61,11 @@ The totals stand in Decision 6 of the design. No traced route is above its base.
 ## Level
 
 `bun run boundaries:measure -- --module core/pulse` prints the level `declared`, with condition 2 unmet by 30 exceptions of the declaration and condition 3 unmet by 70 recorded edges into inner files. Each exception names the module whose declaration ends it, and the edges end with the change named by their disposition in Decision 7. No `inner` and no `host` line is left.
+
+## Whole suite
+
+Four shards, one after another: 44388 tests pass and 71 are skipped. Six fail:
+
+- Three fail on the development machine before this change too: the two cases of `HEAD` of the board's web page and `an idle open connection`.
+- Two belonged to `tests/mcp/lane-private-partition-reach-census.test.ts`. The watch module opens the door, so the search now finds the adoption, the move and the cleanup of the dispatcher, which no tool calls. Their rows are added, and the file passes.
+- One remains: `tests/scripts/test-selection-real.test.ts`, the case of an isolated test edit. It must select below 12 % of the inventory. The base selects 389 of 3223 tests (12.07 %) and is over the bound already; this change selects 393 of 3233 (12.16 %), with the door test, the direction test, the route pins and the hook runs that lack a member. The bound is not raised here.

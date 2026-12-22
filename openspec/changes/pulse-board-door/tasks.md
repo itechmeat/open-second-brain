@@ -107,6 +107,6 @@ Only K, H, I and J touch `handler.ts`, one after the other. Whichever of two cha
 - [x] 8.4 Run each violation of Decision 1's table and see it fail with its own message.
 - [x] 8.5 Run `bun run verify:models --only pulse` and `bun test tests/verification/pulse`: fifteen rows, each with control and witness, within half of the leg's timeout.
 - [x] 8.6 Regenerate with `bun run scripts/pack-manifest.ts --write`, `bun run catalog:build` and `bun run sync-plugin-mirrors`. The surface snapshots and the golden store do not change.
-- [ ] 8.7 Run type check, lint, `fmt:check`, `check:paths:strict`, the contract and architecture tests, then the whole suite once in four shards.
+- [x] 8.7 Run type check, lint, `fmt:check`, `check:paths:strict`, the contract and architecture tests, then the whole suite once in four shards.
 - [x] 8.8 State the measured level and unmet conditions. Correct this folder and run `openspec validate pulse-board-door --strict`.
 - [ ] 8.9 Archive the change after the change that creates `policy-module` is archived.
