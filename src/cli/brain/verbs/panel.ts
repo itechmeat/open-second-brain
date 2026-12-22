@@ -12,21 +12,7 @@ import { defaultConfigPath } from "../../../core/config.ts";
 
 import { readFileSync } from "node:fs";
 
-import {
-  WriteSessionRequestError,
-  sessionEnvelope,
-} from "../../../core/brain/notes/write-session/engine.ts";
-import {
-  openPanelSession,
-  submitToPanelSession,
-} from "../../../core/brain/notes/write-session/panel.ts";
-import {
-  listPersonas,
-  removePersona,
-  setPersona,
-} from "../../../core/brain/notes/write-session/personas.ts";
-import { readWriteSession } from "../../../core/brain/notes/write-session/store.ts";
-import type { WriteSessionEnvelope } from "../../../core/brain/notes/write-session/types.ts";
+import type { WriteSessionEnvelope } from "../../../core/brain/notes/index.ts";
 import {
   brainVerbContext,
   fail,
@@ -88,12 +74,19 @@ export async function cmdBrainPanel(argv: string[]): Promise<number> {
   const asJson = flags["json"] === true;
   if (op === "personas" || op === "persona-set" || op === "persona-remove") {
     try {
-      return personaVerb(op, positional[1], flags, asJson);
+      return await personaVerb(op, positional[1], flags, asJson);
     } catch (err) {
       return emitCliError(err instanceof Error ? err.message : String(err), asJson);
     }
   }
   const { config, vault } = brainVerbContext(flags);
+  const {
+    WriteSessionRequestError,
+    openPanelSession,
+    readWriteSession,
+    sessionEnvelope,
+    submitToPanelSession,
+  } = await (await import("../../../core/brain/notes/index.ts")).openNotes().session();
 
   try {
     switch (op) {
@@ -175,13 +168,18 @@ export async function cmdBrainPanel(argv: string[]): Promise<number> {
 }
 
 /** The persona verbs: list, add or replace, remove (no vault needed on a store-only machine). */
-function personaVerb(
+async function personaVerb(
   op: "personas" | "persona-set" | "persona-remove",
   slug: string | undefined,
   flags: BrainVerbFlags,
   asJson: boolean,
-): number {
+): Promise<number> {
   const { vault } = brainVerbContext(flags, { vault: "optional" });
+  const { listPersonas, removePersona, setPersona } = await (
+    await import("../../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .session();
   if (op === "personas") {
     const listed = listPersonas(vault);
     if (asJson) {

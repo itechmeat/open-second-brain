@@ -462,7 +462,11 @@ export async function probeRetrievalCorpus(
   let scope: CoverageScope = UNRESOLVED_COVERAGE_SCOPE;
   try {
     const { indexRootCoverage, indexStatus } = await import("../indexer.ts");
-    const { resolveNoteRoots } = await import("../../brain/notes/note-walk.ts");
+    const { resolveNoteRoots } = await (
+      await import("../../brain/notes/index.ts")
+    )
+      .openNotes()
+      .walk();
     const config = resolveConfig();
     const status = await indexStatus(config);
     const { openPolicy } = await import("../../brain/policy/index.ts");

@@ -62,6 +62,9 @@ import type {
   WriteDispositionPolicy,
 } from "../../rules/index.ts";
 
+/** Where a notes operation writes a warning line; a host caller supplies its own. */
+export type NotesWarningSink = (line: string) => void;
+
 /**
  * The vault scope operations the notes walks and note targets read from
  * their caller. Each function names only the members it reads.

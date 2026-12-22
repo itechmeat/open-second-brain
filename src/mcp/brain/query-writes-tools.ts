@@ -6,16 +6,8 @@
  * which preserves the public QUERY_TOOLS surface.
  */
 
-import {
-  NoteRevertError,
-  noteRevertDigest,
-  planNoteRevert,
-  type NoteRevertSelector,
-} from "../../core/brain/notes/revert.ts";
-import { listNoteWrites, isLegacyPairDevice } from "../../core/brain/notes/write-log.ts";
-import { listWriteDestinations } from "../../core/brain/notes/write-destinations.ts";
-import { LogWindowBoundError } from "../../core/brain/notes/log-window.ts";
-import { NOTE_WRITE_OP, isNoteWriteOp } from "../../core/brain/notes/write-record.ts";
+import { NoteRevertError, NOTE_WRITE_OP, isNoteWriteOp } from "../../core/paths/index.ts";
+import type { NoteRevertSelector, NotesHistoryGroup } from "../../core/brain/notes/index.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach } from "../tool-contract.ts";
@@ -56,7 +48,11 @@ export const BRAIN_WRITES_MAX_LIMIT = 500;
  * spelling; that is client-resolvable input, and an uncaught throw here
  * would surface as a server fault instead of the caller's mistake.
  */
-export function ledgerRead<T>(tool: string, read: () => T): T {
+export function ledgerRead<T>(
+  LogWindowBoundError: NotesHistoryGroup["LogWindowBoundError"],
+  tool: string,
+  read: () => T,
+): T {
   try {
     return read();
   } catch (err) {
@@ -72,11 +68,14 @@ export function ledgerRead<T>(tool: string, read: () => T): T {
  * `brain_write_destinations` and the `plan_revert` selector. The empty
  * (or whitespace-only) string is the legacy un-sharded pair and IS a
  * filter value, so it is read through the shared
- * {@link isLegacyPairDevice} before `coerceStr`, which treats emptiness
+ * `isLegacyPairDevice` of the ledger before `coerceStr`, which treats emptiness
  * as absence - both schemas promise `device: ""` selects the un-sharded
  * log, and a coercion-first reading made that unreachable.
  */
-export function deviceArg(args: Record<string, unknown>): string | null {
+export function deviceArg(
+  isLegacyPairDevice: NotesHistoryGroup["isLegacyPairDevice"],
+  args: Record<string, unknown>,
+): string | null {
   if (isLegacyPairDevice(args["device"])) return "";
   return coerceStr(args, "device", false);
 }
@@ -94,6 +93,11 @@ export async function toolBrainWrites(
       `brain_writes: 'action' must be one of ${BRAIN_WRITES_ACTIONS.join(", ")}`,
     );
   }
+  const { LogWindowBoundError, isLegacyPairDevice, listNoteWrites } = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .history();
   const rawOp = coerceStr(args, "op", false);
   if (rawOp !== null && !isNoteWriteOp(rawOp)) {
     throw new MCPError(
@@ -102,7 +106,7 @@ export async function toolBrainWrites(
     );
   }
   const agent = coerceStr(args, "agent", false);
-  const device = deviceArg(args);
+  const device = deviceArg(isLegacyPairDevice, args);
   const path = coerceStr(args, "path", false);
   const since = coerceStr(args, "since", false);
   const until = coerceStr(args, "until", false);
@@ -115,7 +119,7 @@ export async function toolBrainWrites(
   // closed) is dropped before counting, so neither its path nor the
   // total betrays it. At local reach the view is the shared no-op.
   const view = reachView(ctx.vault, contextReach(ctx));
-  const result = ledgerRead("brain_writes", () =>
+  const result = ledgerRead(LogWindowBoundError, "brain_writes", () =>
     listNoteWrites(ctx.vault, {
       ...(agent !== null ? { agent } : {}),
       ...(device !== null ? { device } : {}),
@@ -158,15 +162,20 @@ export async function toolBrainWrites(
  * Nothing here writes; the digest is the only thing that crosses to the
  * operator's terminal.
  */
-export function planRevert(
+export async function planRevert(
   ctx: ServerContext,
   args: Record<string, unknown>,
-): Record<string, unknown> {
+): Promise<Record<string, unknown>> {
+  const { LogWindowBoundError, isLegacyPairDevice, noteRevertDigest, planNoteRevert } = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .history();
   // The device rides the same empty-aware selector as the list action:
   // `device: ""` names the legacy un-sharded pair, and a selector that
   // dropped the empty string beside a path would revert that path's
   // writes from EVERY device while looking device-scoped.
-  const device = deviceArg(args);
+  const device = deviceArg(isLegacyPairDevice, args);
   const selector: NoteRevertSelector = {
     ...selectorArg(args, "agent"),
     ...(device !== null ? { device } : {}),
@@ -239,8 +248,13 @@ export async function toolBrainWriteDestinations(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { LogWindowBoundError, isLegacyPairDevice, listWriteDestinations } = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .history();
   const agent = coerceStr(args, "agent", false);
-  const device = deviceArg(args);
+  const device = deviceArg(isLegacyPairDevice, args);
   const path = coerceStr(args, "path", false);
   const since = coerceStr(args, "since", false);
   const until = coerceStr(args, "until", false);
@@ -254,7 +268,7 @@ export async function toolBrainWriteDestinations(
   const offset = cursorOffsetArg("brain_write_destinations", args);
 
   const view = reachView(ctx.vault, contextReach(ctx));
-  const result = ledgerRead("brain_write_destinations", () =>
+  const result = ledgerRead(LogWindowBoundError, "brain_write_destinations", () =>
     listWriteDestinations(ctx.vault, {
       ...(agent !== null ? { agent } : {}),
       ...(device !== null ? { device } : {}),

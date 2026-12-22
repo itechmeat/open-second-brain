@@ -4,7 +4,9 @@
 {"rule":"D1","file":"src/core/brain/link-graph/concept-cluster.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/core/brain/link-graph/graph-holdout.ts","target":"src/core/claims/entities/page-scope.ts"}
 {"rule":"D1","file":"src/core/brain/link-graph/moc-audit.ts","target":"src/core/rules/memory-pages.ts"}
+{"rule":"D1","file":"src/core/brain/link-graph/orphan-repair.ts","target":"src/core/brain/notes/record-reads.ts"}
 {"rule":"D1","file":"src/core/brain/link-graph/orphan-repair.ts","target":"src/core/rules/signal-state.ts"}
+{"rule":"D1","file":"src/core/brain/link-graph/repair-lane.ts","target":"src/core/brain/notes/scaffold-stub.ts"}
 {"rule":"D1","file":"src/core/brain/link-graph/repair-lane.ts","target":"src/core/claims/entities/page-scope.ts"}
 {"rule":"D1","file":"src/core/brain/link-graph/session-refs.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/core/brain/link-graph/session-refs.ts","target":"src/core/rules/signal.ts"}

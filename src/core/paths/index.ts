@@ -390,3 +390,81 @@ export {
   readMergedInto,
 } from "./visibility.ts";
 export type { MergePointerLookup, PageLifecycle, PageTier } from "./visibility.ts";
+export {
+  CreateNoteError,
+  NOTE_REVERT_ERROR,
+  NoteLifecycleError,
+  NoteRevertError,
+  NoteTemplateError,
+  NoteTitleResolutionError,
+  PENDING_STAGE_CONFLICT_CODE,
+  PendingStageConflictError,
+  ScaffoldStubError,
+  WriteBatchError,
+} from "./policy-errors.ts";
+export type {
+  CreateNoteErrorCode,
+  NoteDocumentViolation,
+  NoteLifecycleErrorCode,
+  NoteRevertErrorCode,
+  NoteTemplateErrorCode,
+  NoteTitleResolutionErrorCode,
+  ScaffoldStubErrorCode,
+  WriteBatchErrorCode,
+} from "./policy-errors.ts";
+export {
+  ARTIFACT_MAX_BYTES,
+  CREATE_NOTE_IF_EXISTS,
+  INDEX_EVIDENCE,
+  INDEX_EVIDENCE_STATES,
+  INDEX_REFRESH,
+  INDEX_REFRESHES,
+  MAX_BATCH_OPERATIONS,
+  NOTE_CONFIG_INVALID_CODE,
+  NOTE_LIFECYCLE_ACTION,
+  NOTE_LIFECYCLE_ACTIONS,
+  NOTE_WRITE_OP,
+  NOTE_WRITE_OPS,
+  PENDING_STAGED_DIAGNOSTIC_CODE,
+  WRITE_BATCH_RECEIPT_STATUS,
+  WRITE_PATH_ADVISORY_KEY,
+  isIndexEvidenceState,
+  isIndexRefresh,
+  isNoteLifecycleAction,
+  isNoteWriteOp,
+} from "./policy-vocabulary.ts";
+export type {
+  CreateNoteIfExists,
+  IndexEvidenceState,
+  IndexRefresh,
+  NoteLifecycleAction,
+  NoteWriteOp,
+  WriteBatchReceiptStatus,
+} from "./policy-vocabulary.ts";
+export {
+  PAGE_STALE_DAYS_DEFAULT,
+  PAGE_TIER_DEFAULT,
+  ageDaysFromIso,
+  isPageLifecycle,
+  isPageTier,
+  isStale,
+  readLifecycle,
+  readTier,
+  tierWeight,
+} from "./visibility.ts";
+export {
+  AGENT_INSTRUCTION_FILES,
+  CANONICAL_WRITEBACK_BLOCK_BODY,
+  HOST_INSTRUCTION_PRECEDENCE,
+  extractManagedBlock,
+  findBlockMarkers,
+  hasManagedBlock,
+  resolveBlockMarkers,
+  splitBlockLines,
+} from "./host-memory-facts.ts";
+export type {
+  BlockOpts,
+  HostInstructionName,
+  LineMatches,
+  ResolvedOpts,
+} from "./host-memory-facts.ts";

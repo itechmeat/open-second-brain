@@ -67,11 +67,7 @@ import { BRAIN_SOURCES_REL } from "../../../brain/paths.ts";
 import { BRAIN_SOURCE_KIND } from "../../../sources/ingest/ingest.ts";
 import { NEAR_DUPLICATE_MIN_TOKENS, roundScore } from "../../../brain/near-duplicate.ts";
 import { findSimilarPairs, tokenise } from "../../../text/index.ts";
-import {
-  isMergeResolved,
-  mergePointerLookup,
-  readMergedInto,
-} from "../../../brain/notes/page-meta/page-id.ts";
+import { isMergeResolved, mergePointerLookup, readMergedInto } from "../../../paths/index.ts";
 import { DEDUP_EMBEDDING_THRESHOLD, DEDUP_LEXICAL_THRESHOLD, type DedupMethod } from "./dedup.ts";
 import { hygieneFindingId } from "./id.ts";
 import type { HygieneDetectorContext, HygieneFinding } from "../types.ts";

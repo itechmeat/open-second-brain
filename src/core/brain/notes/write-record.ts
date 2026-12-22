@@ -41,43 +41,19 @@ import { existsSync, mkdirSync, readdirSync, unlinkSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
-import { resolveAgentNameWith } from "../../paths/index.ts";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { resolveAgentNameWith, fileAgeMs, isoSecondAt, msToWholeDays } from "../../paths/index.ts";
+import type { PlatformDirsEnv, NoteWriteOp } from "../../paths/index.ts";
 import { canonicalJson, sha256Hex } from "../../integrity/index.ts";
 import type { PrivacyVerdict } from "../../store/operation-privacy.ts";
 import { appendLogEvent } from "../log.ts";
 import { SHA256_HEX_RE, ensureInsideVault, vaultRelative } from "../paths.ts";
 import { writeImagePath, writeImagesDir } from "../../state/machine-state-paths.ts";
-import { fileAgeMs, isoSecond, msToWholeDays } from "../time.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../types.ts";
 
-/**
- * What a recorded write did to its target. Closed vocabulary: the three
- * mutations the note seams perform, plus `revert`, which the per-agent
- * revert (t_924129c5) writes when it restores a before-image. `revert` is
- * declared HERE rather than added later on purpose - a restore is a write
- * like any other and must be attributable and itself revertible, so the
- * vocabulary that admits it is the vocabulary the reader already knows.
- */
-export const NOTE_WRITE_OP = Object.freeze({
-  create: "create",
-  update: "update",
-  append: "append",
-  revert: "revert",
-} as const);
+export type { NoteWriteOp } from "../../paths/index.ts";
 
-export type NoteWriteOp = (typeof NOTE_WRITE_OP)[keyof typeof NOTE_WRITE_OP];
-
-/** The operations, in declaration order; the membership half of the trio. */
-export const NOTE_WRITE_OPS: ReadonlyArray<NoteWriteOp> = Object.freeze(
-  Object.values(NOTE_WRITE_OP),
-);
-
-/** True when `value` is a member of {@link NOTE_WRITE_OP}. */
-export function isNoteWriteOp(value: unknown): value is NoteWriteOp {
-  return typeof value === "string" && (NOTE_WRITE_OPS as ReadonlyArray<string>).includes(value);
-}
+export { NOTE_WRITE_OP, NOTE_WRITE_OPS, isNoteWriteOp } from "../../paths/index.ts";
 
 /**
  * What `hash_before` says when the target did not exist - and what
@@ -239,7 +215,7 @@ export type NoteWriteReceipt =
  */
 export function recordNoteWrite(vault: string, input: RecordNoteWriteInput): NoteWriteReceipt {
   try {
-    const timestamp = input.timestamp ?? isoSecond();
+    const timestamp = input.timestamp ?? isoSecondAt({ nowMs: Date.now() });
     const agent = input.agent ?? resolveAgentNameWith(input.platformDirsEnv, input.configPath);
     // The seams hand this a vault-relative POSIX path they already
     // judged; an absolute one is admitted too, and both go back through

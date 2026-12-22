@@ -77,12 +77,12 @@ import {
   pinnedWithoutRecentEvidenceCheck,
 } from "./preference-hygiene.ts";
 import { duplicateIdCheck, preferenceCheck, retiredCheck, signalCheck } from "./record-checks.ts";
+import type { LogSnapshot } from "../notes/index.ts";
 import {
   collectAllBasenames,
   readLogSnapshot,
   requireBasenameReads,
   RETIRED_READ_MEMBERS,
-  type LogSnapshot,
 } from "../notes/record-reads.ts";
 import { readAllPreferenceRecords } from "./records.ts";
 import { embeddingSunsetCheck } from "./embedding-sunset-check.ts";

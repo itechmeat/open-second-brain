@@ -41,10 +41,9 @@
  * of the file it lands in.
  */
 
-import { scanText, type HardcodedPathDetector } from "./hardcoded-path-scan.ts";
-
-/** Key under which the advisory rides a note-write result or MCP receipt. */
-export const WRITE_PATH_ADVISORY_KEY = "path_advisory";
+import { scanHardcodedPaths as scanText, type HardcodedPathDetector } from "../../text/index.ts";
+export { WRITE_PATH_ADVISORY_KEY } from "../../paths/index.ts";
+import { WRITE_PATH_ADVISORY_KEY } from "../../paths/index.ts";
 
 /** One hit, composed from identifiers and integers only. */
 export interface WritePathAdvisoryFinding {

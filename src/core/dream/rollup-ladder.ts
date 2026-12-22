@@ -23,10 +23,7 @@ import { existsSync, readFileSync } from "node:fs";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { buildNeedsLlmStep, type NeedsLlmStep } from "../brain/llm-step.ts";
-import {
-  linkCandidateSchemaHint,
-  type LinkCandidateManifest,
-} from "../brain/notes/link-candidates.ts";
+import { linkCandidateSchemaHint, type LinkCandidateManifest } from "../vault.ts";
 import type { BrainConfig } from "../brain/types.ts";
 import { rollupLedgerPath } from "../state/machine-state-paths.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";

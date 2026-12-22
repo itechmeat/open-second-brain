@@ -64,7 +64,7 @@ import {
 } from "../commitments/decisions/receipts.ts";
 import { memoryFromStore, storePagesIn } from "../rules/memory-pages.ts";
 import { requirePolicyOperations } from "../paths/index.ts";
-import type { RetiredReadPolicy } from "../brain/notes/note-walk.ts";
+import type { RetiredReadPolicy } from "../brain/notes/index.ts";
 import { readAllRetiredRecords, RETIRED_READ_MEMBERS } from "../brain/notes/record-reads.ts";
 import {
   joinStaleDependencies,

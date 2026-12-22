@@ -13,8 +13,8 @@ import type {
   NoteTargetPolicy,
   RetiredReadPolicy,
   WikilinkRetargetPolicy,
-} from "../core/brain/notes/note-walk.ts";
-import type { SessionSubmitPolicy } from "../core/brain/notes/write-session/engine.ts";
+  SessionSubmitPolicy,
+} from "../core/brain/notes/index.ts";
 import type { RuleClaimsPort } from "../core/rules/index.ts";
 
 /** The claims door's operations, as the rule writers read them from their caller. */

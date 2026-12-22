@@ -235,14 +235,22 @@ const handlersIn = (
 /** The two write rows a rules handle fixture can reach, as `[signal, mirror]` handlers. */
 const SIGNAL_KEY = "src/core/rules/signal.ts::writeSignal::writeLaneText";
 const MIRROR_KEY = "src/core/rules/shared-namespace.ts::mirrorSignal::writeLaneText";
-/** The doors a rules handle fixture is run for: itself, and the same tree as the claims door. */
-const FIXTURE_DOORS = ["rules", "claims"] as const;
+/** The opener each light door exports. */
+const FIXTURE_OPENERS = {
+  rules: "openRules",
+  claims: "openClaims",
+  "brain/notes": "openNotes",
+} as const;
+/** The doors a rules handle fixture is run for: itself, and the same tree as each other light door. */
+const FIXTURE_DOORS = ["rules", "claims", "brain/notes"] as const;
 type FixtureDoor = (typeof FIXTURE_DOORS)[number];
 /** The text of a rules handle fixture written for `door`: its folder and its opener renamed. */
 const asDoor = (text: string, door: FixtureDoor): string =>
   door === "rules"
     ? text
-    : text.replaceAll("core/rules/", "core/claims/").replaceAll("openRules", "openClaims");
+    : text
+        .replaceAll("core/rules/", `core/${door}/`)
+        .replaceAll("openRules", FIXTURE_OPENERS[door]);
 /** A rules handle fixture as the tree of `door`. */
 const treeFor = (files: Record<string, string>, door: FixtureDoor): Record<string, string> =>
   Object.fromEntries(
@@ -576,7 +584,8 @@ run(vault, rules.writeSignal);`,
           door,
           form,
           ["handle"],
-          mirror ? ["handle"] : [],
+          // A group of the notes handle that no module loads adds no row at all.
+          mirror ? ["handle"] : door === "brain/notes" ? undefined : [],
         ]);
       }
     }
@@ -602,6 +611,36 @@ run(vault, rules.writeSignal);`,
       ),
     );
     expect(throughNamespace).toEqual(["handle"]);
+  });
+
+  test("a group of the notes handle no reachable module loads adds no write row", () => {
+    const [notes] = [FIXTURE_DOORS[2]];
+    const keysOf = (body: string): ReadonlyArray<boolean> => {
+      const keys = scanCensus(tree(treeFor(rulesTree(handleBody(body)), notes))).map((s) => s.key);
+      return [SIGNAL_KEY, MIRROR_KEY].map((key) => keys.includes(asDoor(key, notes)));
+    };
+    const load = `const rules = await (await import(${DOOR})).openRules()`;
+    const read = "rules.writeSignal(vault);";
+    // Only the group the handler names is followed, by its own method or through `groups`.
+    expect(keysOf(`${load}.signals();\n${read}`)).toEqual([true, false]);
+    expect(keysOf(`${load}.groups("signals");\n${read}`)).toEqual([true, false]);
+    expect(keysOf(`${load}.groups("signals", "mirror");\n${read}`)).toEqual([true, true]);
+    // Names the census cannot read stand for every group.
+    expect(keysOf(`${load}.groups(...names);\n${read}`)).toEqual([true, true]);
+    // The import of a group is followed on its own: a loaded group may load another one.
+    const chained = scanCensus(
+      tree({
+        ...treeFor(rulesTree(handleBody(`${load}.signals();\n${read}`)), notes),
+        "src/core/brain/notes/signal-state.ts": [
+          "export async function storeSignal(vault: string): Promise<void> {",
+          '  const { mirrorSignal } = await (await import("./index.ts")).openNotes().mirror();',
+          "  mirrorSignal(vault);",
+          "}",
+          "",
+        ].join("\n"),
+      }),
+    ).map((s) => s.key);
+    expect(chained).toContain(asDoor(MIRROR_KEY, notes));
   });
 
   test("an opener forwards its members and calls none, so it is no reader above their writes", () => {

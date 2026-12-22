@@ -17,16 +17,7 @@
 
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { absoluteVaultRoot } from "../../../core/runtime/connection-context.ts";
-import {
-  applyMarkerWritebacks,
-  MarkerWritebackGuardrailError,
-  type MarkerWritebackEntry,
-} from "../../../core/brain/notes/marker-writeback.ts";
-import {
-  buildNoteWalkRules,
-  resolveNoteRoots,
-  walkMarkdownFiles,
-} from "../../../core/brain/notes/note-walk.ts";
+import type { MarkerWritebackEntry } from "../../../core/brain/notes/index.ts";
 import {
   brainVerbContext,
   fail,
@@ -96,6 +87,17 @@ export async function cmdBrainApplyMarkers(argv: string[]): Promise<number> {
     ...(await noteAttributeOperations()),
   };
 
+  const {
+    MarkerWritebackGuardrailError,
+    applyMarkerWritebacks,
+    buildNoteWalkRules,
+    resolveNoteRoots,
+    walkMarkdownFiles,
+  } = await (
+    await import("../../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("markerWriteback", "walk");
   let report;
   try {
     // Compose the file list with the shared walker. Explicit --path values

@@ -69,7 +69,7 @@ import {
   requireRetargetOperations,
   retargetWikilinks,
 } from "../upkeep/page-dedup.ts";
-import type { WikilinkRetargetPolicy } from "./notes/note-walk.ts";
+import type { WikilinkRetargetPolicy } from "./notes/index.ts";
 import type { WikilinkRetargetReport } from "../upkeep/page-dedup.ts";
 import { BRAIN_SNAPSHOT_REASON, type DestructiveSnapshotGate } from "./types.ts";
 import { oneRecoveryPointGate } from "../snapshots/snapshot-gate.ts";

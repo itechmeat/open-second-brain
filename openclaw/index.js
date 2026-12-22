@@ -504,7 +504,7 @@ function isRemotelyReadable(pageTags, reach) {
     return true;
   return !pageTags.includes(REMOTE_DENY_VISIBILITY_TOKEN);
 }
-var REMOTE_DENY_VISIBILITY_TOKEN = "private", PAGE_LIFECYCLE, PAGE_TIER;
+var REMOTE_DENY_VISIBILITY_TOKEN = "private", PAGE_LIFECYCLE, PAGE_TIER, TIER_VALUES, PAGE_TIER_DEFAULT, TIER_WEIGHT, LIFECYCLE_VALUES;
 var init_visibility = __esm(() => {
   init_transport_reach();
   PAGE_LIFECYCLE = Object.freeze({
@@ -520,6 +520,14 @@ var init_visibility = __esm(() => {
     supporting: "supporting",
     peripheral: "peripheral"
   });
+  TIER_VALUES = new Set(Object.values(PAGE_TIER));
+  PAGE_TIER_DEFAULT = PAGE_TIER.supporting;
+  TIER_WEIGHT = Object.freeze({
+    core: 1.4,
+    supporting: 1,
+    peripheral: 0.6
+  });
+  LIFECYCLE_VALUES = new Set(Object.values(PAGE_LIFECYCLE));
 });
 
 // src/core/paths/privacy-markers.ts
@@ -1299,12 +1307,36 @@ var init_slug = __esm(() => {
 });
 
 // src/core/text/plain-text.ts
-var WIKI_LINK_FORMATS;
+var WIKI_LINK_FORMATS, PLACEHOLDER_SEGMENTS;
 var init_plain_text = __esm(() => {
   WIKI_LINK_FORMATS = Object.freeze([
     "preserve",
     "full",
     "short"
+  ]);
+  PLACEHOLDER_SEGMENTS = new Set([
+    "user",
+    "users",
+    "username",
+    "youruser",
+    "you",
+    "your",
+    "yourname",
+    "yourusername",
+    "name",
+    "someone",
+    "somebody",
+    "example",
+    "changeme",
+    "home",
+    "alice",
+    "bob",
+    "carol",
+    "dave",
+    "foo",
+    "bar",
+    "baz",
+    "qux"
   ]);
 });
 
@@ -1430,7 +1462,7 @@ var init_text = __esm(() => {
 });
 
 // src/core/paths/host-memory-facts.ts
-var DEFAULT_BEGIN_MARKER = "# >>> open-second-brain managed >>>", DEFAULT_END_MARKER = "# <<< open-second-brain managed <<<", RULES_BLOCK_ID, RULES_BLOCK_MARKERS;
+var DEFAULT_BEGIN_MARKER = "# >>> open-second-brain managed >>>", DEFAULT_END_MARKER = "# <<< open-second-brain managed <<<", RULES_BLOCK_ID, RULES_BLOCK_MARKERS, AGENT_INSTRUCTION_FILES, HOST_INSTRUCTION_PRECEDENCE, CANONICAL_WRITEBACK_BLOCK_BODY;
 var init_host_memory_facts = __esm(() => {
   init_text();
   init_frontmatter_block();
@@ -1445,6 +1477,40 @@ var init_host_memory_facts = __esm(() => {
       end: "<!-- >>> open-second-brain lessons <<< -->"
     })
   });
+  AGENT_INSTRUCTION_FILES = Object.freeze([
+    "AGENTS.md",
+    "CLAUDE.md",
+    "GEMINI.md"
+  ]);
+  HOST_INSTRUCTION_PRECEDENCE = Object.freeze({
+    "claude-code": Object.freeze(["CLAUDE.md"]),
+    codex: Object.freeze(["AGENTS.md"]),
+    cursor: Object.freeze(["AGENTS.md"]),
+    opencode: Object.freeze(["AGENTS.md"]),
+    aider: Object.freeze(["AGENTS.md"]),
+    "gemini-cli": Object.freeze(["GEMINI.md"])
+  });
+  CANONICAL_WRITEBACK_BLOCK_BODY = [
+    "## Open Second Brain",
+    "",
+    "This project shares an Obsidian-compatible vault with an active",
+    "observing-memory layer. At session start, read the current preferences",
+    "with `brain_context` (MCP) or `o2b brain export --format llms-txt` (CLI).",
+    "",
+    "Record taste signals via `brain_feedback` (MCP) or `o2b brain feedback`",
+    "(CLI). After producing a durable artifact, call `brain_apply_evidence`",
+    "with `result: applied | violated | outdated` for any preference whose",
+    "`scope` matches.",
+    "",
+    "When a dream owner is bound, live dream runs only on the owner's device:",
+    "ask `o2b dream owner` (MCP `brain_dream_owner`) before a live",
+    "`o2b brain dream`. Unbound and legacy brains retain live passes from",
+    "any device. A dry run is always fine.",
+    "",
+    "Memory write gate: apply the marker_writeback guardrail. Record memory",
+    "as atomic facts in the same turn each fact is learned, never batched."
+  ].join(`
+`);
 });
 
 // src/core/paths/host-config.ts
@@ -1661,7 +1727,7 @@ var init_stance = __esm(() => {
 var init_signal_sign = () => {};
 
 // src/core/paths/policy-vocabulary.ts
-var RECOVERABILITY_STATE, RECOVERABILITY_STATES, RECOVERY_COVERAGE, RECOVERY_COVERAGES, RECOVERABILITY_BLOCKER, RECOVERABILITY_BLOCKERS, NOTHING_AT_RISK, DEFAULT_DESTRUCTIVE_BLAST_RADIUS, BRAIN_GUARDRAIL_DEFAULTS, BRAIN_SESSIONS_DEFAULTS, LESSONS_PROMOTION_SCOPES_ORIGIN, REVIEW_LANE, REVIEW_LANES;
+var RECOVERABILITY_STATE, RECOVERABILITY_STATES, RECOVERY_COVERAGE, RECOVERY_COVERAGES, RECOVERABILITY_BLOCKER, RECOVERABILITY_BLOCKERS, NOTHING_AT_RISK, DEFAULT_DESTRUCTIVE_BLAST_RADIUS, BRAIN_GUARDRAIL_DEFAULTS, BRAIN_SESSIONS_DEFAULTS, LESSONS_PROMOTION_SCOPES_ORIGIN, REVIEW_LANE, REVIEW_LANES, CREATE_NOTE_IF_EXISTS, NOTE_LIFECYCLE_ACTION, NOTE_LIFECYCLE_ACTIONS, WRITE_BATCH_RECEIPT_STATUS, NOTE_WRITE_OP, NOTE_WRITE_OPS, INDEX_EVIDENCE, INDEX_EVIDENCE_STATES, INDEX_REFRESH, INDEX_REFRESHES;
 var init_policy_vocabulary = __esm(() => {
   RECOVERABILITY_STATE = Object.freeze({
     covered: "covered",
@@ -1738,6 +1804,41 @@ var init_policy_vocabulary = __esm(() => {
     REVIEW_LANE.notes,
     REVIEW_LANE.ingest
   ]);
+  CREATE_NOTE_IF_EXISTS = Object.freeze(["refuse", "skip"]);
+  NOTE_LIFECYCLE_ACTION = Object.freeze({
+    rename: "rename",
+    move: "move",
+    archive: "archive",
+    delete: "delete",
+    moveFolder: "move-folder",
+    renameFolder: "rename-folder"
+  });
+  NOTE_LIFECYCLE_ACTIONS = Object.freeze(Object.values(NOTE_LIFECYCLE_ACTION));
+  WRITE_BATCH_RECEIPT_STATUS = Object.freeze({
+    applied: "applied",
+    duplicate: "duplicate",
+    concurrent_duplicate: "concurrent_duplicate",
+    payload_conflict: "payload_conflict"
+  });
+  NOTE_WRITE_OP = Object.freeze({
+    create: "create",
+    update: "update",
+    append: "append",
+    revert: "revert"
+  });
+  NOTE_WRITE_OPS = Object.freeze(Object.values(NOTE_WRITE_OP));
+  INDEX_EVIDENCE = Object.freeze({
+    stale: "stale",
+    unchanged: "unchanged",
+    absent: "absent",
+    unreadable: "unreadable"
+  });
+  INDEX_EVIDENCE_STATES = Object.freeze(Object.values(INDEX_EVIDENCE));
+  INDEX_REFRESH = Object.freeze({
+    claimed: "claimed",
+    notClaimed: "not_claimed"
+  });
+  INDEX_REFRESHES = Object.freeze(Object.values(INDEX_REFRESH));
 });
 
 // src/core/paths/vault-map-document.ts
@@ -1749,7 +1850,7 @@ var init_vault_map_document = __esm(() => {
 });
 
 // src/core/paths/policy-errors.ts
-var WRITE_REFUSAL_CODES, WRITE_REFUSAL_CODE_LIST;
+var WRITE_REFUSAL_CODES, WRITE_REFUSAL_CODE_LIST, NOTE_REVERT_ERROR;
 var init_policy_errors = __esm(() => {
   init_text();
   WRITE_REFUSAL_CODES = Object.freeze({
@@ -1760,6 +1861,11 @@ var init_policy_errors = __esm(() => {
     WRITE_REFUSAL_CODES.documentDeny,
     WRITE_REFUSAL_CODES.forceConfirmedRequiresAllow
   ]);
+  NOTE_REVERT_ERROR = Object.freeze({
+    unboundedSelector: "unbounded_selector",
+    digestMismatch: "digest_mismatch",
+    nothingToApply: "nothing_to_apply"
+  });
 });
 
 // src/core/paths/permission-resolve.ts
@@ -1804,6 +1910,10 @@ var init_paths = __esm(() => {
   init_policy_errors();
   init_permission_resolve();
   init_visibility();
+  init_policy_errors();
+  init_policy_vocabulary();
+  init_visibility();
+  init_host_memory_facts();
 });
 
 // src/core/runtime/platform-dirs.ts
@@ -14675,7 +14785,7 @@ var init_vault_of_store = __esm(() => {
 });
 
 // src/core/origin-channel.ts
-var ORIGIN_CHANNEL, ORIGIN_CHANNELS;
+var ORIGIN_CHANNEL, ORIGIN_CHANNELS, CONTENT_CLASS, CONTENT_CLASSES;
 var init_origin_channel = __esm(() => {
   ORIGIN_CHANNEL = Object.freeze({
     mcpTool: "mcp-tool",
@@ -14683,6 +14793,10 @@ var init_origin_channel = __esm(() => {
     import: "import"
   });
   ORIGIN_CHANNELS = Object.freeze(Object.values(ORIGIN_CHANNEL));
+  CONTENT_CLASS = Object.freeze({
+    promptDerived: "prompt-derived"
+  });
+  CONTENT_CLASSES = Object.freeze(Object.values(CONTENT_CLASS));
 });
 
 // src/core/store/operation-scope.ts

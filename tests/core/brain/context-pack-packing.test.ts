@@ -1,3 +1,4 @@
+import { openNotes } from "../../../src/core/brain/notes/index.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Opt-in packing policy on the context-pack lane (recall-lane-latency
@@ -54,6 +55,8 @@ import { isPackingPolicy } from "../../../src/core/search/recall-budget.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+
+const promptPrefix = await openNotes().promptPrefix();
 
 let vault: string;
 
@@ -658,7 +661,7 @@ describe("context pack packing policy", () => {
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         maxTokens: 10_000,
-        promptPrefix: true,
+        promptPrefix,
       },
       defaultConfigPath(),
     );
@@ -680,7 +683,7 @@ describe("context pack packing policy", () => {
         protectToOwner: restrictToOwner,
         maxTokens: 10_000,
         packingPolicy: "facts_first",
-        promptPrefix: true,
+        promptPrefix,
       },
       defaultConfigPath(),
     );

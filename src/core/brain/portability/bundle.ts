@@ -54,7 +54,7 @@ import {
   type PreferenceDenial,
 } from "./export.ts";
 import { isoSecond } from "../time.ts";
-import { vaultDisplayName } from "../notes/templates.ts";
+import { vaultDisplayName } from "../manifest.ts";
 import {
   exportVaultGraph,
   importVaultGraph,

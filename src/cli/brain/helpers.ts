@@ -36,9 +36,8 @@ import type { UpgradePlan } from "../../core/maintenance/upgrade.ts";
 import { noVaultRoot } from "../../core/runtime/platform-dirs.ts";
 import { servedVault, configuredVaultMissing } from "../../core/store/store-only.ts";
 import type { PolicyGroupName, PolicyGroupsOf } from "../../core/brain/policy/index.ts";
-import type { SessionSubmitPolicy } from "../../core/brain/notes/write-session/engine.ts";
-import type { RuleCallerPort, RulesSignalsGroup } from "../../core/rules/index.ts";
 import type {
+  SessionSubmitPolicy,
   BasenameReadPolicy,
   FactMarkerPolicy,
   NoteAttributePolicy,
@@ -49,7 +48,8 @@ import type {
   PendingSignalReads,
   RetiredReadPolicy,
   WikilinkRetargetPolicy,
-} from "../../core/brain/notes/note-walk.ts";
+} from "../../core/brain/notes/index.ts";
+import type { RuleCallerPort, RulesSignalsGroup } from "../../core/rules/index.ts";
 
 import { CliError, parseFlags, type FlagsSchema } from "../argparse.ts";
 import {

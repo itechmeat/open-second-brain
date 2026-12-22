@@ -15,16 +15,13 @@
 
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
-import { scaffoldStub, type ScaffoldStubResult } from "../../../core/brain/notes/scaffold-stub.ts";
+import type { ScaffoldStubResult } from "../../../core/brain/notes/index.ts";
 import {
   listDanglingTargets,
   DANGLING_SCAN,
   type DanglingScanResult,
 } from "../../../core/search/dangling-targets.ts";
-import {
-  CREATE_NOTE_IF_EXISTS,
-  type CreateNoteIfExists,
-} from "../../../core/brain/notes/create-note.ts";
+import { CREATE_NOTE_IF_EXISTS, type CreateNoteIfExists } from "../../../core/paths/index.ts";
 import {
   normalizeFlagString,
   ok,
@@ -146,6 +143,11 @@ export async function cmdBrainScaffoldStub(argv: string[]): Promise<number> {
         ? [rawSources]
         : [];
 
+    const { scaffoldStub } = await (
+      await import("../../../core/brain/notes/index.ts")
+    )
+      .openNotes()
+      .scaffold();
     const res = scaffoldStub(vault, {
       policy: {
         ...(await openRulePolicy()),

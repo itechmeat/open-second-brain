@@ -1,6 +1,6 @@
 # Evidence
 
-The first part of this page is the policy context of notes (tasks 2.1 to 2.5 and 2.9 to 2.16), the second the rules and claims operations of notes (tasks 1.2, 2.6 and 2.17 to 2.25), each measured against its own base.
+The first part of this page is the policy context of notes (tasks 2.1 to 2.5 and 2.9 to 2.16), the second the rules and claims operations of notes (tasks 1.2, 2.6 and 2.17 to 2.25), the third the light door and the declaration, each measured against its own base.
 
 # The policy context of notes
 
@@ -128,3 +128,62 @@ The last three belong to the module and are not hot: they load the rules groups 
 ## The reach census of this part
 
 The census search resolves the members the notes ports pick from a rules group or the claims door. Against the search of the base tree every row keeps its handlers and none loses one; the composers join the lists, and 256 rows have no handler ancestor on both. With the new rule switched off, 17 rows change and the fixture case fails; with the reading of members passed on as values removed, the same case fails.
+
+# The light door and the declaration
+
+Measured with Bun 1.5.0 on the head of this part against its base, the tree that holds the light claims door and the operations of notes taken from their callers.
+
+## Static load sets of this part
+
+`bun run boundaries:measure -- --compare <base> --module core/brain/notes --declared 1` prints `figure declared 11 12` and `load points 455 added 28 removed 0 findings 0`, without an accept file. Of the points both trees hold, 0 gain a file and 204 shrink; the entry of the tools goes from 1663 files to 1626. The door loads 2 files. The new points are the door, the files the opener names and `src/core/topics/note-topic.ts`, which `brain note` loads only for a note that names a topic.
+
+`--module core/brain/notes` prints eight `allow` lines, 52 `exception` lines and no `shim`, `inner`, `host`, `later` or `carried` line; the level is `declared` with 52 exceptions, 29 recorded edges of shipped files and no exception on the page.
+
+## Traced loads of this part (files)
+
+The routes marked owned belong to the module. Every route of both tables answers with the same exit code and output on both trees, apart from the times, record ids and index paths two runs differ by.
+
+| Route | Base | Head |
+| --- | --- | --- |
+| CLI `brain note`, without `--topic` (owned) | 459 | 425 |
+| MCP `brain_note` (owned) | 1660 | 1625 |
+| CLI `writes list`, `destinations`, `revert`, `prune-images` (owned) | 401 each | 401 each |
+| CLI `session list`, `session open`, `panel personas` (owned) | 409 each | 409 each |
+| CLI `session submit`, `session approve`, `panel submit` (owned) | 427, 423, 423 | 427, 423, 423 |
+| CLI `pending list`, `--lane notes`, `apply` of a page, `apply` of a `sig-` id (owned) | 426, 401, 406, 431 | 425, 401, 406, 430 |
+| CLI `note-lifecycle move`, `scan-inline`, `apply-markers` (owned) | 698, 485, 430 | 696, 484, 429 |
+| CLI `scaffold-stub list`, `write` (owned) | 653, 448 | 633, 445 |
+| MCP `brain_writes`, `brain_write_destinations`, `brain_write_session` (owned) | 1660 each | 1630, 1630, 1632 |
+| MCP `brain_create_note`, `brain_update_note`, `brain_append_note` (owned) | 1670 each | 1639, 1643, 1643 |
+| MCP `brain_note_lifecycle`, `brain_scaffold_stub` list (owned) | 1663, 1660 | 1637, 1623 |
+| CLI `feedback`, `tension detect`, `tension list` | 481, 440, 364 | 480, 440, 361 |
+| CLI `import-session --propose-backlog`, `lessons`, `today` | 493, 334, 465 | 491, 324, 464 |
+| CLI `search` with no result, `doctor --readiness`, `status` | 899, 688, 1132 | 895, 686, 1125 |
+| CLI `upgrade`, `export`, `digest`, `context-pack` | 730, 372, 592, 690 | 724, 369, 588, 684 |
+| MCP `brain_feedback`, `brain_search`, `brain_context` | 1672, 1680, 1668 | 1638, 1645, 1631 |
+| Hooks `session-capture`, `gap-promote` at three events | 651, 551 | 647, 549 |
+| Hooks `active-inject`, `subagent-inject` after a tool and at a sub-agent start, `recall-inject`, `nav-inject`, `neighbour-updates` | 948, 680, 683, 558, 537, 570 | 942, 678, 681, 556, 535, 568 |
+
+No route and no hook loads more files than on the base. A route that opens the door gains `index.ts` and `open.ts` and loses at least two files: the template code and, at a command, `src/core/graph/transport-reach.ts`, or `src/core/rules/scoped-rule-key.ts` where the first stays. `tests/cli/notes-door.test.ts` and `tests/mcp/notes-door.test.ts` hold each owned route and four routes of other modules to these figures; the pins of the rules, claims and link graph routes and of the hooks are not raised. The cases of `brain note` and `brain_note` moved from the rules route tests.
+
+## Times of this part
+
+Complete operation in a fresh process, interleaved runs of both trees against fresh copies of the fixture, median of 30 after 3 warm-up rounds, three batches, in milliseconds. The machine carried other work, so the wall time of a batch varies by tens of milliseconds and the processor time of the process, which varies by about 4, is stated beside it. The interval is the 95 percent bootstrap interval of the difference of the medians.
+
+| Operation | Base | Head | Difference |
+| --- | --- | --- | --- |
+| `brain note`, processor time | 272.1, 266.1, 265.3 | 259.2, 251.8, 250.1 | -13.0 [-16.8, -9.1], -14.4 [-17.4, -10.1], -15.2 [-19.0, -11.1] |
+| `brain note`, wall time | 333.6, 265.5, 227.8 | 322.3, 255.9, 224.5 | -11.2, -9.5, -3.3, every interval holding 0 |
+| `brain_note`, first call of a server (median of 20) | 31.8, 28.9, 29.4 | 31.6, 29.8, 29.2 | -0.3 [-12.2, 4.3], 0.9 [0.1, 1.6], -0.2 [-0.9, 1.4] |
+| `brain_note`, second call | 8.4, 7.5, 7.6 | 8.2, 7.8, 7.6 | -0.3, 0.2, 0.0, every interval holding 0 |
+| Load of the server modules | 204.3, 193.6, 193.4 | 199.3, 191.8, 188.6 | -5.0, -1.8, -4.8 |
+
+The door, the opener and the group of the note writer alone made `brain note` 1.2 to 2.5 milliseconds slower in quiet batches of about 103 milliseconds, because the writer loads after the command instead of with it. The command therefore loads the topic operations, 33 files it used only with `--topic`, where a topic is named.
+
+## Known violations of this part
+
+Each was made in a disposable copy and gave its diagnostic: an inner import in `src/cli/brain/verbs/note.ts` (D1, and the door test names the file); an exception removed (M2), an `until` in another form (M1), an unused `allow` entry (M2), a file that imports its own door (D4), `process.cwd()` in a notes file (C2); `WriteBatchError` or `encodePendingTargetPath` exported from the door (the inventory test); an import of the opener added to `page-meta/page-id.ts` (`added` lines of the load comparison); the notes door taken out of either census (six cases of each fail); the reach search following every group (the write of `inline-rewrite.ts` appears as a row the table lacks).
+
+## Records of this part
+
+`bun run boundaries:update -- --base HEAD` ends the eight R4 entries of the module and records what the declaration records (B1): the edges into the module from tests and from the 23 files of design Decision 13 item 9, and the line of the module. `bun run scripts/pack-manifest.ts --write` drops the deleted files and adds the door, the opener and the declaration. The OpenClaw bundle holds two of the kernel files that gained facts; it is built with Bun 1.4.4 in a clean copy with its own install, twice with the same bytes. The error text of a missing manual template is unchanged and still names the file that held the code before.

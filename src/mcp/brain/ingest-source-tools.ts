@@ -1,5 +1,9 @@
 import { contextVault, openRulePolicy } from "../tool-contract.ts";
-import { WriteRefusedError } from "../../core/paths/index.ts";
+import {
+  WriteRefusedError,
+  PENDING_STAGED_DIAGNOSTIC_CODE,
+  PendingStageConflictError,
+} from "../../core/paths/index.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The source-ingest tools (task 3.19): `brain_ingest_source`,
@@ -61,10 +65,6 @@ import { codeForError } from "../tool-error-codes.ts";
 import { contextReach, type ServerContext } from "../tool-contract.ts";
 import { parseExtractionIntakeArgs } from "./intake-args.ts";
 import { readableAtContextReach } from "./reach-readable.ts";
-import {
-  PENDING_STAGED_DIAGNOSTIC_CODE,
-  PendingStageConflictError,
-} from "../../core/brain/notes/pending/pending-lanes.ts";
 import { nextCommandField } from "../../core/brain/next-step.ts";
 import { enforceCountGuard, readCountGuardArgs, wrapToolErrors } from "./shared.ts";
 import type { IngestSourceResult } from "../../core/sources/ingest/ingest.ts";

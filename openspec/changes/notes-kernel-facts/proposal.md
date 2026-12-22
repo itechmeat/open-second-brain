@@ -11,12 +11,14 @@ The second pull request of the notes module lowers three groups of pure facts in
 
 - The third pull request of the notes module lowers four more pure facts: the refusal vocabulary of a write with `WriteRefusedError` (`policy-errors.ts`), `OWNER_SCOPE_WRITES_KEY` (`policy-vocabulary.ts`), and `requireOwnerProtection` and `requirePolicyOperations` (`platform-dirs.ts`), with the types of the owner protection, 7 values and 6 types. The files that defined the refusal vocabulary, the key and the owner protection forward them; the group `gates` of the rules handle drops the two it held.
 
+- The change that declares the notes module lowers the facts of notes that other modules read: the readers of the page tier and lifecycle (`visibility.ts`), the managed block read, the agent instruction file tables and the block body the installer writes (`host-memory-facts.ts`), the vocabulary of a note write that a command or tool table reads when it is built (`policy-vocabulary.ts`) and the refusals of a note write with their codes (`policy-errors.ts`), 46 values and 18 types of `core/paths`, and the scan for hardcoded home paths (`plain-text.ts`), 2 values and 2 types of `core/text`.
+
 ## Capabilities
 
 ### Modified Capabilities
 
-- `kernel-doors`: the `core/paths` door inventory adds the lowered page, tier and block facts, the write refusal facts and the caller checks.
+- `kernel-doors`: the `core/paths` door inventory adds the lowered page, tier and block facts, the write refusal facts and the caller checks, and the notes facts other modules read; the `core/text` door inventory adds the home path scan.
 
 ## Impact
 
-`src/core/paths/` (six existing files and the door), `tests/contract/kernel-doors.test.ts` and `docs/modules/core/paths.md`. No file is added to the kernel and no load point loads a file more. The groups of the rules handle and the claims door lose the names, as the `notes-module` change records.
+`src/core/paths/` (six existing files and the door), `src/core/text/plain-text.ts` with its door, `tests/contract/kernel-doors.test.ts` and `docs/modules/core/paths.md`. No file is added to the kernel and no load point loads a file more. The groups of the rules handle and the claims door lose the names, as the `notes-module` change records.

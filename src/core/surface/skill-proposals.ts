@@ -84,7 +84,7 @@ import {
 } from "../store/lane-pages.ts";
 import { defaultSkillsDir } from "./skills-dir.ts";
 import { VERIFIER_REJECTION_LEDGER_STEM } from "../brain/path-constants.ts";
-import type { SkillProposalQueue } from "../brain/notes/marker-routing.ts";
+import type { SkillProposalQueue } from "../brain/notes/index.ts";
 
 /**
  * Pattern kind stamped on a proposal an author DECLARED through an

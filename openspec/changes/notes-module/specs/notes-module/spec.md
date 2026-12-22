@@ -84,14 +84,43 @@ No importer SHALL import a shim of a notes file, tests and files of declared mod
 - **WHEN** the declaring change starts
 - **THEN** no import edge targets a shim of this change, the baseline holds no R4 entry for one, and the census populations equal those of the base
 
-### Requirement: The door exports what other code uses
+### Requirement: The door exports the opener and the types
 
-The door SHALL export by explicit name exactly the names defined in the module that eligible importers took from module files on the base of the declaring change, by static import or by a literal dynamic import. Each name SHALL be exported once, as its original binding, whatever module file it came through, and types SHALL be exported by whole `export type` statements.
+`src/core/brain/notes/index.ts` SHALL export the value `openNotes` and type names only: `NotesHandle`, `NotesGroups`, `NotesGroupName`, `NotesGroupsOf`, the 19 group interfaces and the 55 type names of the pinned inventory, each forwarded by a whole `export type` statement from the file that declares it. Loading the door SHALL load the door and `src/core/brain/notes/open.ts` and no other source file.
 
 #### Scenario: Public inventory
 
 - **WHEN** a consumer imports the door
-- **THEN** its value names and type names equal the pinned inventory, and nothing else is exported
+- **THEN** its only value is `openNotes`, its type names equal the pinned inventory, and nothing else is exported
+
+#### Scenario: The door is loaded
+
+- **WHEN** the static closure of the door is computed
+- **THEN** it holds `src/core/brain/notes/index.ts` and `src/core/brain/notes/open.ts`
+
+### Requirement: Every notes operation other code uses is a member of one group
+
+The handle `openNotes()` returns SHALL have the method `groups` and one method for each of its 19 groups. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. The 74 members SHALL each be in exactly one group.
+
+#### Scenario: Which names are members
+
+- **WHEN** the members are compared with the operations importers outside the module took from its files on the base
+- **THEN** each operation defined in the module is a member, no name a kernel door declares is one, and a name only tests take is none
+
+#### Scenario: A group is loaded
+
+- **WHEN** a group method resolves
+- **THEN** its members are exactly the names pinned for its files, each identical to the export of its file
+
+#### Scenario: Two groups are loaded together
+
+- **WHEN** `groups("walk", "retarget")` resolves
+- **THEN** it holds the members of both groups, identical to those of each group
+
+#### Scenario: The load test
+
+- **WHEN** `tests/contract/notes-loads.test.ts` reads the opener
+- **THEN** it finds no static value import, no import outside a group method, and per method exactly its pinned files
 
 ### Requirement: Which importers the door serves
 
@@ -99,8 +128,8 @@ An importer SHALL be eligible when it is not planned into the module, no import 
 
 #### Scenario: A name taken by a dynamic import
 
-- **WHEN** an eligible outside source file takes a name from a module file only by a literal dynamic import
-- **THEN** the name is part of the pinned inventory
+- **WHEN** an eligible outside source file took a name from a module file only by a literal dynamic import
+- **THEN** the name is a member of a group
 
 ### Requirement: The door forwards nothing foreign and nothing private
 
@@ -118,21 +147,35 @@ The door SHALL NOT forward a name defined outside the module, whatever form a mo
 
 ### Requirement: Owned commands and tools reach notes through the door
 
-Every command and tool registered by `core/brain/notes` whose handler reaches notes code SHALL take that code from the door, at the point of use, apart from listed values read when the tool table or the command manifest is built. Open Second Brain SHALL keep the registration order, flags, schemas, profiles, visibility, output and errors of these routes.
+Every command and tool registered by `core/brain/notes` whose handler reaches notes code SHALL take that code from a group of the notes handle, at the point of use. Open Second Brain SHALL keep the registration order, flags, schemas, profiles, visibility, output and errors of these routes.
+
+#### Scenario: A value a table reads
+
+- **WHEN** the tool table or the command manifest is built
+- **THEN** the notes vocabulary it reads comes from the `core/paths` door, and no notes file loads
 
 #### Scenario: A route reaches the door
 
 - **WHEN** each owned command and tool is exercised in process with a fixture that reaches its notes operation
-- **THEN** it returns the same result as on the base, and its handler imports no module file, directly or through a shim, beyond its listed registration values
+- **THEN** it returns the same result as on the base, and its handler imports no module file, directly or through a shim, but the door
 
 ### Requirement: Handlers without a notes edge stay as they are
 
-Owned registrations whose handler reaches no notes code (`note-history`, `tiers`, `synthesis-tools` and `admin-tools`) SHALL keep their registrations and take no door, and each non-owned handler that reaches notes code SHALL have exactly one disposition.
+Owned registrations whose handler reaches no notes code (`note-history`, `tiers`, `synthesis-tools` and `admin-tools`) SHALL keep their registrations and take no door. A command or tool file of another module that reaches notes code SHALL take it through the door as the owned handlers do, so that no file under `src/cli/` or `src/mcp/` imports an inner notes file.
 
 #### Scenario: A non-owned handler
 
-- **WHEN** a command or tool that the module does not own imports a notes file
-- **THEN** it keeps that edge with exactly one disposition from the closed list, and no route fixture is required for it
+- **WHEN** the baseline is read after the declaration
+- **THEN** it holds no D1 entry from a file under `src/cli/` or `src/mcp/` to a file of the module
+
+### Requirement: Synchronous callers of other domain modules keep their recorded edges until their own change
+
+An importer under `src/core/` that calls a notes operation synchronously below its entry SHALL keep the edge that the declaration records, with the disposition of design Decision 13 item 9, and no other source file SHALL hold one. The number of those importers SHALL only fall.
+
+#### Scenario: The recorded importers
+
+- **WHEN** the D1 entries whose target lies in the module and whose file lies under `src/` are listed
+- **THEN** they name the 23 files of design Decision 13 item 9 and no other
 
 ### Requirement: Other entry points load nothing more
 
@@ -141,16 +184,16 @@ Startup, hooks and unrelated commands SHALL load no additional file other than t
 #### Scenario: Load points compared with the base
 
 - **WHEN** the load listing of the measurement command runs on the base and on the head of a part, and the two file sets of each load point are compared
-- **THEN** no load point gains a file other than those the requirement permits, and the only new load point is the door
+- **THEN** no load point gains a file other than those the requirement permits, and the only new load points are the door, the opener and the files the opener names
 
 ### Requirement: Owned route loads are pinned
 
-The load of every owned route, counted from the static load listing, SHALL equal its pin in a notes route test, set at the measured head figure and at the base figure plus 600 files. The cold start of `brain note` SHALL be measured and stated, and the pins of routes owned by other modules SHALL NOT rise.
+The load of every owned route, counted by the resolve tracer in a fresh process, SHALL stay at or below its pin in a notes route test, set at the measured head figure, and no pin SHALL lie above the figure of the base. The complete operation of `brain note` and the first call of `brain_note` SHALL be measured and stated, and the pins of routes owned by other modules and of hooks SHALL NOT rise.
 
 #### Scenario: Owned command load
 
 - **WHEN** each owned command runs on the base and on the head under the resolve tracer, each invocation against a fresh copy of the same fixture vault
-- **THEN** it succeeds on both, the door resolves on the head, and the files it adds equal its pin by the static count and by the trace
+- **THEN** it succeeds on both, the door resolves on the head where the route reads a notes operation, and the head loads no more files than the base
 
 ### Requirement: Host values arrive from the caller
 
@@ -163,12 +206,17 @@ No file of the module SHALL read process state, start a process or resolve a vau
 
 ### Requirement: Staging names and warnings read no process state
 
-A staging name SHALL NOT use `process.pid`, and a warning SHALL go to an optional caller-supplied sink rather than to `process.stderr`.
+A staging name SHALL NOT use `process.pid`. A warning SHALL go to the sink the caller supplies; only when the caller supplies none SHALL it be written to the standard error of the process, with the text it had before, by one function in each of the two files that warn.
 
 #### Scenario: Static process rules for staging and warnings
 
-- **WHEN** the gate checks the module for rule C2
-- **THEN** it finds no use of `process.pid` and no write to `process.stderr` in a module file
+- **WHEN** the gate checks the module for rule C2 and its files are searched for `process.pid`
+- **THEN** neither finds a use
+
+#### Scenario: A caller with a sink
+
+- **WHEN** a feedback advisory meets a signal it cannot read and its caller supplied a sink
+- **THEN** the sink receives the warning and nothing is written to the standard error of the process
 
 ### Requirement: Note paths resolve as before
 
@@ -547,6 +595,20 @@ No hook and no route of another module SHALL load more files than before its ope
 
 - **WHEN** `tests/mcp/notes-caller-routes.test.ts` traces `brain_trigger` with `list`, `history` and `dismiss`, and `brain_hygiene` with `archive_get`, `scan` and `refresh`
 - **THEN** none loads the rules handle, and none loads more files than before
+
+### Requirement: The censuses follow the notes door
+
+The visibility census and the lane-private partition reach census SHALL read the forms of the notes opener through the recogniser they share for the rules and the claims door, following and refusing the same forms. The reach census SHALL follow the files of a notes group once a module reachable from the server loads that group, and none of a group no such module loads. The census table and the populations of the real tree SHALL not change.
+
+#### Scenario: The real tree
+
+- **WHEN** both censuses run on the repository
+- **THEN** the reach table holds the same rows with 256 rows without a handler ancestor, and the visibility population holds the same 89 tools
+
+#### Scenario: A group no reachable module loads
+
+- **WHEN** a fixture handler loads one group of a notes handle that has two
+- **THEN** the search lists the writes of that group alone, and with the rule removed it lists those of both
 
 ### Requirement: The reach census follows the notes ports
 

@@ -192,6 +192,45 @@ No notes file reaches an inner file of `core/rules`, `core/brain/policy` or `cor
 | Declarations | `core/claims` and `core/rules` drop their exception for `src/core/brain/pending.ts` |
 | Catalogue | `core/repairs` and `core/serving` gain `core/text`, and `core/serving` loses `core/install`, since they compare versions through the text door |
 
+## Decision 13. The light door and the declaration (this part)
+
+This decision replaces the eager door of Decision 6 and the load rules of Decision 7. Where an earlier decision differs, this one holds.
+
+1. **The door** exports `openNotes` from a new `open.ts`, the types of the opener and the type inventory, and no other value: its eager closure is the door and the opener. An eager door body would load about 95 files at `brain note`, the lightest note write. `openNotes()` takes no context: every operation receives its vault, store, identity and the operations of other modules as parameters, so the handle holds no state and needs no close.
+2. **Groups follow the callers.** Each of the 19 groups holds files its callers read together, loaded by literal dynamic imports, each member the identical binding of its file.
+
+| Group | Interface | Members | Files |
+| --- | --- | --- | --- |
+| `log` | `NotesLogGroup` | 1 | `note.ts` |
+| `create` | `NotesCreateGroup` | 1 | `create-note.ts` |
+| `batch` | `NotesBatchGroup` | 1 | `write-batch.ts` |
+| `scaffold` | `NotesScaffoldGroup` | 1 | `scaffold-stub.ts` |
+| `lifecycle` | `NotesLifecycleGroup` | 3 | `folder-lifecycle.ts`, `lifecycle.ts` |
+| `session` | `NotesSessionGroup` | 14 | `write-session/engine.ts`, `write-session/panel.ts`, `write-session/personas.ts`, `write-session/store.ts` |
+| `artifacts` | `NotesArtifactsGroup` | 1 | `write-session/validate.ts` |
+| `pending` | `NotesPendingGroup` | 10 | `pending/pending-lanes.ts` |
+| `history` | `NotesHistoryGroup` | 10 | `log-window.ts`, `revert.ts`, `write-destinations.ts`, `write-log.ts`, `write-record.ts` |
+| `advisories` | `NotesAdvisoriesGroup` | 3 | `write-advisory.ts` |
+| `markers` | `NotesMarkersGroup` | 4 | `inline.ts` |
+| `markerScan` | `NotesMarkerScanGroup` | 1 | `inline-scan.ts` |
+| `markerWriteback` | `NotesMarkerWritebackGroup` | 2 | `marker-writeback.ts` |
+| `writebackContract` | `NotesWritebackContractGroup` | 4 | `writeback-contract.ts` |
+| `walk` | `NotesWalkGroup` | 4 | `note-walk.ts` |
+| `recordReads` | `NotesRecordReadsGroup` | 3 | `record-reads.ts` |
+| `pageIds` | `NotesPageIdsGroup` | 5 | `page-meta/page-id.ts` |
+| `retarget` | `NotesRetargetGroup` | 2 | `wikilink-retarget.ts` |
+| `promptPrefix` | `NotesPromptPrefixGroup` | 4 | `prompt-prefix.ts` |
+
+3. **Values a table reads when it is built** come from `core/paths`. The five constants of Decision 7 and the note error classes `src/mcp/tool-error-codes.ts` classifies by `instanceof` are pure; they are lowered into `policy-vocabulary.ts` and `policy-errors.ts`, as `WriteRefusedError` was, and the notes files forward the names their own tests take. No handler keeps an inner edge, and the entry of the tools loads no notes file.
+4. **Facts only other modules read** leave the module, each into an existing file every load point of the old file already loads, so that no load point gains a file: the page tier and lifecycle readers into `core/paths/visibility.ts`; the managed block read, the agent instruction file tables and the canonical block body into `core/paths/host-memory-facts.ts`; the page confidence reader into `core/brain/types.ts`; the content class into `core/origin-channel.ts`; the page stub into `core/brain/wikilink.ts`; the link candidate manifest into `core/vault.ts`, beside the listing it reads; the home path scan into `core/text/plain-text.ts`; the manual template code into `core/brain/manifest.ts`; and the count of drifted tiers into its one caller, `core/brain/doctor/store-integrity.ts`. The nine files are deleted. The manual and the view definitions stay under `templates/` and are read by path from outside, with their bytes and their error texts unchanged.
+5. **Call sites.** One form: `const { member } = await (await import("<door>")).openNotes().<group>()`, at the point where the command or tool runs its operation. A synchronous helper takes the members it reads as parameters typed by the group interface. The three async callers under `src/core/` do the same: `importSession`, `probeRetrievalCorpus` and `probeWritebackContract`. `packContext` takes the prompt prefix operations as the value of its opt-in `promptPrefix`, checked by name first; no command or tool sets it, so the pack stops loading that file.
+6. **The two files of the opener are compensated** at every traced route of another module. The template code no longer loads at a command, and two importers of forwarding files take their target instead: `src/cli/transport-reach.ts` the `core/paths` door, and `src/core/brain/record-origin.ts` the setting grammar of the store. `brain note` itself, the lightest note write, loads the topic operations only for a note that names a topic, which more than pays the time of the two files.
+7. **Host values and note paths.** The six warnings go to the optional `warn` of the caller; the command and tool files supply it, and a caller that supplies none keeps the text on the standard error. The staging name takes a random token. `resolveVaultNotePath` strips a drive prefix that names the drive of the vault and refuses another with the old message, then calls `resolveNotePathIn`. It resolves the vault root first, because `brain scaffold-stub --vault` accepts a relative path, and the result is the one it had.
+8. **Declaration.** `allow` holds the eight declared modules the files import, `exceptions` the 52 files the measurement prints, and `core/brain/sessions` replaces its exception for `notes/inline.ts` by this module. No load is accepted: the comparison has no finding, so this change has no accept file.
+9. **The recorded edges that remain.** 29 edges of 23 files under `src/core/` stay, recorded at the declaration (rule B1), disposition 3: the door in the change that follows this one. Each file calls the operation synchronously below its entry, so the operation has to arrive in a value the function takes, from every command and tool above it. That is a contract change of each function with its callers and tests, about 80 files more, and it is the clean seam: everything that can await has moved. They are the doctor (`merge-chain-check.ts`, `records.ts`, `repair.ts`, `run.ts`), the link graph (`orphan-repair.ts`, `repair-lane.ts`), `core/brain` (`pending.ts`, `planted-rows.ts`, `sdk.ts`, `session-checkpoint.ts`, `session-lifecycle.ts`), the briefs (`citations.ts`, `today-dashboard.ts`), `core/commitments/open-loops.ts`, the sources (`capture-note.ts`, `distill-source.ts`, `ingest.ts`, `extract-intake.ts`, `intake-reach.ts`) and upkeep (`lint-consolidate.ts`, `page-dedup.ts`, `page-lint.ts`, `stale-dependency.ts`). None of them grows a load point while its edge stays.
+10. **Censuses.** Both read the notes door through the recogniser the other light doors use. The recogniser also reports the groups a file loads. The reach search follows the opener of notes by those groups: the inline marker family lies in groups the server never loads, and following every import of the opener would add a write no handler reaches. The populations, the table and the registry are unchanged.
+11. **Store remainder rows.** Eight lane files and `bases.ts`, which storage itself imports, are re-owned to `core/store-engine`; `lane-pages.ts` stays with notes until a later relocation; no row expires.
+
 ## Acceptance
 
 Run each command on the head of its part. Make each known violation in a disposable copy of the tree with `node_modules` linked, never in the checkout. The copy has no Git metadata, so in it the gate runs as `bun run boundaries:check`, without `--base`: it compares the tree with the recorded baseline, which is how D1, R4, M1 and M2 findings appear. A control that needs the base runs in a detached worktree of the part's head. Every control names the diagnostic it must produce.

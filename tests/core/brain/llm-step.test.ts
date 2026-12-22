@@ -42,7 +42,7 @@ import {
   type LlmStepFields,
   type NeedsLlmStep,
 } from "../../../src/core/brain/llm-step.ts";
-import type { LinkCandidateManifest } from "../../../src/core/brain/notes/link-candidates.ts";
+import type { LinkCandidateManifest } from "../../../src/core/vault.ts";
 import { planRollupLadder } from "../../../src/core/dream/rollup-ladder.ts";
 import type { WriteSessionEnvelope } from "../../../src/core/brain/notes/write-session/types.ts";
 

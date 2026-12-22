@@ -13,8 +13,12 @@ import type { TransportReach } from "../../graph/transport-reach.ts";
 import type { UncertainEntry } from "../../integrity/index.ts";
 import type { MarkdownNeutralizeMode } from "../text/neutralize-markdown.ts";
 import type { BrainConfig, DoctorIssue } from "../types.ts";
-import type { LogRecord, UnreadableLogDay } from "../notes/record-reads.ts";
-import type { BasenameReadPolicy, RetiredReadPolicy } from "../notes/note-walk.ts";
+import type {
+  LogRecord,
+  UnreadableLogDay,
+  BasenameReadPolicy,
+  RetiredReadPolicy,
+} from "../notes/index.ts";
 import type { RuleCallerPort } from "../../rules/index.ts";
 import type { PreferenceRecord } from "./records.ts";
 import type { OwnerProtection } from "../secrets/owner-protection.ts";

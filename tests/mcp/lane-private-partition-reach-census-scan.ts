@@ -10,7 +10,10 @@
  *     (every file under `src/mcp/` and what it imports, transitively; a
  *     dynamic import of a relative module named by a string literal is
  *     followed like a static one, so a handler that loads a door or any
- *     other module at its point of use keeps what it reaches).
+ *     other module at its point of use keeps what it reaches; of the opener
+ *     of the notes door, the imports of a group are followed once a
+ *     reachable module loads that group, so a group no server module loads
+ *     adds no module the server cannot reach).
  *  2. In those modules under `src/core/` and `src/mcp/`, every call of a
  *     durable write primitive ({@link WRITE_PRIMITIVES}): a lane write, a
  *     store append, a file write, delete or rename (machine state, device
@@ -81,7 +84,13 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 
-import { openerForms, openerRefusalMessage, type DoorOpener } from "../helpers/opener-forms.ts";
+import { OUTSIDE_A_METHOD, openerFacts } from "../helpers/opener-facts.ts";
+import {
+  ANY_GROUP,
+  openerForms,
+  openerRefusalMessage,
+  type DoorOpener,
+} from "../helpers/opener-forms.ts";
 import { lexSource, type LexedSource } from "../helpers/source-lexer.ts";
 
 /** Where the search runs: the repository and its `src/` folder. */
@@ -201,15 +210,51 @@ function relativeModuleFile(from: string, spec: string): string | null {
  */
 const DYNAMIC_RELATIVE = /\bimport\(\s*["'](\.{1,2}\/[^"']+)["']\s*\)/g;
 
+/** The files each group method of the opener at `open` imports, by the name of the group. */
+function openerGroupFiles(open: string): Array<{ readonly group: string; readonly file: string }> {
+  const out: Array<{ group: string; file: string }> = [];
+  for (const [group, specifiers] of openerFacts(open).importsByMethod) {
+    for (const spec of specifiers) {
+      const file = relativeModuleFile(open, spec);
+      if (file !== null) out.push({ group, file });
+    }
+  }
+  return out;
+}
+
 /** The modules reachable from `src/mcp/` by relative imports. */
 export function reachableModules(roots: CensusRoots = ROOTS): string[] {
   const seen = new Set<string>();
   const queue = tsFiles(join(roots.src, "mcp"));
-  while (queue.length > 0) {
-    const file = queue.pop()!;
+  const { notes } = lightDoorsOf(roots.src);
+  /** The groups of the notes handle a reachable module loads. */
+  const loaded = new Set<string>();
+  const loadsGroup = (group: string): boolean =>
+    group === OUTSIDE_A_METHOD || loaded.has(group) || loaded.has(ANY_GROUP);
+  /** The files of the loaded groups not yet seen, once the opener is reached; they may load further groups. */
+  const pendingGroupFiles = (): string[] =>
+    seen.has(notes.open)
+      ? openerGroupFiles(notes.open)
+          .filter(({ group, file }) => loadsGroup(group) && !seen.has(file))
+          .map(({ file }) => file)
+      : [];
+  for (;;) {
+    if (queue.length === 0) queue.push(...pendingGroupFiles());
+    const file = queue.pop();
+    if (file === undefined) break;
     if (seen.has(file)) continue;
     seen.add(file);
     const src = source(file);
+    if (file === notes.open) continue;
+    // The door itself loads its opener alone: its other statements re-export types.
+    if (file === notes.door) {
+      queue.push(notes.open);
+      continue;
+    }
+    if (src.includes(notes.opener)) {
+      const [forms] = openerForms(src, [openerOf(notes, file)]);
+      for (const group of forms!.groups) loaded.add(group);
+    }
     const paths = [
       ...[...src.matchAll(/from\s+["'](\.{1,2}\/[^"']+)["']/g)].map((m) => moduleFile(file, m[1]!)),
       ...[...src.matchAll(DYNAMIC_RELATIVE)].map((m) => moduleFile(file, m[1]!)),
@@ -857,15 +902,33 @@ interface LightDoor {
   readonly open: string;
 }
 
-/** The light doors under `src/core`, by the name of their opener. */
-function lightDoorsOf(src: string): { readonly rules: LightDoor; readonly claims: LightDoor } {
+/** The light doors under `src/core`, by the module each opens. */
+interface LightDoors {
+  readonly rules: LightDoor;
+  readonly claims: LightDoor;
+  readonly notes: LightDoor;
+}
+
+/** The opener of `door` as `file` names it. */
+const openerOf = ({ label, opener, door }: LightDoor, file: string): DoorOpener => ({
+  label,
+  opener,
+  isDoor: (spec) => moduleFile(file, spec) === door,
+});
+
+/** The light doors of the tree under `src`. */
+function lightDoorsOf(src: string): LightDoors {
   const doorOf = (label: string, opener: string): LightDoor => ({
     label,
     opener,
     door: join(src, "core", label, "index.ts"),
     open: join(src, "core", label, "open.ts"),
   });
-  return { rules: doorOf("rules", "openRules"), claims: doorOf("claims", "openClaims") };
+  return {
+    rules: doorOf("rules", "openRules"),
+    claims: doorOf("claims", "openClaims"),
+    notes: doorOf("brain/notes", "openNotes"),
+  };
 }
 
 /**
@@ -884,11 +947,7 @@ function linksOf(file: string, doors: ReadonlyArray<LightDoor>): ModuleLinks {
   const followed = doors.filter((d) => file !== d.door && file !== d.open);
   const forms = openerForms(
     src,
-    followed.map(({ label, opener, door }): DoorOpener => ({
-      label,
-      opener,
-      isDoor: (spec) => moduleFile(file, spec) === door,
-    })),
+    followed.map((door) => openerOf(door, file)),
   );
   const refusals = forms.flatMap((f) => f.refusals);
   if (refusals.length > 0) {
@@ -983,7 +1042,7 @@ function callGraph(
   claimsPort: ReadonlySet<string>,
   policyPort: ReadonlyMap<string, PolicyMember>,
   notesPort: NotesPort,
-  { rules, claims }: { readonly rules: LightDoor; readonly claims: LightDoor },
+  { rules, claims, notes }: LightDoors,
 ): {
   nodes: Map<string, Node>;
   byFile: Map<string, Map<string, Node[]>>;
@@ -991,7 +1050,7 @@ function callGraph(
   const nodes = new Map<string, Node>();
   const byFile = new Map<string, Map<string, Node[]>>();
   const links = new Map<string, ModuleLinks>();
-  const doors = [rules, claims];
+  const doors = [rules, claims, notes];
   const linkOf = (file: string): ModuleLinks => {
     let l = links.get(file);
     if (l === undefined) {

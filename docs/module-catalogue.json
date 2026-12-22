@@ -206,19 +206,16 @@
       "groups": [],
       "hypothesis": false,
       "allow": [
-        "core/audit",
         "core/brain/policy",
         "core/brain/secrets",
         "core/claims",
-        "core/egress",
         "core/fs",
-        "core/graph",
         "core/integrity",
         "core/paths",
         "core/rules",
-        "core/store-engine",
         "core/text"
-      ]
+      ],
+      "intended": ["core/audit", "core/egress", "core/graph", "core/store-engine"]
     },
     {
       "name": "core/sources",
@@ -252,7 +249,6 @@
       "hypothesis": false,
       "allow": [
         "core/audit",
-        "core/brain/notes",
         "core/brain/policy",
         "core/egress",
         "core/fs",
@@ -364,7 +360,6 @@
       "hypothesis": true,
       "allow": [
         "core/audit",
-        "core/brain/notes",
         "core/brain/policy",
         "core/brain/secrets",
         "core/decision-model",
@@ -694,12 +689,11 @@
         "core/brain/host-memory-*.ts"
       ],
       "hypothesis": true,
-      "allow": ["core/brain/policy", "core/claims", "core/paths", "core/rules"],
+      "allow": ["core/brain/notes", "core/brain/policy", "core/claims", "core/paths", "core/rules"],
       "intended": [
         "core/audit",
         "core/board",
         "core/brain/link-graph",
-        "core/brain/notes",
         "core/delivery",
         "core/dream",
         "core/egress",
@@ -724,7 +718,6 @@
       "allow": [
         "core/audit",
         "core/board",
-        "core/brain/notes",
         "core/brain/policy",
         "core/brain/secrets",
         "core/dream",

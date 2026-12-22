@@ -48,9 +48,10 @@ import {
   isStale,
   readLifecycle,
   type PageLifecycle,
-} from "../brain/notes/page-meta/lifecycle.ts";
-import { readConfidence, type PageConfidence } from "../brain/notes/page-meta/confidence.ts";
-import { PAGE_TIER, readTier, type PageTier } from "../brain/notes/page-meta/tier.ts";
+  PAGE_TIER,
+  readTier,
+  type PageTier,
+} from "../paths/index.ts";
 import { BRAIN_ROOT_REL } from "../brain/paths.ts";
 import {
   assertResponseCheck,
@@ -73,7 +74,7 @@ import {
   type DeclaredSkillProposalResult,
 } from "./skill-proposals.ts";
 import { assertCreateMatchAtReach } from "../store/lane-reach-guard.ts";
-import { BRAIN_CONFIDENCE } from "../brain/types.ts";
+import { BRAIN_CONFIDENCE, readConfidence, type PageConfidence } from "../brain/types.ts";
 import { MAINTENANCE_LANE_REACH } from "../graph/transport-reach.ts";
 
 /** Lowest tier a page may carry and still be a skill candidate. */

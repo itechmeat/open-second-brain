@@ -37,7 +37,7 @@ import { realVaultRelative } from "../../path-safety.ts";
 import { loadVaultMap, resolveTokens } from "./role-tokens.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
-import { renderStub } from "../notes/stub-render.ts";
+import { renderStub } from "../wikilink.ts";
 import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../../paths/index.ts";
 
 export const GRAPH_VERSION = "1";
@@ -191,8 +191,8 @@ function hasRedactedIdentity(node: GraphNodeInput): boolean {
 }
 
 // The stub shape is a fact the scaffold verb of the notes reads as well;
-// it lives in `notes/stub-render.ts` and is re-exported here by name.
-export { renderStub } from "../notes/stub-render.ts";
+// it lives in `brain/wikilink.ts` and is re-exported here by name.
+export { renderStub } from "../wikilink.ts";
 
 function readExisting(path: string): { links: string[]; relations: Record<string, string[]> } {
   const [meta, body] = parseFrontmatter(path);

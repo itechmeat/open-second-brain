@@ -53,7 +53,7 @@ import { snapshotsDir } from "../../../src/core/state/machine-state-paths.ts";
 import {
   BRAIN_MANUAL_TEMPLATE_REVISION,
   templateRevisionOf,
-} from "../../../src/core/brain/notes/templates.ts";
+} from "../../../src/core/brain/manifest.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import {
   runSelfHealUpgrade,
@@ -139,14 +139,14 @@ function buildNewerRelease(dir: string): string {
   // A junction needs no privilege on Windows; other platforms ignore the type.
   symlinkSync(join(REPO_ROOT, "node_modules"), join(dir, "node_modules"), "junction");
 
-  const templatesTs = join(dir, "src", "core", "brain", "notes", "templates.ts");
-  const source = readFileSync(templatesTs, "utf8");
+  const manifestTs = join(dir, "src", "core", "brain", "manifest.ts");
+  const source = readFileSync(manifestTs, "utf8");
   const bumped = source.replace(
     /BRAIN_MANUAL_TEMPLATE_REVISION = (\d+);/,
     (_m, n: string) => `BRAIN_MANUAL_TEMPLATE_REVISION = ${Number(n) + 1};`,
   );
-  if (bumped === source) throw new Error("templates.ts no longer declares the revision");
-  writeFileSync(templatesTs, bumped);
+  if (bumped === source) throw new Error("manifest.ts no longer declares the revision");
+  writeFileSync(manifestTs, bumped);
   const template = join(dir, "src", "core", "brain", "notes", "templates", "_BRAIN.md.tpl");
   writeFileSync(template, `${readFileSync(template, "utf8")}\n${NEWER_TEMPLATE_LINE}\n`);
 

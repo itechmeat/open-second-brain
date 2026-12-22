@@ -23,8 +23,14 @@ export {
   titleKeySlug,
   titleSlug,
 } from "./slug.ts";
-export { plainText, WIKI_LINK_FORMATS, isWikiLinkFormat } from "./plain-text.ts";
-export type { WikiLinkFormat } from "./plain-text.ts";
+export {
+  HYGIENE_ALLOW_MARKER,
+  plainText,
+  scanHardcodedPaths,
+  WIKI_LINK_FORMATS,
+  isWikiLinkFormat,
+} from "./plain-text.ts";
+export type { HardcodedPathDetector, HardcodedPathFinding, WikiLinkFormat } from "./plain-text.ts";
 export {
   CLAUDE_CODE_SESSION_ENV,
   SESSION_ENV,

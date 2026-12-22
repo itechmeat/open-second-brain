@@ -25,14 +25,14 @@
 
 // The detector, its finding shape, the allow marker and the text scan are
 // facts the write-path advisory of the notes reads as well; they live in
-// `brain/notes/hardcoded-path-scan.ts` and are re-exported here by name.
+// `text/plain-text.ts` and are re-exported here by name.
 export {
   HYGIENE_ALLOW_MARKER,
-  scanText,
+  scanHardcodedPaths as scanText,
   type HardcodedPathDetector,
   type HardcodedPathFinding,
-} from "../../brain/notes/hardcoded-path-scan.ts";
-import { scanText, type HardcodedPathFinding } from "../../brain/notes/hardcoded-path-scan.ts";
+} from "../../text/index.ts";
+import { scanHardcodedPaths as scanText, type HardcodedPathFinding } from "../../text/index.ts";
 
 /**
  * Scan a list of `{ file, content }` pairs. The caller is responsible

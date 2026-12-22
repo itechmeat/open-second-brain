@@ -35,48 +35,25 @@ import { statSync } from "node:fs";
 import { join, posix } from "node:path";
 
 import { ensureInsideVault, vaultRelative } from "../../path-safety.ts";
-import { renderStub } from "./stub-render.ts";
+import { renderStub } from "../wikilink.ts";
+import type { CreateNoteIfExists } from "../../paths/index.ts";
 import {
   NOTE_WRITE_POLICY_MEMBERS,
   createNote,
-  type CreateNoteIfExists,
   type CreateNoteInput,
   type CreateNoteOutcome,
 } from "./create-note.ts";
+import { resolveNoteTarget as resolveNoteTitle } from "./note-title-resolver.ts";
 import {
+  type PlatformDirsEnv,
+  requirePolicyOperations,
   NoteTitleResolutionError,
-  resolveNoteTarget as resolveNoteTitle,
-} from "./note-title-resolver.ts";
-import { type PlatformDirsEnv, requirePolicyOperations } from "../../paths/index.ts";
+  ScaffoldStubError,
+} from "../../paths/index.ts";
+
+export { ScaffoldStubError } from "../../paths/index.ts";
 
 // ----- Materialising one target ---------------------------------------------
-
-/** Machine-readable reason a {@link scaffoldStub} call was refused. */
-export type ScaffoldStubErrorCode =
-  /** The target was empty after unwrapping its brackets. */
-  | "empty_target"
-  /** The target already resolves to a note, so nothing is missing. */
-  | "target_resolves"
-  /** The target names more than one existing note. */
-  | "target_ambiguous"
-  /** A declared source is not an existing Markdown file inside the vault. */
-  | "unknown_source";
-
-export class ScaffoldStubError extends Error {
-  readonly code: ScaffoldStubErrorCode;
-  /** Vault-relative candidate paths, populated only for `target_ambiguous`. */
-  readonly candidates: ReadonlyArray<string>;
-  constructor(
-    code: ScaffoldStubErrorCode,
-    message: string,
-    candidates: ReadonlyArray<string> = [],
-  ) {
-    super(message);
-    this.name = "ScaffoldStubError";
-    this.code = code;
-    this.candidates = Object.freeze([...candidates]);
-  }
-}
 
 export interface ScaffoldStubInput {
   /**

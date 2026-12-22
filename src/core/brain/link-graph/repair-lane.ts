@@ -153,7 +153,7 @@ export interface RepairReport {
 
 export interface RepairLaneOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../notes/scaffold-stub.ts").ScaffoldStubInput["policy"];
+  readonly policy: import("../notes/index.ts").ScaffoldStubInput["policy"];
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
   /** Platform directories of the host, forwarded to a missing-target scaffold. */
@@ -391,7 +391,7 @@ function scaffoldMissingTarget(
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
   warn: ((path: string, field: string, message: string) => void) | undefined,
-  policy: import("../notes/scaffold-stub.ts").ScaffoldStubInput["policy"],
+  policy: import("../notes/index.ts").ScaffoldStubInput["policy"],
 ): boolean {
   try {
     return (

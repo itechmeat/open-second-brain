@@ -8,6 +8,8 @@
  * all of them are conditions only a walk of the tree can see.
  */
 
+import { Database } from "bun:sqlite";
+import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { loadPermissionsDocumentFor } from "../policy/permissions/document-source.ts";
 import { permissionWarningSinkFor } from "../../runtime/permission-warnings.ts";
@@ -18,7 +20,7 @@ import { readFreshenState } from "../../search/freshen.ts";
 import { BRAIN_LOG_AUDIT_DIRS } from "../audit-dirs.ts";
 import { continuityLogDir } from "../../audit/continuity/store.ts";
 import { scanDanglingWorkruns } from "../../dream/dream-workrun.ts";
-import { readTierDriftCount } from "../notes/frontmatter-tiers.ts";
+import { closeDatabase } from "../../sqlite-close.ts";
 import { gitStoreRootDir } from "../../project-history/git/store.ts";
 import { idempotencyLogDir } from "../idempotency-ledger.ts";
 import { JSONL_LEDGER_EXT, listSyncConflictFiles } from "../ledger-shards.ts";
@@ -43,6 +45,36 @@ import {
   SWEEP_ORIGIN,
   type SweepOrigin,
 } from "../../integrity/index.ts";
+
+/**
+ * Count the staged tier-drift findings straight from the index
+ * database (doctor surface). Read-only, fail-soft: a missing index
+ * file, a pre-v6 schema, or any read error counts as zero.
+ *
+ * With `readable`, only the rows on pages the caller may read count, so
+ * a drifted page it cannot read moves the count no more than an absent
+ * one does.
+ */
+function readTierDriftCount(dbPath: string, readable?: (rel: string) => boolean): number {
+  if (!existsSync(dbPath)) return 0;
+  let db: Database | null = null;
+  try {
+    db = new Database(dbPath, { readonly: true });
+    if (readable !== undefined) {
+      return db
+        .query<{ path: string }, []>(
+          "SELECT d.path FROM tier_drift t JOIN documents d ON d.id = t.document_id",
+        )
+        .all()
+        .filter((row) => readable(row.path)).length;
+    }
+    return db.query<{ n: number }, []>("SELECT COUNT(*) AS n FROM tier_drift").get()?.n ?? 0;
+  } catch {
+    return 0;
+  } finally {
+    closeDatabase(db);
+  }
+}
 
 /**
  * Tier guard (write-time-integrity-governance): staged identity

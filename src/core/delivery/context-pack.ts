@@ -43,7 +43,7 @@ import {
 import { chainVerdict } from "../search/correction-coupling.ts";
 import { preferChainTips } from "./inject-governor.ts";
 import { tensionWarningsForContextItems } from "../claims/tensions.ts";
-import { PAGE_TIER, readTier, type PageTier } from "../brain/notes/page-meta/tier.ts";
+import { PAGE_TIER, readTier, requirePolicyOperations, type PageTier } from "../paths/index.ts";
 import { readCommitmentTier } from "../rules/commitment.ts";
 import type { BrainCommitmentTier } from "../brain/types.ts";
 import {
@@ -66,12 +66,7 @@ import {
 import { emitContextReceipt, type ContextReceiptOptions } from "../audit/context-receipts.ts";
 import type { RecallAdequacyVerdict } from "../search/recall-adequacy.ts";
 import { emitGatedTelemetry } from "../audit/continuity/emit.ts";
-import {
-  canonicalSegment,
-  deterministicPrefix,
-  emitPromptPrefixMetric,
-  summarizePrefixPass,
-} from "../brain/notes/prompt-prefix.ts";
+import type { NotesPromptPrefixGroup } from "../brain/notes/index.ts";
 import { isoSecond } from "../brain/time.ts";
 import {
   emitRecallTelemetry,
@@ -458,6 +453,14 @@ export interface PackStampOptions {
   readonly configPath?: string;
 }
 
+/** The prompt prefix operations a pack reads from its caller when the metric is on. */
+const PROMPT_PREFIX_MEMBERS = Object.freeze([
+  "canonicalSegment",
+  "deterministicPrefix",
+  "emitPromptPrefixMetric",
+  "summarizePrefixPass",
+] as const satisfies ReadonlyArray<keyof NotesPromptPrefixGroup>);
+
 export interface ContextPackOptions {
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
@@ -541,11 +544,12 @@ export interface ContextPackOptions {
   readonly telemetry?: RecallTelemetryOptions;
   /**
    * Opt-in: emit one run-level `prompt_prefix` metric for this pack's
-   * stable request preamble (Hindsight brain-loop ops, t_d8c1f7d9).
+   * stable request preamble, through
+   * the prompt prefix operations of the notes module the caller hands over.
    * Omitted/false keeps the report and any receipt byte-identical and
    * writes no metric.
    */
-  readonly promptPrefix?: boolean;
+  readonly promptPrefix?: NotesPromptPrefixGroup | false;
   /** Opt-in post-selection context transforms. Defaults preserve legacy order and bodies. */
   readonly transforms?: ContextTransformOptions;
   /** Optional declarative attention-flow ids to include as a synthetic context item. */
@@ -867,6 +871,9 @@ export function packContext(
   opts: ContextPackOptions,
   configPath: string,
 ): ContextPackReport {
+  if (opts.promptPrefix) {
+    requirePolicyOperations(opts.promptPrefix, PROMPT_PREFIX_MEMBERS, "packContext");
+  }
   const startedAtMs = Date.now();
   const semanticRelevance = semanticRelevanceFor(opts);
   if (!Number.isFinite(opts.maxTokens) || opts.maxTokens <= 0) {
@@ -1867,17 +1874,18 @@ function finalizeContextPackReport(
   // rewards. Built only when the gate is on, so neither the summary nor
   // its hash is computed on the default (no-consumer) path.
   if (opts.promptPrefix) {
-    emitPromptPrefixMetric(
+    const prefix = opts.promptPrefix;
+    prefix.emitPromptPrefixMetric(
       vault,
       {
         runAt: isoSecond(new Date()),
-        summary: summarizePrefixPass({
+        summary: prefix.summarizePrefixPass({
           kind: "context_pack",
           prefixes: [
-            deterministicPrefix({
+            prefix.deterministicPrefix({
               kind: "context_pack",
               segments: [
-                canonicalSegment({
+                prefix.canonicalSegment({
                   lanes: String(opts.includeLanes === true),
                   max_tokens: String(report.maxTokens),
                   query: opts.query ?? "",

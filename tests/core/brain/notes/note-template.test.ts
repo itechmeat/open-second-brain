@@ -5,7 +5,7 @@
  * and presence-driven sections / list iteration. These tests pin both
  * halves of that boundary: what the two constructs do, and that nothing
  * else is a construct. An unknown placeholder survives byte-intact (the
- * rule `renderTemplate` in `src/core/brain/notes/templates.ts` already
+ * rule `renderTemplate` in `src/core/brain/manifest.ts` already
  * documents, so a typo surfaces instead of vanishing); a malformed
  * section is a typed refusal, because it cannot be rendered at all.
  */

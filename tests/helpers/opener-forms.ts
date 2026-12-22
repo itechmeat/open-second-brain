@@ -8,7 +8,7 @@
  * naming the file and the line.
  *
  * A light door exports one opener (`openRules` of `core/rules`,
- * `openClaims` of `core/claims`). The caller names the doors it follows
+ * `openClaims` of `core/claims`, `openNotes` of `core/brain/notes`). The caller names the doors it follows
  * and every rule below holds for each; the examples show the rules door.
  *
  * Followed:
@@ -129,6 +129,9 @@ export interface DoorOpener {
   readonly isDoor: (specifier: string) => boolean;
 }
 
+/** The group name that stands for every group of a handle. */
+export const ANY_GROUP = "*";
+
 /** One refused use: the door's label, its 0-based line and the line of code it sits on. */
 export interface OpenerRefusal {
   readonly label: string;
@@ -146,6 +149,8 @@ export interface OpenerForms {
   readonly inlineMembers: ReadonlyArray<{ readonly member: string; readonly line: number }>;
   /** The specifiers of the door the followed forms name, as written. */
   readonly doors: ReadonlySet<string>;
+  /** The groups the followed forms load, by name; {@link ANY_GROUP} for a `groups(...)` whose names are no literals. */
+  readonly groups: ReadonlySet<string>;
   /** Every use the censuses cannot follow, by line. */
   readonly refusals: ReadonlyArray<OpenerRefusal>;
 }
@@ -245,6 +250,18 @@ function formsOf(views: LexedSource, { label, opener, isDoor }: DoorOpener): Bou
   const inlineMembers: Array<{ member: string; line: number }> = [];
   const handles = new Set<string>();
   const doors = new Set<string>();
+  const groups = new Set<string>();
+  /** Record what one group call loads: its own group, or the literal names given to `groups`. */
+  const loads = (method: string, args: string): void => {
+    if (method !== "groups") {
+      groups.add(method);
+      return;
+    }
+    const items = args.split(",").map((item) => item.trim());
+    for (const item of items.filter((i) => i !== "")) {
+      groups.add(/^(["'])([A-Za-z_$][A-Za-z0-9_$]*)\1$/.exec(item)?.[2] ?? ANY_GROUP);
+    }
+  };
 
   /** The binding on the left of the opener call that starts at `start`, or null. */
   const bindingBefore = (start: number): RegExpExecArray | null =>
@@ -271,6 +288,7 @@ function formsOf(views: LexedSource, { label, opener, isDoor }: DoorOpener): Bou
     if (g.handle !== undefined) {
       // A group method called on a handle: `handle.signals(...)`.
       if (!handles.has(g.handle)) continue;
+      loads(g.handleGroup!, g.handleArgs ?? "");
       afterGroup = end;
     } else {
       if (g.literal !== undefined) {
@@ -286,6 +304,7 @@ function formsOf(views: LexedSource, { label, opener, isDoor }: DoorOpener): Bou
         bindHandle(start, end);
         continue;
       }
+      loads(tail[1]!, tail[2] ?? "");
       afterGroup = end + tail[0].length;
     }
 
@@ -378,5 +397,5 @@ function formsOf(views: LexedSource, { label, opener, isDoor }: DoorOpener): Bou
     const line = lineOf(src, m.index);
     if (!followed(m.index) && !refusals.some((r) => r.line === line)) refuse(m.index, "the opener");
   }
-  return { memberNamespaces, memberAliases, inlineMembers, doors, refusals, bound };
+  return { memberNamespaces, memberAliases, inlineMembers, doors, groups, refusals, bound };
 }

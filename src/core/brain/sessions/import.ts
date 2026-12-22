@@ -68,7 +68,6 @@ import { computeDedupHash, type DedupIndexEntry } from "../dedup-hash.ts";
 import { loadDedupIndex } from "../../audit/dedup-telemetry.ts";
 import { censusSessionSignals, type ImportCensus } from "../import-census.ts";
 import { appendContinuityRecord } from "../../audit/continuity/store.ts";
-import { discoverMarkersDetailed, isFeedbackMarker } from "../notes/inline.ts";
 
 import { stampPromptDerivedLine } from "../../sources/provenance/content-class.ts";
 import { importSessionRecall } from "../session-recall.ts";
@@ -420,6 +419,11 @@ export async function importSession(
   )
     .openRules()
     .groups("capture", "signals");
+  const { discoverMarkersDetailed, isFeedbackMarker } = await (
+    await import("../notes/index.ts")
+  )
+    .openNotes()
+    .markers();
   if (!existsSync(path)) {
     throw new SessionImportError("IO", `session file does not exist: ${path}`);
   }

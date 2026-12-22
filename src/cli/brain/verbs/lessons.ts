@@ -52,7 +52,7 @@ import { assertVaultIdentityForWrite } from "../../../core/brain/vault-identity.
 import { isoSecond } from "../../../core/brain/time.ts";
 import type { RuleCallerPort } from "../../../core/rules/index.ts";
 import { BRAIN_LOG_EVENT_KIND, type BrainLogEventKind } from "../../../core/brain/types.ts";
-import { AGENT_INSTRUCTION_FILES } from "../../../core/brain/notes/writeback-contract.ts";
+import { AGENT_INSTRUCTION_FILES } from "../../../core/paths/index.ts";
 import { renderPrefLink } from "../../../core/brain/wikilink.ts";
 import {
   FUTURE_ANCHOR_ALLOWANCE_MS,

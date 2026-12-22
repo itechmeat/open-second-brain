@@ -21,7 +21,6 @@ import { resolveAgentName } from "../../core/config.ts";
 import type { AppendApplyEvidenceInput } from "../../core/rules/index.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";
 import { BRAIN_APPLY_RESULT, type BrainApplyResult } from "../../core/brain/types.ts";
-import { appendBrainNote } from "../../core/brain/notes/note.ts";
 import { MCPError } from "../protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextVault, type ServerContext } from "../tool-contract.ts";
@@ -226,6 +225,11 @@ export async function toolBrainNote(
     }
   }
 
+  const { appendBrainNote } = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .log();
   let res;
   try {
     res = appendBrainNote({

@@ -12,7 +12,7 @@ import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, parse } from "node:path";
 
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { parseFrontmatter } from "../../../src/core/vault.ts";
@@ -161,6 +161,30 @@ describe("report mode", () => {
     });
     expect(report.guardrailEnabled).toBe(false);
     expect(report.entries[0]!.status).toBe("would-apply");
+  });
+});
+
+describe.skipIf(process.platform !== "win32")("a drive-relative target on Windows", () => {
+  test("names the note inside the vault on its own drive, and none on another", async () => {
+    writeConfig({ markerWriteback: true });
+    writePaper("Notes/paper.md");
+    const drive = parse(vault).root.slice(0, 2);
+    const other = drive.toUpperCase() === "D:" ? "E:" : "D:";
+    writeSource(
+      "Notes/journal.md",
+      `@o2b set note=${drive}Notes/paper field=status value=queued`,
+      `@o2b set note=${other}Notes/paper field=status value=queued`,
+    );
+    const report = await applyMarkerWritebacks(vault, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      files: ["Notes/journal.md"],
+      apply: false,
+      agent: "claude-dev-agent",
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
+    expect(report.entries.map((entry) => entry.status)).toEqual(["would-apply", "invalid-target"]);
   });
 });
 

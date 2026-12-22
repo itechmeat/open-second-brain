@@ -1,7 +1,7 @@
 {
   "layer": "host",
   "tier": 1,
-  "allow": ["core/brain/policy", "core/claims", "core/paths", "core/rules"],
+  "allow": ["core/brain/notes", "core/brain/policy", "core/claims", "core/paths", "core/rules"],
   "exceptions": [
     {
       "imports": "core/agent-identity.ts",
@@ -50,10 +50,6 @@
     {
       "imports": "core/brain/link-graph/session-mining.ts",
       "until": "core/brain/link-graph claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/brain/notes/inline.ts",
-      "until": "core/brain/notes claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/path-constants.ts",

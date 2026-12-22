@@ -85,7 +85,7 @@ import {
   retiredPath,
 } from "../paths.ts";
 import { guardBrainContextSnippet } from "../policy/safety/context-guard.ts";
-import type { DestructiveSnapshotGate } from "../notes/destructive-effects.ts";
+import type { DestructiveSnapshotGate } from "../types.ts";
 import { isoSecond } from "../time.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../types.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";

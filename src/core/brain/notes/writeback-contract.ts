@@ -81,69 +81,25 @@
 import { lstatSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
-import { DEFAULT_BEGIN_MARKER, DEFAULT_END_MARKER } from "../../paths/index.ts";
-import { extractManagedBlock, hasManagedBlock } from "./managed-block-read.ts";
+import {
+  DEFAULT_BEGIN_MARKER,
+  DEFAULT_END_MARKER,
+  extractManagedBlock,
+  hasManagedBlock,
+  AGENT_INSTRUCTION_FILES,
+  HOST_INSTRUCTION_PRECEDENCE,
+  type HostInstructionName,
+} from "../../paths/index.ts";
 import { MARKER_WRITEBACK_GUARDRAIL } from "./marker-writeback.ts";
 import { maskCodeRegions } from "../wikilink.ts";
 
+export {
+  AGENT_INSTRUCTION_FILES,
+  CANONICAL_WRITEBACK_BLOCK_BODY,
+  HOST_INSTRUCTION_PRECEDENCE,
+} from "../../paths/index.ts";
+
 // ----- Constants ------------------------------------------------------------
-
-/**
- * The workspace agent-instruction files this audit reads, in priority
- * order, AGENTS.md first. Deliberately the same fixed, short, explicit
- * list posture as the vault instruction-file ceiling: discovery is by
- * existence over THIS list, not by glob - a pattern-discovered file is a
- * second convention, and the contract must not drift per host.
- */
-export const AGENT_INSTRUCTION_FILES: ReadonlyArray<string> = Object.freeze([
-  "AGENTS.md",
-  "CLAUDE.md",
-  "GEMINI.md",
-]);
-
-/**
- * Host family to the ordered agent-instruction files the host reads at a
- * workspace root, first existing entry wins per host (t_00b617b6). This is
- * the PRECEDENCE table - which file an operative host actually reads - and
- * is deliberately a different shape from {@link AGENT_INSTRUCTION_FILES},
- * which is the existence-loop list this audit walks. The installer lane
- * (sibling card t_af5e252f) is expected to share this definition, which is
- * why each value is an ordered list even where the repo today names only
- * one file per host.
- *
- * Evidence, entry by entry:
- *
- *   - `claude-code` reads `CLAUDE.md` - REPO-CITED,
- *     `docs/cross-project-pointer.md:15`.
- *   - `codex`, `cursor`, `aider` read `AGENTS.md` - REPO-CITED,
- *     `docs/cross-project-pointer.md:16-17` ("Codex, Cursor, Aider, and
- *     other tools that follow the `agents.md` convention").
- *   - `opencode` reads `AGENTS.md` - REPO-CITED,
- *     `docs/brainstorm/opencode-native-integration/variants.md` ("opencode
- *     reads AGENTS.md natively").
- *   - `gemini-cli` reads `GEMINI.md` - NAME-IMPLIED ONLY. No repo document
- *     states it (the cross-project pointer predates the Gemini entry), and
- *     upstream `context.fileName` can rename the surface. Recorded as the
- *     open question the instruction-file-ceiling and removed-tool-sweep
- *     docblocks carry; the finding vocabulary stays honest because a
- *     shadow is claimed only from files this tree actually audited.
- *
- * There is no claude-code INSTALL target (the adapters write MCP configs
- * only), so "which host is operative here" cannot be derived from an
- * install manifest - detection keys on which candidate files co-exist plus
- * this table, never on manifests.
- */
-export const HOST_INSTRUCTION_PRECEDENCE = Object.freeze({
-  "claude-code": Object.freeze(["CLAUDE.md"]),
-  codex: Object.freeze(["AGENTS.md"]),
-  cursor: Object.freeze(["AGENTS.md"]),
-  opencode: Object.freeze(["AGENTS.md"]),
-  aider: Object.freeze(["AGENTS.md"]),
-  "gemini-cli": Object.freeze(["GEMINI.md"]),
-} as const);
-
-/** Closed union over {@link HOST_INSTRUCTION_PRECEDENCE} keys. */
-export type HostInstructionName = keyof typeof HOST_INSTRUCTION_PRECEDENCE;
 
 /**
  * Recovery clause an audit carries when the block is missing or broken.
@@ -185,47 +141,6 @@ export const WRITEBACK_CONTRACT_REQUIREMENTS: ReadonlyArray<WritebackContractReq
       pattern: /atomic[-\s]fact/i,
     },
   ]);
-
-/**
- * The canonical managed-block body the installer writes between the
- * settled markers, and the body every audited file is graded against in
- * practice: a block installed by `src/core/install/
- * instruction-block.ts` carries exactly this text, so a drifted block is
- * one that diverged from it.
- *
- * Content, by contract (t_ba41a78a K2): the same-turn atomic-fact write
- * gate - the `marker_writeback` guardrail token verbatim, the same-turn
- * rule, the atomic-fact rule - merged with the cross-project-pointer
- * usage content (read the active preferences at session start, `brain_feedback`,
- * `brain_apply_evidence`, the dream owner rule). One body, one block:
- * the editor holds exactly one pair per spelling, so the docs' pointer
- * block and the write gate must be the same block or they fight.
- *
- * Static by design. It names tools and commands, never a path (design
- * D12), so the body is byte-identical in every vault and a vault move or
- * a store-only switch never drifts an installed block. It quotes no vault memory
- * content, ever: it is instructions, not memory.
- */
-export const CANONICAL_WRITEBACK_BLOCK_BODY: string = [
-  "## Open Second Brain",
-  "",
-  "This project shares an Obsidian-compatible vault with an active",
-  "observing-memory layer. At session start, read the current preferences",
-  "with `brain_context` (MCP) or `o2b brain export --format llms-txt` (CLI).",
-  "",
-  "Record taste signals via `brain_feedback` (MCP) or `o2b brain feedback`",
-  "(CLI). After producing a durable artifact, call `brain_apply_evidence`",
-  "with `result: applied | violated | outdated` for any preference whose",
-  "`scope` matches.",
-  "",
-  "When a dream owner is bound, live dream runs only on the owner's device:",
-  "ask `o2b dream owner` (MCP `brain_dream_owner`) before a live",
-  "`o2b brain dream`. Unbound and legacy brains retain live passes from",
-  "any device. A dry run is always fine.",
-  "",
-  "Memory write gate: apply the marker_writeback guardrail. Record memory",
-  "as atomic facts in the same turn each fact is learned, never batched.",
-].join("\n");
 
 // ----- Types ----------------------------------------------------------------
 

@@ -59,7 +59,7 @@ import type { FrontmatterMap } from "../../types.ts";
 import { UnclassifiedRepairCodeError, requireMechanicalRepair } from "../applier-capability.ts";
 
 import { collectAllBasenames, requireBasenameReads } from "../notes/record-reads.ts";
-import type { BasenameReadPolicy } from "../notes/note-walk.ts";
+import type { BasenameReadPolicy } from "../notes/index.ts";
 import { runDoctor } from "./run.ts";
 import { MARKDOWN_NEUTRALIZE_MODE } from "../text/neutralize-markdown.ts";
 import { scanDanglingWorkruns, WORKRUN_PHASE } from "../../dream/dream-workrun.ts";

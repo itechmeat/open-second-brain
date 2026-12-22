@@ -15,7 +15,6 @@ import {
 } from "../../core/search/query.ts";
 import { parseIsoUtc } from "../../core/text/index.ts";
 import { queryAgentSources } from "../../core/audit/agent-source/query.ts";
-import { NOTE_WRITE_OPS } from "../../core/brain/notes/write-record.ts";
 import { AGENT_SOURCE_CONTRIBUTION_KINDS } from "../../core/audit/agent-source/types.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
@@ -41,7 +40,7 @@ import {
 } from "../../core/search/recall-telemetry.ts";
 import { loadGuardrailsConfigSafe } from "../../core/brain/policy/config-exports.ts";
 import { normalizeAgentScope } from "../../core/graph/agent-scope.ts";
-import { isPreferenceVisible, preferenceOwner } from "../../core/paths/index.ts";
+import { isPreferenceVisible, preferenceOwner, NOTE_WRITE_OPS } from "../../core/paths/index.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import { logEntriesAtReach, recordRefs } from "../../core/brain/log-events-at-reach.ts";
 import { pageSlice } from "../../core/brain/offset-cursor.ts";

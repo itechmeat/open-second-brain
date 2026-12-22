@@ -70,7 +70,7 @@ import { continuityLogDir, listContinuityRecords } from "../../audit/continuity/
 import { CONTINUITY_SESSION_ID_KEY } from "../../audit/continuity/types.ts";
 import type { BrainLogEntry } from "../log.ts";
 import { storeMemoryRead } from "../../rules/memory-pages.ts";
-import type { UnreadableLogDay } from "../notes/record-reads.ts";
+import type { UnreadableLogDay } from "../notes/index.ts";
 import { brainDirs } from "../paths.ts";
 import { isoDateAt } from "../../paths/index.ts";
 import { parseSignal } from "../../rules/signal.ts";

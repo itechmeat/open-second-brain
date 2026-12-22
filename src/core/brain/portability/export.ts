@@ -32,7 +32,7 @@ import { hostPathFreeReason } from "../host-path-free.ts";
 import { legacyMemoryPage, storeMemoryPages } from "../../rules/memory-pages.ts";
 import { parsePreferenceMeta } from "../../rules/preference.ts";
 import { brainDirs } from "../paths.ts";
-import { vaultDisplayName } from "../notes/templates.ts";
+import { vaultDisplayName } from "../manifest.ts";
 import { isoSecond } from "../time.ts";
 import { BRAIN_PREFERENCE_STATUS, type BrainPreference } from "../types.ts";
 import {

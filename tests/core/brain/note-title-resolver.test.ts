@@ -11,7 +11,7 @@ import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, parse } from "node:path";
 
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../../src/core/brain/config-template.ts";
@@ -19,6 +19,8 @@ import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import {
   NoteTitleResolutionError,
   resolveNoteTarget,
+  resolveVaultNotePath,
+  withoutVaultDrive,
 } from "../../../src/core/brain/notes/note-title-resolver.ts";
 
 let vault: string;
@@ -285,5 +287,46 @@ describe("resolveNoteTarget - Obsidian-style title resolution", () => {
     }
     expect(caught).toBeInstanceOf(NoteTitleResolutionError);
     expect((caught as NoteTitleResolutionError).code).toBe("not_found");
+  });
+});
+
+describe("a drive-relative note path", () => {
+  const VAULT = "C:\\vault";
+
+  test("loses a prefix that names the drive of the vault, in either case", () => {
+    expect(withoutVaultDrive(VAULT, "C:notes/a.md")).toBe("notes/a.md");
+    expect(withoutVaultDrive(VAULT, "c:notes\\a.md")).toBe("notes\\a.md");
+  });
+
+  test("is refused with the message of a path outside the vault on another drive", () => {
+    for (const root of [VAULT, "\\\\server\\share\\vault"]) {
+      expect(() => withoutVaultDrive(root, "D:notes/a.md")).toThrow(
+        "note path resolves outside the vault: D:notes/a.md",
+      );
+    }
+  });
+
+  test("leaves every other path as it is", () => {
+    for (const path of ["notes/a.md", "C:\\vault\\a.md", "notes/C:a.md"]) {
+      expect(withoutVaultDrive(VAULT, path)).toBe(path);
+    }
+  });
+
+  test.skipIf(process.platform !== "win32")("resolves inside the vault on Windows", () => {
+    writeMd("notes/a.md");
+    const drive = parse(vault).root.slice(0, 2);
+    const inside = resolveVaultNotePath(vault, "notes/a.md");
+    expect(resolveVaultNotePath(vault, `${drive}notes/a.md`)).toBe(inside);
+    const other = drive.toUpperCase() === "D:" ? "E:" : "D:";
+    expect(() => resolveVaultNotePath(vault, `${other}notes/a.md`)).toThrow(
+      `note path resolves outside the vault: ${other}notes/a.md`,
+    );
+  });
+
+  test.skipIf(process.platform === "win32")("is an ordinary file name elsewhere", () => {
+    writeMd("C:a.md");
+    expect(resolveVaultNotePath(vault, "C:a.md")).toBe(
+      join(resolveVaultNotePath(vault, "."), "C:a.md"),
+    );
   });
 });

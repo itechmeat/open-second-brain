@@ -1,4 +1,4 @@
-import type { PageTier } from "../brain/notes/page-meta/tier.ts";
+import type { PageTier } from "../paths/index.ts";
 
 export type ContextLaneName = "directives" | "constraints" | "consider";
 

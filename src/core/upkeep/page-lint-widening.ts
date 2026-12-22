@@ -50,7 +50,7 @@ import {
   type NearDuplicateWideningStatus,
 } from "./page-lint.ts";
 import { tokenise } from "../text/index.ts";
-import { ARTIFACT_MAX_BYTES } from "../brain/notes/write-session/validate.ts";
+import { ARTIFACT_MAX_BYTES } from "../paths/index.ts";
 
 export interface WideningResult {
   readonly status: NearDuplicateWideningStatus;

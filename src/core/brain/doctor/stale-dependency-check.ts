@@ -66,7 +66,7 @@
  * shape `tests/core/architecture/import-cycles.test.ts` refuses.
  */
 
-import type { RetiredReadPolicy } from "../notes/note-walk.ts";
+import type { RetiredReadPolicy } from "../notes/index.ts";
 import type { DoctorCheck } from "./check.ts";
 import { reportSweptFailure, SWEEP_ORIGIN } from "../../integrity/index.ts";
 import {

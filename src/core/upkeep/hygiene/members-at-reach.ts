@@ -25,7 +25,7 @@
  * files, nothing is read and the action runs as before.
  */
 
-import type { WikilinkRetargetPolicy } from "../../brain/notes/note-walk.ts";
+import type { WikilinkRetargetPolicy } from "../../brain/notes/index.ts";
 import { isAbsolute, join } from "node:path";
 
 import { privateWithheld, withPrivateShown } from "../../store/caller-reach.ts";
