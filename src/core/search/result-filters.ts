@@ -12,7 +12,6 @@ import { BRAIN_STATE_REL } from "../brain/paths.ts";
 import type { FrontmatterMap } from "../types.ts";
 import { isVisible, pageVisibility } from "../graph/visibility.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../graph/transport-reach.ts";
-import { isOwnerVisible, pageOwner } from "../graph/agent-scope.ts";
 import { scopeAxisReachable, scopeFromFrontmatter, type CompositeScope } from "../scope-key.ts";
 import {
   applyDegreeFilters,
@@ -34,6 +33,7 @@ import {
 } from "./rank-adjust.ts";
 import type { BrainSearchResult } from "./types.ts";
 import {
+  isPathOwnerVisible,
   isPathReadableAtReach,
   readCachedFrontmatterEntry,
   type FrontmatterCache,
@@ -342,33 +342,6 @@ export function applyScopeFilter(
       scopeAxisReachable(pageScope.project, requested.project)
     );
   });
-}
-
-/**
- * May a caller scoped to `scope` see the page at this vault-relative
- * path? The one place the ownership rule meets the filesystem, so every
- * surface that owns a path - ranked search results, source-derived
- * pages, any future one - resolves ownership identically.
- *
- * FAILS CLOSED: a page whose file cannot be READ has an unknowable owner
- * and is hidden under an active scope rather than leaked - the routine
- * trigger being a document still in the index whose file was deleted,
- * renamed, or made unreadable since the last index run. The verdict comes
- * from {@link readCachedFrontmatterEntry} rather than from an empty
- * metadata map, because the parser resolves an unreadable file to `{}`
- * and never throws, so a `catch` arm here would be dead code. This is
- * stricter than visibility scoping's fail-open default - deliberate,
- * because agent-scope is an isolation boundary.
- */
-export function isPathOwnerVisible(
-  vault: string | null,
-  path: string,
-  scope: string,
-  frontmatterCache: FrontmatterCache,
-): boolean {
-  const entry = readCachedFrontmatterEntry(frontmatterCache, vault, path);
-  if (entry.unreadable) return false;
-  return isOwnerVisible(pageOwner(entry.meta), scope);
 }
 
 export function applyAgentScope(

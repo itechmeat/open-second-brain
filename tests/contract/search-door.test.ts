@@ -307,7 +307,6 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     ],
     types: [],
   },
-  "./result-filters.ts": { values: ["isPathOwnerVisible"], types: [] },
   "./retrieval-plan.ts": { values: ["buildRetrievalPlan", "serializeRetrievalPlan"], types: [] },
   "./retrieval-trail.ts": {
     values: ["describeRetrievalDegradation", "retrievalTrailEnvelope"],
@@ -469,10 +468,8 @@ const LOAD_TIME_VALUES: Readonly<Record<string, ReadonlyArray<string>>> = {
 /** The shipped files that reach an inner file of the module, by the reason of the edge. */
 const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<string>>>>> = {
   synchronous: {
-    "src/mcp/brain/reach-readable.ts": ["result-filters.ts"],
     "src/core/upkeep/storage/usage.ts": ["paths.ts"],
     "src/core/upkeep/watchdog.ts": ["paths.ts"],
-    "src/core/brain/owner-scope-view.ts": ["result-filters.ts"],
     "src/core/brain/doctor/chunk-holds-check.ts": [
       "embedding-spend.ts",
       "search-config.ts",
@@ -536,7 +533,7 @@ const OPENER_TYPES: ReadonlyArray<string> = [
   ),
 ];
 
-const MEMBER_COUNT = 234;
+const MEMBER_COUNT = 233;
 const TYPE_COUNT = 86;
 const sorted = (names: ReadonlyArray<string>): string[] => names.toSorted();
 /** Every member of the groups. */

@@ -223,14 +223,16 @@ export async function cmdSearchIndex(argv: ReadonlyArray<string>): Promise<numbe
 
   const verbose = flagBoolean(flags, "verbose");
   const observation = observeIndexRun(flags, "index");
-  const interrupt = onInterrupt(OPERATION.reindex);
-  let stats: IndexStats;
+  // Loaded before the handle exists: a load that fails between
+  // `onInterrupt()` and the `try` would leave its listeners behind.
   const {
     indexVault,
     chunkWindowDiagnosticCode,
     describeKeptParkedIndex,
     serializeChunkWindowCensus,
   } = await (await import("../../../core/search/index.ts")).openSearch().groups("render", "index");
+  const interrupt = onInterrupt(OPERATION.reindex);
+  let stats: IndexStats;
   try {
     stats = await indexVault(cfg, {
       safeguard: reindexSafeguard(flags),
@@ -308,34 +310,35 @@ async function runFreshenChild(
   // (a config that never resolved, a lock it did not get, a pass that
   // threw) leaves the marker exactly as it stands for the next run.
   let mainPassCompleted = false;
-  const { indexVault, recordFreshenOutcome, settleFreshenPending, releaseFreshen } = await (
+  // The claim's own operations first; the indexer is loaded inside the
+  // `try`, so a load that fails is recorded and the claim still goes.
+  const { recordFreshenOutcome, settleFreshenPending, releaseFreshen } = await (
     await import("../../../core/search/index.ts")
   )
     .openSearch()
-    .groups("maintenance", "index");
-  const runIncrementalPass = async (): Promise<void> => {
-    if (cfg === undefined || stateDir === undefined) return;
-    const passStartedAt = Date.now();
-    const stats = await indexVault(cfg, {
-      embeddings: cfg.freshen?.embeddings === true,
-    });
-    recordFreshenOutcome(cfg.vault, stateDir, {
-      outcome: "completed",
-      durationMs: Date.now() - passStartedAt,
-      changed: stats.added + stats.updated + stats.deleted,
-    });
-  };
+    .maintenance();
+  let runPass: ((passStartedAt: number) => Promise<void>) | undefined;
   try {
-    cfg = await resolveConfig(flags);
-    stateDir ??= dirname(cfg.dbPath);
-    const stats = await indexVault(cfg, {
-      embeddings: cfg.freshen?.embeddings === true,
-    });
-    recordFreshenOutcome(cfg.vault, stateDir, {
-      outcome: "completed",
-      durationMs: Date.now() - startedAt,
-      changed: stats.added + stats.updated + stats.deleted,
-    });
+    const config = await resolveConfig(flags);
+    cfg = config;
+    const recordDir = stateDir ?? dirname(config.dbPath);
+    stateDir = recordDir;
+    const { indexVault } = await (
+      await import("../../../core/search/index.ts")
+    )
+      .openSearch()
+      .index();
+    runPass = async (passStartedAt) => {
+      const stats = await indexVault(config, {
+        embeddings: config.freshen?.embeddings === true,
+      });
+      recordFreshenOutcome(config.vault, recordDir, {
+        outcome: "completed",
+        durationMs: Date.now() - passStartedAt,
+        changed: stats.added + stats.updated + stats.deleted,
+      });
+    };
+    await runPass(startedAt);
     mainPassCompleted = true;
     return 0;
   } catch (e) {
@@ -352,10 +355,11 @@ async function runFreshenChild(
     return 1;
   } finally {
     if (stateDir !== undefined) {
-      if (mainPassCompleted) {
+      const extraPass = runPass;
+      if (mainPassCompleted && extraPass !== undefined) {
         const extraStartedAt = Date.now();
         try {
-          await settleFreshenPending(stateDir, startedAt, runIncrementalPass);
+          await settleFreshenPending(stateDir, startedAt, () => extraPass(Date.now()));
         } catch (e) {
           // The extra pass is best-effort: a failure in it is recorded
           // like any run failure, at its real duration, and an
@@ -443,18 +447,27 @@ export async function cmdSearchReindex(argv: ReadonlyArray<string>): Promise<num
   const interrupt = onInterrupt(OPERATION.reindex);
   let stats: IndexStats | null;
   let migrated = false;
-  const {
-    reindexVault,
-    healIndex,
-    chunkWindowDiagnosticCode,
-    describeKeptParkedIndex,
-    serializeChunkWindowCensus,
-  } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .groups("maintenance", "render", "index");
+  let report: (run: IndexStats) => void;
   try {
+    // Inside the `try`: a load that fails is a failed run like any other,
+    // so its listeners go and a self-heal run records it.
+    const {
+      reindexVault,
+      healIndex,
+      chunkWindowDiagnosticCode,
+      describeKeptParkedIndex,
+      serializeChunkWindowCensus,
+    } = await (
+      await import("../../../core/search/index.ts")
+    )
+      .openSearch()
+      .groups("maintenance", "render", "index");
+    report = (run) =>
+      reportIndexRun(run, cfg, argv, flagBoolean(flags, "json"), {
+        chunkWindowDiagnosticCode,
+        describeKeptParkedIndex,
+        serializeChunkWindowCensus,
+      });
     const reindexOpts: IndexVaultOptions = {
       safeguard: reindexSafeguard(flags),
       embeddings: flagBoolean(flags, "embeddings"),
@@ -521,11 +534,7 @@ export async function cmdSearchReindex(argv: ReadonlyArray<string>): Promise<num
     );
     return 0;
   }
-  reportIndexRun(stats, cfg, argv, flagBoolean(flags, "json"), {
-    chunkWindowDiagnosticCode,
-    describeKeptParkedIndex,
-    serializeChunkWindowCensus,
-  });
+  report(stats);
   return 0;
 }
 

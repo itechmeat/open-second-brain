@@ -290,16 +290,16 @@ export async function cmdSearchVectorBackfill(argv: ReadonlyArray<string>): Prom
     : null;
   reportProgressRefusal(observation);
 
-  // Everything that can throw happens BEFORE the handle exists: `release`
-  // removes process-global listeners and settles a signal nobody acted
-  // on, and a throw between `onInterrupt()` and the `try` would skip it.
-  const interrupt = onInterrupt(OPERATION.reindex);
-  let result: VectorBackfillResult;
   const { planVectorBackfill, semanticCapabilityIsBlocked } = await (
     await import("../../../core/search/index.ts")
   )
     .openSearch()
     .groups("capability", "vectorBackfill");
+  // Everything that can throw happens BEFORE the handle exists: `release`
+  // removes process-global listeners and settles a signal nobody acted
+  // on, and a throw between `onInterrupt()` and the `try` would skip it.
+  const interrupt = onInterrupt(OPERATION.reindex);
+  let result: VectorBackfillResult;
   try {
     result = await planVectorBackfill(cfg, {
       apply,

@@ -101,20 +101,6 @@ async function main(): Promise<void> {
   const ceilingMs = resolveHookCeilingMs();
   const disarm = armProcessCeiling({ ceilingMs });
   const startedAt = Date.now();
-  const {
-    resolveSearchConfig,
-    probeIndexedStore,
-    storeIndexPath,
-    getState,
-    STORE_INDEX_GENERATION_KEY,
-    headSeq,
-    ownRecordsTail,
-    getRecord,
-  } = await (
-    await import("../src/core/search/index.ts")
-  )
-    .openSearch()
-    .groups("config", "storeRecords");
   try {
     if (!resolveNeighbourUpdatesEnabled()) return;
     const target = resolveHookTarget();
@@ -133,6 +119,20 @@ async function main(): Promise<void> {
     if (sessionId === null) return;
     const prompt = typeof payload.prompt === "string" ? payload.prompt : "";
 
+    const {
+      resolveSearchConfig,
+      probeIndexedStore,
+      storeIndexPath,
+      getState,
+      STORE_INDEX_GENERATION_KEY,
+      headSeq,
+      ownRecordsTail,
+      getRecord,
+    } = await (
+      await import("../src/core/search/index.ts")
+    )
+      .openSearch()
+      .groups("config", "storeRecords");
     const config = resolveSearchConfig({
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,

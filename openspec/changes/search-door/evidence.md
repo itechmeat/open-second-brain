@@ -86,7 +86,7 @@ The capture of the ordered results is byte-identical to the base. The two contro
 
 ## Recorded shipped edges
 
-The 40 edges of 22 files, equal to `RECORDED` of `tests/contract/search-door.test.ts`.
+The 38 edges of 20 files, equal to `RECORDED` of `tests/contract/search-door.test.ts`.
 
 | File | Function that reads the inside | Inner files | Why it stays |
 | --- | --- | --- | --- |
@@ -105,15 +105,13 @@ The 40 edges of 22 files, equal to `RECORDED` of `tests/contract/search-door.tes
 | `src/core/brain/doctor/rerank-health-check.ts` | `makeRerankHealthCheck` | `embeddings/http-util.ts`, `embeddings/sunset.ts`, `rerank/registry.ts`, `rerank/sunset.ts`, `search-config.ts` | As above |
 | `src/core/brain/doctor/recall-channel-coverage.ts`, `store-integrity.ts` | their checks | `recall-telemetry.ts`, `freshen.ts` | As above |
 | `src/core/brain/doctor/health/concept-gap.ts` | the detection of concept gaps | `entities.ts` | As above |
-| `src/core/brain/owner-scope-view.ts` | `ownerScopeView` and `gatedOwnerScopeView` | `result-filters.ts` | Synchronous predicates; search reaches this file, so an import of the door would close a cycle through it |
-| `src/mcp/brain/reach-readable.ts` | `readableAtContextReach` | `result-filters.ts` | A synchronous predicate that many tool files build inline |
 | `src/core/upkeep/watchdog.ts`, `src/core/upkeep/storage/usage.ts` | `runBrainWatchdog`, `measureStorageUsage` | `paths.ts` | Synchronous reports of a unit that is not declared |
 
 ## Loads of part 2
 
 The figures stand in Decision 7 of the design and in the pins of the route tests. The file sets of the traced points were compared with those of part 1; no point loads more files. The files that arrive are the door, the opener and `vocabulary.ts`; `belief-semantic-load.ts` at seven commands (the summary, the doctor in its three forms, the health report, the status and the trigger scan); and `self-heal.ts`, `index-repair.ts` and `entity-refresh.ts` at `brain status`, whose total falls from 1043 to 1038. Among the hook entries only the first three arrive. Every pin of the route tests of rules, claims, notes, link graph and portability and of the hook entries equals its measured figure; none is raised and no base column changed.
 
-One search command loads more files than in part 1 and fewer than on the base: `search vector-backfill`, with 669, 478 and 481. `search watch` runs until it is stopped and has no traced figure.
+One search command loads more files than in part 1 and fewer than on the base: `search vector-backfill`, with 669, 478 and 480. `search watch` runs until it is stopped and has no traced figure.
 
 ## Results of part 2
 
@@ -138,6 +136,16 @@ Each run disabled one behaviour in a disposable copy of the tree and ran `bun te
 | A test imports `brain-store/constants.ts` without an entry | the boundaries gate, rule D1 |
 
 Promise 6 fills the state list of the contract page: the build starts of two vaults are in flight together, both stores are caught up, a writer of one index is open while the other is indexed, feedback is folded for one vault, and an old index is counted for each. Two values are not filled there. `servedBuilds` is keyed by the open index itself, and `busySwitchWarned` only limits a repeated warning, so neither can carry a result from one vault to another.
+
+## Loads that fail
+
+A group that cannot be loaded is a new failure at the point of use, so no holder may stand open while a group is awaited. All 189 calls of the opener in `src` and `hooks` were read for one that waits outside a `try` after an interrupt handle, a process ceiling, a lock, a claim, a store, a server or a timer was taken. Eight did: `search index`, `search reindex`, `search vector-backfill` and the hook entries `active-inject`, `gap-promote`, `nav-inject`, `neighbour-updates` and `recall-inject`. The commands load before the handle exists or inside its `try`, where a self-heal run records the failure. The hooks load inside their `try`, after the switch and the payload are judged, and `recall-inject` arms its ceiling before any load. Two more places held a claim or a ceiling in another form: a background refresh loads the indexer inside its recording, so its claim goes, and `session-capture` cancels its ceiling also when the fallback drain fails. If the group with the claim's own operations cannot be loaded, the claim stays until its age limit.
+
+`tests/hooks/search-load-failure.test.ts`, `tests/cli/search-load-failure.test.ts` and a case of `tests/cli/search-index-freshen.test.ts` run the real entries with a door that refuses named groups. A hook that is switched off asks for no group.
+
+## Calls of functions that became asynchronous
+
+Part 2 made eleven named functions of the shipped code asynchronous beside the opener: `benchHost`, `buildReaderAnticipatoryContext`, `readAnticipatoryContext`, `refreshAnticipatoryCache`, `drainAnticipatoryQueue`, `drainPass`, `processRequest`, `resolveTimeBounds`, `readPreference`, `readRuleTopic` and `readResource`. A script over the type checker read every expression of a promise type in `src`, `hooks`, `scripts`, `tests` and `plugins`: 6017 files, 619829 calls and 29316 expressions of a promise type. It reports a promise that is a statement of its own, a condition, an operand, a template part, a spread, the subject of a member access, an argument of an untyped parameter or a variable nobody reads, and an asynchronous function handed over where the result is ignored. The tree has the same 337 places as part 1, none added; those in the shipped code are entry points with their own `catch`, settled promises kept in a set, and streams. Eight awaits removed in a disposable copy were caught at every place: seven by the script, and one, an argument of a typed parameter, by the type check, which covers that form. A value of type `any` is outside what the script can see; no plain script file names one of the functions.
 
 ## State that holds no vault
 

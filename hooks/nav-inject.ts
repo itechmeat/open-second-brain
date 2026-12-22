@@ -77,11 +77,6 @@ async function main(): Promise<void> {
   if (!resolveNavTierEnabled()) return;
 
   const disarm = armProcessCeiling({ ceilingMs: resolveHookCeilingMs() });
-  const { SEARCH_CONFIG_MEMBERS } = await (
-    await import("../src/core/search/index.ts")
-  )
-    .openSearch()
-    .config();
   try {
     let payload;
     try {
@@ -107,6 +102,11 @@ async function main(): Promise<void> {
     // Only pay for the navmap build when cadence is actually due.
     let block = "";
     if (!cadenceActive) {
+      const { SEARCH_CONFIG_MEMBERS } = await (
+        await import("../src/core/search/index.ts")
+      )
+        .openSearch()
+        .config();
       const searchOperations = await searchConfigOperations(defaultConfigPath());
       requirePolicyOperations(searchOperations, SEARCH_CONFIG_MEMBERS.always, "nav-inject");
       try {

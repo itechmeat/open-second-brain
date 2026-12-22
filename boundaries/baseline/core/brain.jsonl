@@ -49,7 +49,6 @@
 {"rule":"D1","file":"src/core/brain/next-step.ts","target":"src/core/brain/policy/signals/signal.ts"}
 {"rule":"D1","file":"src/core/brain/owner-scope-view.ts","target":"src/core/rules/preferences-collect.ts"}
 {"rule":"D1","file":"src/core/brain/owner-scope-view.ts","target":"src/core/rules/store-record-visibility.ts"}
-{"rule":"D1","file":"src/core/brain/owner-scope-view.ts","target":"src/core/search/result-filters.ts"}
 {"rule":"D1","file":"src/core/brain/planted-rows.ts","target":"src/core/claims/entities/types.ts"}
 {"rule":"D1","file":"src/core/brain/planted-rows.ts","target":"src/core/rules/trust/untrusted-provenance.ts"}
 {"rule":"D1","file":"src/core/brain/profile-doc.ts","target":"src/core/rules/memory-pages.ts"}

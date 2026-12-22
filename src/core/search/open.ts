@@ -192,12 +192,6 @@ export interface SearchRenderGroup
     >,
     Pick<typeof import("./types.ts"), "chunkWindowDiagnosticCode"> {}
 
-/** The visibility of a page. */
-export interface SearchVisibilityGroup extends Pick<
-  typeof import("./result-filters.ts"),
-  "isPathOwnerVisible"
-> {}
-
 /** The queries over memory records and the log. */
 export interface SearchRecordsGroup extends Pick<
   typeof import("./query.ts"),
@@ -490,7 +484,6 @@ export interface SearchGroups {
   search: SearchSearchGroup;
   options: SearchOptionsGroup;
   render: SearchRenderGroup;
-  visibility: SearchVisibilityGroup;
   records: SearchRecordsGroup;
   index: SearchIndexGroup;
   freshness: SearchFreshnessGroup;
@@ -549,7 +542,6 @@ export interface SearchHandle {
   search(): Promise<SearchSearchGroup>;
   options(): Promise<SearchOptionsGroup>;
   render(): Promise<SearchRenderGroup>;
-  visibility(): Promise<SearchVisibilityGroup>;
   records(): Promise<SearchRecordsGroup>;
   index(): Promise<SearchIndexGroup>;
   freshness(): Promise<SearchFreshnessGroup>;
@@ -809,12 +801,6 @@ export function openSearch(): SearchHandle {
         describeRetrievalDegradation: retrievalTrail.describeRetrievalDegradation,
         retrievalTrailEnvelope: retrievalTrail.retrievalTrailEnvelope,
         chunkWindowDiagnosticCode: types.chunkWindowDiagnosticCode,
-      };
-    },
-    async visibility(): Promise<SearchVisibilityGroup> {
-      const resultFilters = await import("./result-filters.ts");
-      return {
-        isPathOwnerVisible: resultFilters.isPathOwnerVisible,
       };
     },
     async records(): Promise<SearchRecordsGroup> {

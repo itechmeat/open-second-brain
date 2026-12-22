@@ -374,32 +374,10 @@ async function main(): Promise<void> {
 
   const startedAt = Date.now();
   const ceilingMs = resolveHookCeilingMs();
-  let auditVault: string | null = null;
-  const { emitRecallTelemetry } = await (
-    await import("../src/core/search/index.ts")
-  )
-    .openSearch()
-    .recallTelemetry();
-  const disarm = armProcessCeiling({
-    ceilingMs,
-    onExpire: () => {
-      if (auditVault !== null) {
-        recordDecision(
-          auditVault,
-          {
-            kind: "error",
-            fault: RECALL_INJECT_FAULT.hookCeilingExceeded,
-          },
-          { emitRecallTelemetry },
-        );
-      }
-    },
-  });
-  const { SEARCH_CONFIG_MEMBERS } = await (
-    await import("../src/core/search/index.ts")
-  )
-    .openSearch()
-    .config();
+  // Records an expired ceiling: set once the vault is known and the telemetry
+  // is loaded, so the ceiling is armed before either is waited for.
+  let recordExpiry: (() => void) | null = null;
+  const disarm = armProcessCeiling({ ceilingMs, onExpire: () => recordExpiry?.() });
   try {
     let payload;
     try {
@@ -421,7 +399,17 @@ async function main(): Promise<void> {
     const target = resolveHookTarget();
     if (target === null) return;
     const vault = target.vault;
-    auditVault = vault;
+    const { emitRecallTelemetry, SEARCH_CONFIG_MEMBERS } = await (
+      await import("../src/core/search/index.ts")
+    )
+      .openSearch()
+      .groups("recallTelemetry", "config");
+    recordExpiry = () =>
+      recordDecision(
+        vault,
+        { kind: "error", fault: RECALL_INJECT_FAULT.hookCeilingExceeded },
+        { emitRecallTelemetry },
+      );
     const configPath = defaultConfigPath();
 
     const sessionId = isRealSessionId(payload.session_id) ? payload.session_id : null;

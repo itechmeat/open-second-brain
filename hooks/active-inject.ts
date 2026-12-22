@@ -226,11 +226,6 @@ async function main(): Promise<void> {
     ceilingMs: resolveHookCeilingMs(),
     onExpire: () => auditHook(auditVault, "hook_ceiling_exceeded", { hook: "active-inject" }),
   });
-  const { SEARCH_CONFIG_MEMBERS, resolveSearchConfig, readIndexBuild, indexBuildDetails } = await (
-    await import("../src/core/search/index.ts")
-  )
-    .openSearch()
-    .groups("config", "progress");
   try {
     let payload;
     try {
@@ -531,6 +526,8 @@ async function main(): Promise<void> {
     )
       .openClaims()
       .groups("deadEnds");
+    const { SEARCH_CONFIG_MEMBERS, resolveSearchConfig, readIndexBuild, indexBuildDetails } =
+      await (await import("../src/core/search/index.ts")).openSearch().groups("config", "progress");
     const loadedMemory = await loadInjectContextFailOpen({
       vault,
       key: "active",

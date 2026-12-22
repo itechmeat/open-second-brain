@@ -51,7 +51,6 @@ export type {
   SearchTextGroup,
   SearchTimeRangeGroup,
   SearchVectorBackfillGroup,
-  SearchVisibilityGroup,
   SearchWalkGroup,
   SearchWatchGroup,
   SearchWeightsGroup,

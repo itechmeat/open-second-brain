@@ -160,7 +160,7 @@ Outside search the same rule holds for the catch around a call that takes a port
 
 Neither file has a value import, so the door loads 4 files: itself, `open.ts` and these two. `vocabulary.ts` exists because the files that used to declare its values load up to 329 files; those files import them from it, and no old place re-exports them. It also declares `DEFAULT_HYBRID_DEADLINE_MS` and `INDEX_STALE_SECONDS`, which only files of the module read: with the first of them there, `search-config.ts` no longer loads the pipeline, and `cards.ts` loads `self-heal.ts` where a card is expanded. These two cuts pay for the door at the hooks. `MIGRATED_FIELD` is not among the values: its only reader outside is `src/core/store-migration/migration-records.ts`, which lies on the start path of four hooks that gain nothing from part 1, so that edge stays recorded.
 
-`open.ts` has the method `groups` and 45 groups with 234 members. The traces decide the cut: a group that brought a file its route does not read was split along the files that route reads. Each file with a member that code outside takes belongs to one group:
+`open.ts` has the method `groups` and 44 groups with 233 members. The traces decide the cut: a group that brought a file its route does not read was split along the files that route reads. Each file with a member that code outside takes belongs to one group:
 
 | Group | Files |
 | --- | --- |
@@ -180,7 +180,6 @@ Neither file has a value import, so the door loads 4 files: itself, `open.ts` an
 | `search` | `search.ts`, `pipeline/outcome.ts`, `pipeline/request.ts`, `property-pushdown.ts` |
 | `options` | `search-options-descriptor.ts` |
 | `render` | `evidence-pack.ts`, `explain-envelope.ts`, `enrich.ts`, `serialize.ts`, `index-estimate.ts`, `retrieval-trail.ts`, `types.ts` |
-| `visibility` | `result-filters.ts` |
 | `records` | `query.ts` |
 | `index` | `indexer.ts`, `parked-index.ts` |
 | `freshness` | `post-write-refresh.ts` |
@@ -247,7 +246,7 @@ The reason is the same for each: the point runs an operation of that module, and
 | `subagent-inject`, sub-agent delivery | 669 | 509 | 522 | 517 | 494 | 508 |
 | `active-inject` | 930 | 853 | 855 | 853 | 842 | 844 |
 | `gap-promote`, enabled | 536 | 472 | 485 | 487 | 459 | 472 |
-| `hygiene-digest`, past its gates | 590 | 504 | 517 | 518 | 495 | 508 |
+| `hygiene-digest`, past its gates | 590 | 504 | 517 | 518 | 494 | 507 |
 
 `gap-promote` whose gap loop is off loads 286 files in part 2 against 470 in part 1. `hygiene-digest` stops at its gates with the default settings, with 160 files, none of them of search; the load test has a row for the full run.
 
@@ -281,8 +280,8 @@ The conditions of the table are those of part 1; the last column is part 2 witho
 | `search query` and the bare search, with an index | 669 | 578 | 580 | 593 | 595 | 578 |
 | `search query` that builds the missing index | 866 | 813 | 815 | 819 | 821 | not traced |
 | `search rerank-eval` | 669 | 555 | 555 | 555 | 555 | 610, with a dataset |
-| `search index`, `search reindex` | 669 | 510 | 523 | 524 | 537 | 499, 503 |
-| `search status` | 669 | 473 | 486 | 489 | 502 | 470 |
+| `search index`, `search reindex` | 669 | 510 | 523 | 524 | 537 | 498, 502 |
+| `search status` | 669 | 473 | 486 | 489 | 502 | 469 |
 | `search providers`, `search rerank-providers` | 669 | 347 | 360 | 390 | 403 | 330 |
 | `brain sgrep` | 608 | 569 | 582 | 584 | 597 | 557 |
 | `brain changes` | 610 | 444 | 457 | 459 | 472 | 431 |
@@ -298,14 +297,16 @@ With a secret reference the base of the routes that resolve one is 673 instead o
 
 ## Decision 8. Recorded edges (part 2)
 
-Files under `tests` keep their edges: a test of the inside reads the inside (B1), while the route, door and promise tests use the door. The shipped edges are 40 in 22 files, pinned by reason in `RECORDED` of `tests/contract/search-door.test.ts`; `evidence.md` names what each file reads and why it stays:
+Files under `tests` keep their edges: a test of the inside reads the inside (B1), while the route, door and promise tests use the door. The shipped edges are 38 in 20 files, pinned by reason in `RECORDED` of `tests/contract/search-door.test.ts`; `evidence.md` names what each file reads and why it stays:
 
 | Importers | Reason |
 | --- | --- |
 | `src/mcp/search-tools.ts` to `search-options-descriptor.ts` | Table: the input schema and its limits are needed when the tool table is built, and the file loads 129 files, so it cannot be an eager member |
 | `src/core/snapshots/snapshot.ts`, six files of `src/core/store-migration/` and `hooks/gap-agenda.ts` | Start path: synchronous reads below hook entries that part 1 does not relieve; the groups would add up to 40 files |
 | `src/core/brain/temporal/render/activity-line.ts`, `src/core/dream/freshness-trend.ts` | Forwarder: files of other units that end with the declaration of their unit |
-| Seven checks under `src/core/brain/doctor/`, `src/core/brain/owner-scope-view.ts`, `src/mcp/brain/reach-readable.ts`, `src/core/upkeep/watchdog.ts`, `src/core/upkeep/storage/usage.ts` | Synchronous: importers of units that are not declared, whose callers cannot await or pass the member without a contract change of their own; the door follows with the change of that unit |
+| Seven checks under `src/core/brain/doctor/`, `src/core/upkeep/watchdog.ts`, `src/core/upkeep/storage/usage.ts` | Synchronous: importers of units that are not declared, whose callers cannot await or pass the member without a contract change of their own; the door follows with the change of that unit |
+
+The ownership rule at a path, `isPathOwnerVisible`, is not an operation of search: it rests on the frontmatter read and the ownership predicate alone. It stands beside the reach rule in `src/core/sources/provenance/reach-read.ts`, below search, so `src/core/brain/owner-scope-view.ts` and `src/mcp/brain/reach-readable.ts` read it there and hold no edge into search, and the two module cycles through the first of them are gone.
 
 Three importers that were in doubt convert: `src/core/brain/session-lifecycle.ts` takes `focus`, `hooks/neighbour-updates.ts` takes `storeRecords`, and `hooks/recall-inject.ts` takes `recallTelemetry`. Each group adds no file to the trace of its hook.  The 9 C2 and 7 L1 entries stay carried, among them the `require` by which `rerank/index.ts` loads its neighbour file. The final list is pinned in the door test.
 

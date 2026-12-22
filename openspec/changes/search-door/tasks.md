@@ -97,6 +97,7 @@ These slices wait for the follow-up, because they edit files it edits: 4.1 (the 
 - [x] 9.1 Add both route tests with a pinned figure for each owned route. No route may exceed its base.
 - [x] 9.2 Read every module-level binding again and write `docs/modules/core/search.md` with its state, promises and exceptions.
 - [x] 9.3 Write the six promise tests and record one disabled-behaviour run for each promise and guard.
+- [x] 9.4 Test a refused group load at every entry that holds something while it runs, and read every expression of a promise type for one that is dropped.
 
 ## 10. Acceptance of part 2
 

@@ -554,13 +554,13 @@ export function buildLiveServer(
           headers: { "content-type": "application/json; charset=utf-8" },
         });
       }
-      const { summarizeRecallTelemetry } = await (
-        await import("../search/index.ts")
-      )
-        .openSearch()
-        .recallTelemetry();
       if (url.pathname === "/counts.json") {
         try {
+          const { summarizeRecallTelemetry } = await (
+            await import("../search/index.ts")
+          )
+            .openSearch()
+            .recallTelemetry();
           const counts = collectExplorerConsole(
             vault,
             { summarizeRecallTelemetry },

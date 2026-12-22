@@ -51,8 +51,8 @@ import { storeLaneEntryAt } from "../../core/brain/artifact-ref-resolve.ts";
 import { lanePlaceOf } from "../../core/store/lane-paths.ts";
 import { pathIsInside } from "../../core/path-safety.ts";
 import { resolveOwnerScopeDelivery } from "../../core/rules/preferences-collect.ts";
-import { isPathOwnerVisible } from "../../core/search/result-filters.ts";
 import {
+  isPathOwnerVisible,
   isPathReadableAtReach,
   type FrontmatterCache,
 } from "../../core/sources/provenance/reach-read.ts";

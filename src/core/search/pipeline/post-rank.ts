@@ -44,7 +44,6 @@ import type { DecisionRerankExtras } from "../rerank/decision-model.ts";
 import type { FrontmatterMap } from "../../types.ts";
 import {
   applyReachFilter,
-  isPathOwnerVisible,
   isPathReadableAtReach,
   readCachedFrontmatter,
   readCachedFrontmatterEntry,
@@ -53,6 +52,7 @@ import {
   type FrontmatterCache,
 } from "../result-filters.ts";
 import { applyStructuredExclusions } from "../structured-lanes.ts";
+import { isPathOwnerVisible } from "../../sources/provenance/reach-read.ts";
 import type { HydratedChunk } from "../store/chunks.ts";
 import { noteDegradation, type RetrievalDegradationSink } from "../retrieval-trail.ts";
 import { RETRIEVAL_DEGRADATION } from "../vocabulary.ts";

@@ -8,7 +8,7 @@ import { storeRecordJudge } from "./brain-store/entity-filter.ts";
 import { normalizeAgentScope } from "../graph/agent-scope.ts";
 import { formatLinePointer } from "./line-numbering.ts";
 import { admitIndexRefs, resolvePoolFilters } from "./pipeline/pool-filters.ts";
-import { isPathOwnerVisible, isPathReadableAtReach } from "./result-filters.ts";
+import { isPathOwnerVisible, isPathReadableAtReach } from "../sources/provenance/reach-read.ts";
 import { resolvedTransportReach, type TransportReach } from "../graph/transport-reach.ts";
 import { markWindow, matchOffset, toCodePointOffset, windowStartWithin } from "./snippet-window.ts";
 import { Store } from "./store.ts";

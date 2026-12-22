@@ -172,7 +172,7 @@ Exactly when the configured rerank kind is `decision-model`, the resolver SHALL 
 
 ### Requirement: Every search operation is a member of one group
 
-`openSearch()` SHALL return a handle with the method `groups` and one method for each of the 45 groups of the design. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. A member SHALL be in one group. Opening the handle SHALL load no file and hold no state.
+`openSearch()` SHALL return a handle with the method `groups` and one method for each of the 44 groups of the design. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. A member SHALL be in one group. Opening the handle SHALL load no file and hold no state.
 
 #### Scenario: A group is loaded
 
@@ -183,6 +183,25 @@ Exactly when the configured rerank kind is `decision-model`, the resolver SHALL 
 
 - **WHEN** a helper below a command needs members of a group
 - **THEN** its parameter type names those members only, and no caller hands over a whole group
+
+### Requirement: A group that cannot be loaded leaves nothing held
+
+An entry SHALL NOT wait for a group outside its error boundary while it holds an interrupt handle, a process ceiling, a lock or a claim. A hook SHALL ask for a group only after its switch and its payload allow the run, and SHALL end with exit code zero and no output for the host when the load fails.
+
+#### Scenario: A hook that is switched off
+
+- **WHEN** a hook with a switch runs while the switch is off
+- **THEN** it asks for no group
+
+#### Scenario: A hook whose load fails
+
+- **WHEN** a group a hook asks for cannot be loaded
+- **THEN** the hook exits with code zero, writes nothing for the host, and its process ceiling is cancelled
+
+#### Scenario: A command whose load fails
+
+- **WHEN** a group cannot be loaded by a command that takes an interrupt handle
+- **THEN** the command fails with that error, no listener of the handle remains, and a self-heal run has recorded the failure under its run id
 
 ### Requirement: Only recorded edges reach inner files
 

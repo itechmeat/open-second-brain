@@ -37,7 +37,6 @@ export const SEARCH_GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>>
     "./retrieval-trail.ts",
     "./types.ts",
   ],
-  visibility: ["./result-filters.ts"],
   records: ["./query.ts"],
   index: ["./indexer.ts", "./parked-index.ts"],
   freshness: ["./post-write-refresh.ts"],

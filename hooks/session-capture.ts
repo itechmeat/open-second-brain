@@ -414,11 +414,14 @@ async function runHook(): Promise<void> {
   } finally {
     // The request is on disk from the moment it was enqueued: a worker
     // is started for it also when the capture failed on a later line.
-    await startWorker();
-    // What this run verified is kept now, not at exit: a hook killed
-    // at the host's time limit keeps it.
-    flushVerifiedPrefixes();
-    disarm();
+    try {
+      await startWorker();
+    } finally {
+      // What this run verified is kept now, not at exit: a hook killed
+      // at the host's time limit keeps it.
+      flushVerifiedPrefixes();
+      disarm();
+    }
   }
 }
 
