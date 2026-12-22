@@ -410,17 +410,13 @@ describe("a server started with a configuration of its own", () => {
   });
 
   const move = (path: string, to: string) =>
-    folderLifecycle(
-      env.vault,
-      {
-        ...lifecycleInput(),
-        configPath: given,
-        action: NOTE_LIFECYCLE_ACTION.moveFolder,
-        path,
-        to,
-      },
-      NOTE_LIFECYCLE_EFFECTS,
-    );
+    folderLifecycle(env.vault, {
+      ...lifecycleInput(),
+      configPath: given,
+      action: NOTE_LIFECYCLE_ACTION.moveFolder,
+      path,
+      to,
+    });
 
   test("a page it names that does not exist yet is not created", () => {
     expect(() =>
