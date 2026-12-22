@@ -1,0 +1,322 @@
+/**
+ * Every record of the pulse board goes to the store the board was read
+ * from, in the partition the board reads, and a store that takes no write
+ * still shows its board (change pulse-renumber-store).
+ *
+ *  - The watch service's renumbers go to the store the service holds, also
+ *    once the machine config names another one.
+ *  - A renumber a frozen store refuses waits: the check goes on, the page
+ *    file and the web page follow the board, the log names the reason once
+ *    for each freeze, and the first check after the freeze appends it.
+ *  - A board write inside a private operation is refused by name: nothing
+ *    is written to either partition, since the board reads `shared` only
+ *    and a private operation writes nothing there.
+ */
+import { afterEach, describe, expect, test } from "bun:test";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { openPolicy } from "../../../src/core/brain/policy/index.ts";
+import { resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import {
+  runWatchTick,
+  startPulseWatch,
+  type PulseWatchService,
+} from "../../../src/core/pages/pulse/watch.ts";
+import type { PulseWebBoard } from "../../../src/core/pages/pulse/web-page.ts";
+import { adoptPulseGroup } from "../../../src/core/pulse/adopt.ts";
+import {
+  PULSE_RENUMBER_KIND,
+  PULSE_STATE_DIR,
+  PULSE_WATCH_LOG_FILE,
+} from "../../../src/core/pulse/constants.ts";
+import { pulseSessionEnd, pulseWrite, type PulseCaller } from "../../../src/core/pulse/handler.ts";
+import { movePulseItem } from "../../../src/core/pulse/move.ts";
+import { writePulseProjectName } from "../../../src/core/pulse/project-names.ts";
+import { writePulseProjectOrder } from "../../../src/core/pulse/project-order.ts";
+import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
+import { withOperationPrivacy } from "../../../src/core/store/operation-scope.ts";
+import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
+import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { StoreWriteError } from "../../../src/core/store/store-write.ts";
+import { VIEW_PULSE_PAGE } from "../../../src/core/view/constants.ts";
+import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
+import { tempDirs } from "../../helpers/temp-dir.ts";
+import type { TestStore } from "../../helpers/test-store.ts";
+import { switchDevice } from "../brain/store-only/fixtures.ts";
+import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
+import { withChangeText } from "./fixtures/change-text.ts";
+import {
+  deliver,
+  foldOn,
+  machines,
+  putRecords,
+  raiseOn,
+  recordsOfKind,
+  recordsOn,
+  writeOn,
+  type Machine,
+} from "./fixtures/machines.ts";
+import { repoProject } from "./fixtures/project.ts";
+import { claimAndItem } from "./fixtures/records.ts";
+import {
+  enterMachine,
+  rememberFreePort,
+  TestClock,
+  until,
+  untilAsync,
+  watchedMachine,
+} from "./fixtures/watch.ts";
+
+const mkTemp = tempDirs();
+const stores: TestStore[] = [];
+const services: PulseWatchService[] = [];
+const leave: Array<() => void> = [];
+afterEach(async () => {
+  // oxlint-disable-next-line no-await-in-loop -- each service stops before its store goes
+  for (const s of services.splice(0)) await s.stop();
+  for (const restore of leave.splice(0).toReversed()) restore();
+  for (const s of stores.splice(0).toReversed()) s.cleanup();
+  resetFreezeMarkerCache();
+  forgetMachineStateCache();
+});
+
+const caller: PulseCaller = {
+  project: repoProject("sample-notes-box"),
+  agent: "agent-one",
+  session: "renumber-store-session",
+  authority: "agent",
+};
+
+describe("the renumbers of the watch service", () => {
+  test("go to the store the service holds once the machine config names another one", () => {
+    const a = watchedMachine(stores, mkTemp, "dev-a", { keys: { pulse_web: "off" } });
+    const [b, c] = machines(stores, "dev-b", "dev-a") as [Machine, Machine];
+    raiseOn(a.machine, caller, "Raised on a");
+    raiseOn(b, caller, "Raised on b");
+    deliver(b, a.machine);
+    leave.push(enterMachine(a));
+    // The config file names the other store, as after an owner's edit of it.
+    delete process.env[STORE_ROOT_ENV];
+    writeFileSync(a.config, `${readFileSync(a.config, "utf8")}store_root: '${c.root}'\n`);
+    const check = () =>
+      runWatchTick(a.store, {
+        view: PULSE_VIEW_OPERATIONS,
+        now: Date.now,
+        configPath: a.config,
+      }).renumbered;
+    expect([check(), check(), check()]).toEqual([1, 0, 0]);
+    expect(recordsOfKind(a.machine, PULSE_RENUMBER_KIND)).toHaveLength(1);
+    expect([...foldOn(a.machine).items.values()].some((item) => item.displaced)).toBe(false);
+    expect(recordsOn(c)).toEqual([]);
+  });
+});
+
+/** A store-only machine that writes the page and holds a displaced item. */
+interface Displaced {
+  readonly env: StoreEnv;
+  readonly store: StoreHandle;
+  readonly machine: Machine;
+  readonly other: Machine;
+  page(): string;
+  log(): string;
+}
+
+function displacedMachine(): Displaced {
+  const [other] = machines(stores, "dev-b") as [Machine];
+  raiseOn(other, caller, "Raised on b");
+  const env = makeStoreEnv("o2b-pulse-renumber-frozen-", { dualWrite: false });
+  leave.push(() => env.cleanup());
+  const view = join(env.parent, "view");
+  mkdirSync(view);
+  appendFileSync(env.configPath, `agent_name: watch-agent\nview_target: '${view}'\n`);
+  switchDevice(env.storeRoot);
+  forgetMachineStateCache();
+  resetFreezeMarkerCache();
+  const machine = { root: env.storeRoot, device: "dev-a" };
+  const store = openStore(machine);
+  claimViewWriter(store, { agent: "t", now: Date.now });
+  raiseOn(machine, caller, "Raised on a");
+  deliver(other, machine);
+  const text = (path: string): string => {
+    try {
+      return readFileSync(path, "utf8");
+    } catch {
+      return "";
+    }
+  };
+  return {
+    env,
+    store,
+    machine,
+    other,
+    page: () => text(join(view, VIEW_PULSE_PAGE)),
+    log: () => text(join(store.deviceStateDir, PULSE_STATE_DIR, PULSE_WATCH_LOG_FILE)),
+  };
+}
+
+const freezeOf = (d: Displaced) =>
+  openPolicy({
+    vault: d.env.vault,
+    configPath: d.env.configPath,
+    deviceProvider: () => "dev-a",
+  }).freeze();
+
+const freeze = async (d: Displaced, reason: string): Promise<void> => {
+  (await freezeOf(d)).freezeVault({ agent: "@operator", reason });
+};
+
+describe("a displaced item on a frozen store", () => {
+  test("a check answers why the renumber waits, and shows the board as it is", async () => {
+    const d = displacedMachine();
+    await freeze(d, "hold");
+    const before = recordsOn(d.machine).length;
+    const tick = runWatchTick(d.store, {
+      view: PULSE_VIEW_OPERATIONS,
+      now: Date.now,
+      configPath: d.env.configPath,
+    });
+    expect(tick.renumbered).toBe(0);
+    expect(tick.renumberProblem).toContain("vault-frozen");
+    expect(JSON.stringify(tick.snapshot)).toContain("Raised on b");
+    expect(d.page()).toContain("Raised on b");
+    expect(recordsOn(d.machine)).toHaveLength(before);
+  });
+
+  test("the page file and the web page keep following the board, and the renumber lands after the freeze", async () => {
+    const d = displacedMachine();
+    rememberFreePort(d.store);
+    await freeze(d, "hold one");
+    const started = await startPulseWatch(d.store, {
+      view: PULSE_VIEW_OPERATIONS,
+      configPath: d.env.configPath,
+      clock: new TestClock(),
+    });
+    if (started.kind !== "started") throw new Error("the service did not start");
+    services.push(started.service);
+    const served = async (): Promise<string[]> => {
+      const res = await fetch(`${started.service.web.address}board.json`);
+      const board = (await res.json()) as PulseWebBoard;
+      return board.groups.flatMap((g) => g.items.map((i) => i.summary));
+    };
+    expect((await served()).toSorted()).toEqual(["Raised on a", "Raised on b"]);
+
+    // A record another machine wrote arrives while the store is frozen.
+    raiseOn(d.other, caller, "Arrived while frozen");
+    deliver(d.other, d.machine);
+    expect(await untilAsync(async () => (await served()).includes("Arrived while frozen"))).toBe(
+      true,
+    );
+    expect(d.page()).toContain("Arrived while frozen");
+    expect(recordsOfKind(d.machine, PULSE_RENUMBER_KIND)).toEqual([]);
+    expect(d.log()).not.toContain("check failed");
+    expect(d.log().split("hold one")).toHaveLength(2);
+
+    (await freezeOf(d)).unfreezeVault({ agent: "@operator" });
+    expect(await until(() => recordsOfKind(d.machine, PULSE_RENUMBER_KIND).length > 0)).toBe(true);
+    expect(await until(() => d.log().includes("renumbered "))).toBe(true);
+  });
+});
+
+describe("a board write inside a private operation", () => {
+  /** The board and settings records of `root`, by partition. */
+  const written = (root: string): string[] =>
+    (["shared", "private"] as const).flatMap((partition) =>
+      (["pulse", "settings"] as const).flatMap((stream) =>
+        readStreamRecords(root, partition, { stream }).records.map(
+          (r) => `${partition} ${r.kind} ${r.id}`,
+        ),
+      ),
+    );
+
+  /** A machine whose board holds a block of work lines, an item and a 2.2.0 group. */
+  function board() {
+    const a = watchedMachine(stores, mkTemp, "dev-a", { keys: { pulse_web: "off" } });
+    const token = raiseOn(a.machine, caller, "On the board");
+    writeOn(a.machine, caller, withChangeText({ lines: { now: "working" } }));
+    putRecords(
+      a.machine,
+      claimAndItem({
+        at: Date.now() - 60_000,
+        device: "dev-b",
+        project: "zz",
+        summary: "Of an earlier version",
+      }).records,
+    );
+    leave.push(enterMachine(a));
+    return { ...a, token };
+  }
+
+  const refusalOf = (run: () => unknown): string => {
+    try {
+      withOperationPrivacy(true, run);
+    } catch (err) {
+      expect(err).toBeInstanceOf(StoreWriteError);
+      return (err as StoreWriteError).reason;
+    }
+    return "none";
+  };
+
+  test("a write is refused as invalid, and names why", () => {
+    const a = board();
+    const before = written(a.machine.root);
+    const answer = withOperationPrivacy(true, () =>
+      pulseWrite(
+        { view: PULSE_VIEW_OPERATIONS, caller, configPath: a.config },
+        withChangeText({ changes: [{ action: "raise", kind: "notice", summary: "Lost" }] }),
+      ),
+    );
+    expect(answer).toMatchObject({ status: "refused", reason: "invalid" });
+    expect(answer.status === "refused" && answer.message).toContain("private operation");
+    expect(written(a.machine.root)).toEqual(before);
+  });
+
+  test("the end of a session and the owner's four writes are refused by name", () => {
+    const a = board();
+    const before = written(a.machine.root);
+    const owner = {
+      vault: null,
+      configPath: a.config,
+      agent: "owner",
+      forgetDreamOwnerCheck: () => undefined,
+    };
+    const ctx = { configPath: a.config, agent: "owner", view: PULSE_VIEW_OPERATIONS };
+    expect({
+      end: refusalOf(() =>
+        pulseSessionEnd({ view: PULSE_VIEW_OPERATIONS, caller, configPath: a.config }),
+      ),
+      move: refusalOf(() => movePulseItem(a.store, a.token, "outside", ctx)),
+      adopt: refusalOf(() => adoptPulseGroup(a.store, "zz", "outside", ctx)),
+      name: refusalOf(() => writePulseProjectName(a.store, "sample-notes-box", "My Notes", owner)),
+      order: refusalOf(() => writePulseProjectOrder(a.store, ["outside"], owner)),
+    }).toEqual({
+      end: "shared-only",
+      move: "shared-only",
+      adopt: "shared-only",
+      name: "shared-only",
+      order: "shared-only",
+    });
+    expect(written(a.machine.root)).toEqual(before);
+  });
+
+  test("a renumber waits, and the check goes on", () => {
+    const a = board();
+    const [b] = machines(stores, "dev-b") as [Machine];
+    raiseOn(b, caller, "Raised on b");
+    deliver(b, a.machine);
+    leave.push(enterMachine(a));
+    const before = written(a.machine.root);
+    const tick = withOperationPrivacy(true, () =>
+      runWatchTick(a.store, {
+        view: PULSE_VIEW_OPERATIONS,
+        now: Date.now,
+        configPath: a.config,
+      }),
+    );
+    expect(tick.renumbered).toBe(0);
+    expect(tick.renumberProblem).toContain("private operation");
+    expect(written(a.machine.root)).toEqual(before);
+  });
+});

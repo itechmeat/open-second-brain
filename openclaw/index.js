@@ -11489,7 +11489,7 @@ function refusalHolder(gate) {
   HOLDERS.set(key, { at: now, holder });
   return holder;
 }
-var HOLDER_PROBES, GATE_FILE = "migration-gate.json", PROGRESS_FILE = "migration-gate-progress.json", MIGRATION_GATE_NEXT_COMMAND = "o2b brain migrate-store --resume", ROLLBACK_GATE_NEXT_COMMAND = "o2b brain migrate-store --rollback", REMOVAL_GATE_NEXT_COMMAND = "o2b brain migrate-store --remove-legacy", GATE_RUN_KIND, RUN_NAME, RUN_COMMAND, GATE_RETRY, GATE_HOLDER, FORCE_RELEASE_GATE_COMMAND = "o2b brain migrate-store --force-release-gate", MigrationInProgressError, resolveCount = 0, statCount = 0, READ_ATTEMPTS = 3, READ_RETRY_MS = 25, UNREADABLE_GATE, holderScope = null, NAMES, NAMES_LIMIT = 64, HOLDER_TTL_MS = 5000, HOLDERS, JUDGE, REFUSALS;
+var HOLDER_PROBES, GATE_FILE = "migration-gate.json", PROGRESS_FILE = "migration-gate-progress.json", MIGRATION_GATE_NEXT_COMMAND = "o2b brain migrate-store --resume", ROLLBACK_GATE_NEXT_COMMAND = "o2b brain migrate-store --rollback", REMOVAL_GATE_NEXT_COMMAND = "o2b brain migrate-store --remove-legacy", GATE_RUN_KIND, RUN_NAME, RUN_COMMAND, GATE_RETRY, GATE_HOLDER, FORCE_RELEASE_GATE_COMMAND = "o2b brain migrate-store --force-release-gate", NOTHING_WRITTEN = "the write was refused and nothing was written", MigrationInProgressError, resolveCount = 0, statCount = 0, READ_ATTEMPTS = 3, READ_RETRY_MS = 25, UNREADABLE_GATE, holderScope = null, NAMES, NAMES_LIMIT = 64, HOLDER_TTL_MS = 5000, HOLDERS, JUDGE, REFUSALS;
 var init_migration_gate = __esm(() => {
   init_fs_atomic();
   init_platform_dirs2();
@@ -11569,7 +11569,7 @@ var init_migration_gate = __esm(() => {
         remedy = "Try again when it has finished";
         next = null;
       }
-      super(`${what}; the write was refused and nothing was written. ${remedy}`);
+      super(`${what}; ${NOTHING_WRITTEN}. ${remedy}`);
       this.gate = gate;
       this.kind = kind;
       this.holder = holder;
@@ -14857,6 +14857,9 @@ function appendStoreRecords(store, records, context) {
     placed.push([record, raised]);
   }
   try {
+    if (context.sharedOnly === true && placed.some(([, at]) => at !== "shared")) {
+      throw new SharedOnlyWriteError;
+    }
     for (const [, at] of placed) {
       if (!store.partitions.has(at))
         throw new PartitionUnavailableError(at, store.root);
@@ -14919,7 +14922,7 @@ function dualWrite(build, context = {}) {
     recordFailure(err);
   }
 }
-var EMPTY_STATUS, warned, handles, failedPlacement;
+var SharedOnlyWriteError, EMPTY_STATUS, warned, handles, failedPlacement;
 var init_dual_write = __esm(() => {
   init_vault_of_store();
   init_fs_atomic();
@@ -14934,6 +14937,12 @@ var init_dual_write = __esm(() => {
   init_private_region();
   init_store_open();
   init_store_paths();
+  SharedOnlyWriteError = class SharedOnlyWriteError extends Error {
+    constructor() {
+      super("these records are read from the shared partition only, and a private operation or a " + "<private> region would send them to the private one, so nothing was written");
+      this.name = "SharedOnlyWriteError";
+    }
+  };
   EMPTY_STATUS = Object.freeze({
     failures: 0,
     skipped_no_device: 0,
@@ -15070,6 +15079,8 @@ function failureOf(err) {
     return "root-inside-vault";
   if (err instanceof PartitionUnavailableError)
     return "partition-unavailable";
+  if (err instanceof SharedOnlyWriteError)
+    return "shared-only";
   if (err instanceof StoreIdentityMismatchError)
     return "store-identity";
   return "store-error";
@@ -15206,6 +15217,7 @@ var init_store_write = __esm(() => {
     "no-device": "Set `device_id` in the machine config, or O2B_DEVICE_ID, to lowercase letters, digits " + "and hyphens.",
     "root-inside-vault": "Point `store_root` in the machine config (or OPEN_SECOND_BRAIN_STORE_ROOT) at a " + "directory outside the vault.",
     "partition-unavailable": "Sync that partition's folder of the store to this machine, or make the write from a " + "machine that holds it.",
+    "shared-only": "Make the write outside the private operation, and keep private text out of it: every " + "machine reads these records.",
     "store-identity": "If the store or this machine's device id was changed on purpose, run `o2b init` to bind " + "this machine to the store again; otherwise restore the store this machine was bound to.",
     "store-error": "Run `o2b brain doctor` for the store's state, then retry."
   });
