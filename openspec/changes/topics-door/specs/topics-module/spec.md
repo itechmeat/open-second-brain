@@ -81,6 +81,11 @@ A record derived from private input SHALL be written to the private partition. N
 - **WHEN** a shared topic has been merged into a private one and an item it owns is edited on the private topic
 - **THEN** the new text is written to the private partition only
 
+#### Scenario: A remote change of such a topic
+
+- **WHEN** a caller below local reach edits an item of that shared topic
+- **THEN** the edit stays shared, and nothing tells the caller of the merge
+
 #### Scenario: A cluster of private records
 
 - **WHEN** planning groups records that were captured as private

@@ -130,7 +130,7 @@ The template asks for one kind of work per pull request. So each correction is a
 | C2 | `topic list` and `show` drop what an unreadable shard held. The list is short with exit code 0, and `show` answers that no such topic exists | Both answers carry `incomplete: true`, and the command ends with the code an incomplete review has. A `show` that finds nothing in a partial read is refused with a text that says the topics could not be read in full. Below local reach no shard is named. The resource `o2b://topic/{id}` gives that refusal too and does not answer that the topic is unknown |
 | C3 | `topic-wording` answers an unreadable state with an input hash and no `unavailable`, so a stale item passes the recheck | It answers `unavailable: true`, as the seven closed questions do |
 | C4 | On a machine that has not switched to the store, the freeze marker belongs to the vault or to the fresh machine state. The admission of the store looks at the store only, so a topic change goes through while `brain feedback` is refused | `writeTopicEvents` calls `assertStoreNativeWrite` with the vault of its caller, or with the configured one, before it reads or writes. It refuses a held migration gate too, on a brain that keeps its pages. The command answers a refusal, not an uncaught error |
-| C5 | A shared topic that was merged into a private one keeps its id, and an item it owns is edited under that id. The new text, typed on the private topic, is written to the shared partition | The writer judges the privacy of a topic by the topic it resolves to as well as by its own |
+| C5 | A shared topic that was merged into a private one keeps its id, and an item it owns is edited under that id. The new text, typed on the private topic, is written to the shared partition | The writer judges the privacy of a topic by the topic it resolves to as well as by its own, and so does the completion of the board on a store it was handed. An undo carries no text and stays beside the record it undoes. A caller below local reach sees no such merge: its change of the shared topic stays shared, as on the base, since a change that vanished would tell it of the private topic |
 
 C4 does not change `brain note` without a topic. Its log event belongs to the audit lane, which a freeze leaves open by design. With a topic the note is written and the answer says that it was not attached, with the freeze as the reason.
 
@@ -150,7 +150,7 @@ C4 does not change `brain note` without a topic. Its log event belongs to the au
 | G10 | The topic step of a dry pass writes nothing by itself | the step called with a dry run |
 | G11 | An entry of a private lane cannot be put into a topic | an assign that names one; an existing test that covers it is named instead |
 | G12 | Undo records that name each other fold the same in any order | a cycle of two undos, which only a forged record can make |
-| G13 | What is typed on a private topic stays private when the item belongs to a shared topic merged into it | C5 |
+| G13 | What is typed on a private topic stays private when the item belongs to a shared topic merged into it | C5: `tests/core/topics/merged-into-private.test.ts` |
 
 Secrets: the unit holds none. It passes `protectToOwner` to the executors, which require it.
 

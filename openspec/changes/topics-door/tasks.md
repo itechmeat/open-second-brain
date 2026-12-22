@@ -31,7 +31,7 @@ Files without a folder lie in `src/core/topics/`. "Shared with" names the open c
 | Slice | Needs | Files it touches | Shared with |
 | --- | --- | --- | --- |
 | 2.4, in the change of the corrections | nothing | `write.ts`, `note-topic.ts`, `actions.ts`, `src/cli/topic.ts`, `src/cli/brain/verbs/note.ts`, `src/mcp/brain/topic-tools.ts`, `src/mcp/brain/evidence-tools.ts`, `src/core/board/route-completion.ts` | the board change, in `route-completion.ts` |
-| 2.5 | 2.4 | `write.ts` | the corrections |
+| 2.5 | 2.4 | `write.ts`, `src/core/board/route-completion.ts` | the corrections; the board change, in the second |
 | 3.4 | C, D, 2.4 | `actions.ts`, `review.ts`, `verdicts.ts`, the new `dream-operations.ts`; `src/cli/topic.ts`, `src/mcp/brain/topic-tools.ts`; `src/core/delivery/digest.ts`, `src/cli/brain/verbs/digest.ts`, `src/mcp/brain/brief-view-tools.ts`, `src/mcp/resources.ts`, `src/mcp/resources-digest-readers.ts` | nothing known |
 
 **Waits for the corrections of the dream,** which edit `decide-auto.ts`, `lane-tasks.ts` and the commands of `src/cli/dream/`:
@@ -71,11 +71,11 @@ The dream change moves the same callers to its own door. Section 4 here goes bef
 
 Each is one commit that depends on no seam. 2.1 to 2.4 are merged from the change that writes them.
 
-- [ ] 2.1 C1 with G6 in `tests/core/topics/signal-lifecycle.test.ts`. `isTopicPlanningInput` keeps the lifecycle records, and `topicCandidates` follows `foldSignals`. Cover: rejected through the review lane, private by a field, private by a record of the private partition, removed, captured private, a pending lifecycle body. Check each other caller of `topicCandidates`: it hands over the lifecycle records or has the verdict of the held listing already.
-- [ ] 2.2 C2. Cover local and remote reach, text and JSON of the command, the tool and its output schema, and the resource of a topic. Regenerate the MCP surface snapshot, and re-vendor for Hermes, only if the schema changed and the tool is curated.
-- [ ] 2.3 C3 with the last row of G4.
-- [ ] 2.4 C4 with G5. Every caller passes the vault it resolved, or none, as a required parameter. `topic` answers a frozen vault as refused.
-- [ ] 2.5 C5 with G13, after 2.4.
+- [x] 2.1 C1 with G6 in `tests/core/topics/signal-lifecycle.test.ts`. `isTopicPlanningInput` keeps the lifecycle records, and `topicCandidates` follows `foldSignals`. Cover: rejected through the review lane, private by a field, private by a record of the private partition, removed, captured private, a pending lifecycle body. Check each other caller of `topicCandidates`: it hands over the lifecycle records or has the verdict of the held listing already.
+- [x] 2.2 C2. Cover local and remote reach, text and JSON of the command, the tool and its output schema, and the resource of a topic. Regenerate the MCP surface snapshot, and re-vendor for Hermes, only if the schema changed and the tool is curated.
+- [x] 2.3 C3 with the last row of G4.
+- [x] 2.4 C4 with G5. The writer checks the vault its context names, or the configured one. `topic` answers a frozen vault as refused.
+- [x] 2.5 C5 with G13, after 2.4: `write.ts` and the second append of `route-completion.ts`.
 
 ## 3. Names and files (design Decisions 3 and 6)
 
