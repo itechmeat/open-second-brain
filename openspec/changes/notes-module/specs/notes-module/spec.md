@@ -179,7 +179,7 @@ A file under `src/` or `hooks/` outside the module SHALL reach a notes operation
 
 ### Requirement: A synchronous importer takes notes operations from its caller
 
-A function of another module that reads a notes operation synchronously SHALL take it in a value it already receives and SHALL refuse, before any read or write, a value without a member it needs, with a `TypeError` naming the function and the member. A path that absorbs failures SHALL ask before it starts, so a missing member is never one more collected failure.
+A function of another module that reads a notes operation synchronously SHALL take it from its caller, in a value it already receives or in a required parameter, and SHALL refuse, before any read or write, a value without a member it needs, with a `TypeError` naming the function and the member. A path that absorbs failures SHALL ask before it starts, so a missing member is never one more collected failure.
 
 #### Scenario: A member is missing
 

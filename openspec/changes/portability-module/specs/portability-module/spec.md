@@ -69,7 +69,7 @@ The tar files `src/core/snapshots/tar-*.ts` SHALL lie in `core/snapshots`, as `c
 
 ### Requirement: The door exports its opener and types
 
-The door SHALL export the value `openPortability` and types, and nothing else, types by whole `export type` statements. Every operation that source files outside the module use SHALL be a member of exactly one group of the handle. No group SHALL hold a binding of another module or a name only tests use.
+The door SHALL export the value `openPortability` and types, and nothing else, types by whole `export type` statements. Every operation that source files outside the module use, except those that only the recorded edges of the in-process SDK and the explorer builder take, SHALL be a member of exactly one group of the handle. No group SHALL hold a binding of another module or a name only tests use.
 
 #### Scenario: Public inventory
 
@@ -107,7 +107,12 @@ The handlers of the 13 commands and 2 MCP tools that the module registers, and e
 #### Scenario: An owned command
 
 - **WHEN** any command registered by the module runs in process with an isolated environment
-- **THEN** its handler file resolves no module file other than the door, and the result equals the result of the same door call; for `explorer`, whose document a recorded edge builds, the notice of the reserved rules does
+- **THEN** its handler file resolves no module file other than the door, and the result equals the result of the same door call; the handler of `brain codec` resolves no module file, and its result equals that of the `core/text` door
+
+#### Scenario: The explorer export
+
+- **WHEN** `brain explorer --export` runs in process with an isolated environment
+- **THEN** a recorded edge builds the document, and the notice of the reserved rules equals the one the door returns
 
 #### Scenario: An owned tool
 
@@ -150,7 +155,7 @@ Declaring the module and moving importers to its door SHALL NOT make any existin
 #### Scenario: Owned routes at their pins
 
 - **WHEN** each owned command and tool runs in a fresh process under the resolve tracer
-- **THEN** it loads no more source files than its pin, and only `project list`, `project status` and `sources` load more than on the base
+- **THEN** it loads no more source files than its pin, and no pin is above the figure of the base
 
 ### Requirement: Timestamps come from an explicit instant
 
@@ -315,7 +320,7 @@ The module SHALL have no import of the policy, claims or notes doors or of their
 
 ### Requirement: Refusals stay inside the module
 
-A function of the module SHALL assert every required member of the caller's `policy` value before any read or write and throw a `TypeError` naming the missing member; no catch SHALL turn a missing member into a default. No refusal SHALL depend on a function or a fact the caller supplies: the module runs the injection detector itself and checks the trial window it reads.
+A function of the module SHALL assert every required member of the caller's `policy` value before any read or write and throw a `TypeError` naming the missing member; no catch SHALL turn a missing member into a default. The scan for prompt injection patterns and the check of the trial window SHALL NOT depend on a function the caller supplies: the module runs the detector itself and refuses an invalid window before anything is written. The refusals of a revision conflict and of a held lock come from the rules operations the caller passes.
 
 #### Scenario: A policy value without a required member
 
