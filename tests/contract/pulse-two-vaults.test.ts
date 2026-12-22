@@ -3,21 +3,26 @@
  * vaults with separate stores in one process stay independent (spec
  * `pulse-board-module` "Vaults do not affect each other"): each board,
  * snapshot, index and change queue is the one the same operations give on
- * a vault that is alone.
+ * a vault that is alone. Promise 7 of `docs/modules/core/pulse.md`, through
+ * the door.
  */
 import { afterEach, expect, test } from "bun:test";
 import { join } from "node:path";
 
 import { PULSE_SETTINGS } from "../helpers/pulse-settings.ts";
-import { pulseRead, pulseWrite, type PulseCaller } from "../../src/core/pulse/handler.ts";
-import { writePulseProjectName } from "../../src/core/pulse/project-names.ts";
-import { refreshPulse } from "../../src/core/pulse/snapshot.ts";
+import { openPulse, type PulseCaller } from "../../src/core/pulse/index.ts";
 import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
 import { withChangeText } from "../core/pulse/fixtures/change-text.ts";
 import { boardFiles, viewWith } from "../core/pulse/fixtures/host-record.ts";
 import { repoProject } from "../core/pulse/fixtures/project.ts";
 import { switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
+
+const { pulseRead, pulseWrite, refreshPulse, writePulseProjectName } = await openPulse().groups(
+  "call",
+  "board",
+  "owner",
+);
 
 const envs: StoreEnv[] = [];
 afterEach(() => {

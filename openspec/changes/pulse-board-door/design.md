@@ -217,8 +217,7 @@ A pin is lowered where files leave and is never raised. The files that `boundari
 
 | Group | Holds |
 | --- | --- |
-| `call` | `pulseRead`, `pulseWrite`, `openPulseStore`, `isChildSession`, `pulseRenumberDisplaced`, the identity readers |
-| `sessionEnd` | `pulseSessionEnd` |
+| `call` | `pulseRead`, `pulseWrite`, `pulseSessionEnd`, `openPulseStore`, `isChildSession`, `pulseRenumberDisplaced`, the identity readers |
 | `reply` | the reply renderers, the reply index, the wording and the rules shown to an agent |
 | `block` | `pulseSessionBlock` |
 | `board` | `refreshPulse`, `readPulseSnapshot`, `pulseViewWriterRole`, `pulseTurnReminderOn`, `readSettingsRecords`, `PulseBoardBusyError` |
@@ -232,7 +231,7 @@ A pin is lowered where files leave and is never raised. The files that `boundari
 | `wake` | the wake signal |
 | `fold` | `foldPulse`, `readPulseRecords`, the two kind checks |
 
-The door test pins each group's members and files. Task 6.2 measures the closure of each group and joins groups whose closures are equal; `sessionEnd` and `call` are both declared in `handler.ts` and are the likely case. Names that only tests import get no place in the door; tests keep their recorded edges.
+The door test pins each group's members and files. Static closures of the 13 groups in files (M): `call` 287, `reply` 240, `block` 288, `board` 238, `listing` 85, `owner` 245, `quote` 225, `seen` 288, `dispatch` 239, `outdated` 79, `ask` 86, `wake` 25, `fold` 155. The session end was planned as a group of its own; its closure equals the one of `call`, so it is a member there. Names that only tests import get no place in the door; tests keep their recorded edges.
 
 **Importers that move**, subject to Decision 6: `src/cli/brain/verbs/pulse.ts`, `pulse-owner.ts`, `pulse-watch.ts`, `src/cli/update.ts`, `src/core/serving/shared/watch-module.ts`, `src/mcp/brain/pulse-tools.ts` (its handler), `context-active-tools.ts`, `owner-quote.ts`, and in `hooks/` `pulse-reply.ts`, `pulse-session-end.ts`. A file moves as a whole or not at all, except that `pulse-tools.ts` keeps its edges to the five files of constants its schema and texts read at load: `constants.ts`, `ask-rule.ts`, `language-rule.ts`, `notice-rule.ts`, `replace-plan.ts`. A synchronous helper of a file that moves takes the members from its asynchronous entry. Type imports of `src/core/maintenance/` and `src/core/upkeep/` turn to the door's types, which load nothing.
 
@@ -251,7 +250,7 @@ The door test pins each group's members and files. Task 6.2 measures the closure
 ## Decision 8. Declaration, records and contract page
 
 - `forbidExternal` (M3) is omitted while an importer with a recorded edge reaches a target it would name; it is added when the last recorded edge of disposition 3 ends.
-- `module.json`: `layer` `domain`, `tier` 2, `allow` the `allow` lines printed after Decisions 3 and 4, one `exceptions` entry per remaining `exception` line. In the catalogue row `core/dream` leaves `allow`; `core/board`, `core/topics` and `core/egress` stay there as planned.
+- `module.json`: `layer` `domain`, `tier` 2, `allow` the `allow` lines printed after Decisions 3 and 4, one `exceptions` entry per remaining `exception` line. The gate holds the `allow` of the catalogue row to the one of the declaration, so `core/dream`, `core/rules` and `core/brain/secrets`, of which no file of the unit imports anything, leave the row, and `core/board`, `core/egress`, `core/fs` and `core/topics`, which it reaches by exceptions alone, move to `intended`, as in the row of `core/search`.
 - The level is the one the report prints; conditions 2 and 3 may stay unmet, with the changes expected to meet them stated in the pull request.
 - Three rows of `docs/module-store-remainder.md` plan to give the board the settings names, the order limit and the name grammar that `store/constants.ts`, `store/fold-settings.ts` and `store/setting-grammar.ts` hold. The settings writer and the fold of settings read them too, so taking them would make the store depend on the board. The rows are corrected to the storage owner, with the reason.
 - Declared modules that list a file of the unit as an exception turn to the door or keep a recorded edge under the rule of Decision 6.

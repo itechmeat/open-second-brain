@@ -10,6 +10,7 @@ module core/decision-model
 module core/fs
 module core/integrity
 module core/paths
+module core/pulse
 module core/rules
 module core/search
 module core/store-engine

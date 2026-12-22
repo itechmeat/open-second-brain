@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9041735 bytes
-# Maximum unpacked size: 30949503 bytes
+# Maximum packed size: 9045976 bytes
+# Maximum unpacked size: 30973248 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -1413,9 +1413,11 @@ src/core/pulse/handler.ts
 src/core/pulse/host-facts.ts
 src/core/pulse/i18n.ts
 src/core/pulse/identity.ts
+src/core/pulse/index.ts
 src/core/pulse/language-rule.ts
 src/core/pulse/listing.ts
 src/core/pulse/model-operations.ts
+src/core/pulse/module.json
 src/core/pulse/move-fold.ts
 src/core/pulse/move-plan.ts
 src/core/pulse/move.ts
@@ -1424,6 +1426,7 @@ src/core/pulse/name-rule.ts
 src/core/pulse/notice-rule.ts
 src/core/pulse/notice-rules.ts
 src/core/pulse/numbers.ts
+src/core/pulse/open.ts
 src/core/pulse/outcomes.ts
 src/core/pulse/outdated-facts.ts
 src/core/pulse/outdated-marks.ts

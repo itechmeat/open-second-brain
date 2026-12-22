@@ -84,11 +84,11 @@ Only K, H, I and J touch `handler.ts`, one after the other. Whichever of two cha
 
 ## 6. Door and declaration (Decisions 7 and 8)
 
-- [ ] 6.1 Write the door test and see it fail.
-- [ ] 6.2 Write `open.ts` and `index.ts`. Measure the closure of each group and join groups whose closures are equal.
-- [ ] 6.3 Write `module.json` from the measured lines and update the catalogue row.
-- [ ] 6.4 Correct the three rows of `docs/module-store-remainder.md` and the exceptions of other declared modules that name a file of the unit.
-- [ ] 6.5 Run `bun run boundaries:update -- --base origin/main`, `boundaries:check` and `boundaries:catalogue`.
+- [x] 6.1 Write the door test and see it fail.
+- [x] 6.2 Write `open.ts` and `index.ts`. Measure the closure of each group and join groups whose closures are equal.
+- [x] 6.3 Write `module.json` from the measured lines and update the catalogue row.
+- [x] 6.4 Correct the three rows of `docs/module-store-remainder.md` and the exceptions of other declared modules that name a file of the unit.
+- [x] 6.5 Run `bun run boundaries:update -- --base origin/main`, `boundaries:check` and `boundaries:catalogue`.
 
 ## 7. Importers and protocol (Decisions 6, 7 and 9)
 
