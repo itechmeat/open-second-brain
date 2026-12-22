@@ -4,7 +4,7 @@
 
 ### Requirement: The policy handle has a read group for the daily pass
 
-The policy handle SHALL have the further group `dreamSettings`, which holds `loadBrainConfig` and `resolveGuardrails`. The door SHALL export its type `PolicyDreamSettingsGroup`. Every member the handle had before SHALL stay in its group. The method SHALL import only files that a daily pass loaded before the group existed.
+The policy handle SHALL have the further group `dreamSettings`, which holds `loadBrainConfig` and `resolveGuardrails`. `resolveGuardrails` is new on the handle. The door SHALL export its type `PolicyDreamSettingsGroup`. Every member the handle had before SHALL stay in its group. The method SHALL import only files that a daily pass loaded before the group existed.
 
 #### Scenario: A pass reads its settings
 

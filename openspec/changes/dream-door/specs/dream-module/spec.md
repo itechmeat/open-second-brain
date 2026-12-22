@@ -41,12 +41,17 @@ The directory `src/core/dream/` SHALL be the declared module `core/dream`, with 
 
 ### Requirement: Every value is a member of a group
 
-`openDream()` SHALL return a handle with the method `groups` and one method for each of its 15 groups: `pass`, `scan`, `step`, `staged`, `owner`, `creation`, `run`, `day`, `dayStatus`, `forget`, `queue`, `queueStatus`, `replayStatus`, `agent` and `executor`. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. Opening the handle SHALL load no file and hold no state.
+`openDream()` SHALL return a handle with the method `groups` and one method for each of its 16 groups: `pass`, `scan`, `step`, `staged`, `owner`, `creation`, `run`, `dayLook`, `dayDue`, `dayStatus`, `forget`, `queue`, `queueStatus`, `replayStatus`, `agent` and `executor`. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. Opening the handle SHALL load no file and hold no state.
 
 #### Scenario: A group is loaded
 
 - **WHEN** a group method resolves in a fresh process
 - **THEN** its members are the pinned names, each identical to the export of its file
+
+#### Scenario: The look of the day
+
+- **WHEN** the group `dayLook` resolves in a fresh process
+- **THEN** `due.ts` is not loaded for it
 
 #### Scenario: A read of the owner
 
@@ -86,6 +91,21 @@ Every operation of another module, every process fact, every resolved place and 
 - **WHEN** `brain summary` lacks a member of the pass
 - **THEN** it fails by name and does not show a line that the pass failed
 
+#### Scenario: A session starts without an operation
+
+- **WHEN** the day check of the session hook lacks an operation
+- **THEN** the hook writes its name to standard error and still injects the standing rules and the memory
+
+#### Scenario: A server lacks an operation of the due step
+
+- **WHEN** `initialize` or a tool call reaches a due day and an operation is missing
+- **THEN** the request is answered, the name is on standard error, and the next call looks at the day again
+
+#### Scenario: The worker lacks an operation of the outcome
+
+- **WHEN** `dream run` starts without a member the outcome needs
+- **THEN** it refuses before it takes the claim and installs its handlers
+
 #### Scenario: A failure that is absorbed today
 
 - **WHEN** one of those operations is present and fails for another reason
@@ -102,12 +122,17 @@ Every operation of another module, every process fact, every resolved place and 
 
 ### Requirement: One configuration decides a pass
 
-Every read and every write of a pass, a scan, a staged operation, a status and a queue operation SHALL use the configuration, the folders and the device its caller passes. The module SHALL call no lower function that resolves the configuration for itself.
+Every read and every write of a pass, a scan, a staged operation, a status and a queue operation SHALL use the configuration, the folders and the device its caller passes. The configuration SHALL reach every call of the module as a parameter. The scope `withConfigFile` SHALL stay at the entries that open it on the base, as a safety net for readers of other units; no other file SHALL open or read it for this module, and no result of the module SHALL depend on it.
 
 #### Scenario: A decoy environment
 
 - **WHEN** the environment and the home folder name a decoy store with signals and rules of its own, the caller names another configuration, and every entry point runs
 - **THEN** the decoy stays byte-identical, and every report and record equals that of the same run without the decoy
+
+#### Scenario: The scope does nothing
+
+- **WHEN** the same entry points run in a copy in which `withConfigFile` only calls its argument
+- **THEN** the decoy stays byte-identical and the reports are the same
 
 #### Scenario: A run with its own configuration file
 
@@ -120,8 +145,13 @@ A pass SHALL report and log a rule as retired only after its retirement is writt
 
 #### Scenario: A retirement that fails
 
-- **WHEN** a rule is due to retire and its retired page exists already
-- **THEN** the rule stays active, the summary and the log do not name it as retired, and the summary warns about it
+- **WHEN** a rule is due to retire and its retired page cannot be written
+- **THEN** the rule stays active, the summary and the log do not name it as retired, and the summary carries the warning `retire-failed` with the reason
+
+#### Scenario: The retired name is taken
+
+- **WHEN** the retired page of the rule holds another text
+- **THEN** that text stays, the rule retires under the next free name, and the next pass has nothing left to do
 
 ### Requirement: A move never replaces another text
 
@@ -130,12 +160,31 @@ Moving a consumed or an archived signal SHALL not replace a file with other cont
 #### Scenario: A file of the same name was processed
 
 - **WHEN** a signal is consumed and the `processed` folder holds a file of its name with another text
-- **THEN** both texts are kept and the summary warns
+- **THEN** both texts are kept, the signal under a free name that every reference to it uses
 
 #### Scenario: The move was made before
 
 - **WHEN** the file in the folder has the same content
 - **THEN** the move is completed and the signal is no longer in the inbox
+
+### Requirement: A release names coverage it could read
+
+A release of the owner role SHALL name the last covered window only from a complete read of the coverage records. When a shard of them cannot be read, or the body of one is pending, the release SHALL be refused with the reason and SHALL write no record. A pending request SHALL stay pending, and the owner status SHALL say why.
+
+#### Scenario: The last coverage record is damaged
+
+- **WHEN** the owner covered three days, the record of the third is damaged, and `dream owner --release` runs
+- **THEN** it refuses, names the shard, and the device is still the owner
+
+#### Scenario: Another device asked for the role
+
+- **WHEN** a request is pending and the owner's device looks while its coverage cannot be read
+- **THEN** no release is written, the request stays pending, the status names the shard, and a look after the repair hands the role over with the third day
+
+#### Scenario: The role is taken by force
+
+- **WHEN** the other device takes the role by force in that state
+- **THEN** the take succeeds and the status warns that windows may be missing
 
 ### Requirement: An interrupted pass is finished, not repeated
 
@@ -187,7 +236,7 @@ The look of the day check SHALL be synchronous, SHALL load neither the pass nor 
 
 ### Requirement: Results and the order of work do not change
 
-A live pass, a dry run, a step, the staged lifecycle, the queue, the executors and the replay SHALL produce the records, pages, prompts, reports, exit codes and errors of the base, which includes the correction. The set and the order of the registered work operations SHALL be those of the base at every surface. No existing assertion, snapshot, fixture or census SHALL be weakened.
+A live pass, a dry run, a step, the staged lifecycle, the queue, the executors and the replay SHALL produce the records, pages, prompts, reports, exit codes and errors of the base, which includes the correction and the refusal of a release that cannot read its coverage. The set and the order of the registered work operations SHALL be those of the base at every surface. No existing assertion, snapshot, fixture or census SHALL be weakened.
 
 #### Scenario: Recorded reports
 
@@ -217,6 +266,11 @@ At every traced hook and every route of another module the number of loaded file
 
 - **WHEN** `brain settings set` writes a key other than `dream.auto`
 - **THEN** no file of the module is loaded for it
+
+#### Scenario: The setting under its longer name
+
+- **WHEN** `brain settings set` or the settings tool writes `brain.dream.auto`, or the name with spaces around it
+- **THEN** the setting is written and the remembered owner check is cleared, as for `dream.auto`
 
 ### Requirement: The owner gate follows the local fold
 
@@ -314,6 +368,15 @@ A device that took the role through a release SHALL run no replay window before 
 
 - **WHEN** the model or the replay finds a trace the code allows and an accepted invariant forbids
 - **THEN** the work stops with the code unchanged, and the pull request names the trace as a product defect
+
+### Requirement: A frozen brain is not changed by a pass
+
+A live pass, a stage and an apply on a frozen vault, or while a store migration holds its gate, SHALL be refused, and SHALL change no rule, signal, record or bundle.
+
+#### Scenario: The vault is frozen
+
+- **WHEN** a live pass runs on a frozen vault with signals that would make a rule
+- **THEN** it is refused by the error of the freeze, and rules and signals are byte-identical
 
 ### Requirement: Brains do not affect each other
 

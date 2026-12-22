@@ -17,6 +17,8 @@ M is a measurement, P a projection. All figures were taken before the search and
 | Names and edges from outside | 211 names, many of them used by tests only; 495 edges, from 134 test files and the shipped files of Decision 7 (M) |
 | Edges that become inner when the two neighbours are declared | search: `correction-coupling.ts`, `freshness-trend.ts`; store migration: `detached-launcher.ts`, `dream-owner-state.ts`, `lane-id-repair.ts`, `worker-log.ts` (M) |
 
+The figures of the decision model, of the notes and of the owner of `chainVerdict` hold on the branch of the search module and not on the base of this folder: there the decision model has its light door already. `rg -o '^    async (\w+)' -r '$1' src/core/decision-model/open.ts` prints its groups, among them all seven Decision 4 names, and every value the unit imports from that module is a member of one of them (19 of 19, M).
+
 These commands derive every list of this design, in both directions. A list here is a reading of their output and decides nothing by itself:
 
 ```sh
@@ -26,6 +28,7 @@ rg '^incoming' "$T/dream.txt" | rg -v ' tests/'                       # into the
 rg '^door' "$T/dream.txt"                                             # names used outside
 rg -n 'require\(|await import\(|process\.(env|pid|platform)|homedir\(|Date\.now|new Date\(\)' src/core/dream
 rg -n '\bcatch\b' src/core/dream
+git grep -n 'core/dream/' -- 'src/**/module.json'                    # declared modules that except a file of the unit
 ```
 
 **Preconditions.** Both parts of `search-door`, both parts of `store-migration-door`, and the correction of Decision 2 are merged. `MissingOperationError` arrives with the first part of `search-door`.
@@ -44,7 +47,24 @@ One pull request carries all of it. The neighbours needed two because their earl
 
 The correction is a pull request of its own and merges first, for a safety reason: it changes what a pass writes, while this change must be able to state that no result changes. It also reaches users without waiting for two other modules.
 
-The deltas for rules, search and store migration modify requirements that the neighbouring changes add. They are archived after those changes. If one of the capabilities is still missing in `openspec/specs/` then, its delta is carried there first.
+One result does change, and it is the first commit of the pull request: F4 of Decision 2, a release that cannot read its own coverage. Recorded reports and records are taken after it, so every later slice is compared with a base that holds it.
+
+The deltas for policy, rules, search and store migration modify or extend requirements that the neighbouring changes add. They are archived after those changes. Of these four capabilities none is in `openspec/specs/` today (M); one that is still missing at the archive is carried there first. The number of groups in the rules delta counts the read groups of both neighbours; task 0.2 counts them again.
+
+The ten steps of `docs/module-graduation.md` and where each is decided:
+
+| Step | Decided in |
+| --- | --- |
+| 1 measure | Context, task 0.2 |
+| 2 level | Decision 8 |
+| 3 dependencies | Decisions 3, 4 and 8 |
+| 4 context, host inputs, state | Decisions 4, 5 and 7 |
+| 5 door and own imports | Decisions 3 and 7 |
+| 6 declaration | Decision 8 |
+| 7 handlers and importers | Decision 7 |
+| 8 contract page and tests | Decisions 8 and 9 |
+| 9 tier 2 evidence | the section after Decision 8 |
+| 10 records and loads | Decisions 6 and 8, section 8 of the tasks |
 
 ## Decision 2. Data safety
 
@@ -65,16 +85,31 @@ The deltas for rules, search and store migration modify requirements that the ne
 | A pinned rule stays; a rule with fresh evidence is not retired; a retirement by a person is not undone | `tests/core/brain.dream.test.ts`, `dream-destructive-gate.test.ts`, `dream-replay/equivalence-retire.test.ts` |
 | A removal that arrives during a pass is not undone | `dream-store-reads.test.ts` |
 | No effect before the snapshot exists; one snapshot for a replay; a restore is ordered, contained and has its own recovery point | `snapshot-gate.test.ts`, `dream-replay/commit.test.ts`, `snapshot-restore-order.test.ts`, `snapshot-extract-containment.test.ts`, `snapshot-recovery-point.test.ts` |
-| A staged bundle that drifted, or that has windows behind it, is refused without a write | `dream-stage.test.ts`, `dream-replay/staged.test.ts` |
-| A dry run writes nothing | `dream-progress.test.ts`, `dream-owner/gate.test.ts` |
+| A staged bundle that drifted, or that has windows behind it, is refused without a write | `dream-stage-lifecycle.test.ts`, `dream-stage-archive-drift.test.ts`, `dream-replay/staged.test.ts` |
+| A dry run writes nothing; a preview filter is refused in a live pass | `dream-progress.test.ts`, `dream-owner/gate.test.ts`, `review-candidates.test.ts` |
+| A rule drafted from reserved or scoped sources keeps their visibility | `dream-drafted-visibility.test.ts` |
+| A private item does not leave the machine through a hosted model; a later shared item waits behind earlier private work; with `dream_agent_private` off the agent is offered no private item | `dream-queue/decision-executor.test.ts`, `dream-queue/partitions.test.ts`, `dream-agent/agent-executor.test.ts`, `tests/core/board/dream-private-not-allowed.test.ts` |
+| A run is served only with its token, before its expiry, within its item budget and for its owner revision; a dream session starts no other | `dream-queue/run-record.test.ts`, `tests/mcp/dream-executor-profile.test.ts`, `dream-agent/agent-executor.test.ts` |
+| A device waits for the private part of an admission; a gap is left out after three days, reported, and its records come in late | `dream-replay/privacy.test.ts`, `dream-replay/admission.test.ts` |
+| Below local reach a pass, a stage and an apply are refused | `tests/mcp/dream-reach.test.ts` |
 
-**Broken today.** The correction repairs these three, each with a test that fails first.
+**Repaired by the correction.** Its tests stay as they are and are part of the base:
 
-| Id | What happens | Repair |
+| Id | What happened | What holds after it |
 | --- | --- | --- |
-| F1 | On a brain that is not on the store, a retirement whose move fails, for example because the retired page exists, is caught and written to standard error only. The summary and the brain log report the rule as retired, the rule stays active, and every later pass repeats this. By the code the same catch covers a failed write on a store | A retirement counts only after its write. A failure becomes a warning of the summary, and the log names only what happened |
-| F2 | `dream run --config <file>`, on a machine whose own configuration names another store, reads signals from the machine's store and writes the resulting rule, admission, plan and coverage into the store of the file. Signals of the machine's store become consumed. Those of the named store never are, although their days count as covered. The exit code is 0 | Every read and write of a pass takes the configuration of the call. The calls without it are in `dream.ts`, `dream-apply.ts`, `dream-refresh.ts`, `dream-stage.ts`, `dream-step.ts` and the scan |
-| F3 | On a brain that is not on the store, moving a consumed signal replaces a file of the same name in the `processed` folder. The other text then exists only in the snapshot, until that is pruned. The archive move does check its destination | A destination with other content is kept, the signal stays in place and a warning names it; equal content completes the move |
+| F1 | On a brain that is not on the store, a retirement whose move failed was reported and logged as done, and every later pass repeated it | A retirement counts after its write; a failure is the warning `retire-failed`; a retired page with another text is kept and the rule takes the next free name |
+| F2 | `dream run --config <file>` mixed the records of two brains when the machine's own configuration named another store | The configuration that was given decides every read and write, for the staged forms, the tools and the launched agent too |
+| F3 | The move of a consumed signal replaced another file of its name in `processed` | The signal takes a free name before anything cites it; an equal file counts as the same signal |
+
+The same correction puts the run files behind the owner restriction, refuses a rollup target with a backslash, and reports settings that cannot be read as unknown.
+
+**Broken today, repaired first by this change.** F4: `lastCoveredWindow` folds the records it can read and ignores the list of unreadable shards. With three covered days and the record of the last one damaged, a release is written that names the second day (M, on a scratch store). The next owner waits for that day only, so it may evaluate the third again. The repair: a release that cannot read its own coverage whole, a record whose body is pending included, is refused and writes nothing.
+
+- `dream owner --release` and `brain_dream_owner` answer with a refusal that names the unreadable shard. No other error type is absorbed for it.
+- A pending request stays pending. The look returns no hand-over, and `dream owner` and the doctor say why the request waits.
+- The forced take of the other device stays the way out. It needs no release and already warns that windows may be missing.
+
+The reproducing test, a case in `dream-replay/transfer.test.ts`, is the first code task.
 
 **Without a test.** G1, G3 and G4 were probed on scratch brains and hold today; of G2 the case of a missing snapshot folder was. Their tests are the first tasks. The rule for all rows: a property test that fails is stated here and repaired before a slice touches its file.
 
@@ -83,10 +118,11 @@ The deltas for rules, search and store migration modify requirements that the ne
 | G1 | A pass on a brain without a store, stopped at any checkpoint or between a rule write and the moves of its signals, ends after a rerun with the same rules and signals | `dream-interrupted-tree.test.ts`, one case for each checkpoint. It also records a known limit: a stop after the writes and before the log loses that log line, and only the open run journal shows it |
 | G2 | A pass whose snapshot cannot be made, or fails part way, leaves rules and signals as they were | cases beside "dream reports the archive directory" in `snapshot-gate.test.ts`, which asserts the message and no bytes |
 | G3 | Restoring the snapshot of a pass gives back every file the pass changed, and the next pass finds the same signals | `dream-snapshot-restore.test.ts` on a brain without a store. On a store the restore is refused, held by `tests/cli/brain-snapshot-store-only.test.ts` |
-| G4 | A bundle applied but not yet archived is refused as drifted when applied again, and nothing changes | a case in `dream-stage.test.ts` |
-| G5 | One configuration decides every read and write | `dream-one-configuration.test.ts`: the environment names a decoy store that must stay byte-identical, for each entry. It holds after the correction and becomes the decoy case of the ports |
+| G4 | A bundle applied but not yet archived is refused as drifted when applied again, and nothing changes | a case in `dream-stage-lifecycle.test.ts` |
+| G5 | One configuration decides every read and write, by the value that is passed | `dream-one-configuration.test.ts`: the environment names a decoy store that must stay byte-identical, for each entry. It runs a second time in a disposable copy whose `withConfigFile` only calls its argument (Decision 4, "The configuration") |
 | G6 | A missing operation is refused by name before the first read or write | one case for each entry and member (Decision 5) |
 | G7 | Two brains in one process do not affect each other, a failed claim release included | `tests/contract/dream-two-vaults.test.ts` |
+| G8 | A whole live pass, a stage and an apply on a frozen vault, and during a migration, are refused and change no rule, signal or record | `dream-write-lane.test.ts`. The guards have tests of their own (`freeze-write-lane.test.ts`); which of them a whole pass meets first is recorded, not assumed |
 
 ## Decision 3. Names that need no port
 
@@ -97,11 +133,15 @@ A name goes to a file of the kernel or of storage that already holds its subject
 | `isoDate`, `isoSecond`, `compactRunStamp` | `isoDateAt`, `isoSecondAt`, `compactRunStampAt` of the `core/paths` door, with a test of equal results |
 | `isTombstoned`, `SUPERSEDED_BY_KEY`, `resolveChainTip`, `isValidDeviceId`, `UNCONFIGURED_AGENT_NAME`, `stateRootDir`, type `OwnerProtection` | the `core/paths` door |
 | `resolveAgentName` | `resolveAgentNameWith` of the same door, over the host values of the caller |
-| `describe`, the description of a JSON value | the `core/text` door; policy imports it from there |
-| `DREAM_OWNER_STATE_DIR`, `DREAM_PASS_LOCK` | `src/core/brain/path-constants.ts`; both modules import them |
-| `DREAM_STEP`, `DREAM_STEP_RUNNABLE`, `DREAM_GATE`, `DREAM_GATE_NAMES`, `DREAM_NOT_OWNER_CODE`, `DREAM_REPLAY_BEHIND_CODE` | `src/core/brain/types.ts`. Tool schemas, usage lines and the error table read them while they load |
-| `DEFAULT_FACT_ROLLUP_THRESHOLD`, `DEFAULT_ROLLUP_IDENTITY_THRESHOLD` | the same file; `src/core/brain/config-template.ts` reads them while it loads |
-| `freshness-trend.ts` of the unit | it only forwards names of search. `src/core/brain/temporal/freshness-trend.ts` takes them where their owner declares them, and the file is removed |
+| `describe`, the description of a JSON value | `core/text`, a value its door exports from now on; policy imports it from there |
+| `chainVerdict` | the `core/paths` door, which declares it; the branch of the search module imports it from there already (M) |
+| `DREAM_RUN_ENV`, `DREAM_TOKEN_ENV`, `DREAM_SESSION_WORD`, `insideDreamSession`, `dreamSessionLine`, `dreamSessionRunOf`, `beginsWithDreamSessionLine` | `src/core/paths/session-adapter.ts`, exported by the door. `core/brain/sessions` is declared and holds an exception for the file that has them now; declaring `core/dream` would turn it into a finding of M2, so the names move and the exception is deleted |
+| `DREAM_WORK_TAKE`, `DREAM_WORK_ANSWER`, `DREAM_WORK_FINISH`, `DREAM_EXECUTOR_TOOLS`, `DREAM_EXECUTOR_SERVER_NAME` | the same file; the executor server reads them while it loads |
+| `DREAM_OWNER_STATE_DIR`, `DREAM_PASS_LOCK` | `src/core/paths/device-state.ts`; both modules import them from the door |
+| `DREAM_STEP`, `DREAM_STEP_RUNNABLE`, `DREAM_GATE`, `DREAM_GATE_NAMES`, `DREAM_NOT_OWNER_CODE`, `DREAM_REPLAY_BEHIND_CODE`, `DEFAULT_FACT_ROLLUP_THRESHOLD`, `DEFAULT_ROLLUP_IDENTITY_THRESHOLD` | `src/core/paths/policy-vocabulary.ts`, exported by the door. Tool schemas, usage lines, the error table and `src/core/brain/config-template.ts` read them while they load |
+| `freshness-trend.ts` of the unit | it only forwards names of search. `dream-refresh.ts` gets `classifyFreshnessTrend` as a member of D1 and the types from the door of search, and `src/core/brain/temporal/freshness-trend.ts` reads the declaring file by its recorded edge. The file is removed in the slice of D1, not before |
+
+The names go into files of the declared kernel module and not into the flat files `types.ts` and `path-constants.ts`, which no module has claimed yet. The doors of `core/paths` and `core/text` are pinned, so the change has a delta for `kernel-doors`, and the contract pages and the inventory of `tests/contract/kernel-doors.test.ts` change with it. Task 2.2 compares the load set of every point that loads one of these names.
 
 ## Decision 4. Ports
 
@@ -125,9 +165,10 @@ There is no common container. A function declares a `Pick` of what it reads. `dr
 | rules | `parseSignalPage`, `parsePreferenceMeta`, `buildChainLookup`, `legacyMemoryPage`, `storeMemoryPages` | D2, from the new read group `dreamScan` |
 | rules, policy, decision model | types | type imports of the door |
 | secrets | type `OwnerProtection` | Decision 3 |
-| policy | `loadBrainConfig`, `resolveGuardrails` | D1, from the new read group `dreamSettings`; `owner/status.ts` takes the first as a member of its own port |
+| policy | `loadBrainConfig`, `resolveGuardrails` | D1, from the new read group `dreamSettings`. No group holds `resolveGuardrails` today, so it is a new member of the handle; `owner/status.ts` takes the first name as a member of its own port |
 | notes | `linkCandidateSchemaHint`, `buildLinkCandidateManifest` | D1, from the group of the notes handle that holds them, or their kernel home. They are moving; task 0.2 finds their owner |
-| search | `chainVerdict` | D2, from the new read group `correctionReads` |
+| search | `classifyFreshnessTrend` | D1, from the new read group `trendReads`; the group `text` that holds it loads a dozen files beside its own |
+| rules | `preferencePageProse` of `queue/rollup-work.ts` | a member of `dreamPass`; the context of a work operation carries it to the pass and to the executor alike |
 | store migration | `repairLaneEntryIds` | D1, from the new group `laneRepair` |
 | store migration | `beginWorkerLogAttempt`, `workerLogAttemptHeader` | its group `worker`, awaited by the caller of the due step |
 | store migration | `requireDetachedLauncher` and its type | a required member of the due step; the type from the door |
@@ -141,6 +182,25 @@ The new groups are needed because the existing ones are too wide: for the pass t
 2. **The executors are asynchronous already.** They await their groups before they take a first lease. Questions, limits, thresholds and the records of a request do not change.
 3. **A value is not a missing field.** An empty device id or an absent owner keeps its meaning. Only an absent member is refused.
 4. **Everything loads before the first write.** An installation that is replaced during a pass must not change its code half way.
+
+**The configuration.** The correction brings `withConfigFile`, a scope under which a reader that names no configuration resolves the one the operation was given.
+
+1. The port carries the value. D4 holds the configuration path, each function of the unit takes it from its caller and hands it to everything it calls, and no file of the unit asks for a default.
+2. The scope is the safety net only. It stays where the correction put it, at the entries, for readers of other units deep below a pass.
+3. No new code relies on the scope alone. No slice adds a call of `withConfigFile` or `operationConfigPath`; the door test pins their present callers. A lower function that takes no configuration gets a parameter, or is listed with its owner as a call only the scope covers.
+4. The proof is the second run of G5, in a copy where the scope does nothing: it must stay green for every call of the unit. An `AsyncLocalStorage` scope also does not reach another process, so the launched worker and the agent keep getting the path by argument and environment.
+
+**Synchronous callers.** A group is awaited by the nearest asynchronous caller and its members are passed down. No synchronous function becomes asynchronous except where this table says so:
+
+| Synchronous today | What happens |
+| --- | --- |
+| `storeMigrationHost()` | the store migration change makes it asynchronous; it then awaits the group `owner` |
+| `ensureBrainStore()`, called by the dispatcher and by `init.ts` | stays synchronous and keeps its edge to `owner/create.ts` until its unit is declared (Decision 7) |
+| `openDreamExecutor()` | takes the group `executor` as a parameter; the command that starts the server awaits it. The names it reads at load are lowered (Decision 3) |
+| `readDreamGates()` of the tool | takes `validateDreamGateOverrides` and `DreamGateOverrideError` from the group `pass`, which the handler has awaited |
+| the doctor checks of owner, queue and replay | take their members through the options of the doctor, as they take owner protection today; the asynchronous entries load them |
+| `recordDreamOutcome`, which signal and exit handlers call | takes values only, resolved and checked before the worker installs its handlers |
+| `handleInitialize` of the server | becomes asynchronous and is awaited by `handleRequest`, which is asynchronous already |
 
 ## Decision 5. How a missing operation surfaces
 
@@ -156,17 +216,30 @@ The three rules of the neighbouring modules hold:
 | `dream-scan.ts`, the readers of signals, rules and retired rules | 1, 2 | a readable file reported as damaged |
 | `dream-apply.ts`, receipts, both catches of a retirement, both signal moves, the heal step | 1, 2 | a rule reported as retired, a signal left in place |
 | `dream-stage.ts`, sources and metrics | 1, 2 | a bundle without a source |
+| `queue/agent-executor.ts`, the release of leases at the end of a session | 1, 2 | a release error in the report |
+| `src/mcp/dream-executor.ts`, both catches of a call | 2, 3 | a refusal of the work item |
 | `owner/create.ts`, `owner/status.ts` | 1, 2 | no owner, no primary agent |
 | `queue/pass.ts`, `queue.ts`, `serve.ts` | 1, 2 | a warning, an answer kept as failed |
 | `replay/loop.ts`, `replay/status-view.ts` | 1, 2 | a window reported as waiting |
 | `trigger/check.ts`, `due.ts`, `forget.ts`, `line.ts`, `outcome.ts` | 1, 2 | "nothing to do", or a day left open |
-| `brain summary`, `brain_brief`, the maintenance lane, the doctor checks, `review-candidates.ts` | 3 | an error line or a missing finding |
+| `brain summary`, `brain_brief`, the maintenance lane | 3 | an error line |
+| `store-side-pass.ts`, whose loop absorbs every failure of a soft check | 3, before the loop | a missing finding |
+| `brain reject`, the scan for similar rules | 3, before the retirement | a warning, after the rule is retired |
+| `ensure-current.ts`, the look of the owner | 3 | a line among the maintenance errors |
+
+`review-candidates.ts` has no catch around its dry pass, so the refusal reaches its caller without a rule.
+
+**The session hook, the server and the worker.** Here an error that escapes does harm of its own: the hook would end without the rules of the user, the server would refuse its handshake, and the worker would keep its claim.
+
+1. `hooks/active-inject.ts` calls the look and the due step each in a block of its own. A refusal is written to standard error with the name of the member, and the injection goes on. This is a report and not an absorbed answer: the test of the hook fails when the line appears in a complete installation.
+2. The server does the same: the handshake and the call go on without a note, the reason is on standard error, and the mark of the day is taken back, so that the next call looks again.
+3. `dream run` checks the members of the outcome before it takes the claim and installs its handlers. No refusal can then arise inside a handler.
 
 The unit has 84 catch blocks (M). Task 4.1 gives each one a line of evidence, with its rule or with the reason why no port call lies inside.
 
 ## Decision 6. Loads
 
-The comparison is of file sets on the merged base. A file may arrive only if this section names it for that point. No pin is raised, and a pin with slack is lowered.
+The comparison is of file sets on the merged base. A growth this section names is written to `accepted-loads.json` of this folder, the accept file of the measurement, and to nothing else. A file may arrive only if this section names it for that point. No pin is raised, and a pin with slack is lowered.
 
 **New files.** L: `src/core/dream/replay/window-ledgers.ts`, with the versions and readers of the two ledgers that `replay/ledgers.ts` takes today from `dream-plan-cross-topic.ts` and `rollup-ladder.ts`. Those two files import a large part of the planning. D: `index.ts` and `open.ts` of the module. P: `pass-operations.ts`. N: the `index.ts` and `open.ts` of rules, notes, search, store migration and the decision model, each only where a point does not load it yet.
 
@@ -184,7 +257,7 @@ The column "Leaves" counts files before a group the point really uses loads some
 | `store status`, `store path` | 540, 13 | 17 | L, D |
 | `brain migrate-store --dry-run` | 775, 14 | 14 | L, D |
 | `brain digest`, `brain health` | 573, 18; 964, 33 | 4; 3 | L |
-| `brain doctor` | 999, 33 | 3 | L, P, N of the scan, and no total above the base |
+| `brain doctor` | 999, 33 | 3 | L, D, P, N of the scan and of the decision model, and no total above the base |
 | `brain status` | 1043, 58 | 33 | L, D |
 | `brain maintenance status` | 901, 61 | 64 | L, D |
 | `brain pulse` | 476, 3 | none | none |
@@ -203,9 +276,9 @@ The column "Leaves" counts files before a group the point really uses loads some
 | `brain summary`; `brain_brief` when it runs its dry pass | 1009, 58; the second is traced in task 0.2 | L, D, P, N; rules and notes are loaded there today, so at most 8 (P) |
 | `brain settings set` and `unset` of `dream.auto` | traced in task 0.2 | D |
 
-**The day check.** `trigger/check.ts` loads `due.ts` by `require` today, and `trigger/record.ts` loads the local lock twice in the same way. The lock is loaded at every traced point that loads `record.ts` (M), so those two become static imports. The check is split. `dreamDayLook` stays synchronous and light in `check.ts`; it answers "nothing", or returns the input of the due step. `runDueDreamDay` in `due.ts` does the rest and is a member of the group `day`. The session hook is asynchronous and awaits that group only when the look asks for it. In the MCP server `checkDreamDay` becomes asynchronous. It marks the day as checked before it awaits, so that parallel calls start one step. A refusal as stale leaves the day unmarked, as today. The claim file still prevents a second worker.
+**The day check.** `trigger/check.ts` loads `due.ts` by `require` today, and `trigger/record.ts` loads the local lock twice in the same way. The lock is loaded at every traced point that loads `record.ts` (M), so those two become static imports. The check is split. `dreamDayLook` stays synchronous and light in `check.ts`; it answers "nothing", or returns the input of the due step. `runDueDreamDay` in `due.ts` does the rest and is the only member of the group `dayDue`. The look and the two readers of the day record are the group `dayLook`, which the server loads before it serves; one group for both would load the due step on a closed day. The session hook is asynchronous and awaits `dayDue` only when the look asks for it. In the MCP server `checkDreamDay` becomes asynchronous. It marks the day as checked before it awaits, so that parallel calls start one step, reads the stamp of the record again after the wait, because the step writes the record, and takes the mark back when the step fails. A refusal as stale leaves the day unmarked, as today. The claim file still prevents a second worker.
 
-**`dream.auto`.** The settings writer calls `forgetDreamOwnerCheck` only for this key. `brain settings` therefore loads the group `forget` only when the key of the write is `dream.auto`. For any other key it passes an operation that raises an error if it is called.
+**`dream.auto`.** The settings writer calls `forgetDreamOwnerCheck` only for this key, and it does so after the write. `brain settings` and the settings tool therefore ask `resolveSettingName(name).key`, the function the writer itself uses, and load the group `forget` before the write when the key is `dream.auto`. A comparison of the raw text would miss `brain.dream.auto` and a padded name. For any other key they pass an operation that raises an error if it is called. That form exists twice, in `role-tokens.ts` and `schema-mutate-store.ts`. The writers of pulse names and order, of the primary agent and of the health baseline never write the key, so they pass it too and lose their import of `trigger/forget.ts`.
 
 Time is stated for `active-inject`, `brain dream` and `dream run`: the median of 20 runs on base and head.
 
@@ -218,11 +291,12 @@ Time is stated for `active-inject`, `brain dream` and `dream run`: the median of
 | `pass` | `dream.ts`, `dream-gates.ts`, `loadDreamOperations` | `brain dream`, `dream run`, `brain summary`, `brain_brief`, `brain_dream`, the lane, `review-candidates.ts` |
 | `scan` | `dream-scan.ts`, `loadDreamScanOperations` | `brain reject` |
 | `step` | `dream-step.ts` | the `--step` forms |
-| `staged` | `dream-stage.ts` | the staged forms |
+| `staged` | `dream-stage.ts`, and of `replay/behind.ts` the class `DreamReplayBehindError` | the staged forms |
 | `owner` | `owner/gate.ts`, `owner/owner.ts`, `owner/status.ts` | `dream owner`, `set-primary`, `brain_dream_owner`, `store-migration-host.ts` |
-| `creation` | `owner/create.ts` | `store init`, `init-store.ts` |
+| `creation` | `owner/create.ts` | `store init` |
 | `run` | `trigger/claim.ts`, `trigger/outcome.ts`, `trigger/record.ts` | the entries that hold a run claim |
-| `day` | `trigger/check.ts`, `trigger/due.ts` | the MCP server; the session hook on a due day |
+| `dayLook` | `trigger/check.ts` | the MCP server |
+| `dayDue` | `trigger/due.ts` | the MCP server and the session hook, on a due day |
 | `dayStatus` | `trigger/status.ts` | `dream status` |
 | `forget` | `trigger/forget.ts` | the settings verbs and tools |
 | `queue` | `queue/queue.ts`, `queue/constants.ts` | `dream queue` |
@@ -242,21 +316,21 @@ Time is stated for `active-inject`, `brain dream` and `dream run`: the median of
 | Files under `tests`, `scripts/feature-catalog.ts`, `scripts/store-golden.ts` | Development | recorded (D5) |
 | Under `src/core/board/`: `board-candidates-operation.ts`, `board-item-spec.ts`, `board-questions-operations.ts`, `dream-operations.ts`, `dream-reads.ts`, `dream-step.ts`; under `src/core/topics/`: `decide-auto.ts`, `decide-operations.ts`, `decide-produce.ts`, `planning.ts`, `wording-operation.ts` | Work of undeclared units inside a pass, and registration at load | 3, the door when its own module is declared |
 | Under `src/core/brain/doctor/`: the four dream checks, `inbox-archive-check.ts`, `preference-hygiene.ts`, `repair.ts`, `store-integrity.ts` | Synchronous checks | 3 |
-| `src/core/brain/index.ts`, `src/core/brain/session-lifecycle.ts`, `src/core/brain/sessions/dream-transcript.ts`; under `src/core/delivery/`: `digest-brief.ts`, `inject-governor.ts`, `pin.ts` | Forwarded names, the session marker and pure rules read at load | 3 |
-| `src/core/maintenance/ensure-current.ts`, `src/core/pages/pulse/watch.ts`, `src/core/pulse/handler.ts`, `src/core/upkeep/health-baseline.ts` | One synchronous call on a path with no file to spare | 3 |
-| `src/cli/brain/verbs/pulse-owner.ts` | It passes the function `src/core/pulse/handler.ts` imports too; the door would add two files to a foreign route | 5, open question 4 |
+| `src/core/brain/index.ts`; under `src/core/delivery/`: `digest-brief.ts`, `inject-governor.ts`, `pin.ts` | Forwarded names and pure rules read at load | 3 |
+| `src/core/upkeep/init-store.ts` | A synchronous claim inside the creation of a store | 3 |
+| `src/core/maintenance/ensure-current.ts` | One synchronous call on a path with no file to spare | 3 |
 | `hooks/active-inject.ts`, the look and its notice code | A synchronous read at the start of a session, in a hook that no module will own | 5, open question 4 |
 | `src/mcp/tool-error-codes.ts`, the two error classes | The table compares classes while it loads | 5, open question 4 |
 
-Type imports of all these files, and of the files that import only types, move to the door, because a type loads nothing. The other shipped importers move to the door: `src/cli/brain/verbs/dream.ts`, `reject.ts`, `set-primary.ts`, `settings.ts`, `summary.ts`; the five files of `src/cli/dream/` that import the unit; `src/cli/store.ts`, `src/cli/store-migration-host.ts`; `src/core/upkeep/init-store.ts`, `src/core/upkeep/maintenance/lane-tasks.ts`; `src/core/brain/review-candidates.ts`; `src/mcp/server.ts`, `src/mcp/dream-executor.ts` and, under `src/mcp/brain/`, `brief-view-tools.ts`, `dream-owner-tool.ts`, `dream-tools.ts`, `settings-tools.ts`. The names `feedback-tools.ts` and `config-template.ts` take are lowered by Decision 3. The door test pins the final list from the command of the context.
+Type imports of all these files, and of the files that import only types, move to the door, because a type loads nothing. The other shipped importers move to the door: `src/cli/brain/verbs/dream.ts`, `reject.ts`, `set-primary.ts`, `settings.ts`, `summary.ts`; the five files of `src/cli/dream/` that import the unit; `src/cli/store.ts`, `src/cli/store-migration-host.ts`; `src/core/upkeep/maintenance/lane-tasks.ts`; `src/core/brain/review-candidates.ts`; `src/mcp/server.ts`, `src/mcp/dream-executor.ts` and, under `src/mcp/brain/`, `brief-view-tools.ts`, `dream-owner-tool.ts`, `dream-tools.ts`, `settings-tools.ts`. The names `feedback-tools.ts` and `config-template.ts` take are lowered by Decision 3. `session-lifecycle.ts` and `dream-transcript.ts` read the marker from the `core/paths` door. The door test pins the final list from the command of the context.
 
 ## Decision 8. Declaration
 
-Layer `domain`, tier 2, level declared. `allow` and `exceptions` are the lines the measurement prints after the slices. No exception names a shim, a host file or a file of a later module. The module imports nothing of `node:child_process` any more, because D6 passes the probe.
+Layer `domain`, tier 2, level declared. `allow` and `exceptions` are the lines the measurement prints after the slices. No exception names a shim, a host file or a file of a later module. The module imports nothing of `node:child_process` itself any more, because D6 passes the probe. It still reaches it through the snapshot files, which start a program and belong to no declared module. So `forbidExternal` is omitted, as step 3 of the graduation page allows, and the contract page names the condition that adds it: the declaration of `core/snapshots`. The exception of `core/brain/sessions` for `dream-session.ts` is deleted before the declaration.
 
 Of the 77 carried entries, those of C2, C3, L1 and R4 end. The D1 entries of outside importers remain as far as Decision 7 records them. The evidence states the count of each unmet condition of graduation.
 
-Four rows of `docs/module-store-remainder.md` name this module: the one of `src/core/store/constants.ts` with two setting keys, and those of `events-mark.ts`, `read-view.ts` and `viewed-read.ts` under `src/core/store/read/`. The last three expire on the day of the declaration. None of them is a file of the dream alone: the rule module and the reading files of the store import them too (M). The two keys are read by the settings writer and the settings fold as well (M). So before the declaration all four rows are corrected to the storage owner with its predicate; no file moves.
+Four rows of `docs/module-store-remainder.md` name this module: the one of `src/core/store/constants.ts` with two setting keys, and those of `events-mark.ts`, `read-view.ts` and `viewed-read.ts` under `src/core/store/read/`. The last three expire on the day of the declaration. None of them is a file of the dream alone: the rule module and the reading files of the store import them too (M). The two keys are read by the settings writer and the settings fold as well (M). So before the declaration all four rows are corrected to the storage owner with its predicate; no file moves. The inventory refuses two rows of one file with the same owner and layer, so the two keys join the present row of `constants.ts` for `core/store-engine` in the layer `domain`. The catalogue row of `core/dream` still says `hypothesis`; the declaration settles it in both forms of the catalogue.
 
 `docs/modules/core/dream.md` lists the state on disk, the two process values of Decision 7 and seven promises: one owner for each set of records and a gate that follows it; an interrupted pass is finished, not repeated; a device waits for the coverage it takes over; a rule is retired or rewritten only behind a snapshot and is reported truthfully; work is applied once; a dry run writes nothing; brains do not affect each other.
 
@@ -274,10 +348,14 @@ The model of the owner protocol exists under `verification/dream-owner/`: 13 che
 **What this change adds.** Nothing of today's evidence is removed, reworded or bounded lower.
 
 1. **Convergence.** A row that keeps each device's arrival order and sorts it by the store's rule, with repeats applied once. Its control ignores the sort. Its witness needs two devices that received the same records in different orders. `convergence` is then accepted. If its check exceeds the time of rule 13, the row file is split; the bound is not lowered.
-2. **Replay.** `tests/verification/dream-owner/adapter.ts` follows `mapping.md`: one folder, home, configuration, store and device-local state for each device. Protocol actions are members of the door: `claimDreamOwnerOnCreate`, `takeDreamOwner`, `releaseDreamOwner`, `maintainDreamOwner`, `assertDreamOwner`, `withDreamPassLock`, `dream`, `replayStatus`. Environment actions change the files of the devices: a copied shard prefix, a damaged shard, a planted lock of a stopped or of a live process. No model is asked and no agent is started. Each of the 24 traces is replayed, the three witnesses of the deferred property included, because they are histories the protocol allows.
-3. **Seeded faults.** One patch for each, in a disposable copy, with the replayed trace that reports it by name: the fold without the store's order; the gate without the settle look; the start without the second check under the lock; the release without the second read under the lock; the replay without the wait for coverage and offset. A missing patch is refused, and the unpatched copy agrees with the checkout.
-4. **Counters.** Each situation of each accepted property is reached by at least ten generated histories with a fixed seed.
-5. **Time.** The checks and the derivation of the traces took 219 of the 900 seconds rule 13 allows (M). The new row counts against the same limit.
+2. **Rows that can show the faults.** Three gaps of today's rows are closed by additions; the present variants, bounds and traces stay.
+   - In the quiescence row both requests come from one device, and the fold keeps the latest request of each device. Against the code the outcome of the first is therefore not visible there. The adapter compares for each device its latest request, as the fold documents it. A second variant with the requests on two devices makes both outcomes visible.
+   - No trace changes the owner records between a gate pass and the start, or between the two reads of a release. Two schedules are added: a forced claim delivered after the gate passed and before `startPass`, which must refuse; and a forced claim delivered to the owner after the first read of a release, which must append nothing. The second needs a delivery to device 0 inside the hand-over row and a control that skips the second read.
+   - The hand-over row delivers coverage and admission in one step. A choice that delivers the coverage alone is added, so that the wait for the admission is reached; the two records may lie in shards of different months.
+3. **Replay.** `tests/verification/dream-owner/adapter.ts` follows `mapping.md`: one folder, home, configuration, store and device-local state for each device. Protocol actions are members of the door: `claimDreamOwnerOnCreate`, `takeDreamOwner`, `releaseDreamOwner`, `maintainDreamOwner`, `assertDreamOwner`, `withDreamPassLock`, `readDreamOwner`, `dream`, `replayStatus`. The fold of a device is observed through `readDreamOwner`, and coverage and the wait through `replayStatus`. `mapping.md` names the inner functions `foldDreamOwner`, `readConfiguredReplay`, `foldDreamReplay` and `waitForSync` beside them; its rows are changed to the door calls, which return the same facts. No group exists for the test alone. Environment actions change the files of the devices: a copied shard prefix, a damaged shard, a planted lock of a stopped or of a live process. No model is asked and no agent is started. Each of the 24 traces and each added one is replayed, the three witnesses of the deferred property included, because they are histories the protocol allows.
+4. **Seeded faults.** One patch for each, in a disposable copy, with the replayed trace that reports it by name: the fold without the store's order; the gate without the settle look; the start without the second check under the lock; the release without the second read under the lock; the replay without the wait for coverage, without the wait for the admission, and without the wait for the offset; the fold that grants a superseded request of a period; the release that names a window it could not read (F4). A missing patch is refused, and the unpatched copy agrees with the checkout.
+5. **Counters.** Each situation is reached by at least ten generated histories with a fixed seed. For I1: one set received in two orders, and a repeated record. For I2: a first and a second look after an own claim, a forced claim, a request without an owner, a named release, an unbound brain, unreadable records, and a fold that changed before the recheck. For I3: a superseded request, a relinquishment and a forced take with a request pending, a request ordered after the release, and a look that finds the lock held. For I4: coverage missing, admission missing, offset short, and a forced take behind the newest coverage.
+6. **Time.** The checks and the derivation of the traces took 219 of the 900 seconds rule 13 allows (M). The new row counts against the same limit.
 
 If the replay shows a behaviour the model forbids, the work stops with the code unchanged, and the pull request names it as a product defect (rule 8).
 
@@ -286,15 +364,15 @@ If the replay shows a behaviour the model forbids, the work stops with the code 
 1. `tests/contract/dream-direction.test.ts` lists the edges from the unit to host files, later modules and inner files, as measured. The list shrinks with each slice and is empty at the end.
 2. `tests/contract/dream-door.test.ts` pins groups, members, the files of each group, the closure of two files and the recorded edges. It forbids any `require`, and a dynamic import outside `open.ts`, `pass-operations.ts` and the two executors.
 3. `tests/cli/dream-routes.test.ts` pins the routes of Decision 6. The hook pins stay in their file.
-4. `tests/contract/dream-operations.test.ts` compares every composer with the declared bindings, for each of the entries that start a pass.
-5. The censuses keep their populations and allowed counts: write sites, append shards, migration gates, window contexts, progress, self spawn and brain literals. A write reached through a port keeps its handler.
+4. `tests/contract/dream-operations.test.ts` compares every composer with the declared bindings, for each of the entries that start a pass. It covers the ports of D3 to D7 at each entry too, by name `resolveConfiguredSecret`, owner protection, `mayShareRecord` and `processAlive`: a permissive stand-in for one of them must fail.
+5. The censuses keep their populations and allowed counts: write sites, append shards, migration gates, window contexts, progress, self spawn, vault guards and brain literals. A write reached through a port keeps its handler. Three of them recognise a site by its text, so the text stays: `launcher.spawn(` in `due.ts`, the `o2bCommand(` call in `agent-executor.ts`, and the direct write calls of the dream files that `vault-guard-census.test.ts` lists with a reason. The census of window contexts reads imports only and cannot see a clock or a log reader that arrives as a member of D1. The operations test therefore also refuses a member of D1 or D2 whose binding is `logDayReader`, `readStoreLogEvents` or an export of `evidence-read.ts`.
 6. Reports of `brain dream`, `dream run`, the statuses and the tools are recorded on the base, after the correction, and compared byte for byte.
 7. Each guard and promise has one recorded run that fails with the behaviour removed.
 
 ## Risks
 
 - **The base moves.** Search and store migration change `dream-scan.ts`, `dream-rollup.ts`, `rollup-ladder.ts`, `freshness-trend.ts`, `lane-tasks.ts` and `dream-pass-steps.ts`. Task 0.2 measures again before any load is decided.
-- **A default decides again.** G5 fails when one lower call lacks its configuration.
+- **A default decides again.** The scope of the correction would hide a lower call that lacks its configuration. The second run of G5, without the scope, shows it.
 - **Two day checks at once in the server.** Making the check asynchronous opens a window between two calls. The mark set before the wait and the claim file both close it; a test runs two calls in parallel.
 - **A wide change of tests.** 134 test files import inner files. They keep doing so (D5) and change only where a signature gains a required member; one fixture builds the operations for them.
 
@@ -303,4 +381,4 @@ If the replay shows a behaviour the model forbids, the work stops with the code 
 1. **At most one owner.** The ownership specification says that a brain has at most one dream owner at a time, while its forced transfer lets the old owner continue until its next catch-up. Recommendation: read the sentence as one owner for each set of records, keep the exclusive pass deferred with its three traces, and change the protocol, if at all, in `dream-owner-exclusive-pass`.
 2. **The lost log line.** A pass on a brain without a store that stops after its writes and before the log never writes that line. Recommendation: leave it documented, because such brains move to the store, where the replay completes the audit.
 3. **Brains that F2 mixed.** Recommendation: no automatic repair. The case needs a second configuration file on one machine, and the pass cannot tell a mixed rule from a real one. The release note of the correction says how to recognise it.
-4. **Three recorded importers without a module.** Dated 2026-12-22: `pulse-owner.ts`, the look of the session hook and the table of tool errors. Recommendation: the first moves when the pulse module is declared, the second when the start of a session reads its notices asynchronously, the third when modules hand their coded errors to the table. Until then the edges stay recorded.
+4. **Two recorded importers without a module.** Dated 2026-12-22: the look of the session hook and the table of tool errors. Recommendation: the first moves when the start of a session reads its notices asynchronously, the second when modules hand their coded errors to the table. Until then the edges stay recorded.

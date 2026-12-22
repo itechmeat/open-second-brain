@@ -4,18 +4,18 @@
 
 ### Requirement: The handle has its pinned groups
 
-The handle `openRules()` returns SHALL have the method `groups` and one method per group, 25 in all: `facts`, `signals`, `preferencePages`, `preferences`, `pages`, `pageRecords`, `gates`, `checks`, `vaultMap`, `subjects`, `evidence`, `lifecycle`, `expiry`, `digests`, `capture`, `extraction`, `standing`, `trust`, `mirror`, `prefilter`, `retrieval`, `recordReads`, `preferenceText`, `dreamPass` and `dreamScan`, each typed by the group interface of its name. `vaultMap` SHALL load `gates/role-tokens.ts` alone and `pageRecords` SHALL load `memory-page-records.ts` alone.
+The handle `openRules()` returns SHALL have the method `groups` and one method per group, 26 in all: `facts`, `signals`, `preferencePages`, `preferences`, `pages`, `pageRecords`, `gates`, `checks`, `vaultMap`, `subjects`, `evidence`, `lifecycle`, `expiry`, `digests`, `capture`, `extraction`, `standing`, `trust`, `mirror`, `prefilter`, `retrieval`, `recordReads`, `pinnedRead`, `preferenceText`, `dreamPass` and `dreamScan`, each typed by the group interface of its name. `vaultMap` SHALL load `gates/role-tokens.ts` alone and `pageRecords` SHALL load `memory-page-records.ts` alone.
 
 #### Scenario: The handle is opened
 
 - **WHEN** `openRules()` returns
-- **THEN** its keys are the 25 group names and `groups`, each a function
+- **THEN** its keys are the 26 group names and `groups`, each a function
 
 ### Requirement: Every rule operation is a member of one group
 
 Each group method SHALL load exactly the files pinned for its group and return their members, each the identical binding its file declares. Each value the rule lifecycle door exported and `storeSignal` of `signal-state.ts` SHALL be a member of exactly one of the first 20 groups, 300 members in all, except the 22 that left the module. Seventeen of these are the page axes, the block markers, `WriteRefusedError` and `OWNER_SCOPE_WRITES_KEY`, the note mirror and the session codec that earlier changes moved to kernel doors or to `src/core/brain/log.ts`. Five are the mode vocabulary of the search trust gate, which `src/core/search/trust-gate-mode.ts` declares: `SEARCH_TRUST_GATE_MODE`, `SEARCH_TRUST_GATE_MODE_CONFIG`, `SEARCH_TRUST_GATE_MODE_ENV`, `isSearchTrustGateMode` and `resolveSearchTrustGateLegacyEnabled`. No group SHALL hold any of the 22. `groups` SHALL return the members of the named groups in one object.
 
-The groups `retrieval`, `recordReads`, `preferenceText`, `dreamPass` and `dreamScan` are read groups: each member SHALL repeat the identical binding of a member of another group or of a file the design names, so that a reader loads fewer files.
+The groups `retrieval`, `recordReads`, `pinnedRead`, `preferenceText`, `dreamPass` and `dreamScan` are read groups: each member SHALL repeat the identical binding of a member of another group or of a file the design names, so that a reader loads fewer files.
 
 #### Scenario: A group is loaded
 
