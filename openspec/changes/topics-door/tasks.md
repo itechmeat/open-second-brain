@@ -99,7 +99,7 @@ Each slice begins with the failing cases of a missing member and brings the catc
 
 - [x] 5.1 One line of evidence for each of the 15 catches and for the callers of the last row, each with a case or with the reason why no port call lies inside.
 - [x] 5.2 The entries check before the early answers for a missing store and a missing device.
-- [ ] 5.3 The violations of Decision 1 for part 1 in a disposable copy, `bun run boundaries:update` and `bun run boundaries:check`, both with `-- --base origin/main`, the load comparison, `bun run fmt:check`, `bun run check:paths:strict`, `bun run catalog:check`, the full suite in four shards.
+- [x] 5.3 The violations of Decision 1 for part 1 in a disposable copy, `bun run boundaries:update` and `bun run boundaries:check`, both with `-- --base origin/main`, the load comparison, `bun run fmt:check`, `bun run check:paths:strict`, `bun run catalog:check`, the full suite in four shards.
 
 # Part 2
 

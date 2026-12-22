@@ -2,6 +2,7 @@
   "src/cli/brain/verbs/dream.ts": ["src/core/topics/dream-operations.ts"],
   "src/cli/brain/verbs/maintenance.ts": ["src/core/topics/dream-operations.ts"],
   "src/cli/dream/owner.ts": ["src/core/topics/dream-operations.ts"],
+  "src/core/dream/queue/dream-session.ts": ["src/core/dream/queue/operations.ts"],
   "src/mcp/index.ts": ["src/core/topics/dream-operations.ts"],
   "src/mcp/server.ts": ["src/core/topics/dream-operations.ts"],
   "src/mcp/tools.ts": ["src/core/topics/dream-operations.ts"]
