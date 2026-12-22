@@ -41,7 +41,7 @@ The directory `src/core/dream/` SHALL be the declared module `core/dream`, with 
 
 ### Requirement: Every value is a member of a group
 
-`openDream()` SHALL return a handle with the method `groups` and one method for each of its 17 groups: `pass`, `operations`, `scan`, `step`, `staged`, `owner`, `creation`, `run`, `dayLook`, `dayDue`, `dayStatus`, `forget`, `queue`, `queueStatus`, `replayStatus`, `agent` and `executor`. A group method SHALL load exactly its pinned files by literal relative dynamic imports and return the identical bindings they declare. Opening the handle SHALL load no file and hold no state.
+`openDream()` SHALL return a handle with the method `groups` and one method for each of its 18 groups: `pass`, `operations`, `scan`, `step`, `staged`, `owner`, `creation`, `run`, `dayLook`, `dayDue`, `dayStatus`, `forget`, `queue`, `queueStatus`, `replayStatus`, `agent`, `executor` and `executors`. A group method SHALL load exactly its pinned files by literal relative dynamic imports and return the identical bindings they declare. Opening the handle SHALL load no file and hold no state.
 
 #### Scenario: A group is loaded
 
@@ -52,6 +52,11 @@ The directory `src/core/dream/` SHALL be the declared module `core/dream`, with 
 
 - **WHEN** the group `dayLook` resolves in a fresh process
 - **THEN** `due.ts` is not loaded for it
+
+#### Scenario: The queue without an executor
+
+- **WHEN** the group `queue` resolves in a fresh process
+- **THEN** neither the rollup work nor an executor is loaded for it
 
 #### Scenario: A read of the owner
 

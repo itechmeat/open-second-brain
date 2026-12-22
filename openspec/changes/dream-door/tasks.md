@@ -63,7 +63,7 @@ Each of 3.4 to 3.6 begins with the failing rows of G6 for its port and brings th
 
 ## 4. Refusals (design Decision 5)
 
-- [ ] 4.1 One line of evidence for each catch of the unit and of its callers. A line without a case of G6 gets one.
+- [x] 4.1 One line of evidence for each catch of the unit and of its callers. A line without a case of G6 gets one.
 - [x] 4.2 The callers of rule 3 check their members before their block of best effort: `brain reject` before the retirement, the doctor before its loop, `ensure-current.ts`, the summary, the brief and the lane.
 - [x] 4.3 The hook, the server and the worker of Decision 5: a missing member leaves the injection, the handshake and the claim intact and is on standard error by name.
 
@@ -75,11 +75,12 @@ Each of 3.4 to 3.6 begins with the failing rows of G6 for its port and brings th
 ## 6. Door and consumers (design Decision 7)
 
 - [x] 6.1 Write `index.ts`, `open.ts` and `tests/contract/dream-door.test.ts`.
-- [ ] 6.2 Move the commands, then the tools and the server, then the lane and `review-candidates.ts`. Compare load sets after each step.
+- [x] 6.2 Move the commands, then the tools and the server, then the lane and `review-candidates.ts`. Compare load sets after each step.
 - [x] 6.3 `brain settings` and the settings tool load the group `forget` before the write, only when `resolveSettingName` gives `dream.auto`; test the prefixed and the padded name. The writers that never write that key pass the operation that raises.
 - [x] 6.4 Turn the type imports of recorded importers to the door. Pin the recorded edges.
 - [x] 6.5 Write `tests/cli/dream-routes.test.ts`. Lower pins with slack. State the times.
 - [x] 6.6 The members of the group `queue` the board's part of a pass takes, and the context of a work operation with `work` and `boardReads`, built in one place; the hook `beforePass` ends. Tests: `tests/core/brain/dream-queue/queue-additions.test.ts` and `tests/core/brain/dream-pass-steps.test.ts`.
+- [x] 6.7 The members of the group `queue` and the group `executors` the topics take, pinned with what `queue` leaves unloaded.
 
 ## 7. Protocol evidence (design "Contract and tier 2 evidence")
 

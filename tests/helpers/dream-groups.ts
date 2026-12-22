@@ -74,17 +74,29 @@ export const DREAM_GROUPS: Readonly<
   },
   forget: { "./trigger/forget.ts": ["forgetDreamOwnerCheck"] },
   queue: {
-    "./queue/constants.ts": ["DREAM_WORK_STATES"],
+    "./owner/owner.ts": ["readDreamOwner"],
+    "./queue/constants.ts": [
+      "DREAM_WORK_LIFE_OVER_NOTE",
+      "DREAM_WORK_STATES",
+      "askedAgainOccurrence",
+    ],
+    "./queue/operations.ts": ["dreamWorkOperation", "registerDreamWorkOperation"],
     "./queue/queue.ts": [
+      "DreamQueueIncompleteSnapshotError",
       "DreamQueueItemError",
       "DreamQueueUnboundError",
       "approveWork",
       "cancelWork",
+      "closeDuplicateWork",
       "dreamQueueForPass",
       "dreamQueueOn",
       "dreamWorkItemBody",
+      "markAppliedByPlanning",
       "produceWork",
+      "produceWorkBatch",
       "readDreamWork",
+      "readDreamWorkAt",
+      "readDreamWorkLater",
       "recheckAccepted",
       "rejectWork",
       "retryWork",
@@ -142,6 +154,15 @@ export const DREAM_GROUPS: Readonly<
       "withAuthorizedDreamRun",
     ],
     "./queue/serve.ts": ["DREAM_WORK_SERVE_FAILED", "isTakeCall", "runAdmits", "serveTake"],
+  },
+  executors: {
+    "./owner/gate.ts": ["assertDreamOwner"],
+    "./queue/agent-executor.ts": ["runAgentExecutor"],
+    "./queue/decision-executor.ts": [
+      "RELEASE_EGRESS_REFUSED",
+      "RELEASE_SHADOW",
+      "runDecisionExecutor",
+    ],
   },
 };
 
