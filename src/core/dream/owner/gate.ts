@@ -38,7 +38,8 @@ import {
   type StoreHandle,
 } from "../../store/store-open.ts";
 import { resolveConfiguredStoreRoot } from "../../store/store-paths.ts";
-import { DREAM_NOT_OWNER_CODE, DREAM_OWNER_HERE_COMMAND } from "./constants.ts";
+import { DREAM_NOT_OWNER_CODE } from "../../paths/index.ts";
+import { DREAM_OWNER_HERE_COMMAND } from "./constants.ts";
 import type { DreamOwner, DreamOwnerState } from "./fold.ts";
 import {
   claimSeen,

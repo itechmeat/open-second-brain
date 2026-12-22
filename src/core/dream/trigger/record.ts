@@ -27,11 +27,10 @@ import { join } from "node:path";
 
 import { machineConfiguredVault, resolveVault } from "../../config.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
-import { stateRootDir } from "../../runtime/platform-dirs.ts";
+import { stateRootDir, isoDateAt } from "../../paths/index.ts";
 import { STORE_IDENTITY_FILE, STORE_PARTITIONS } from "../../store/constants.ts";
 import { resolveStoreRoot, StoreRootInsideVaultError } from "../../store/store-paths.ts";
 import type { ConfigDiscovery } from "../../types.ts";
-import { isoDate } from "../../brain/time.ts";
 import {
   DREAM_TRIGGER_CLAIM_SUFFIX,
   DREAM_TRIGGER_DIR,
@@ -104,7 +103,7 @@ export interface DreamTriggerRecord {
  * was written under a clock that was ahead, and is ignored).
  */
 export function dreamDayRecordWaits(record: DreamTriggerRecord, nowMs: number): boolean {
-  if (dreamDayClosed(record, isoDate(new Date(nowMs)))) return true;
+  if (dreamDayClosed(record, isoDateAt({ nowMs: nowMs }))) return true;
   if (record.retry_at === null) return false;
   const at = Date.parse(record.retry_at);
   return at > nowMs && at - nowMs <= DREAM_TRIGGER_RETRY_CAP_MS;
@@ -125,7 +124,7 @@ const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 export function isUtcDay(day: string): boolean {
   if (!DAY_RE.test(day)) return false;
   const ms = Date.parse(`${day}T00:00:00.000Z`);
-  return Number.isFinite(ms) && isoDate(new Date(ms)) === day;
+  return Number.isFinite(ms) && isoDateAt({ nowMs: ms }) === day;
 }
 
 /** A record with nothing learned yet, for `storeRoot`. */

@@ -39,6 +39,7 @@
  * observed or did.
  */
 
+import { DREAM_STEP, DREAM_STEP_RUNNABLE, type DreamStep } from "../paths/index.ts";
 import { scanBrain } from "./dream.ts";
 import { DREAM_PHASE, type DreamPhase } from "./dream-phases.ts";
 import { assertDreamOwner, underDreamPassLock } from "./owner/gate.ts";
@@ -46,20 +47,6 @@ import { vaultRelative } from "../brain/paths.ts";
 import { requireHealEnrichment, type DreamHealEnrichment } from "./dream-types.ts";
 import type { ProgressSink } from "../brain/progress.ts";
 import type { Safeguard } from "../brain/policy/index.ts";
-
-/** The units of dream work that are provably runnable on their own. */
-export const DREAM_STEP = Object.freeze({
-  scan: "scan",
-  healEnrich: "heal-enrich",
-} as const);
-
-export type DreamStep = (typeof DREAM_STEP)[keyof typeof DREAM_STEP];
-
-/** Canonical order the refusal message lists the runnable steps in. */
-export const DREAM_STEP_RUNNABLE: ReadonlyArray<DreamStep> = Object.freeze([
-  DREAM_STEP.scan,
-  DREAM_STEP.healEnrich,
-]);
 
 /**
  * Why each reporting label cannot be honoured on its own. One entry per

@@ -11,7 +11,7 @@ import {
   beginsWithDreamSessionLine,
   dreamSessionLine,
   insideDreamSession,
-} from "../../../../src/core/dream/queue/dream-session.ts";
+} from "../../../../src/core/paths/index.ts";
 import {
   appendDreamRunCall,
   checkDreamRun,

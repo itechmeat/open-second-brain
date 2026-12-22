@@ -22,7 +22,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
 import { runAgentExecutor } from "../../../helpers/dream-assembly.ts";
-import { DREAM_RUN_ENV, DREAM_TOKEN_ENV } from "../../../../src/core/dream/queue/dream-session.ts";
+import { DREAM_RUN_ENV, DREAM_TOKEN_ENV } from "../../../../src/core/paths/index.ts";
 import type { DreamWorkItem } from "../../../../src/core/dream/queue/fold.ts";
 import {
   registerDreamWorkOperation,

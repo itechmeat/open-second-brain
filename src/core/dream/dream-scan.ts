@@ -23,13 +23,8 @@ import type {
   ScanResult,
   SignalRecord,
 } from "./dream-plan.ts";
-import {
-  isTombstoned,
-  SUPERSEDED_BY_KEY,
-  buildChainLookup,
-  resolveChainTip,
-} from "../rules/lifecycle/tombstone-read.ts";
-import { chainVerdict } from "../paths/index.ts";
+import { chainVerdict, isTombstoned, resolveChainTip, SUPERSEDED_BY_KEY } from "../paths/index.ts";
+import { buildChainLookup } from "../rules/lifecycle/tombstone-read.ts";
 import { brainDirs, brainDirsOf, collisionCandidateName } from "../brain/paths.ts";
 import {
   legacyMemoryPage,

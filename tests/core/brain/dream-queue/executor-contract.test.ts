@@ -24,7 +24,7 @@ import { agentOperations } from "../../../helpers/dream-assembly.ts";
 import { resolveDreamAgentConfig } from "../../../../src/core/dream/queue/agent-config.ts";
 import { recordDreamAgentVerification } from "../../../../src/core/dream/queue/agent-verified.ts";
 import { runDecisionExecutor } from "../../../../src/core/dream/queue/decision-executor.ts";
-import * as dreamSession from "../../../../src/core/dream/queue/dream-session.ts";
+import * as dreamSession from "../../../../src/core/paths/index.ts";
 import {
   askedOperationNames,
   dreamWorkAsk,
@@ -199,12 +199,12 @@ function produce(): void {
 }
 
 /**
- * The variable of a run's credential beside its id: the `_ENV` export of
- * `dream-session.ts` other than the run id's.
+ * The variable of a run's credential beside its id: the `DREAM_*_ENV` export of
+ * the paths door other than the run id's.
  */
 const CREDENTIAL_ENV = String(
   Object.entries(dreamSession).find(
-    ([name]) => name.endsWith("_ENV") && name !== "DREAM_RUN_ENV",
+    ([name]) => name.startsWith("DREAM_") && name.endsWith("_ENV") && name !== "DREAM_RUN_ENV",
   )?.[1],
 );
 

@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9029404 bytes
-# Maximum unpacked size: 30900964 bytes
+# Maximum packed size: 9030559 bytes
+# Maximum unpacked size: 30905023 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -1195,6 +1195,7 @@ src/core/dream/replay/reconcile.ts
 src/core/dream/replay/records.ts
 src/core/dream/replay/status-view.ts
 src/core/dream/replay/transfer.ts
+src/core/dream/replay/window-ledgers.ts
 src/core/dream/replay/window.ts
 src/core/dream/rollup-ladder.ts
 src/core/dream/salience-gate.ts
@@ -1952,7 +1953,6 @@ src/core/store-migration/detached-launcher.ts
 src/core/store-migration/device-evidence.ts
 src/core/store-migration/device-silence.ts
 src/core/store-migration/device-state-layout.ts
-src/core/store-migration/dream-owner-state.ts
 src/core/store-migration/dry-run.ts
 src/core/store-migration/exporters.ts
 src/core/store-migration/gate-decision.ts

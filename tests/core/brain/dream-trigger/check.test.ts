@@ -29,7 +29,7 @@ import {
   emptyDreamTriggerRecord,
   writeDreamTriggerRecord,
 } from "../../../../src/core/dream/trigger/record.ts";
-import { DREAM_RUN_ENV } from "../../../../src/core/dream/queue/dream-session.ts";
+import { DREAM_RUN_ENV } from "../../../../src/core/paths/index.ts";
 import { readDreamAuto } from "../../../../src/core/dream/trigger/auto.ts";
 import { holdDreamRunClaim } from "../../../../src/core/dream/trigger/outcome.ts";
 import * as localLock from "../../../../src/core/store/local-lock.ts";

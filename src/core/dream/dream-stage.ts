@@ -33,7 +33,7 @@
  * surface because `failed_gates` flips).
  */
 
-import { withConfigFile, type PlatformDirsEnv } from "../paths/index.ts";
+import { withConfigFile, type PlatformDirsEnv, isoSecondAt } from "../paths/index.ts";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -53,7 +53,6 @@ import {
   resolveSalienceThreshold,
   type SalienceGateVerdict,
 } from "./salience-gate.ts";
-import { isoSecond } from "../brain/time.ts";
 import {
   assertLaneWrite,
   lanePageExists,
@@ -425,7 +424,7 @@ function stageUnderConfig(vault: string, opts: DreamStageOptions): DreamStageBun
   const plan = projectDreamPlan(summary);
   const salience = projectSalienceGate(summary.salience_gate);
   const sources = scanSources(vault, opts.configPath);
-  const stagedAt = isoSecond(opts.now);
+  const stagedAt = isoSecondAt({ nowMs: opts.now.getTime() });
   // Second-resolution ids can collide (same --now, same second): take
   // the first free -N suffix instead of overwriting a prior bundle.
   const base = `stage-${stagedAt.replaceAll(/[:T]/g, "").replace("Z", "")}`;
@@ -668,7 +667,11 @@ function applyUnderConfig(
       writeLaneText(
         vault,
         join(dir, "manifest.json"),
-        JSON.stringify({ ...manifest, applied_at: isoSecond(opts.now) }, null, 2) + "\n",
+        JSON.stringify(
+          { ...manifest, applied_at: isoSecondAt({ nowMs: opts.now.getTime() }) },
+          null,
+          2,
+        ) + "\n",
       );
     }
     moveLaneTree(vault, dir, appliedDir, defaultConfigSnapshotGate());
@@ -676,7 +679,7 @@ function applyUnderConfig(
     try {
       appendMetric(vault, {
         surface: "dream_stage",
-        runAt: isoSecond(opts.now),
+        runAt: isoSecondAt({ nowMs: opts.now.getTime() }),
         payload: {
           action: "apply",
           run_id: runId,

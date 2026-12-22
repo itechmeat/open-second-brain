@@ -33,7 +33,7 @@ import {
   readDreamAgentLastRun,
   type DreamAgentLastRun,
 } from "./agent-verified.ts";
-import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
+import type { OwnerProtection } from "../../paths/index.ts";
 import { resolveDefaultConfigPath, type PlatformDirsEnv } from "../../paths/index.ts";
 
 /** Whether this machine has a verified dream agent command (design D5 of `dream-launched-agent`). */

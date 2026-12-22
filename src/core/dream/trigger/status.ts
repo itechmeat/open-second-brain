@@ -11,7 +11,7 @@
 import { discoverConfig } from "../../config.ts";
 import { dreamOwnerStatus } from "../owner/status.ts";
 import { openDreamOwnerStore } from "../owner/gate.ts";
-import { isoDate } from "../../brain/time.ts";
+import { isoDateAt } from "../../paths/index.ts";
 import { DREAM_AUTO_ENV, dreamAutoOffByEnv } from "./constants.ts";
 import { readDreamAuto } from "./auto.ts";
 import {
@@ -51,7 +51,7 @@ export function dreamDayStatus(
   } = {},
 ): DreamDayStatus {
   const env = options.env ?? process.env;
-  const today = isoDate(new Date(options.now ?? Date.now()));
+  const today = isoDateAt({ nowMs: options.now ?? Date.now() });
   const owner = dreamOwnerStatus(vault, { look: false }, configPath);
   let setting: boolean | null = null;
   const opened = openDreamOwnerStore(vault, configPath);

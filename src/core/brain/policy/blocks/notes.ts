@@ -9,7 +9,8 @@
 
 import type { BrainConfig, BrainNotesConfig, ResolvedBrainNotesConfig } from "../../types.ts";
 import { BrainConfigError } from "../errors.ts";
-import { describe, requireArrayField } from "../field-checks.ts";
+import { describe } from "../../../text/index.ts";
+import { requireArrayField } from "../field-checks.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
 
 const BLOCK = "notes";

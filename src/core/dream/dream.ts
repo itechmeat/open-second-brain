@@ -55,7 +55,7 @@
 
 import { vaultRelativeOf } from "../brain/no-vault.ts";
 import { withLogReadPass } from "../brain/log-days.ts";
-import { withConfigFile } from "../paths/index.ts";
+import { withConfigFile, compactRunStampAt, isoDateAt } from "../paths/index.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
@@ -71,11 +71,8 @@ import {
 import { planAutoRetires } from "./dream-plan-retires.ts";
 import { planTopics, topicKeyContentionWarnings } from "./dream-plan-topics.ts";
 import type { PlanState, ScanResult } from "./dream-plan.ts";
-import {
-  planCrossTopicRules,
-  readCrossTopicLedger,
-  resolveCrossTopicConfig,
-} from "./dream-plan-cross-topic.ts";
+import { readCrossTopicLedger } from "./replay/window-ledgers.ts";
+import { planCrossTopicRules, resolveCrossTopicConfig } from "./dream-plan-cross-topic.ts";
 import { planRefresh, scanApplyEvidence } from "./dream-refresh.ts";
 import { writeDreamLog } from "./dream-report.ts";
 import { assertDreamOwner, underDreamPassLock } from "./owner/gate.ts";
@@ -127,7 +124,6 @@ import {
   type DreamQueuePass,
 } from "./queue/pass.ts";
 import { withDestructiveSnapshot } from "../snapshots/snapshot-gate.ts";
-import { compactRunStamp, isoDate } from "../brain/time.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../brain/types.ts";
 
 // ----- Public surface ------------------------------------------------------
@@ -535,7 +531,13 @@ function dreamRun(
   const replay = openReplayPass(vault, store, opts, now, runId, owner?.device ?? null);
   if (replay === null) {
     return dreamWindow(
-      { ...base, day: isoDate(now), instant: now, replay: false, scanOpen: true },
+      {
+        ...base,
+        day: isoDateAt({ nowMs: now.getTime() }),
+        instant: now,
+        replay: false,
+        scanOpen: true,
+      },
       configPath,
     );
   }
@@ -1192,5 +1194,5 @@ function formatRunId(d: Date): string {
   // <reason>-YYYY-MM-DD-HHMMSS. The prefix is the snapshot-reason
   // constant rather than a literal, so the archive's filename and the
   // provenance stamped into its sidecar are one string.
-  return `${BRAIN_SNAPSHOT_REASON.dream}-${compactRunStamp(d)}`;
+  return `${BRAIN_SNAPSHOT_REASON.dream}-${compactRunStampAt({ nowMs: d.getTime() })}`;
 }

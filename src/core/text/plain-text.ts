@@ -214,3 +214,12 @@ export function compress(text: string): string {
   }
   return out;
 }
+
+/** What a value is, in the words a refusal prints: its kind, and a scalar itself. */
+export function describe(value: unknown): string {
+  if (value === null) return "null";
+  if (value === undefined) return "undefined";
+  if (Array.isArray(value)) return `array(${value.length})`;
+  if (typeof value === "object") return "object";
+  return `${typeof value}(${JSON.stringify(value)})`;
+}

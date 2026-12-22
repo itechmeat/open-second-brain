@@ -29,7 +29,7 @@ import { runAgentSession, type AgentSessionRun } from "./agent-executor.ts";
 import { dreamAgentStateDir, recordDreamAgentVerification } from "./agent-verified.ts";
 import { registerDreamWorkOperation } from "./operations.ts";
 import { dreamQueueOn, produceWork, readDreamWork } from "./queue.ts";
-import { DREAM_WORK_ANSWER, DREAM_WORK_FINISH, DREAM_WORK_TAKE } from "./dream-session.ts";
+import { DREAM_WORK_ANSWER, DREAM_WORK_FINISH, DREAM_WORK_TAKE } from "../../paths/index.ts";
 
 export const AGENT_CHECK_OPERATION = "agent-check";
 /** The longest a check waits for its session. */

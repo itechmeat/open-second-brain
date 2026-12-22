@@ -46,9 +46,9 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-graduatio
 
 ## 2. Names and ledgers (design Decisions 3 and 6)
 
-- [ ] 2.1 Write `tests/contract/dream-direction.test.ts` with the measured edges as its list.
-- [ ] 2.2 Move the names of Decision 3 to their homes, with a test of equal results for the time forms. Update the inventory of `tests/contract/kernel-doors.test.ts`, `docs/modules/core/paths.md` and `docs/modules/core/text.md`, delete the exception of `core/brain/sessions`, and compare the load set of every point that loads one of the names.
-- [ ] 2.3 Cut the two ledger readers into `replay/window-ledgers.ts`. Compare the load sets of `set-primary`, `brain note`, `store status` and `active-inject`.
+- [x] 2.1 Write `tests/contract/dream-direction.test.ts` with the measured edges as its list.
+- [x] 2.2 Move the names of Decision 3 to their homes, with a test of equal results for the time forms. Update the inventory of `tests/contract/kernel-doors.test.ts`, `docs/modules/core/paths.md` and `docs/modules/core/text.md`, delete the exception of `core/brain/sessions`, and compare the load set of every point that loads one of the names.
+- [x] 2.3 Cut the two ledger readers into `replay/window-ledgers.ts`. Compare the load sets of `set-primary`, `brain note`, `store status` and `active-inject`.
 
 ## 3. Ports (design Decision 4)
 

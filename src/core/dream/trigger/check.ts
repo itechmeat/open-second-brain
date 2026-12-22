@@ -14,15 +14,14 @@
  *
  * It never fails its caller: every throw is swallowed and named on the
  * standard error stream. It does not run inside a dream session (the
- * marker of `dream-queue/dream-session.ts`), nor on a machine whose
+ * marker of `core/paths/session-adapter.ts`), nor on a machine whose
  * environment turns automatic dream off (`OPEN_SECOND_BRAIN_DREAM_AUTO`).
  */
 
 import { statSync } from "node:fs";
 
 import type { ConfigDiscovery } from "../../types.ts";
-import { insideDreamSession } from "../queue/dream-session.ts";
-import { isoDate } from "../../brain/time.ts";
+import { insideDreamSession, isoDateAt } from "../../paths/index.ts";
 import { dreamAutoOffByEnv } from "./constants.ts";
 import type { DetachedCommandLauncher } from "../../store-migration/detached-launcher.ts";
 import type { DreamDayCheckResult } from "./due.ts";
@@ -79,7 +78,7 @@ function check(config: ConfigDiscovery, options: DreamDayCheckOptions): DreamDay
   // Keyed by the machine config's root even when `options.vault` (a server's `--vault`) names another vault.
   const { storeRoot, recordPath } = dreamTriggerLocation(config, env);
   const nowMs = now();
-  const today = isoDate(new Date(nowMs));
+  const today = isoDateAt({ nowMs: nowMs });
   const record = readDreamTriggerRecord(recordPath, storeRoot);
   if (record !== null) {
     const checkedToday = record.owner_checked_day === today;

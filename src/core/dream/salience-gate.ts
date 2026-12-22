@@ -62,7 +62,7 @@ import { vaultRelativeOf } from "../brain/no-vault.ts";
 import { computeConfidence } from "../rules/confidence.ts";
 import { computeLessons } from "../rules/lessons.ts";
 import { observedReuseRates } from "../audit/observed-use.ts";
-import { describe as describeValue } from "../brain/policy/field-checks.ts";
+import { describe as describeValue } from "../text/index.ts";
 import type { BrainConfig, BrainPreference } from "../brain/types.ts";
 
 /** Share of the score the decayed outcome mass can buy. */

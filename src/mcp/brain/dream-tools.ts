@@ -23,8 +23,8 @@ import {
 } from "../../core/topics/decide-auto.ts";
 import { readBoardDreamLogs } from "../../core/board/dream-reads.ts";
 import type { ProgressSink } from "../../core/brain/progress.ts";
+import { DREAM_GATE_NAMES } from "../../core/paths/index.ts";
 import {
-  DREAM_GATE_NAMES,
   DreamGateOverrideError,
   validateDreamGateOverrides,
 } from "../../core/dream/dream-gates.ts";

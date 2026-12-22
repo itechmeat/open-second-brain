@@ -20,7 +20,7 @@ import {
   readDreamWork,
   type DreamQueue,
 } from "../../../../src/core/dream/queue/queue.ts";
-import * as dreamSession from "../../../../src/core/dream/queue/dream-session.ts";
+import * as dreamSession from "../../../../src/core/paths/index.ts";
 import { createDreamRun } from "../../../../src/core/dream/queue/run-record.ts";
 import { writeVaultPointer } from "../../../../src/core/brain/portability/pointer.ts";
 import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
@@ -174,7 +174,7 @@ export async function fakeAgent(
   const { record, ...credential } = run;
   const credentialEnv = String(
     Object.entries(dreamSession).find(
-      ([name]) => name.endsWith("_ENV") && name !== "DREAM_RUN_ENV",
+      ([name]) => name.startsWith("DREAM_") && name.endsWith("_ENV") && name !== "DREAM_RUN_ENV",
     )?.[1],
   );
   const opened = openDreamExecutor({

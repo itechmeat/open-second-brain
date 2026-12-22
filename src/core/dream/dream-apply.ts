@@ -55,7 +55,7 @@ import {
   storePreferenceEntry,
 } from "../rules/preference-store.ts";
 import { writePreferenceTxn } from "../rules/preference-txn.ts";
-import { isoSecond } from "../brain/time.ts";
+import { isoSecondAt } from "../paths/index.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import {
   BRAIN_LOG_EVENT_KIND,
@@ -266,8 +266,10 @@ function writePreferences(
         slug: np.slug,
         topic: np.topic,
         principle: np.principle,
-        created_at: isoSecond(now),
-        unconfirmed_until: isoSecond(addDays(now, cfg.dream.unconfirmed_window_days)),
+        created_at: isoSecondAt({ nowMs: now.getTime() }),
+        unconfirmed_until: isoSecondAt({
+          nowMs: addDays(now, cfg.dream.unconfirmed_window_days).getTime(),
+        }),
         status: BRAIN_PREFERENCE_STATUS.unconfirmed,
         evidenced_by: np.evidencedBy,
         // No evidence yet → Wilson lower bound on (0, 0) is 0. Pre-
@@ -318,8 +320,10 @@ function writePreferences(
         slug: ct.slug,
         topic: ct.topic,
         principle: ct.principle,
-        created_at: isoSecond(now),
-        unconfirmed_until: isoSecond(addDays(now, cfg.dream.unconfirmed_window_days)),
+        created_at: isoSecondAt({ nowMs: now.getTime() }),
+        unconfirmed_until: isoSecondAt({
+          nowMs: addDays(now, cfg.dream.unconfirmed_window_days).getTime(),
+        }),
         status: BRAIN_PREFERENCE_STATUS.unconfirmed,
         evidenced_by: ct.evidencedBy,
         // No evidence yet, matching the topic plan's pre-seeding.
@@ -603,7 +607,7 @@ function executeRetires(
       // a low-recall superseded ancestor as a dedicated audit event.
       if (r.chainDecay) {
         appendLogEvent(vault, {
-          timestamp: isoSecond(now),
+          timestamp: isoSecondAt({ nowMs: now.getTime() }),
           eventType: BRAIN_LOG_EVENT_KIND.chainDecay,
           body: {
             preference: `[[${id}]]`,

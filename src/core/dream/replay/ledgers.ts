@@ -19,15 +19,12 @@ import { compareRecords, type StoreRecord } from "../../store/envelope.ts";
 import {
   CROSS_TOPIC_LEDGER_VERSION,
   readCrossTopicLedger,
-  type CrossTopicLedger,
-} from "../dream-plan-cross-topic.ts";
-import { crossTopicLedgerPath, rollupLedgerPath } from "../../state/machine-state-paths.ts";
-import {
   readRollupLedger,
   ROLLUP_LEDGER_VERSION,
-  type RollupLadderPlan,
-  type RollupLedger,
-} from "../rollup-ladder.ts";
+} from "./window-ledgers.ts";
+import type { CrossTopicLedger, RollupLedger } from "./window-ledgers.ts";
+import { crossTopicLedgerPath, rollupLedgerPath } from "../../state/machine-state-paths.ts";
+import { type RollupLadderPlan } from "../rollup-ladder.ts";
 import { DREAM_CROSS_TOPIC_SPENT_KIND, DREAM_ROLLUP_BASELINE_KIND } from "./records.ts";
 
 /** The effect id of an effect of a window: sha256 of `[window, kind, subject]` (design D4). */

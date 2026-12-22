@@ -48,7 +48,7 @@ import {
   resolveSafeguardTimeoutMs,
   SAFEGUARD_DEFAULT_TIMEOUT_SECONDS,
 } from "../../brain/policy/index.ts";
-import { isoDate } from "../../brain/time.ts";
+import { isoDateAt } from "../../paths/index.ts";
 import { readDreamAuto } from "./auto.ts";
 import { claimMadeAt, createClaim, releaseClaim, removeClaimIf, type ClaimSeen } from "./claim.ts";
 import {
@@ -128,7 +128,7 @@ function failedAttempt(
   // recorded), never an earlier day another pass closed. A day ahead of
   // the clock stays the record's day.
   const startedMs = Date.parse(r.last_run?.started_at ?? "");
-  const attemptDay = isoDate(new Date(Number.isFinite(startedMs) ? startedMs : now));
+  const attemptDay = isoDateAt({ nowMs: Number.isFinite(startedMs) ? startedMs : now });
   return {
     ...r,
     day: r.day !== null && r.day > attemptDay ? r.day : attemptDay,
@@ -191,7 +191,7 @@ export function dueDreamDayCheck(input: DueCheckInput): DreamDayCheckResult {
   const launcher = requireDetachedLauncher(input.launcher, "dream day check");
   const { config, storeRoot, recordPath } = input;
   const nowMs = input.now();
-  const today = isoDate(new Date(nowMs));
+  const today = isoDateAt({ nowMs: nowMs });
   const update = (change: (r: DreamTriggerRecord) => DreamTriggerRecord | null) =>
     updateDreamTriggerRecord(recordPath, storeRoot, change);
 

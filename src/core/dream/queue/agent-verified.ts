@@ -9,7 +9,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { processDirsEnv, stateRootDir } from "../../runtime/platform-dirs.ts";
+import { stateRootDir } from "../../paths/index.ts";
+import { processDirsEnv } from "../../runtime/platform-dirs.ts";
 import { dreamAgentCommandHash, type DreamAgentCommand } from "./agent-config.ts";
 
 /** `<state root>/dream`: the machine's dream agent state. */

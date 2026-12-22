@@ -19,10 +19,10 @@
  */
 
 import { SafeguardAbortError, type Safeguard } from "../../brain/policy/index.ts";
-import type { CrossTopicLedger } from "../dream-plan-cross-topic.ts";
+import type { CrossTopicLedger, RollupLedger } from "./window-ledgers.ts";
 import type { DreamOptions, DreamRunSummary, DreamWarning } from "../dream-types.ts";
-import type { RollupLadderPlan, RollupLedger } from "../rollup-ladder.ts";
-import { isoDate } from "../../brain/time.ts";
+import type { RollupLadderPlan } from "../rollup-ladder.ts";
+import { isoDateAt } from "../../paths/index.ts";
 import type { BrainConfig } from "../../brain/types.ts";
 import { readStoreLogEvents } from "../../store/read/log-events.ts";
 import { withStoreReadView } from "../../store/read/read-view.ts";
@@ -186,7 +186,7 @@ export function replayWindows(input: {
 }): { readonly summary: DreamRunSummary; readonly windows: ReplayWindows } {
   const { pass, vault } = input;
   const deadline = Date.now() + (input.cfg.dream.replay_budget_ms ?? DEFAULT_REPLAY_BUDGET_MS);
-  const today = isoDate(pass.now);
+  const today = isoDateAt({ nowMs: pass.now.getTime() });
   let state = readReplayState(pass);
   // A clock that reads earlier than a window this brain already admitted
   // or covered would evaluate an earlier day after a later one: the pass

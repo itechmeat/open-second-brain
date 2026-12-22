@@ -6,12 +6,12 @@
 
 import { buildLinkCandidateManifest, type LinkCandidateManifest } from "../vault.ts";
 import { gatedOwnerScopeView } from "../brain/owner-scope-view.ts";
+import { readRollupLedger } from "./replay/window-ledgers.ts";
+import type { RollupLedger } from "./replay/window-ledgers.ts";
 import {
   planRollupLadder,
-  readRollupLedger,
   resolveRollupThresholds,
   type RollupLadderPlan,
-  type RollupLedger,
 } from "./rollup-ladder.ts";
 import type { BrainConfig } from "../brain/types.ts";
 

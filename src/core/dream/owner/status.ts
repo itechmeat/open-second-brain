@@ -5,7 +5,8 @@
  * (design D3) and counts as the catch-up of the claim settle rule.
  */
 
-import { UNCONFIGURED_AGENT_NAME, resolveAgentName } from "../../config.ts";
+import { UNCONFIGURED_AGENT_NAME } from "../../paths/index.ts";
+import { resolveAgentName } from "../../config.ts";
 import { loadBrainConfig } from "../../brain/policy/load.ts";
 import { lookAtDreamOwner, openDreamOwnerStore } from "./gate.ts";
 import type { DreamOwnerRequestOutcome } from "./fold.ts";

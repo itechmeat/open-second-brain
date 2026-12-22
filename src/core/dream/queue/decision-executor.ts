@@ -67,7 +67,7 @@ import {
   type DreamQueue,
   type TakenItem,
 } from "./queue.ts";
-import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
+import type { OwnerProtection } from "../../paths/index.ts";
 import { resolveDefaultConfigPath, type PlatformDirsEnv } from "../../paths/index.ts";
 
 /** The agent an answer of this executor names. */

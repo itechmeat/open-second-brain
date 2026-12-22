@@ -14,7 +14,8 @@
 
 import type { BrainRecallInjectConfig, RecallSliceSpec } from "../../types.ts";
 import { BrainConfigError } from "../errors.ts";
-import { describe, readBoundedInt, requireArrayField } from "../field-checks.ts";
+import { describe } from "../../../text/index.ts";
+import { readBoundedInt, requireArrayField } from "../field-checks.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
 
 const BLOCK = "recall_inject";

@@ -16,7 +16,7 @@
  *  - An operation without `serve` is handed its stored payload, as before.
  */
 
-import { DREAM_WORK_TAKE } from "./dream-session.ts";
+import { DREAM_WORK_TAKE } from "../../paths/index.ts";
 import { fairTakeOrder, type DreamWorkShare } from "./fair-share.ts";
 import type { DreamWorkItem } from "./fold.ts";
 import {

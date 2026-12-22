@@ -35,14 +35,8 @@ import {
 import { findProgram, runProgram, type RunProgramResult } from "../../runtime/run-program.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
 import type { DreamOwner } from "../owner/fold.ts";
-import {
-  DREAM_EXECUTOR_SERVER_NAME,
-  DREAM_RUN_ENV,
-  DREAM_TOKEN_ENV,
-  DREAM_WORK_TAKE,
-  dreamSessionTask,
-  insideDreamSession,
-} from "./dream-session.ts";
+import type { OwnerProtection } from "../../paths/index.ts";
+import { dreamSessionTask } from "./dream-session.ts";
 import { resolveDreamAgentConfig, type DreamAgentCommand } from "./agent-config.ts";
 import {
   dreamAgentStateDir,
@@ -66,8 +60,15 @@ import {
   type DreamRunCall,
 } from "./run-record.ts";
 import { closeStaleWork, serveReadyWork } from "./serve.ts";
-import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
-import { resolveDefaultConfigPath, type PlatformDirsEnv } from "../../paths/index.ts";
+import {
+  resolveDefaultConfigPath,
+  type PlatformDirsEnv,
+  DREAM_EXECUTOR_SERVER_NAME,
+  DREAM_RUN_ENV,
+  DREAM_TOKEN_ENV,
+  DREAM_WORK_TAKE,
+  insideDreamSession,
+} from "../../paths/index.ts";
 
 /** Time kept back from the caller's deadline for the pass that follows. */
 export const DREAM_AGENT_RESERVE_MS = 90_000;

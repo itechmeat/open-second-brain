@@ -22,7 +22,7 @@ import { searchMembers } from "./search-members.ts";
 
 export const { DREAM_MODEL_BUDGET_MS, decideBudgetWithin } = decide;
 export const { DREAM_AGENT_MIN_MS, agentOperations } = executor;
-export const { DREAM_STEP, DREAM_STEP_RUNNABLE } = step;
+export { DREAM_STEP, DREAM_STEP_RUNNABLE } from "../../src/core/paths/index.ts";
 export { DreamStepNotRunnableError } from "../../src/core/dream/dream-step.ts";
 export type { PrepareClosedQuestionsOptions } from "../../src/core/topics/decide-auto.ts";
 export type {

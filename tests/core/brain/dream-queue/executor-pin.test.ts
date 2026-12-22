@@ -23,7 +23,7 @@ import { agentOperations } from "../../../helpers/dream-assembly.ts";
 import { resolveDreamAgentConfig } from "../../../../src/core/dream/queue/agent-config.ts";
 import { recordDreamAgentVerification } from "../../../../src/core/dream/queue/agent-verified.ts";
 import { runDecisionExecutor } from "../../../../src/core/dream/queue/decision-executor.ts";
-import * as dreamSession from "../../../../src/core/dream/queue/dream-session.ts";
+import * as dreamSession from "../../../../src/core/paths/index.ts";
 import { queueStatusAt } from "../../../../src/core/dream/queue/queue.ts";
 import { createDreamRun } from "../../../../src/core/dream/queue/run-record.ts";
 import { executorFor, waitingByOperation } from "../../../../src/core/dream/queue/status-view.ts";
@@ -113,7 +113,7 @@ function sevenItems(): void {
 /** The variable of a run's credential beside its id. */
 const CREDENTIAL_ENV = String(
   Object.entries(dreamSession).find(
-    ([name]) => name.endsWith("_ENV") && name !== "DREAM_RUN_ENV",
+    ([name]) => name.startsWith("DREAM_") && name.endsWith("_ENV") && name !== "DREAM_RUN_ENV",
   )?.[1],
 );
 

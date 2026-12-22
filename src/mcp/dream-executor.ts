@@ -35,8 +35,8 @@ import {
   DREAM_WORK_ANSWER,
   DREAM_WORK_FINISH,
   DREAM_WORK_TAKE,
-  dreamSessionTask,
-} from "../core/dream/queue/dream-session.ts";
+} from "../core/paths/index.ts";
+import { dreamSessionTask } from "../core/dream/queue/dream-session.ts";
 import type { DreamWorkItem } from "../core/dream/queue/fold.ts";
 import {
   dreamWorkAsk,

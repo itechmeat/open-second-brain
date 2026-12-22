@@ -41,7 +41,7 @@ import {
 } from "../queue/status-view.ts";
 import { daysBehind, readConfiguredReplay } from "../replay/behind.ts";
 import { DreamReplayUnreadableError } from "../replay/pass.ts";
-import { isoDate } from "../../brain/time.ts";
+import { isoDateAt } from "../../paths/index.ts";
 import {
   DREAM_TRIGGER_CLAIM_GRACE_MS,
   DREAM_TRIGGER_RETRY_BASE_MS,
@@ -65,8 +65,7 @@ import {
   type DreamRunOutcome,
   type DreamTriggerRecord,
 } from "./record.ts";
-import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import type { PlatformDirsEnv, OwnerProtection } from "../../paths/index.ts";
 
 /** What the replay says after a pass; `null` for a brain the replay does not serve. */
 export type ReplayFacts =
@@ -233,7 +232,7 @@ export function decideDayOutcome(input: {
           message: `a store lock stayed busy in two passes in a row: ${input.end.message}`,
         }
       : input.end;
-  const day = isoDate(startedAt);
+  const day = isoDateAt({ nowMs: startedAt.getTime() });
   const run = (outcome: DreamRunOutcome) => ({
     started_at: startedAt.toISOString(),
     ended_at: endedAt.toISOString(),

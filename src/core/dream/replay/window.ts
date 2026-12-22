@@ -10,7 +10,7 @@ import {
   type EvidenceDay,
 } from "../../rules/evidence-read.ts";
 import type { BrainLogEntry } from "../../brain/log.ts";
-import { isoDate } from "../../brain/time.ts";
+import { isoDateAt } from "../../paths/index.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../brain/types.ts";
 import { normaliseWikilinkTarget, parseWikilink } from "../../brain/wikilink.ts";
 
@@ -56,7 +56,7 @@ export function createWindowContext<Evidence = WindowEvidence>(
   return {
     instant: new Date(instant),
     wallClock: new Date(),
-    day: isoDate(instant),
+    day: isoDateAt({ nowMs: instant.getTime() }),
     signals,
     final: true,
     get evidence() {

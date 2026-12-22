@@ -19,19 +19,17 @@
  * pass with no counter movement writes no ledger and emits no rollup.
  */
 
-import { existsSync, readFileSync } from "node:fs";
-
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { buildNeedsLlmStep, type NeedsLlmStep } from "../brain/llm-step.ts";
 import { linkCandidateSchemaHint, type LinkCandidateManifest } from "../vault.ts";
 import type { BrainConfig } from "../brain/types.ts";
+import {
+  DEFAULT_FACT_ROLLUP_THRESHOLD,
+  DEFAULT_ROLLUP_IDENTITY_THRESHOLD,
+} from "../paths/index.ts";
 import { rollupLedgerPath } from "../state/machine-state-paths.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
-
-/** New facts since the last rollup that trigger a fact -> rollup step. */
-export const DEFAULT_FACT_ROLLUP_THRESHOLD = 20;
-/** New fact-rollups since the last rollup that trigger a rollup -> identity step. */
-export const DEFAULT_ROLLUP_IDENTITY_THRESHOLD = 5;
+import { ROLLUP_LEDGER_VERSION, type RollupLedger } from "./replay/window-ledgers.ts";
 
 /** Ladder rung names, base to top. `identity` is the highest tier weight. */
 export const ROLLUP_TIER = Object.freeze({
@@ -40,26 +38,12 @@ export const ROLLUP_TIER = Object.freeze({
   identity: "identity",
 } as const);
 
-/** On-disk ledger schema version. */
-export const ROLLUP_LEDGER_VERSION = 1;
-
 /** Resolved thresholds, one per firing rung. */
 export interface RollupThresholds {
   /** fact -> rollup. */
   readonly fact: number;
   /** rollup -> identity. */
   readonly identity: number;
-}
-
-/**
- * Persisted counter state. `baselines[tier]` is the rung's source count
- * the last time it fired; `produced[tier]` is the cumulative number of
- * rollups the rung has emitted (the next rung's source count).
- */
-export interface RollupLedger {
-  readonly version: number;
-  readonly baselines: Readonly<Record<string, number>>;
-  readonly produced: Readonly<Record<string, number>>;
 }
 
 /**
@@ -132,22 +116,6 @@ export function resolveRollupThresholds(cfg: BrainConfig): RollupThresholds {
     fact: block?.fact_threshold ?? DEFAULT_FACT_ROLLUP_THRESHOLD,
     identity: block?.identity_threshold ?? DEFAULT_ROLLUP_IDENTITY_THRESHOLD,
   });
-}
-
-/** Read the ledger, or null when absent or unparseable (treated as fresh). */
-export function readRollupLedger(vault: string | null): RollupLedger | null {
-  const path = rollupLedgerPath(vault);
-  if (!existsSync(path)) return null;
-  try {
-    const parsed = JSON.parse(readFileSync(path, "utf8")) as Partial<RollupLedger>;
-    return Object.freeze({
-      version: typeof parsed.version === "number" ? parsed.version : ROLLUP_LEDGER_VERSION,
-      baselines: Object.freeze({ ...parsed.baselines }),
-      produced: Object.freeze({ ...parsed.produced }),
-    });
-  } catch {
-    return null;
-  }
 }
 
 /** Persist the ledger. Called only when a rung fired. */

@@ -78,26 +78,19 @@ export { snapshotsDir, snapshotPath } from "../state/machine-state-paths.ts";
 // CLI verb and the MCP tool are both adapters over them, and an adapter
 // that has to reach past this surface is how a capability ends up with no
 // operator reach at all.
-export {
-  DREAM_STEP,
-  DREAM_STEP_RUNNABLE,
-  DreamStepNotRunnableError,
-  runDreamStep,
-} from "../dream/dream-step.ts";
+export { DREAM_STEP, DREAM_STEP_RUNNABLE, DREAM_GATE, DREAM_GATE_NAMES } from "../paths/index.ts";
+export type { DreamStep, DreamGateName } from "../paths/index.ts";
+export { DreamStepNotRunnableError, runDreamStep } from "../dream/dream-step.ts";
 export type {
-  DreamStep,
   DreamStepResult,
   DreamScanStepResult,
   DreamHealEnrichStepResult,
 } from "../dream/dream-step.ts";
 export {
-  DREAM_GATE,
-  DREAM_GATE_NAMES,
   DreamGateOverrideError,
   parseDreamGateOverrides,
   validateDreamGateOverrides,
 } from "../dream/dream-gates.ts";
-export type { DreamGateName } from "../dream/dream-gates.ts";
 export type { DreamGateOverrides, DreamOptions } from "../dream/dream.ts";
 
 // ----- Active-preferences digest --------------------------------------------

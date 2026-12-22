@@ -31,7 +31,7 @@
  * Anything malformed is rejected and listed, never applied.
  */
 
-import { isValidDeviceId } from "../../config.ts";
+import { isValidDeviceId } from "../../paths/index.ts";
 import type { StoreRecord } from "../../store/envelope.ts";
 import { prepareRecords, recordAuthority, type RejectedRecord } from "../../store/fold.ts";
 import { isUlid } from "../../store/ulid.ts";

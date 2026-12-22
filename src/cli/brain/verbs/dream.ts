@@ -30,13 +30,12 @@ import "../../../core/board/dream-operations.ts";
 import { resolveAgentName, defaultConfigPath } from "../../../core/config.ts";
 import { dream, type DreamGateOverrides } from "../../../core/dream/dream.ts";
 import { CountGuardError, assertExpectedCount } from "../../../core/brain/count-guard.ts";
+import { DREAM_GATE_NAMES, DREAM_STEP_RUNNABLE } from "../../../core/paths/index.ts";
 import {
-  DREAM_GATE_NAMES,
   DreamGateOverrideError,
   parseDreamGateOverrides,
 } from "../../../core/dream/dream-gates.ts";
 import {
-  DREAM_STEP_RUNNABLE,
   DreamStepNotRunnableError,
   runDreamStep,
   type DreamStepResult,

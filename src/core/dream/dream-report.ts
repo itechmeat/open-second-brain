@@ -14,13 +14,14 @@
 
 import { vaultRelativeOf } from "../brain/no-vault.ts";
 import { preferenceSlug, type PlanState, type ScanResult } from "./dream-plan.ts";
-import { writeCrossTopicLedger, type CrossTopicLedger } from "./dream-plan-cross-topic.ts";
+import type { CrossTopicLedger } from "./replay/window-ledgers.ts";
+import { writeCrossTopicLedger } from "./dream-plan-cross-topic.ts";
 import type { RefreshResult } from "./dream-refresh.ts";
 import { WORKRUN_PHASE, type WorkrunHandle } from "./dream-workrun.ts";
 import { appendLogEvents, type BrainLogEntry } from "../brain/log.ts";
 import type { ReconcileOutcomes } from "./reconcile-outcomes.ts";
 import { writeRollupLedger, type RollupLadderPlan } from "./rollup-ladder.ts";
-import { isoSecond } from "../brain/time.ts";
+import { isoSecondAt } from "../paths/index.ts";
 import { renderPrefLink } from "../brain/wikilink.ts";
 import { effectId } from "./replay/ledgers.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../brain/types.ts";
@@ -280,7 +281,7 @@ function createStampCursor(now: Date): () => string {
   return () => {
     const ts = new Date(cursorMs);
     cursorMs += EVENT_STAMP_STEP_MS;
-    return isoSecond(ts);
+    return isoSecondAt({ nowMs: ts.getTime() });
   };
 }
 
