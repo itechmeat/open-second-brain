@@ -99,12 +99,12 @@ function configPath(env: InstallEnv): string {
   return join(dir, CONFIG_FILENAME);
 }
 
-/** Whether something of that name is there, a link whose file is away included. */
+/** Whether the file is there; one that cannot be looked at, its folder being away, counts. */
 function hasEntry(path: string): boolean {
   try {
-    return lstatSync(path, { throwIfNoEntry: false }) !== undefined;
+    return hostFileExists(path);
   } catch {
-    return false;
+    return true;
   }
 }
 

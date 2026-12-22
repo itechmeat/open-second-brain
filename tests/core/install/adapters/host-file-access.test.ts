@@ -239,6 +239,20 @@ describe.skipIf(IS_WINDOWS)("the configuration file of a host", () => {
     expect(readFileSync(real, "utf8")).toBe("{}");
   });
 
+  test.skipIf(IS_WINDOWS)(
+    "an opencode.json link to a removed file does not hide the .jsonc",
+    () => {
+      const dir = join(env.home, ".config/opencode");
+      const file = join(dir, "opencode.jsonc");
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(file, "{ // kept\n}\n");
+      install("opencode");
+      symlinkSync(join(root, "elsewhere", "removed.json"), join(dir, "opencode.json"));
+      uninstall("opencode");
+      expect(readFileSync(file, "utf8")).not.toContain("open-second-brain");
+    },
+  );
+
   test("the configuration opencode no longer reads keeps its mode when our keys leave it", () => {
     const file = join(env.home, ".config/opencode/mcp.json");
     mkdirSync(dirname(file), { recursive: true });
