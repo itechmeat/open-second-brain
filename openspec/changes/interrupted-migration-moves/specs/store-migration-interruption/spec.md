@@ -34,19 +34,21 @@ A rollback SHALL leave every entry of `Brain/` whole or missing wherever it stop
 
 A removal of the legacy tree SHALL delete a source file only while the archive holds the same bytes, and SHALL never delete an archive because the source differs from it. The same SHALL hold when the tree is put back.
 
-A removal that finds its target in the archive SHALL complete the move, on one volume as across two: it keeps every version it replaces beside the archive and names that folder in its report. When it cannot keep a version, it SHALL stop before it replaces it and leave the root in the vault.
-
 #### Scenario: The deletion of the source stops
 
 - **WHEN** a removal with its archive on another volume stops while it deletes the source, and is run again
 - **THEN** it finishes, and every item that was in the legacy tree is in the archive or the store
 
-#### Scenario: The target is already in the archive
-
-- **WHEN** a removal is run again after sync brought back a root that is already in the archive
-- **THEN** the archive holds the version of the vault, and the version it replaced is kept beside the archive
-
 #### Scenario: A file in the vault is its archived version cut short
 
 - **WHEN** a resumed removal finds such a file
 - **THEN** it refuses, moves nothing and says how to keep either version
+
+### Requirement: A move onto an existing target keeps both versions
+
+A removal that finds its target in the archive SHALL complete the move, on one volume as across two: it keeps every version it replaces beside the archive and names that folder in its report. When it cannot keep a version, it SHALL stop before it replaces it and leave the root in the vault.
+
+#### Scenario: The target is already in the archive
+
+- **WHEN** a removal is run again after sync brought back a root that is already in the archive
+- **THEN** the archive holds the version of the vault, and the version it replaced is kept beside the archive
