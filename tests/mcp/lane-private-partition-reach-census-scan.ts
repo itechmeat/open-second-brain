@@ -579,12 +579,39 @@ interface NotesPort {
   readonly claims: ReadonlySet<string>;
 }
 
-/** A `Pick` of a rules group or of the claims door in the notes ports, with its member names. */
+/** A `Pick` of a rules group or of the claims door in the notes ports, with its raw member list. */
 const NOTES_PORT_PICK =
-  /Pick<\s*(?:(Rules[A-Za-z]+Group)|typeof\s+import\(\s*"[^"]*\/claims\/index\.ts"\s*\))\s*,\s*((?:\|?\s*"[A-Za-z0-9_$]+"\s*)+),?\s*>/g;
+  /Pick<\s*(?:(Rules[A-Za-z]+Group)|typeof\s+import\(\s*"[^"]*\/claims\/index\.ts"\s*\))\s*,\s*([^>]*)>/g;
+
+/** One quoted member name of a notes port `Pick` list. */
+const NOTES_PORT_MEMBER = /"([A-Za-z0-9_$]+)"/g;
+
+/** The whitespace and optional union before, between or after the members of a notes port list. */
+const NOTES_PORT_MEMBER_SEPARATOR = /^[ \t\r\n]*(?:\|[ \t\r\n]*)?$/;
+
+/** The optional trailing comma and whitespace after the members of a notes port list. */
+const NOTES_PORT_MEMBER_TAIL = /^[ \t\r\n]*(?:\|[ \t\r\n]*)?,?[ \t\r\n]*$/;
 
 /** A rules group or the claims door named in the notes ports. */
 const NOTES_PORT_SOURCE = /Rules[A-Za-z]+Group|typeof\s+import\(\s*"[^"]*\/claims\/index\.ts"/;
+
+/**
+ * The member names of a notes port `Pick` list, or null when the list holds
+ * anything but quoted names separated by optional unions, whitespace and a
+ * trailing comma.
+ */
+function notesPortMembers(list: string): string[] | null {
+  const names: string[] = [];
+  let cursor = 0;
+  for (const m of list.matchAll(NOTES_PORT_MEMBER)) {
+    const gap = list.slice(cursor, m.index);
+    if (!NOTES_PORT_MEMBER_SEPARATOR.test(gap)) return null;
+    names.push(m[1]!);
+    cursor = m.index + m[0].length;
+  }
+  if (names.length === 0) return null;
+  return NOTES_PORT_MEMBER_TAIL.test(list.slice(cursor)) ? names : null;
+}
 
 /**
  * The members the port types of `note-walk.ts` pick from a rules group or
@@ -604,13 +631,17 @@ function notesPortOf(src: string): NotesPort {
   } catch {
     return { rules, claims };
   }
-  for (const m of declarations.matchAll(NOTES_PORT_PICK)) {
-    const into = m[1] === undefined ? claims : rules;
-    for (const member of m[2]!.matchAll(/"([A-Za-z0-9_$]+)"/g)) into.add(member[1]!);
-  }
   const rest = declarations
     .replace(/^import type \{[^}]*\} from "[^"]+";$/gm, "")
-    .replace(NOTES_PORT_PICK, "");
+    .replace(NOTES_PORT_PICK, (whole, _source: string | undefined, list: string) =>
+      notesPortMembers(list) === null ? whole : "",
+    );
+  for (const m of declarations.matchAll(NOTES_PORT_PICK)) {
+    const members = notesPortMembers(m[2]!);
+    if (members === null) continue;
+    const into = m[1] === undefined ? claims : rules;
+    for (const member of members) into.add(member);
+  }
   const unread = NOTES_PORT_SOURCE.exec(rest);
   if (unread !== null) {
     throw new Error(`the notes ports name ${unread[0]} in a form the census does not follow`);
