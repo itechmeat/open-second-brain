@@ -231,3 +231,36 @@ test("a sampled query that fails is no signal, one that misses an operation leav
     cleanup();
   }
 });
+
+test("a missing operation leaves only after every sampled query has settled", async () => {
+  const { vault, dbPath, cleanup } = createTempVault("rerank-fit-settled");
+  try {
+    const missing = new MissingOperationError("the search requires the operation example");
+    const sibling = Promise.withResolvers<RerankFitCandidateSet>();
+    const reranked: string[] = [];
+    let answered = false;
+    const refusal = rerankFitCheck(makeConfig({ vault, dbPath, ...RERANK_ON }), {
+      queries: ["alpha", "beta"],
+      fetchCandidates: (query) => (query === "alpha" ? Promise.reject(missing) : sibling.promise),
+      provider: {
+        name: "test-recording",
+        model: "test",
+        rerank: (query, documents) => {
+          reranked.push(query);
+          return Promise.resolve(documents.map((_, i) => 1 - i * 0.2));
+        },
+      },
+    })
+      .catch((error: unknown) => error)
+      .finally(() => {
+        answered = true;
+      });
+    await Bun.sleep(0);
+    expect(answered).toBe(false);
+    sibling.resolve(candidates("beta", 4));
+    expect(await refusal).toBe(missing);
+    expect(reranked).toEqual(["beta"]);
+  } finally {
+    cleanup();
+  }
+});
