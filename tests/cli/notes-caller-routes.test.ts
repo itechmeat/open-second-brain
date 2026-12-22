@@ -146,7 +146,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["digest", "--json"],
     opens: true,
-    pin: 570,
+    pin: 550,
     base: 584,
     answer: { schema_version: 1 },
   },
@@ -240,7 +240,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["inbox-drain", "--json"],
     opens: true,
-    pin: 542,
+    pin: 527,
     base: 549,
     answer: {},
   },
