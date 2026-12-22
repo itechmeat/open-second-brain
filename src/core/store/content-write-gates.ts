@@ -39,6 +39,7 @@ import {
   assertVaultNotFrozen,
   assertVaultNotFrozenPeeked,
   freezeMarkerMayStandAt,
+  readFreezeMarkerIn,
   FROZEN_MARKER_FILE,
   readStoreFreezeMarkerPeeked,
   vaultFrozenNotice,
@@ -46,7 +47,8 @@ import {
 } from "./freeze-gate.ts";
 import { noVaultRoot } from "../runtime/platform-dirs.ts";
 import { configuredStoreId, deviceStateDir, freshVaultRel } from "../state/layout.ts";
-import { namedVault, storeOnlyMode } from "./store-only.ts";
+import { deviceSwitchedHere, namedVault, storeOnlyMode } from "./store-only.ts";
+import type { StoreHandle } from "./store-handle.ts";
 
 /** Refuse a store-only content write while this machine is frozen (`VaultFrozenError`). */
 export function assertStoreContentWrite(vault: string | null): void {
@@ -94,6 +96,26 @@ export function assertStoreNativeWrite(
   const fresh = freshVaultRel(root);
   const kept = [deviceStateDir(configuredStoreId(context.configPath)), deviceStateDir(null)];
   if (kept.some((dir) => freezeMarkerMayStandAt(markerIn(join(dir, fresh))))) assertNotFrozen();
+}
+
+/**
+ * {@link assertStoreNativeWrite} for a write to `store` once the
+ * configuration names another one: `vault` is the vault that belonged to
+ * `store` while it was configured. Its state is looked for where this
+ * machine keeps it for `store`, never through the configuration, and no
+ * file moves. On a machine that switched to `store` the door's own check
+ * reads the marker, and a gate is a leftover.
+ */
+export function assertVaultOfStoreNotStopped(store: StoreHandle, vault: string): void {
+  if (vault.trim() === "" || deviceSwitchedHere(store, store.device)) return;
+  const root = resolve(vault);
+  assertNoMigrationInProgress(root);
+  const marker = readFreezeMarkerIn(
+    mayBeAt(root, join(root, BRAIN_ROOT_REL))
+      ? root
+      : join(store.deviceStateDir, freshVaultRel(root)),
+  );
+  if (marker !== null) throw new VaultFrozenError(vaultFrozenNotice(root, marker), marker);
 }
 
 /**

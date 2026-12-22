@@ -167,6 +167,28 @@ describe("a marker nobody can look at", () => {
     },
   );
 
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "a link to a marker in a folder that cannot be entered is no broken link",
+    () => {
+      writeMarker("kept elsewhere");
+      const path = frozenMarkerPath(vault);
+      const folder = join(vault, "kept");
+      mkdirSync(folder);
+      renameSync(path, join(folder, "frozen.json"));
+      symlinkSync(join(folder, "frozen.json"), path);
+      chmodSync(folder, 0o000);
+      try {
+        const refused = refusal();
+        expect(refused.message).toMatch(/cannot be examined .*EACCES.*readable/);
+        expect(refused.message).not.toContain("removes the link");
+        expect(refused.next_command).toBe("o2b brain doctor");
+      } finally {
+        chmodSync(folder, 0o755);
+      }
+      expect(readFreezeMarker(vault)?.reason).toBe("kept elsewhere");
+    },
+  );
+
   test("a file where the state folder belongs proves there is no marker", () => {
     writeFileSync(dirname(frozenMarkerPath(vault)), "a file");
     expect(readFreezeMarker(vault)).toBeNull();

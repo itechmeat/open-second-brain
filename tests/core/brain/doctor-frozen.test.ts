@@ -19,6 +19,7 @@ import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/policy/signals/regis
 import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import {
   frozenVaultCheck,
+  VAULT_FREEZE_UNEXAMINED_CODE,
   VAULT_FROZEN_CODE,
 } from "../../../src/core/brain/doctor/frozen-check.ts";
 import type { DoctorIssue } from "../../../src/core/brain/types.ts";
@@ -153,7 +154,9 @@ describe("the frozen-vault check", () => {
     chmodSync(dirname(path), 0o000);
     try {
       const { code, path: at, message } = finding();
-      expect([code, at]).toEqual([VAULT_FROZEN_CODE, path]);
+      expect([code, at]).toEqual([VAULT_FREEZE_UNEXAMINED_CODE, path]);
+      // The refusal of a write names the doctor: its next step is not to unfreeze.
+      expect(DIAGNOSTIC_SIGNALS.has(code)).toBe(false);
       expect(message).toMatch(/cannot be examined .*EACCES.*readable/);
     } finally {
       chmodSync(dirname(path), 0o755);
@@ -164,8 +167,8 @@ describe("the frozen-vault check", () => {
     const path = frozenMarkerPath(vault);
     mkdirSync(dirname(path), { recursive: true });
     symlinkSync(path, path);
-    const { path: at, message } = finding();
-    expect(at).toBe(path);
+    const { code, path: at, message } = finding();
+    expect([code, at]).toEqual([VAULT_FROZEN_CODE, path]);
     expect(message).toContain("`o2b brain unfreeze` removes the link");
     expect(message).not.toContain("readable for this account");
   });

@@ -64,6 +64,25 @@ const tree = (): string[] =>
     return statSync(path).isFile() ? `${rel}\u0000${readFileSync(path, "utf8")}` : rel;
   });
 
+/** Every reader of an identity file names the file and the store id in its refusal. */
+function expectRefusedFormat(storeId: string | null): void {
+  for (const read of [
+    () => openStore({ root: a.storeRoot, device: "dev-a" }),
+    () => readStoreId(join(a.storeRoot, "shared")),
+    () => inspectStore(a.storeRoot),
+  ]) {
+    let refused: unknown;
+    try {
+      read();
+    } catch (err) {
+      refused = err;
+    }
+    expect(refused).toBeInstanceOf(StoreFormatError);
+    const path = join(a.storeRoot, "shared", "store.json");
+    expect(refused).toMatchObject({ path, storeId });
+  }
+}
+
 for (const format of [2, 99, "next", null, -1, 0, 0.5]) {
   test(`format ${JSON.stringify(format)}: refused before any write, with what to do`, () => {
     const handle = a.store();
@@ -83,8 +102,7 @@ for (const format of [2, 99, "next", null, -1, 0, 0.5]) {
     ]) {
       expect(read).toThrow(/format .*update Open Second Brain/);
     }
-    expect(() => openStore({ root: a.storeRoot, device: "dev-a" })).toThrow(StoreFormatError);
-    expect(() => readStoreId(shared)).toThrow(StoreFormatError);
+    expectRefusedFormat(handle.storeId);
     expect(() => initPreflight(a.storeRoot, ["shared"])).toThrow(/update Open Second Brain/);
     // Status and the automatic import report it; neither throws.
     expect(configuredStoreLocationFacts().error).toContain("update Open Second Brain");
@@ -100,6 +118,14 @@ for (const format of [2, 99, "next", null, -1, 0, 0.5]) {
     expect(tree()).toEqual(before);
   });
 }
+
+test("a newer format whose store id is missing or invalid names no store", () => {
+  const path = join(a.storeRoot, "shared", "store.json");
+  for (const store_id of [undefined, 7, "not-an-id"]) {
+    writeFileSync(path, JSON.stringify({ store_id, format: 2 }));
+    expectRefusedFormat(null);
+  }
+});
 
 test("an identity file that holds no object is named as one with no store id", () => {
   const path = join(a.storeRoot, "shared", "store.json");

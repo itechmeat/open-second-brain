@@ -32,7 +32,8 @@
  * brain that was never frozen meets it too and has no freeze to lift. A link
  * at the marker's place that leads nowhere (a loop, a target that is gone)
  * stops writes as well, and there `unfreeze` is the way out: it removes the
- * link.
+ * link. A link whose target cannot be examined for another reason may lead to
+ * a real freeze, so it is a place to make readable like any other.
  *
  * ## The two lanes
  *
@@ -273,7 +274,7 @@ export function resetFreezeMarkerCache(): void {
 /** Errors of a look that prove no marker is at the path. */
 const ABSENT_CODES: ReadonlySet<string> = new Set(["ENOENT", "ENOTDIR", "ENAMETOOLONG"]);
 
-/** How the reason of a marker that is a link nobody can follow begins. */
+/** How the reason of a marker that is a link leading nowhere begins. */
 const BROKEN_LINK_REASON = `${FREEZE_MARKER_UNREADABLE_REASON} (broken link, `;
 
 const codeOf = (err: unknown): string => (err as NodeJS.ErrnoException | null)?.code ?? "unknown";
@@ -314,7 +315,7 @@ export function freezeMarkerUnexamined(marker: FreezeMarker): boolean {
 
 /**
  * Whether an unexamined `marker` is a link at the marker's own place that
- * cannot be followed, which `unfreeze` removes.
+ * leads nowhere, which `unfreeze` removes.
  */
 export function freezeMarkerBrokenLink(marker: FreezeMarker): boolean {
   return marker.frozen_at === "" && marker.reason.startsWith(BROKEN_LINK_REASON);
@@ -323,8 +324,9 @@ export function freezeMarkerBrokenLink(marker: FreezeMarker): boolean {
 /** What makes writing go on past a marker that cannot be examined, worded once. */
 export function unexaminedMarkerRemedy(marker: FreezeMarker): string {
   return freezeMarkerBrokenLink(marker)
-    ? `It is a link that cannot be followed: \`${FREEZE_NEXT_COMMAND}\` removes the link, and writing goes on`
-    : "Make its folder and every folder above it readable for this account, and writing goes on " +
+    ? `It is a link that leads nowhere: \`${FREEZE_NEXT_COMMAND}\` removes the link, and writing goes on`
+    : "Make its folder and every folder above it readable for this account (for a link, those " +
+        "of its target too), and writing goes on " +
         `unless the vault is frozen; then \`${FREEZE_NEXT_COMMAND}\` lifts it`;
 }
 
@@ -376,10 +378,10 @@ function markerAt(path: string): FreezeMarker | null {
       stat = statSync(path, { bigint: true });
     } catch (err) {
       MARKER_STAMPS.delete(path);
-      return Object.freeze({
-        ...UNREADABLE_MARKER,
-        reason: `${BROKEN_LINK_REASON}${codeOf(err)})`,
-      });
+      const code = codeOf(err);
+      // Behind any other failure a real freeze may stand.
+      if (code !== "ELOOP" && !ABSENT_CODES.has(code)) return markerOfFailedLook(err);
+      return Object.freeze({ ...UNREADABLE_MARKER, reason: `${BROKEN_LINK_REASON}${code})` });
     }
   }
   if (stat === undefined) {
@@ -411,6 +413,11 @@ export function readFreezeMarker(vault: string): FreezeMarker | null {
     if (location.relocated) MARKER_PATHS.set(location.root, path);
   }
   return markerAt(path);
+}
+
+/** The freeze marker below a machine-state root the caller names, whatever the configuration names. */
+export function readFreezeMarkerIn(root: string): FreezeMarker | null {
+  return markerAt(markerPathIn(root));
 }
 
 /**
@@ -460,7 +467,9 @@ function peekedMarker(pending: () => ReturnType<typeof pendingStateSources>): Fr
     const rel = relative(source.to, target);
     if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) continue;
     const copy = markerAt(join(source.from, rel));
-    if (copy !== null) return copy;
+    // Settling moves no link, so one that leads nowhere never becomes the
+    // marker, and `unfreeze` would not find it.
+    if (copy !== null && !freezeMarkerBrokenLink(copy)) return copy;
   }
   return null;
 }

@@ -49,6 +49,22 @@ function seeUnmarkedSwitch(): void {
   );
 }
 
+/** Run `work` while the marker is there and every read of it fails. */
+function withoutReadingMarker(work: () => void): void {
+  const path = markerPath();
+  const real = fs.readFileSync;
+  const spy = spyOn(fs, "readFileSync").mockImplementation(((at: string, ...rest: never[]) => {
+    if (at === path)
+      throw Object.assign(new Error("EMFILE: too many open files"), { code: "EMFILE" });
+    return real(at, ...rest);
+  }) as typeof fs.readFileSync);
+  try {
+    work();
+  } finally {
+    spy.mockRestore();
+  }
+}
+
 test("a switch the marker could not take is still known once the store cannot be read", () => {
   seeUnmarkedSwitch();
   renameSync(env.storeRoot, `${env.storeRoot}-away`);
@@ -69,19 +85,51 @@ test("a rollback in another process ends such a memory", () => {
 
 test("a marker that could not be read once is read again", () => {
   writeMarker([env.storeRoot]);
+  withoutReadingMarker(() => expect(markedSwitched()).toBe(false));
+  expect(markedSwitched()).toBe(true);
+});
+
+test("a marker that cannot be read is not replaced, and a clear says so", () => {
+  const other = join(env.parent, "another-store");
+  writeMarker([env.storeRoot, other]);
+  const before = fs.readFileSync(markerPath(), "utf8");
+  withoutReadingMarker(() => {
+    expect(() => clearSwitchMarker(env.storeRoot, "dev-a")).toThrow(/EMFILE/);
+    expect(() => recordSwitchMarker(join(env.parent, "a-third-store"), "dev-a")).toThrow(/EMFILE/);
+  });
+  expect(fs.readFileSync(markerPath(), "utf8")).toBe(before);
+  clearSwitchMarker(env.storeRoot, "dev-a");
+  expect(JSON.parse(fs.readFileSync(markerPath(), "utf8"))).toEqual({
+    switched: [{ root: other, device: "dev-a" }],
+  });
+});
+
+test("a rollback between the look at the store and the memory of it is seen", () => {
+  writeMarker([join(env.parent, "another-store")]);
+  switchDevice(env.storeRoot);
+  const readSwitched = (): boolean => {
+    // Another process rolls the machine back once this one has read its store.
+    writeMarker([join(env.parent, "another-store")]);
+    return true;
+  };
+  withLocalLock(markerPath(), () =>
+    withLockWaitCap(() => {
+      expect(isStoreOnly({ vault: env.vault }, { readSwitched })).toBe(true);
+    }, 0),
+  );
+  expect(markedSwitched()).toBe(false);
+});
+
+test("an absent marker is looked for and not opened again", () => {
   const path = markerPath();
-  const real = fs.readFileSync;
-  const spy = spyOn(fs, "readFileSync").mockImplementation(((at: string, ...rest: never[]) => {
-    if (at === path)
-      throw Object.assign(new Error("EMFILE: too many open files"), { code: "EMFILE" });
-    return real(at, ...rest);
-  }) as typeof fs.readFileSync);
+  expect(markedSwitched()).toBe(false);
+  const read = spyOn(fs, "readFileSync");
   try {
     expect(markedSwitched()).toBe(false);
+    expect(read.mock.calls.filter(([at]) => at === path)).toEqual([]);
   } finally {
-    spy.mockRestore();
+    read.mockRestore();
   }
-  expect(markedSwitched()).toBe(true);
 });
 
 test("a recorded switch is known at once, and a clear ends it", () => {
