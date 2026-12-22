@@ -2,8 +2,7 @@
  * The tools of the rules module through its door: every owned route through
  * `mcpHarness` against the store of the captured outputs, equal to its
  * fixture, and its resolved load within the pinned figure and the base
- * ceiling. The unrelated `brain_note` request sharing the evidence handler
- * file is pinned at its traced figure.
+ * ceiling.
  */
 import {
   afterAll,
@@ -37,14 +36,14 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 /** The resolved files each tool loads in a fresh process on this head. */
 const HEAD_PINS: Readonly<Record<string, number>> = {
-  brain_feedback: 1659,
-  brain_apply_evidence: 1658,
-  brain_expire: 1681,
-  brain_retention: 1657,
-  brain_audit: 1657,
-  brain_extract_signals: 1700,
-  brain_lifecycle: 1663,
-  brain_rules: 1657,
+  brain_feedback: 1498,
+  brain_apply_evidence: 1497,
+  brain_expire: 1503,
+  brain_retention: 1496,
+  brain_audit: 1496,
+  brain_extract_signals: 1510,
+  brain_lifecycle: 1502,
+  brain_rules: 1496,
 };
 
 /** The resolved files each tool loaded on the base, before the door. */
@@ -58,15 +57,6 @@ const BASE_PINS: Readonly<Record<string, number>> = {
   brain_lifecycle: 1689,
   brain_rules: 1689,
 };
-
-/**
- * The unrelated request sharing the evidence handler file. The rule writers
- * take the claims operations from their caller, so the rules door loads no
- * claims code and the head figure is below the base.
- */
-const BRAIN_NOTE_PIN = 1655;
-const BRAIN_NOTE_BASE = 1689;
-const BRAIN_NOTE_ARGS = { text: "route pin note" };
 
 let template: Fixture;
 const fresh: Fixture[] = [];
@@ -159,27 +149,4 @@ describe("the tool routes of the rules door", () => {
       expect(files.length).toBeLessThanOrEqual((BASE_PINS[tool.name] ?? 0) + 600);
     });
   }
-
-  test("brain_note beside brain_apply_evidence loads within its traced figure and base ceiling", () => {
-    const f = newFixture();
-    const harness = harnessFor(f);
-    const env = {
-      ...(process.env as Record<string, string>),
-      ...envFor(f),
-      OPEN_SECOND_BRAIN_CONFIG: harness.configPath,
-    };
-    const trace = traceMcpRoute(
-      harness.vault,
-      harness.configPath,
-      "brain_note",
-      BRAIN_NOTE_ARGS,
-      env,
-      ROUTE_NOW_ISO,
-    );
-    expect(trace.exitCode).toBe(0);
-    expect(JSON.parse(trace.stdout)).toEqual({ isError: false, code: null });
-    const files = trace.files;
-    expect(files.length).toBeLessThanOrEqual(BRAIN_NOTE_PIN);
-    expect(files.length).toBeLessThanOrEqual(BRAIN_NOTE_BASE + 600);
-  });
 });

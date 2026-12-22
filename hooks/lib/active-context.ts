@@ -1,4 +1,5 @@
 import { defaultConfigPath } from "../../src/core/config.ts";
+import type { SearchConfigOperations } from "../../src/core/search/index.ts";
 /**
  * The budgeted active-context assembly shared by both injection lanes
  * (context-injection-pipeline).
@@ -79,6 +80,7 @@ import {
 import type { BrainConfig } from "../../src/core/brain/types.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import type { SearchGroupsOf } from "../../src/core/search/index.ts";
 
 /** Sub-body identifiers recorded per injection. Structural, not content-derived. */
 export const SOURCE_SCOPED_RULES = RECEIPT_ITEM_SCOPED_RULES;
@@ -343,6 +345,11 @@ export function assembleActiveContext(
   budget: number,
   meter: InjectionMeter,
   opts: {
+    /**
+     * What a resolution of the search configuration takes; the hook entry
+     * composes it and passes it on to the runtime notices.
+     */
+    readonly searchOperations: SearchConfigOperations;
     readonly startsSession?: boolean;
     /**
      * The most characters the whole memory context may take - the runtime
@@ -373,7 +380,16 @@ export function assembleActiveContext(
      * reader here; a render on demand without it is refused.
      */
     readonly listDeadEnds?: DeadEndsReader;
-  } = {},
+  },
+  {
+    SEARCH_CONFIG_MEMBERS,
+    resolveSearchConfig,
+    readIndexBuild,
+    indexBuildDetails,
+  }: Pick<
+    SearchGroupsOf<"config" | "progress">,
+    "SEARCH_CONFIG_MEMBERS" | "resolveSearchConfig" | "readIndexBuild" | "indexBuildDetails"
+  >,
 ): string {
   const measure = opts.measure ?? ((text: string) => text.length);
   // Runtime-state notices ride the same injection surface as active.md so the
@@ -396,10 +412,12 @@ export function assembleActiveContext(
     {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
+      searchOperations: opts.searchOperations,
       oneTime: startsSession,
       ...(opts.missing !== undefined ? { missing: opts.missing } : {}),
     },
     defaultConfigPath(),
+    { SEARCH_CONFIG_MEMBERS, resolveSearchConfig, readIndexBuild, indexBuildDetails },
   );
 
   // `Brain/active.md` on an unswitched machine; on a store-only one the
@@ -658,7 +676,7 @@ function readLessonsBody(
 }
 
 /** The dead-ends reader of the claims door. */
-type DeadEndsReader = typeof import("../../src/core/claims/index.ts").listDeadEnds;
+type DeadEndsReader = import("../../src/core/claims/index.ts").ClaimsDeadEndsGroup["listDeadEnds"];
 
 /** A lessons digest rendered on demand without the dead-ends reader. */
 class MissingDeadEndsReaderError extends TypeError {

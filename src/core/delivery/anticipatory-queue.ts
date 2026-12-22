@@ -93,7 +93,10 @@ export interface AnticipatoryRefreshRequest {
  * with its `queued` flag, in the worker; anything a test needs). Errors
  * are the caller's to see: the drain catches them and goes on.
  */
-export type AnticipatoryRefresh = (vault: string, request: AnticipatoryRefreshRequest) => unknown;
+export type AnticipatoryRefresh = (
+  vault: string,
+  request: AnticipatoryRefreshRequest,
+) => unknown | Promise<unknown>;
 
 /**
  * Requests a queue holds at most. A queue this long is treated as
@@ -374,12 +377,12 @@ type RequestOutcome =
  * swallowed (the cache is an enhancement, as the inline refresh does)
  * while the request is removed all the same.
  */
-function processRequest(
+async function processRequest(
   dir: string,
   vault: string,
   name: string,
   refresh: AnticipatoryRefresh,
-): RequestOutcome {
+): Promise<RequestOutcome> {
   const path = join(dir, name);
   let text: string;
   try {
@@ -405,7 +408,7 @@ function processRequest(
     return "stuck"; // taken by another pass, or gone
   }
   try {
-    refresh(vault, request);
+    await refresh(vault, request);
   } catch {
     // The cache is an enhancement, never a blocker: as the inline refresh.
   } finally {
@@ -422,7 +425,7 @@ function processRequest(
  * the pass could not advance is put into `stuck`, and every name it
  * took off the queue is removed from it.
  */
-function drainPass(
+async function drainPass(
   dir: string,
   vault: string,
   refresh: AnticipatoryRefresh,
@@ -430,14 +433,14 @@ function drainPass(
   now: () => number,
   tally: { processed: number },
   stuck: Set<string>,
-): boolean {
+): Promise<boolean> {
   for (const name of requestFiles(dir)) {
     // Before each request: a refresh cannot be interrupted, so this is
     // the one place the worker's time is checked.
     if (now() >= deadline) return true;
     let outcome: RequestOutcome = "stuck"; // a throw left it where it was
     try {
-      outcome = processRequest(dir, vault, name, refresh);
+      outcome = await processRequest(dir, vault, name, refresh);
     } catch {
       // One request never ends the pass.
     }
@@ -475,11 +478,11 @@ export interface DrainAnticipatoryQueueOptions {
  * way round the caller spells it. Returns how many requests were
  * processed. Never throws, and releases the lock on every path.
  */
-export function drainAnticipatoryQueue(
+export async function drainAnticipatoryQueue(
   vault: string,
   refresh: AnticipatoryRefresh,
   options: DrainAnticipatoryQueueOptions = {},
-): number {
+): Promise<number> {
   const now = options.now ?? Date.now;
   const deadline =
     options.deadline ??
@@ -497,7 +500,8 @@ export function drainAnticipatoryQueue(
     if (release === null) return 0;
     try {
       for (;;) {
-        if (drainPass(dir, target, refresh, deadline, now, tally, stuck)) return tally.processed;
+        if (await drainPass(dir, target, refresh, deadline, now, tally, stuck))
+          return tally.processed;
         // Release BEFORE the last look, so a hook that enqueues after the
         // release sees no lock and starts a worker of its own.
         release();

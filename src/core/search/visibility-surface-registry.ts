@@ -447,6 +447,17 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "the audit path, never a note path, title, or body.",
   },
   {
+    surface: "brain_changes",
+    kind: K.mcpTool,
+    category: C.excluded,
+    reason:
+      "the change probe over the brain store returns record ids grouped by partition, stream, " +
+      "scope and topic with a watermark, never a note path, title or body, and below local " +
+      "reach it answers nothing, by name. Its file imports only the search configuration " +
+      "composer from the file that also binds page readers for other tools. Included for " +
+      "completeness of the file-level sweep only.",
+  },
+  {
     surface: "brain_health",
     kind: K.mcpTool,
     category: C.covered,

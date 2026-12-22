@@ -30,10 +30,11 @@
  */
 
 import { readFileSync } from "node:fs";
+import type { SearchConfigOperations } from "../search/index.ts";
 import { basename, dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { buildBacklinkIndex, type BacklinkIndex } from "./link-graph/backlinks.ts";
+import type { BacklinkIndex, BacklinkIndexPort } from "./link-graph/index.ts";
 import {
   deniedReservationKey,
   PREFERENCE_DENY_REASON,
@@ -52,7 +53,7 @@ import { buildOperatorSnapshot, type SnapshotDoctorPass } from "./temporal/opera
 import { redactRawOutput } from "../redactor.ts";
 import { sortedDistinctLiterals } from "./secrets/secret-ref.ts";
 import type { OwnerProtection } from "./secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import { requirePolicyOperations, type PlatformDirsEnv } from "../paths/index.ts";
 
 export const EXPLORER_SCHEMA_VERSION = 1 as const;
 
@@ -116,6 +117,8 @@ export interface ExplorerGraph {
 }
 
 export interface CollectExplorerDataOptions {
+  /** The backlink index and the page view it reads. */
+  readonly policy: BacklinkIndexPort;
   /** Wall clock for `generated_at`. Defaults to `new Date()`. */
   readonly now?: Date;
   /**
@@ -178,10 +181,16 @@ export function collectExplorerData(
   vault: string,
   opts: CollectExplorerDataOptions,
 ): ExplorerGraph {
+  requirePolicyOperations(
+    opts?.policy,
+    ["buildBacklinkIndex", "storePagesIn"],
+    "collectExplorerData",
+  );
   // Build the backlink index first so node factories can stamp the
   // final count in one pass — avoids the prior write-then-overwrite
   // shape that left a transient `backlink_count: 0` on every node.
-  const backlinkIndex = buildBacklinkIndex(vault);
+  const { policy } = opts;
+  const backlinkIndex = policy.buildBacklinkIndex(vault, undefined, { policy });
   const countFor = (id: string): number => (backlinkIndex.get(id) ?? []).length;
 
   const nodes: ExplorerNode[] = [];
@@ -442,8 +451,10 @@ export interface LiveServerHandle {
  */
 export interface LiveServerOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../rules/index.ts").RuleCallerPort;
+  readonly policy: import("../rules/index.ts").RuleCallerPort & BacklinkIndexPort;
   readonly protectToOwner: OwnerProtection;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The warning sink of the caller for the permissions document read. */
   readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
@@ -486,6 +497,7 @@ export function buildLiveServer(
     doctorPass: options.doctorPass,
     protectToOwner: options.protectToOwner,
     platformDirsEnv: options.platformDirsEnv,
+    searchOperations: options.searchOperations,
     warn: options.warn,
     configPath,
   };
@@ -544,7 +556,16 @@ export function buildLiveServer(
       }
       if (url.pathname === "/counts.json") {
         try {
-          const counts = collectExplorerConsole(vault, snapshotOptions);
+          const { summarizeRecallTelemetry } = await (
+            await import("../search/index.ts")
+          )
+            .openSearch()
+            .recallTelemetry();
+          const counts = collectExplorerConsole(
+            vault,
+            { summarizeRecallTelemetry },
+            snapshotOptions,
+          );
           return jsonResponse(JSON.stringify(counts));
         } catch (err) {
           return errorResponse("/counts.json", err);

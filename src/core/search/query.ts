@@ -26,28 +26,54 @@
  * (`preference: [[pref-foo]]`) both match.
  */
 
-import { filterExpired, isExpired } from "../rules/expiration.ts";
 import type { BrainLogEntry } from "../brain/log.ts";
-import { memoryFolderPages, memoryPageNamed, type MemoryFolder } from "../rules/memory-pages.ts";
+import type { MemoryFolder, RulesRecordReadsGroup } from "../rules/index.ts";
 import { logDayReader } from "../brain/log-days.ts";
-import { parsePreferenceMeta, parseRetiredMeta } from "../rules/preference.ts";
 import { ownerScopeView } from "../brain/owner-scope-view.ts";
 import { everyArtifactRefView, type ArtifactRefView } from "../brain/artifact-ref-view.ts";
 import { reachView } from "../brain/reach-view.ts";
 import { resolvedTransportReach, type TransportReach } from "../graph/transport-reach.ts";
-import { parseSignalPage } from "../rules/signal.ts";
 import {
+  chainVerdict,
+  requirePolicyOperations,
   SUPERSEDED_BY_KEY,
-  buildChainLookup,
   isTombstoned,
   resolveChainTip,
-  type ChainLookup,
-} from "../rules/lifecycle/tombstone-read.ts";
-import { chainVerdict } from "./correction-coupling.ts";
+} from "../paths/index.ts";
 import { vaultRelative } from "../path-safety.ts";
 import { normaliseWikilinkTarget } from "../brain/wikilink.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../brain/types.ts";
 import type { BrainPreference, BrainRetired, BrainSignal } from "../brain/types.ts";
+
+// ----- Operations ------------------------------------------------------------
+
+/** The reads of memory records a query takes from its caller (rules group `recordReads`). */
+export type RecordReads = Pick<
+  RulesRecordReadsGroup,
+  | "buildChainLookup"
+  | "filterExpired"
+  | "isExpired"
+  | "memoryFolderPages"
+  | "memoryPageNamed"
+  | "parsePreferenceMeta"
+  | "parseRetiredMeta"
+  | "parseSignalPage"
+>;
+
+/** The supersession lookup a topic query walks to the tip of a chain. */
+type ChainLookup = ReturnType<RecordReads["buildChainLookup"]>;
+
+/** The members of {@link RecordReads} both queries require before the first read. */
+export const RECORD_READ_MEMBERS: ReadonlyArray<keyof RecordReads> = Object.freeze([
+  "buildChainLookup",
+  "filterExpired",
+  "isExpired",
+  "memoryFolderPages",
+  "memoryPageNamed",
+  "parsePreferenceMeta",
+  "parseRetiredMeta",
+  "parseSignalPage",
+]);
 
 // ----- Errors ---------------------------------------------------------------
 
@@ -161,7 +187,12 @@ export interface QueryByTopicOptions {
  *   - A `ret-...` id is searched in `retired/` only.
  *   - Any other prefix raises {@link BrainNotFoundError} immediately.
  */
-export function queryByPreference(vault: string, pref_id: string): QueryByPreferenceResult {
+export function queryByPreference(
+  vault: string,
+  pref_id: string,
+  records: RecordReads,
+): QueryByPreferenceResult {
+  requirePolicyOperations(records, RECORD_READ_MEMBERS, "queryByPreference");
   const id = pref_id.trim();
   if (!id) {
     throw new BrainNotFoundError(pref_id);
@@ -179,14 +210,14 @@ export function queryByPreference(vault: string, pref_id: string): QueryByPrefer
     if (!SLUG_RE.test(slug)) {
       throw new BrainNotFoundError(pref_id);
     }
-    const active = memoryPageNamed(vault, "preferences", `${id}.md`);
+    const active = records.memoryPageNamed(vault, "preferences", `${id}.md`);
     if (active !== null) {
-      preference = parsePreferenceMeta(active.read()[0], active.path);
+      preference = records.parsePreferenceMeta(active.read()[0], active.path);
     } else {
       // Fallback to the retired version with the same slug stem.
-      const retired = memoryPageNamed(vault, "retired", `ret-${slug}.md`);
+      const retired = records.memoryPageNamed(vault, "retired", `ret-${slug}.md`);
       if (retired !== null) {
-        preference = parseRetiredMeta(retired.read()[0], retired.path);
+        preference = records.parseRetiredMeta(retired.read()[0], retired.path);
       }
     }
   } else if (id.startsWith("ret-")) {
@@ -194,9 +225,9 @@ export function queryByPreference(vault: string, pref_id: string): QueryByPrefer
     if (!SLUG_RE.test(slug)) {
       throw new BrainNotFoundError(pref_id);
     }
-    const retired = memoryPageNamed(vault, "retired", `${id}.md`);
+    const retired = records.memoryPageNamed(vault, "retired", `${id}.md`);
     if (retired !== null) {
-      preference = parseRetiredMeta(retired.read()[0], retired.path);
+      preference = records.parseRetiredMeta(retired.read()[0], retired.path);
     }
   } else {
     throw new BrainNotFoundError(pref_id);
@@ -237,8 +268,10 @@ export function queryByPreference(vault: string, pref_id: string): QueryByPrefer
 export function queryByRuleTopic(
   vault: string,
   topic: string,
+  records: RecordReads,
   options: QueryByTopicOptions = {},
 ): QueryByTopicResult {
+  requirePolicyOperations(records, RECORD_READ_MEMBERS, "queryByRuleTopic");
   const want = topic.trim();
   if (!want) {
     return Object.freeze({
@@ -257,14 +290,14 @@ export function queryByRuleTopic(
   // We do not recurse — those two are the only allowed sub-folders of
   // `inbox/` and `readdirSync` with `withFileTypes` lets us pick file
   // vs directory entries deterministically.
-  collectSignals(vault, "inbox", want, signals);
-  collectSignals(vault, "processed", want, signals);
-  collectSignals(vault, "archived", want, signals);
+  collectSignals(records, vault, "inbox", want, signals);
+  collectSignals(records, vault, "processed", want, signals);
+  collectSignals(records, vault, "archived", want, signals);
   signals.sort((a, b) => a.created_at.localeCompare(b.created_at));
   // Expiration filter (C5): drop signals past their expiration_date
   // unless the caller opts into showExpired. The files stay on disk —
   // this is a read-path filter, orthogonal to dream retirement.
-  signals = filterExpired(signals, { now, showExpired });
+  signals = records.filterExpired(signals, { now, showExpired });
 
   // Current rule — prefer the active preference; fall back to retired.
   // Both selection rules, ANDed. They are independent questions and
@@ -275,9 +308,9 @@ export function queryByRuleTopic(
     reachView(vault, resolvedTransportReach(options.transportReach)),
   );
   let preference: BrainPreference | BrainRetired | null = null;
-  preference = findPreferenceForTopic(vault, "preferences", want, "preference", view);
+  preference = findPreferenceForTopic(records, vault, "preferences", want, "preference", view);
   if (!preference) {
-    preference = findPreferenceForTopic(vault, "retired", want, "retired", view);
+    preference = findPreferenceForTopic(records, vault, "retired", want, "retired", view);
   }
   // Expiration filter (C5): an active preference past its expiration_date
   // is dropped from the default result (surfaced only under showExpired).
@@ -288,7 +321,7 @@ export function queryByRuleTopic(
     preference !== null &&
     preference.kind === "brain-preference" &&
     preference.expiration_date !== undefined &&
-    isExpired(preference.expiration_date, now)
+    records.isExpired(preference.expiration_date, now)
   ) {
     preference = null;
   }
@@ -355,12 +388,13 @@ export function readAllLogEntries(vault: string): BrainLogEntry[] {
 }
 
 function collectSignals(
+  records: RecordReads,
   vault: string,
   folder: MemoryFolder,
   topic: string,
   out: BrainSignal[],
 ): void {
-  for (const entry of memoryFolderPages(vault, folder, { regularFilesOnly: true })) {
+  for (const entry of records.memoryFolderPages(vault, folder, { regularFilesOnly: true })) {
     if (!entry.name.startsWith("sig-") || !entry.name.endsWith(".md")) {
       continue;
     }
@@ -371,7 +405,7 @@ function collectSignals(
     if (isTombstoned(meta)) continue;
     let sig: BrainSignal;
     try {
-      sig = parseSignalPage(meta, body, path);
+      sig = records.parseSignalPage(meta, body, path);
     } catch {
       // Unit F, deliberately NOT converted: this catch does not swallow a
       // frontmatter read. `parseSignal` is the typed validator and its
@@ -398,6 +432,7 @@ function collectSignals(
  * `topic-key-collision` for preferences whose topics fold together.
  */
 function findPreferenceForTopic(
+  records: RecordReads,
   vault: string,
   folder: MemoryFolder,
   topic: string,
@@ -410,9 +445,9 @@ function findPreferenceForTopic(
   // explicitly unspecified by POSIX and by Node) — without an explicit
   // sort, two preferences with the same topic could be returned in
   // different orders on different machines.
-  const entries = memoryFolderPages(vault, folder, { regularFilesOnly: true }).toSorted((a, b) =>
-    a.name.localeCompare(b.name),
-  );
+  const entries = records
+    .memoryFolderPages(vault, folder, { regularFilesOnly: true })
+    .toSorted((a, b) => a.name.localeCompare(b.name));
   // The serve-with-correction chain index, built on the first
   // pointer-bearing record and reused for the rest of the walk: a vault
   // whose records carry no pointer never pays for it.
@@ -428,7 +463,9 @@ function findPreferenceForTopic(
     if (isTombstoned(meta)) continue;
     try {
       const parsed =
-        kind === "preference" ? parsePreferenceMeta(meta, path) : parseRetiredMeta(meta, path);
+        kind === "preference"
+          ? records.parsePreferenceMeta(meta, path)
+          : records.parseRetiredMeta(meta, path);
       // Skipped, not returned-then-dropped: see `ownerScope` on
       // {@link QueryByTopicOptions}.
       if (parsed.topic === topic && view.visible(parsed.id)) {
@@ -442,7 +479,7 @@ function findPreferenceForTopic(
         // regime and keeps today's behavior.
         const pointer = meta[SUPERSEDED_BY_KEY];
         if (typeof pointer === "string" && pointer.trim() !== "") {
-          chainLookup ??= buildChainLookup(vault, (rel) => view.visible(rel));
+          chainLookup ??= records.buildChainLookup(vault, (rel) => view.visible(rel));
           const verdict = chainVerdict(
             vaultRelative(path, vault),
             resolveChainTip(pointer, chainLookup),

@@ -73,17 +73,6 @@ export const SEMANTIC_CAPABILITY_CODE = Object.freeze({
 } as const);
 
 /**
- * Registered codes for the two VECTOR-population states, which are index
- * facts rather than capability tiers and so are named apart from them:
- * `deferred` is a run that never asked for embeddings, `pending` is an
- * index holding chunks that have no vector.
- */
-export const SEMANTIC_VECTOR_CODE = Object.freeze({
-  deferred: "semantic-vectors-deferred",
-  pending: "semantic-vectors-pending",
-} as const);
-
-/**
  * Providers that cannot embed without a credential. `local` embeds
  * offline and `disabled` embeds not at all, so neither appears.
  */

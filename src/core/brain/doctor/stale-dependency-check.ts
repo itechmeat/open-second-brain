@@ -66,8 +66,7 @@
  * shape `tests/core/architecture/import-cycles.test.ts` refuses.
  */
 
-import type { RetiredReadPolicy } from "../notes/note-walk.ts";
-import type { DoctorCheck } from "./check.ts";
+import type { DoctorCheck, DoctorPolicy } from "./check.ts";
 import { reportSweptFailure, SWEEP_ORIGIN } from "../../integrity/index.ts";
 import {
   StaleDependencyReadError,
@@ -121,7 +120,7 @@ const STALE_DEPENDENCY_CONSEQUENCE =
  */
 export type StaleDependencyAudit = (
   vault: string,
-  opts: { readonly now: Date; readonly policy: RetiredReadPolicy },
+  opts: { readonly now: Date; readonly policy: DoctorPolicy },
 ) => {
   readonly receipts_recorded: boolean;
   readonly rows: ReadonlyArray<StaleDependencyRow>;

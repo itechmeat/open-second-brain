@@ -105,6 +105,13 @@ import {
   requireOwnerProtection,
   requirePlatformDirsEnv,
   requirePolicyOperations,
+  INDEX_REFRESH,
+  NOTE_LIFECYCLE_ACTION,
+  NoteLifecycleError,
+  type IndexRefresh,
+  type NoteLifecycleAction,
+  CreateNoteError,
+  NOTE_CONFIG_INVALID_CODE,
 } from "../../paths/index.ts";
 import { minimalSpellingFor } from "./minimal-spelling.ts";
 import { WIKILINK_RETARGET_POLICY_MEMBERS, retargetWikilinks } from "./wikilink-retarget.ts";
@@ -115,25 +122,16 @@ import type { InspectResult, VaultScope } from "../policy/index.ts";
 import type { NoteTargetPolicy, WikilinkRetargetPolicy } from "./note-walk.ts";
 import {
   BASENAME_REWRITE,
-  INDEX_REFRESH,
   namesSameEntry,
-  NOTE_LIFECYCLE_ACTION,
-  NoteLifecycleError,
   relocateFileBytes,
   type IndexEvidence,
-  type IndexRefresh,
-  type NoteLifecycleAction,
   type NoteReferenceReport,
 } from "./lifecycle.ts";
 // The claim itself is NOT re-exported by `./lifecycle.ts` (only the
 // vocabulary and the evidence read are, for reporters): sibling writers
 // import it from the module that owns it, exactly as the create and
 // content-update writers do.
-import {
-  CreateNoteError,
-  NOTE_CONFIG_INVALID_CODE,
-  NOTE_TARGET_POLICY_MEMBERS,
-} from "./create-note.ts";
+import { NOTE_TARGET_POLICY_MEMBERS } from "./create-note.ts";
 import type { OwnerProtection } from "../secrets/index.ts";
 import { type NoteRefreshOperations, requireNoteRefreshOperations } from "./index-refresh.ts";
 

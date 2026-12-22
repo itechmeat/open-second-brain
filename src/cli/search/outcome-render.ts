@@ -5,27 +5,13 @@
  */
 
 import { decisionModelSearchEnvelope } from "../../core/decision-model/answerable.ts";
-import { serializeEvidencePack, serializeSearchCard } from "../../core/search/search-config.ts";
-import type { SearchLaneTiming, SearchOutcome } from "../../core/search/search-config.ts";
-import {
-  EXPLAIN_OFF,
-  explainEnvelope,
-  retrievalTraceUnavailableReason,
-  type ExplainRequest,
-} from "../../core/search/explain-envelope.ts";
-import { formatLinePointer } from "../../core/search/line-numbering.ts";
-import {
-  describeRetrievalDegradation,
-  retrievalTrailEnvelope,
-} from "../../core/search/retrieval-trail.ts";
-import type { DuplicatePassageLocation } from "../../core/search/search-result.ts";
-import {
-  ELLIPSIS,
-  alignToCodePointStart,
-  markWindow,
-  matchOffset,
-  windowStartWithin,
-} from "../../core/search/snippet-window.ts";
+import type {
+  DuplicatePassageLocation,
+  ExplainRequest,
+  SearchGroupsOf,
+  SearchLaneTiming,
+  SearchOutcome,
+} from "../../core/search/index.ts";
 
 /** Field separator in the human transcript's header lines. */
 const BULLET = "  •  ";
@@ -82,7 +68,20 @@ function jsonDuplicates(
  * code-point boundary, because this surface slices UTF-16 units and an
  * anchored start can otherwise land inside a surrogate pair.
  */
-function hitSnippet(content: string, query: string): string {
+function hitSnippet(
+  content: string,
+  query: string,
+  {
+    alignToCodePointStart,
+    windowStartWithin,
+    matchOffset,
+    markWindow,
+    ELLIPSIS,
+  }: Pick<
+    SearchGroupsOf<"lines">,
+    "alignToCodePointStart" | "windowStartWithin" | "matchOffset" | "markWindow" | "ELLIPSIS"
+  >,
+): string {
   const collapsed = content.trim().replace(/\s+/g, " ");
   const start = alignToCodePointStart(
     collapsed,
@@ -124,6 +123,20 @@ function joinLines(lines: ReadonlyArray<string>): string {
 
 export function jsonForOutcome(
   o: SearchOutcome,
+  {
+    EXPLAIN_OFF,
+    serializeSearchCard,
+    serializeEvidencePack,
+    retrievalTrailEnvelope,
+    explainEnvelope,
+  }: Pick<
+    SearchGroupsOf<"render">,
+    | "EXPLAIN_OFF"
+    | "serializeSearchCard"
+    | "serializeEvidencePack"
+    | "retrievalTrailEnvelope"
+    | "explainEnvelope"
+  >,
   options: ExplainRequest = EXPLAIN_OFF,
   laneTiming?: SearchLaneTiming,
 ): unknown {
@@ -189,7 +202,10 @@ export function jsonForOutcome(
  * This is the only caller of the English mapping in the tree: the machine
  * surfaces carry codes.
  */
-function noResultsLine(o: SearchOutcome): string {
+function noResultsLine(
+  o: SearchOutcome,
+  { describeRetrievalDegradation }: Pick<SearchGroupsOf<"render">, "describeRetrievalDegradation">,
+): string {
   const trail = o.retrievalTrail;
   if (trail === undefined) return NO_RESULTS;
   const first = trail.degraded[0];
@@ -238,6 +254,9 @@ function refusalSummary(assessment: SearchOutcome["memoryTrustAssessment"]): str
 function explainLines(
   o: SearchOutcome,
   request: ExplainRequest,
+  {
+    retrievalTraceUnavailableReason,
+  }: Pick<SearchGroupsOf<"render">, "retrievalTraceUnavailableReason">,
   laneTiming?: SearchLaneTiming,
 ): ReadonlyArray<string> {
   const trace = o.retrievalDecisionTrace;
@@ -279,6 +298,28 @@ export function renderOutcomeHuman(
   o: SearchOutcome,
   verbose: boolean,
   query: string,
+  {
+    EXPLAIN_OFF,
+    formatLinePointer,
+    alignToCodePointStart,
+    windowStartWithin,
+    matchOffset,
+    markWindow,
+    ELLIPSIS,
+    describeRetrievalDegradation,
+    retrievalTraceUnavailableReason,
+  }: Pick<
+    SearchGroupsOf<"lines" | "render">,
+    | "EXPLAIN_OFF"
+    | "formatLinePointer"
+    | "alignToCodePointStart"
+    | "windowStartWithin"
+    | "matchOffset"
+    | "markWindow"
+    | "ELLIPSIS"
+    | "describeRetrievalDegradation"
+    | "retrievalTraceUnavailableReason"
+  >,
   options: ExplainRequest = EXPLAIN_OFF,
   laneTiming?: SearchLaneTiming,
 ): string {
@@ -286,7 +327,7 @@ export function renderOutcomeHuman(
   // drills a hit with `o2b search expand --chunk <chunk_id>`.
   if (o.cards !== undefined) {
     const lines: string[] = [];
-    if (o.cards.length === 0) lines.push(noResultsLine(o));
+    if (o.cards.length === 0) lines.push(noResultsLine(o, { describeRetrievalDegradation }));
     o.cards.forEach((c, i) => {
       lines.push(`[${i + 1}] ${c.pointer}${BULLET}${c.score.toFixed(2)}${originSuffix(c.origin)}`);
       lines.push(`    ${c.snippet}`);
@@ -298,12 +339,13 @@ export function renderOutcomeHuman(
       lines.push("");
     });
     for (const w of o.warnings) lines.push(`warning: ${w}`);
-    if (options.explain) lines.push(...explainLines(o, options, laneTiming));
+    if (options.explain)
+      lines.push(...explainLines(o, options, { retrievalTraceUnavailableReason }, laneTiming));
     return joinLines(lines);
   }
   const lines: string[] = [];
   if (o.results.length === 0) {
-    lines.push(noResultsLine(o));
+    lines.push(noResultsLine(o, { describeRetrievalDegradation }));
   }
   o.results.forEach((r, i) => {
     const score = r.score.toFixed(2);
@@ -320,7 +362,9 @@ export function renderOutcomeHuman(
           ? `${BULLET}kw=${r.keywordScore.toFixed(2)} sem=${r.semanticScore.toFixed(2)} link=${r.linkBoost.toFixed(2)} rec=${r.recencyBoost.toFixed(2)}`
           : ""),
     );
-    lines.push(`    ${hitSnippet(r.content, query)}`);
+    lines.push(
+      `    ${hitSnippet(r.content, query, { alignToCodePointStart, windowStartWithin, matchOffset, markWindow, ELLIPSIS })}`,
+    );
     if (verbose && r.reasons.length > 0) {
       lines.push(`    why: ${r.reasons.join(", ")}`);
     }
@@ -338,6 +382,7 @@ export function renderOutcomeHuman(
     lines.push("");
   });
   for (const w of o.warnings) lines.push(`warning: ${w}`);
-  if (options.explain) lines.push(...explainLines(o, options, laneTiming));
+  if (options.explain)
+    lines.push(...explainLines(o, options, { retrievalTraceUnavailableReason }, laneTiming));
   return joinLines(lines);
 }

@@ -17,10 +17,6 @@ import {
   type ContextPackEvidenceClaim,
 } from "../../core/delivery/context-pack-evidence.ts";
 import { resolveContextPackOutcomeEnabled } from "../../core/config.ts";
-import {
-  aggregateQueryDemand,
-  serializeQueryDemandReport,
-} from "../../core/search/query-demand.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
@@ -253,6 +249,11 @@ export async function toolBrainKnowledgeGaps(
   );
   const limit = coercePositiveInteger("brain_knowledge_gaps", "limit", args["limit"]);
   const maxSatisfaction = coerceUnitInterval("max_satisfaction", args["max_satisfaction"]);
+  const { aggregateQueryDemand, serializeQueryDemandReport } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .telemetry();
   const report = aggregateQueryDemand(ctx.vault, {
     ...(since !== undefined ? { since } : {}),
     ...(until !== undefined ? { until } : {}),

@@ -9,14 +9,32 @@ import { evaluateAttentionFlow, listAttentionFlows } from "../../core/delivery/a
 import { packContext } from "../../core/delivery/context-pack.ts";
 import { extractPreCompactRecords } from "../../core/delivery/pre-compact-extract.ts";
 import { decideRecallInject } from "../../core/delivery/recall-inject.ts";
-import type { BenchHost } from "../../core/search/bench/phases.ts";
+import type { BenchHost } from "../../core/search/index.ts";
 
 /** The production host operations of a memory bench run. */
-export function benchHost(): BenchHost {
+export async function benchHost(): Promise<BenchHost> {
+  const {
+    sessionFocusIsActive,
+    scoreSessionFocusTarget,
+    buildPackStamp,
+    emitRecallTelemetry,
+    recallTelemetryEnvelope,
+  } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("recallTelemetry", "focus", "packStamp");
   return {
     listAttentionFlows,
     evaluateAttentionFlow,
-    packContext: (vault, opts) => packContext(vault, opts, defaultConfigPath()),
+    packContext: (vault, opts) =>
+      packContext(vault, opts, defaultConfigPath(), {
+        sessionFocusIsActive,
+        scoreSessionFocusTarget,
+        buildPackStamp,
+        emitRecallTelemetry,
+        recallTelemetryEnvelope,
+      }),
     extractPreCompactRecords,
     decideRecallInject: (prompt, retriever, options) =>
       decideRecallInject(prompt, retriever, options),

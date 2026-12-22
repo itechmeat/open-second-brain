@@ -34,6 +34,7 @@ import { CLI_CHILD_LIMIT_MS, CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeo
 import { waitForSelfHealChildren } from "../../helpers/self-heal-children.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 // A test here starts the detached self-heal worker and waits for it;
 // see tests/helpers/cli-timeout.ts.
@@ -71,6 +72,7 @@ afterEach(async () => {
 
 function dbPath(): string {
   return resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault,
@@ -153,6 +155,7 @@ test("a background start starts no rebuild for an index an in-place upgrade repa
   buildIndexAtVersion(LATEST_SCHEMA_VERSION - 1);
 
   const result = await ensureVaultCurrent(vault, {
+    searchOperations,
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
     background: true,
@@ -173,6 +176,7 @@ test("a background start keeps the repair an older schema still owes beyond the 
   buildIndexAtVersion(LATEST_SCHEMA_VERSION - 1, "3");
 
   const result = await ensureVaultCurrent(vault, {
+    searchOperations,
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
     background: true,
@@ -203,6 +207,7 @@ test("an older schema with entity rows of the older rule ends current on both co
 
   const healed = await healIndex(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -221,6 +226,7 @@ test("the read that meets the old index upgrades it in place", async () => {
 
   const store = await openReadOrSelfHeal(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,

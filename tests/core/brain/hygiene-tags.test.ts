@@ -4,7 +4,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * t_c8508241).
  *
  * Three informational finding classes over inline body tags, all riding
- * the ONE shared tag rule (`src/core/tags.ts`): malformed - body `#...`
+ * the ONE shared tag rule (`src/core/text/tags.ts`): malformed - body `#...`
  * tokens the looser Obsidian-compatible rule accepts but the index tag
  * rule rejects (reported as the diff: the index will never match them);
  * inconsistent - the same tag differing by case or hierarchy depth;
@@ -25,7 +25,7 @@ import { HYGIENE_DETECTOR_IDS } from "../../../src/core/upkeep/hygiene/types.ts"
 import type { HygieneFinding } from "../../../src/core/upkeep/hygiene/types.ts";
 import { hygieneFindingId } from "../../../src/core/upkeep/hygiene/detectors/id.ts";
 import { detectTags } from "../../../src/core/upkeep/hygiene/detectors/tags.ts";
-import { TAG_RE, extractTagValues, stripCode } from "../../../src/core/tags.ts";
+import { TAG_RE, extractTagValues, stripCode } from "../../../src/core/text/index.ts";
 import { extractLinks } from "../../../src/core/search/links.ts";
 import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 

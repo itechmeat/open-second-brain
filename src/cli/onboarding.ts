@@ -1,4 +1,5 @@
 import { defaultConfigPath } from "../core/config.ts";
+import { searchConfigOperations } from "./helpers.ts";
 /**
  * Guided first-run onboarding checklist (t_84500f39).
  *
@@ -30,7 +31,6 @@ import { defaultRegistry } from "../core/install/registry.ts";
 import "../core/install/adapters/all.ts";
 import type { DataOwnership } from "../core/install/ownership.ts";
 import { measureDataOwnership } from "../core/install/ownership-measure.ts";
-import { resolveSearchConfig } from "../core/search/search-config.ts";
 import { readEntitiesOf } from "../core/store/read/store-entities.ts";
 import { inspectStore, type StoreInspection } from "../core/store/store-open.ts";
 import { resolveConfiguredStoreRoot } from "../core/store/store-paths.ts";
@@ -106,13 +106,19 @@ function countMarkdown(dir: string): number {
  * "build the index" and "[x] Build the search index" two lines apart.
  * One predicate, one answer.
  */
-export function searchIndexExists(vault: string, configPath?: string): boolean {
+export async function searchIndexExists(vault: string, configPath?: string): Promise<boolean> {
+  const { SEARCH_CONFIG_MEMBERS, resolveSearchConfig } = await (
+    await import("../core/search/index.ts")
+  )
+    .openSearch()
+    .config();
   return existsSync(
     resolveSearchConfig({
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
       configPath: configPath ?? defaultConfigPath(),
+      searchOperations: await searchConfigOperations(configPath ?? defaultConfigPath()),
     }).dbPath,
   );
 }
@@ -121,13 +127,20 @@ export function searchIndexExists(vault: string, configPath?: string): boolean {
  * Compute the onboarding checklist from the vault's real on-disk + config
  * state. Pure read: never writes, never calls the network or an LLM.
  */
-export function buildOnboardingChecklist(
+export async function buildOnboardingChecklist(
   vault: string | null,
   opts: OnboardingOptions = {},
-): OnboardingChecklist {
+): Promise<OnboardingChecklist> {
   if (vault === null) return buildStoreOnlyChecklist(opts);
   const config = discoverConfig(opts.configPath).data;
+  const searchOperations = await searchConfigOperations(opts.configPath ?? defaultConfigPath());
+  const { SEARCH_CONFIG_MEMBERS, resolveSearchConfig } = await (
+    await import("../core/search/index.ts")
+  )
+    .openSearch()
+    .config();
   const search = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault,
@@ -153,7 +166,7 @@ export function buildOnboardingChecklist(
     mode.reason === "device-switched" ||
     existsSync(join(vault, "Brain")) ||
     (freshStore !== null && freshStore.store !== null);
-  const indexBuilt = searchIndexExists(vault, opts.configPath);
+  const indexBuilt = existsSync(search.dbPath);
   const agentNamed = hasAgentName(config);
   // A local (or disabled) provider needs no embedding key, so semantic search
   // is "ready" without one - mirroring the runtime-notice `networked` logic.
@@ -233,27 +246,38 @@ export function buildOnboardingChecklist(
   ];
 
   const complete = steps.every((s) => s.optional || s.done);
+  const { readIndexBuild, indexBuildDetails } = await (
+    await import("../core/search/index.ts")
+  )
+    .openSearch()
+    .progress();
   const notices = collectRuntimeNotices(
     vault,
     {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
+      searchOperations,
       ...(opts.env !== undefined ? { env: opts.env } : {}),
     },
     opts.configPath ?? defaultConfigPath(),
+    { SEARCH_CONFIG_MEMBERS, resolveSearchConfig, readIndexBuild, indexBuildDetails },
   );
 
   // Measured by the same function the install verb's close calls, so the
   // two surfaces cannot answer differently about where the search index
   // landed or which outbound integrations are configured. This checklist
   // supplies only the vault and the live adapter registry.
-  const data_ownership = measureDataOwnership({
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    vault,
-    configPath: opts.configPath ?? defaultConfigPath(),
-    adapterTargets: defaultRegistry.targets(),
-  });
+  const data_ownership = measureDataOwnership(
+    {
+      searchOperations,
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      vault,
+      configPath: opts.configPath ?? defaultConfigPath(),
+      adapterTargets: defaultRegistry.targets(),
+    },
+    { resolveSearchConfig },
+  );
 
   return { vault, steps, notices, complete, data_ownership };
 }

@@ -17,7 +17,7 @@ import {
   classifyRerankSunset,
   rerankSunsetHasPassed,
 } from "../../../src/core/search/rerank/sunset.ts";
-import { RETRIEVAL_DEGRADATION } from "../../../src/core/search/retrieval-trail.ts";
+import { RETRIEVAL_DEGRADATION } from "../../../src/core/search/vocabulary.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import type { BrainSearchResult, ResolvedRerankConfig } from "../../../src/core/search/types.ts";

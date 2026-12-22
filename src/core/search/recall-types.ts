@@ -1,17 +1,14 @@
 /**
- * Shared recall-decision shapes and constants (OpenSpec change
- * `cut-remaining-cycles`): the types and cap every search and delivery
+ * Shared recall-decision shapes (OpenSpec change
+ * `cut-remaining-cycles`): the types every search and delivery
  * file may read downward, kept below both.
  */
 
 import type { RecallInjectFault } from "../decision-model/index.ts";
-import type { RecallSource } from "../brain/portability/recall-sources.ts";
+import type { RecallSource } from "../brain/portability/index.ts";
 import type { RecallSliceSpec } from "../brain/types.ts";
-import type { RetrievalDegradationCode } from "./retrieval-trail.ts";
+import type { RetrievalDegradationCode } from "./vocabulary.ts";
 import type { SurfacingGateReason } from "./surfacing-gate.ts";
-
-/** Hard cap on notes carried in a single brief. */
-export const RECALL_INJECT_MAX_NOTES = 4;
 
 /** One relevance-matched note, narrowed to exactly what the brief needs. */
 export interface RecallCandidate {

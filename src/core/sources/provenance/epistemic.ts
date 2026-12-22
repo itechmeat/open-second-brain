@@ -30,7 +30,7 @@
  */
 
 import { asProvenanceLevel } from "./provenance.ts";
-import { readLifecycle, PAGE_LIFECYCLE } from "../../brain/notes/page-meta/lifecycle.ts";
+import { readLifecycle, PAGE_LIFECYCLE } from "../../paths/index.ts";
 
 /** Epistemic grounding of a context item, most-grounded first. */
 export const EPISTEMIC_STATUS = Object.freeze({

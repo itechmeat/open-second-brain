@@ -72,6 +72,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { EGRESS_REDACTION, EGRESS_SITES } from "../../../src/core/egress/registry.ts";
+import { openerForms, openerRefusalMessage, type DoorOpener } from "../../helpers/opener-forms.ts";
 import { lexSource } from "../../helpers/source-lexer.ts";
 import { SOURCE_SCAN_BUDGET_MS } from "../../helpers/source-scan-timeout.ts";
 
@@ -116,16 +117,24 @@ const DESTINATION_RE = namedStringParamRe(DESTINATION_NAMES);
 
 /**
  * A composer import from the portability surface or the transcript
- * export module. The brain-export module (`src/core/brain/portability/export.ts`)
- * is handled by `importsPageComposer`, which reads the import's
- * bindings before crediting it.
+ * export module, static or at the point of use. The brain-export module
+ * (`src/core/brain/portability/export.ts`) and the portability door are
+ * handled by `importsPageComposer`, which reads what the module takes from
+ * each before crediting it.
  */
 const PORTABILITY_OR_TRANSCRIPTS_IMPORT_RE =
-  /from\s*"[^"]*(?:\/portability\/(?!export\.ts")[^"]*|\/brain\/export-transcripts\.ts)"/;
+  /(?:from\s*|import\(\s*)"[^"]*(?:\/portability\/(?!(?:export|index)\.ts")[^"]*|\/brain\/export-transcripts\.ts)"/;
 
-/** One `import { ... } from "<...>/brain/export.ts"` statement. */
+/** One `import { ... }` or `import type { ... }` of the brain-export module or of the door. */
 const BRAIN_EXPORT_IMPORT_RE =
-  /import\s*\{([^}]*)\}\s*from\s*"[^"]*\/brain\/portability\/export\.ts"/g;
+  /import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*"[^"]*\/brain\/portability\/(?:export|index)\.ts"/g;
+
+/** The light door of the portability module, whose groups hold the composers. */
+const PORTABILITY_DOOR: DoorOpener = {
+  label: "brain/portability",
+  opener: "openPortability",
+  isDoor: (specifier) => specifier.endsWith("/brain/portability/index.ts"),
+};
 
 /**
  * The shared denial notice and its row type. They ride the brain-export
@@ -143,14 +152,34 @@ const DENIAL_NOTICE_BINDINGS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Whether the module imports a page composer. A brain-export import is
- * a composer import only when it binds something beyond the denial
- * notice pair - a text census cannot otherwise tell the exporters'
+ * The members the module takes from the portability handle, by name; a
+ * group bound to a name whole stands for every member, as `*`. A use of
+ * the opener the census cannot follow throws rather than passing unread.
+ */
+function portabilityMembers(text: string): ReadonlyArray<string> {
+  const [forms] = openerForms(text, [PORTABILITY_DOOR]);
+  if (forms!.refusals.length > 0) {
+    throw new Error(forms!.refusals.map((r) => openerRefusalMessage("the module", r)).join("\n"));
+  }
+  return [
+    ...forms!.memberAliases.values(),
+    ...forms!.inlineMembers.map((call) => call.member),
+    ...[...forms!.memberNamespaces].map(() => "*"),
+  ];
+}
+
+/**
+ * Whether the module imports a page composer. An import of the brain-export
+ * module or of the portability door is a composer import only when it binds
+ * something beyond the denial notice pair - a text census cannot otherwise tell the exporters'
  * composer imports from the explorer's notice import, because both name
  * the same module.
  */
 function importsPageComposer(withoutComments: string): boolean {
   if (PORTABILITY_OR_TRANSCRIPTS_IMPORT_RE.test(withoutComments)) return true;
+  if (portabilityMembers(withoutComments).some((name) => !DENIAL_NOTICE_BINDINGS.has(name))) {
+    return true;
+  }
   for (const match of withoutComments.matchAll(BRAIN_EXPORT_IMPORT_RE)) {
     const bindings = (match[1] ?? "")
       .split(",")
@@ -351,6 +380,30 @@ describe("the content-class census cannot pass by finding nothing", () => {
     expect(classFilterCensus([...SOURCE_TREE, intruder])).toContain(intruder.path);
   });
 
+  test("a composer taken through the portability door is reported in each followed form", () => {
+    const head =
+      'import { redactForEgress } from "../../../core/egress/guard.ts";\n' +
+      'const flags = parse(argv, { out: { type: "string" } });\n';
+    const load =
+      'await (await import("../../../core/brain/portability/index.ts")).openPortability()';
+    const send = 'const verdict = redactForEgress("synthetic-class-blind-export", graph);\n';
+    for (const [take, inPopulation] of [
+      [`const { exportVaultGraph } = ${load}.groups("graph");\n`, true],
+      [`const graphs = ${load}.graph();\nconst graph = graphs.exportVaultGraph(vault);\n`, true],
+      [`const { preferenceDenialNotice } = ${load}.preferences();\n`, false],
+    ] as const) {
+      const intruder: CensusFile = {
+        path: "src/cli/brain/verbs/synthetic-door-export.ts",
+        text: head + take + send,
+      };
+      expect([take, isPageCarryingRedactor(intruder.text)]).toEqual([take, inPopulation]);
+      expect(classFilterCensus([intruder])).toEqual(inPopulation ? [intruder.path] : []);
+    }
+    expect(() =>
+      isPageCarryingRedactor(`${head}const handle = ${load};\nrun(handle);\n${send}`),
+    ).toThrow();
+  });
+
   test("removing the seam from a real verb is reported by name", () => {
     for (const path of [
       "src/cli/brain/verbs/bank-export.ts",
@@ -422,6 +475,7 @@ describe("the content-class census cannot pass by finding nothing", () => {
     for (const bindings of imports) {
       expect(bindings.every((binding) => DENIAL_NOTICE_BINDINGS.has(binding))).toBe(true);
     }
+    expect(portabilityMembers(text)).toEqual(["preferenceDenialNotice"]);
     expect(isPageCarryingRedactor(text)).toBe(false);
   });
 });

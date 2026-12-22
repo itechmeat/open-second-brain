@@ -1,4 +1,3 @@
-import { decisionThresholdsPathFor } from "../../core/decision-model/config.ts";
 import { resolveConfiguredSecret } from "../../core/config.ts";
 /**
  * Session signal-mining tool (salience-lifecycle-enrichment, unit 2,
@@ -59,14 +58,20 @@ async function toolBrainExtractSignals(
       // answer claiming the session states nothing, and it goes through the
       // validators like any other so the caller gets one contract.
       const host = processDirsEnv();
+      const { openDecisionModel } = await import("../../core/decision-model/index.ts");
+      const decision = await openDecisionModel().config();
       const decisionModel = rules.resolveExtractPrefilterConfig(
         ctx.vault,
         ctx.configPath ?? defaultConfigPath(),
         ctx.protectToOwner,
         host,
         callerEnv(),
-        decisionThresholdsPathFor(callerEnv(), defaultConfigPath()),
+        decision.decisionThresholdsPathFor(callerEnv(), defaultConfigPath()),
         resolveConfiguredSecret,
+        {
+          decisionModelModeFor: decision.decisionModelModeFor,
+          resolveDecisionModelConfig: decision.resolveDecisionModelConfig,
+        },
       );
       // Below local reach a store failure is named without its raised
       // message, which carries the absolute host path.
@@ -75,8 +80,11 @@ async function toolBrainExtractSignals(
         // Only the plan consults the decision model, so only the plan builds
         // its provider, under the owner protection the plan applies.
         const provider =
-          decisionModel !== null && rules.extractPrefilterActive(decisionModel)
-            ? (await import("../../core/decision-model/index.ts")).makeDecisionProvider(
+          decisionModel !== null &&
+          rules.extractPrefilterActive(decisionModel, {
+            decisionModelModeFor: decision.decisionModelModeFor,
+          })
+            ? (await openDecisionModel().provider()).makeDecisionProvider(
                 decisionModel,
                 callerEnv(),
                 restrictToOwner,
@@ -189,7 +197,13 @@ async function toolBrainExtractSignals(
         },
         defaultConfigPath(),
       );
-      rules.recordExtractPrefilterCommit(ctx.vault, decisionModel, res, now);
+      if (decisionModel !== null) {
+        const records = await openDecisionModel().records();
+        rules.recordExtractPrefilterCommit(ctx.vault, decisionModel, res, now, {
+          decisionModelModeFor: decision.decisionModelModeFor,
+          DECISION_MODEL_EXTRACT_COMMIT_KIND: records.DECISION_MODEL_EXTRACT_COMMIT_KIND,
+        });
+      }
       return {
         phase: "commit",
         session_id: res.sessionId,

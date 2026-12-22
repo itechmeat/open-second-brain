@@ -9,7 +9,6 @@ import { defaultConfigPath } from "../core/config.ts";
 
 import { isUlid } from "../core/store/ulid.ts";
 import { readFileSync } from "node:fs";
-import { BrainNotFoundError } from "../core/search/query.ts";
 import { gatedOwnerScopeView } from "../core/brain/owner-scope-view.ts";
 import { everyArtifactRefView, type ArtifactRefView } from "../core/brain/artifact-ref-view.ts";
 import { reachView } from "../core/brain/reach-view.ts";
@@ -19,6 +18,8 @@ import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import { MCPError } from "./protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../core/serving/index.ts";
 import { spellingsOf } from "../core/short-name.ts";
+import { requirePolicyOperations } from "../core/paths/index.ts";
+import type { BacklinkIndexPort } from "../core/brain/link-graph/index.ts";
 
 /**
  * Every scheme a resource URI is read under, the current first: a URI a
@@ -29,7 +30,12 @@ const RESOURCE_SCHEMES: ReadonlyArray<string> = spellingsOf("resourceScheme");
 
 export interface ResourceContext {
   /** The policy operations the resource readers take from their caller. */
-  readonly policy: import("../core/rules/index.ts").RuleCallerPort;
+  readonly policy: import("../core/rules/index.ts").RuleCallerPort &
+    Partial<
+      BacklinkIndexPort &
+        import("../core/upkeep/lint-consolidate.ts").MergedLinkPolicy &
+        import("../core/search/index.ts").RecordReads
+    >;
   readonly vault: string;
   /**
    * The identity this server resolved for the caller, threaded from
@@ -114,20 +120,6 @@ export interface RequestView {
 }
 
 /**
- * The error a resource raises for something the caller may not see.
- *
- * Byte-identical to the one a genuinely ABSENT artifact produces
- * (`BrainNotFoundError`, rendered as `INTERNAL_ERROR` above), because a
- * distinguishable refusal is an existence oracle over exactly the
- * population the gate exists to hide - the same convention
- * `preferences-collect.ts` states for counts and `brain_search_expand`
- * already follows for a chunk id.
- */
-export function notFound(id: string): MCPError {
-  return new MCPError(INTERNAL_ERROR, new BrainNotFoundError(id).message);
-}
-
-/**
  * The delivery binding for one resource read (delivery-trust, lane A):
  * the same binding every report-shaped tool shares, bound to the request
  * the resource view already resolved. At local reach `shape` is the
@@ -207,6 +199,17 @@ export function parseUri(uri: string): Parsed {
     return { kind: "backlinks", id: parts[1]! };
   }
   throw new MCPError(INVALID_PARAMS, `unsupported resource uri: ${uri}`);
+}
+
+/**
+ * The backlink operations of the context, refused by name when the caller
+ * of the read did not add them.
+ */
+export function requireBacklinkIndex(ctx: ResourceContext, consumer: string): BacklinkIndexPort {
+  const { buildBacklinkIndex, storePagesIn } = ctx.policy;
+  const port = { buildBacklinkIndex, storePagesIn };
+  requirePolicyOperations(port, ["buildBacklinkIndex", "storePagesIn"], consumer);
+  return port as BacklinkIndexPort;
 }
 
 // ----- Readers -------------------------------------------------------------

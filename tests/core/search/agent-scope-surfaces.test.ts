@@ -19,7 +19,9 @@ import { join } from "node:path";
 import { deepSynthesis } from "../../../src/core/brain/deep-synthesis.ts";
 import { fileContextRecall } from "../../../src/core/search/file-recall.ts";
 import { expandHit } from "../../../src/core/search/cards.ts";
-import { indexVault, resolveSearchConfig, search } from "../../../src/core/search/search-config.ts";
+import { indexVault } from "../../../src/core/search/indexer.ts";
+import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
+import { search } from "../../../src/core/search/search.ts";
 import { SearchError, type ResolvedSearchConfig } from "../../../src/core/search/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
@@ -27,6 +29,7 @@ import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+import { walkScope, searchOperations } from "../../helpers/search-ports.ts";
 
 const OWNER_A = "agent-a";
 const OWNER_B = "agent-b";
@@ -57,6 +60,7 @@ beforeEach(async () => {
   );
   writeFileSync(join(vault, "notes", "shared.md"), `# Shared\n\n${QUERY} ${PROBE_TERMS} shared\n`);
   config = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault,
@@ -105,6 +109,7 @@ test("fileContextRecall scopes to the requesting owner", async () => {
 
 test("deepSynthesis scopes to the requesting owner", async () => {
   const unscoped = await deepSynthesis(config, QUERY, {
+    walkScope,
     backgroundBuild: hostReindexStartInput(),
     now: NOW,
     limit: 20,
@@ -112,6 +117,7 @@ test("deepSynthesis scopes to the requesting owner", async () => {
   expect(unscoped.notes.map((m) => m.path)).toContain("notes/owned-b.md");
 
   const scoped = await deepSynthesis(config, QUERY, {
+    walkScope,
     backgroundBuild: hostReindexStartInput(),
     now: NOW,
     limit: 20,

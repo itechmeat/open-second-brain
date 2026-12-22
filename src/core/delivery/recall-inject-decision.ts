@@ -39,8 +39,9 @@ import { runDecision } from "../decision-model/run.ts";
 import { buildCandidateState, mayLeaveMachine } from "../decision-model/state.ts";
 import { remoteDenyVisibilityTokens } from "../graph/privacy-markers.ts";
 import { privateRegionTexts, stripPrivateRegions } from "../redactor.ts";
-import { readCachedFrontmatterEntry, type FrontmatterCache } from "../search/result-filters.ts";
-import { LOCAL_ORIGIN } from "../brain/portability/origins.ts";
+import { readCachedFrontmatterEntry } from "../sources/provenance/reach-read.ts";
+import type { FrontmatterCache } from "../sources/provenance/reach-read.ts";
+import { LOCAL_ORIGIN } from "../paths/index.ts";
 import {
   recallInjectFilterOutcome,
   type RecallCandidate,

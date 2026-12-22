@@ -11,7 +11,7 @@ import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
-import { buildBacklinkIndex } from "../../../src/core/brain/link-graph/backlinks.ts";
+import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import { preferencePath } from "../../../src/core/brain/paths.ts";
 import {
   derivedPreferenceBody,
@@ -39,6 +39,8 @@ import {
   withMemoryFixture,
 } from "./fixtures/memory-twins.ts";
 
+const { buildBacklinkIndex } = await openLinkGraph().backlinks();
+
 let env: StoreEnv | undefined;
 afterEach(() => {
   env?.cleanup();
@@ -51,9 +53,11 @@ function proseAnswers(mode: "legacy" | "switched") {
       .filter((p) => p.fields["text"] !== undefined)
       .map((p) => [p.id, p.fields["text"]]),
     // The signal as this machine minted it: a switched one tags the id.
-    backlinks: (buildBacklinkIndex(e.vault).get(mintedId(e.vault, FIXTURE_IDS.spaces)) ?? []).map(
-      (r) => `${r.source}:${r.field}`,
-    ),
+    backlinks: (
+      buildBacklinkIndex(e.vault, undefined, { policy: testRulePolicy }).get(
+        mintedId(e.vault, FIXTURE_IDS.spaces),
+      ) ?? []
+    ).map((r) => `${r.source}:${r.field}`),
   }));
 }
 

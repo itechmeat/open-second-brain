@@ -20,11 +20,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { indexVault, resolveSearchConfig } from "../../src/core/search/search-config.ts";
+import { indexVault } from "../../src/core/search/indexer.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { RETRIEVAL_TRACE_UNAVAILABLE } from "../../src/core/search/explain-envelope.ts";
 import { SEARCH_TOOLS } from "../../src/mcp/search-tools.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 const QUERY = "widget calibration";
 const CLEAN = "---\ntitle: Clean\n---\n\n# Clean\n\nThe widget calibration routine runs daily.\n";
@@ -102,6 +104,7 @@ beforeEach(async () => {
 
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,

@@ -6,7 +6,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * and a machine with no vault write lane-entry records, change nothing in
  * the vault, and read back what they wrote.
  */
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { testMarkerGrammar, testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -82,10 +82,7 @@ import {
 } from "../../../src/core/claims/entities/registry.ts";
 import { resolvePersonNicknameMap } from "../../../src/core/claims/entities/person-nicknames.ts";
 import { listAttentionFlows } from "../../../src/core/delivery/attention-flows.ts";
-import {
-  dismissHallwayKey,
-  readDismissedHallwayKeys,
-} from "../../../src/core/brain/link-graph/hallways.ts";
+import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import {
   CO_OCCURRENCE_SCHEMA_VERSION,
   readCoOccurrenceSuggestions,
@@ -145,6 +142,8 @@ import { LANE_MODES, makeLaneEnv, type LaneEnv } from "./fixtures/lane-env.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 import { SOURCE_CLEANUP_EFFECTS } from "../../helpers/destructive-effects.ts";
+
+const { dismissHallwayKey, readDismissedHallwayKeys } = await openLinkGraph().hallways();
 
 let lane: LaneEnv | null = null;
 afterEach(() => {
@@ -567,11 +566,13 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
       capturedAt: `2026-11-07T12:00:${s}Z`,
     });
     const a = writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "First idea.",
       provenance: prov("01"),
     });
     const b = writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "Second idea.",
       provenance: prov("02"),

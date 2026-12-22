@@ -18,12 +18,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { SEARCH_TOOLS } from "../../src/mcp/search-tools.ts";
-import { indexVault, resolveSearchConfig, search } from "../../src/core/search/search-config.ts";
+import { indexVault } from "../../src/core/search/indexer.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
+import { search } from "../../src/core/search/search.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../helpers/reindex-start-input.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 /** Mirrors `MCP_CONTENT_MAX` in `src/mcp/search-tools.ts`. */
 const MCP_CONTENT_MAX = 600;
@@ -58,6 +61,7 @@ async function runSearch(query: string): Promise<SearchOut> {
 async function storedChunk(query: string): Promise<string> {
   const outcome = await search(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -84,6 +88,7 @@ beforeEach(async () => {
   ctx = { vault, configPath, reach: TRANSPORT_REACH.local };
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,

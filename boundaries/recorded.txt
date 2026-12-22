@@ -1,5 +1,8 @@
 cuts
+module core/brain/link-graph
+module core/brain/notes
 module core/brain/policy
+module core/brain/portability
 module core/brain/secrets
 module core/brain/sessions
 module core/claims
@@ -8,6 +11,7 @@ module core/fs
 module core/integrity
 module core/paths
 module core/rules
+module core/search
 module core/store-engine
 module core/text
 rule C2

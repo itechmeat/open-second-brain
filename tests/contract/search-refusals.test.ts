@@ -1,0 +1,648 @@
+/**
+ * Every catch around a call that takes an operation of the search module
+ * from outside it, in two cases. An operation that is missing further down
+ * leaves the place by name, whatever the place answers for a failure; any
+ * other failure is still absorbed the way it was. `search-operations-required`
+ * holds the checks at the entries, this file the catches behind them.
+ */
+
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { Glob } from "bun";
+import ts from "typescript";
+
+import { reindexStartInput } from "../../src/cli/helpers.ts";
+import { installationChecks } from "../../src/core/brain/doctor/installation-checks.ts";
+import { runDoctor } from "../../src/core/brain/doctor/run.ts";
+import { runStoreSideDoctor } from "../../src/core/brain/doctor/store-side-pass.ts";
+import { captureSessionLifecycleEvent } from "../../src/core/brain/session-lifecycle.ts";
+import { buildOperatorSnapshot } from "../../src/core/brain/temporal/operator-snapshot.ts";
+import { refreshAnticipatoryCache } from "../../src/core/delivery/anticipatory-cache.ts";
+import { ensureVaultCurrent } from "../../src/core/maintenance/ensure-current.ts";
+import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
+import { addProviderProfile } from "../../src/core/search/embeddings/registry.ts";
+import { SearchError } from "../../src/core/search/types.ts";
+import { attestationIndexStamp } from "../helpers/host-inputs.ts";
+import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { makeChunkHoldsCheck } from "../../src/core/brain/doctor/chunk-holds-check.ts";
+import { makeEmbeddingSunsetCheck } from "../../src/core/brain/doctor/embedding-sunset-check.ts";
+import { makeEmbeddingsHealthCheck } from "../../src/core/brain/doctor/embeddings-health-check.ts";
+import { makeRerankHealthCheck } from "../../src/core/brain/doctor/rerank-health-check.ts";
+import { collectRuntimeNotices } from "../../src/core/brain/runtime-notices.ts";
+import { scoreSignalNovelty } from "../../src/core/brain/surprisal.ts";
+import { probeEmbeddingProvider } from "../../src/core/install/doctor-readiness.ts";
+import { measureDataOwnership } from "../../src/core/install/ownership-measure.ts";
+import { MissingOperationError } from "../../src/core/paths/index.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { catchUpBrainStore } from "../../src/core/search/brain-store/catch-up.ts";
+import { searchAcrossVaults } from "../../src/core/search/cross-vault.ts";
+import { listDanglingTargets } from "../../src/core/search/dangling-targets.ts";
+import { resolveConfiguredEmbeddingProvider } from "../../src/core/search/embeddings/configured-provider.ts";
+import { indexBehindCount, indexVault, reindexVault } from "../../src/core/search/indexer.ts";
+import { measureFromIndex, measureVault } from "../../src/core/search/link-ratchet.ts";
+import { openReadOrSelfHeal } from "../../src/core/search/pipeline/store-open.ts";
+import { probeRetrievalCorpus } from "../../src/core/search/pipeline/outcome.ts";
+import { claimPostWriteRefresh } from "../../src/core/search/post-write-refresh.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
+import { measureIndexBehind } from "../../src/core/search/search.ts";
+import type { ResolvedSearchConfig, SearchConfigOperations } from "../../src/core/search/types.ts";
+import type { WalkScope } from "../../src/core/search/walker.ts";
+import { detectSemanticDedup } from "../../src/core/upkeep/hygiene/detectors/dedup.ts";
+import { detectSemanticDocumentDedup } from "../../src/core/upkeep/hygiene/detectors/document-dedup.ts";
+import { createTempVault, makeConfig, writeMd } from "../helpers/search-fixtures.ts";
+import { searchOperations, stampReads, walkScope } from "../helpers/search-ports.ts";
+import { searchMembers } from "../helpers/search-members.ts";
+
+const ROOT = join(import.meta.dir, "../..");
+const host = { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() };
+
+let env: ReturnType<typeof createTempVault>;
+let configPath: string;
+beforeEach(() => {
+  env = createTempVault("search-refusals");
+  configPath = join(env.vault, "machine-config.yaml");
+  writeFileSync(configPath, "");
+  writeMd(env.vault, "note.md", "# Note\n\nA line with a [[missing link]].\n");
+});
+afterEach(() => env.cleanup());
+
+/** The port with a scope decision that fails with `error` when it is called. */
+const failingPort = (error: Error): SearchConfigOperations => ({
+  ...searchOperations,
+  resolveVaultScope: () => {
+    throw error;
+  },
+});
+/** A walk decision that fails with `error` at the first path. */
+const failingScope = (error: Error): WalkScope => ({
+  ...walkScope,
+  mayDescend: () => {
+    throw error;
+  },
+  admitToIndex: () => {
+    throw error;
+  },
+  matchScope: () => {
+    throw error;
+  },
+});
+/** `config` with an index path whose read fails with `error`. */
+function failingConfig(
+  config: ResolvedSearchConfig,
+  error: Error,
+  after = 0,
+): ResolvedSearchConfig {
+  let reads = 0;
+  return Object.defineProperty({ ...config }, "dbPath", {
+    enumerable: true,
+    get: () => {
+      if (reads++ < after) return config.dbPath;
+      throw error;
+    },
+  });
+}
+
+interface Place {
+  readonly name: string;
+  /** Prepare the vault before the call. */
+  readonly prepare?: () => Promise<unknown>;
+  /** The call, with a failure that arises behind its catch. */
+  readonly call: (error: Error) => unknown;
+  /** What the place answers for an ordinary failure. */
+  readonly absorbed: (answer: never) => void;
+}
+
+const config = (): ResolvedSearchConfig => makeConfig({ vault: env.vault, dbPath: env.dbPath });
+const build = (): Promise<unknown> => indexVault(config());
+/** The index where a resolution of `configPath` finds it, built whole. */
+const buildDefault = (): Promise<unknown> =>
+  reindexVault(resolveSearchConfig({ ...host, vault: env.vault, configPath, searchOperations }));
+const doctorOptions = () => ({
+  ...host,
+  policy: testRulePolicy,
+  searchOperations,
+  readIndexStamp: attestationIndexStamp,
+  readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+  env: process.env,
+  configPath,
+});
+const failing = (error: Error) => ({
+  id: "example",
+  failSoft: true,
+  run: () => {
+    throw error;
+  },
+});
+const lifecycle = (event: string, error: Error) =>
+  captureSessionLifecycleEvent(
+    env.vault,
+    { hook_event_name: event, session_id: "s", prompt: "an example prompt" },
+    {
+      ...host,
+      stampReads,
+      searchOperations: failingPort(error),
+      policy: testRulePolicy,
+      configPath,
+      env: process.env,
+      agent: "example",
+    },
+  );
+const doctorCheck = (
+  check: { run(ctx: never, out: never): void },
+  error: Error,
+): { issues: unknown[]; uncertain: unknown[] } => {
+  const out = { issues: [], uncertain: [] };
+  check.run(
+    {
+      ...host,
+      vault: env.vault,
+      configPath,
+      now: new Date("2026-06-01T00:00:00Z"),
+      searchOperations: failingPort(error),
+    } as never,
+    out as never,
+  );
+  return out;
+};
+const silent = (out: { issues: unknown[]; uncertain: unknown[] }): void =>
+  expect(out).toEqual({ issues: [], uncertain: [] });
+const uncertain = (out: { issues: unknown[]; uncertain: unknown[] }): void => {
+  expect(out.issues).toEqual([]);
+  expect(out.uncertain).toHaveLength(1);
+};
+
+const PLACES: ReadonlyArray<Place> = [
+  {
+    name: "the held chunks check",
+    call: (error) => doctorCheck(makeChunkHoldsCheck(), error),
+    absorbed: silent,
+  },
+  {
+    name: "the embedding sunset check",
+    call: (error) => doctorCheck(makeEmbeddingSunsetCheck(), error),
+    absorbed: uncertain,
+  },
+  {
+    name: "the embeddings health check",
+    call: (error) => doctorCheck(makeEmbeddingsHealthCheck(), error),
+    absorbed: uncertain,
+  },
+  {
+    name: "the rerank health check",
+    call: (error) => doctorCheck(makeRerankHealthCheck(), error),
+    absorbed: (out: { issues: unknown[] }) => expect(out.issues).toEqual([]),
+  },
+  {
+    name: "the runtime notices",
+    call: (error) =>
+      collectRuntimeNotices(
+        env.vault,
+        { ...host, searchOperations: failingPort(error) },
+        configPath,
+        searchMembers,
+      ),
+    absorbed: (answer: unknown[]) => expect(Array.isArray(answer)).toBe(true),
+  },
+  {
+    name: "the novelty of signals",
+    call: (error) =>
+      scoreSignalNovelty(failingConfig(config(), error), [{ id: "sig-a", relPath: "note.md" }]),
+    absorbed: (answer: Array<{ novelty: unknown }>) =>
+      expect(answer.map((entry) => entry.novelty)).toEqual([null]),
+  },
+  {
+    name: "the readiness of the embedding provider",
+    call: (error) =>
+      probeEmbeddingProvider({
+        ...host,
+        vault: env.vault,
+        configPath,
+        searchOperations: failingPort(error),
+      } as never),
+    absorbed: (answer: { status: string }) => expect(answer.status).toBe("fail"),
+  },
+  {
+    name: "the data ownership measure",
+    call: (error) =>
+      measureDataOwnership(
+        {
+          ...host,
+          vault: env.vault,
+          configPath,
+          adapterTargets: [],
+          searchOperations: failingPort(error),
+        },
+        searchMembers,
+      ),
+    absorbed: (answer: unknown) => expect(answer).toBeDefined(),
+  },
+  {
+    name: "the catch-up of the brain store",
+    call: (error) =>
+      catchUpBrainStore(
+        failingConfig(
+          {
+            ...config(),
+            brainStore: {
+              root: join(env.vault, "store"),
+              storeId: "example",
+              deviceStateDir: join(env.vault, "device"),
+              partitions: ["shared"],
+            },
+          },
+          error,
+          2,
+        ),
+        { force: true },
+      ),
+    absorbed: (answer: { skipped: string }) => expect(answer.skipped).toBe("failed"),
+  },
+  {
+    name: "a search over several vaults",
+    prepare: build,
+    call: (error) =>
+      searchAcrossVaults(
+        configPath,
+        env.vault,
+        {
+          ...host,
+          query: "line",
+          sessionFocus: null,
+          backgroundBuild: reindexStartInput(),
+          searchOperations,
+        },
+        failingConfig(config(), error),
+      ),
+    absorbed: (answer: { results: unknown[]; warnings: unknown[] }) => {
+      expect(answer.results).toEqual([]);
+      expect(answer.warnings.length).toBeGreaterThan(0);
+    },
+  },
+  {
+    name: "the session focus of a search over several vaults",
+    prepare: build,
+    call: (error) => {
+      let reads = 0;
+      return searchAcrossVaults(
+        configPath,
+        env.vault,
+        {
+          ...host,
+          query: "line",
+          searchOperations,
+          backgroundBuild: reindexStartInput(),
+          get focusSession(): string | undefined {
+            // Only the read of the focus fails, not the copies after it.
+            if (reads++ > 0) return undefined;
+            throw error;
+          },
+        } as never,
+        config(),
+      );
+    },
+    absorbed: (answer: { results: unknown[] }) => expect(answer.results).toHaveLength(1),
+  },
+  {
+    name: "the configuration of the dangling targets",
+    call: (error) =>
+      listDanglingTargets(env.vault, { ...host, searchOperations: failingPort(error) }, configPath),
+    absorbed: (answer: { state: string }) => expect(answer.state).toBe("index_unreadable"),
+  },
+  {
+    name: "the embedder of the hygiene checks",
+    call: (error) =>
+      resolveConfiguredEmbeddingProvider(env.vault, {
+        ...host,
+        configPath,
+        searchOperations: failingPort(error),
+      }),
+    absorbed: (answer: unknown) => expect(answer).toBeNull(),
+  },
+  {
+    name: "the open of a count of pages behind the index",
+    call: (error) => indexBehindCount(failingConfig(config(), error), walkScope),
+    absorbed: (answer: unknown) => expect(answer).toBeNull(),
+  },
+  {
+    name: "the walk of a count of pages behind the index",
+    prepare: build,
+    call: (error) => indexBehindCount(config(), failingScope(error)),
+    absorbed: (answer: unknown) => expect(answer).toBeNull(),
+  },
+  {
+    name: "the link measurement of an index",
+    call: (error) => measureFromIndex(failingConfig(config(), error)),
+    absorbed: (answer: { measurable: boolean }) => expect(answer.measurable).toBe(false),
+  },
+  {
+    name: "the link measurement of a vault",
+    call: (error) =>
+      measureVault(
+        env.vault,
+        restrictToOwner,
+        processDirsEnv(),
+        searchOperations,
+        configPath,
+        failingScope(error),
+      ),
+    absorbed: (answer: { measurable: boolean }) => expect(answer.measurable).toBe(false),
+  },
+  {
+    name: "the corpus probe of an empty answer",
+    call: (error) =>
+      probeRetrievalCorpus(() => {
+        throw error;
+      }),
+    absorbed: (answer: unknown) => expect(answer).toBeDefined(),
+  },
+  {
+    name: "the memoized count of pages behind the index",
+    prepare: build,
+    call: (error) => {
+      // The key of the memo reads the path once; the count behind it fails.
+      const late = failingConfig({ ...config(), dbPath: `${env.dbPath}-${error.name}` }, error, 1);
+      return measureIndexBehind(late, null);
+    },
+    absorbed: (answer: unknown) => expect(answer).toBeNull(),
+  },
+  {
+    name: "the refresh claim after a write",
+    call: (error) =>
+      claimPostWriteRefresh(
+        env.vault,
+        { state: "stale", lastIndexedAt: null } as never,
+        restrictToOwner,
+        processDirsEnv(),
+        failingPort(error),
+        () => {},
+        configPath,
+      ),
+    absorbed: (answer: { refresh: string }) => expect(answer.refresh).toBe("not_claimed"),
+  },
+  {
+    name: "the expansion of a registered provider",
+    prepare: async () => {
+      writeFileSync(configPath, "embedding_provider: example-profile\n");
+      addProviderProfile(env.vault, {
+        name: "example-profile",
+        baseUrl: "https://example.invalid/v1",
+        defaultModel: "example-model",
+        envKey: "EXAMPLE_KEY",
+      });
+    },
+    call: (error) => {
+      try {
+        return resolveSearchConfig({
+          ...host,
+          vault: env.vault,
+          configPath,
+          searchOperations: {
+            ...searchOperations,
+            resolveMergedValue: () => {
+              throw error;
+            },
+          },
+        });
+      } catch (refusal) {
+        if (refusal instanceof SearchError) return refusal;
+        throw refusal;
+      }
+    },
+    // The name reads as one that is not registered.
+    absorbed: (answer: unknown) => expect(answer).toBeInstanceOf(SearchError),
+  },
+  {
+    name: "a fail-soft check of the doctor",
+    prepare: async () => bootstrapBrain(env.vault),
+    call: (error) =>
+      runDoctor(
+        env.vault,
+        {
+          ...doctorOptions(),
+          installationChecks: { ...installationChecks(), sessionIdentityCheck: failing(error) },
+        },
+        configPath,
+      ),
+    absorbed: (answer: { errors: unknown[] }) => expect(Array.isArray(answer.errors)).toBe(true),
+  },
+  {
+    name: "a fail-soft check of the store side",
+    call: (error) =>
+      runStoreSideDoctor({
+        ...doctorOptions(),
+        installationChecks: { ...installationChecks(), disciplineDoctorCheck: failing(error) },
+      }),
+    absorbed: (answer: { errors: unknown[] }) => expect(Array.isArray(answer.errors)).toBe(true),
+  },
+  {
+    name: "the focus a finished session leaves",
+    prepare: async () => bootstrapBrain(env.vault),
+    call: (error) => lifecycle("SessionEnd", error),
+    absorbed: (answer: { event: string }) => expect(answer.event).toBe("SessionEnd"),
+  },
+  {
+    name: "the anticipatory cache of a prompt",
+    prepare: async () => bootstrapBrain(env.vault),
+    call: (error) => lifecycle("UserPromptSubmit", error),
+    absorbed: (answer: { event: string }) => expect(answer.event).toBe("UserPromptSubmit"),
+  },
+  {
+    name: "a refresh of the anticipatory cache",
+    prepare: async () => bootstrapBrain(env.vault),
+    call: async (error) =>
+      await refreshAnticipatoryCache(
+        env.vault,
+        {
+          ...host,
+          stampReads,
+          searchOperations: failingPort(error),
+          sessionId: "s",
+          now: new Date(),
+        },
+        configPath,
+      ),
+    absorbed: (answer: { rootSessionId: string }) => expect(answer.rootSessionId).toBe("s"),
+  },
+  {
+    name: "the index of an operator snapshot",
+    prepare: async () => bootstrapBrain(env.vault),
+    call: (error) =>
+      buildOperatorSnapshot(env.vault, {
+        ...host,
+        policy: testRulePolicy,
+        searchOperations: failingPort(error),
+        // The pass reports nothing; the snapshot resolves the index itself.
+        doctorPass: () => runStoreSideDoctor(doctorOptions()),
+        configPath,
+      } as never),
+    absorbed: (answer: unknown) => expect(answer).toBeDefined(),
+  },
+  {
+    name: "the maintenance of a session start",
+    prepare: async () => bootstrapBrain(env.vault),
+    call: (error) =>
+      ensureVaultCurrent(env.vault, {
+        ...host,
+        searchOperations: failingPort(error),
+        background: false,
+        configPath,
+      } as never),
+    absorbed: (answer: { errors: string[] }) =>
+      expect(answer.errors.join()).toContain("search-reindex: unreadable"),
+  },
+  {
+    name: "the reads of the dangling targets",
+    prepare: buildDefault,
+    call: (error) =>
+      listDanglingTargets(
+        env.vault,
+        {
+          ...host,
+          searchOperations,
+          readable: () => {
+            throw error;
+          },
+        },
+        configPath,
+      ),
+    absorbed: (answer: { state: string }) => expect(answer.state).toBe("index_unreadable"),
+  },
+  {
+    name: "the child configuration of a background build",
+    call: (error) =>
+      openReadOrSelfHeal(
+        {
+          ...config(),
+          brainStore: {
+            root: join(env.vault, "store"),
+            storeId: "example",
+            deviceStateDir: join(env.vault, "device"),
+            partitions: ["shared"],
+          },
+        },
+        {
+          serveBuilding: true,
+          backgroundBuild: {
+            ...reindexStartInput(),
+            resolveChildConfig: () => {
+              throw error;
+            },
+          },
+        },
+      ).then(
+        (store) => store.close().then(() => "answered"),
+        (failure: unknown) => {
+          if (failure instanceof SearchError) return "answered";
+          throw failure;
+        },
+      ),
+    // The build stays in the search, which answers or reports its own failure.
+    absorbed: (answer: string) => expect(answer).toBe("answered"),
+  },
+  {
+    name: "the duplicate rules",
+    call: (error) =>
+      detectSemanticDedup(env.vault, { ...host, searchOperations: failingPort(error) }, configPath),
+    absorbed: (answer: { method: string }) => expect(answer.method).toBe("lexical"),
+  },
+  {
+    name: "the duplicate documents",
+    call: (error) =>
+      detectSemanticDocumentDedup(
+        env.vault,
+        { ...host, searchOperations: failingPort(error) },
+        configPath,
+      ),
+    absorbed: (answer: { method: string }) => expect(answer.method).toBe("lexical"),
+  },
+];
+
+describe("a catch behind a port", () => {
+  for (const { name, prepare, call, absorbed } of PLACES) {
+    test(`${name}: a missing operation leaves it by name`, async () => {
+      await prepare?.();
+      const missing = new MissingOperationError("the place requires the operation example");
+      const outcome = await (async () => await call(missing))().catch((error: unknown) => error);
+      expect(outcome).toBe(missing);
+    });
+
+    test(`${name}: any other failure is absorbed`, async () => {
+      await prepare?.();
+      absorbed((await call(new Error("unreadable"))) as never);
+    });
+  }
+});
+
+/** The catches that let a missing operation through, by file: a lost one lets a refusal read as an answer. */
+const RETHROWS: Readonly<Record<string, number>> = {
+  "hooks/hygiene-digest.ts": 1,
+  "hooks/nav-inject.ts": 1,
+  "src/cli/dispatch.ts": 1,
+  "src/cli/search/helpers.ts": 1,
+  "src/cli/search/verbs/query.ts": 1,
+  "src/cli/search/verbs/watch.ts": 1,
+  "src/core/brain/doctor/chunk-holds-check.ts": 1,
+  "src/core/brain/doctor/embedding-sunset-check.ts": 1,
+  "src/core/brain/doctor/embeddings-health-check.ts": 1,
+  "src/core/brain/doctor/rerank-health-check.ts": 1,
+  "src/core/brain/doctor/run.ts": 2,
+  "src/core/brain/doctor/store-side-pass.ts": 1,
+  "src/core/brain/runtime-notices.ts": 1,
+  "src/core/brain/session-lifecycle.ts": 2,
+  "src/core/brain/surprisal.ts": 1,
+  "src/core/brain/temporal/operator-snapshot.ts": 1,
+  "src/core/delivery/anticipatory-cache.ts": 1,
+  "src/core/delivery/store-status.ts": 1,
+  "src/core/install/doctor-readiness.ts": 1,
+  "src/core/install/ownership-measure.ts": 1,
+  "src/core/maintenance/ensure-current.ts": 1,
+  "src/core/search/brain-store/catch-up.ts": 1,
+  "src/core/search/cross-vault.ts": 2,
+  "src/core/search/dangling-targets.ts": 3,
+  "src/core/search/embeddings/configured-provider.ts": 1,
+  "src/core/search/gaps/gap-recall.ts": 1,
+  "src/core/search/indexer.ts": 3,
+  "src/core/search/link-ratchet.ts": 2,
+  "src/core/search/pipeline/outcome.ts": 1,
+  "src/core/search/pipeline/store-open.ts": 5,
+  "src/core/search/post-write-refresh.ts": 2,
+  "src/core/search/search-config.ts": 1,
+  "src/core/search/search.ts": 1,
+  "src/core/search/self-heal.ts": 1,
+  "src/core/upkeep/hygiene/detectors/dedup.ts": 1,
+  "src/core/upkeep/hygiene/detectors/document-dedup.ts": 1,
+  "src/mcp/brain/hygiene-tools.ts": 1,
+  "src/mcp/brain/notes-write-tools.ts": 1,
+  "src/mcp/brain/pack-context-tools.ts": 1,
+  "src/mcp/brain/review-tools.ts": 1,
+  "src/mcp/decision-answerable.ts": 1,
+  "src/mcp/search-tools.ts": 1,
+};
+
+test("each catch of the list still rethrows a missing operation as its first statement", () => {
+  const found: Record<string, number> = {};
+  for (const pattern of ["src/**/*.ts", "hooks/**/*.ts"]) {
+    for (const file of new Glob(pattern).scanSync({ cwd: ROOT })) {
+      const path = file.replaceAll("\\", "/");
+      const text = readFileSync(join(ROOT, file), "utf8");
+      if (!text.includes("instanceof MissingOperationError")) continue;
+      const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+      const visit = (node: ts.Node): void => {
+        if (ts.isCatchClause(node)) {
+          // A claim is released before the refusal leaves (`store-open.ts`).
+          const [first, second] = node.block.statements;
+          const statement = first !== undefined && ts.isIfStatement(first) ? first : second;
+          if (statement?.getText(source).includes("instanceof MissingOperationError") === true) {
+            found[path] = (found[path] ?? 0) + 1;
+          }
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(source);
+    }
+  }
+  expect(found).toEqual(RETHROWS);
+});

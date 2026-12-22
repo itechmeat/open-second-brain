@@ -29,7 +29,6 @@ import {
 } from "../helpers.ts";
 import { resolveAgentName } from "../../../core/config.ts";
 import { appendDecisionChangeReceipt } from "../../../core/commitments/decisions/receipts.ts";
-import { retargetWikilinks } from "../../../core/upkeep/page-dedup.ts";
 
 // The host operations of the lifecycle writes (`TombstoneHost`): the
 // configuration's agent resolver and the decision-change receipt append.
@@ -206,7 +205,7 @@ export async function cmdBrainLifecycle(argv: string[]): Promise<number> {
         const flatlyWrong = flags["flatly-wrong"] === true;
         // Dry run is the DEFAULT; --apply runs the sweep for real.
         const dryRun = flags["apply"] !== true;
-        // The scope and the page writers the mention retarget reads.
+        // The mention retarget, with the scope and the page writers it reads.
         const retarget = await retargetOperations();
         const res = rules.correct({
           policy,
@@ -216,7 +215,10 @@ export async function cmdBrainLifecycle(argv: string[]): Promise<number> {
             claimGraphStorePages,
             resolveDeviceId,
             retargetWikilinks: (root, configPath, retargets, options) =>
-              retargetWikilinks(root, configPath, retargets, { ...options, policy: retarget }),
+              retarget.retargetWikilinks(root, configPath, retargets, {
+                ...options,
+                policy: retarget,
+              }),
           },
           target,
           ...(value !== undefined ? { value } : {}),

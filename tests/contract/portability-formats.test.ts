@@ -1,28 +1,18 @@
 /**
- * Portability format bytes (change `notes-portability-and-link-graph-doors`,
+ * Portability format bytes (change `portability-module`,
  * promise 1): the outputs the fixture builder takes from the product on the
  * base, masked by the three masks of the design, equal the files committed
  * under `tests/fixtures/portability-formats/`. The knowledge pack's table
  * and digest are checked with the written-out form of the design, not
  * through the module, before anything is masked.
  */
-import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
-import { createBrain } from "../../src/core/brain/sdk.ts";
-import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
-import { exportBankBundle } from "../../src/core/brain/portability/bundle.ts";
 import { compress, expand } from "../../src/core/text/index.ts";
-import { exportVaultGraph } from "../../src/core/brain/portability/graph.ts";
-import {
-  readKnowledgePack,
-  selectKnowledgePack,
-  sealKnowledgePack,
-} from "../../src/core/brain/portability/knowledge-pack.ts";
-import { buildOkfBundle } from "../../src/core/brain/portability/okf.ts";
+import { openPortability } from "../../src/core/brain/portability/index.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import {
@@ -33,8 +23,21 @@ import {
   maskPortabilityOutputs,
   type PortabilityFixtureFunctions,
 } from "./portability-fixture.ts";
+import { testPortabilityPolicy } from "../helpers/portability-policy.ts";
 
 const FIXTURE_DIR = join(import.meta.dir, "..", "fixtures", "portability-formats");
+const {
+  buildLog,
+  buildOkfBundleFromPages,
+  collectOkfPages,
+  exportBankBundleDetailed,
+  exportPreferencesJson,
+  exportPreferencesLlmsTxtDetailed,
+  exportVaultGraph,
+  readKnowledgePack,
+  sealKnowledgePack,
+  selectKnowledgePack,
+} = await openPortability().groups("bank", "graph", "knowledgePack", "okf", "preferences");
 const mkTemp = tempDirs();
 const VERSION = (
   JSON.parse(readFileSync(join(import.meta.dir, "..", "..", "package.json"), "utf8")) as {
@@ -45,32 +48,27 @@ const UNMASKED_PACK_ENTRIES = new Set(["okf.json", "index.md", "preferences.json
 
 type Json = Record<string, unknown>;
 
-function brainOf(vault: string) {
-  return createBrain(
-    vault,
-    join(dirname(vault), "config.yaml"),
-    () => SNAPSHOT_GATE,
-    testRulePolicy,
-  );
-}
-
 const FUNCTIONS: PortabilityFixtureFunctions = {
   exportPreferencesJson: (vault) =>
-    JSON.parse(JSON.stringify(brainOf(vault).exportPreferencesJson())) as Json,
-  exportPreferencesLlmsTxt: (vault) => brainOf(vault).exportPreferencesLlmsTxt(),
-  exportBankBundle: (vault) => JSON.parse(JSON.stringify(exportBankBundle(vault))) as Json,
+    JSON.parse(JSON.stringify(exportPreferencesJson(vault, testPortabilityPolicy))) as Json,
+  exportPreferencesLlmsTxt: (vault) =>
+    exportPreferencesLlmsTxtDetailed(vault, testPortabilityPolicy).text,
+  exportBankBundle: (vault) =>
+    JSON.parse(
+      JSON.stringify(exportBankBundleDetailed(vault, { policy: testPortabilityPolicy }).bundle),
+    ) as Json,
   exportVaultGraph: (vault) => JSON.parse(JSON.stringify(exportVaultGraph(vault))) as Json,
   buildOkfBundle: (vault) => {
-    const bundle = buildOkfBundle(vault);
+    const bundle = buildOkfBundleFromPages(vault, collectOkfPages(vault), buildLog(vault));
     return {
       manifest: bundle.manifest as unknown,
       files: bundle.files.map((file) => ({ path: file.path, contents: file.contents })),
     };
   },
   selectKnowledgePack: (vault, selectors) =>
-    selectKnowledgePack(vault, selectors) as unknown as ReturnType<
-      PortabilityFixtureFunctions["selectKnowledgePack"]
-    >,
+    selectKnowledgePack(vault, selectors, {
+      policy: testPortabilityPolicy,
+    }) as unknown as ReturnType<PortabilityFixtureFunctions["selectKnowledgePack"]>,
   sealKnowledgePack: (input) =>
     sealKnowledgePack(input as never) as unknown as ReturnType<
       PortabilityFixtureFunctions["sealKnowledgePack"]

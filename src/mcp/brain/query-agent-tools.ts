@@ -9,9 +9,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * surface.
  */
 
-import { buildBacklinkIndex } from "../../core/brain/link-graph/backlinks.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
-import { aggregateSources } from "../../core/brain/portability/sources.ts";
 import { brainArtifactSlug, normaliseWikilinkTarget } from "../../core/brain/wikilink.ts";
 import { diffAgentSources, type AgentSourceDiffMode } from "../../core/audit/agent-source/diff.ts";
 import {
@@ -31,7 +29,6 @@ import { deliveryView, recordReadable, requestRefView } from "./reach-events.ts"
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { cursorOffsetArg } from "./pagination.ts";
 import { shapeContribution } from "./query-serialize.ts";
-import { readAllLogEntries } from "../../core/search/query.ts";
 import { preferenceOwner } from "../../core/paths/index.ts";
 
 export async function toolBrainAgentDiff(
@@ -61,6 +58,11 @@ export async function toolBrainAgentDiff(
   ).scope;
   const limit = coerceInt(args, "limit", 50, 1, 500);
   const offset = cursorOffsetArg("brain_agent_diff", args);
+  const { readAllLogEntries } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .records();
   // Like `brain_agent_query`, the page is cut at this layer: the core
   // fold slices from the first match, so the full matched set is fetched
   // and one offset window is taken. The aggregates (per-agent rollup,
@@ -155,11 +157,18 @@ export async function toolBrainBacklinks(
   // published another owner's preference and retired ids to any caller
   // (a-label-is-not-a-boundary, U3). The scope is the gated one: no
   // argument exists on this tool, and under `off` the view hides nothing.
+  const { buildBacklinkIndex } = await (
+    await import("../../core/brain/link-graph/index.ts")
+  )
+    .openLinkGraph()
+    .backlinks();
+  const { storePagesIn } = await (await import("../../core/rules/index.ts")).openRules().pages();
   const index = buildBacklinkIndex(
     ctx.vault,
     gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY)
       .scope,
     {
+      policy: { storePagesIn },
       withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
     },
   );
@@ -241,7 +250,13 @@ export async function toolBrainSources(
   _args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   void _args;
-  const report = aggregateSources(ctx.vault);
+  const { aggregateSources } = await (
+    await import("../../core/brain/portability/index.ts")
+  )
+    .openPortability()
+    .groups("sources");
+  const { sourceReadOperations } = await import("../rule-claims-operations.ts");
+  const report = aggregateSources(ctx.vault, await sourceReadOperations());
   return {
     sources: report.sources,
     total_active: report.total_active,

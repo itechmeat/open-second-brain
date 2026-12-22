@@ -5,15 +5,15 @@ import type {
   SchemaReportFinding,
   SchemaReportReads,
 } from "../../../core/claims/index.ts";
+import { searchConfigOperations } from "../../helpers.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
-import { resolveSearchConfig } from "../../../core/search/search-config.ts";
 import { formatStampMismatch } from "../../../core/integrity/index.ts";
 import { isStoreOnly } from "../../../core/store/store-only.ts";
+import { SCHEMA_VOCAB_CATEGORIES } from "../../../core/paths/index.ts";
 import { fail, parse, resolveBrainVault } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
-import { readBlockedRelationRows } from "../../../core/search/link-constraints.ts";
 import {
   refuseDocumentDeny,
   type WriteDispositionPolicy,
@@ -94,22 +94,6 @@ async function runBrainSchema(
   reportReads: SchemaReportReads,
   mutationHost: SchemaMutationHost,
 ): Promise<number> {
-  const {
-    applySchemaAdminMutations,
-    assessSchemaPackIntegrity,
-    buildSchemaGraph,
-    buildSchemaLint,
-    buildSchemaReport,
-    buildSchemaStats,
-    buildSchemaSyncResult,
-    explainSchemaToken,
-    parseSchemaMutationPayloads,
-    previewSchemaMutations,
-    reviewSchemaOrphans,
-    SCHEMA_ADOPT_ONLY_UNSWITCHED,
-    SCHEMA_PACK_INTEGRITY,
-    SCHEMA_VOCAB_CATEGORIES,
-  } = await import("../../../core/claims/index.ts");
   const subcommands = new Set([
     "report",
     "stats",
@@ -147,6 +131,27 @@ async function runBrainSchema(
     return fail(`schema failed: ${(exc as Error).message ?? exc}`);
   }
 
+  const {
+    applySchemaAdminMutations,
+    assessSchemaPackIntegrity,
+    buildSchemaGraph,
+    buildSchemaLint,
+    buildSchemaReport,
+    buildSchemaStats,
+    buildSchemaSyncResult,
+    explainSchemaToken,
+    parseSchemaMutationPayloads,
+    previewSchemaMutations,
+    reviewSchemaOrphans,
+    SCHEMA_ADOPT_ONLY_UNSWITCHED,
+    SCHEMA_PACK_INTEGRITY,
+  } = await (await import("../../../core/claims/index.ts")).openClaims().groups("schemaAdmin");
+
+  const { readBlockedRelationRows, resolveSearchConfig } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "blockedRelations");
   try {
     switch (subcommand) {
       case "report": {
@@ -184,6 +189,7 @@ async function runBrainSchema(
                 platformDirsEnv: processDirsEnv(),
                 vault,
                 configPath: config ?? defaultConfigPath(),
+                searchOperations: await searchConfigOperations(config ?? defaultConfigPath()),
               }).dbPath,
             },
             defaultConfigPath(),

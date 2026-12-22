@@ -21,9 +21,9 @@ import { join } from "node:path";
 
 import { ensureInsideVault } from "../../path-safety.ts";
 import { EXCLUDED_DIRS, extractWikilinks, listVaultPages, parseFrontmatter } from "../../vault.ts";
-import { ENTITY_STATUS_SCOPE, vaultPageInStatusScope } from "../../claims/entities/page-scope.ts";
 import { canonicalCoOccurrenceKey } from "./co-occurrence.ts";
-import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
+import { requireEntityScope, type EntityScopePolicy } from "./repair-lane.ts";
+import { MAINTENANCE_LANE_REACH } from "../../paths/index.ts";
 
 /** Upper bound on the evidence hydrated from a target note. */
 export const HOLDOUT_EVIDENCE_MAX_CHARS = 2000;
@@ -76,13 +76,14 @@ export interface HoldoutGateResult {
  * and admitting them would let that source shape the graph this lane
  * measures recall over.
  */
-function buildKeyAdjacency(vault: string): Map<string, Set<string>> {
+function buildKeyAdjacency(vault: string, policy: EntityScopePolicy): Map<string, Set<string>> {
   const adjacency = new Map<string, Set<string>>();
   for (const page of listVaultPages(vault, {
     skipDirs: [...EXCLUDED_DIRS],
     reach: MAINTENANCE_LANE_REACH,
   })) {
-    if (!vaultPageInStatusScope(page.metadata, ENTITY_STATUS_SCOPE.readable)) continue;
+    if (!policy.vaultPageInStatusScope(page.metadata, policy.ENTITY_STATUS_SCOPE.readable))
+      continue;
     const sourceKey = canonicalCoOccurrenceKey(page.path);
     if (sourceKey === null) continue;
     let body = "";
@@ -146,8 +147,10 @@ function hydrateEvidence(vault: string, target: string): { resolved: boolean; te
 export function evaluateGraphHoldouts(
   vault: string,
   holdouts: readonly GraphHoldout[],
+  policy: EntityScopePolicy,
 ): HoldoutGateResult {
-  const adjacency = buildKeyAdjacency(vault);
+  requireEntityScope(policy, "evaluateGraphHoldouts");
+  const adjacency = buildKeyAdjacency(vault, policy);
   const resolutions: HoldoutResolution[] = [];
   let resolvedCount = 0;
   let danglingCount = 0;

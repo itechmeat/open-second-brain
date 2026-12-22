@@ -1,5 +1,9 @@
 import { contextVault, openRulePolicy } from "../tool-contract.ts";
-import { WriteRefusedError } from "../../core/paths/index.ts";
+import {
+  WriteRefusedError,
+  PENDING_STAGED_DIAGNOSTIC_CODE,
+  PendingStageConflictError,
+} from "../../core/paths/index.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The source-ingest tools (task 3.19): `brain_ingest_source`,
@@ -53,7 +57,10 @@ import {
 import { resolveAgentName } from "../../core/config.ts";
 import { normalizeAgentScope } from "../../core/graph/agent-scope.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../core/graph/transport-reach.ts";
-import { isPathOwnerVisible, type FrontmatterCache } from "../../core/search/result-filters.ts";
+import {
+  isPathOwnerVisible,
+  type FrontmatterCache,
+} from "../../core/sources/provenance/reach-read.ts";
 import { coerceAgentScope, coerceBoolOptional, coerceStr } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
@@ -61,10 +68,6 @@ import { codeForError } from "../tool-error-codes.ts";
 import { contextReach, type ServerContext } from "../tool-contract.ts";
 import { parseExtractionIntakeArgs } from "./intake-args.ts";
 import { readableAtContextReach } from "./reach-readable.ts";
-import {
-  PENDING_STAGED_DIAGNOSTIC_CODE,
-  PendingStageConflictError,
-} from "../../core/brain/notes/pending/pending-lanes.ts";
 import { nextCommandField } from "../../core/brain/next-step.ts";
 import { enforceCountGuard, readCountGuardArgs, wrapToolErrors } from "./shared.ts";
 import type { IngestSourceResult } from "../../core/sources/ingest/ingest.ts";
@@ -255,7 +258,10 @@ export async function toolBrainIngestSource(
         defaultConfigSnapshotGate(),
         {
           agent,
-          policy: await openRulePolicy(),
+          policy: {
+            ...(await openRulePolicy()),
+            ...(await (await import("../rule-claims-operations.ts")).intakeReviewOperations()),
+          },
           now: new Date(),
           // A page the caller may not read at its reach answers as an absent one.
           readable: readableAtContextReach(ctx),

@@ -34,11 +34,11 @@ import { listContinuityRecords } from "../audit/continuity/store.ts";
 import { deriveUsageSignals, type SourceUsage } from "../audit/continuity/usage-signal.ts";
 import { listLaneDirs } from "../store/lane-pages.ts";
 import { brainDirs } from "./paths.ts";
+import type { SearchGroupsOf } from "../search/index.ts";
 import {
   listRecallTelemetry,
-  summarizeRecallTelemetry,
   type RecallTelemetrySummary,
-} from "../search/recall-telemetry.ts";
+} from "../audit/continuity/telemetry-facts.ts";
 import { loadLatestReportSnapshot, reportSnapshotsEnabled } from "./report-snapshot.ts";
 
 export const EXPLORER_CONSOLE_SCHEMA_VERSION = 1 as const;
@@ -109,6 +109,7 @@ export interface CollectExplorerConsoleOptions {
 
 export function collectExplorerConsole(
   vault: string,
+  { summarizeRecallTelemetry }: Pick<SearchGroupsOf<"recallTelemetry">, "summarizeRecallTelemetry">,
   opts: CollectExplorerConsoleOptions = {},
 ): ExplorerConsolePayload {
   const now = opts.now ?? new Date();

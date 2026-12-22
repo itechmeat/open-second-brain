@@ -17,10 +17,10 @@ import { basename, join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 
 import {
-  isPathOwnerVisible,
   readCachedFrontmatterEntry,
   type FrontmatterCache,
 } from "../../../src/core/search/result-filters.ts";
+import { isPathOwnerVisible } from "../../../src/core/sources/provenance/reach-read.ts";
 import { posixRel } from "../../../src/core/path-safety.ts";
 
 let vault: string;

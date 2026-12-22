@@ -14,10 +14,7 @@ import { writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { buildSchemaLint } from "../../../src/core/claims/schema-admin.ts";
-import {
-  linkConstraintAllows,
-  readBlockedRelationRows,
-} from "../../../src/core/search/link-constraints.ts";
+import { readBlockedRelationRows } from "../../../src/core/search/link-constraints.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
@@ -37,6 +34,9 @@ import {
 import { parseSignal, parseStoreSignal } from "../../../src/core/rules/signal.ts";
 import type { FrontmatterMap } from "../../../src/core/types.ts";
 import { loadBrainConfig } from "../../helpers/policy-capabilities.ts";
+import { openClaims } from "../../../src/core/claims/index.ts";
+
+const { linkConstraintAllows } = await openClaims().schemaPack();
 
 // The memory page reads and parsers the schema command supplies (`SchemaReportReads`).
 const SCHEMA_REPORT_READS = {

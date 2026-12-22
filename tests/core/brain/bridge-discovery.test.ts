@@ -13,20 +13,22 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  acceptBridge,
-  bridgePairKey,
-  discoverBridges,
-  dismissBridge,
-  readDismissedBridges,
-  writeBridgeProposals,
-} from "../../../src/core/brain/link-graph/bridge-discovery.ts";
+import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { parseFrontmatter } from "../../../src/core/vault.ts";
 import { makeConfig } from "../../helpers/search-fixtures.ts";
 import { bridgeAcceptContext } from "../../helpers/policy-capabilities.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
+
+const {
+  acceptBridge,
+  bridgePairKey,
+  discoverBridges,
+  dismissBridge,
+  readDismissedBridges,
+  writeBridgeProposals,
+} = await openLinkGraph().bridges();
 
 const NOW = new Date("2026-06-05T12:00:00Z");
 
@@ -340,7 +342,11 @@ describe("acceptBridge", () => {
     const sourceText = "---\ntype: paper\n---\n\n# Src\n\nBody.\n";
     writeFileSync(join(vault, "src.md"), sourceText);
     writeFileSync(join(vault, "tgt.md"), "---\ntype: person\n---\n\n# Tgt\n\nBody.\n");
-    const { loadSchemaPack } = await import("../../../src/core/claims/index.ts");
+    const { loadSchemaPack } = await (
+      await import("../../../src/core/claims/index.ts")
+    )
+      .openClaims()
+      .groups("schemaPack");
     const accept = await bridgeAcceptContext(vault, defaultConfigPath());
     expect(() =>
       acceptBridge(vault, "src.md", "tgt.md", { ...accept, pack: loadSchemaPack(vault) }),

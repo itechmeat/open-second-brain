@@ -21,7 +21,7 @@ import { join } from "node:path";
 import { TRANSPORT_REACH, type TransportReach } from "../graph/transport-reach.ts";
 import { DEGRADATION_CODE } from "../integrity/index.ts";
 import { pathIsInside, posixRel } from "../path-safety.ts";
-import { type FrontmatterCache, isPathReadableAtReach } from "../search/result-filters.ts";
+import { type FrontmatterCache, isPathReadableAtReach } from "../sources/provenance/reach-read.ts";
 import { parseFrontmatterWithNotices } from "../vault.ts";
 import { BRAIN_ROOT_REL } from "./path-constants.ts";
 import {

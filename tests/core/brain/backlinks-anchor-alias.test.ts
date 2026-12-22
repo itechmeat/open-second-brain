@@ -13,11 +13,12 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  buildBacklinkIndex,
-  type BacklinkRef,
-} from "../../../src/core/brain/link-graph/backlinks.ts";
+import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
+import type { BacklinkRef } from "../../../src/core/brain/link-graph/index.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
+
+const { buildBacklinkIndex } = await openLinkGraph().backlinks();
 
 describe("BacklinkRef atom shape (additive)", () => {
   test("accepts ref with only legacy fields populated", () => {
@@ -93,7 +94,7 @@ describe("buildBacklinkIndex - anchor / block populated from body wikilinks", ()
         "References [[bar#Section A]] in the body.",
       ].join("\n"),
     );
-    const idx = buildBacklinkIndex(vault);
+    const idx = buildBacklinkIndex(vault, undefined, { policy: testRulePolicy });
     const refs = idx.get("bar") ?? [];
     expect(refs.length).toBe(1);
     expect(refs[0]?.targetAnchor).toBe("Section A");
@@ -114,7 +115,7 @@ describe("buildBacklinkIndex - anchor / block populated from body wikilinks", ()
         "Refers to [[bar#^block-id-x]] specifically.",
       ].join("\n"),
     );
-    const idx = buildBacklinkIndex(vault);
+    const idx = buildBacklinkIndex(vault, undefined, { policy: testRulePolicy });
     const refs = idx.get("bar") ?? [];
     expect(refs.length).toBe(1);
     expect(refs[0]?.targetBlock).toBe("block-id-x");
@@ -135,7 +136,7 @@ describe("buildBacklinkIndex - anchor / block populated from body wikilinks", ()
         "First [[bar#Alpha]] then [[bar#Beta]].",
       ].join("\n"),
     );
-    const idx = buildBacklinkIndex(vault);
+    const idx = buildBacklinkIndex(vault, undefined, { policy: testRulePolicy });
     const refs = idx.get("bar") ?? [];
     expect(refs.length).toBe(2);
     const anchors = refs.map((r) => r.targetAnchor).toSorted();
@@ -172,7 +173,7 @@ describe("buildBacklinkIndex - alias resolution", () => {
         "I rely on [[downstream]] reasoning.",
       ].join("\n"),
     );
-    const idx = buildBacklinkIndex(vault);
+    const idx = buildBacklinkIndex(vault, undefined, { policy: testRulePolicy });
     const refs = idx.get("pref-second-order") ?? [];
     expect(refs.length).toBe(1);
     expect(refs[0]?.source).toBe("pref-linker");
@@ -205,7 +206,7 @@ describe("buildBacklinkIndex - alias resolution", () => {
         "Links to [[pref-canonical]].",
       ].join("\n"),
     );
-    const idx = buildBacklinkIndex(vault);
+    const idx = buildBacklinkIndex(vault, undefined, { policy: testRulePolicy });
     const refs = idx.get("pref-canonical") ?? [];
     expect(refs.length).toBe(1);
     expect(refs[0]?.aliasSource).toBeUndefined();
@@ -229,7 +230,7 @@ describe("buildBacklinkIndex - alias resolution", () => {
         "Mentions [[b]] in body.",
       ].join("\n"),
     );
-    const idx = buildBacklinkIndex(vault);
+    const idx = buildBacklinkIndex(vault, undefined, { policy: testRulePolicy });
     const refs = idx.get("b") ?? [];
     expect(refs.length).toBe(1);
     const { source, sourceKind, field } = refs[0]!;
@@ -254,7 +255,7 @@ describe("buildBacklinkIndex - alias resolution", () => {
         "Quotes \\[[pref-target]] and [[pref-target\\]] verbatim.",
       ].join("\n"),
     );
-    const idx = buildBacklinkIndex(vault);
+    const idx = buildBacklinkIndex(vault, undefined, { policy: testRulePolicy });
     expect(idx.has("pref-target")).toBe(false);
     expect(idx.has("pref-target\\")).toBe(false);
   });

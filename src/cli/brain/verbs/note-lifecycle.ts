@@ -36,20 +36,14 @@
  * residue, with the "only Markdown moves" statement in the line).
  */
 
-import { NOTE_REFRESH_OPERATIONS } from "../../../core/search/post-write-refresh.ts";
+import { searchConfigOperations } from "../../helpers.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
-import {
-  folderLifecycle,
-  isFolderLifecycleAction,
-  type FolderLifecycleResult,
-} from "../../../core/brain/notes/folder-lifecycle.ts";
-import {
-  isNoteLifecycleAction,
-  noteLifecycle,
-  NOTE_LIFECYCLE_ACTIONS,
-  type NoteLifecycleResult,
-  type NoteReferenceReport,
-} from "../../../core/brain/notes/lifecycle.ts";
+import type {
+  FolderLifecycleResult,
+  NoteLifecycleResult,
+  NoteReferenceReport,
+} from "../../../core/brain/notes/index.ts";
+import { isNoteLifecycleAction, NOTE_LIFECYCLE_ACTIONS } from "../../../core/paths/index.ts";
 import {
   normalizeFlagString,
   ok,
@@ -317,10 +311,20 @@ export async function cmdBrainNoteLifecycle(argv: string[]): Promise<number> {
   const config = (flags["config"] as string | undefined) ?? defaultConfigPath();
   const vault = resolveBrainVault(flags["vault"] as string | undefined, config);
 
+  const { noteRefreshOperations } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .freshness();
   try {
     // What the note and folder targets and the link retarget read, loaded
     // here, where the command runs.
     const policy = await noteLifecycleOperations();
+    const { folderLifecycle, isFolderLifecycleAction, noteLifecycle } = await (
+      await import("../../../core/brain/notes/index.ts")
+    )
+      .openNotes()
+      .lifecycle();
     // The surface owns the dispatch: one vocabulary, two machines. A
     // folder action sent to the file module would be refused
     // `wrong_action` - the action exists and the caller named it
@@ -337,7 +341,7 @@ export async function cmdBrainNoteLifecycle(argv: string[]): Promise<number> {
       }
       const res = await folderLifecycle(vault, {
         configPath: config,
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(await searchConfigOperations(config)),
         policy,
         refreshSpawn: hostFreshenSpawn,
         platformDirsEnv: processDirsEnv(),
@@ -361,7 +365,7 @@ export async function cmdBrainNoteLifecycle(argv: string[]): Promise<number> {
       vault,
       {
         configPath: config,
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(await searchConfigOperations(config)),
         policy,
         refreshSpawn: hostFreshenSpawn,
         platformDirsEnv: processDirsEnv(),

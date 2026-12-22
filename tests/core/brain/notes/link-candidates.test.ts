@@ -30,13 +30,13 @@ import {
   LINK_CANDIDATE_LIMIT,
   LinkCandidateError,
   linkCandidateSchemaHint,
-} from "../../../../src/core/brain/notes/link-candidates.ts";
+} from "../../../../src/core/vault.ts";
 import { tempDirs } from "../../../helpers/temp-dir.ts";
 
 const mkTemp = tempDirs();
 
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..", "..");
-const MODULE_REL = "src/core/brain/notes/link-candidates.ts";
+const MODULE_REL = "src/core/vault.ts";
 
 /** Roots no zero-embed module may reach, by any chain of imports. */
 const FORBIDDEN_ROOTS: ReadonlyArray<string> = Object.freeze([

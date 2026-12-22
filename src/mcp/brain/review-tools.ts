@@ -1,4 +1,5 @@
 import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
+import { MissingOperationError } from "../../core/paths/index.ts";
 import { contextVault, openRulePolicy } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
@@ -11,7 +12,7 @@ import { defaultConfigPath } from "../../core/config.ts";
 
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { resolveNearDuplicateRetireSiblingsEnabled } from "../../core/config.ts";
-import { resolveSearchConfig } from "../../core/search/search-config.ts";
+import type { ResolvedSearchConfig } from "../../core/search/index.ts";
 import { buildTimelineIndex } from "../../core/brain/temporal/build-index.ts";
 import { findStaleEntries } from "../../core/brain/temporal/stale-watch.ts";
 import { loadTemporalConfigSafe } from "../../core/brain/policy/config-exports.ts";
@@ -30,6 +31,7 @@ import { coerceIsoDate } from "../coerce.ts";
 import { toolSafeguard } from "./shared.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { searchConfigOperations } from "../rule-claims-operations.ts";
 
 /**
  * What this caller may see over the ids and paths a review row names:
@@ -112,15 +114,22 @@ async function toolBrainReviewCandidates(
   // Surprisal annotation (t_fddfe64a) is best-effort: a resolvable
   // search config adds novelty ranking, anything else degrades to the
   // plain report.
-  let searchConfig: ReturnType<typeof resolveSearchConfig> | undefined;
+  let searchConfig: ResolvedSearchConfig | undefined;
+  const { resolveSearchConfig } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .config();
   try {
     searchConfig = resolveSearchConfig({
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: ctx.vault,
       configPath: ctx.configPath ?? defaultConfigPath(),
+      searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
     });
-  } catch {
+  } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     searchConfig = undefined;
   }
   // Below local reach the dry run plans over the records the caller may

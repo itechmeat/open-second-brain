@@ -31,7 +31,7 @@ import {
   GAP_TASKS_MAX_NOTES,
 } from "../../src/core/search/gaps/gap-loop.ts";
 import { brainGapTasksDir } from "../../src/core/brain/paths.ts";
-import { RETRIEVAL_DEGRADATION } from "../../src/core/search/retrieval-trail.ts";
+import { RETRIEVAL_DEGRADATION } from "../../src/core/search/vocabulary.ts";
 import { writeFrontmatterAtomic } from "../../src/core/vault.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";

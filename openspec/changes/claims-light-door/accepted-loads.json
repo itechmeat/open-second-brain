@@ -1,0 +1,3 @@
+{
+  "src/core/claims/index.ts": ["src/core/claims/open.ts"]
+}

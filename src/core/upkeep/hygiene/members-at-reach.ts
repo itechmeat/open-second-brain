@@ -25,7 +25,7 @@
  * files, nothing is read and the action runs as before.
  */
 
-import type { WikilinkRetargetPolicy } from "../../brain/notes/note-walk.ts";
+import type { NotesRetargetGroup, WikilinkRetargetPolicy } from "../../brain/notes/index.ts";
 import { isAbsolute, join } from "node:path";
 
 import { privateWithheld, withPrivateShown } from "../../store/caller-reach.ts";
@@ -34,12 +34,14 @@ import { laneFoldIncomplete, wholeLaneStoreFold } from "../../store/lane-fold-ca
 import { assertLaneWriteAtReach, LaneEntryWithheldError } from "../../store/lane-reach-guard.ts";
 import { normalizeEntityName } from "../../claims/entities/canonical.ts";
 import { buildEntityIndex } from "../../claims/entities/index-builder.ts";
-import { retargetWikilinks } from "../page-dedup.ts";
 import { storePreferencePages } from "../../rules/preference-page-write.ts";
 import { storePreferenceEntry } from "../../rules/preference-store.ts";
 import { planRecompile, type RecompileEntry } from "../../brain/recompile.ts";
 import { detectDocumentDedup } from "./detectors/document-dedup.ts";
 import type { HygieneFinding } from "./types.ts";
+
+/** What the counting pass of a retirement reads from its caller. */
+type RetargetCountPolicy = WikilinkRetargetPolicy & Pick<NotesRetargetGroup, "retargetWikilinks">;
 
 /** What one action acts on: lane pages (absolute paths) and preference slugs. */
 interface ActionMembers {
@@ -100,7 +102,7 @@ function retireMembers(
   configPath: string,
   finding: HygieneFinding,
   now: Date,
-  policy: WikilinkRetargetPolicy,
+  policy: RetargetCountPolicy,
 ): ActionMembers {
   const canonical = finding.evidence["canonical"];
   const named = [...finding.targets, ...(typeof canonical === "string" ? [canonical] : [])];
@@ -108,7 +110,7 @@ function retireMembers(
   const pages = new Set(named);
   const preferences = new Set<string>();
   if (typeof canonical === "string" && copies.length > 0) {
-    const report = retargetWikilinks(
+    const report = policy.retargetWikilinks(
       vault,
       configPath,
       copies.map((copy) => ({ from: linkTarget(copy), to: linkTarget(canonical) })),
@@ -141,7 +143,7 @@ function findingMembers(
   finding: HygieneFinding,
   now: Date,
   configPath: string,
-  policy: import("../../brain/policy/index.ts").RulePolicyPort & WikilinkRetargetPolicy,
+  policy: import("../../brain/policy/index.ts").RulePolicyPort & RetargetCountPolicy,
 ): ActionMembers {
   switch (finding.proposed_action) {
     case "merge":
@@ -192,7 +194,7 @@ export function assertHygieneActionAtReach(
   finding: HygieneFinding,
   now: Date,
   configPath: string,
-  policy: import("../../brain/policy/index.ts").RulePolicyPort & WikilinkRetargetPolicy,
+  policy: import("../../brain/policy/index.ts").RulePolicyPort & RetargetCountPolicy,
 ): void {
   assertMembersAtReach(
     vault,

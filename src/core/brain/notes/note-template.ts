@@ -25,7 +25,7 @@
  *
  *   - An UNKNOWN name is left byte-intact. `{{ typo }}` renders as
  *     `{{ typo }}`, and an unknown section keeps its whole span, body
- *     included. This is the rule `renderTemplate` in `../templates.ts`
+ *     included. This is the rule `renderTemplate` in `../manifest.ts`
  *     already documents for managed templates - a typo must surface in
  *     the output rather than vanish into an empty string.
  *   - A MALFORMED template - a section opened and never closed - is
@@ -39,6 +39,9 @@
  */
 
 import type { FrontmatterValue } from "../../types.ts";
+import { NoteTemplateError } from "../../paths/index.ts";
+
+export { NoteTemplateError } from "../../paths/index.ts";
 
 /**
  * Variables a template may reference. Deliberately the vault's own
@@ -47,18 +50,6 @@ import type { FrontmatterValue } from "../../types.ts";
  * instead of growing a second value model.
  */
 export type NoteTemplateVariables = Readonly<Record<string, FrontmatterValue>>;
-
-/** Machine-readable reason a template could not be rendered. */
-export type NoteTemplateErrorCode = "unbalanced_section" | "section_too_deep" | "invalid_variable";
-
-export class NoteTemplateError extends Error {
-  readonly code: NoteTemplateErrorCode;
-  constructor(code: NoteTemplateErrorCode, message: string) {
-    super(message);
-    this.name = "NoteTemplateError";
-    this.code = code;
-  }
-}
 
 /** Construct delimiters. */
 const OPEN = "{{";

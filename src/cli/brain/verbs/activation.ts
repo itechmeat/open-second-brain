@@ -8,13 +8,6 @@
  * errors.
  */
 
-import {
-  ACCESS_EVENT_MAX_COUNT,
-  ACCESS_EVENT_RETENTION_DAYS,
-  computeActivationState,
-  loadAccessEvents,
-  sweepActivationEvents,
-} from "../../../core/search/activation/store.ts";
 import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
 
 const USAGE =
@@ -48,6 +41,13 @@ export async function cmdBrainActivation(argv: string[]): Promise<number> {
   const asJson = flags["json"] === true;
   const vault = brainVerbContext(flags).vault;
 
+  const {
+    computeActivationState,
+    loadAccessEvents,
+    ACCESS_EVENT_RETENTION_DAYS,
+    ACCESS_EVENT_MAX_COUNT,
+    sweepActivationEvents,
+  } = await (await import("../../../core/search/index.ts")).openSearch().activation();
   try {
     if (op === "status") {
       const top = parsePositiveInt(flags["top"], "top", TOP_DEFAULT);

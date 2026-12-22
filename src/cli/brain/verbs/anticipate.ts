@@ -1,4 +1,5 @@
 import { defaultConfigPath } from "../../../core/config.ts";
+import { searchConfigOperations } from "../../helpers.ts";
 /**
  * `o2b brain anticipate` - inspect or refresh the anticipatory
  * context cache (continuity-hygiene-freshness suite).
@@ -15,7 +16,7 @@ import {
   refreshAnticipatoryCache,
 } from "../../../core/delivery/anticipatory-cache.ts";
 import { loadBrainConfig } from "../../../core/brain/policy/config-exports.ts";
-import { brainVerbContext, fail, parse } from "../helpers.ts";
+import { brainVerbContext, fail, packStampOperations, parse } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
@@ -43,11 +44,15 @@ export async function cmdBrainAnticipate(argv: string[]): Promise<number> {
     // defaults apply
   }
   const now = new Date();
+  const stampReads = await packStampOperations();
+  const searchOperations = await searchConfigOperations(defaultConfigPath());
   if (flags["refresh"]) {
     const signal = flags["signal"] as string | undefined;
-    refreshAnticipatoryCache(
+    await refreshAnticipatoryCache(
       vault,
       {
+        stampReads,
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         sessionId,
@@ -66,9 +71,11 @@ export async function cmdBrainAnticipate(argv: string[]): Promise<number> {
   // on the same path already reports `<verb> failed: <cause>`.
   let result;
   try {
-    result = readAnticipatoryContext(
+    result = await readAnticipatoryContext(
       vault,
       {
+        stampReads,
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         sessionId,

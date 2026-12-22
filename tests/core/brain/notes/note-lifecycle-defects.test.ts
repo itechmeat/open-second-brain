@@ -70,7 +70,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  *      for a nested source the bare spelling never uniquely named.
  */
 
-import { NOTE_REFRESH_OPERATIONS } from "../../../../src/core/search/post-write-refresh.ts";
+import { noteRefreshOperations } from "../../../../src/core/search/post-write-refresh.ts";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import {
   chmodSync,
@@ -103,6 +103,7 @@ import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { NOTE_LIFECYCLE_EFFECTS } from "../../../helpers/destructive-effects.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { searchOperations } from "../../../helpers/search-ports.ts";
 
 let vault: string;
 let configHome: string;
@@ -149,7 +150,7 @@ describe("bytes that are not valid UTF-8 (2)", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -174,7 +175,7 @@ describe("bytes that are not valid UTF-8 (2)", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -192,7 +193,7 @@ describe("bytes that are not valid UTF-8 (2)", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -223,7 +224,7 @@ describe("a rewrite that cannot be written (3)", () => {
           vault,
           {
             refreshSpawn: async () => {},
-            refresh: NOTE_REFRESH_OPERATIONS,
+            refresh: noteRefreshOperations(searchOperations),
             policy: testRulePolicy,
             platformDirsEnv: processDirsEnv(),
             protectToOwner: restrictToOwner,
@@ -263,7 +264,7 @@ describe("a rewrite that cannot be written (3)", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -289,7 +290,7 @@ describe("the bare-basename guard (5)", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -332,7 +333,7 @@ describe("the bare-basename guard (5)", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -361,7 +362,7 @@ describe("the bare-basename guard (5)", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -391,7 +392,7 @@ describe("the bare-basename guard (5)", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -418,7 +419,7 @@ describe("the bare-basename guard (5)", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -443,6 +444,7 @@ describe("the refresh claim beside the index evidence (7)", () => {
       await import("../../../../src/core/search/store.ts");
     const store = await Store.open(
       resolveSearchConfig({
+        searchOperations,
         configPath: defaultConfigPath(),
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -461,7 +463,7 @@ describe("the refresh claim beside the index evidence (7)", () => {
       res = await noteLifecycle(
         vault,
         {
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -494,6 +496,7 @@ describe("the refresh claim decision on the injected clock", () => {
     const { LAST_INDEXED_AT_STATE_KEY, Store } =
       await import("../../../../src/core/search/store.ts");
     const config = resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -523,7 +526,7 @@ describe("the refresh claim decision on the injected clock", () => {
       res = await noteLifecycle(
         vault,
         {
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -583,6 +586,7 @@ describe("a refresh claim whose machinery raises", () => {
       await import("../../../../src/core/search/store.ts");
     const store = await Store.open(
       resolveSearchConfig({
+        searchOperations,
         configPath: defaultConfigPath(),
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -596,7 +600,7 @@ describe("a refresh claim whose machinery raises", () => {
     const res = await noteLifecycle(
       vault,
       {
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -631,6 +635,7 @@ describe("a refresh claim whose machinery raises", () => {
     const stampIndex = async (): Promise<void> => {
       const store = await Store.open(
         resolveSearchConfig({
+          searchOperations,
           configPath: defaultConfigPath(),
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
@@ -646,7 +651,7 @@ describe("a refresh claim whose machinery raises", () => {
     const refused = await noteLifecycle(
       vault,
       {
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -674,7 +679,7 @@ describe("a refresh claim whose machinery raises", () => {
       const claimed = await noteLifecycle(
         vault,
         {
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -702,6 +707,7 @@ describe("index evidence on a plan-only run (7)", () => {
     const { LAST_INDEXED_AT_STATE_KEY, Store } =
       await import("../../../../src/core/search/store.ts");
     const config = resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -715,7 +721,7 @@ describe("index evidence on a plan-only run (7)", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -735,7 +741,7 @@ describe("index evidence on a plan-only run (7)", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -761,7 +767,7 @@ describe("a repair derived from a page the caller may not read (15)", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -797,7 +803,7 @@ describe("a repair derived from a page the caller may not read (15)", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -825,7 +831,7 @@ describe("a destination-collapsing pass that chained into the repair rules (16)"
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -858,7 +864,7 @@ describe("the plan's blast radius covers the repair pass (17)", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -881,7 +887,7 @@ describe("the plan's blast radius covers the repair pass (17)", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -907,6 +913,7 @@ describe("the forced refresh against the write's own instant (18)", () => {
       await import("../../../../src/core/search/store.ts");
     const store = await Store.open(
       resolveSearchConfig({
+        searchOperations,
         configPath: defaultConfigPath(),
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -930,7 +937,7 @@ describe("the forced refresh against the write's own instant (18)", () => {
       const res = await noteLifecycle(
         vault,
         {
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -962,6 +969,7 @@ describe("the forced refresh against the write's own instant (18)", () => {
       await import("../../../../src/core/search/store.ts");
     const store = await Store.open(
       resolveSearchConfig({
+        searchOperations,
         configPath: defaultConfigPath(),
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -980,7 +988,7 @@ describe("the forced refresh against the write's own instant (18)", () => {
       const res = await noteLifecycle(
         vault,
         {
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -1013,7 +1021,7 @@ describe("the append-only observation log (8)", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1044,7 +1052,7 @@ describe("the count guard and the note's own self-reference (10)", () => {
         vault,
         {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -1064,7 +1072,7 @@ describe("the count guard and the note's own self-reference (10)", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1087,7 +1095,7 @@ describe("the count guard and the note's own self-reference (10)", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1112,7 +1120,7 @@ describe("a directory named like a note (11)", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1136,7 +1144,7 @@ describe("a directory named like a note (11)", () => {
         vault,
         {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -1165,7 +1173,7 @@ describe("a destination naming the same entry as the source (12)", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1192,7 +1200,7 @@ describe("a destination naming the same entry as the source (12)", () => {
         vault,
         {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -1218,7 +1226,7 @@ describe("the recoverability verdict of a relocation (14)", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1247,7 +1255,7 @@ describe("the recoverability verdict of a relocation (14)", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1271,7 +1279,7 @@ describe("the recoverability verdict of a relocation (14)", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1293,7 +1301,7 @@ describe("the recoverability verdict of a relocation (14)", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,

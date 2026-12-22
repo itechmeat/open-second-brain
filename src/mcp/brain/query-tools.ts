@@ -7,15 +7,8 @@ import { defaultConfigPath } from "../../core/config.ts";
  * BRAIN_TOOLS surface.
  */
 
-import {
-  BrainNotFoundError,
-  queryByLogSince,
-  queryByPreference,
-  queryByRuleTopic,
-} from "../../core/search/query.ts";
 import { parseIsoUtc } from "../../core/text/index.ts";
 import { queryAgentSources } from "../../core/audit/agent-source/query.ts";
-import { NOTE_WRITE_OPS } from "../../core/brain/notes/write-record.ts";
 import { AGENT_SOURCE_CONTRIBUTION_KINDS } from "../../core/audit/agent-source/types.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
@@ -34,14 +27,10 @@ import {
   coerceStringOptional,
 } from "../coerce.ts";
 import { emitGatedTelemetry } from "../../core/audit/continuity/emit.ts";
-import {
-  emitRecallTelemetry,
-  RECALL_CHANNEL,
-  recallTelemetryEnvelope,
-} from "../../core/search/recall-telemetry.ts";
+import { RECALL_CHANNEL } from "../../core/audit/gate-telemetry.ts";
 import { loadGuardrailsConfigSafe } from "../../core/brain/policy/config-exports.ts";
 import { normalizeAgentScope } from "../../core/graph/agent-scope.ts";
-import { isPreferenceVisible, preferenceOwner } from "../../core/paths/index.ts";
+import { isPreferenceVisible, preferenceOwner, NOTE_WRITE_OPS } from "../../core/paths/index.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import { logEntriesAtReach, recordRefs } from "../../core/brain/log-events-at-reach.ts";
 import { pageSlice } from "../../core/brain/offset-cursor.ts";
@@ -66,7 +55,6 @@ import {
   toolBrainWrites,
 } from "./query-writes-tools.ts";
 import { toolBrainUnlinkedMentions } from "./query-unlinked-tools.ts";
-import { readAllLogEntries } from "../../core/search/query.ts";
 import { memoryFolderPages } from "../../core/rules/memory-pages.ts";
 import { parseSignalPage } from "../../core/rules/signal.ts";
 import { parsePreferenceMeta, parseRetiredMeta } from "../../core/rules/preference.ts";
@@ -159,6 +147,18 @@ async function toolBrainQuery(
   const telemetry = coerceBoolOptional(args, "telemetry") ?? false;
   const telemetrySessionId = coerceStringOptional(args, "session_id", 512);
   const telemetryTurnId = coerceStringOptional(args, "turn_id", 512);
+  const {
+    recallTelemetryEnvelope,
+    emitRecallTelemetry,
+    BrainNotFoundError,
+    queryByPreference,
+    queryByRuleTopic,
+    queryByLogSince,
+  } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("recallTelemetry", "records");
   const telemetryEnvelope = recallTelemetryEnvelope({
     host: coerceStringOptional(args, "telemetry_host", 200) ?? RECALL_CHANNEL.mcp,
     channel: RECALL_CHANNEL.mcp,
@@ -229,7 +229,8 @@ async function toolBrainQuery(
         if (!queryView.row(...recordRefs(preference))) {
           throw new BrainNotFoundError(preference);
         }
-        const res = queryByPreference(vault, preference);
+        const { recordReadOperations } = await import("../rule-claims-operations.ts");
+        const res = queryByPreference(vault, preference, await recordReadOperations());
         // Fail closed: an owner-private fact outside the requested scope is
         // indistinguishable from absent, so it cannot leak across owners.
         // Retirement KEEPS ownership (context-integrity-gates, A7), so a
@@ -270,7 +271,8 @@ async function toolBrainQuery(
       // expiration_date; show_expired re-includes them for audit, and
       // `at` moves the clock that filter compares against.
       const showExpired = coerceBoolOptional(args, "show_expired") ?? false;
-      const res = queryByRuleTopic(vault, topic, {
+      const { recordReadOperations } = await import("../rule-claims-operations.ts");
+      const res = queryByRuleTopic(vault, topic, await recordReadOperations(), {
         showExpired,
         transportReach: contextReach(ctx),
         ...(asOf !== null ? { now: asOf } : {}),
@@ -328,6 +330,11 @@ async function toolBrainAgentQuery(
   const ownerScope = coerceAgentScope(ctx, args, false);
   const limit = coerceInt(args, "limit", 50, 1, 500);
   const offset = cursorOffsetArg("brain_agent_query", args);
+  const { readAllLogEntries } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .records();
   // Cursor paging is cut at this layer: the core query slices from the
   // first match, so the full matched set is fetched (the collection pass
   // already reads every page) and one offset window is taken here.

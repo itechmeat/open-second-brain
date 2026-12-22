@@ -40,6 +40,7 @@ import {
 } from "../../../../src/core/upkeep/maintenance/relink-anchors-task.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../../helpers/search-ports.ts";
 
 const NOW = new Date("2026-10-19T04:00:00Z");
 
@@ -1153,6 +1154,7 @@ describe("the relink lane task registration", () => {
       vault,
       configPath,
       searchConfig: resolveSearchConfig({
+        searchOperations,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault,
@@ -1204,6 +1206,7 @@ describe("the relink lane task registration", () => {
       vault,
       configPath,
       searchConfig: resolveSearchConfig({
+        searchOperations,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault,
@@ -1236,6 +1239,7 @@ describe("the relink lane task registration", () => {
       vault,
       configPath,
       searchConfig: resolveSearchConfig({
+        searchOperations,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault,

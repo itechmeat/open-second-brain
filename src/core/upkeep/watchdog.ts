@@ -18,6 +18,7 @@ import {
   brainDirs,
   brainDirsForWrite,
 } from "../brain/paths.ts";
+import { processDirsEnv } from "../runtime/platform-dirs.ts";
 
 export interface WatchdogOptions {
   readonly remediate?: boolean;
@@ -152,7 +153,7 @@ export function runBrainWatchdog(
     }
   }
 
-  const indexPath = resolveConfiguredIndexPath(vault);
+  const indexPath = resolveConfiguredIndexPath(vault, processDirsEnv());
   const indexKind = pathKind(indexPath);
   if (indexKind === "file") {
     checks.push({

@@ -21,6 +21,7 @@ import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { writeMd } from "../helpers/search-fixtures.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 const tool = SEARCH_TOOLS.find((t) => t.name === "brain_search")!;
 
@@ -35,6 +36,7 @@ beforeEach(async () => {
   writeMd(vault, "Brain/notes/lair.md", "# Lair\n\nA chimera sleeps in the lair.");
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,

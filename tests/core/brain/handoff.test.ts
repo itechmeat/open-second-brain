@@ -10,6 +10,7 @@ import { parseFrontmatterTextWithNotices } from "../../../src/core/vault.ts";
 import type { SessionTurn } from "../../../src/core/brain/sessions/types.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { stampReads, searchOperations } from "../../helpers/search-ports.ts";
 
 const NOW = new Date("2026-06-03T12:00:00Z");
 
@@ -93,6 +94,8 @@ test("SessionEnd lifecycle writes a handoff only when session_handoff is on", as
   // Default off: no handoff note.
   delete process.env["OPEN_SECOND_BRAIN_SESSION_HANDOFF"];
   const off = await captureSessionLifecycleEvent(vault, payload, {
+    searchOperations,
+    stampReads,
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
@@ -107,6 +110,8 @@ test("SessionEnd lifecycle writes a handoff only when session_handoff is on", as
   process.env["OPEN_SECOND_BRAIN_SESSION_HANDOFF"] = "true";
   try {
     const on = await captureSessionLifecycleEvent(vault, payload, {
+      searchOperations,
+      stampReads,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,

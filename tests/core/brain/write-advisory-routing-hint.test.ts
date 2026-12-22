@@ -263,6 +263,29 @@ describe("a signal the ranking could not read is reported, not dropped", () => {
   });
 });
 
+describe("the sink of the caller", () => {
+  test("receives a warning instead of the standard error of the process", () => {
+    pref("tabs", "coding");
+    writeFileSync(join(brainDirs(vault).inbox, "sig-2026-07-27-corrupt.md"), "no frontmatter\n");
+    const lines: string[] = [];
+    const originalStderrWrite = process.stderr.write.bind(process.stderr);
+    let captured = "";
+    process.stderr.write = ((chunk: string | Uint8Array): boolean => {
+      captured += String(chunk);
+      return true;
+    }) as typeof process.stderr.write;
+    try {
+      const warn = (line: string): void => void lines.push(line);
+      adviseUnroutableCapture(vault, { policy: testRulePolicy, ...ADVICE, warn });
+    } finally {
+      process.stderr.write = originalStderrWrite;
+    }
+    expect(captured).toBe("");
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toStartWith("warning: capture routing hint skipped unreadable signal ");
+  });
+});
+
 describe("both machine surfaces spell the hint the same way", () => {
   test("the composer names the key and resolves the exit once", () => {
     pref("tabs", "coding");

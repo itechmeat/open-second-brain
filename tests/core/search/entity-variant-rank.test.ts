@@ -15,13 +15,16 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { indexVault, search } from "../../../src/core/search/search-config.ts";
+import { indexVault } from "../../../src/core/search/indexer.ts";
+import { search } from "../../../src/core/search/search.ts";
 import { makeConfig, createTempVault } from "../../helpers/search-fixtures.ts";
-import { PERSON_NICKNAMES_ARTIFACT_REL } from "../../../src/core/search/entity-alias.ts";
 import { rankResults } from "../../../src/core/search/ranker.ts";
 import { upsertEntity } from "../../../src/core/claims/entities/registry.ts";
 import type { KeywordHit, HydratedChunk } from "../../../src/core/search/store.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+import { openClaims } from "../../../src/core/claims/index.ts";
+
+const { PERSON_NICKNAMES_ARTIFACT_REL } = await openClaims().entityLexicon();
 
 const NOW = 1_750_000_000_000;
 

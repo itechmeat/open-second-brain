@@ -16,6 +16,7 @@ import { SearchError } from "../../../src/core/search/types.ts";
 import { fakeCredential } from "../../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 let tmp: string;
 let configPath: string;
@@ -52,6 +53,7 @@ afterEach(() => {
 test("default: rerank disabled, byte-identical zero-cost stage", () => {
   writeFileSync(configPath, "vault: " + tmp + "\n");
   const cfg = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: tmp,
@@ -78,6 +80,7 @@ test("explicit config keys resolve, with the api key read from env-key", () => {
     ].join("\n") + "\n",
   );
   const cfg = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: tmp,
@@ -109,6 +112,7 @@ test("a registered provider name supplies endpoint defaults", () => {
       "\n",
   );
   const cfg = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: tmp,
@@ -137,6 +141,7 @@ test("explicit keys win over a registered provider profile", () => {
     ].join("\n") + "\n",
   );
   const cfg = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: tmp,
@@ -150,6 +155,7 @@ test("env var overrides the config file", () => {
   writeFileSync(configPath, ["vault: " + tmp, "search_rerank_top_k: 5"].join("\n") + "\n");
   process.env["OPEN_SECOND_BRAIN_SEARCH_RERANK_TOP_K"] = "12";
   const cfg = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: tmp,
@@ -162,6 +168,7 @@ test("a non-integer top_k fails closed", () => {
   writeFileSync(configPath, ["vault: " + tmp, "search_rerank_top_k: notanumber"].join("\n") + "\n");
   expect(() =>
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: tmp,
@@ -189,6 +196,7 @@ test("overrides.rerank accepts a partial config and merges it over the base", ()
     ].join("\n") + "\n",
   );
   const cfg = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: tmp,

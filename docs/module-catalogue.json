@@ -25,7 +25,6 @@
         "core/markdown-fence.ts",
         "core/diff.ts",
         "core/shell-quote.ts",
-        "core/tags.ts",
         "core/brain/yaml-parse.ts",
         "core/brain/wikilink.ts",
         "core/brain/tag-syntax.ts",
@@ -195,6 +194,7 @@
         "core/decision-model",
         "core/integrity",
         "core/paths",
+        "core/store-engine",
         "core/text"
       ]
     },
@@ -206,19 +206,16 @@
       "groups": [],
       "hypothesis": false,
       "allow": [
-        "core/audit",
         "core/brain/policy",
         "core/brain/secrets",
         "core/claims",
-        "core/egress",
         "core/fs",
-        "core/graph",
         "core/integrity",
         "core/paths",
         "core/rules",
-        "core/store-engine",
         "core/text"
-      ]
+      ],
+      "intended": ["core/audit", "core/egress", "core/graph", "core/store-engine"]
     },
     {
       "name": "core/sources",
@@ -250,19 +247,16 @@
       "units": ["core/brain/portability"],
       "groups": ["core/brain/pack-stamp.ts"],
       "hypothesis": false,
-      "allow": [
+      "allow": ["core/paths", "core/rules", "core/text"],
+      "intended": [
         "core/audit",
-        "core/brain/notes",
         "core/brain/policy",
         "core/egress",
         "core/fs",
         "core/graph",
         "core/integrity",
-        "core/paths",
-        "core/rules",
         "core/sources",
-        "core/store-engine",
-        "core/text"
+        "core/store-engine"
       ]
     },
     {
@@ -273,19 +267,15 @@
       "groups": [],
       "hypothesis": false,
       "allow": [
-        "core/audit",
         "core/brain/notes",
         "core/brain/policy",
         "core/claims",
-        "core/egress",
-        "core/fs",
-        "core/graph",
         "core/integrity",
         "core/paths",
         "core/rules",
-        "core/store-engine",
         "core/text"
-      ]
+      ],
+      "intended": ["core/audit", "core/egress", "core/fs", "core/graph", "core/store-engine"]
     },
     {
       "name": "core/search",
@@ -293,9 +283,8 @@
       "tier": 1,
       "units": ["core/search"],
       "groups": [],
-      "hypothesis": true,
+      "hypothesis": false,
       "allow": [
-        "core/audit",
         "core/brain/link-graph",
         "core/brain/notes",
         "core/brain/policy",
@@ -303,16 +292,14 @@
         "core/brain/secrets",
         "core/claims",
         "core/decision-model",
-        "core/egress",
         "core/fs",
-        "core/graph",
         "core/integrity",
         "core/paths",
         "core/rules",
-        "core/sources",
         "core/store-engine",
         "core/text"
-      ]
+      ],
+      "intended": ["core/audit", "core/egress", "core/graph", "core/sources"]
     },
     {
       "name": "core/snapshots",
@@ -363,7 +350,6 @@
       "hypothesis": true,
       "allow": [
         "core/audit",
-        "core/brain/notes",
         "core/brain/policy",
         "core/brain/secrets",
         "core/decision-model",
@@ -571,7 +557,6 @@
       "allow": [
         "core/audit",
         "core/board",
-        "core/brain/link-graph",
         "core/brain/notes",
         "core/brain/policy",
         "core/brain/portability",
@@ -670,7 +655,6 @@
       "hypothesis": true,
       "allow": [
         "core/brain/policy",
-        "core/brain/portability",
         "core/brain/secrets",
         "core/fs",
         "core/paths",
@@ -692,12 +676,17 @@
         "core/brain/host-memory-*.ts"
       ],
       "hypothesis": true,
-      "allow": ["core/brain/policy", "core/claims", "core/paths", "core/rules"],
+      "allow": [
+        "core/brain/link-graph",
+        "core/brain/notes",
+        "core/brain/policy",
+        "core/claims",
+        "core/paths",
+        "core/rules"
+      ],
       "intended": [
         "core/audit",
         "core/board",
-        "core/brain/link-graph",
-        "core/brain/notes",
         "core/delivery",
         "core/dream",
         "core/egress",
@@ -722,7 +711,6 @@
       "allow": [
         "core/audit",
         "core/board",
-        "core/brain/notes",
         "core/brain/policy",
         "core/brain/secrets",
         "core/dream",

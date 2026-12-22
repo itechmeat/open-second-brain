@@ -7,21 +7,7 @@
  * verb supplies its registry's operations and its nouns.
  */
 
-import {
-  addProviderProfile,
-  addRerankProviderProfile,
-  getProviderProfile,
-  getRerankProviderProfile,
-  loadProviderRegistry,
-  loadRerankRegistry,
-  removeProviderProfile,
-  removeRerankProviderProfile,
-} from "../../../core/search/search-config.ts";
-import {
-  EMBEDDING_MODEL_PRESETS,
-  RECOMMENDED_EMBEDDING_MODEL,
-  type EmbeddingModelPreset,
-} from "../../../core/search/embeddings/presets.ts";
+import type { EmbeddingModelPreset } from "../../../core/search/index.ts";
 import {
   CliError,
   flagBoolean,
@@ -128,7 +114,7 @@ async function runProviderRegistryCommand<T extends CliRegistryProfile>(
   }
 
   // The registry belongs to a vault's machine state.
-  const vault = requireSearchVault(resolveConfig(flags), `search ${verb}`);
+  const vault = requireSearchVault(await resolveConfig(flags), `search ${verb}`);
   const name = typeof positional[0] === "string" ? positional[0] : undefined;
 
   if (action === "list") {
@@ -206,6 +192,14 @@ async function runProviderRegistryCommand<T extends CliRegistryProfile>(
 }
 
 export async function cmdSearchProvider(argv: ReadonlyArray<string>): Promise<number> {
+  const {
+    loadProviderRegistry,
+    getProviderProfile,
+    addProviderProfile,
+    removeProviderProfile,
+    EMBEDDING_MODEL_PRESETS,
+    RECOMMENDED_EMBEDDING_MODEL,
+  } = await (await import("../../../core/search/index.ts")).openSearch().registries();
   return runProviderRegistryCommand(argv, {
     verb: "provider",
     kind: "provider",
@@ -220,6 +214,12 @@ export async function cmdSearchProvider(argv: ReadonlyArray<string>): Promise<nu
 }
 
 export async function cmdSearchRerankProvider(argv: ReadonlyArray<string>): Promise<number> {
+  const {
+    loadRerankRegistry,
+    getRerankProviderProfile,
+    addRerankProviderProfile,
+    removeRerankProviderProfile,
+  } = await (await import("../../../core/search/index.ts")).openSearch().registries();
   return runProviderRegistryCommand(argv, {
     verb: "rerank-provider",
     kind: "rerank provider",

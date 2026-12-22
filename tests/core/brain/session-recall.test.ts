@@ -14,6 +14,7 @@ import { appendContinuityRecord } from "../../../src/core/audit/continuity/store
 import type { ContinuityRecord } from "../../../src/core/audit/continuity/types.ts";
 import type { SessionTurn } from "../../../src/core/brain/sessions/types.ts";
 import { codePointsWhere } from "../../helpers/unicode-samples.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 let vault: string;
 
@@ -120,11 +121,15 @@ describe("session recall DAG", () => {
       createdAt: "2026-05-20T17:00:00.000Z",
     });
 
-    const search = searchSessionRecall(vault, {
-      query: "receipt",
-      sessionId: "session-a",
-      limit: 4,
-    });
+    const search = searchSessionRecall(
+      vault,
+      {
+        query: "receipt",
+        sessionId: "session-a",
+        limit: 4,
+      },
+      searchMembers,
+    );
     expect(search.hits.some((hit) => hit.kind === "session_turn")).toBe(true);
     expect(search.hits.some((hit) => hit.kind === "session_summary_node")).toBe(true);
     expect(search.hits.every((hit) => hit.snippet.length <= 160)).toBe(true);
@@ -146,11 +151,15 @@ describe("session recall DAG", () => {
       createdAt: "2026-05-20T17:00:00.000Z",
     });
 
-    const search = searchSessionRecall(vault, {
-      query: "receipts",
-      sessionId: "session-b",
-      limit: 4,
-    });
+    const search = searchSessionRecall(
+      vault,
+      {
+        query: "receipts",
+        sessionId: "session-b",
+        limit: 4,
+      },
+      searchMembers,
+    );
     const hit = search.hits.find((candidate) => candidate.kind === "session_turn");
     expect(hit?.line_start).toBe(2);
     expect(hit?.line_end).toBe(2);
@@ -174,11 +183,15 @@ describe("session recall DAG", () => {
       createdAt: "2026-05-20T18:00:00.000Z",
     });
 
-    const search = searchSessionRecall(vault, {
-      query: "receipts",
-      sessionId: "session-locale",
-      limit: 4,
-    });
+    const search = searchSessionRecall(
+      vault,
+      {
+        query: "receipts",
+        sessionId: "session-locale",
+        limit: 4,
+      },
+      searchMembers,
+    );
     const hit = search.hits.find((candidate) => candidate.kind === "session_turn");
     expect(hit).toBeDefined();
     expect(hit?.line_start).toBe(2);
@@ -201,11 +214,15 @@ describe("session recall - include_raw plus extracted discriminator (C2 / t_ac1d
 
   test("flag omitted is byte-identical: no extracted, no raw on any hit", () => {
     seed();
-    const search = searchSessionRecall(vault, {
-      query: "receipt",
-      sessionId: "session-raw",
-      limit: 4,
-    });
+    const search = searchSessionRecall(
+      vault,
+      {
+        query: "receipt",
+        sessionId: "session-raw",
+        limit: 4,
+      },
+      searchMembers,
+    );
     for (const hit of search.hits) {
       expect("extracted" in hit).toBe(false);
       expect("raw" in hit).toBe(false);
@@ -214,12 +231,16 @@ describe("session recall - include_raw plus extracted discriminator (C2 / t_ac1d
 
   test("include_raw stamps extracted (summary=true, turn=false) and inlines raw captures", () => {
     seed();
-    const search = searchSessionRecall(vault, {
-      query: "receipt",
-      sessionId: "session-raw",
-      limit: 4,
-      includeRaw: true,
-    });
+    const search = searchSessionRecall(
+      vault,
+      {
+        query: "receipt",
+        sessionId: "session-raw",
+        limit: 4,
+        includeRaw: true,
+      },
+      searchMembers,
+    );
     const turnHit = search.hits.find((hit) => hit.kind === "session_turn");
     const summaryHit = search.hits.find((hit) => hit.kind === "session_summary_node");
     expect(turnHit?.extracted).toBe(false);
@@ -232,13 +253,17 @@ describe("session recall - include_raw plus extracted discriminator (C2 / t_ac1d
 
   test("raw payloads respect the clip contract: a tiny raw budget drops text, keeps identity", () => {
     seed();
-    const search = searchSessionRecall(vault, {
-      query: "receipt",
-      sessionId: "session-raw",
-      limit: 4,
-      includeRaw: true,
-      rawBudgetChars: 90,
-    });
+    const search = searchSessionRecall(
+      vault,
+      {
+        query: "receipt",
+        sessionId: "session-raw",
+        limit: 4,
+        includeRaw: true,
+        rawBudgetChars: 90,
+      },
+      searchMembers,
+    );
     const summaryHit = search.hits.find((hit) => hit.kind === "session_summary_node");
     expect(summaryHit?.raw?.length).toBe(2);
     // Under the tiny budget the large `text` field is clipped away while the
@@ -273,11 +298,15 @@ describe("session recall — since/before time bounds (S1 / t_347e8224)", () => 
   }
 
   function turnIdsFor(input: { sinceMs?: number; untilMs?: number }): string[] {
-    return searchSessionRecall(vault, {
-      query: "needle",
-      sessionId: "session-time",
-      ...input,
-    })
+    return searchSessionRecall(
+      vault,
+      {
+        query: "needle",
+        sessionId: "session-time",
+        ...input,
+      },
+      searchMembers,
+    )
       .hits.filter((h) => h.kind === "session_turn")
       .map((h) => h.turn_id ?? "");
   }
@@ -345,10 +374,14 @@ describe("session recall - explicit no-session semantics (t_22d58fa7)", () => {
     seedAttributedSession();
     seedUnattributedTurn(undefined);
 
-    const scoped = searchSessionRecall(vault, { query: "needle", sessionId: "session-a" });
+    const scoped = searchSessionRecall(
+      vault,
+      { query: "needle", sessionId: "session-a" },
+      searchMembers,
+    );
     expect(scoped.hits.map((hit) => hit.turn_id)).toEqual(["t1"]);
 
-    const unscoped = searchSessionRecall(vault, { query: "needle" });
+    const unscoped = searchSessionRecall(vault, { query: "needle" }, searchMembers);
     expect(unscoped.hits.map((hit) => hit.turn_id).toSorted()).toEqual(["t1", "tno"]);
   });
 
@@ -359,10 +392,10 @@ describe("session recall - explicit no-session semantics (t_22d58fa7)", () => {
 
     // The read used to coerce 42 to "42" and match a scope asked for as
     // "42"; a number names no session and must never match one.
-    const scoped = searchSessionRecall(vault, { query: "needle", sessionId: "42" });
+    const scoped = searchSessionRecall(vault, { query: "needle", sessionId: "42" }, searchMembers);
     expect(scoped.hits).toHaveLength(0);
 
-    const unscoped = searchSessionRecall(vault, { query: "needle" });
+    const unscoped = searchSessionRecall(vault, { query: "needle" }, searchMembers);
     const unscopedIds = unscoped.hits.map((hit) => hit.id);
     expect(unscopedIds).toContain(numeric.id);
     expect(unscopedIds).toContain(nulled.id);
@@ -388,7 +421,11 @@ describe("session recall - explicit no-session semantics (t_22d58fa7)", () => {
     expect("lineage_root" in described).toBe(false);
     expect("segments" in described).toBe(false);
 
-    const scoped = searchSessionRecall(vault, { query: "needle", sessionId: "session-a" });
+    const scoped = searchSessionRecall(
+      vault,
+      { query: "needle", sessionId: "session-a" },
+      searchMembers,
+    );
     expect(scoped.hits.every((hit) => hit.turn_id !== "tblank")).toBe(true);
   });
 });

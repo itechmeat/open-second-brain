@@ -11,7 +11,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { chainVerdict, couplingVerdict } from "../../../src/core/search/correction-coupling.ts";
+import { chainVerdict, couplingVerdict } from "../../../src/core/paths/index.ts";
 
 const PREDECESSOR = "Brain/preferences/pref-old-rule.md";
 const SUCCESSOR = "Brain/preferences/pref-new-rule.md";

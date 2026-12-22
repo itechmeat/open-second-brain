@@ -23,7 +23,9 @@ export type DigestFormat = "markdown" | "json";
 
 export interface RenderDigestOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../brain/policy/index.ts").RulePolicyPort;
+  readonly policy: import("../brain/policy/index.ts").RulePolicyPort &
+    Pick<import("../brain/link-graph/index.ts").BacklinkIndexPort, "buildBacklinkIndex"> &
+    import("../upkeep/lint-consolidate.ts").MergedLinkPolicy;
   /** Inclusive lower bound. Defaults to `until - 24h`. */
   readonly since?: Date;
   /** Exclusive upper bound. Defaults to `new Date()`. */
@@ -58,7 +60,7 @@ export interface RenderDigestOptions {
    */
   readonly agentScope?: string;
   /** The store pages that would sit in one legacy folder; supplied by the caller. */
-  readonly storePagesIn: (vault: string, dir: string) => ReadonlyArray<{ readonly text: string }>;
+  readonly storePagesIn: import("../rules/index.ts").RulesPagesGroup["storePagesIn"];
   /**
    * May this reader see the record at a vault-relative path? A preference
    * or retired record it answers `false` for is treated as absent: its

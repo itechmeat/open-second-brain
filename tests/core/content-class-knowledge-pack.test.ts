@@ -30,6 +30,7 @@ import {
   selectKnowledgePack,
 } from "../../src/core/brain/portability/knowledge-pack.ts";
 import { brainDirs } from "../../src/core/brain/paths.ts";
+import { testPortabilityPolicy } from "../helpers/portability-policy.ts";
 
 let src: string;
 
@@ -57,7 +58,7 @@ describe("the knowledge-pack block list", () => {
     );
     page("Notes/handbook.md", ["tags: [ops]"], "Written by the operator.\n");
 
-    const selected = selectKnowledgePack(src, ["tag:ops"]);
+    const selected = selectKnowledgePack(src, ["tag:ops"], { policy: testPortabilityPolicy });
     expect(selected.blocked).toEqual([
       { kind: "page", id: "Notes/agent-draft.md", reason: "prompt-derived" },
     ]);
@@ -78,7 +79,7 @@ describe("the knowledge-pack block list", () => {
     );
     page("Notes/handbook.md", ["tags: [ops]"], "Written by the operator.\n");
 
-    const selected = selectKnowledgePack(src, ["tag:ops"]);
+    const selected = selectKnowledgePack(src, ["tag:ops"], { policy: testPortabilityPolicy });
     expect(selected.blocked).toEqual([]);
     expect(selected.pageFiles.some((f) => f.path.endsWith("future-class.md"))).toBe(true);
     expect(selected.pageFiles.some((f) => f.path.endsWith("handbook.md"))).toBe(true);
@@ -98,7 +99,7 @@ describe("the knowledge-pack block list", () => {
     );
     page("Notes/handbook.md", ["tags: [ops]"], "Written by the operator.\n");
 
-    const selected = selectKnowledgePack(src, ["tag:ops"]);
+    const selected = selectKnowledgePack(src, ["tag:ops"], { policy: testPortabilityPolicy });
     expect(selected.blocked).toEqual([
       { kind: "page", id: "Notes/scoped.md", reason: "visibility" },
     ]);
@@ -119,7 +120,7 @@ describe("kept pages' citations to blocked pages", () => {
     );
     page("Notes/scoped.md", ["tags: [ops]", "visibility: private"], "Operator-scoped.\n");
 
-    const selected = selectKnowledgePack(src, ["tag:ops"]);
+    const selected = selectKnowledgePack(src, ["tag:ops"], { policy: testPortabilityPolicy });
     expect(selected.blocked).toEqual([
       { kind: "page", id: "Notes/agent-draft.md", reason: "prompt-derived" },
       { kind: "page", id: "Notes/scoped.md", reason: "visibility" },
@@ -150,7 +151,10 @@ describe("kept pages' citations to blocked pages", () => {
     );
     page("Notes/scoped.md", ["tags: [ops]", "visibility: private"], "Operator-scoped.\n");
 
-    const selected = selectKnowledgePack(src, ["tag:ops"], { includePromptDerived: true });
+    const selected = selectKnowledgePack(src, ["tag:ops"], {
+      policy: testPortabilityPolicy,
+      includePromptDerived: true,
+    });
     // Only the operator-set scope still blocks: the class block is the
     // one the override carries back.
     expect(selected.blocked).toEqual([
@@ -171,7 +175,7 @@ describe("the no-backfill era boundary", () => {
   test("a pre-stamp page exports unchanged; absence of the mark is the documented era", () => {
     page("Notes/runbook.md", ["tags: [ops]"], "Written before the class shipped.\n");
 
-    const selected = selectKnowledgePack(src, ["tag:ops"]);
+    const selected = selectKnowledgePack(src, ["tag:ops"], { policy: testPortabilityPolicy });
     expect(selected.blocked).toEqual([]);
     // The carried page file (the bundle also renders an index.md for it).
     const packed = selected.pageFiles.find((f) => f.path.endsWith("runbook.md"))!;

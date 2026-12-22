@@ -12,7 +12,7 @@
  * from - a token inside a fence is invisible to both and reported by
  * neither. Detection-only lint half of board sibling t_11ee559f
  * (write-time tag syntax validation); the shared rule this detector
- * consumes lives in `src/core/tags.ts` and is that task's seam.
+ * consumes lives in `src/core/text/tags.ts` and is that task's seam.
  *
  * Three finding classes, all `severity: "info"`, `proposed_action:
  * "review"`:
@@ -46,7 +46,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { listVaultNotePaths, parseFrontmatterText } from "../../../vault.ts";
-import { extractTagValues, stripCode } from "../../../tags.ts";
+import { extractTagValues, stripCode } from "../../../text/index.ts";
 import { hygieneFindingId } from "./id.ts";
 import type { HygieneFinding } from "../types.ts";
 

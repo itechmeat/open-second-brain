@@ -13,23 +13,11 @@ import { defaultConfigPath } from "../../../core/config.ts";
 
 import { readFileSync } from "node:fs";
 
-import {
-  WriteSessionRequestError,
-  abandonSession,
-  approveSession,
-  openArtifactSession,
-  sessionEnvelope,
-} from "../../../core/brain/notes/write-session/engine.ts";
-import { dispatchSubmit } from "../../../core/brain/notes/write-session/panel.ts";
-import {
-  listWriteSessions,
-  readWriteSession,
-  sweepWriteSessions,
-} from "../../../core/brain/notes/write-session/store.ts";
 import type {
+  NotesSessionGroup,
   WriteSessionEnvelope,
   WriteSessionIntent,
-} from "../../../core/brain/notes/write-session/types.ts";
+} from "../../../core/brain/notes/index.ts";
 import {
   brainVerbContext,
   fail,
@@ -38,6 +26,7 @@ import {
   parse,
   policyGroups,
   resolveBrainAgent,
+  sessionSubmitOperations,
 } from "../helpers.ts";
 
 const USAGE =
@@ -66,7 +55,10 @@ function emitEnvelope(env: WriteSessionEnvelope, asJson: boolean): number {
   return env.status === "needs-correction" || env.status === "failed" ? 1 : 0;
 }
 
-function emitRequestError(err: WriteSessionRequestError, asJson: boolean): number {
+function emitRequestError(
+  err: InstanceType<NotesSessionGroup["WriteSessionRequestError"]>,
+  asJson: boolean,
+): number {
   if (asJson) {
     okJson({ ok: false, message: err.message, errors: err.errors });
     return 1;
@@ -111,6 +103,17 @@ export async function cmdBrainSession(argv: string[]): Promise<number> {
   const op = positional[0];
   const asJson = flags["json"] === true;
   const { config, vault } = brainVerbContext(flags);
+  const {
+    WriteSessionRequestError,
+    abandonSession,
+    approveSession,
+    openArtifactSession,
+    sessionEnvelope,
+    dispatchSubmit,
+    listWriteSessions,
+    readWriteSession,
+    sweepWriteSessions,
+  } = await (await import("../../../core/brain/notes/index.ts")).openNotes().session();
 
   try {
     switch (op) {
@@ -143,9 +146,9 @@ export async function cmdBrainSession(argv: string[]): Promise<number> {
           process.stderr.write(`${USAGE}\n`);
           return 2;
         }
-        // The write binding the commit reads, loaded where the command
-        // submits.
-        const policy = await policyGroups("binding");
+        // The schema pack read and the write binding, loaded where the
+        // command submits.
+        const policy = await sessionSubmitOperations();
         const env = dispatchSubmit(vault, {
           configPath: defaultConfigPath(),
           sessionId: id,

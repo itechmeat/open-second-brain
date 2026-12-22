@@ -60,6 +60,11 @@ async function toolBrainDistillSource(
       // Shape first: the payload is validated before a single claim is
       // normalized, so a malformed item aborts the whole batch unwritten.
       const claims = parseDistillClaims(args["claims"]);
+      const { MARKDOWN_MARKER_GRAMMAR } = await (
+        await import("../../core/brain/notes/index.ts")
+      )
+        .openNotes()
+        .markers();
       const res = distillWithQuoteCode(
         ctx.vault,
         { sourcePath, claims, ...(excerpt !== undefined ? { excerpt } : {}) },
@@ -70,6 +75,7 @@ async function toolBrainDistillSource(
           now: new Date(),
           strictQuotes,
           readable: readableAtContextReach(ctx),
+          markerGrammar: MARKDOWN_MARKER_GRAMMAR,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         },
       );

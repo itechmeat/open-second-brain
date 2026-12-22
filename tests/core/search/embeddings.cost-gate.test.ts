@@ -10,6 +10,7 @@ import { SearchError } from "../../../src/core/search/search-error.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 // ── config parsing ───────────────────────────────────────────────────────────
 
@@ -28,6 +29,7 @@ afterEach(() => {
 test("embedding_cost_gate_usd defaults to 0 (disabled)", () => {
   writeFileSync(config, `vault: "${tmp}"\n`);
   const cfg = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: tmp,
@@ -39,6 +41,7 @@ test("embedding_cost_gate_usd defaults to 0 (disabled)", () => {
 test("embedding_cost_gate_usd is parsed from config", () => {
   writeFileSync(config, `vault: "${tmp}"\nembedding_cost_gate_usd: "2.5"\n`);
   const cfg = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: tmp,
@@ -57,6 +60,7 @@ function resolveGate(lines: ReadonlyArray<string>, value?: string): ResolvedSear
   else process.env[COST_GATE_ENV] = value;
   try {
     return resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: tmp,
@@ -110,6 +114,7 @@ function resolveWith(lines: ReadonlyArray<string>, env: Record<string, string> =
   Object.assign(process.env, env);
   try {
     return resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: tmp,

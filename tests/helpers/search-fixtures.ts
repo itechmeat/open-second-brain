@@ -21,6 +21,7 @@ import { DEFAULT_FTS_TOKENIZE } from "../../src/core/search/schema.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
+import { searchOperations } from "./search-ports.ts";
 
 export function createTempVault(prefix: string): {
   vault: string;
@@ -162,6 +163,7 @@ export function makeConfig(opts: {
   });
   return Object.freeze({
     ownerProtection: restrictToOwner,
+    searchOperations,
     platformDirsEnv: processDirsEnv(),
     env: process.env,
     resolveSecret: resolveNamedSecret,

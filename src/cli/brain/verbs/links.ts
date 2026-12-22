@@ -5,6 +5,7 @@
  */
 
 import { readFileSync } from "node:fs";
+import { searchConfigOperations } from "../../helpers.ts";
 import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../../../core/fs-atomic.ts";
@@ -14,14 +15,16 @@ import {
   WIKI_LINK_FORMATS,
   type WikiLinkFormat,
 } from "../../../core/text/index.ts";
-import {
-  buildWikilinkIndex,
-  normalizeWikilinks,
-} from "../../../core/brain/link-graph/format-wikilink.ts";
-import { resolveSearchConfig } from "../../../core/search/search-config.ts";
-import { walkVault } from "../../../core/search/walker.ts";
 import { assertVaultIdentityForWrite } from "../../../core/brain/vault-identity.ts";
-import { fail, normalizeFlagString, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
+import {
+  fail,
+  normalizeFlagString,
+  ok,
+  okJson,
+  parse,
+  policyGroups,
+  resolveBrainVault,
+} from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
@@ -48,6 +51,11 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
   const json = flags["json"] === true;
   const write = flags["write"] === true;
 
+  const { resolveSearchConfig, walkVault } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "walk");
   try {
     const vault = resolveBrainVault(flags["vault"] as string | undefined, config);
     // `--write` rewrites notes across the tree, which makes this verb a
@@ -73,17 +81,23 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
       platformDirsEnv: processDirsEnv(),
       vault,
       configPath: config,
+      searchOperations: await searchConfigOperations(config),
     });
 
     // Known pages: every .md in the vault (ignore-rule aware), as
     // vault-relative paths without the extension.
     const files: Array<{ absPath: string; relPath: string }> = [];
-    for (const file of walkVault(searchConfig)) {
+    for (const file of walkVault(searchConfig, await policyGroups("scope"))) {
       files.push({ absPath: file.absPath, relPath: file.relPath });
     }
     const knownPaths = files.map((f) =>
       f.relPath.endsWith(".md") ? f.relPath.slice(0, -".md".length) : f.relPath,
     );
+    const { buildWikilinkIndex, normalizeWikilinks } = await (
+      await import("../../../core/brain/link-graph/index.ts")
+    )
+      .openLinkGraph()
+      .links();
     const knownIndex = buildWikilinkIndex(knownPaths);
 
     const changes: FileChange[] = [];

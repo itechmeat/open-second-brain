@@ -43,8 +43,9 @@ import { runDoctor } from "../../src/core/brain/doctor/run.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../helpers/host-inputs.ts";
 import { storeRecordPages } from "../../src/core/rules/memory-pages.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 // The store pages the claim graph is built from, as the command that
 // builds it supplies them (`ClaimGraphStorePages`).
@@ -168,6 +169,7 @@ describe("a trigger skipped for a private trigger is not counted", () => {
           runDoctor(
             target,
             {
+              searchOperations,
               policy: testRulePolicy,
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),

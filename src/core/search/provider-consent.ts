@@ -75,7 +75,7 @@
  * place - the frozen object and the derived union - are what ship.
  */
 
-import { discoverConfig, defaultConfigPath, ConfigReadError } from "../config.ts";
+import { ConfigReadError, discoverConfigAt } from "../paths/index.ts";
 import { envOrConfig, parseBool } from "../validate.ts";
 import { resolveSemanticCapability, type SemanticCapability } from "./capability-tier.ts";
 import type { ResolvedEmbeddingConfig } from "./types.ts";
@@ -137,11 +137,12 @@ export const PROVIDER_CONSENT_REENABLE_KEYS: ReadonlyArray<string> = Object.free
 /** What the resolver is asked to resolve. */
 export interface ProviderConsentRequest {
   /**
-   * The configuration file the record is read from. `undefined` reads the
-   * process default path; `null` reads no file at all, which is what an
-   * environment-only resolution means.
+   * The configuration file the record is read from, resolved by the
+   * caller. `null` reads no file at all, which is what an
+   * environment-only resolution means; an absent path is refused, because
+   * a decline recorded in a file nobody named would go unread.
    */
-  readonly configPath?: string | null;
+  readonly configPath: string | null;
   /** The environment, for the environment-over-config rule. */
   readonly env?: NodeJS.ProcessEnv;
   /**
@@ -301,17 +302,23 @@ export function resolveProviderConsent(request: ProviderConsentRequest): Provide
   // exactly what the configuration reader refuses to paper over. The
   // reason rides on the verdict, so a diagnostic can report this arm as
   // unmeasured rather than as a decision the operator made.
-  let config: Readonly<Record<string, string>>;
-  try {
-    config = request.configPath === null ? {} : discoverConfig(request.configPath).data;
-  } catch (e) {
-    const reason =
-      e instanceof ConfigReadError
-        ? "the config file exists but could not be read"
-        : e instanceof Error
-          ? e.message
-          : String(e);
-    return declinedUnreadable(capability, reason, request.configPath ?? defaultConfigPath());
+  const { configPath } = request;
+  if (configPath === undefined) {
+    throw new TypeError("resolveProviderConsent requires the configuration path from the caller");
+  }
+  let config: Readonly<Record<string, string>> = {};
+  if (configPath !== null) {
+    try {
+      config = discoverConfigAt(configPath).data;
+    } catch (e) {
+      const reason =
+        e instanceof ConfigReadError
+          ? "the config file exists but could not be read"
+          : e instanceof Error
+            ? e.message
+            : String(e);
+      return declinedUnreadable(capability, reason, configPath);
+    }
   }
 
   const declineKeys: string[] = [];

@@ -245,7 +245,10 @@ export interface BenchSuiteReceipt {
  * a hard-coded branch chain.
  */
 export interface BenchSuiteRegistration {
-  readonly loader: (fixturePath: string, options?: BenchSuiteLoadOptions) => BenchSuiteLoad;
+  readonly loader: (
+    fixturePath: string,
+    options?: BenchSuiteLoadOptions,
+  ) => BenchSuiteLoad | Promise<BenchSuiteLoad>;
   readonly capabilities: BenchSuiteCapabilities;
 }
 

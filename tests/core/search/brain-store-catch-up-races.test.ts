@@ -14,7 +14,7 @@ import { catchUpBrainStore } from "../../../src/core/search/brain-store/catch-up
 import * as ingest from "../../../src/core/search/brain-store/ingest.ts";
 import { storeRecordPath } from "../../../src/core/search/brain-store/ingest.ts";
 import { indexVault, reindexVault } from "../../../src/core/search/indexer.ts";
-import { RETRIEVAL_DEGRADATION } from "../../../src/core/search/retrieval-trail.ts";
+import { RETRIEVAL_DEGRADATION } from "../../../src/core/search/vocabulary.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { INDEX_REVISION_STATE_KEY } from "../../../src/core/search/store/state.ts";

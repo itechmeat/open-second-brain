@@ -18,14 +18,17 @@
  * is no fallback that reports zero.
  */
 
+import type { SearchConfigOperations } from "./types.ts";
 import { dirname } from "node:path";
 
 import { REDACTION_PLACEHOLDER } from "../redactor.ts";
 import { requireNextStep } from "../brain/next-step.ts";
-import { SEARCH_INDEX_MISSING_CODE } from "../brain/policy/signals/codes.ts";
-import type { DanglingLinkTarget } from "../brain/notes/stub-render.ts";
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import type { DanglingLinkTarget } from "../brain/wikilink.ts";
+import {
+  MissingOperationError,
+  type PlatformDirsEnv,
+  type OwnerProtection,
+} from "../paths/index.ts";
 
 // ----- Why a dangling scan could not answer ---------------------------------
 
@@ -83,7 +86,7 @@ export interface DanglingScanResult {
  * registry rename fails at import instead of inside the refusal it was
  * meant to explain.
  */
-const REINDEX_COMMAND = requireNextStep(SEARCH_INDEX_MISSING_CODE).nextCommand;
+const REINDEX_COMMAND = requireNextStep("search-index-missing").nextCommand;
 
 /** Default cap on targets returned by one scan. */
 export const DANGLING_SCAN_DEFAULT_LIMIT = 100;
@@ -109,6 +112,8 @@ function refusal(state: DanglingScan, detail: string): DanglingScanResult {
 
 export interface ListDanglingOptions {
   readonly protectToOwner: OwnerProtection;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   readonly platformDirsEnv: PlatformDirsEnv;
   /** Maximum targets returned. Defaults to {@link DANGLING_SCAN_DEFAULT_LIMIT}. */
   readonly limit?: number;
@@ -161,9 +166,11 @@ export async function listDanglingTargets(
       vault,
       configPath,
       protectToOwner: opts.protectToOwner,
+      searchOperations: opts.searchOperations,
       platformDirsEnv: opts.platformDirsEnv,
     });
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return refusal(DANGLING_SCAN.indexUnreadable, hostPathFree(err, vault, null));
   }
   if (!existsSync(config.dbPath)) {
@@ -177,6 +184,7 @@ export async function listDanglingTargets(
   try {
     store = await Store.open(config, { mode: "read" });
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return refusal(DANGLING_SCAN.indexUnreadable, hostPathFree(err, vault, config.dbPath));
   }
   try {
@@ -211,6 +219,7 @@ export async function listDanglingTargets(
       nextCommand: REINDEX_COMMAND,
     });
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return refusal(DANGLING_SCAN.indexUnreadable, hostPathFree(err, vault, config.dbPath));
   } finally {
     await store.close();

@@ -112,7 +112,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import { escapeRegex } from "../../../src/core/strings.ts";
-import { rulesOpenerForms, rulesOpenerRefusalMessage } from "../../helpers/rules-opener-forms.ts";
+import { openerForms, openerRefusalMessage, type DoorOpener } from "../../helpers/opener-forms.ts";
 import { lexSource, type LexedSource } from "../../helpers/source-lexer.ts";
 import { buildToolTable } from "../../../src/mcp/tools.ts";
 import { listResources, listResourceTemplates } from "../../../src/mcp/resources.ts";
@@ -378,20 +378,43 @@ const NOTE_CONTENT_PRODUCERS: ReadonlyArray<ProducerRule> = Object.freeze([
  */
 const IMPORT_RE = /import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*"([^"]+)"/g;
 
-/** The claims door replaces module-internal paths after the declaration. */
-const CLAIMS_DOOR_RE = /(?:^|\/)core\/claims\/index\.ts$/;
-/** The rules door replaces module-internal paths after the declaration. */
-const RULES_DOOR_RE = /(?:^|\/)core\/rules\/index\.ts$/;
-const RULES_DOOR_IDENTIFIERS: ReadonlySet<string> = new Set(
-  NOTE_CONTENT_PRODUCERS.filter((rule) => rule.specifierIncludes.startsWith("/rules/")).flatMap(
-    (rule) => rule.identifiers,
-  ),
-);
-const CLAIMS_DOOR_IDENTIFIERS: ReadonlySet<string> = new Set(
-  NOTE_CONTENT_PRODUCERS.filter((rule) => rule.specifierIncludes.startsWith("/claims/")).flatMap(
-    (rule) => rule.identifiers,
-  ),
-);
+/** A light door: it replaces module-internal paths after the declaration. */
+interface CensusDoor extends DoorOpener {
+  /** The producer primitives the module of the door defines. */
+  readonly identifiers: ReadonlySet<string>;
+}
+
+const doorOf = (label: string, opener: string): CensusDoor => {
+  const file = new RegExp(`(?:^|\\/)core\\/${label}\\/index\\.ts$`);
+  return {
+    label,
+    opener,
+    isDoor: (specifier) => file.test(specifier),
+    identifiers: new Set(
+      NOTE_CONTENT_PRODUCERS.filter((rule) =>
+        rule.specifierIncludes.startsWith(`/${label}/`),
+      ).flatMap((rule) => rule.identifiers),
+    ),
+  };
+};
+
+const CLAIMS_DOOR = doorOf("claims", "openClaims");
+const RULES_DOOR = doorOf("rules", "openRules");
+const NOTES_DOOR = doorOf("brain/notes", "openNotes");
+const PORTABILITY_DOOR = doorOf("brain/portability", "openPortability");
+const LINK_GRAPH_DOOR = doorOf("brain/link-graph", "openLinkGraph");
+const DECISION_MODEL_DOOR = doorOf("decision-model", "openDecisionModel");
+const SEARCH_DOOR = doorOf("search", "openSearch");
+/** The doors whose handles the census follows. */
+const CENSUS_DOORS: ReadonlyArray<CensusDoor> = [
+  CLAIMS_DOOR,
+  RULES_DOOR,
+  NOTES_DOOR,
+  PORTABILITY_DOOR,
+  LINK_GRAPH_DOOR,
+  DECISION_MODEL_DOOR,
+  SEARCH_DOOR,
+];
 const DYNAMIC_DESTRUCTURE_RE =
   /(?:const|let|var)\s*\{([^}]*)\}\s*(?::[^=;]+)?=\s*await\s+import\(\s*["']([^"']+)["']\s*\)/g;
 const DYNAMIC_NAMESPACE_RE =
@@ -416,45 +439,46 @@ function destructuredNames(raw: string): Set<string> {
 /**
  * Whether `text`, the file at `path`, imports or reads any
  * {@link NOTE_CONTENT_PRODUCERS} primitive: by an import, or through the
- * rules handle in one of the followed forms of `rules-opener-forms.ts`.
- * A use of the opener the census cannot follow throws, naming the line,
+ * handle of a light door in one of the followed forms of `opener-forms.ts`.
+ * A use of an opener the census cannot follow throws, naming the line,
  * rather than reading the file as one that reads no note content.
  */
 function importsNoteContentPrimitive(path: string, text: string): boolean {
-  const opener = rulesOpenerForms(text, (specifier) => RULES_DOOR_RE.test(specifier));
-  if (opener.refusals.length > 0) {
-    throw new Error(opener.refusals.map((r) => rulesOpenerRefusalMessage(path, r)).join("\n"));
+  const forms = openerForms(text, CENSUS_DOORS);
+  const refusals = forms.flatMap((f) => f.refusals);
+  if (refusals.length > 0) {
+    throw new Error(refusals.map((r) => openerRefusalMessage(path, r)).join("\n"));
   }
-  for (const local of opener.memberNamespaces) {
-    // A group bound to a name and destructured in a second statement: `const { a } = rules;`.
-    const fromGroup = new RegExp(
-      `(?:const|let|var)\\s*\\{([^}]*)\\}\\s*(?::[^=;]+)?=\\s*${escapeRegex(local)}(?![\\w$.])`,
-      "g",
-    );
-    for (const destructure of text.matchAll(fromGroup)) {
-      const names = destructuredNames(destructure[1]!);
-      if ([...names].some((name) => RULES_DOOR_IDENTIFIERS.has(name))) return true;
-    }
-  }
-  for (const identifier of RULES_DOOR_IDENTIFIERS) {
-    // A group bound to a name: `rules.<identifier>`.
+  for (const [index, { identifiers }] of CENSUS_DOORS.entries()) {
+    const opener = forms[index]!;
     for (const local of opener.memberNamespaces) {
-      const read = new RegExp(`(?<![\\w$])${escapeRegex(local)}\\.${identifier}\\b`);
-      if (read.test(text)) return true;
+      // A group bound to a name and destructured in a second statement: `const { a } = rules;`.
+      const fromGroup = new RegExp(
+        `(?:const|let|var)\\s*\\{([^}]*)\\}\\s*(?::[^=;]+)?=\\s*${escapeRegex(local)}(?![\\w$.])`,
+        "g",
+      );
+      for (const destructure of text.matchAll(fromGroup)) {
+        const names = destructuredNames(destructure[1]!);
+        if ([...names].some((name) => identifiers.has(name))) return true;
+      }
     }
-    // A member destructured from a loaded group, or called inline on one.
-    if ([...opener.memberAliases.values()].includes(identifier)) return true;
-    if (opener.inlineMembers.some((call) => call.member === identifier)) return true;
+    for (const identifier of identifiers) {
+      // A group bound to a name: `rules.<identifier>`.
+      for (const local of opener.memberNamespaces) {
+        const read = new RegExp(`(?<![\\w$])${escapeRegex(local)}\\.${identifier}\\b`);
+        if (read.test(text)) return true;
+      }
+      // A member destructured from a loaded group, or called inline on one.
+      if ([...opener.memberAliases.values()].includes(identifier)) return true;
+      if (opener.inlineMembers.some((call) => call.member === identifier)) return true;
+    }
   }
   for (const match of text.matchAll(IMPORT_RE)) {
     const names = destructuredNames(match[1]!);
     const specifier = match[2]!;
-    if (CLAIMS_DOOR_RE.test(specifier)) {
-      if ([...names].some((name) => CLAIMS_DOOR_IDENTIFIERS.has(name))) return true;
-      continue;
-    }
-    if (RULES_DOOR_RE.test(specifier)) {
-      if ([...names].some((name) => RULES_DOOR_IDENTIFIERS.has(name))) return true;
+    const door = CENSUS_DOORS.find((d) => d.isDoor(specifier));
+    if (door !== undefined) {
+      if ([...names].some((name) => door.identifiers.has(name))) return true;
       continue;
     }
     for (const rule of NOTE_CONTENT_PRODUCERS) {
@@ -464,32 +488,16 @@ function importsNoteContentPrimitive(path: string, text: string): boolean {
   }
   for (const match of text.matchAll(DYNAMIC_DESTRUCTURE_RE)) {
     const names = destructuredNames(match[1]!);
-    if (CLAIMS_DOOR_RE.test(match[2]!)) {
-      if ([...names].some((name) => CLAIMS_DOOR_IDENTIFIERS.has(name))) return true;
-    }
-    if (RULES_DOOR_RE.test(match[2]!)) {
-      if ([...names].some((name) => RULES_DOOR_IDENTIFIERS.has(name))) return true;
-    }
+    const door = CENSUS_DOORS.find((d) => d.isDoor(match[2]!));
+    if (door !== undefined && [...names].some((name) => door.identifiers.has(name))) return true;
   }
   for (const match of text.matchAll(DYNAMIC_NAMESPACE_RE)) {
-    const identifiers = CLAIMS_DOOR_RE.test(match[2]!)
-      ? CLAIMS_DOOR_IDENTIFIERS
-      : RULES_DOOR_RE.test(match[2]!)
-        ? RULES_DOOR_IDENTIFIERS
-        : null;
-    if (identifiers === null) continue;
+    const door = CENSUS_DOORS.find((d) => d.isDoor(match[2]!));
+    if (door === undefined) continue;
+    // A member read on a door bound to a name; the door read whole or destructured is refused above.
     const alias = escapeRegex(match[1]!);
-    for (const identifier of identifiers) {
+    for (const identifier of door.identifiers) {
       if (new RegExp(`(?<![\\w$])${alias}\\.${identifier}\\b`).test(text)) return true;
-    }
-    // The namespace destructured in a second statement: `const { a } = door;`.
-    const fromAlias = new RegExp(
-      `(?:const|let|var)\\s*\\{([^}]*)\\}\\s*=\\s*${alias}(?![\\w$.])`,
-      "g",
-    );
-    for (const destructure of text.matchAll(fromAlias)) {
-      const names = destructuredNames(destructure[1]!);
-      if ([...names].some((name) => identifiers.has(name))) return true;
     }
   }
   return false;
@@ -760,8 +768,13 @@ function reasonProblems(entries: ReadonlyArray<VisibilitySurfaceEntry>): {
  */
 /** 88 -> 89: `brain_skill_rewrite_status` (agent-presence, Lane A) joins as a
  * read-only, excluded-class status surface - it names no note content.
+ *
+ * 89 -> 90: `brain_changes` takes the operations of its search
+ * configuration from the composer file that also binds page readers for
+ * other tools, so the file-level sweep now sees it. It answers record ids
+ * and counts at local reach only and is classified excluded.
  */
-const MCP_TOOL_POPULATION_SIZE = 89;
+const MCP_TOOL_POPULATION_SIZE = 90;
 /** Measured: MCP resources + templates. */
 const MCP_RESOURCE_POPULATION_SIZE = 9;
 /**
@@ -990,9 +1003,9 @@ describe("visibility surface census", () => {
   });
 });
 
-/** A tool file whose handler runs `body`, the rules door being `DOOR`. */
-const rulesHandleFile = (body: string, prelude = ""): CensusFile => ({
-  path: "src/mcp/brain/synthetic-rules-handle.ts",
+/** A tool file whose handler runs `body`. */
+const handleFile = (body: string, prelude = ""): CensusFile => ({
+  path: "src/mcp/brain/synthetic-handle.ts",
   text:
     prelude +
     "export async function h(vault: string) {\n" +
@@ -1001,188 +1014,226 @@ const rulesHandleFile = (body: string, prelude = ""): CensusFile => ({
       .map((line) => `  ${line}\n`)
       .join("") +
     "}\n" +
-    'export const T = [{ name: "brain_synthetic_rules_handle", handler: h }];\n',
+    'export const T = [{ name: "brain_synthetic_handle", handler: h }];\n',
 });
-const RULES_DOOR_SPEC = '"../../core/rules/index.ts"';
-const RULES_LOAD = `await (await import(${RULES_DOOR_SPEC})).openRules()`;
+
+/** The fixture text of a form for one door: its specifier, its opener, its load and two of its groups. */
+interface HandleText {
+  readonly door: CensusDoor;
+  readonly spec: string;
+  readonly open: string;
+  readonly load: string;
+  readonly one: string;
+  readonly two: string;
+}
+const handleTextOf = (door: CensusDoor, one: string, two: string): HandleText => {
+  const spec = `"../../core/${door.label}/index.ts"`;
+  const load = `await (await import(${spec})).${door.opener}()`;
+  return { door, spec, open: door.opener, load, one, two };
+};
+const RULES_HANDLE = handleTextOf(RULES_DOOR, "signals", "mirror");
+const CLAIMS_HANDLE = handleTextOf(CLAIMS_DOOR, "ledger", "tensions");
+const NOTES_HANDLE = handleTextOf(NOTES_DOOR, "scaffold", "advisories");
+const PORTABILITY_HANDLE = handleTextOf(PORTABILITY_DOOR, "sources", "okf");
+const LINK_GRAPH_HANDLE = handleTextOf(LINK_GRAPH_DOOR, "backlinks", "bridges");
+const HANDLES: ReadonlyArray<HandleText> = [
+  RULES_HANDLE,
+  CLAIMS_HANDLE,
+  NOTES_HANDLE,
+  PORTABILITY_HANDLE,
+  LINK_GRAPH_HANDLE,
+];
 
 /**
- * Every followed form of the rules opener, each reading the member `id`:
+ * Every followed form of an opener, each reading the member `id`:
  * the census finds a producer read through each, and no read of a name
  * that is no producer.
  */
-const RULES_HANDLE_FORMS: ReadonlyArray<{
+const HANDLE_FORMS: ReadonlyArray<{
   readonly form: string;
-  readonly body: (id: string) => string;
-  readonly prelude?: string;
+  readonly body: (id: string, d: HandleText) => string;
+  readonly prelude?: (d: HandleText) => string;
 }> = [
   {
     form: "a group bound across the lines the formatter gives it",
-    body: (id) =>
-      `const rules = await (\n  await import(${RULES_DOOR_SPEC})\n)\n  .openRules()\n  .groups("signals");\nreturn rules.${id};`,
+    body: (id, d) =>
+      `const rules = await (\n  await import(${d.spec})\n)\n  .${d.open}()\n  .groups("${d.one}");\nreturn rules.${id};`,
   },
   {
     form: "several groups bound with let and a type annotation",
-    body: (id) =>
-      `let ops: RulesGroupsOf<"signals" | "mirror"> = ${RULES_LOAD}.groups("signals", "mirror");\nreturn ops.${id};`,
+    body: (id, d) =>
+      `let ops: GroupsOf<"${d.one}" | "${d.two}"> = ${d.load}.groups("${d.one}", "${d.two}");\nreturn ops.${id};`,
   },
   {
     form: "a member destructured from a loaded group, under an alias",
-    body: (id) => `const { ${id}: read } = ${RULES_LOAD}.signals();\nreturn read(vault);`,
+    body: (id, d) => `const { ${id}: read } = ${d.load}.${d.one}();\nreturn read(vault);`,
   },
   {
     form: "a bound group destructured in a second statement",
-    body: (id) => `const rules = ${RULES_LOAD}.signals();\nconst { ${id} } = rules;\nreturn ${id};`,
+    body: (id, d) => `const rules = ${d.load}.${d.one}();\nconst { ${id} } = rules;\nreturn ${id};`,
   },
   {
     form: "the door bound to a name first",
-    body: (id) =>
-      `const door = await import(${RULES_DOOR_SPEC});\nconst rules = await door.openRules().signals();\nreturn rules.${id};`,
+    body: (id, d) =>
+      `const door = await import(${d.spec});\nconst rules = await door.${d.open}().${d.one}();\nreturn rules.${id};`,
   },
   {
     form: "the door imported as a namespace",
-    prelude: `import * as door from ${RULES_DOOR_SPEC};\n`,
-    body: (id) => `const rules = await door.openRules().signals();\nreturn rules.${id};`,
+    prelude: (d) => `import * as door from ${d.spec};\n`,
+    body: (id, d) => `const rules = await door.${d.open}().${d.one}();\nreturn rules.${id};`,
   },
   {
     form: "the opener destructured from the door under an alias",
-    body: (id) =>
-      `const { openRules: open } = await import(${RULES_DOOR_SPEC});\nconst rules = await open().signals();\nreturn rules.${id};`,
+    body: (id, d) =>
+      `const { ${d.open}: open } = await import(${d.spec});\nconst rules = await open().${d.one}();\nreturn rules.${id};`,
   },
   {
     form: "the opener imported by a static value import under an alias",
-    prelude: `import { openRules as open } from ${RULES_DOOR_SPEC};\n`,
-    body: (id) => `const rules = await open().signals();\nreturn rules.${id};`,
+    prelude: (d) => `import { ${d.open} as open } from ${d.spec};\n`,
+    body: (id, d) => `const rules = await open().${d.one}();\nreturn rules.${id};`,
   },
   {
     form: "a handle bound first",
-    body: (id) =>
-      `const handle = (await import(${RULES_DOOR_SPEC})).openRules();\nconst rules = await handle.groups("signals");\nreturn rules.${id};`,
+    body: (id, d) =>
+      `const handle = (await import(${d.spec})).${d.open}();\nconst rules = await handle.groups("${d.one}");\nreturn rules.${id};`,
   },
   {
     form: "a member called inline on the loaded group",
-    body: (id) => `return (await ${RULES_LOAD}.signals()).${id}(vault);`,
+    body: (id, d) => `return (await ${d.load}.${d.one}()).${id}(vault);`,
   },
   {
     form: "a member passed on as a value",
-    body: (id) => `const rules = ${RULES_LOAD}.signals();\nreturn run(rules.${id});`,
+    body: (id, d) => `const rules = ${d.load}.${d.one}();\nreturn run(rules.${id});`,
   },
   {
     form: "a member compared with another value",
-    body: (id) => `const rules = ${RULES_LOAD}.signals();\nreturn rules.${id} !== undefined;`,
+    body: (id, d) => `const rules = ${d.load}.${d.one}();\nreturn rules.${id} !== undefined;`,
   },
 ];
 
-/** Uses of the rules opener the census cannot follow: each fails it, naming the line. */
-const RULES_HANDLE_REFUSALS: ReadonlyArray<{
+/** Uses of an opener the census cannot follow: each fails it, naming the line. */
+const HANDLE_REFUSALS: ReadonlyArray<{
   readonly form: string;
-  readonly body: string;
+  readonly body: (d: HandleText) => string;
   readonly line: number;
 }> = [
   {
     form: "a bound group passed on whole",
-    body: `const rules = ${RULES_LOAD}.signals();\nreturn run(rules);`,
+    body: (d) => `const rules = ${d.load}.${d.one}();\nreturn run(rules);`,
     line: 3,
   },
   {
     form: "a bound group spread",
-    body: `const rules = ${RULES_LOAD}.signals();\nreturn { ...rules };`,
+    body: (d) => `const rules = ${d.load}.${d.one}();\nreturn { ...rules };`,
     line: 3,
   },
   {
     form: "a bound handle returned",
-    body: `const handle = ${RULES_LOAD};\nreturn handle;`,
+    body: (d) => `const handle = ${d.load};\nreturn handle;`,
     line: 3,
   },
-  { form: "a group loaded without a binding", body: `return ${RULES_LOAD}.signals();`, line: 2 },
+  {
+    form: "a group loaded without a binding",
+    body: (d) => `return ${d.load}.${d.one}();`,
+    line: 2,
+  },
   {
     form: "a group load chained instead of awaited",
-    body: `return ${RULES_LOAD}.signals().then((group) => group.x);`,
+    body: (d) => `return ${d.load}.${d.one}().then((group) => group.x);`,
     line: 2,
   },
   {
     form: "the opener reached through a module the census does not bind",
-    body: `return import(${RULES_DOOR_SPEC}).then((door) => door.openRules().signals());`,
+    body: (d) => `return import(${d.spec}).then((door) => door.${d.open}().${d.one}());`,
     line: 2,
   },
   {
     form: "the opener read from the door by a computed key",
-    body: `const rules = await (await import(${RULES_DOOR_SPEC}))["openRules"]().signals();\nreturn rules.x;`,
+    body: (d) =>
+      `const rules = await (await import(${d.spec}))["${d.open}"]().${d.one}();\nreturn rules.x;`,
     line: 2,
   },
   {
     form: "the opener reached through a door taken from a value",
-    body: `const door = await import(vault);\nconst rules = await door.openRules().signals();\nreturn rules.x;`,
+    body: (d) =>
+      `const door = await import(vault);\nconst rules = await door.${d.open}().${d.one}();\nreturn rules.x;`,
     line: 3,
   },
   {
     form: "a group method taken off a bound handle",
-    body: `const handle = ${RULES_LOAD};\nconst get = handle.signals;\nconst rules = await get();\nreturn rules.x;`,
+    body: (d) =>
+      `const handle = ${d.load};\nconst get = handle.${d.one};\nconst rules = await get();\nreturn rules.x;`,
     line: 3,
   },
   {
     form: "a bound handle destructured",
-    body: `const handle = ${RULES_LOAD};\nconst { signals } = handle;\nconst rules = await signals();\nreturn rules.x;`,
+    body: (d) =>
+      `const handle = ${d.load};\nconst { ${d.one} } = handle;\nconst rules = await ${d.one}();\nreturn rules.x;`,
     line: 3,
   },
   {
     form: "a bound group destructured into a rest element",
-    body: `const rules = ${RULES_LOAD}.signals();\nconst { ...copy } = rules;\nreturn copy.x;`,
+    body: (d) => `const rules = ${d.load}.${d.one}();\nconst { ...copy } = rules;\nreturn copy.x;`,
     line: 3,
   },
   {
     form: "a bound group chosen by a ternary",
-    body: `const rules = ${RULES_LOAD}.signals();\nconst ops = vault === "" ? rules : null;\nreturn ops?.x;`,
+    body: (d) =>
+      `const rules = ${d.load}.${d.one}();\nconst ops = vault === "" ? rules : null;\nreturn ops?.x;`,
     line: 3,
   },
   {
     form: "a bound group awaited in a ternary's branch",
-    body: `const rules = ${RULES_LOAD}.signals();\nconst ops = vault === "" ? await rules : null;\nreturn ops?.x;`,
+    body: (d) =>
+      `const rules = ${d.load}.${d.one}();\nconst ops = vault === "" ? await rules : null;\nreturn ops?.x;`,
     line: 3,
   },
   {
     form: "a bound group destructured with a computed key",
-    body: `const rules = ${RULES_LOAD}.signals();\nconst { ["x"]: read } = rules;\nreturn read;`,
+    body: (d) =>
+      `const rules = ${d.load}.${d.one}();\nconst { ["x"]: read } = rules;\nreturn read;`,
     line: 3,
   },
   {
     form: "a rest element destructured under a type annotation",
-    body: `const rules = ${RULES_LOAD}.signals();\nconst { ...copy }: { x(v: string): unknown; } = rules;\nreturn copy.x(vault);`,
+    body: (d) =>
+      `const rules = ${d.load}.${d.one}();\nconst { ...copy }: { x(v: string): unknown; } = rules;\nreturn copy.x(vault);`,
     line: 3,
   },
   {
     form: "a member of a bound group read on another line",
-    body: `const rules = ${RULES_LOAD}.signals();\nreturn rules\n  .x(vault)\n  .filter(Boolean);`,
+    body: (d) =>
+      `const rules = ${d.load}.${d.one}();\nreturn rules\n  .x(vault)\n  .filter(Boolean);`,
     line: 3,
   },
   {
     form: "a member chain on a bound group",
-    body: `const rules = ${RULES_LOAD}.signals();\nreturn rules.x.call(undefined, vault);`,
+    body: (d) => `const rules = ${d.load}.${d.one}();\nreturn rules.x.call(undefined, vault);`,
     line: 3,
   },
   {
     form: "a computed member chain on a bound group",
-    body: `const rules = ${RULES_LOAD}.signals();\nreturn rules.x["call"](undefined, vault);`,
+    body: (d) => `const rules = ${d.load}.${d.one}();\nreturn rules.x["call"](undefined, vault);`,
     line: 3,
   },
   {
     form: "a member invocation parenthesis on the next line",
-    body: `const rules = ${RULES_LOAD}.signals();\nrules.writeSignal\n  (vault);`,
+    body: (d) => `const rules = ${d.load}.${d.one}();\nrules.writeSignal\n  (vault);`,
     line: 3,
   },
   {
     form: "a loaded group destructured into a rest element",
-    body: `const { ...copy } = ${RULES_LOAD}.signals();\ncopy.writeSignal(vault);`,
+    body: (d) => `const { ...copy } = ${d.load}.${d.one}();\ncopy.writeSignal(vault);`,
     line: 2,
   },
   {
     form: "a loaded group destructured with a default",
-    body: `const { writeSignal = fallback } = ${RULES_LOAD}.signals();\nwriteSignal(vault);`,
+    body: (d) => `const { writeSignal = fallback } = ${d.load}.${d.one}();\nwriteSignal(vault);`,
     line: 2,
   },
   {
     form: "a member alias handed to call",
-    body: `const { x: read } = ${RULES_LOAD}.signals();\nreturn read.call(undefined, vault);`,
+    body: (d) => `const { x: read } = ${d.load}.${d.one}();\nreturn read.call(undefined, vault);`,
     line: 3,
   },
 ];
@@ -1290,73 +1341,145 @@ describe("the census can fail", () => {
     expect([...population]).toEqual(["brain_synthetic_renamed"]);
   });
 
-  test("a claims door namespace destructured in a second statement is detected", () => {
-    const identifier = [...CLAIMS_DOOR_IDENTIFIERS][0]!;
-    const twoStep: CensusFile = {
-      path: "src/mcp/brain/synthetic-two-step.ts",
-      text:
-        "export async function h() {\n" +
-        '  const door = await import("../../core/claims/index.ts");\n' +
-        `  const { ${identifier}: read } = door\n` +
-        "  return read;\n" +
-        "}\n" +
-        'export const T = [{ name: "brain_synthetic_two_step", handler: h }];\n',
-    };
-    const population = discoverMcpToolPopulation([twoStep], new Set(["brain_synthetic_two_step"]));
-    expect([...population]).toEqual(["brain_synthetic_two_step"]);
-  });
-
-  test("every followed form of the rules handle reading a producer identifier is detected", () => {
-    const identifier = [...RULES_DOOR_IDENTIFIERS][0]!;
-    const names = new Set(["brain_synthetic_rules_handle"]);
-    for (const { form, body, prelude } of RULES_HANDLE_FORMS) {
-      const found = (id: string): string[] => [
-        ...discoverMcpToolPopulation([rulesHandleFile(body(id), prelude)], names),
-      ];
-      expect([form, found(identifier), found("notAProducer")]).toEqual([
-        form,
-        ["brain_synthetic_rules_handle"],
-        [],
-      ]);
+  test("a door namespace destructured in a second statement is refused, naming the line", () => {
+    for (const d of HANDLES) {
+      const identifier = [...d.door.identifiers][0]!;
+      const twoStep = handleFile(
+        `const door = await import(${d.spec});\nconst { ${identifier}: read } = door;\nreturn read;`,
+      );
+      expect(() =>
+        discoverMcpToolPopulation([twoStep], new Set(["brain_synthetic_handle"])),
+      ).toThrow(
+        `synthetic-handle.ts:3: the ${d.door.label} opener is used in a form the census does not follow: a bound door (\`door\`) is read as a whole value`,
+      );
     }
   });
 
-  test("a use of the rules opener the census cannot follow fails it, naming the line", () => {
-    const names = new Set(["brain_synthetic_rules_handle"]);
-    for (const { form, body, line } of RULES_HANDLE_REFUSALS) {
-      let message = "no refusal";
-      try {
-        discoverMcpToolPopulation([rulesHandleFile(body)], names);
-      } catch (error) {
-        message = String((error as Error).message);
+  test("a producer read straight from a door is detected, whatever the import", () => {
+    const names = new Set(["brain_synthetic_handle"]);
+    for (const d of HANDLES) {
+      const identifier = [...d.door.identifiers][0]!;
+      const direct: ReadonlyArray<readonly [string, string, string]> = [
+        ["static", `return ${identifier}(vault);`, `import { ${identifier} } from ${d.spec};\n`],
+        [
+          "destructured",
+          `const { ${identifier}: read } = await import(${d.spec});\nreturn read(vault);`,
+          "",
+        ],
+        [
+          "namespace",
+          `const door = await import(${d.spec});\nreturn door.${identifier}(vault);`,
+          "",
+        ],
+      ];
+      for (const [form, body, prelude] of direct) {
+        expect([
+          d.open,
+          form,
+          ...discoverMcpToolPopulation([handleFile(body, prelude)], names),
+        ]).toEqual([d.open, form, "brain_synthetic_handle"]);
       }
-      expect([form, message]).toEqual([
+    }
+  });
+
+  test("every followed form of a handle reading a producer identifier is detected", () => {
+    const names = new Set(["brain_synthetic_handle"]);
+    for (const d of HANDLES) {
+      const identifier = [...d.door.identifiers][0]!;
+      for (const { form, body, prelude } of HANDLE_FORMS) {
+        const found = (id: string): string[] => [
+          ...discoverMcpToolPopulation([handleFile(body(id, d), prelude?.(d))], names),
+        ];
+        expect([d.open, form, found(identifier), found("notAProducer")]).toEqual([
+          d.open,
+          form,
+          ["brain_synthetic_handle"],
+          [],
+        ]);
+      }
+    }
+  });
+
+  /** The failure of the census on a tool file whose handler runs `body`. */
+  const failureOf = (body: string): string => {
+    try {
+      discoverMcpToolPopulation([handleFile(body)], new Set(["brain_synthetic_handle"]));
+    } catch (error) {
+      return String((error as Error).message);
+    }
+    return "no refusal";
+  };
+
+  test("a use of an opener the census cannot follow fails it, naming the line", () => {
+    for (const d of HANDLES) {
+      for (const { form, body, line } of HANDLE_REFUSALS) {
+        expect([d.open, form, failureOf(body(d))]).toEqual([
+          d.open,
+          form,
+          expect.stringContaining(
+            `synthetic-handle.ts:${line}: the ${d.door.label} opener is used in a form the census does not follow`,
+          ),
+        ]);
+      }
+    }
+  });
+
+  test("one name bound through the openers of two doors is refused, naming the line", () => {
+    const [rules, claims] = [RULES_HANDLE, CLAIMS_HANDLE];
+    const shared: ReadonlyArray<readonly [string, string, string]> = [
+      ["a group", `const ops = ${rules.load}.signals();`, `const ops = ${claims.load}.ledger();`],
+      ["a handle", `const ops = ${rules.load};`, `const ops = ${claims.load};`],
+      [
+        "a member",
+        `const { a: ops } = ${rules.load}.signals();`,
+        `const { b: ops } = ${claims.load}.ledger();`,
+      ],
+      [
+        "an opener",
+        `const { openRules: ops } = await import(${rules.spec});`,
+        `const { openClaims: ops } = await import(${claims.spec});`,
+      ],
+      [
+        "a door",
+        `const ops = await import(${rules.spec});`,
+        `const ops = await import(${claims.spec});`,
+      ],
+    ];
+    for (const [form, first, second] of shared) {
+      expect([form, failureOf(`{\n  ${first}\n}\n${second}`)]).toEqual([
         form,
         expect.stringContaining(
-          `synthetic-rules-handle.ts:${line}: the rules opener is used in a form the census does not follow`,
+          "synthetic-handle.ts:3: the rules opener is used in a form the census does not follow: `ops` is bound through the claims opener too",
         ),
       ]);
     }
   });
 
   test("an opener call written inside a string or comment is not a use", () => {
-    const names = new Set(["brain_synthetic_rules_handle"]);
-    const bodies: ReadonlyArray<{ readonly form: string; readonly body: string }> = [
-      {
-        form: "a string holding an opener call",
-        body: 'const example = "openRules()";\nreturn example;',
-      },
-      {
-        form: "a string holding a group member call",
-        body: `const rules = ${RULES_LOAD}.signals();\nconst example = "rules.writeSignal(vault)";\nreturn example;`,
-      },
-      { form: "a comment holding an opener call", body: "// openRules()\nreturn vault;" },
-    ];
-    for (const { form, body } of bodies) {
-      expect([form, [...discoverMcpToolPopulation([rulesHandleFile(body)], names)]]).toEqual([
-        form,
-        [],
-      ]);
+    const names = new Set(["brain_synthetic_handle"]);
+    for (const d of HANDLES) {
+      const identifier = [...d.door.identifiers][0]!;
+      const bodies: ReadonlyArray<{ readonly form: string; readonly body: string }> = [
+        {
+          form: "a string holding an opener call",
+          body: `const example = "${d.open}()";\nreturn example;`,
+        },
+        {
+          form: "a string holding a group member call",
+          body: `const rules = ${d.load}.${d.one}();\nconst example = "rules.x(vault)";\nreturn example;`,
+        },
+        { form: "a comment holding an opener call", body: `// ${d.open}()\nreturn vault;` },
+        {
+          form: "a comment holding a member of an unbound name",
+          body: `// ops.${identifier}(vault)\nreturn vault;`,
+        },
+      ];
+      for (const { form, body } of bodies) {
+        expect([d.open, form, ...discoverMcpToolPopulation([handleFile(body)], names)]).toEqual([
+          d.open,
+          form,
+        ]);
+      }
     }
   });
 });

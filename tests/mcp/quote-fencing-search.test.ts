@@ -24,10 +24,11 @@ import {
   clearOriginChannel,
   setOriginChannel,
 } from "../../src/core/origin-channel.ts";
-import { LOCAL_ORIGIN } from "../../src/core/brain/portability/origins.ts";
+import { LOCAL_ORIGIN } from "../../src/core/paths/index.ts";
 import { pageOriginForDelivery } from "../../src/core/sources/provenance/page-origin.ts";
 import { addRecallSource } from "../../src/core/brain/portability/recall-sources.ts";
-import { indexVault, resolveSearchConfig } from "../../src/core/search/search-config.ts";
+import { indexVault } from "../../src/core/search/indexer.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
@@ -35,6 +36,7 @@ import { UNTRUSTED_SOURCE_TAG } from "../../src/core/brain/policy/untrusted-sour
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 const AGENT_LABEL = "stored text: agent-authored (origin_channel=mcp-tool)";
 const LEGACY_LABEL = "stored text: unverified provenance (no derivable stamps)";
@@ -124,6 +126,7 @@ beforeEach(async () => {
   );
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -156,6 +159,7 @@ describe("cross-vault union rows", () => {
       );
       await indexVault(
         resolveSearchConfig({
+          searchOperations,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           vault: foreign,
@@ -282,6 +286,7 @@ describe("brain_search rows at remote reach", () => {
     }
     await indexVault(
       resolveSearchConfig({
+        searchOperations,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault,

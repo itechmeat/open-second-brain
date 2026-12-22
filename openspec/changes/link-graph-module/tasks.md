@@ -10,7 +10,7 @@ Use temporary roots from `tests/helpers/temp-dir.ts` and synthetic inputs. Run c
 
 - [x] A0.1 Measure the base of the part: the static value closure of every entry, hook and literal dynamic target (the design listing), the traced figures of the 13 rules commands, `brain note`, the eight rules tools and `brain_note`, the 24 hook rows of `tests/hooks/hook-load-pins.test.ts`, and `bun run boundaries:measure -- --save` for the comparison of A5.
 - [x] A0.2 Record the decisions beyond the specification:
-  - Two pull requests. Part A needs no notes door and carries no declaration or door. Part B needs notes pull requests 2a and 2b merged. If the first measured count of part B exceeds 90 changed paths, the route moves of Decision 5 and the archive move whole to pull request 3c.
+  - Two pull requests. Part A needs no notes door and carries no declaration or door. Part B needs notes pull requests 2a and 2b merged.
   - No new source file except `src/core/brain/link-graph/index.ts`. The three format names go into the existing `src/core/text/plain-text.ts`; every new type, port or holder goes into an existing file. A new file in the text or paths closure costs every traced route one file; five new kernel files added five files to every route.
   - The load rule applies to every door edge. Before writing a static import of a door into a file, compare the static closure of every load point with and without the door (design Decision 4). Class 1, no load point grows, is allowed. Class 2, only owned routes of the link graph grow, is allowed and pinned. Class 3, a hook entry, an entry file or a route pinned by another module would rise above its pin, is forbidden; the remedy in order is to lower pure facts into an existing kernel file, put the members on a context the function already takes, composed by the caller at its async demand point, or stop and report. Class 4, only other unpinned routes or dynamic targets grow, is allowed as an accepted load listed exactly in `accepted-loads.json` with the reason "forced door edge (D6)".
   - Claims members travel through the options object of `acceptBridge`; policy members travel with the configuration read (design Decision 3).
@@ -39,60 +39,34 @@ Use temporary roots from `tests/helpers/temp-dir.ts` and synthetic inputs. Run c
 
 ## Part B. Pull request 3b: declare link graph
 
-## 0. Establish the base
+### B0. Establish the base
 
-- [ ] 0.1 Read the conventions, the link graph and sessions rows in both catalogue forms, current declarations and `boundaries/`. Confirm the prerequisites of design Context, including the merged doors of policy, secret custody, decision model and claims, the rule lifecycle door, the notes door, the result of part A and the move of `backlinks.ts` already done by `combined-relocation`. Verify `session-refs.ts`, the integrity sweep types, lower link constraints, the supplied index operations and the store engine root. Do not repeat a cut or change a store protocol.
-- [ ] 0.2 Run the design listing, `bun run boundaries:report -- --json`, `bun run boundaries:cycles -- --json` and `bun run boundaries:check -- --base origin/main`. Save the report and cycles outputs of each base separately as the inputs of the figures predicate in design Acceptance. Enumerate every incoming and outgoing pair, actual imported name, declaration exception pointing in and load point. Reconcile differences from the projection before fixing the test inventory.
-- [ ] 0.3 Run `bun test tests/core/brain.backlinks.test.ts tests/core/brain/backlinks-*.test.ts tests/core/brain/graph-index.test.ts tests/core/brain/format-wikilink.test.ts tests/core/brain/link-graph tests/core/brain/sessions/import-mining.test.ts`. Record results and the forecast by source, test, documentation, generated and boundary paths.
-- [ ] 0.4 For every planned rules, notes and claims door edge, compare the static closure of every load point with and without the door, and write the class of each edge. Any class 3 entry stops the part before the edges are written.
+- [x] B0.1 Re-measure on the base of the part: the inventory of the door, every incoming and outgoing pair, the static closure of every load point, the traced figures of the owned commands and tools and of every foreign route that reads the graph, and the 24 hook rows.
+- [x] B0.2 Record the decisions beyond the specification: one light door instead of eager re-exports, the operations of rules, claims, notes and policy from the caller, one pull request whatever its number of paths, because a required member and the callers that fill it cannot land apart, and the accepted growth of `brain orphan-repair` by at most four files.
 
-## 2. Characterization and failing tests
+### B1. Ports and consumers
 
-- [ ] 2.1 Repeat section 0. In `tests/contract/link-graph-door.test.ts` pin the exact value names, whole type exports and local binding origins from Decision 4 using the pattern of `tests/contract/kernel-doors.test.ts`. Include a private-name check. Do not derive expectations from the new door.
-- [ ] 2.2 Write `tests/contract/link-graph-promises.test.ts` with the six promise headings from the delta. Split fixtures under `tests/contract/` if needed. Import the subject only through the door.
-  - Test canonical and alias references, distinct anchors and blocks, self links, hidden sources including parse failures, private log entries and scoped cluster mentions. Pin the cluster clock.
-  - Check preserve, short and full modes with repeated ambiguities, decorated targets, unknown paths, embeds and code spans. Verify one suffix build per walk through observable input iteration.
-  - Generate small directed graphs with reciprocal and repeated edges, self loops and missing ids. Compare both degrees and the undirected total to independent sets under reversed input order. Check snapshot identity before and after a real revision change.
-  - Exercise custom home and both separators, private input, secret refusals, valid and future turn stamps, dry run, ledger reseed, failed append retry and the 513th new key. Use distinct turns to stay within the scan limit.
-  - Compare bytes around both dry runs and incorrect phrases. Exercise unresolved and empty holdouts, incomplete session reads, the default write caps and a confirmed rescan. Check the body and unrelated fields survive detach.
-  - Interleave two temporary vaults and two open indexes at equal revisions. Reuse session ids and note names with different contents. Check state independence, cleanup after refusal, repeated close and rejection after close.
-- [ ] 2.3 In `tests/cli/link-graph-door.test.ts` and `tests/mcp/link-graph-door.test.ts` use `runInProcess` and `mcpHarness`. Cover each position in Decision 5 with a fixture that reaches its graph operation. Check resolved import targets as well as results. Include a denied repair holdout, restricted backlink read, no-vector bridge discovery and an unrelated request sharing a handler file. Keep the accepted figures of part A.
-- [ ] 2.4 Run the new tests against the base. Distinguish missing-door failures from behavior failures. Compare the request and output fixtures on the existing routes before changing the handlers.
+- [x] B1.1 Give the functions of the module their narrow ports and an up-front refusal of a missing member, by name and before any read or write.
+- [x] B1.2 Give the synchronous consumers outside the module the backlink index and the session scan through the value they already take: the doctor, the digest, the explorer, the stale dependency audit and the backlink resource.
+- [x] B1.3 Compose the operations in `src/cli/brain/helpers.ts` and `src/mcp/rule-claims-operations.ts` at the demand point of each command and tool.
+- [x] B1.4 Pay for the added files at the same routes: delete the six forwarding files of design Decision 4 and take their names from the declaring door.
 
-## 3. Rewrite and declare
+### B2. Door and declaration
 
-- [ ] 3.1 Verify that no incoming pair targets the old flat path `src/core/brain/backlinks.ts` and that `concept-cluster.ts` and `moc-audit.ts` import their siblings. No rewrite is due.
-- [ ] 3.2 Take the notes names from the notes door: the type `UnreadableLogDay` in `session-refs.ts`, `readLogSnapshot` in `orphan-repair.ts`, `scaffoldStub` in `repair-lane.ts`, and `minimalSpellingFor` in its test, deleting `minimal-spelling.ts`. Take the rules names from the rules door and `ENTITY_STATUS_SCOPE` and `vaultPageInStatusScope` from the claims door in `graph-holdout.ts` and `repair-lane.ts`, each edge as its class of 0.4 allows.
-- [ ] 3.5 Add `src/core/brain/link-graph/index.ts` with only the Decision 4 named re-exports. Preserve whole type statements. Check all inner references use direct relative paths with extensions.
-- [ ] 3.6 Add `src/core/brain/link-graph/module.json` as in Decision 2. Compare sorted dependencies against the listing. Use the actual declared roots and exact file exceptions with instantiated removal conditions. Reconcile all declarations pointing into the unit in the same change, including sessions in section 4.
+- [x] B2.1 Add `index.ts` and `open.ts` with the 15 groups of design Decision 4, and move the eleven commands, the five tools, the session import and every asynchronous consumer to the handle.
+- [x] B2.2 Add `module.json` as in design Decision 2, remove the mining exception of sessions and add the link graph to its `allow`, and reconcile both catalogue forms.
+- [x] B2.3 Teach both censuses the opener and the ports of this module, with a fixture for each rule. The table keeps its bytes.
 
-## 4. Consumers
+### B3. Contract and tests
 
-- [ ] 4.1 Apply Decision 5 to all eleven verbs and the five tools in the three handler files. Pass door bindings into synchronous helpers. Keep the existing manifest, owner registrations, dispatch, definition arrays, tables and profile windows. Preserve the order of validation, reach guards, progress, timeout, holdout checks and writes. Keep the error mappings of the handlers, with the one drive-relative addition of part A.
-- [ ] 4.2 Move session import and concept synthesis at use. Sessions is declared: remove its mining exception and add `core/brain/link-graph` to its sorted `allow` and both catalogue rows. Move the type-only use in `src/core/delivery/digest-analysis.ts` and check the brain re-exports. Route the eight tests that import `backlinks.ts` through the door: `tests/core/brain/backlinks-anchor-alias.test.ts`, `tests/core/brain/backlinks-owner-scope.test.ts`, `tests/core/brain/backlinks-relation.test.ts`, `tests/core/brain.backlinks.test.ts`, `tests/core/brain/explorer.test.ts`, `tests/core/brain/preference-prose.test.ts`, `tests/core/brain/store-only-operator-readers.test.ts` and `tests/core/view/board-notes.test.ts`. Move `src/cli/brain/verbs/inbox-drain.ts` to the door at its async handler, and give `src/core/brain/doctor/repair.ts` and `src/core/brain/doctor/orphan-session-check.ts` disposition 3. Apply the cycle and load checks to every remaining consumer. List exact retained pairs and their reasons. Never record a declared caller.
-- [ ] 4.3 Preserve every named producer in the visibility census. Test a named door import, destructured dynamic door import and an unrelated door binding. Compare the population with the base. Recheck the log reader, write site, entity reader and MCP context and partition censuses. Adjust only paths or actual call sites that changed.
-- [ ] 4.4 Rerun the listing. Compare sorted reachable paths per existing load point, mapping kernel shims to their doors. Report removed paths separately. Verify no eager graph expansion. Trace the new literal door target only on demand. Run `bun test tests/core/architecture/import-cycles.test.ts tests/core/architecture/module-cycles.test.ts`.
+- [x] B3.1 `tests/contract/link-graph-door.test.ts` and `tests/contract/link-graph-loads.test.ts`: inventory, bindings, kernel names, handlers, group files and closure of the door.
+- [x] B3.2 `tests/contract/link-graph-promises.test.ts`: the six promises through the door only.
+- [x] B3.3 `tests/core/brain/link-graph/caller-operations-required.test.ts`: every required member of every consumer.
+- [x] B3.4 `tests/cli/link-graph-routes.test.ts` and `tests/mcp/link-graph-routes.test.ts`: measured pins for all owned commands and tools.
+- [x] B3.5 `docs/modules/core/brain/link-graph.md` in at most 80 lines.
 
-## 5. Contract
+### B4. Records and checks
 
-- [ ] 5.1 Write `docs/modules/core/brain/link-graph.md` following Decision 6. Match each of the six promise headings to a test. Verify the page length, state ownership, door and test paths.
-- [ ] 5.2 Run every positive command in design Acceptance and the focused suite from 0.3 after regenerating the records. Also run `bun test tests/cli/brain-repair-lane-holdout-gate.test.ts tests/cli/brain-orphan-repair.test.ts tests/core/brain/doctor/orphan-session-check.test.ts tests/core/brain/store-only/orphan-session-store-only.test.ts tests/mcp/brain-bridges-visibility.test.ts`. All pass.
-
-## 6. Records
-
-- [ ] 6.1 Reconcile `docs/module-catalogue.json` and `docs/module-catalogue.md`. Update status, affected dependencies and residual `intended`. Preserve historical tables. Run `python3 -I scripts/catalogue/measure.py check docs/module-catalogue.json` and `python3 -I scripts/catalogue/measure.py doc docs/module-catalogue.json docs/module-catalogue.md`, the pair that `bun run boundaries:catalogue` runs. Both print `RESULT pass`.
-- [ ] 6.2 Run `bun run boundaries:update -- --base origin/main` then `bun run boundaries:check -- --base origin/main`. A second update changes no bytes. Compare the records with the declaration expectations. Never hand-edit them. Run the figures predicate of design Acceptance against the base, step 1.
-- [ ] 6.3 Run `bun run scripts/pack-manifest.ts --write` and `bun run pack:check`. The declaration adds two package entries, the door and `module.json`, and the bundle is rebuilt only if its bytes change. Run `bun run build:openclaw` with the repository CI pin and verify any changed bundle reproduces.
-
-## 7. Negative controls on the declared result
-
-- [ ] 7.1 Run the separate D1, M2 and Y3 controls of the check row in design Acceptance. Also add an unused declared dependency to `allow` and verify M2. Run `bun test tests/scripts/boundaries-*.test.ts tests/scripts/relocation-*.test.ts` including the synthetic cycle case, case 12 of `tests/scripts/boundaries-modules-allow.test.ts` for Y3 alone.
-- [ ] 7.2 Run the upward import control of the figures predicate row. First confirm with the listing that no link graph file imports `core/upkeep` on the declaration base and that `src/core/upkeep/maintenance/lane-tasks.ts` still imports the graph. Otherwise use another later module that imports the graph and that the graph does not import. Check that both commands still exit 0 and that the predicate exits 1.
-- [ ] 7.3 Demonstrate the static load, extra export, handler bypass and package omission failures from the table. Change only the documented catalogue row in a copy and verify the `doc` command rejects it. Check every failure names the intended fault.
-
-## 8. Completion
-
-- [ ] 8.1 Run `bun test tests/contract --timeout 60000`, `bun run scripts/cli-surface.ts --check`, `bun run scripts/mcp-surface.ts --check`, `bun run scripts/plugin-surface.ts --check` and `bun run scripts/store-golden.ts --check`. Require unchanged snapshots, fixtures, startup exclusions and released upgrades.
-- [ ] 8.2 Run `bun run test`, `bunx tsc --noEmit -p .`, `bun run lint`, `bun run fmt:check`, `bun run check:paths`, `bun run sync-plugin-mirrors:check`, `bun run scripts/sync-version.ts --check`, `bun run catalog:check`, `bun run link-ratchet:check` and `bun run check:hermes-scan`. Require exit 0 throughout.
-- [ ] 8.3 Run `openspec validate link-graph-module --strict`. Report the changed paths by category, inventory, actual exception list, incoming records, load differences and negative results. Distinguish the declaration from full graduation.
-- [ ] 8.4 Only at completion of the second pull request, run `openspec archive link-graph-module --yes` and `openspec validate link-graph-module --type spec --strict`.
+- [x] B4.1 `bun run boundaries:update`, `bun run boundaries:catalogue`, `bun run scripts/pack-manifest.ts --write`, `bun run catalog:build`, `bun run sync-plugin-mirrors`, and the OpenClaw bundle with the CI pin in a clean copy.
+- [x] B4.2 The commands of design Acceptance, the surface checks, the censuses and the whole suite. The figures are in `evidence.md`.
+- [ ] B4.3 Archive with `openspec archive link-graph-module --yes` after the changes it builds on are archived, then `openspec validate link-graph-module --type spec --strict`.

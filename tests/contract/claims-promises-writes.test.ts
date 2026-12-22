@@ -8,7 +8,15 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import {
+import { openClaims } from "../../src/core/claims/index.ts";
+import type { SchemaMutation } from "../../src/core/claims/index.ts";
+import { readLabels } from "../../src/core/text/index.ts";
+import { defaultConfigPath } from "../../src/core/config.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { tempDirs } from "../helpers/temp-dir.ts";
+import { governWritePath, writeSharedSettingEntries } from "../helpers/policy-capabilities.ts";
+
+const {
   AttributeVocabularyError,
   LabelVocabularyError,
   appendClaimEvent,
@@ -24,18 +32,22 @@ import {
   previewSchemaMutations,
   readAttributes,
   readClaimEvents,
-  readLabels,
   recordDeadEnd,
   resolveEntityLexicon,
   resolvePersonDerivedIndex,
   upsertEntity,
   writeEntityLexicon,
-  type SchemaMutation,
-} from "../../src/core/claims/index.ts";
-import { defaultConfigPath } from "../../src/core/config.ts";
-import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
-import { tempDirs } from "../helpers/temp-dir.ts";
-import { governWritePath, writeSharedSettingEntries } from "../helpers/policy-capabilities.ts";
+} = await openClaims().groups(
+  "attributes",
+  "deadEnds",
+  "entities",
+  "entityIndex",
+  "entityLexicon",
+  "labels",
+  "ledger",
+  "schemaAdmin",
+  "schemaPack",
+);
 
 const mkTemp = tempDirs();
 

@@ -30,7 +30,8 @@ import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
+import { searchOperations } from "../../../helpers/search-ports.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -92,6 +93,7 @@ function findingsOf(severity: "error" | "warning"): ReadonlyArray<DoctorIssue> {
   const report = runDoctor(
     vault,
     {
+      searchOperations,
       policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -289,6 +291,7 @@ describe("the git tracked-state doctor check", () => {
     runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -334,6 +337,7 @@ describe("the probe underneath the check", () => {
 /** A minimal context: the check reads nothing but `vault`. */
 function probeContext(): Parameters<typeof gitTrackedStateCheck.run>[0] {
   return {
+    searchOperations,
     policy: testRulePolicy,
     protectToOwner: restrictToOwner,
     readIndexStamp: attestationIndexStamp,

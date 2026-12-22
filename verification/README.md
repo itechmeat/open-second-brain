@@ -46,6 +46,14 @@ bun run verify:models --self-test     # proves that a bad model fails
 Exit 0 means every check has its expected word, 1 names every check
 that has another, 2 is an input error found before any check ran.
 
+Every check runs under one limit, `CHECK_TIMEOUT_MS` in
+`scripts/verification/runner.ts`, 360 seconds for each check of every
+protocol. A check that reaches the limit ends `INCONCLUSIVE` and fails
+the run, and no check is run again for a better word. Raising the limit
+is a contract change under rule 7 of the rules page: it is stated with
+what prompted it, and the budget of rule 13 has to hold with the new
+limit.
+
 The checker needs Java 17 or newer. On its first use Quint downloads
 Apalache, about 190 MB, into `QUINT_HOME` (by default `~/.quint`); set
 `QUINT_HOME` to keep it elsewhere. The CI job `verification` runs the

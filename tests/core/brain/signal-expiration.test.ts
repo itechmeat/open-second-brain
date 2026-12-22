@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { parseSignal, writeSignal, type WriteSignalInput } from "../../../src/core/rules/signal.ts";
 import { queryByRuleTopic } from "../../../src/core/search/query.ts";
 import { filterExpired } from "../../../src/core/rules/expiration.ts";
+import { recordReads } from "../../helpers/search-ports.ts";
 
 let vault: string;
 
@@ -99,7 +100,7 @@ describe("queryByRuleTopic — default drops expired signals, showExpired re-inc
 
   test("default query drops signals past their expiration_date", () => {
     seed();
-    const res = queryByRuleTopic(vault, "deploy", { now });
+    const res = queryByRuleTopic(vault, "deploy", recordReads, { now });
     const principles = res.signals.map((s) => s.principle).sort();
     // The expired one is dropped; the live one and the never-expiring one stay.
     expect(principles).toEqual(["Principle for live-sig", "Principle for no-expiry-sig"]);
@@ -107,7 +108,7 @@ describe("queryByRuleTopic — default drops expired signals, showExpired re-inc
 
   test("showExpired: true re-includes the expired signal (audit path)", () => {
     seed();
-    const res = queryByRuleTopic(vault, "deploy", { now, showExpired: true });
+    const res = queryByRuleTopic(vault, "deploy", recordReads, { now, showExpired: true });
     expect(res.signals.length).toBe(3);
   });
 
@@ -116,7 +117,7 @@ describe("queryByRuleTopic — default drops expired signals, showExpired re-inc
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
-    queryByRuleTopic(vault, "deploy", { now });
+    queryByRuleTopic(vault, "deploy", recordReads, { now });
     expect(existsSync(res.path)).toBe(true);
   });
 
@@ -136,10 +137,12 @@ describe("queryByRuleTopic — default drops expired signals, showExpired re-inc
     expect(parsed.source_type).toBe("extracted");
     expect(filterExpired([parsed], { now: new Date("2026-07-15T09:29:59Z") }).length).toBe(1);
     expect(filterExpired([parsed], { now: new Date("2026-07-15T09:30:01Z") }).length).toBe(0);
-    const query = queryByRuleTopic(vault, "deploy", { now: new Date("2026-08-01T00:00:00Z") });
+    const query = queryByRuleTopic(vault, "deploy", recordReads, {
+      now: new Date("2026-08-01T00:00:00Z"),
+    });
     expect(query.signals.length).toBe(0);
     expect(
-      queryByRuleTopic(vault, "deploy", {
+      queryByRuleTopic(vault, "deploy", recordReads, {
         now: new Date("2026-08-01T00:00:00Z"),
         showExpired: true,
       }).signals.length,

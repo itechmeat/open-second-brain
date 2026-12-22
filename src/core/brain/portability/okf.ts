@@ -75,7 +75,7 @@ import {
   isUnderBrainRoot,
 } from "../paths.ts";
 import { isoSecondAt } from "../../paths/index.ts";
-import { vaultDisplayName } from "../notes/templates.ts";
+import { vaultDisplayName } from "../manifest.ts";
 import { ORIGIN_CHANNEL_FIELD, isOriginChannelStamp } from "../../origin-channel.ts";
 import { contentClassCreationStamp } from "../../sources/provenance/content-class.ts";
 import { KNOWLEDGE_PACK_SHA_FIELD } from "./pack-stamp.ts";

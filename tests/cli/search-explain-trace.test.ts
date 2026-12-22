@@ -28,6 +28,7 @@ import {
 import type { BrainSearchResult, SearchOutcome } from "../../src/core/search/types.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { searchMembers } from "../helpers/search-members.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -101,8 +102,8 @@ function outcome(withReceipts: boolean): SearchOutcome {
 
 describe("o2b search --explain: retrieval receipts", () => {
   test("json: no trace keys when explain is off, even with receipts on the outcome", () => {
-    const withGate = JSON.stringify(jsonForOutcome(outcome(true)));
-    const withoutGate = JSON.stringify(jsonForOutcome(outcome(false)));
+    const withGate = JSON.stringify(jsonForOutcome(outcome(true), searchMembers));
+    const withoutGate = JSON.stringify(jsonForOutcome(outcome(false), searchMembers));
 
     // Byte identity: the receipts are invisible until the flag asks.
     expect(withGate).toBe(withoutGate);
@@ -112,7 +113,10 @@ describe("o2b search --explain: retrieval receipts", () => {
   });
 
   test("json: explain serializes both receipts", () => {
-    const payload = jsonForOutcome(outcome(true), EXPLAIN_ON) as Record<string, unknown>;
+    const payload = jsonForOutcome(outcome(true), searchMembers, EXPLAIN_ON) as Record<
+      string,
+      unknown
+    >;
 
     expect(payload["retrieval_decision_trace"]).toEqual(TRACE);
     expect(payload["memory_trust_assessment"]).toEqual(ASSESSMENT);
@@ -121,7 +125,7 @@ describe("o2b search --explain: retrieval receipts", () => {
     // names that mode.
     expect(payload["retrieval_trust_gate_mode"]).toBe("enforce");
     // The rest of the payload is untouched: the explain keys are appended.
-    const off = JSON.stringify(jsonForOutcome(outcome(true)));
+    const off = JSON.stringify(jsonForOutcome(outcome(true), searchMembers));
     delete payload["retrieval_decision_trace"];
     delete payload["memory_trust_assessment"];
     delete payload["retrieval_trust_gate_mode"];
@@ -129,7 +133,10 @@ describe("o2b search --explain: retrieval receipts", () => {
   });
 
   test("json: explain with no receipts names why instead of going quiet", () => {
-    const payload = jsonForOutcome(outcome(false), EXPLAIN_ON) as Record<string, unknown>;
+    const payload = jsonForOutcome(outcome(false), searchMembers, EXPLAIN_ON) as Record<
+      string,
+      unknown
+    >;
 
     expect(payload["retrieval_trace_unavailable"]).toBe(RETRIEVAL_TRACE_UNAVAILABLE);
     expect("retrieval_decision_trace" in payload).toBe(false);
@@ -138,7 +145,10 @@ describe("o2b search --explain: retrieval receipts", () => {
   test("json: a cross-vault union gives its own reason, not the gate's", () => {
     // A union merges one search per origin and carries no receipts, so
     // reporting the gate state here would be a false diagnosis.
-    const payload = jsonForOutcome(outcome(false), EXPLAIN_ON_GLOBAL) as Record<string, unknown>;
+    const payload = jsonForOutcome(outcome(false), searchMembers, EXPLAIN_ON_GLOBAL) as Record<
+      string,
+      unknown
+    >;
 
     expect(payload["retrieval_trace_unavailable"]).toBe(RETRIEVAL_TRACE_NOT_MERGED);
     expect(payload["retrieval_trace_unavailable"]).not.toBe(RETRIEVAL_TRACE_UNAVAILABLE);
@@ -154,7 +164,7 @@ describe("o2b search --explain: retrieval receipts", () => {
       crossVault: true,
       trustGateEnabled: false,
     });
-    const payload = jsonForOutcome(outcome(false), both) as Record<string, unknown>;
+    const payload = jsonForOutcome(outcome(false), searchMembers, both) as Record<string, unknown>;
     const why = payload["retrieval_trace_unavailable"];
 
     expect(why).toBe(RETRIEVAL_TRACE_UNAVAILABLE_AND_NOT_MERGED);
@@ -166,17 +176,17 @@ describe("o2b search --explain: retrieval receipts", () => {
   });
 
   test("human: the transcript is byte-identical until --explain asks", () => {
-    const off = renderOutcomeHuman(outcome(true), false, QUERY);
-    expect(off).toBe(renderOutcomeHuman(outcome(false), false, QUERY));
+    const off = renderOutcomeHuman(outcome(true), false, QUERY, searchMembers);
+    expect(off).toBe(renderOutcomeHuman(outcome(false), false, QUERY, searchMembers));
 
-    const on = renderOutcomeHuman(outcome(true), false, QUERY, EXPLAIN_ON);
+    const on = renderOutcomeHuman(outcome(true), false, QUERY, searchMembers, EXPLAIN_ON);
     expect(on.startsWith(off)).toBe(true);
     expect(on).toContain("evaluated 2");
     expect(on).toContain("excluded 1");
     expect(on).toContain("notes/quarantined.md");
     expect(on).toContain("trust_gate:self_approval_quarantine");
 
-    const unavailable = renderOutcomeHuman(outcome(false), false, QUERY, EXPLAIN_ON);
+    const unavailable = renderOutcomeHuman(outcome(false), false, QUERY, searchMembers, EXPLAIN_ON);
     expect(unavailable).toContain(RETRIEVAL_TRACE_UNAVAILABLE);
   });
 
@@ -227,7 +237,7 @@ describe("o2b search --explain: retrieval receipts", () => {
       retrievalDecisionTrace: shadowTrace,
       memoryTrustAssessment: shadowAssessment,
     });
-    const rendered = renderOutcomeHuman(o, false, QUERY, EXPLAIN_ON);
+    const rendered = renderOutcomeHuman(o, false, QUERY, searchMembers, EXPLAIN_ON);
 
     // The mode, and the refusal counts split per lane, on the lead line.
     expect(rendered).toContain("mode shadow");
@@ -258,7 +268,13 @@ describe("o2b search --explain: retrieval receipts", () => {
       retrievalDecisionTrace: enforceTrace,
       memoryTrustAssessment: enforceAssessment,
     });
-    const enforceRendered = renderOutcomeHuman(enforceOutcome, false, QUERY, EXPLAIN_ON);
+    const enforceRendered = renderOutcomeHuman(
+      enforceOutcome,
+      false,
+      QUERY,
+      searchMembers,
+      EXPLAIN_ON,
+    );
     expect(enforceRendered).toContain("refused 1 (arm 1, pool 0)");
     expect(enforceRendered).toContain("refused: notes/arm-reached.md");
     expect(enforceRendered).not.toContain("mode");

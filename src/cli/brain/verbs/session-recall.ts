@@ -6,9 +6,8 @@ import {
   SessionCoverageEntityUnknownError,
   SessionCoverageInfeasibleError,
 } from "../../../core/brain/session-recall.ts";
-import { MINED_KEY_MAX_LENGTH } from "../../../core/brain/link-graph/session-mining.ts";
-import { resolveTimeRange } from "../../../core/search/time-range.ts";
-import { SearchError } from "../../../core/search/types.ts";
+import { MINED_KEY_MAX_LENGTH } from "../../../core/paths/index.ts";
+import { SearchError, type SearchGroupsOf } from "../../../core/search/index.ts";
 import { CliError, brainVerbContext, parse } from "../helpers.ts";
 
 export async function cmdBrainSessionGrep(argv: string[]): Promise<number> {
@@ -29,7 +28,18 @@ export async function cmdBrainSessionGrep(argv: string[]): Promise<number> {
   // Coverage-first selection (t_2c2a883c) rides this verb as an explicit
   // operation; omitted is the historical grep, byte-identical.
   const operation = stringOptional(flags["operation"]) ?? "match";
-  if (operation === "coverage") return runSessionGrepCoverage(vault, flags);
+  const { caseInsensitiveIndex, NO_MATCH_OFFSET, charSpanToLineSpan, snippetAround } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .lines();
+  if (operation === "coverage")
+    return runSessionGrepCoverage(vault, flags, {
+      caseInsensitiveIndex,
+      NO_MATCH_OFFSET,
+      charSpanToLineSpan,
+      snippetAround,
+    });
   if (operation !== "match") {
     throw new CliError(`brain session-grep: operation must be 'match' or 'coverage'`);
   }
@@ -39,33 +49,49 @@ export async function cmdBrainSessionGrep(argv: string[]): Promise<number> {
   if (stringOptional(flags["entity-key"]) !== undefined) {
     throw new CliError("brain session-grep: --entity-key applies to --operation coverage only");
   }
+  const { resolveTimeRange } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .timeRange();
   // Conversation-chronology bounds (S1): --since / --before parse through
   // the shared time-range grammar; --before maps onto the inclusive upper
   // edge. Absent bounds leave the search unbounded (byte-identical).
-  const bounds = sessionGrepBounds(stringOptional(flags["since"]), stringOptional(flags["before"]));
-  const result = searchSessionRecall(vault, {
-    query: requiredString(flags["query"], "brain session-grep", "--query"),
-    ...(stringOptional(flags["session-id"]) !== undefined
-      ? { sessionId: stringOptional(flags["session-id"]) }
-      : {}),
-    ...(positiveIntegerOptional(flags["limit"], "brain session-grep", "--limit") !== undefined
-      ? {
-          limit: positiveIntegerOptional(flags["limit"], "brain session-grep", "--limit"),
-        }
-      : {}),
-    ...(positiveIntegerOptional(flags["snippet-chars"], "brain session-grep", "--snippet-chars") !==
-    undefined
-      ? {
-          snippetChars: positiveIntegerOptional(
-            flags["snippet-chars"],
-            "brain session-grep",
-            "--snippet-chars",
-          ),
-        }
-      : {}),
-    ...(bounds.sinceMs !== null ? { sinceMs: bounds.sinceMs } : {}),
-    ...(bounds.untilMs !== null ? { untilMs: bounds.untilMs } : {}),
-  });
+  const bounds = sessionGrepBounds(
+    stringOptional(flags["since"]),
+    stringOptional(flags["before"]),
+    { resolveTimeRange },
+  );
+  const result = searchSessionRecall(
+    vault,
+    {
+      query: requiredString(flags["query"], "brain session-grep", "--query"),
+      ...(stringOptional(flags["session-id"]) !== undefined
+        ? { sessionId: stringOptional(flags["session-id"]) }
+        : {}),
+      ...(positiveIntegerOptional(flags["limit"], "brain session-grep", "--limit") !== undefined
+        ? {
+            limit: positiveIntegerOptional(flags["limit"], "brain session-grep", "--limit"),
+          }
+        : {}),
+      ...(positiveIntegerOptional(
+        flags["snippet-chars"],
+        "brain session-grep",
+        "--snippet-chars",
+      ) !== undefined
+        ? {
+            snippetChars: positiveIntegerOptional(
+              flags["snippet-chars"],
+              "brain session-grep",
+              "--snippet-chars",
+            ),
+          }
+        : {}),
+      ...(bounds.sinceMs !== null ? { sinceMs: bounds.sinceMs } : {}),
+      ...(bounds.untilMs !== null ? { untilMs: bounds.untilMs } : {}),
+    },
+    { caseInsensitiveIndex, NO_MATCH_OFFSET, charSpanToLineSpan, snippetAround },
+  );
   writeOutput(result, flags["json"] === true);
   return 0;
 }
@@ -78,6 +104,15 @@ export async function cmdBrainSessionGrep(argv: string[]): Promise<number> {
 function runSessionGrepCoverage(
   vault: string,
   flags: Record<string, string | boolean | string[] | undefined>,
+  {
+    caseInsensitiveIndex,
+    NO_MATCH_OFFSET,
+    charSpanToLineSpan,
+    snippetAround,
+  }: Pick<
+    SearchGroupsOf<"lines">,
+    "caseInsensitiveIndex" | "NO_MATCH_OFFSET" | "charSpanToLineSpan" | "snippetAround"
+  >,
 ): number {
   for (const inapplicable of ["query", "since", "before", "limit", "snippet-chars"] as const) {
     if (flags[inapplicable] !== undefined) {
@@ -106,13 +141,17 @@ function runSessionGrepCoverage(
   }
   let result;
   try {
-    result = coverageSessionRecall(vault, {
-      ...(stringOptional(flags["session-id"]) !== undefined
-        ? { sessionId: stringOptional(flags["session-id"]) }
-        : {}),
-      ...(entityKey !== undefined ? { entityKey } : {}),
-      charBudget,
-    });
+    result = coverageSessionRecall(
+      vault,
+      {
+        ...(stringOptional(flags["session-id"]) !== undefined
+          ? { sessionId: stringOptional(flags["session-id"]) }
+          : {}),
+        ...(entityKey !== undefined ? { entityKey } : {}),
+        charBudget,
+      },
+      { caseInsensitiveIndex, NO_MATCH_OFFSET, charSpanToLineSpan, snippetAround },
+    );
   } catch (exc) {
     if (exc instanceof SessionCoverageInfeasibleError) throw new CliError(exc.message);
     if (exc instanceof SessionCoverageEntityUnknownError) throw new CliError(exc.message);
@@ -125,6 +164,7 @@ function runSessionGrepCoverage(
 function sessionGrepBounds(
   since: string | undefined,
   before: string | undefined,
+  { resolveTimeRange }: Pick<SearchGroupsOf<"timeRange">, "resolveTimeRange">,
 ): { sinceMs: number | null; untilMs: number | null } {
   if (since === undefined && before === undefined) return { sinceMs: null, untilMs: null };
   try {

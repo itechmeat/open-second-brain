@@ -4,13 +4,24 @@
  * rulePolicy method of one policy handle, which stays open for the test
  * process, with the members of its scope and binding groups the notes
  * operations read, joined with the operations of the claims door and the
- * rules operations a notes caller takes from the groups of the rules door.
+ * rules operations a notes or link graph caller takes from the groups of
+ * the rules door, with the link graph operations a doctor pass carries and
+ * the notes operations other modules take from the notes door.
  */
 
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
-import * as claims from "../../src/core/claims/index.ts";
+import { openClaims } from "../../src/core/claims/index.ts";
 import type { PolicyGroupsOf } from "../../src/core/brain/policy/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
+import { openLinkGraph } from "../../src/core/brain/link-graph/index.ts";
+import { openNotes } from "../../src/core/brain/notes/index.ts";
+import type {
+  BacklinkIndexPort,
+  OrphanRepairPolicy,
+  OrphanSessionPort,
+  PreferencePagePolicy,
+  RepairLinkPolicy,
+} from "../../src/core/brain/link-graph/index.ts";
 import type { RuleCallerPort } from "../../src/core/rules/index.ts";
 import type {
   MarkerScanPolicy,
@@ -24,6 +35,10 @@ import type {
   RetiredReadPolicy,
   WikilinkRetargetPolicy,
 } from "../../src/core/brain/notes/note-walk.ts";
+import type { NotesGroupsOf } from "../../src/core/brain/notes/index.ts";
+import type { MarkerGrammarPort } from "../../src/core/brain/text/neutralize-markdown.ts";
+import type { RecordReads } from "../../src/core/search/query.ts";
+import { recordReads } from "./search-ports.ts";
 import { refuseDocumentDeny } from "../../src/core/rules/write-disposition.ts";
 
 /** The disposition resolver and its sources, for the tests that pin their verdicts. */
@@ -34,6 +49,17 @@ export {
 } from "../../src/core/rules/write-disposition.ts";
 
 const policy = openPolicy({ vault: null, configPath: "unused" });
+const claims = await openClaims().groups(
+  "attributes",
+  "claimGraph",
+  "deadEnds",
+  "derivedFacts",
+  "entityIndex",
+  "entityScope",
+  "guards",
+  "ledger",
+  "schemaPack",
+);
 const rules = await openRules().groups(
   "evidence",
   "gates",
@@ -44,6 +70,60 @@ const rules = await openRules().groups(
   "signals",
   "vaultMap",
 );
+
+const notes = await openNotes().groups(
+  "artifacts",
+  "log",
+  "markers",
+  "pageIds",
+  "pending",
+  "recordReads",
+  "retarget",
+  "walk",
+);
+
+/** The notes operations the synchronous functions of other modules read from their caller. */
+type NotesPortOperations = Pick<
+  NotesGroupsOf<
+    "artifacts" | "log" | "markers" | "pageIds" | "pending" | "recordReads" | "retarget" | "walk"
+  >,
+  | "MergeChainError"
+  | "appendBrainNote"
+  | "assertStagedTargetsAtReach"
+  | "basenameCollides"
+  | "buildNoteWalkRules"
+  | "collectAllBasenames"
+  | "discoverMarkers"
+  | "discoverMarkersDetailed"
+  | "isFeedbackMarker"
+  | "listPendingLane"
+  | "listPendingPages"
+  | "pageIdToPath"
+  | "readAllRetiredRecords"
+  | "readLogSnapshot"
+  | "reportMergeChain"
+  | "resolveCanonicalId"
+  | "resolveNoteRoots"
+  | "retargetWikilinks"
+  | "setMergedInto"
+  | "stageForReview"
+  | "validateArtifact"
+  | "walkMarkdownFiles"
+>;
+
+/** The marker grammar of the notes module, as a writer of caller text takes it. */
+export const testMarkerGrammar: MarkerGrammarPort = {
+  markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR,
+};
+
+const linkGraph = await openLinkGraph().groups("backlinks", "sessionRefs");
+
+/** Every operation the link graph files read from their caller, and the ones a doctor pass carries. */
+type LinkGraphCallerOperations = BacklinkIndexPort &
+  OrphanSessionPort &
+  OrphanRepairPolicy &
+  PreferencePagePolicy &
+  RepairLinkPolicy;
 
 /** Every operation the notes files read from their caller. */
 type NotesCallerOperations = NoteBatchPolicy &
@@ -60,9 +140,14 @@ type NotesCallerOperations = NoteBatchPolicy &
 /** The policy and claims operations, as a caller passes them. */
 export const testRulePolicy: RuleCallerPort &
   PolicyGroupsOf<"scope" | "binding"> &
-  NotesCallerOperations = {
+  NotesCallerOperations &
+  NotesPortOperations &
+  MarkerGrammarPort &
+  LinkGraphCallerOperations &
+  RecordReads = {
   ...(await policy.rulePolicy()),
   ...(await policy.groups("scope", "binding")),
+  ...recordReads,
   loadSchemaPack: claims.loadSchemaPack,
   listDeadEnds: claims.listDeadEnds,
   buildEntityIndex: claims.buildEntityIndex,
@@ -95,6 +180,14 @@ export const testRulePolicy: RuleCallerPort &
   storeRecordPages: rules.storeRecordPages,
   UNSTAGED_STATES: rules.UNSTAGED_STATES,
   storePagesIn: rules.storePagesIn,
+  storePageInPreferenceFolders: rules.storePageInPreferenceFolders,
+  storeMemoryRead: rules.storeMemoryRead,
+  ENTITY_STATUS_SCOPE: claims.ENTITY_STATUS_SCOPE,
+  vaultPageInStatusScope: claims.vaultPageInStatusScope,
+  buildBacklinkIndex: linkGraph.buildBacklinkIndex,
+  ORPHAN_SESSION_SITE: linkGraph.ORPHAN_SESSION_SITE,
+  collectKnownSessionIds: linkGraph.collectKnownSessionIds,
+  scanOrphanedSessionRefs: linkGraph.scanOrphanedSessionRefs,
   signalPageRaw: rules.signalPageRaw,
   memoryPageExists: rules.memoryPageExists,
   rewriteStorePreference: rules.rewriteStorePreference,
@@ -110,6 +203,29 @@ export const testRulePolicy: RuleCallerPort &
   writeSignal: rules.writeSignal,
   loadVaultMap: rules.loadVaultMap,
   resolveTokens: rules.resolveTokens,
+  ...testMarkerGrammar,
+  MergeChainError: notes.MergeChainError,
+  appendBrainNote: notes.appendBrainNote,
+  assertStagedTargetsAtReach: notes.assertStagedTargetsAtReach,
+  basenameCollides: notes.basenameCollides,
+  buildNoteWalkRules: notes.buildNoteWalkRules,
+  collectAllBasenames: notes.collectAllBasenames,
+  discoverMarkers: notes.discoverMarkers,
+  discoverMarkersDetailed: notes.discoverMarkersDetailed,
+  isFeedbackMarker: notes.isFeedbackMarker,
+  listPendingLane: notes.listPendingLane,
+  listPendingPages: notes.listPendingPages,
+  pageIdToPath: notes.pageIdToPath,
+  readAllRetiredRecords: notes.readAllRetiredRecords,
+  readLogSnapshot: notes.readLogSnapshot,
+  reportMergeChain: notes.reportMergeChain,
+  resolveCanonicalId: notes.resolveCanonicalId,
+  resolveNoteRoots: notes.resolveNoteRoots,
+  retargetWikilinks: notes.retargetWikilinks,
+  setMergedInto: notes.setMergedInto,
+  stageForReview: notes.stageForReview,
+  validateArtifact: notes.validateArtifact,
+  walkMarkdownFiles: notes.walkMarkdownFiles,
 };
 
 /** The deny consult with the test policy bound at the fourth parameter. */

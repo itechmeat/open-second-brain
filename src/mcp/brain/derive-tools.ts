@@ -49,17 +49,19 @@ async function toolBrainDeriveFact(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const { deriveFact, DeriveFactError, parseDeriveFactInput } =
-    await import("../../core/claims/index.ts");
+  if (!loadGuardrailsConfigSafe(ctx.vault, defaultConfigPath()).derived_fact_synthesis) {
+    throw new MCPError(
+      INVALID_PARAMS,
+      `${TOOL}: derived-fact synthesis is off; the operator enables it with ` +
+        "`o2b brain settings set guardrails.derived_fact_synthesis true`",
+    );
+  }
+  const { deriveFact, DeriveFactError, parseDeriveFactInput } = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("derivedFacts");
   return wrapToolErrors(TOOL, [DeriveFactError, ResponseShapeError], async () => {
-    if (!loadGuardrailsConfigSafe(ctx.vault, defaultConfigPath()).derived_fact_synthesis) {
-      throw new MCPError(
-        INVALID_PARAMS,
-        `${TOOL}: derived-fact synthesis is off; the operator enables it with ` +
-          "`o2b brain settings set guardrails.derived_fact_synthesis true`",
-      );
-    }
-
     // Shape first: the payload is validated before any field is read, so a
     // structurally wrong request never reaches the premise lookup or a write.
     const input = parseDeriveFactInput(args);

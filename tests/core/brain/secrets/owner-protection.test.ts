@@ -40,6 +40,7 @@ import * as search from "../../../../src/core/search/search-config.ts";
 import * as resolver from "../../../../src/core/brain/secrets/secret-resolver.ts";
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { IS_WINDOWS } from "../../../helpers/platform.ts";
+import { searchOperations } from "../../../helpers/search-ports.ts";
 
 const NOW = new Date("2026-06-05T10:00:00Z");
 const CTX = { agent: "tester", now: NOW };
@@ -239,6 +240,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
     "search.resolveSearchConfig",
     (v, c) =>
       search.resolveSearchConfig({
+        searchOperations,
         vault: v,
         configPath: c,
         protectToOwner: ABSENT,

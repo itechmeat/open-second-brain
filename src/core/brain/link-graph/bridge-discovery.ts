@@ -26,7 +26,7 @@ import type { LinkGraphStore } from "./graph-store.ts";
 import { assertLaneWriteAtReach } from "../../store/lane-reach-guard.ts";
 import { normalizeRelationTarget } from "../../graph/frontmatter-relations.ts";
 import { toPosix } from "../../path-safety.ts";
-import { isoSecondAt, resolveNotePathIn } from "../../paths/index.ts";
+import { isoSecondAt, MAINTENANCE_LANE_REACH, resolveNotePathIn } from "../../paths/index.ts";
 import type { PolicyHandle, Safeguard, VaultScopeRules } from "../policy/index.ts";
 import {
   formatFrontmatter,
@@ -35,13 +35,11 @@ import {
   writeFrontmatterAtomic,
 } from "../../vault.ts";
 import type {
-  ENTITY_STATUS_SCOPE,
-  linkConstraintAllows,
+  ClaimsEntityScopeGroup,
+  ClaimsSchemaPackGroup,
   SchemaPack,
-  vaultPageInStatusScope,
 } from "../../claims/index.ts";
 import { OPERATION, progressCounter, withProgress, type ProgressCounter } from "../progress.ts";
-import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
 import { assertLaneWrite, readLaneText, writeLaneText } from "../../store/lane-pages.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 
@@ -337,9 +335,9 @@ export interface BridgeAcceptPort {
    * endpoints are validated, exactly where the basename census needs them.
    */
   readonly resolveScopeRules: () => VaultScopeRules;
-  readonly linkConstraintAllows: typeof linkConstraintAllows;
-  readonly vaultPageInStatusScope: typeof vaultPageInStatusScope;
-  readonly ENTITY_STATUS_SCOPE: typeof ENTITY_STATUS_SCOPE;
+  readonly linkConstraintAllows: ClaimsSchemaPackGroup["linkConstraintAllows"];
+  readonly vaultPageInStatusScope: ClaimsEntityScopeGroup["vaultPageInStatusScope"];
+  readonly ENTITY_STATUS_SCOPE: ClaimsEntityScopeGroup["ENTITY_STATUS_SCOPE"];
 }
 
 /** The members of {@link BridgeAcceptPort} an accept cannot run without. */

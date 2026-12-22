@@ -18,6 +18,7 @@
  */
 
 import { createHash } from "node:crypto";
+import type { PackStampReads, SearchConfigOperations, SearchGroupsOf } from "../search/index.ts";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 
@@ -25,11 +26,10 @@ import { resolveModelContextWindowEnvTokens } from "../config.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import type { StampTokens } from "../integrity/index.ts";
 import { pruneAnticipatoryCache } from "./anticipatory-prune.ts";
-import { packContext, type ContextPackItem } from "./context-pack.ts";
+import { packContext, type ContextPackItem, type ContextPackSearchReads } from "./context-pack.ts";
 import { resolveModelContextWindowTokens } from "../brain/model-window.ts";
 import { readLineageLedger } from "../audit/lineage/ledger.ts";
 import { packStampRefusal, type ContextPackStamp } from "../brain/pack-stamp.ts";
-import { packStampTokens } from "../search/pack-stamp.ts";
 import { resolveOwnerScopeDelivery } from "../rules/preferences-collect.ts";
 import { resolveSessionLineage } from "../audit/lineage/resolve.ts";
 import { BRAIN_ANTICIPATORY_REL } from "../brain/path-constants.ts";
@@ -42,7 +42,11 @@ import { loadBrainConfig, loadIntegrityConfigSafe } from "../brain/policy/config
 import { machineStatePath } from "../state/machine-state.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import {
+  MissingOperationError,
+  requirePolicyOperations,
+  type PlatformDirsEnv,
+} from "../paths/index.ts";
 
 /**
  * Cache-file schema token. Bumped to `v2` by context-integrity-gates
@@ -88,6 +92,10 @@ export interface AnticipatoryContext {
 }
 
 export interface RefreshAnticipatoryCacheInput {
+  /** The setting and rule page reads the provenance stamp takes from its caller. */
+  readonly stampReads: PackStampReads;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly sessionId: string;
@@ -143,6 +151,10 @@ export interface RefreshAnticipatoryCacheResult {
 export type AnticipatoryCacheState = "warm" | "stale" | "miss";
 
 export interface ReadAnticipatoryContextInput {
+  /** The setting and rule page reads the provenance stamp takes from its caller. */
+  readonly stampReads: PackStampReads;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly sessionId: string;
@@ -313,6 +325,10 @@ function isCacheStamp(value: unknown): value is CacheStamp {
 }
 
 interface BuildBundleInput {
+  /** The setting and rule page reads the provenance stamp takes from its caller. */
+  readonly stampReads: PackStampReads;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly sessionId: string;
@@ -332,7 +348,28 @@ interface BuiltBundle {
   readonly stamp: ContextPackStamp;
 }
 
-function buildBundle(vault: string, input: BuildBundleInput): BuiltBundle {
+/** The search operations the bundle of a pack and its session hits is built with. */
+type BundleSearchReads = ContextPackSearchReads &
+  Pick<
+    SearchGroupsOf<"lines">,
+    "caseInsensitiveIndex" | "NO_MATCH_OFFSET" | "charSpanToLineSpan" | "snippetAround"
+  >;
+
+function buildBundle(
+  vault: string,
+  input: BuildBundleInput,
+  {
+    caseInsensitiveIndex,
+    NO_MATCH_OFFSET,
+    charSpanToLineSpan,
+    snippetAround,
+    sessionFocusIsActive,
+    scoreSessionFocusTarget,
+    buildPackStamp,
+    emitRecallTelemetry,
+    recallTelemetryEnvelope,
+  }: BundleSearchReads,
+): BuiltBundle {
   const pack = packContext(
     vault,
     {
@@ -342,21 +379,34 @@ function buildBundle(vault: string, input: BuildBundleInput): BuiltBundle {
       ...(input.agentScope !== undefined ? { agentScope: input.agentScope } : {}),
       ...(input.visible !== undefined ? { visible: input.visible } : {}),
       stamp: {
+        reads: input.stampReads,
+        searchOperations: input.searchOperations,
         now: input.now,
         protectToOwner: input.protectToOwner,
         platformDirsEnv: input.platformDirsEnv,
       },
     },
     input.configPath,
+    {
+      sessionFocusIsActive,
+      scoreSessionFocusTarget,
+      buildPackStamp,
+      emitRecallTelemetry,
+      recallTelemetryEnvelope,
+    },
   );
   const signal = input.signalText?.trim() ?? "";
   const hits =
     signal.length > 0
-      ? searchSessionRecall(vault, {
-          query: signal,
-          sessionId: input.sessionId,
-          limit: DEFAULT_SESSION_HITS,
-        }).hits
+      ? searchSessionRecall(
+          vault,
+          {
+            query: signal,
+            sessionId: input.sessionId,
+            limit: DEFAULT_SESSION_HITS,
+          },
+          { caseInsensitiveIndex, NO_MATCH_OFFSET, charSpanToLineSpan, snippetAround },
+        ).hits
       : Object.freeze([] as SessionRecallHit[]);
   return {
     context: Object.freeze({ items: pack.items, session_hits: hits }),
@@ -374,14 +424,21 @@ function buildBundle(vault: string, input: BuildBundleInput): BuiltBundle {
 function cacheRefusal(
   vault: string,
   cached: CacheFile,
-  now: Date,
-  protectToOwner: OwnerProtection,
-  platformDirsEnv: PlatformDirsEnv,
+  input: Pick<
+    ReadAnticipatoryContextInput,
+    "now" | "platformDirsEnv" | "protectToOwner" | "searchOperations" | "stampReads"
+  >,
+  { packStampTokens }: Pick<SearchGroupsOf<"packStamp">, "packStampTokens">,
 ): string | null {
   return packStampRefusal(
     fromCacheStamp(cached.stamp),
-    packStampTokens(vault, { protectToOwner, platformDirsEnv }),
-    now,
+    packStampTokens(vault, {
+      reads: input.stampReads,
+      searchOperations: input.searchOperations,
+      protectToOwner: input.protectToOwner,
+      platformDirsEnv: input.platformDirsEnv,
+    }),
+    input.now,
   );
 }
 
@@ -458,11 +515,52 @@ function deriveWindowBudget(vault: string, configPath: string): DerivedWindowBud
  * already catches, so the hook still fails open, but it fails open
  * WITHOUT having written the cache into the wrong store.
  */
-export function refreshAnticipatoryCache(
+export async function refreshAnticipatoryCache(
   vault: string,
   input: RefreshAnticipatoryCacheInput,
   configPath: string,
-): RefreshAnticipatoryCacheResult {
+): Promise<RefreshAnticipatoryCacheResult> {
+  const {
+    PACK_STAMP_READ_MEMBERS,
+    SEARCH_CONFIG_MEMBERS,
+    packStampTokens,
+    caseInsensitiveIndex,
+    NO_MATCH_OFFSET,
+    charSpanToLineSpan,
+    snippetAround,
+  } = await (
+    await import("../search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "packStamp", "lines");
+  const {
+    sessionFocusIsActive,
+    scoreSessionFocusTarget,
+    buildPackStamp,
+    emitRecallTelemetry,
+    recallTelemetryEnvelope,
+  } = await (
+    await import("../search/index.ts")
+  )
+    .openSearch()
+    .groups("recallTelemetry", "focus", "packStamp");
+  const bundleReads: BundleSearchReads = {
+    caseInsensitiveIndex,
+    NO_MATCH_OFFSET,
+    charSpanToLineSpan,
+    snippetAround,
+    sessionFocusIsActive,
+    scoreSessionFocusTarget,
+    buildPackStamp,
+    emitRecallTelemetry,
+    recallTelemetryEnvelope,
+  };
+  requirePolicyOperations(input?.stampReads, PACK_STAMP_READ_MEMBERS, "refreshAnticipatoryCache");
+  requirePolicyOperations(
+    input.searchOperations,
+    SEARCH_CONFIG_MEMBERS.always,
+    "refreshAnticipatoryCache",
+  );
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
   const rootId = resolveRootId(vault, input.sessionId);
@@ -500,22 +598,27 @@ export function refreshAnticipatoryCache(
         Number.isFinite(age) &&
         age >= 0 &&
         age < ttlMs &&
-        cacheRefusal(vault, existing, input.now, input.protectToOwner, input.platformDirsEnv) ===
-          null
+        cacheRefusal(vault, existing, input, { packStampTokens }) === null
       ) {
         return notRefreshed();
       }
     }
-    const bundle = buildBundle(vault, {
-      configPath: configPath,
-      protectToOwner: input.protectToOwner,
-      platformDirsEnv: input.platformDirsEnv,
-      sessionId: input.sessionId,
-      signalText: input.signalText,
-      maxTokens,
-      agentScope: input.agentScope,
-      now: input.now,
-    });
+    const bundle = buildBundle(
+      vault,
+      {
+        configPath: configPath,
+        stampReads: input.stampReads,
+        searchOperations: input.searchOperations,
+        protectToOwner: input.protectToOwner,
+        platformDirsEnv: input.platformDirsEnv,
+        sessionId: input.sessionId,
+        signalText: input.signalText,
+        maxTokens,
+        agentScope: input.agentScope,
+        now: input.now,
+      },
+      bundleReads,
+    );
     const signal = input.signalText?.trim();
     const cache: CacheFile = {
       schema: ANTICIPATORY_SCHEMA_VERSION,
@@ -562,7 +665,8 @@ export function refreshAnticipatoryCache(
       path,
       ...disclosure,
     });
-  } catch {
+  } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     return notRefreshed();
   }
 }
@@ -580,11 +684,52 @@ export function refreshAnticipatoryCache(
  * absent-versus-broken config split gave the pack a raise; the promise
  * was the stale half.
  */
-export function readAnticipatoryContext(
+export async function readAnticipatoryContext(
   vault: string,
   input: ReadAnticipatoryContextInput,
   configPath: string,
-): ReadAnticipatoryContextResult {
+): Promise<ReadAnticipatoryContextResult> {
+  const {
+    PACK_STAMP_READ_MEMBERS,
+    SEARCH_CONFIG_MEMBERS,
+    packStampTokens,
+    caseInsensitiveIndex,
+    NO_MATCH_OFFSET,
+    charSpanToLineSpan,
+    snippetAround,
+  } = await (
+    await import("../search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "packStamp", "lines");
+  const {
+    sessionFocusIsActive,
+    scoreSessionFocusTarget,
+    buildPackStamp,
+    emitRecallTelemetry,
+    recallTelemetryEnvelope,
+  } = await (
+    await import("../search/index.ts")
+  )
+    .openSearch()
+    .groups("recallTelemetry", "focus", "packStamp");
+  const bundleReads: BundleSearchReads = {
+    caseInsensitiveIndex,
+    NO_MATCH_OFFSET,
+    charSpanToLineSpan,
+    snippetAround,
+    sessionFocusIsActive,
+    scoreSessionFocusTarget,
+    buildPackStamp,
+    emitRecallTelemetry,
+    recallTelemetryEnvelope,
+  };
+  requirePolicyOperations(input?.stampReads, PACK_STAMP_READ_MEMBERS, "readAnticipatoryContext");
+  requirePolicyOperations(
+    input.searchOperations,
+    SEARCH_CONFIG_MEMBERS.always,
+    "readAnticipatoryContext",
+  );
   const rootId = resolveRootId(vault, input.sessionId);
   const path = anticipatoryCachePath(vault, configPath, rootId, input.agentScope);
   const ttlMs = (input.ttlSeconds ?? DEFAULT_ANTICIPATORY_TTL_SECONDS) * 1_000;
@@ -600,13 +745,7 @@ export function readAnticipatoryContext(
       // whether the persisted bundle still describes this vault, and an
       // expired window decides when a bundle stops being servable even
       // if nothing observable drifted.
-      const refusal = cacheRefusal(
-        vault,
-        cached,
-        input.now,
-        input.protectToOwner,
-        input.platformDirsEnv,
-      );
+      const refusal = cacheRefusal(vault, cached, input, { packStampTokens });
       if (refusal === null) {
         return Object.freeze({
           cache_state: "warm" as const,
@@ -620,8 +759,34 @@ export function readAnticipatoryContext(
         cache_state: "miss" as const,
         root_session_id: rootId,
         cache_refusal: refusal,
-        context: buildBundle(vault, {
+        context: buildBundle(
+          vault,
+          {
+            configPath: configPath,
+            stampReads: input.stampReads,
+            searchOperations: input.searchOperations,
+            protectToOwner: input.protectToOwner,
+            platformDirsEnv: input.platformDirsEnv,
+            sessionId: input.sessionId,
+            signalText: cached.signal,
+            maxTokens: requestedTokens,
+            agentScope: input.agentScope,
+            now: input.now,
+          },
+          bundleReads,
+        ).context,
+        ...disclosure,
+      });
+    }
+    return Object.freeze({
+      cache_state: "stale" as const,
+      root_session_id: rootId,
+      context: buildBundle(
+        vault,
+        {
           configPath: configPath,
+          stampReads: input.stampReads,
+          searchOperations: input.searchOperations,
           protectToOwner: input.protectToOwner,
           platformDirsEnv: input.platformDirsEnv,
           sessionId: input.sessionId,
@@ -629,39 +794,31 @@ export function readAnticipatoryContext(
           maxTokens: requestedTokens,
           agentScope: input.agentScope,
           now: input.now,
-        }).context,
-        ...disclosure,
-      });
-    }
-    return Object.freeze({
-      cache_state: "stale" as const,
-      root_session_id: rootId,
-      context: buildBundle(vault, {
-        configPath: configPath,
-        protectToOwner: input.protectToOwner,
-        platformDirsEnv: input.platformDirsEnv,
-        sessionId: input.sessionId,
-        signalText: cached.signal,
-        maxTokens: requestedTokens,
-        agentScope: input.agentScope,
-        now: input.now,
-      }).context,
+        },
+        bundleReads,
+      ).context,
       ...disclosure,
     });
   }
   return Object.freeze({
     cache_state: "miss" as const,
     root_session_id: rootId,
-    context: buildBundle(vault, {
-      configPath: configPath,
-      protectToOwner: input.protectToOwner,
-      platformDirsEnv: input.platformDirsEnv,
-      sessionId: input.sessionId,
-      signalText: undefined,
-      maxTokens: requestedTokens,
-      agentScope: input.agentScope,
-      now: input.now,
-    }).context,
+    context: buildBundle(
+      vault,
+      {
+        configPath: configPath,
+        stampReads: input.stampReads,
+        searchOperations: input.searchOperations,
+        protectToOwner: input.protectToOwner,
+        platformDirsEnv: input.platformDirsEnv,
+        sessionId: input.sessionId,
+        signalText: undefined,
+        maxTokens: requestedTokens,
+        agentScope: input.agentScope,
+        now: input.now,
+      },
+      bundleReads,
+    ).context,
     ...disclosure,
   });
 }
@@ -684,28 +841,78 @@ export interface BuildReaderAnticipatoryContextInput extends ReadAnticipatoryCon
  * therefore never reads or writes the cache file and answers `miss`,
  * which is what it is: no cached bundle answered the call.
  */
-export function buildReaderAnticipatoryContext(
+export async function buildReaderAnticipatoryContext(
   vault: string,
   input: BuildReaderAnticipatoryContextInput,
   configPath: string,
-): ReadAnticipatoryContextResult {
+): Promise<ReadAnticipatoryContextResult> {
+  const {
+    PACK_STAMP_READ_MEMBERS,
+    SEARCH_CONFIG_MEMBERS,
+    caseInsensitiveIndex,
+    NO_MATCH_OFFSET,
+    charSpanToLineSpan,
+    snippetAround,
+  } = await (
+    await import("../search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "packStamp", "lines");
+  const {
+    sessionFocusIsActive,
+    scoreSessionFocusTarget,
+    buildPackStamp,
+    emitRecallTelemetry,
+    recallTelemetryEnvelope,
+  } = await (
+    await import("../search/index.ts")
+  )
+    .openSearch()
+    .groups("recallTelemetry", "focus", "packStamp");
+  const bundleReads: BundleSearchReads = {
+    caseInsensitiveIndex,
+    NO_MATCH_OFFSET,
+    charSpanToLineSpan,
+    snippetAround,
+    sessionFocusIsActive,
+    scoreSessionFocusTarget,
+    buildPackStamp,
+    emitRecallTelemetry,
+    recallTelemetryEnvelope,
+  };
+  requirePolicyOperations(
+    input?.stampReads,
+    PACK_STAMP_READ_MEMBERS,
+    "buildReaderAnticipatoryContext",
+  );
+  requirePolicyOperations(
+    input.searchOperations,
+    SEARCH_CONFIG_MEMBERS.always,
+    "buildReaderAnticipatoryContext",
+  );
   const rootId = resolveRootId(vault, input.sessionId);
   const signal = input.signalText?.trim();
   const derived = input.maxTokens === undefined ? deriveWindowBudget(vault, configPath) : undefined;
   return Object.freeze({
     cache_state: "miss" as const,
     root_session_id: rootId,
-    context: buildBundle(vault, {
-      configPath: configPath,
-      protectToOwner: input.protectToOwner,
-      platformDirsEnv: input.platformDirsEnv,
-      sessionId: input.sessionId,
-      signalText: signal !== undefined && signal.length > 0 ? signal : undefined,
-      maxTokens: input.maxTokens ?? derived?.budget ?? DEFAULT_ANTICIPATORY_MAX_TOKENS,
-      agentScope: input.agentScope,
-      now: input.now,
-      visible: input.visible,
-    }).context,
+    context: buildBundle(
+      vault,
+      {
+        configPath: configPath,
+        stampReads: input.stampReads,
+        searchOperations: input.searchOperations,
+        protectToOwner: input.protectToOwner,
+        platformDirsEnv: input.platformDirsEnv,
+        sessionId: input.sessionId,
+        signalText: signal !== undefined && signal.length > 0 ? signal : undefined,
+        maxTokens: input.maxTokens ?? derived?.budget ?? DEFAULT_ANTICIPATORY_MAX_TOKENS,
+        agentScope: input.agentScope,
+        now: input.now,
+        visible: input.visible,
+      },
+      bundleReads,
+    ).context,
     ...(derived?.disclosed !== undefined ? { derived_max_tokens: derived.disclosed } : {}),
   });
 }

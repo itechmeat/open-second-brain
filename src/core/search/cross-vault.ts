@@ -25,30 +25,33 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { ORIGIN_REACH, ORIGIN_REACH_REASON } from "../brain/portability/origin-reach.ts";
-import { listSearchOrigins } from "../brain/portability/origins.ts";
 import { isStoreRecordPath } from "./brain-store/constants.ts";
 import { storeIndexPath } from "./brain-store/location.ts";
 import { resolveSearchConfig } from "./search-config.ts";
 import { resolveIndexPath } from "./paths.ts";
-import { RETRIEVAL_DEGRADATION, buildRetrievalTrail, noteDegradation } from "./retrieval-trail.ts";
+import { buildRetrievalTrail, noteDegradation } from "./retrieval-trail.ts";
+import { RETRIEVAL_DEGRADATION } from "./vocabulary.ts";
 import { search } from "./search.ts";
 import { readActiveSessionFocus } from "./session-focus.ts";
-import { SearchError } from "./types.ts";
 import type {
   RetrievalCorpusStatement,
   RetrievalDegradation,
   RetrievalDegradationSink,
 } from "./retrieval-trail.ts";
-import type {
-  BrainSearchResult,
-  ResolvedSearchConfig,
-  SearchCard,
-  SearchRequestOptions,
-  SearchOutcome,
+import {
+  type SearchConfigOperations,
+  SearchError,
+  type BrainSearchResult,
+  type ResolvedSearchConfig,
+  type SearchCard,
+  type SearchRequestOptions,
+  type SearchOutcome,
 } from "./types.ts";
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import {
+  MissingOperationError,
+  type PlatformDirsEnv,
+  type OwnerProtection,
+} from "../paths/index.ts";
 
 /**
  * The config a read-only origin is searched with. The brain store is
@@ -185,6 +188,7 @@ export async function searchAcrossVaults(
   activeVault: string,
   opts: SearchRequestOptions & {
     readonly protectToOwner: OwnerProtection;
+    readonly searchOperations: SearchConfigOperations;
     readonly platformDirsEnv: PlatformDirsEnv;
   },
   /**
@@ -195,6 +199,11 @@ export async function searchAcrossVaults(
    */
   activeConfig?: ResolvedSearchConfig,
 ): Promise<SearchOutcome> {
+  const { ORIGIN_REACH, ORIGIN_REACH_REASON, listSearchOrigins } = await (
+    await import("../brain/portability/index.ts")
+  )
+    .openPortability()
+    .groups("origins");
   const origins = listSearchOrigins(configPath, activeVault);
   const limit = Math.max(1, Math.min(100, opts.limit ?? 10));
   // Cards mode (disclosure: "cards") puts each origin's hits on `outcome.cards`
@@ -234,10 +243,12 @@ export async function searchAcrossVaults(
           vault: resolve(activeVault),
           configPath,
           protectToOwner: opts.protectToOwner,
+          searchOperations: opts.searchOperations,
           platformDirsEnv: opts.platformDirsEnv,
         });
       sessionFocus = readActiveSessionFocus(focusConfig, opts.focusSession, Date.now());
-    } catch {
+    } catch (e) {
+      if (e instanceof MissingOperationError) throw e;
       sessionFocus = null;
     }
   }
@@ -252,6 +263,7 @@ export async function searchAcrossVaults(
       vault: resolve(activeVault),
       configPath,
       protectToOwner: opts.protectToOwner,
+      searchOperations: opts.searchOperations,
       platformDirsEnv: opts.platformDirsEnv,
     })
   ).recall;
@@ -287,6 +299,7 @@ export async function searchAcrossVaults(
               vault: origin.vault,
               configPath,
               protectToOwner: activeConfig?.ownerProtection ?? opts.protectToOwner,
+              searchOperations: activeConfig?.searchOperations ?? opts.searchOperations,
               platformDirsEnv: activeConfig?.platformDirsEnv ?? opts.platformDirsEnv,
             });
       const base = isActive ? resolved : readOnlyOriginConfig(resolved);
@@ -379,6 +392,7 @@ export async function searchAcrossVaults(
         break;
       }
     } catch (exc) {
+      if (exc instanceof MissingOperationError) throw exc;
       // The failure's own message never crosses this boundary. It can name
       // the external index file and it is echoed verbatim into MCP
       // payloads and logs - the rule `store/trigram.ts` documents for the

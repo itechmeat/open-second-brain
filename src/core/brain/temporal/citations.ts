@@ -23,13 +23,13 @@
  * reported explicitly and skipped; they never abort the surrounding scan.
  */
 
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
 import { readFileSync } from "node:fs";
 import { relative, sep } from "node:path";
 
 import { appendLogEvent } from "../log.ts";
 import { logDayReader, withLogReadPass } from "../log-days.ts";
-import { buildNoteWalkRules, resolveNoteRoots, walkMarkdownFiles } from "../notes/note-walk.ts";
+import type { NotesWalkGroup, NoteWalkPolicy } from "../notes/index.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../types.ts";
 import { normalizeCitationName, parseCitations } from "../../text/index.ts";
 
@@ -39,9 +39,29 @@ export type { CitationMarker, CitationParseResult, MalformedCitation } from "../
 /** Per-file scan cap, matching the inline-marker scanner (1 MiB). */
 const MAX_FILE_SIZE_BYTES = 1_048_576;
 
+/** The operations a citation scan reads from its caller. */
+export type CitationScanPolicy = NoteWalkPolicy &
+  Pick<NotesWalkGroup, "buildNoteWalkRules" | "resolveNoteRoots" | "walkMarkdownFiles">;
+
+/** The members of {@link CitationScanPolicy}, asked for by name before the first read. */
+const CITATION_SCAN_POLICY_MEMBERS = Object.freeze([
+  "buildNoteWalkRules",
+  "resolveNoteRoots",
+  "walkMarkdownFiles",
+  "getBrainSettingAt",
+  "carryOverBrainSetting",
+  "loadNotesConfigSafe",
+  "loadVaultMap",
+  "resolveTokens",
+  "resolveVaultScopeAt",
+  "matchScope",
+  "mayDescend",
+  "pathCovers",
+] as const satisfies ReadonlyArray<keyof CitationScanPolicy>);
+
 export interface ScanCitationsOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../notes/note-walk.ts").NoteWalkPolicy;
+  readonly policy: CitationScanPolicy;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
   /** Platform directories of the host, for the note roots read. */
@@ -135,6 +155,7 @@ class DedupIndex {
  * errors are collected and reported, never silently swallowed.
  */
 export function scanCitations(vault: string, opts: ScanCitationsOptions): CitationScanResult {
+  requirePolicyOperations(opts?.policy, CITATION_SCAN_POLICY_MEMBERS, "scanCitations");
   // One log read pass: the dedup index reads one day per marker date, and
   // a store-only machine then reads its log once, not once per date (the
   // pass still sees what the scan appends).
@@ -151,7 +172,7 @@ function scanCitationsInPass(vault: string, opts: ScanCitationsOptions): Citatio
   let promoted = 0;
   let deduped = 0;
 
-  const roots = resolveNoteRoots(
+  const roots = opts.policy.resolveNoteRoots(
     vault,
     opts.configPath,
     opts.platformDirsEnv,
@@ -170,10 +191,10 @@ function scanCitationsInPass(vault: string, opts: ScanCitationsOptions): Citatio
     });
   }
 
-  const rules = buildNoteWalkRules(vault, opts.configPath, opts.policy, opts.exclude);
+  const rules = opts.policy.buildNoteWalkRules(vault, opts.configPath, opts.policy, opts.exclude);
   const dedup = new DedupIndex(vault);
 
-  for (const file of walkMarkdownFiles(vault, roots, rules, opts.policy, {
+  for (const file of opts.policy.walkMarkdownFiles(vault, roots, rules, opts.policy, {
     maxFileSizeBytes: MAX_FILE_SIZE_BYTES,
     onOversize: (oversize, size) => {
       errors.push({

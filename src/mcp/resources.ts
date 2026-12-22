@@ -161,7 +161,33 @@ export function listResourceTemplates(): ReadonlyArray<ResourceTemplateDescripto
   return TEMPLATES;
 }
 
-export function readResource(ctx: ResourceContext, uri: string): ResourceContent {
+/**
+ * Whether the reader behind `uri` renders the maintenance actions, so its
+ * caller adds the merge chain operations to the policy of the context.
+ */
+export function resourceReadsMergedLinks(uri: string): boolean {
+  return parseUri(uri).kind === "digestLatest";
+}
+
+/**
+ * Whether the reader behind `uri` renders from the backlink index, so its
+ * caller adds the index build to the policy operations of the context.
+ */
+export function resourceReadsBacklinks(uri: string): boolean {
+  const { kind } = parseUri(uri);
+  return kind === "backlinks" || kind === "digestLatest";
+}
+
+/**
+ * Whether the reader behind `uri` answers one rule or one rule topic, so
+ * its caller adds the reads of memory records to the policy of the context.
+ */
+export function resourceReadsRecords(uri: string): boolean {
+  const { kind } = parseUri(uri);
+  return kind === "preference" || kind === "ruleTopic" || kind === "topic";
+}
+
+export async function readResource(ctx: ResourceContext, uri: string): Promise<ResourceContent> {
   const parsed = parseUri(uri);
   switch (parsed.kind) {
     case "active":
@@ -180,7 +206,8 @@ export function readResource(ctx: ResourceContext, uri: string): ResourceContent
       // A ULID-shaped value that names no topic the caller sees is still a
       // rule-topic slug through the old name.
       return (
-        readTopicById(ctx, uri, parsed.id) ?? readRuleTopic(ctx, uri, parsed.id, requestView(ctx))
+        readTopicById(ctx, uri, parsed.id) ??
+        (await readRuleTopic(ctx, uri, parsed.id, requestView(ctx)))
       );
     case "log":
       return readLog(ctx, uri, parsed.date, requestView(ctx));

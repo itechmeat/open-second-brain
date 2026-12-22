@@ -1,4 +1,5 @@
 import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
+import { searchConfigOperations } from "../rule-claims-operations.ts";
 import { contextVault, openRulePolicy } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
@@ -28,34 +29,25 @@ import { defaultConfigPath } from "../../core/config.ts";
  * next move.
  */
 
+import { absoluteVaultRoot } from "../../core/runtime/connection-context.ts";
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
-import { NOTE_REFRESH_OPERATIONS } from "../../core/search/post-write-refresh.ts";
 import {
-  noteLifecycle,
   NoteLifecycleError,
   NOTE_LIFECYCLE_ACTIONS,
   isNoteLifecycleAction,
-  type NoteLifecycleResult,
-  type NoteReferenceReport,
-} from "../../core/brain/notes/lifecycle.ts";
-import {
-  folderLifecycle,
-  isFolderLifecycleAction,
-  type FolderLifecycleResult,
-} from "../../core/brain/notes/folder-lifecycle.ts";
-import { scaffoldStub, ScaffoldStubError } from "../../core/brain/notes/scaffold-stub.ts";
-import {
-  DANGLING_SCAN_DEFAULT_LIMIT,
-  listDanglingTargets,
-} from "../../core/search/dangling-targets.ts";
-import { CountGuardError } from "../../core/brain/count-guard.ts";
-import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
-import { pageSlice } from "../../core/brain/offset-cursor.ts";
-import {
+  ScaffoldStubError,
   CreateNoteError,
   CREATE_NOTE_IF_EXISTS,
   type CreateNoteIfExists,
-} from "../../core/brain/notes/create-note.ts";
+} from "../../core/paths/index.ts";
+import type {
+  NoteLifecycleResult,
+  NoteReferenceReport,
+  FolderLifecycleResult,
+} from "../../core/brain/notes/index.ts";
+import { CountGuardError } from "../../core/brain/count-guard.ts";
+import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
+import { pageSlice } from "../../core/brain/offset-cursor.ts";
 import { MCPError } from "../protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../../core/serving/index.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
@@ -202,6 +194,11 @@ async function toolBrainNoteLifecycle(
   const deleteLinked = coerceBoolOptional(args, "delete_linked");
   const { expect, strict } = readCountGuardArgs(args);
 
+  const { noteRefreshOperations } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .freshness();
   try {
     // What the note and folder targets and the link retarget read, loaded
     // here, where the tool runs.
@@ -211,6 +208,11 @@ async function toolBrainNoteLifecycle(
     // folder action sent to the file module would be refused
     // `wrong_action` - the action exists and the caller named it
     // correctly, so it runs where it lives.
+    const { folderLifecycle, isFolderLifecycleAction, noteLifecycle } = await (
+      await import("../../core/brain/notes/index.ts")
+    )
+      .openNotes()
+      .lifecycle();
     if (isFolderLifecycleAction(action)) {
       // Refused rather than dropped, the file surface's own rule for a
       // flag whose action cannot honour it: a folder action is never a
@@ -226,7 +228,9 @@ async function toolBrainNoteLifecycle(
       }
       const res = await folderLifecycle(ctx.vault, {
         configPath: ctx.configPath ?? defaultConfigPath(),
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(
+          await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
+        ),
         policy,
         refreshSpawn: hostFreshenSpawn,
         platformDirsEnv: processDirsEnv(),
@@ -250,7 +254,9 @@ async function toolBrainNoteLifecycle(
       ctx.vault,
       {
         configPath: ctx.configPath ?? defaultConfigPath(),
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(
+          await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
+        ),
         policy,
         refreshSpawn: hostFreshenSpawn,
         platformDirsEnv: processDirsEnv(),
@@ -420,6 +426,11 @@ async function toolBrainScaffoldStub(
 
   assertArgumentsMatchAction(args, action);
 
+  const { listDanglingTargets, DANGLING_SCAN_DEFAULT_LIMIT } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .links();
   if (action === STUB_SCAFFOLD_ACTION.list) {
     const limit = coerceNonNegativeInteger(STUB_TOOL, "limit", args["limit"]);
     const offset = cursorOffsetArg(STUB_TOOL, args);
@@ -437,6 +448,7 @@ async function toolBrainScaffoldStub(
       {
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
+        searchOperations: await searchConfigOperations(defaultConfigPath()),
         limit: Number.MAX_SAFE_INTEGER,
         ownerScope: gatedOwnerScopeView(
           ctx.vault,
@@ -487,7 +499,13 @@ async function toolBrainScaffoldStub(
   // occupied-target refusal names no note it may not read.
   const readable = readableAtContextReachOrUndefined(ctx);
   try {
-    const res = scaffoldStub(ctx.vault, {
+    const { scaffoldStub } = await (
+      await import("../../core/brain/notes/index.ts")
+    )
+      .openNotes()
+      .scaffold();
+    // The title lookup takes an absolute vault root (the paths door).
+    const res = scaffoldStub(absoluteVaultRoot(ctx.vault), {
       policy: {
         ...(await openRulePolicy()),
         ...(await (await import("../rule-claims-operations.ts")).noteWriteOperations()),

@@ -6,26 +6,46 @@
  */
 
 import { createHash } from "node:crypto";
+import type { SearchConfigOperations } from "./types.ts";
 import { statSync } from "node:fs";
 
-import { resolveDefaultConfigPath, type PlatformDirsEnv } from "../paths/index.ts";
+import {
+  requirePolicyOperations,
+  resolveDefaultConfigPath,
+  type PlatformDirsEnv,
+  type OwnerProtection,
+} from "../paths/index.ts";
 import type { StampTokens } from "../integrity/index.ts";
 import { vaultRelative } from "../path-safety.ts";
-import { resolveSearchConfig } from "./search-config.ts";
+import { resolveSearchConfig, SEARCH_CONFIG_MEMBERS } from "./search-config.ts";
 import { peekCorpusGenerationSync } from "./store.ts";
 import { brainConfigPath, brainDirs } from "../brain/paths.ts";
-import { loadIntegrityConfigSafe } from "../brain/policy/config-exports.ts";
-import { brainSettingsFromStore } from "../brain/policy/load.ts";
-import { readBrainSettingsFromStore } from "../brain/policy/settings-source.ts";
-import type { MemoryPage } from "../rules/memory-pages.ts";
-import { listPreferenceFiles } from "../rules/preferences-collect.ts";
+import type { PolicySettingReadsGroup } from "../brain/policy/index.ts";
+import type { MemoryPage, RulesRecordReadsGroup } from "../rules/index.ts";
 import { formatFrontmatter } from "../vault.ts";
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
 import {
   CORPUS_GENERATION_UNREADABLE,
   PACK_STAMP_FIELD,
   type ContextPackStamp,
 } from "../brain/pack-stamp.ts";
+
+/**
+ * The setting and rule page reads a stamp takes from its caller (policy
+ * group `settingReads`, rules group `recordReads`).
+ */
+export type PackStampReads = Pick<
+  PolicySettingReadsGroup,
+  "loadIntegrityConfigSafe" | "readBrainSettingsFromStore" | "readSettingsInStore"
+> &
+  Pick<RulesRecordReadsGroup, "listPreferenceFiles">;
+
+/** The members of {@link PackStampReads} every stamp requires before the first read. */
+export const PACK_STAMP_READ_MEMBERS: ReadonlyArray<keyof PackStampReads> = Object.freeze([
+  "listPreferenceFiles",
+  "loadIntegrityConfigSafe",
+  "readBrainSettingsFromStore",
+  "readSettingsInStore",
+]);
 
 const DIGEST_FIELD_SEP = "\0";
 const UNSTATTABLE = "-1";
@@ -41,19 +61,19 @@ const BRAIN_TREE_DIGEST_CHARS = 16;
  * guaranteed stable across filesystems, and an unstable digest would
  * invalidate every cache entry at random.
  */
-function brainTreeToken(vault: string, configPath: string): string {
+function brainTreeToken(vault: string, configPath: string, reads: PackStampReads): string {
   const dirs = brainDirs(vault);
   const lines: string[] = [];
   for (const dir of [dirs.preferences, dirs.retired]) {
-    for (const file of listPreferenceFiles(dir)) {
+    for (const file of reads.listPreferenceFiles(dir)) {
       lines.push(file.page === undefined ? digestLine(vault, file.path) : storedLine(file.page));
     }
   }
   // The config the pack reads. Always digested, present or not: an
   // ABSENT config is a state, and creating one must move the token.
   lines.push(
-    brainSettingsFromStore(vault, configPath)
-      ? storeSettingsLine(configPath)
+    reads.readSettingsInStore(vault, configPath)
+      ? storeSettingsLine(configPath, reads)
       : digestLine(vault, brainConfigPath(vault)),
   );
   lines.sort();
@@ -69,11 +89,11 @@ function brainTreeToken(vault: string, configPath: string): string {
  * setting changed in the store moves the token as an edited `_brain.yaml`
  * does. Settings that cannot be read are a state of their own.
  */
-function storeSettingsLine(configPath: string): string {
+function storeSettingsLine(configPath: string, reads: PackStampReads): string {
   let digest = UNSTATTABLE;
   try {
     digest = createHash("sha256")
-      .update(JSON.stringify(readBrainSettingsFromStore({ configPath }).config))
+      .update(JSON.stringify(reads.readBrainSettingsFromStore({ configPath }).config))
       .digest("hex");
   } catch {
     /* recorded as UNSTATTABLE above - a state, not an omission */
@@ -112,7 +132,11 @@ function digestLine(vault: string, path: string): string {
 }
 
 export interface PackStampSourceOptions {
+  /** The setting and rule page reads, composed by the caller. */
+  readonly reads: PackStampReads;
   readonly protectToOwner: OwnerProtection;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   readonly platformDirsEnv: PlatformDirsEnv;
   /**
    * Config file to resolve the index location and the settings through.
@@ -143,20 +167,30 @@ function packIndexPath(
   configPath: string,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
+  searchOperations: SearchConfigOperations,
 ): string {
   return resolveSearchConfig({
     vault,
     configPath,
     protectToOwner,
+    searchOperations,
     platformDirsEnv,
   }).dbPath;
 }
 
 /** The live tokens for `vault`, right now. */
 export function packStampTokens(vault: string, opts: PackStampSourceOptions): StampTokens {
+  requirePolicyOperations(opts?.reads, PACK_STAMP_READ_MEMBERS, "packStampTokens");
+  requirePolicyOperations(opts.searchOperations, SEARCH_CONFIG_MEMBERS.always, "packStampTokens");
   const configPath = packConfigPath(opts);
   const peek = peekCorpusGenerationSync(
-    packIndexPath(vault, configPath, opts.protectToOwner, opts.platformDirsEnv),
+    packIndexPath(
+      vault,
+      configPath,
+      opts.protectToOwner,
+      opts.platformDirsEnv,
+      opts.searchOperations,
+    ),
   );
   const corpusGeneration =
     peek.kind === "read"
@@ -166,7 +200,7 @@ export function packStampTokens(vault: string, opts: PackStampSourceOptions): St
         : null;
   return Object.freeze({
     [PACK_STAMP_FIELD.corpusGeneration]: corpusGeneration,
-    [PACK_STAMP_FIELD.brainTree]: brainTreeToken(vault, configPath),
+    [PACK_STAMP_FIELD.brainTree]: brainTreeToken(vault, configPath, opts.reads),
   });
 }
 
@@ -184,7 +218,9 @@ export function buildPackStamp(
   now: Date,
   opts: PackStampSourceOptions,
 ): ContextPackStamp {
-  const validitySeconds = loadIntegrityConfigSafe(
+  requirePolicyOperations(opts?.reads, PACK_STAMP_READ_MEMBERS, "buildPackStamp");
+  requirePolicyOperations(opts.searchOperations, SEARCH_CONFIG_MEMBERS.always, "buildPackStamp");
+  const validitySeconds = opts.reads.loadIntegrityConfigSafe(
     vault,
     packConfigPath(opts),
   ).pack_validity_seconds;

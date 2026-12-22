@@ -18,7 +18,7 @@
 
 import { isOwnerVisible, pageOwner } from "../graph/agent-scope.ts";
 import type { ArtifactRef, ArtifactRefView } from "../brain/artifact-ref-view.ts";
-import { remoteDenyVisibilityTokens } from "../graph/privacy-markers.ts";
+import { remoteDenyVisibilityTokens } from "../paths/index.ts";
 import { isRemotelyReadable, REMOTE_DENY_VISIBILITY_TOKEN } from "../graph/visibility.ts";
 import type { TransportReach } from "../graph/transport-reach.ts";
 import { memoryFromStore, type StoreMemoryPage, storeRecordPages } from "./memory-pages.ts";

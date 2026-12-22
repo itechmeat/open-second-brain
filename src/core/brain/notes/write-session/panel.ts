@@ -23,10 +23,12 @@ import {
   resolveNow,
   sessionEnvelope,
   requireSessionBindingPolicy,
+  requireSessionSubmitPolicy,
   submitToSession,
   DEFAULT_RETRY_CAP,
   DEFAULT_TTL_MS,
   type SessionBindingPolicy,
+  type SessionSubmitPolicy,
 } from "./engine.ts";
 import { createWriteSession, saveWriteSession } from "./store.ts";
 import { loadPersonas } from "./personas.ts";
@@ -43,7 +45,6 @@ import {
   summarizePrefixPass,
   type PromptPrefix,
 } from "../prompt-prefix.ts";
-import { isoSecond } from "../../time.ts";
 import {
   assertCreateMatchAtReach,
   assertLaneWriteAtReach,
@@ -54,6 +55,7 @@ import type {
   WriteSessionPersona,
   WriteSessionRecord,
 } from "./types.ts";
+import { isoSecondAt } from "../../../paths/index.ts";
 
 /** Per-step text cap - a lens answer, not an essay collection. */
 export const PANEL_STEP_MAX_CHARS = 8000;
@@ -272,8 +274,8 @@ export interface DispatchSubmitInput {
   readonly now?: string;
   /** Forwarded to the panel flow; ignored for artifact sessions. */
   readonly promptPrefixMetric?: boolean;
-  /** The write binding the commit reads from its caller. */
-  readonly policy: SessionBindingPolicy;
+  /** The operations the submit of either kind reads from its caller. */
+  readonly policy: SessionSubmitPolicy;
 }
 
 /**
@@ -282,7 +284,7 @@ export interface DispatchSubmitInput {
  * panel flow based on the stored session kind.
  */
 export function dispatchSubmit(vault: string, input: DispatchSubmitInput): WriteSessionEnvelope {
-  requireSessionBindingPolicy(input.policy, "dispatchSubmit");
+  requireSessionSubmitPolicy(input.policy, "dispatchSubmit");
   const now = resolveNow(input.now);
   const session = loadLiveSession(vault, input.sessionId, now);
   if (session.kind === "panel") {
@@ -325,7 +327,7 @@ function emitPanelPrefixMetric(
   emitPromptPrefixMetric(
     vault,
     {
-      runAt: isoSecond(new Date(now)),
+      runAt: isoSecondAt({ nowMs: Date.parse(now) }),
       summary: summarizePrefixPass({ kind: "write_session", prefixes }),
     },
     gate,

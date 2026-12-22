@@ -14,17 +14,17 @@ beforeEach(() => {
   writeFileSync(configPath, `vault: "${vault}"\n`, "utf8");
 });
 
-afterEach(() => {
+afterEach(async () => {
   rmSync(vault, { recursive: true, force: true });
 });
 
-function stepById(vaultDir: string, id: string) {
-  const checklist = buildOnboardingChecklist(vaultDir, { configPath, env: {} });
+async function stepById(vaultDir: string, id: string) {
+  const checklist = await buildOnboardingChecklist(vaultDir, { configPath, env: {} });
   return checklist.steps.find((s) => s.id === id)!;
 }
 
-test("a bare initialized vault marks config done and later steps todo", () => {
-  const checklist = buildOnboardingChecklist(vault, { configPath, env: {} });
+test("a bare initialized vault marks config done and later steps todo", async () => {
+  const checklist = await buildOnboardingChecklist(vault, { configPath, env: {} });
   const byId = new Map(checklist.steps.map((s) => [s.id, s]));
   expect(byId.get("vault_configured")!.done).toBe(true);
   expect(byId.get("build_index")!.done).toBe(false);
@@ -35,26 +35,26 @@ test("a bare initialized vault marks config done and later steps todo", () => {
   expect(checklist.complete).toBe(false);
 });
 
-test("a built search index flips the index step to done", () => {
-  expect(stepById(vault, "build_index").done).toBe(false);
+test("a built search index flips the index step to done", async () => {
+  expect((await stepById(vault, "build_index")).done).toBe(false);
   mkdirSync(join(vault, ".open-second-brain"), { recursive: true });
   writeFileSync(join(vault, ".open-second-brain", "brain.sqlite"), "x", "utf8");
-  expect(stepById(vault, "build_index").done).toBe(true);
+  expect((await stepById(vault, "build_index")).done).toBe(true);
 });
 
-test("a configured agent name flips the agent step to done", () => {
+test("a configured agent name flips the agent step to done", async () => {
   writeFileSync(configPath, `vault: "${vault}"\nagent_name: "claude-dev"\n`, "utf8");
-  expect(stepById(vault, "agent_name").done).toBe(true);
+  expect((await stepById(vault, "agent_name")).done).toBe(true);
 });
 
-test("recording a first preference flips the feedback step to done", () => {
-  expect(stepById(vault, "first_feedback").done).toBe(false);
+test("recording a first preference flips the feedback step to done", async () => {
+  expect((await stepById(vault, "first_feedback")).done).toBe(false);
   mkdirSync(join(vault, "Brain", "preferences"), { recursive: true });
   writeFileSync(join(vault, "Brain", "preferences", "pref-x.md"), "---\nid: pref-x\n---\n", "utf8");
-  expect(stepById(vault, "first_feedback").done).toBe(true);
+  expect((await stepById(vault, "first_feedback")).done).toBe(true);
 });
 
-test("a local embedding provider is semantic-ready without an API key", () => {
+test("a local embedding provider is semantic-ready without an API key", async () => {
   writeFileSync(
     configPath,
     `vault: "${vault}"\nsearch_semantic_enabled: "true"\nembedding_provider: "local"\n`,
@@ -62,11 +62,11 @@ test("a local embedding provider is semantic-ready without an API key", () => {
   );
   // No embedding key, but a local provider needs none - the optional semantic
   // step is satisfied, matching the runtime-notice logic.
-  expect(stepById(vault, "semantic_search").done).toBe(true);
+  expect((await stepById(vault, "semantic_search")).done).toBe(true);
 });
 
-test("the checklist renders a human-readable block with checkboxes and commands", () => {
-  const checklist = buildOnboardingChecklist(vault, { configPath, env: {} });
+test("the checklist renders a human-readable block with checkboxes and commands", async () => {
+  const checklist = await buildOnboardingChecklist(vault, { configPath, env: {} });
   const text = renderOnboardingChecklist(checklist);
   expect(text).toContain("Next steps:");
   expect(text).toContain("[x]"); // config done
@@ -74,10 +74,10 @@ test("the checklist renders a human-readable block with checkboxes and commands"
   expect(text).toContain("o2b search index");
 });
 
-test("each optional step is tagged once, and the feedback command spells out its flags", () => {
+test("each optional step is tagged once, and the feedback command spells out its flags", async () => {
   for (const vaultDir of [vault, null]) {
     const text = renderOnboardingChecklist(
-      buildOnboardingChecklist(vaultDir, { configPath, env: {} }),
+      await buildOnboardingChecklist(vaultDir, { configPath, env: {} }),
     );
     expect(text).not.toContain("(optional) (optional)");
     expect(text).toContain("o2b brain feedback --signal positive --topic <topic> --principle");

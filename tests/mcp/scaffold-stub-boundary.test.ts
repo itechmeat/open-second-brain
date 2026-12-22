@@ -44,6 +44,7 @@ import { MCPError } from "../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 let vault: string;
 let configHome: string;
@@ -176,8 +177,8 @@ describe("arguments that belong to the other action (D)", () => {
  */
 describe("limit is applied after the ownership filter", () => {
   test("a scoped caller gets the limit it asked for, not the limit minus what was hidden", async () => {
-    const { indexVault, resolveSearchConfig } =
-      await import("../../src/core/search/search-config.ts");
+    const { resolveSearchConfig } = await import("../../src/core/search/search-config.ts");
+    const { indexVault } = await import("../../src/core/search/indexer.ts");
     const configPath = ctx.configPath!;
 
     // Three dangling targets from an owner-A note, sorting FIRST, plus
@@ -194,6 +195,7 @@ describe("limit is applied after the ownership filter", () => {
     );
     await indexVault(
       resolveSearchConfig({
+        searchOperations,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault,

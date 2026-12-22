@@ -33,10 +33,13 @@ import {
   summarizeMcpRouteLatency,
   type McpRouteLatencySummary,
 } from "../brain/mcp-route-metrics.ts";
-import { loadSchemaPack } from "../claims/schema-pack.ts";
+import type { ClaimsSchemaPackGroup } from "../claims/index.ts";
 import { marginalValueStop, type RetrievalPlanMarginalStop } from "../brain/marginal-value-stop.ts";
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import {
+  requirePolicyOperations,
+  type OwnerProtection,
+  type PlatformDirsEnv,
+} from "../paths/index.ts";
 
 // ----- Tunables -------------------------------------------------------------
 
@@ -115,6 +118,8 @@ export interface RetrievalPlanPack {
 }
 
 export interface RetrievalPlanDeps {
+  /** The schema pack read (claims group `schemaPack`), supplied by the caller. */
+  readonly loadSchemaPack: ClaimsSchemaPackGroup["loadSchemaPack"];
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
   /** Context pack producer, supplied by the caller. */
@@ -146,7 +151,10 @@ export interface RetrievalPlanDeps {
 
 // ----- Composition ----------------------------------------------------------
 
-function summarySurfaceVocabulary(vault: string): ReadonlySet<string> {
+function summarySurfaceVocabulary(
+  vault: string,
+  loadSchemaPack: ClaimsSchemaPackGroup["loadSchemaPack"],
+): ReadonlySet<string> {
   try {
     return new Set(loadSchemaPack(vault).vocabulary.page_types.map((t) => t.toLowerCase()));
   } catch {
@@ -194,8 +202,9 @@ export function buildRetrievalPlan(
   question: string,
   deps: RetrievalPlanDeps,
 ): RetrievalPlanAdvice {
+  requirePolicyOperations(deps, ["loadSchemaPack"], "buildRetrievalPlan");
   const budget = Math.max(1, Math.floor(deps.tokenBudget ?? DEFAULT_PLAN_TOKEN_BUDGET));
-  const vocab = deps.surfaceVocabulary ?? summarySurfaceVocabulary(vault);
+  const vocab = deps.surfaceVocabulary ?? summarySurfaceVocabulary(vault, deps.loadSchemaPack);
   const queryPlan = buildQueryPlan(question, [], null, vocab);
 
   const pack = deps.pack(vault, budget, deps.agentScope, deps.protectToOwner, deps.platformDirsEnv);

@@ -30,6 +30,7 @@ import { runCli } from "../helpers/run-cli.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -430,6 +431,7 @@ describe("o2b brain explorer --export privacy denials", () => {
       stripTimestamp(
         renderExportedHtml(
           collectExplorerData(vault, {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
           }),
@@ -448,7 +450,7 @@ describe("o2b brain explorer (live) store group", () => {
     // lock directory would sit - the throw shape whose fs message
     // embeds the full resolved host path.
     const { resolveSearchConfig } = await import("../../src/core/search/search-config.ts");
-    const lockPath = `${resolveSearchConfig({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv(), vault, configPath: config }).dbPath}.lock`;
+    const lockPath = `${resolveSearchConfig({ searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv(), vault, configPath: config }).dbPath}.lock`;
     mkdirSync(dirname(lockPath), { recursive: true });
     symlinkSync(lockPath, lockPath);
 

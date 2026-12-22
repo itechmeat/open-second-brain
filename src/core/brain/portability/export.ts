@@ -29,11 +29,10 @@ import { isStoreOnly } from "../../store/store-only.ts";
 import { toPosix } from "../../path-safety.ts";
 import type { FrontmatterMap } from "../../types.ts";
 import { hostPathFreeReason } from "../host-path-free.ts";
-import { legacyMemoryPage, storeMemoryPages } from "../../rules/memory-pages.ts";
-import { parsePreferenceMeta } from "../../rules/preference.ts";
+import type { RulesPagesGroup, RulesPreferencesGroup } from "../../rules/index.ts";
 import { brainDirs } from "../paths.ts";
-import { vaultDisplayName } from "../notes/templates.ts";
-import { isoSecondAt } from "../../paths/index.ts";
+import { vaultDisplayName } from "../manifest.ts";
+import { isoSecondAt, requirePolicyOperations } from "../../paths/index.ts";
 import { BRAIN_PREFERENCE_STATUS, type BrainPreference } from "../types.ts";
 import {
   hasPrivacyDenyMarker,
@@ -43,6 +42,17 @@ import {
 import { REMOTE_DENY_VISIBILITY_TOKEN, normToken, pageVisibility } from "../../graph/visibility.ts";
 
 export const BRAIN_EXPORT_SCHEMA_VERSION = 1 as const;
+
+/** The rules operations the walk over the preferences reads from its caller. */
+export type PreferenceRowPort = Pick<RulesPagesGroup, "legacyMemoryPage" | "storeMemoryPages"> &
+  Pick<RulesPreferencesGroup, "parsePreferenceMeta">;
+
+/** Every member of {@link PreferenceRowPort}, checked before the first read. */
+export const PREFERENCE_ROW_MEMBERS: ReadonlyArray<keyof PreferenceRowPort> = Object.freeze([
+  "legacyMemoryPage",
+  "storeMemoryPages",
+  "parsePreferenceMeta",
+]);
 
 /**
  * Why the collector denied a preference from the shared lanes. One value
@@ -312,8 +322,11 @@ export function deniedReservationKey(meta: FrontmatterMap): PreferenceDenyKey | 
  * @throws PreferenceParseError when any `pref-*.md` in the directory
  * cannot be parsed into a row.
  */
-export function collectExportRows(vault: string): ReadonlyArray<ExportedPreferenceRow> {
-  const { rows, failures } = collectPreferenceRows(vault);
+export function collectExportRows(
+  vault: string,
+  policy: PreferenceRowPort,
+): ReadonlyArray<ExportedPreferenceRow> {
+  const { rows, failures } = collectPreferenceRows(vault, policy);
   if (failures.length > 0) throw new PreferenceParseError(failures);
   return rows;
 }
@@ -342,11 +355,17 @@ export function collectExportRows(vault: string): ReadonlyArray<ExportedPreferen
  * still parsed whole into `rows`; see {@link PreferenceCollection} for
  * why the split lives beside the rows and not inside them.
  */
-export function collectPreferenceRows(vault: string): PreferenceCollection {
+export function collectPreferenceRows(
+  vault: string,
+  policy: PreferenceRowPort,
+): PreferenceCollection {
+  // Before the first read, and outside the per-row failures below: a
+  // missing operation is a caller defect, never an unreadable preference.
+  requirePolicyOperations(policy, PREFERENCE_ROW_MEMBERS, "collectPreferenceRows");
   const dir = brainDirs(vault).preferences;
   // D14 item 12: an export reads the folds once the machine is switched,
   // and keeps the legacy page layout as its interchange format.
-  const stored = storeMemoryPages(vault, "preferences");
+  const stored = policy.storeMemoryPages(vault, "preferences");
   if (stored === null && !existsSync(dir)) return { rows: [], failures: [], denied: [] };
   const rows: ExportedPreferenceRow[] = [];
   const failures: PreferenceParseFailure[] = [];
@@ -370,7 +389,7 @@ export function collectPreferenceRows(vault: string): PreferenceCollection {
   for (const name of entries) {
     if (!name.startsWith("pref-") || !name.endsWith(".md")) continue;
     const abs = join(dir, name);
-    const page = storedByName?.get(name) ?? legacyMemoryPage(vault, "preferences", name);
+    const page = storedByName?.get(name) ?? policy.legacyMemoryPage(vault, "preferences", name);
     const record = (err: unknown): void => {
       const rel = toPosix(relative(vault, abs));
       // The parser's own message carries the absolute host path
@@ -382,7 +401,7 @@ export function collectPreferenceRows(vault: string): PreferenceCollection {
     };
     let pref: BrainPreference;
     try {
-      pref = parsePreferenceMeta(page.read()[0], abs);
+      pref = policy.parsePreferenceMeta(page.read()[0], abs);
     } catch (err) {
       record(err);
       continue;
@@ -456,11 +475,14 @@ function toRow(p: BrainPreference, body: string): ExportedPreferenceRow {
  * answer - the knowledge pack's selector resolution, which reports a
  * reserved rule as a named block rather than an unmatched selector.
  */
-export function collectExportRowsWithDenials(vault: string): {
+export function collectExportRowsWithDenials(
+  vault: string,
+  policy: PreferenceRowPort,
+): {
   readonly rows: ReadonlyArray<ExportedPreferenceRow>;
   readonly denied: ReadonlyArray<PreferenceDenial>;
 } {
-  const { rows, failures, denied } = collectPreferenceRows(vault);
+  const { rows, failures, denied } = collectPreferenceRows(vault, policy);
   if (failures.length > 0) throw new PreferenceParseError(failures);
   return { rows, denied };
 }
@@ -472,11 +494,14 @@ export function collectExportRowsWithDenials(vault: string): {
  * collector keeps `rows` complete for the import topic maps; the shared
  * lanes narrow here, where the omission is at hand to be named.
  */
-export function collectSharedExportRows(vault: string): {
+export function collectSharedExportRows(
+  vault: string,
+  policy: PreferenceRowPort,
+): {
   readonly rows: ReadonlyArray<ExportedPreferenceRow>;
   readonly denied: ReadonlyArray<PreferenceDenial>;
 } {
-  const { rows, denied } = collectExportRowsWithDenials(vault);
+  const { rows, denied } = collectExportRowsWithDenials(vault, policy);
   const reserved = new Set(denied.map((d) => d.id));
   return { rows: rows.filter((row) => !reserved.has(row.id)), denied };
 }
@@ -499,8 +524,11 @@ export function preferenceDenialNotice(denied: ReadonlyArray<PreferenceDenial>):
   );
 }
 
-export function exportPreferencesJson(vault: string): ExportedPreferencesJson {
-  const { rows, denied } = collectSharedExportRows(vault);
+export function exportPreferencesJson(
+  vault: string,
+  policy: PreferenceRowPort,
+): ExportedPreferencesJson {
+  const { rows, denied } = collectSharedExportRows(vault, policy);
   return Object.freeze({
     schema: BRAIN_EXPORT_SCHEMA_VERSION,
     generated_at: isoSecondAt({ nowMs: Date.now() }),
@@ -542,8 +570,11 @@ export interface LlmsTxtExport {
  * the omissions beside the text so a caller can name them, the same
  * additive report the json envelope carries.
  */
-export function exportPreferencesLlmsTxtDetailed(vault: string): LlmsTxtExport {
-  const { rows, denied } = collectSharedExportRows(vault);
+export function exportPreferencesLlmsTxtDetailed(
+  vault: string,
+  policy: PreferenceRowPort,
+): LlmsTxtExport {
+  const { rows, denied } = collectSharedExportRows(vault, policy);
   const name = vaultDisplayName(vault);
   // A store-only machine keeps its preferences as brain store records, so
   // the header points at the store, not at a directory nothing writes.
@@ -585,6 +616,6 @@ export function exportPreferencesLlmsTxtDetailed(vault: string): LlmsTxtExport {
  * silently - so a caller that must name what stayed out uses
  * {@link exportPreferencesLlmsTxtDetailed}.
  */
-export function exportPreferencesLlmsTxt(vault: string): string {
-  return exportPreferencesLlmsTxtDetailed(vault).text;
+export function exportPreferencesLlmsTxt(vault: string, policy: PreferenceRowPort): string {
+  return exportPreferencesLlmsTxtDetailed(vault, policy).text;
 }

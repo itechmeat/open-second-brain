@@ -6,7 +6,16 @@
  */
 
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -14,6 +23,7 @@ import {
   VAULT_POINTER_FILE,
   findVaultPointer,
   readVaultPointer,
+  resolvePointerVault,
 } from "../../../src/core/paths/index.ts";
 import {
   linkedProjectsStatus,
@@ -21,7 +31,6 @@ import {
   projectsRegistryPath,
   registerLinkedProject,
   removeVaultPointer,
-  resolvePointerVault,
   unregisterLinkedProject,
   writeVaultPointer,
 } from "../../../src/core/brain/portability/pointer.ts";
@@ -112,6 +121,42 @@ test("resolvePointerVault is fail-soft when the pointed vault is gone", () => {
   rmSync(vault, { recursive: true, force: true });
   expect(resolvePointerVault(project)).toBeNull();
 });
+
+test("resolvePointerVault refuses a file at the vault path", () => {
+  writeVaultPointer(project, vault);
+  rmSync(vault, { recursive: true, force: true });
+  writeFileSync(vault, "no folder");
+  expect(resolvePointerVault(project)).toBeNull();
+});
+
+test.skipIf(process.platform === "win32")(
+  "resolvePointerVault follows a link to a vault folder and refuses a dangling one",
+  () => {
+    const link = join(tmp, "vault-link");
+    symlinkSync(vault, link);
+    writeVaultPointer(project, link);
+    expect(resolvePointerVault(project)).toBe(link);
+    rmSync(vault, { recursive: true, force: true });
+    expect(resolvePointerVault(project)).toBeNull();
+  },
+);
+
+test.skipIf(CHMOD_CANNOT_DENY)(
+  "resolvePointerVault reads a vault path it cannot examine as no vault",
+  () => {
+    const sealed = join(tmp, "sealed");
+    const inside = join(sealed, "vault");
+    mkdirSync(inside, { recursive: true });
+    writeVaultPointer(project, inside);
+    chmodSync(sealed, 0o000);
+    try {
+      expect(resolvePointerVault(project)).toBeNull();
+    } finally {
+      chmodSync(sealed, 0o700);
+    }
+    expect(resolvePointerVault(project)).toBe(inside);
+  },
+);
 
 // ── resolveVault integration ────────────────────────────────────────────────
 

@@ -57,6 +57,8 @@ import { SHORT_NAME_SPELLINGS } from "../../../../src/core/short-name.ts";
 import { attachTrustMetadata } from "../../../../src/core/search/result-filters.ts";
 import type { BrainSearchResult } from "../../../../src/core/search/types.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
+import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
+import { recordReads } from "../../../helpers/search-ports.ts";
 
 let root: string;
 let src: string;
@@ -130,7 +132,7 @@ function seedSource(): void {
 
 /** Export `selectors` from the source vault into `packDir` (no egress redaction). */
 function exportPack(selectors: ReadonlyArray<string>, name = "team-rules"): void {
-  const selected = selectKnowledgePack(src, selectors);
+  const selected = selectKnowledgePack(src, selectors, { policy: testPortabilityPolicy });
   const sealed = sealKnowledgePack({
     name,
     version: "1.0.0",
@@ -165,7 +167,9 @@ function searchHit(path: string): BrainSearchResult {
 describe("export", () => {
   test("carries only the selected subset and blocks private entries", () => {
     seedSource();
-    const selected = selectKnowledgePack(src, ["topic:writing", "tag:ops"]);
+    const selected = selectKnowledgePack(src, ["topic:writing", "tag:ops"], {
+      policy: testPortabilityPolicy,
+    });
 
     expect(selected.preferences.map((row) => row.id)).toEqual(["pref-writing-rule"]);
     expect(selected.okfManifest.pages.map((p) => p.path)).toEqual(["Notes/runbook.md"]);
@@ -182,10 +186,14 @@ describe("export", () => {
 
   test("a selector that matches nothing is refused", () => {
     seedSource();
-    expect(() => selectKnowledgePack(src, ["pref-writing-rule", "tag:nope"])).toThrow(
+    expect(() =>
+      selectKnowledgePack(src, ["pref-writing-rule", "tag:nope"], {
+        policy: testPortabilityPolicy,
+      }),
+    ).toThrow(KnowledgePackError);
+    expect(() => selectKnowledgePack(src, [], { policy: testPortabilityPolicy })).toThrow(
       KnowledgePackError,
     );
-    expect(() => selectKnowledgePack(src, [])).toThrow(KnowledgePackError);
   });
 
   test("an informal privacy marker blocks a page that declares no visibility", () => {
@@ -198,7 +206,7 @@ describe("export", () => {
     // A marker-only page resolves to no `visibility:` token at all, so a
     // declaration-only gate would ship it, body included, to a shared
     // export. The marker denies a remote read all the same.
-    const selected = selectKnowledgePack(src, ["tag:ops"]);
+    const selected = selectKnowledgePack(src, ["tag:ops"], { policy: testPortabilityPolicy });
     expect(selected.okfManifest.pages.map((p) => p.path)).toEqual(["Notes/runbook.md"]);
     expect(selected.blocked).toContainEqual({
       kind: "page",
@@ -217,7 +225,9 @@ describe("export", () => {
     pref(src, { slug: "marked-rule", topic: "writing" });
     stampPrefMarker(src, "marked-rule", "access: private");
 
-    const selected = selectKnowledgePack(src, ["pref-marked-rule", "pref-writing-rule"]);
+    const selected = selectKnowledgePack(src, ["pref-marked-rule", "pref-writing-rule"], {
+      policy: testPortabilityPolicy,
+    });
     expect(selected.preferences.map((row) => row.id)).toEqual(["pref-writing-rule"]);
     expect(selected.blocked).toContainEqual({
       kind: "preference",
@@ -236,9 +246,9 @@ describe("export", () => {
     // The every-entry-blocked path must still read correctly when the
     // only selected entry was withheld by the privacy markers rather
     // than by an owner claim.
-    expect(() => selectKnowledgePack(src, ["pref-marked-rule"])).toThrow(
-      "every selected entry was blocked as private; nothing is left to pack",
-    );
+    expect(() =>
+      selectKnowledgePack(src, ["pref-marked-rule"], { policy: testPortabilityPolicy }),
+    ).toThrow("every selected entry was blocked as private; nothing is left to pack");
   });
 });
 
@@ -260,7 +270,9 @@ describe("a pack built by a released version (short-name rename)", () => {
       const released = readKnowledgePack(packDir);
       expect(released.integrity.verified).toBe(true);
       expect(released.manifest.integrity.digest).toBe(builtNow.manifest.integrity.digest);
-      expect(previewKnowledgePack(dest, released).integrity.verified).toBe(true);
+      expect(previewKnowledgePack(dest, released, testPortabilityPolicy).integrity.verified).toBe(
+        true,
+      );
     }
   });
 });
@@ -280,7 +292,7 @@ describe("preview", () => {
     pref(dest, { slug: "local-writing", topic: "Writing" });
     page(dest, "Notes/runbook.md", "local copy\n");
 
-    const preview = previewKnowledgePack(dest, readKnowledgePack(packDir));
+    const preview = previewKnowledgePack(dest, readKnowledgePack(packDir), testPortabilityPolicy);
 
     expect(preview.name).toBe("team-rules");
     expect(preview.integrity.verified).toBe(true);
@@ -313,7 +325,7 @@ describe("preview", () => {
       installKnowledgePack(
         dest,
         pack,
-        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        { policy: testPortabilityPolicy, platformDirsEnv: processDirsEnv() },
         defaultConfigPath(),
       ),
     ).toThrow(KnowledgePackError);
@@ -340,7 +352,7 @@ describe("install", () => {
     const result = installKnowledgePack(
       dest,
       readKnowledgePack(packDir),
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), now },
+      { policy: testPortabilityPolicy, platformDirsEnv: processDirsEnv(), now },
       defaultConfigPath(),
     );
 
@@ -361,7 +373,7 @@ describe("install", () => {
 
     // Provenance where it is already surfaced: the preference query and
     // search trust metadata.
-    const queried = queryByPreference(dest, "pref-writing-rule").preference;
+    const queried = queryByPreference(dest, "pref-writing-rule", recordReads).preference;
     expect("knowledge_pack" in queried ? queried.knowledge_pack : null).toBe(result.stamp);
     const [hit, local] = attachTrustMetadata(dest, [
       searchHit(`${OKF_REVIEW_REL}/Notes/runbook.md`),
@@ -380,7 +392,7 @@ describe("install", () => {
     const result = installKnowledgePack(
       dest,
       readKnowledgePack(packDir),
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testPortabilityPolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
 
@@ -466,7 +478,7 @@ describe("install", () => {
       dest,
       readKnowledgePack(packDir),
       {
-        policy: testRulePolicy,
+        policy: testPortabilityPolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date("2026-07-01T00:00:00Z"),
       },
@@ -486,7 +498,9 @@ describe("install", () => {
     expect(planted.tags).not.toContain("brain/pinned-by-owner");
 
     // The victim pack's uninstall sees only the victim's own entry.
-    const plan = uninstallKnowledgePack(dest, "victim", SNAPSHOT_GATE);
+    const plan = uninstallKnowledgePack(dest, "victim", SNAPSHOT_GATE, {
+      policy: testPortabilityPolicy,
+    });
     expect(plan.remove.map((e) => e.path)).toEqual(["Brain/preferences/pref-victim-owned.md"]);
   });
 
@@ -546,7 +560,7 @@ describe("uninstall", () => {
     const result = installKnowledgePack(
       dest,
       readKnowledgePack(packDir),
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testPortabilityPolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(result.preferences.installed.toSorted()).toEqual([
@@ -568,7 +582,9 @@ describe("uninstall", () => {
     page(dest, "Notes/checklist.md", readFileSync(staged, "utf8"));
     rmSync(staged);
 
-    const dry = uninstallKnowledgePack(dest, "team-rules", SNAPSHOT_GATE);
+    const dry = uninstallKnowledgePack(dest, "team-rules", SNAPSHOT_GATE, {
+      policy: testPortabilityPolicy,
+    });
     expect(dry.confirmed).toBe(false);
     expect(dry.remove.map((e) => e.path).toSorted()).toEqual([
       "Brain/preferences/pref-writing-rule.md",
@@ -581,6 +597,7 @@ describe("uninstall", () => {
     expect(existsSync(preferencePath(dest, "writing-rule"))).toBe(true);
 
     const plan = uninstallKnowledgePack(dest, "team-rules", SNAPSHOT_GATE, {
+      policy: testPortabilityPolicy,
       confirm: true,
       now: new Date("2026-07-03T00:00:00Z"),
     });
@@ -598,7 +615,9 @@ describe("uninstall", () => {
     expect(plan.auditRecordId).not.toBeNull();
 
     expect(
-      listInstalledKnowledgePacks(dest).map((p) => p.entries.map((e) => e.path).toSorted()),
+      listInstalledKnowledgePacks(dest, testPortabilityPolicy).map((p) =>
+        p.entries.map((e) => e.path).toSorted(),
+      ),
     ).toEqual([["Brain/preferences/pref-second-rule.md", "Notes/checklist.md"]]);
   });
 
@@ -610,7 +629,7 @@ describe("uninstall", () => {
     installKnowledgePack(
       dest,
       readKnowledgePack(packDir),
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testPortabilityPolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
 
@@ -636,14 +655,19 @@ describe("uninstall", () => {
       ),
     );
 
-    const dry = uninstallKnowledgePack(dest, "team-rules", SNAPSHOT_GATE);
+    const dry = uninstallKnowledgePack(dest, "team-rules", SNAPSHOT_GATE, {
+      policy: testPortabilityPolicy,
+    });
     expect(dry.kept.map((k) => `${k.entry.path}:${k.reason}`).toSorted()).toEqual([
       `${OKF_REVIEW_REL}/Notes/checklist.md:edited`,
       `${OKF_REVIEW_REL}/Notes/triage.md:edited`,
     ]);
     expect(dry.remove.map((e) => e.path)).toContain(`${OKF_REVIEW_REL}/Notes/runbook.md`);
 
-    uninstallKnowledgePack(dest, "team-rules", SNAPSHOT_GATE, { confirm: true });
+    uninstallKnowledgePack(dest, "team-rules", SNAPSHOT_GATE, {
+      policy: testPortabilityPolicy,
+      confirm: true,
+    });
     expect(existsSync(staged("checklist.md"))).toBe(true);
     expect(existsSync(staged("triage.md"))).toBe(true);
     expect(existsSync(staged("runbook.md"))).toBe(false);
@@ -660,7 +684,7 @@ describe("uninstall", () => {
     installKnowledgePack(
       dest,
       readKnowledgePack(packDir),
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testPortabilityPolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     const [meta] = parseFrontmatter(join(dest, OKF_REVIEW_REL, "Notes", "forged.md"));

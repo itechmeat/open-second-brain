@@ -27,17 +27,20 @@ import {
 } from "../../../src/core/delivery/recall-inject.ts";
 import type { RecallSliceSpec } from "../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import { indexVault, resolveSearchConfig } from "../../../src/core/search/search-config.ts";
+import { indexVault } from "../../../src/core/search/indexer.ts";
+import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import {
   RETRIEVAL_DEGRADATION,
   type RetrievalDegradationCode,
-} from "../../../src/core/search/retrieval-trail.ts";
+} from "../../../src/core/search/vocabulary.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
 import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 const UNPRICED = RETRIEVAL_DEGRADATION.semanticCostUnpriced;
 const HYBRID = RETRIEVAL_DEGRADATION.hybridDegraded;
@@ -179,6 +182,7 @@ describe("the default retriever under a positive gate and an unpriced model", ()
     if (sqliteVecLoadable()) {
       await indexVault(
         resolveSearchConfig({
+          searchOperations,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           vault,
@@ -204,7 +208,9 @@ describe("the default retriever under a positive gate and an unpriced model", ()
         vault,
         restrictToOwner,
         processDirsEnv(),
+        searchOperations,
         hostReindexStartInput(),
+        searchMembers,
       )("quarterly ledger");
       expect(server.callCount()).toBe(before);
       expect(set.candidates.map((c) => c.path.replaceAll("\\", "/"))).toContain("Notes/ledger.md");
@@ -218,7 +224,9 @@ describe("the default retriever under a positive gate and an unpriced model", ()
           vault,
           restrictToOwner,
           processDirsEnv(),
+          searchOperations,
           hostReindexStartInput(),
+          searchMembers,
         ),
         { confidenceFloor: 0 },
       );

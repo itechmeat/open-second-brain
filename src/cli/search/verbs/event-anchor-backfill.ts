@@ -20,10 +20,7 @@ import { nextCommandField } from "../../../core/brain/next-step.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../core/brain/types.ts";
 import { resolveAgentName } from "../../../core/config.ts";
-import {
-  planEventAnchorBackfill,
-  type EventAnchorBackfillResult,
-} from "../../../core/search/event-anchor-backfill.ts";
+import type { EventAnchorBackfillResult } from "../../../core/search/index.ts";
 import { emitNextStep } from "../../advisory-rail.ts";
 import { info, ok } from "../../output.ts";
 import {
@@ -84,10 +81,15 @@ export async function cmdSearchEventAnchorBackfill(argv: ReadonlyArray<string>):
     apply: { type: "boolean" },
     json: { type: "boolean" },
   });
-  const cfg = resolveConfig(flags);
+  const cfg = await resolveConfig(flags);
   const apply = flagBoolean(flags, "apply");
   const jsonRequested = flagBoolean(flags, "json");
 
+  const { planEventAnchorBackfill } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .eventBackfill();
   const result = await planEventAnchorBackfill(cfg, { apply });
 
   if (apply && result.examined > 0) {

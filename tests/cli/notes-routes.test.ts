@@ -4,7 +4,8 @@
  * against a fresh copy of the rules output fixture, its resolved load
  * within the pinned figure. A figure includes the eager closure of each
  * door the command loads at its demand point: the policy door (four files)
- * and the rules door with its opener (two files), an accepted load of the
+ * and the rules door and the claims door with the opener of each (two
+ * files each), an accepted load of the
  * notes-owned, non-hot routes. `brain page-dedup --apply` belongs to the
  * upkeep module and loads no more than before it took the link rewrite's
  * operations from its caller.
@@ -36,19 +37,19 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS * 3);
 
 /** The resolved files each route loads in a fresh process on this head. */
 const HEAD_PINS = {
-  noteMove: 696,
-  sessionSubmit: 427,
-  sessionApprove: 427,
-  panelSubmit: 427,
-  scanInline: 535,
-  applyMarkers: 485,
-  pendingList: 427,
-  pendingListNotes: 403,
-  pendingApply: 408,
-  pendingPreview: 403,
-  pendingReject: 408,
-  pendingSignal: 432,
-  dedupApply: 402,
+  noteMove: 639,
+  sessionSubmit: 416,
+  sessionApprove: 412,
+  panelSubmit: 412,
+  scanInline: 465,
+  applyMarkers: 414,
+  pendingList: 411,
+  pendingListNotes: 390,
+  pendingApply: 395,
+  pendingPreview: 390,
+  pendingReject: 395,
+  pendingSignal: 416,
+  dedupApply: 387,
 } as const;
 
 /**
@@ -76,12 +77,9 @@ const RULES_DOOR = "src/core/rules/open.ts";
 const SIGNAL_READER = "src/core/rules/signal.ts";
 const DECISION_LEDGER = "src/core/brain/policy/permissions/ledger.ts";
 
-/** The most a route may load beyond its base figure: the policy door's eager closure. */
-const OPENER_FLOOR = 4;
-
 function expectWithinPin(name: keyof typeof HEAD_PINS, files: number): void {
   expect(files).toBeLessThanOrEqual(HEAD_PINS[name]);
-  expect(files - BASE_FIGURES[name]).toBeLessThanOrEqual(OPENER_FLOOR);
+  expect(HEAD_PINS[name]).toBeLessThanOrEqual(BASE_FIGURES[name]);
 }
 
 let template: Fixture;

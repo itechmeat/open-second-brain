@@ -49,22 +49,6 @@ export async function toolBrainTruth(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const {
-    ClaimWindowRefusal,
-    StatedClaimsRefusal,
-    aggregateQuantities,
-    appendClaimEvent,
-    appendStatedClaims,
-    claimEventLimit,
-    claimEventsReport,
-    computeTruthStateWithConflicts,
-    detectAgentCollisions,
-    listDeadEnds,
-    normalizeEntityName,
-    readClaimEvents,
-    recordDeadEnd,
-    statedClaimEntities,
-  } = await import("../../core/claims/index.ts");
   const op = args["operation"];
   if (
     op !== "ingest" &&
@@ -98,7 +82,10 @@ export async function toolBrainTruth(
     return value;
   };
 
+  // Each operation loads the groups it reads.
+  const claimsHandle = (await import("../../core/claims/index.ts")).openClaims();
   if (op === "ingest") {
+    const { ClaimWindowRefusal, appendClaimEvent } = await claimsHandle.ledger();
     const quantityValue = args["quantity_value"];
     if (
       (quantityValue === undefined || quantityValue === null) &&
@@ -185,7 +172,8 @@ export async function toolBrainTruth(
   // Task 8): the response body is the shared claimEventsReport, so the
   // CLI subcommand answers byte-identically at the same query.
   if (op === "events") {
-    const bounds = resolveTimeBounds(optionalStr("since"), optionalStr("until"));
+    const { claimEventLimit, claimEventsReport } = await claimsHandle.truth();
+    const bounds = await resolveTimeBounds(optionalStr("since"), optionalStr("until"));
     let limit: number;
     try {
       limit = claimEventLimit(args["limit"]);
@@ -218,6 +206,8 @@ export async function toolBrainTruth(
   // independent append in an append-only ledger and the response reports
   // exactly what landed.
   if (op === "state") {
+    const { ClaimWindowRefusal, StatedClaimsRefusal, appendStatedClaims, statedClaimEntities } =
+      await claimsHandle.groups("ledger", "truth");
     const claims = args["claims"];
     if (!Array.isArray(claims) || claims.length === 0) {
       throw new MCPError(INVALID_PARAMS, "brain_truth state: claims must be a non-empty array");
@@ -321,17 +311,24 @@ export async function toolBrainTruth(
     gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
     reachView(ctx.vault, contextReach(ctx)),
   );
+  const {
+    aggregateQuantities,
+    computeTruthStateWithConflicts,
+    detectAgentCollisions,
+    readClaimEvents,
+  } = await claimsHandle.groups("ledger", "truth");
   const allEvents = readClaimEvents(ctx.vault).events;
   const events = view.filtersNothing ? allEvents : allEvents.filter((e) => view.row(e.source));
   if (op === "slots" || op === "conflicts") {
     const state = computeTruthStateWithConflicts(events);
     if (op === "conflicts") return { events: state.events, conflicts: state.conflicts };
     const entityFilter = args["entity"];
-    const slots =
-      typeof entityFilter === "string" && entityFilter.trim() !== ""
-        ? state.slots.filter((s) => s.entity === normalizeEntityName(entityFilter))
-        : state.slots;
-    return { events: state.events, slots };
+    if (typeof entityFilter !== "string" || entityFilter.trim() === "") {
+      return { events: state.events, slots: state.slots };
+    }
+    const { normalizeEntityName } = await claimsHandle.entityNames();
+    const entity = normalizeEntityName(entityFilter);
+    return { events: state.events, slots: state.slots.filter((s) => s.entity === entity) };
   }
   if (op === "aggregate") {
     const state = computeTruthStateWithConflicts(events);
@@ -358,11 +355,15 @@ export async function toolBrainDeadEnds(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const { listDeadEnds, recordDeadEnd } = await import("../../core/claims/index.ts");
   const op = args["operation"];
   if (op !== "record" && op !== "list") {
     throw unknownOperationError("brain_dead_ends: operation must be record|list");
   }
+  const { listDeadEnds, recordDeadEnd } = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("deadEnds");
   // A dead-end page the caller cannot read at its reach is treated as
   // absent: `list` leaves it out of the entries and the warnings.
   const readable = readableAtContextReachOrUndefined(ctx);

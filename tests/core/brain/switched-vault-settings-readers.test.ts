@@ -36,7 +36,8 @@ import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 let env: StoreEnv | null = null;
 afterEach(() => {
@@ -136,6 +137,7 @@ describe("settings readers on a switched vault", () => {
   test("the operator snapshot reports no missing config", async () => {
     env = switchedVault();
     const snap = await buildOperatorSnapshot(env.vault, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -143,6 +145,7 @@ describe("settings readers on a switched vault", () => {
         runDoctor(
           target,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),

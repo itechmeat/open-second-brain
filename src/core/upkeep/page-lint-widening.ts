@@ -38,10 +38,7 @@ import { resolve } from "node:path";
 
 import { vaultRelative } from "../path-safety.ts";
 import { compositeScopeKey, scopeFromFrontmatter } from "../scope-key.ts";
-import { buildFtsMatch } from "../search/fts.ts";
-import { FTS_MATCH_MODE } from "../search/fts-match-mode.ts";
-import { Store } from "../search/store.ts";
-import type { ResolvedSearchConfig } from "../search/types.ts";
+import type { ResolvedSearchConfig, SearchGroupsOf, Store } from "../search/index.ts";
 import { parseFrontmatterText } from "../vault.ts";
 import { NEAR_DUPLICATE_WIDENING_TOP_K, type ReadableRef } from "../brain/near-duplicate.ts";
 import {
@@ -50,7 +47,7 @@ import {
   type NearDuplicateWideningStatus,
 } from "./page-lint.ts";
 import { tokenise } from "../text/index.ts";
-import { ARTIFACT_MAX_BYTES } from "../brain/notes/write-session/validate.ts";
+import { ARTIFACT_MAX_BYTES } from "../paths/index.ts";
 
 export interface WideningResult {
   readonly status: NearDuplicateWideningStatus;
@@ -121,7 +118,14 @@ function readCandidate(vault: string, page: string): NearDuplicateCandidate | nu
  * in practice and needs no index read to rank, and the order is total, so
  * the same body always yields the same query.
  */
-function widenQuery(vault: string, page: string): string {
+function widenQuery(
+  vault: string,
+  page: string,
+  {
+    buildFtsMatch,
+    FTS_MATCH_MODE,
+  }: Pick<SearchGroupsOf<"text">, "buildFtsMatch" | "FTS_MATCH_MODE">,
+): string {
   const candidate = readCandidate(vault, page);
   if (candidate === null) return "";
   const terms = [...candidate.tokens]
@@ -183,12 +187,17 @@ async function widen(
   pages: ReadonlyArray<string>,
   readable: ReadableRef,
 ): Promise<WideningResult> {
+  const { Store, buildFtsMatch, FTS_MATCH_MODE } = await (
+    await import("../search/index.ts")
+  )
+    .openSearch()
+    .groups("store", "text");
   const store = await Store.open(config, { mode: "read" });
   const hitPaths: string[] = [];
   try {
     for (const page of pages) {
       const written = canonicalPage(vault, page);
-      const query = widenQuery(vault, written);
+      const query = widenQuery(vault, written, { buildFtsMatch, FTS_MATCH_MODE });
       if (query === "") continue;
       hitPaths.push(...keywordPaths(store, query, written));
     }

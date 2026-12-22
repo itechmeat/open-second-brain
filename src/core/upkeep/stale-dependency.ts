@@ -12,7 +12,7 @@
  * currency:
  *
  *   - `moveToRetired` renames `pref-<slug>` to `ret-<slug>` and stamps
- *     `retired_at`. The records arrive through `notes/record-reads.ts`,
+ *     `retired_at`. The records arrive through the policy value,
  *     so the parse discipline is the one the doctor shares, not this
  *     module's.
  *   - `tombstone` stamps `_status: tombstoned` and `tombstoned_at` on
@@ -54,7 +54,7 @@
 import { readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
-import { buildBacklinkIndex } from "../brain/link-graph/backlinks.ts";
+import type { BacklinkIndexPort } from "../brain/link-graph/index.ts";
 import type { ContinuityRecord } from "../audit/continuity/types.ts";
 import { listContinuityRecords } from "../audit/continuity/store.ts";
 import {
@@ -64,8 +64,7 @@ import {
 } from "../commitments/decisions/receipts.ts";
 import { memoryFromStore, storePagesIn } from "../rules/memory-pages.ts";
 import { requirePolicyOperations } from "../paths/index.ts";
-import type { RetiredReadPolicy } from "../brain/notes/note-walk.ts";
-import { readAllRetiredRecords, RETIRED_READ_MEMBERS } from "../brain/notes/record-reads.ts";
+import type { NotesRecordReadsGroup, RetiredReadPolicy } from "../brain/notes/index.ts";
 import {
   joinStaleDependencies,
   STALE_DEPENDENCY_CONSUMER,
@@ -113,9 +112,12 @@ const DIR_ABSENT_ERRNO = "ENOENT";
 
 // ----- Public shapes --------------------------------------------------------
 
+/** The retired snapshot of the notes module and the readers it takes. */
+type RetiredRecordsPort = RetiredReadPolicy & Pick<NotesRecordReadsGroup, "readAllRetiredRecords">;
+
 export interface StaleDependencyOptions {
-  /** The readers of the retired records, from the caller. */
-  readonly policy: RetiredReadPolicy;
+  /** The readers of the retired records and the backlink index, from the caller. */
+  readonly policy: RetiredRecordsPort & BacklinkIndexPort;
   /** Wall clock; tests pin it. Defaults to now. */
   readonly now?: Date;
   /** Consumer window in days; defaults to {@link STALE_DEPENDENCY_LOOKBACK_DAYS}. */
@@ -191,7 +193,17 @@ export function auditStaleDependencies(
   vault: string,
   opts: StaleDependencyOptions,
 ): StaleDependencyReport {
-  requirePolicyOperations(opts?.policy, RETIRED_READ_MEMBERS, "auditStaleDependencies");
+  requirePolicyOperations(
+    opts?.policy,
+    [
+      "readAllRetiredRecords",
+      "storeRetiredRecords",
+      "parseRetired",
+      "buildBacklinkIndex",
+      "storePagesIn",
+    ],
+    "auditStaleDependencies",
+  );
   const now = opts.now ?? new Date();
   const lookbackDays = Math.max(1, Math.floor(opts.lookbackDays ?? STALE_DEPENDENCY_LOOKBACK_DAYS));
   const windowSince = new Date(now.getTime() - lookbackDays * MS_PER_DAY).toISOString();
@@ -223,7 +235,7 @@ export function auditStaleDependencies(
   const citations: StaleDependencyCitation[] = [
     ...contextReceipts,
     ...decisionReceipts,
-    ...collectArtifactCitations(vault, artifacts, stateKeys),
+    ...collectArtifactCitations(vault, artifacts, stateKeys, opts.policy),
   ];
 
   return Object.freeze({
@@ -453,7 +465,7 @@ function collectStates(
   vault: string,
   artifacts: ReadonlyArray<BrainArtifactFile>,
   nowMs: number,
-  policy: RetiredReadPolicy,
+  policy: RetiredRecordsPort,
 ): ReadonlyArray<StaleDependencyState> {
   const out: StaleDependencyState[] = [];
   const push = (
@@ -470,7 +482,7 @@ function collectStates(
 
   let retired;
   try {
-    retired = readAllRetiredRecords(vault, policy);
+    retired = policy.readAllRetiredRecords(vault, policy);
   } catch (err) {
     throw new StaleDependencyReadError("retired record read failed", brainDirs(vault).retired, err);
   }
@@ -516,11 +528,12 @@ function collectArtifactCitations(
   vault: string,
   artifacts: ReadonlyArray<BrainArtifactFile>,
   stateKeys: ReadonlySet<string>,
+  policy: BacklinkIndexPort,
 ): ReadonlyArray<StaleDependencyCitation> {
   if (stateKeys.size === 0) return [];
   let index;
   try {
-    index = buildBacklinkIndex(vault);
+    index = policy.buildBacklinkIndex(vault, undefined, { policy });
   } catch (err) {
     throw new StaleDependencyReadError("backlink index build failed", brainDirs(vault).brain, err);
   }

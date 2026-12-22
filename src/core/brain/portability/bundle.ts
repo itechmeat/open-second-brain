@@ -46,26 +46,63 @@
  * nodes through `graph.rejected[]`.
  */
 
-import { isoSecondAt, requirePlatformDirsEnv, type PlatformDirsEnv } from "../../paths/index.ts";
+import {
+  isoSecondAt,
+  requirePlatformDirsEnv,
+  requirePolicyOperations,
+  type PlatformDirsEnv,
+} from "../../paths/index.ts";
 import {
   collectExportRowsWithDenials,
   collectSharedExportRows,
+  PREFERENCE_ROW_MEMBERS,
   type ExportedPreferenceRow,
   type PreferenceDenial,
+  type PreferenceRowPort,
 } from "./export.ts";
-import { vaultDisplayName } from "../notes/templates.ts";
+import { vaultDisplayName } from "../manifest.ts";
 import {
   exportVaultGraph,
+  GRAPH_IMPORT_MEMBERS,
   importVaultGraph,
   type GraphImportMode,
+  type GraphImportPolicy,
   type GraphImportResult,
   type VaultGraph,
 } from "./graph.ts";
 import { projectPageContracts, type PageContract } from "./page-contract.ts";
-import { restorePreferences, type PreferenceRestoreResult } from "./preference-restore.ts";
-import { aggregateSources, type SourcesReport } from "./sources.ts";
+import {
+  PREFERENCE_RESTORE_MEMBERS,
+  restorePreferences,
+  type PreferenceRestorePolicy,
+  type PreferenceRestoreResult,
+} from "./preference-restore.ts";
+import {
+  aggregateSources,
+  SOURCE_READ_MEMBERS,
+  type SourceReadPort,
+  type SourcesReport,
+} from "./sources.ts";
 
 export const BANK_BUNDLE_SCHEMA_VERSION = "1";
+
+/** The operations a bundle export reads from its caller. */
+export type BankExportPolicy = PreferenceRowPort & SourceReadPort;
+
+/** Every member of {@link BankExportPolicy}, checked before the first read. */
+const BANK_EXPORT_MEMBERS: ReadonlyArray<keyof BankExportPolicy> = Object.freeze([
+  ...PREFERENCE_ROW_MEMBERS,
+  ...SOURCE_READ_MEMBERS,
+]);
+
+/** The operations a bundle import reads from its caller. */
+export type BankImportPolicy = GraphImportPolicy & PreferenceRestorePolicy;
+
+/** Every member of {@link BankImportPolicy}, checked before the first read or write. */
+const BANK_IMPORT_MEMBERS: ReadonlyArray<keyof BankImportPolicy> = Object.freeze([
+  ...GRAPH_IMPORT_MEMBERS,
+  ...PREFERENCE_RESTORE_MEMBERS,
+]);
 
 export interface BankBundle {
   readonly schema: string;
@@ -103,12 +140,14 @@ export interface BankBundle {
  * reserved rows ride the section whole and the report is absent because
  * nothing was withheld.
  */
-export function exportBankBundle(vault: string, opts: BankBundleExportOptions = {}): BankBundle {
+export function exportBankBundle(vault: string, opts: BankBundleExportOptions): BankBundle {
   return exportBankBundleDetailed(vault, opts).bundle;
 }
 
 /** Options for {@link exportBankBundle}, stated beside the report. */
 export interface BankBundleExportOptions {
+  /** The operations the export reads from its caller. */
+  readonly policy: BankExportPolicy;
   /**
    * Carry the reserved preference rows into the bundle's preferences
    * section. The personal-backup override, spelled
@@ -139,12 +178,13 @@ export interface BankBundleExport {
  */
 export function exportBankBundleDetailed(
   vault: string,
-  opts: BankBundleExportOptions = {},
+  opts: BankBundleExportOptions,
 ): BankBundleExport {
+  requirePolicyOperations(opts?.policy, BANK_EXPORT_MEMBERS, "exportBankBundle");
   const includeReserved = opts.includeReserved === true;
   const { rows, denied } = includeReserved
-    ? collectExportRowsWithDenials(vault)
-    : collectSharedExportRows(vault);
+    ? collectExportRowsWithDenials(vault, opts.policy)
+    : collectSharedExportRows(vault, opts.policy);
   return {
     bundle: {
       schema: BANK_BUNDLE_SCHEMA_VERSION,
@@ -157,7 +197,7 @@ export function exportBankBundleDetailed(
       ...(denied.length > 0 && !includeReserved ? { preferences_omitted: denied } : {}),
       graph: exportVaultGraph(vault),
       pages: projectPageContracts(vault),
-      sources: aggregateSources(vault),
+      sources: aggregateSources(vault, opts.policy),
     },
     reserved: denied,
   };
@@ -220,8 +260,8 @@ export function importBankBundle(
   bundle: BankBundleInput,
   opts: {
     platformDirsEnv: PlatformDirsEnv;
-    /** The policy operations the restore reads from its caller. */
-    policy: import("../../rules/index.ts").RuleCallerPort;
+    /** The operations the graph import and the restore read from their caller. */
+    policy: BankImportPolicy;
     /** The warning sink of the caller for the permissions document read. */
     warn?: ((path: string, field: string, message: string) => void) | undefined;
     mode?: GraphImportMode;
@@ -231,6 +271,7 @@ export function importBankBundle(
   configPath: string,
 ): BankImportResult {
   requirePlatformDirsEnv(opts?.platformDirsEnv, "importBankBundle");
+  requirePolicyOperations(opts.policy, BANK_IMPORT_MEMBERS, "importBankBundle");
   if (bundle === null || typeof bundle !== "object") {
     throw new BankImportError("invalid bank bundle payload: expected an object");
   }

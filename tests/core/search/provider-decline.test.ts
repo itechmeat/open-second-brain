@@ -46,6 +46,7 @@ import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 /**
  * A store that holds vectors and has the extension, so the runtime
@@ -177,8 +178,7 @@ describe("the decline at provider construction", () => {
   test("a caller that passes no consent still reads the record in force", async () => {
     // The indexer and the hygiene detectors call `makeProvider` with the
     // resolved configuration alone, so the record has to be read from the
-    // configuration this process is pointed at - the same path the
-    // operator named.
+    // file that configuration names.
     const server: FakeHttp = await startFakeHttp();
     const f = fixture("decline-default-path");
     const saved = process.env["OPEN_SECOND_BRAIN_CONFIG"];
@@ -188,13 +188,17 @@ describe("the decline at provider construction", () => {
       writeFileSync(f.configPath, "search_semantic_enabled: false\n");
       let thrown: unknown;
       try {
-        makeProvider(liveSemantic(server.url));
+        makeProvider({ ...liveSemantic(server.url), configPath: f.configPath });
       } catch (e) {
         thrown = e;
       }
       expect(thrown instanceof SearchError).toBe(true);
       expect((thrown as SearchError).code).toBe("EMBEDDING_DISABLED");
       expect(server.callCount()).toBe(0);
+      // A record nobody named is a refusal, never an absent decline.
+      expect(() => makeProvider(liveSemantic(server.url) as never)).toThrow(
+        /requires the configuration path/,
+      );
     } finally {
       restoreConsentEnv();
       if (saved === undefined) delete process.env["OPEN_SECOND_BRAIN_CONFIG"];
@@ -269,6 +273,7 @@ describe("the decline at provider construction", () => {
       writeFileSync(fAmbient.configPath, "search_semantic_enabled: false\n");
       process.env["OPEN_SECOND_BRAIN_CONFIG"] = fAmbient.configPath;
       const provider = resolveConfiguredEmbeddingProvider(fNamed.dir, {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: fNamed.configPath,

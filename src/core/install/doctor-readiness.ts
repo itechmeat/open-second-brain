@@ -84,6 +84,8 @@
  */
 
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import type { SearchConfigOperations, SearchGroupsOf } from "../search/index.ts";
+import { providerProducesVectors } from "../egress/provider-vectors.ts";
 import { delimiter, join } from "node:path";
 
 import { defaultConfigPath, discoverConfig, resolveConfiguredSecret } from "../config.ts";
@@ -95,18 +97,6 @@ import {
   vaultDecisionModelWarnings,
 } from "../decision-model/diagnostics.ts";
 import { processDirsEnv } from "../runtime/platform-dirs.ts";
-import {
-  resolveSemanticCapability,
-  SEMANTIC_CAPABILITY_CODE,
-  semanticCapabilityIsBlocked,
-  semanticCapabilityLabel,
-} from "../search/capability-tier.ts";
-import { providerProducesVectors } from "../search/embeddings/contract.ts";
-import { makeProvider } from "../search/embeddings/provider.ts";
-import { resolveSearchConfig } from "../search/search-config.ts";
-import { providerConsentIsDeclined, resolveProviderConsent } from "../search/provider-consent.ts";
-import { envKeyList, loadProviderRegistry } from "../search/embeddings/registry.ts";
-import { loadRerankRegistry } from "../search/rerank/registry.ts";
 import {
   COMMAND_PROBE_VERDICT,
   CommandProbeError,
@@ -123,18 +113,19 @@ import { buildPayload } from "./payload.ts";
 import { defaultRegistry } from "./registry.ts";
 import { registerAllAdapters } from "./adapters/all.ts";
 import { looksLikeServerEntry } from "./adapters/opencode.ts";
-import {
-  AGENT_INSTRUCTION_FILES,
-  WRITEBACK_CONTRACT_FINDING,
-  WRITEBACK_CONTRACT_RECOVERY,
-  auditWorkspaceWritebackContract,
-  resolveShadowedInstructionContracts,
-  type WritebackContractFinding,
-  type WritebackContractShadow,
-} from "../brain/notes/writeback-contract.ts";
+import type {
+  NotesWritebackContractGroup,
+  WritebackContractFinding,
+  WritebackContractShadow,
+} from "../brain/notes/index.ts";
 import type { InstallEnv, ManifestEntry } from "./types.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
-import { resolveDefaultConfigPath, type PlatformDirsEnv } from "../paths/index.ts";
+import {
+  resolveDefaultConfigPath,
+  type PlatformDirsEnv,
+  AGENT_INSTRUCTION_FILES,
+  MissingOperationError,
+} from "../paths/index.ts";
 
 // ----- Constants ------------------------------------------------------------
 
@@ -203,6 +194,14 @@ const PROVIDER_ENV_NAMES: ReadonlyArray<string> = Object.freeze([
 function operatorNamedProviderEnvNames(
   opts: ReadinessOptions,
   env: Readonly<Record<string, string | undefined>>,
+  {
+    loadProviderRegistry,
+    envKeyList,
+    loadRerankRegistry,
+  }: Pick<
+    SearchGroupsOf<"registries">,
+    "loadProviderRegistry" | "envKeyList" | "loadRerankRegistry"
+  >,
 ): ReadonlyArray<string> {
   const names = new Set<string>();
   for (const profile of loadProviderRegistry(opts.vault)) {
@@ -371,6 +370,8 @@ export interface ReadinessOptions {
   readonly configPath: string;
   readonly vault: string;
   readonly protectToOwner: OwnerProtection;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly config?: string | null;
   readonly cwd?: string;
@@ -439,10 +440,16 @@ function resolveConfigPath(opts: ReadinessOptions): string {
  */
 export async function probeLlmKey(opts: ReadinessOptions): Promise<ReadinessVerdict> {
   const configPath = resolveConfigPath(opts);
+  const { resolveSearchConfig, resolveProviderConsent, providerConsentIsDeclined } = await (
+    await import("../search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "providers");
   const { semantic } = resolveSearchConfig({
     vault: opts.vault,
     configPath,
     protectToOwner: opts.protectToOwner,
+    searchOperations: opts.searchOperations,
     platformDirsEnv: opts.platformDirsEnv,
   });
   if (!semantic.enabled || semantic.provider === "disabled") {
@@ -525,8 +532,20 @@ export async function probeLlmKey(opts: ReadinessOptions): Promise<ReadinessVerd
 export async function probeProviderConsent(opts: ReadinessOptions): Promise<ReadinessVerdict> {
   const configPath = resolveConfigPath(opts);
   const env = opts.env ?? process.env;
+  const { resolveProviderConsent, loadProviderRegistry, envKeyList, loadRerankRegistry } = await (
+    await import("../search/index.ts")
+  )
+    .openSearch()
+    .groups("providers", "registries");
   const consent = resolveProviderConsent({ configPath, env });
-  const present = presentProviderEnvNames(env, operatorNamedProviderEnvNames(opts, env));
+  const present = presentProviderEnvNames(
+    env,
+    operatorNamedProviderEnvNames(opts, env, {
+      loadProviderRegistry,
+      envKeyList,
+      loadRerankRegistry,
+    }),
+  );
   const presentSentence =
     ` Present provider environment variables: ` +
     `${present.length > 0 ? present.join(", ") : "none"}.`;
@@ -561,14 +580,28 @@ export async function probeProviderConsent(opts: ReadinessOptions): Promise<Read
 export async function probeEmbeddingProvider(opts: ReadinessOptions): Promise<ReadinessVerdict> {
   const configPath = resolveConfigPath(opts);
   let semantic;
+  const { resolveSearchConfig, makeProvider, resolveProviderConsent, providerConsentIsDeclined } =
+    await (
+      await import("../search/index.ts")
+    )
+      .openSearch()
+      .groups("config", "embedding", "providers");
+  const {
+    resolveSemanticCapability,
+    semanticCapabilityIsBlocked,
+    semanticCapabilityLabel,
+    SEMANTIC_CAPABILITY_CODE,
+  } = await (await import("../search/index.ts")).openSearch().capability();
   try {
     semantic = resolveSearchConfig({
       vault: opts.vault,
       configPath,
       protectToOwner: opts.protectToOwner,
+      searchOperations: opts.searchOperations,
       platformDirsEnv: opts.platformDirsEnv,
     }).semantic;
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return {
       status: READINESS_STATUS.fail,
       detail: `config failed to resolve: ${(err as Error).message}`,
@@ -1792,7 +1825,10 @@ function parseTomlStringArray(value: string): ReadonlyArray<string> | null {
  * `symlink` and `unreadable` are `unknown` - the read was refused or
  * failed, which is evidence about the probe's reach, never about the gate.
  */
-function statusForContractFinding(finding: WritebackContractFinding): ReadinessStatus {
+function statusForContractFinding(
+  WRITEBACK_CONTRACT_FINDING: NotesWritebackContractGroup["WRITEBACK_CONTRACT_FINDING"],
+  finding: WritebackContractFinding,
+): ReadinessStatus {
   switch (finding) {
     case WRITEBACK_CONTRACT_FINDING.conforming:
       return READINESS_STATUS.pass;
@@ -1822,7 +1858,16 @@ function statusForContractFinding(finding: WritebackContractFinding): ReadinessS
  * "carries a broken managed block" - following that file verbatim would
  * copy a broken block, and the row must not say otherwise.
  */
-function writebackShadowRowDetail(shadow: WritebackContractShadow): string {
+function writebackShadowRowDetail(
+  {
+    WRITEBACK_CONTRACT_FINDING,
+    WRITEBACK_CONTRACT_RECOVERY,
+  }: Pick<
+    NotesWritebackContractGroup,
+    "WRITEBACK_CONTRACT_FINDING" | "WRITEBACK_CONTRACT_RECOVERY"
+  >,
+  shadow: WritebackContractShadow,
+): string {
   const carries =
     shadow.contractFinding === WRITEBACK_CONTRACT_FINDING.conforming
       ? "carries the write-back contract"
@@ -1874,17 +1919,26 @@ function writebackShadowRowDetail(shadow: WritebackContractShadow): string {
  * findings, not files.
  */
 export async function probeWritebackContract(opts: ReadinessOptions): Promise<ReadinessVerdict> {
+  const {
+    WRITEBACK_CONTRACT_FINDING,
+    WRITEBACK_CONTRACT_RECOVERY,
+    auditWorkspaceWritebackContract,
+    resolveShadowedInstructionContracts,
+  } = await (await import("../brain/notes/index.ts")).openNotes().writebackContract();
   const workspace = opts.vault;
   const audits = auditWorkspaceWritebackContract(workspace);
   const rows = audits.map((audit) => ({
     path: audit.path,
-    status: statusForContractFinding(audit.finding),
+    status: statusForContractFinding(WRITEBACK_CONTRACT_FINDING, audit.finding),
     detail: audit.detail,
   }));
   const shadowRows = resolveShadowedInstructionContracts(audits).map((shadow) => ({
     path: shadow.readsPath,
     status: READINESS_STATUS.fail,
-    detail: writebackShadowRowDetail(shadow),
+    detail: writebackShadowRowDetail(
+      { WRITEBACK_CONTRACT_FINDING, WRITEBACK_CONTRACT_RECOVERY },
+      shadow,
+    ),
   }));
   const graded = [...rows, ...shadowRows];
   const counts = countByStatus(graded.map((row) => row.status));

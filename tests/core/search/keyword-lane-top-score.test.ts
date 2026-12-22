@@ -33,6 +33,7 @@ import { createTempVault, writeMd, makeConfig } from "../../helpers/search-fixtu
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 /**
  * The queries driven through the pipeline. Four rather than one, and each
@@ -77,6 +78,7 @@ describe("keyword-lane top score", () => {
     // nothing. The fixture is then held to the same values, so a drifted
     // fixture cannot make the measurement below describe another vault.
     const resolved = resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),

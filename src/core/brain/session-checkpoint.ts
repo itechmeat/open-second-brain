@@ -33,10 +33,10 @@
  */
 
 import type { RecordOrigin } from "./record-origin.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import { requirePolicyOperations, type PlatformDirsEnv } from "../paths/index.ts";
 import { vaultRelative } from "../path-safety.ts";
 
-import { appendBrainNote } from "./notes/note.ts";
+import type { NotesLogGroup } from "./notes/index.ts";
 import {
   computePayloadHash,
   IdempotencyPayloadMismatchError,
@@ -67,9 +67,21 @@ export interface CheckpointSignalInput {
   readonly source?: ReadonlyArray<string>;
 }
 
+/** The policy operations and the log note writer a checkpoint reads from its caller. */
+export type SessionCheckpointPolicy = import("../brain/policy/index.ts").RulePolicyPort &
+  NotesLogGroup;
+
+/** The members a checkpoint reads through its signal writer and for its diary line. */
+const CHECKPOINT_POLICY_MEMBERS = Object.freeze([
+  "appendBrainNote",
+  "loadPermissionsDocumentFor",
+  "resolveWriteApprovalLane",
+  "appendDecisionLedger",
+] as const satisfies ReadonlyArray<keyof SessionCheckpointPolicy>);
+
 export interface SessionCheckpointInput {
-  /** The policy operations the module reads from its caller. */
-  readonly policy: import("../brain/policy/index.ts").RulePolicyPort;
+  /** The operations the module reads from its caller. */
+  readonly policy: SessionCheckpointPolicy;
   readonly sessionId: string;
   /** Identity stamped on every written signal / diary note. */
   readonly agent: string;
@@ -215,6 +227,8 @@ export function saveSessionCheckpoint(
   input: SessionCheckpointInput,
   writeOptions: Omit<WriteSignalOptions, "platformDirsEnv" | "policy"> = {},
 ): SessionCheckpointResult {
+  // A failed item is collected below: a missing operation refuses the call instead.
+  requirePolicyOperations(input?.policy, CHECKPOINT_POLICY_MEMBERS, "saveSessionCheckpoint");
   const sessionId = input.sessionId.trim();
   if (sessionId.length === 0) {
     throw new SessionCheckpointError("session checkpoint requires a non-empty session id");
@@ -334,7 +348,7 @@ export function saveSessionCheckpoint(
   let diaryWritten = false;
   if (input.diary?.trim()) {
     try {
-      appendBrainNote({
+      input.policy.appendBrainNote({
         platformDirsEnv: input.platformDirsEnv,
         vault,
         text: input.diary,

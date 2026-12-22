@@ -7,12 +7,10 @@
  * command runs until SIGINT/SIGTERM and shuts the watcher down cleanly.
  */
 
+import { MissingOperationError } from "../../../core/paths/index.ts";
 import { watch, type FSWatcher } from "node:fs";
 
 import { SafeguardAbortError } from "../../../core/brain/policy/index.ts";
-import { indexVault } from "../../../core/search/search-config.ts";
-import { IndexWatchPlanner } from "../../../core/search/index-watch.ts";
-import { IndexWatchRunner } from "../../../core/search/watch-runner.ts";
 import { canonicalNotePath } from "../../../core/path-safety.ts";
 import {
   CliError,
@@ -32,11 +30,16 @@ export async function cmdSearchWatch(argv: ReadonlyArray<string>): Promise<numbe
     embeddings: { type: "boolean" },
     "debounce-ms": { type: "string", default: "800" },
   });
-  const cfg = resolveConfig(flags);
+  const cfg = await resolveConfig(flags);
   const debounceMs = Number(flags["debounce-ms"]);
   if (!Number.isFinite(debounceMs) || debounceMs < 0) {
     throw new CliError(`--debounce-ms must be a non-negative number, got ${flags["debounce-ms"]}`);
   }
+  const { IndexWatchPlanner, IndexWatchRunner, indexVault } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("index", "watch");
   const planner = new IndexWatchPlanner({ debounceMs });
 
   // Resolved ahead of the watch: a missing vault is its own refusal, not a
@@ -76,6 +79,7 @@ export async function cmdSearchWatch(argv: ReadonlyArray<string>): Promise<numbe
             "\n",
         );
       } catch (e) {
+        if (e instanceof MissingOperationError) throw e;
         // An abort is the expected stop on shutdown - let the runner
         // observe it. Any other failure must not kill the watcher.
         if (e instanceof SafeguardAbortError) throw e;

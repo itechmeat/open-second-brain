@@ -19,11 +19,11 @@
 import { PULSE_TEXT_FILE_MAX_BYTES } from "../../core/pulse/constants.ts";
 import { BRAIN_MANIFEST_SIDECAR_SINCE_VERSION } from "../../core/brain/manifest.ts";
 import { HYGIENE_DETECTOR_IDS } from "../../core/upkeep/hygiene/types.ts";
+import { RECALL_CHANNELS } from "../../core/audit/gate-telemetry.ts";
 import {
-  RECALL_CHANNELS,
   RECALL_TELEMETRY_MODES,
   RECALL_TELEMETRY_STATUSES,
-} from "../../core/search/recall-telemetry.ts";
+} from "../../core/audit/continuity/telemetry-facts.ts";
 
 /** `search|context_pack|pre_compress|query`, rendered from the closed set. */
 const RECALL_MODE_CHOICES = RECALL_TELEMETRY_MODES.join("|");

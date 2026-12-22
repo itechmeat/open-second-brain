@@ -21,20 +21,12 @@ import { assertDreamOwner, DreamNotOwnerError } from "../../dream/owner/gate.ts"
 import { decideBudgetWithin, prepareClosedQuestions } from "../../topics/decide-auto.ts";
 import { readBoardDreamLogs } from "../../board/dream-reads.ts";
 import { holdDreamRunClaim, recordDreamOutcome } from "../../dream/trigger/outcome.ts";
-import {
-  discoverBridges,
-  readDismissedBridges,
-  writeBridgeProposals,
-} from "../../brain/link-graph/bridge-discovery.ts";
-import { detectCommunities, materializeClusterNotes } from "../../brain/link-graph/communities.ts";
 import { defaultConfigSnapshotGate } from "../../snapshots/snapshot-gate.ts";
 import { appendMetric } from "../../audit/metrics.ts";
 import type { ProgressSink } from "../../brain/progress.ts";
 import type { Safeguard } from "../../brain/policy/index.ts";
 import { isoSecond } from "../../brain/time.ts";
-import type { EmbeddingSpendPreview } from "../../search/indexer.ts";
-import { Store } from "../../search/store.ts";
-import type { ResolvedSearchConfig } from "../../search/types.ts";
+import type { EmbeddingSpendPreview, ResolvedSearchConfig } from "../../search/index.ts";
 import {
   createCustomLaneTask,
   resolveCustomTasks,
@@ -52,6 +44,7 @@ import { runRelinkAnchors, type RelinkAnchorsReport } from "./relink-anchors-tas
 import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
 import type { BoardHost, PlatformDirsEnv } from "../../paths/index.ts";
 import type { DreamHost } from "../../dream/dream-types.ts";
+import type { SearchGroupsOf } from "../../search/index.ts";
 
 export interface LaneTaskBuildOptions {
   /** The policy operations the module reads from its caller. */
@@ -113,7 +106,16 @@ export interface LaneTaskSet {
   relinkReport(): RelinkAnchorsReport | undefined;
 }
 
-export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
+export function buildLaneTasks(
+  opts: LaneTaskBuildOptions,
+  {
+    semanticCapabilityIsBlocked,
+    resolveSemanticCapability,
+  }: Pick<
+    SearchGroupsOf<"capability">,
+    "semanticCapabilityIsBlocked" | "resolveSemanticCapability"
+  >,
+): LaneTaskSet {
   const { vault, now, searchConfig, safeguardFor } = opts;
   const laneProgress = opts.onProgress !== undefined ? { onProgress: opts.onProgress } : {};
   // The relink report is captured by the task body and read by the
@@ -123,17 +125,20 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
   // Spend is opt-in (`maintenance_embeddings`): the reindex builder decides
   // whether the pass may embed, announces the predicted spend inside the
   // task and receipts what the phase priced.
-  const reindex = createLaneReindex({
-    vault,
-    configPath: opts.configPath,
-    searchConfig,
-    now,
-    forceCost: opts.forceCost,
-    safeguard: () => safeguardFor(LANE_TASK.reindex),
-    ...(opts.signal !== undefined ? { signal: opts.signal } : {}),
-    ...laneProgress,
-    ...(opts.onBanner !== undefined ? { onBanner: opts.onBanner } : {}),
-  });
+  const reindex = createLaneReindex(
+    {
+      vault,
+      configPath: opts.configPath,
+      searchConfig,
+      now,
+      forceCost: opts.forceCost,
+      safeguard: () => safeguardFor(LANE_TASK.reindex),
+      ...(opts.signal !== undefined ? { signal: opts.signal } : {}),
+      ...laneProgress,
+      ...(opts.onBanner !== undefined ? { onBanner: opts.onBanner } : {}),
+    },
+    { semanticCapabilityIsBlocked, resolveSemanticCapability },
+  );
   const builtIns: MaintenanceTask[] = [
     {
       name: LANE_TASK.dream,
@@ -234,8 +239,14 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
     {
       name: LANE_TASK.bridges,
       run: async () => {
+        const { Store } = await (await import("../../search/index.ts")).openSearch().store();
         const store = await Store.open(searchConfig, { mode: "read" });
         try {
+          const { discoverBridges, readDismissedBridges, writeBridgeProposals } = await (
+            await import("../../brain/link-graph/index.ts")
+          )
+            .openLinkGraph()
+            .bridges();
           const report = discoverBridges(store, {
             dismissed: readDismissedBridges(vault),
             safeguard: safeguardFor(LANE_TASK.bridges),
@@ -264,8 +275,14 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
     {
       name: LANE_TASK.clusters,
       run: async () => {
+        const { Store } = await (await import("../../search/index.ts")).openSearch().store();
         const store = await Store.open(searchConfig, { mode: "read" });
         try {
+          const { detectCommunities, materializeClusterNotes } = await (
+            await import("../../brain/link-graph/index.ts")
+          )
+            .openLinkGraph()
+            .communities();
           const communities = detectCommunities(store, {
             safeguard: safeguardFor(LANE_TASK.clusters),
             ...laneProgress,

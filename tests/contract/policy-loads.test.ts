@@ -13,6 +13,7 @@ import ts from "typescript";
 
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
 import { measureTree } from "../../scripts/boundaries/measure-save.ts";
+import { openerFacts } from "../helpers/opener-facts.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 setDefaultTimeout(60_000);
@@ -28,6 +29,8 @@ const GROUPS = [
   "protection",
   "scope",
   "binding",
+  "settingReads",
+  "checkpoint",
 ] as const;
 
 const STATIC_POLICY_FILES = [
@@ -105,6 +108,25 @@ describe("the load shape of the policy door", () => {
     // The group files are not loaded statically by the door.
     expect(door.files).not.toContain("src/core/brain/policy/protect.ts");
     expect(door.files).not.toContain("src/core/brain/policy/settings-write.ts");
+  });
+
+  test("the read groups load no settings writer, ledger, freeze or protection", () => {
+    const { importsByMethod } = openerFacts(OPEN);
+    expect(importsByMethod.get("settingReads")).toEqual(["./load.ts", "./settings-source.ts"]);
+    expect(importsByMethod.get("checkpoint")).toEqual(["./safeguard.ts"]);
+    const reached = new Set<string>();
+    const queue = ["src/core/brain/policy/load.ts", "src/core/brain/policy/settings-source.ts"];
+    for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
+      if (reached.has(file)) continue;
+      reached.add(file);
+      for (const edge of inputs.graph.edges) {
+        if (edge.from === file && !edge.external && edge.kinds.includes("value"))
+          queue.push(edge.to);
+      }
+    }
+    for (const name of ["settings-write", "permissions/ledger", "freeze", "protect"]) {
+      expect([name, reached.has(`src/core/brain/policy/${name}.ts`)]).toEqual([name, false]);
+    }
   });
 
   test("opening a handle and loading every group resolves no store, writer, agent or device", async () => {

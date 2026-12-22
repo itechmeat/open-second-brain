@@ -59,7 +59,8 @@ import type {
   WeightProfile,
 } from "./types.ts";
 import type { TransportReach } from "../graph/transport-reach.ts";
-import { semanticLaneMissing, type RetrievalDegradationCode } from "./retrieval-trail.ts";
+import { semanticLaneMissing } from "./retrieval-trail.ts";
+import { type RetrievalDegradationCode } from "./vocabulary.ts";
 
 /** Lower bound for one learned per-layer multiplier. */
 export const LEARNED_WEIGHT_MIN = 0.8;

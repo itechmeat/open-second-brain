@@ -19,16 +19,16 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { sha256Hex } from "../integrity/index.ts";
-import { search } from "../search/search.ts";
-import { walkVault } from "../search/walker.ts";
 import type {
   BrainSearchResult,
   ReindexStartInput,
   ResolvedSearchConfig,
-} from "../search/types.ts";
+  WalkScope,
+} from "../search/index.ts";
+import { requirePolicyOperations } from "../paths/index.ts";
 import type { TransportReach } from "../graph/transport-reach.ts";
 import { buildEntityIndex } from "../claims/entities/index-builder.ts";
-import { extractWikilinkRichBodies, parseWikilinkRich } from "./link-graph/parse-wikilink.ts";
+import { extractWikilinkRichBodies, parseWikilinkRich } from "./wikilink.ts";
 import { fileAgeMs, msToWholeDays } from "./time.ts";
 import type { InsightCandidate } from "../commitments/triggers/types.ts";
 import {
@@ -233,6 +233,8 @@ export interface DeepSynthesisReport {
 }
 
 export interface DeepSynthesisOptions {
+  /** The scope decisions the walk over the known pages takes from its caller. */
+  readonly walkScope: WalkScope;
   readonly now: Date;
   /** Max matched notes considered. Default 30. */
   readonly limit?: number;
@@ -385,6 +387,12 @@ export async function deepSynthesis(
   topic: string,
   opts: DeepSynthesisOptions,
 ): Promise<DeepSynthesisReport> {
+  const { WALK_SCOPE_MEMBERS, search, walkVault } = await (
+    await import("../search/index.ts")
+  )
+    .openSearch()
+    .groups("search", "walk");
+  requirePolicyOperations(opts?.walkScope, WALK_SCOPE_MEMBERS, "deepSynthesis");
   // A dossier over vault notes: a vault-adapter feature (design D14 item 8).
   const vault = requireVaultAdapter(config.vault, "deep synthesis");
   const limit = opts.limit ?? 30;
@@ -419,7 +427,7 @@ export async function deepSynthesis(
   // to the source file it names (first deterministic match wins).
   const knownTargets = new Set<string>();
   const pageByName = new Map<string, string>();
-  for (const file of walkVault(config)) {
+  for (const file of walkVault(config, opts.walkScope)) {
     const page = stripMd(file.relPath);
     knownTargets.add(page);
     if (!pageByName.has(page)) pageByName.set(page, file.relPath);

@@ -56,27 +56,30 @@
  */
 
 import { join } from "node:path";
+import type {
+  EmbeddingProvider,
+  SearchConfigOperations,
+  SearchGroupsOf,
+} from "../../../search/index.ts";
+import { providerProducesVectors } from "../../../egress/provider-vectors.ts";
 
 import { listLaneFiles, parseLanePage } from "../../../store/lane-pages.ts";
-import { resolveSearchConfig } from "../../../search/search-config.ts";
-import { makeProvider } from "../../../search/embeddings/provider.ts";
-import { providerProducesVectors } from "../../../search/embeddings/contract.ts";
-import type { EmbeddingProvider } from "../../../search/embeddings/contract.ts";
 import { compositeScopeKey, scopeFromFrontmatter } from "../../../scope-key.ts";
 import { BRAIN_SOURCES_REL } from "../../../brain/paths.ts";
 import { BRAIN_SOURCE_KIND } from "../../../sources/ingest/ingest.ts";
 import { NEAR_DUPLICATE_MIN_TOKENS, roundScore } from "../../../brain/near-duplicate.ts";
 import { findSimilarPairs, tokenise } from "../../../text/index.ts";
-import {
-  isMergeResolved,
-  mergePointerLookup,
-  readMergedInto,
-} from "../../../brain/notes/page-meta/page-id.ts";
 import { DEDUP_EMBEDDING_THRESHOLD, DEDUP_LEXICAL_THRESHOLD, type DedupMethod } from "./dedup.ts";
 import { hygieneFindingId } from "./id.ts";
 import type { HygieneDetectorContext, HygieneFinding } from "../types.ts";
 import type { OwnerProtection } from "../../../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../../../paths/index.ts";
+import {
+  isMergeResolved,
+  mergePointerLookup,
+  readMergedInto,
+  MissingOperationError,
+  type PlatformDirsEnv,
+} from "../../../paths/index.ts";
 
 /** Inclusive token-jaccard lower bound for nominating a document pair. */
 export const DOCUMENT_DEDUP_LEXICAL_THRESHOLD = DEDUP_LEXICAL_THRESHOLD;
@@ -121,6 +124,8 @@ export interface SemanticDocumentDedupOptions {
   readonly threshold?: number;
   readonly lexicalThreshold?: number;
   readonly protectToOwner: OwnerProtection;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   readonly platformDirsEnv: PlatformDirsEnv;
   /**
    * The caller's reach predicate, the same admission filter the lexical
@@ -493,17 +498,29 @@ function resolveConfiguredProvider(
   vault: string,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
+  searchOperations: SearchConfigOperations,
   configPath: string,
+  {
+    resolveSearchConfig,
+    makeProvider,
+  }: Pick<SearchGroupsOf<"config" | "embedding">, "resolveSearchConfig" | "makeProvider">,
 ): EmbeddingProvider | null {
   try {
-    const config = resolveSearchConfig({ vault, configPath, protectToOwner, platformDirsEnv });
+    const config = resolveSearchConfig({
+      vault,
+      configPath,
+      protectToOwner,
+      searchOperations,
+      platformDirsEnv,
+    });
     // The consent travels with the configuration that would spend it:
     // this semantic configuration was resolved env-only (no config path),
     // so the consent reads the same source instead of whatever file the
     // process happens to default to.
-    const provider = makeProvider({ ...config.semantic, configPath: config.configPath });
+    const provider = makeProvider({ ...config.semantic, configPath: config.configPath ?? null });
     return providerProducesVectors(provider) ? provider : null;
-  } catch {
+  } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     return null;
   }
 }
@@ -539,9 +556,21 @@ export async function detectSemanticDocumentDedup(
   opts: SemanticDocumentDedupOptions,
   configPath: string,
 ): Promise<SemanticDocumentDedupResult> {
+  const { resolveSearchConfig, makeProvider } = await (
+    await import("../../../search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "embedding");
   const provider =
     opts.provider === undefined
-      ? resolveConfiguredProvider(vault, opts.protectToOwner, opts.platformDirsEnv, configPath)
+      ? resolveConfiguredProvider(
+          vault,
+          opts.protectToOwner,
+          opts.platformDirsEnv,
+          opts.searchOperations,
+          configPath,
+          { resolveSearchConfig, makeProvider },
+        )
       : opts.provider;
   const lexical = (): SemanticDocumentDedupResult =>
     Object.freeze({

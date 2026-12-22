@@ -45,7 +45,9 @@ import {
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -138,14 +140,16 @@ describe("the vault's store folder", () => {
     moveBehindLink(shared, join(a.home, "elsewhere"));
     const status = buildStoreStatusBlock(
       { vault: a.vault, configPath: null },
-      { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+      { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(status["error"]).toBe(new LinkedVaultStoreFolderError(shared).message);
     const doctor = JSON.stringify(
       await runDoctor(
         a.vault,
         {
+          searchOperations,
           policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),

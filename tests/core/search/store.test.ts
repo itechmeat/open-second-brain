@@ -13,6 +13,7 @@ import type {
 } from "../../../src/core/search/types.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 let tmp: string;
 let dbPath: string;
@@ -33,6 +34,7 @@ function makeConfig(overrides?: Partial<ResolvedSearchConfig>): ResolvedSearchCo
   });
   return Object.freeze({
     ownerProtection: restrictToOwner,
+    searchOperations,
     platformDirsEnv: processDirsEnv(),
     env: process.env,
     resolveSecret: resolveNamedSecret,

@@ -1,3 +1,4 @@
+import { openNotes } from "../../../src/core/brain/notes/index.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Prompt-prefix metric wiring (Hindsight brain-loop ops, t_d8c1f7d9).
@@ -28,6 +29,9 @@ import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
+
+const promptPrefix = await openNotes().promptPrefix();
 
 // The legacy day log and ledgers are read under their un-sharded names.
 useUnshardedLegacyLog();
@@ -162,6 +166,7 @@ test("context-pack default path is byte-identical and writes no metric", () => {
       query: "T",
     },
     defaultConfigPath(),
+    searchMembers,
   );
   const again = packContext(
     vault,
@@ -172,6 +177,7 @@ test("context-pack default path is byte-identical and writes no metric", () => {
       query: "T",
     },
     defaultConfigPath(),
+    searchMembers,
   );
   expect(again).toEqual(baseline);
   expect(existsSync(metricPath())).toBe(false);
@@ -189,9 +195,10 @@ test("context-pack with the gate on emits a single-call prompt_prefix pass", () 
       protectToOwner: restrictToOwner,
       maxTokens: 1000,
       query: "T",
-      promptPrefix: true,
+      promptPrefix,
     },
     defaultConfigPath(),
+    searchMembers,
   );
   const withoutGate = packContext(
     vault,
@@ -202,6 +209,7 @@ test("context-pack with the gate on emits a single-call prompt_prefix pass", () 
       query: "T",
     },
     defaultConfigPath(),
+    searchMembers,
   );
   // The report itself is unchanged by the opt-in metric.
   expect(withGate).toEqual(withoutGate);
@@ -211,4 +219,25 @@ test("context-pack with the gate on emits a single-call prompt_prefix pass", () 
   expect(records[0]!.payload.kind).toBe("context_pack");
   expect(records[0]!.payload.call_count).toBe(1);
   expect(records[0]!.payload.stable_count).toBe(1);
+});
+
+test("a pack asked for the metric without one of its operations is refused by name first", () => {
+  for (const member of Object.keys(promptPrefix)) {
+    const partial = { ...promptPrefix, [member]: undefined } as unknown as typeof promptPrefix;
+    const pack = () =>
+      packContext(
+        vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          maxTokens: 1000,
+          promptPrefix: partial,
+        },
+        defaultConfigPath(),
+        searchMembers,
+      );
+    expect(pack).toThrow(TypeError);
+    expect(pack).toThrow(new RegExp(member));
+  }
+  expect(listMetrics(vault, { surface: PROMPT_PREFIX_SURFACE })).toEqual([]);
 });

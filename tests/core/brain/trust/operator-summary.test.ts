@@ -15,9 +15,10 @@ import { runDoctor } from "../../../../src/core/brain/doctor/run.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
 import { storePagesIn } from "../../../../src/core/rules/memory-pages.ts";
-import { OPERATOR_SUMMARY_MAINTENANCE } from "../../../../src/core/upkeep/maintenance/collect.ts";
+import { operatorSummaryMaintenance } from "../../../../src/core/upkeep/maintenance/collect.ts";
+import { searchOperations } from "../../../helpers/search-ports.ts";
 
 const mkTemp = tempDirs();
 /**
@@ -84,11 +85,12 @@ describe("buildOperatorSummary - structural envelope", () => {
   test("clean vault produces all-zero envelope with trust=clean", () => {
     const r = buildOperatorSummary(vault, {
       storePagesIn,
-      maintenance: OPERATOR_SUMMARY_MAINTENANCE,
+      maintenance: operatorSummaryMaintenance(testRulePolicy),
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -126,11 +128,12 @@ describe("buildOperatorSummary - structural envelope", () => {
     );
     const r = buildOperatorSummary(vault, {
       storePagesIn,
-      maintenance: OPERATOR_SUMMARY_MAINTENANCE,
+      maintenance: operatorSummaryMaintenance(testRulePolicy),
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -168,11 +171,12 @@ describe("buildOperatorSummary - structural envelope", () => {
   test("without dream summary, verification delta is empty and trust is clean", () => {
     const r = buildOperatorSummary(vault, {
       storePagesIn,
-      maintenance: OPERATOR_SUMMARY_MAINTENANCE,
+      maintenance: operatorSummaryMaintenance(testRulePolicy),
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -193,11 +197,12 @@ describe("buildOperatorSummary - structural envelope", () => {
   test("returned object is frozen", () => {
     const r = buildOperatorSummary(vault, {
       storePagesIn,
-      maintenance: OPERATOR_SUMMARY_MAINTENANCE,
+      maintenance: operatorSummaryMaintenance(testRulePolicy),
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -224,11 +229,12 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
 
     const r = buildOperatorSummary(vault, {
       storePagesIn,
-      maintenance: OPERATOR_SUMMARY_MAINTENANCE,
+      maintenance: operatorSummaryMaintenance(testRulePolicy),
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -258,11 +264,12 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
 
     const r = buildOperatorSummary(vault, {
       storePagesIn,
-      maintenance: OPERATOR_SUMMARY_MAINTENANCE,
+      maintenance: operatorSummaryMaintenance(testRulePolicy),
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -287,11 +294,12 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
   test("a healthy vault carries no collect_errors row", () => {
     const r = buildOperatorSummary(vault, {
       storePagesIn,
-      maintenance: OPERATOR_SUMMARY_MAINTENANCE,
+      maintenance: operatorSummaryMaintenance(testRulePolicy),
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -314,11 +322,12 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
     const md = renderOperatorSummaryMarkdown(
       buildOperatorSummary(vault, {
         storePagesIn,
-        maintenance: OPERATOR_SUMMARY_MAINTENANCE,
+        maintenance: operatorSummaryMaintenance(testRulePolicy),
         doctorPass: (target, options) =>
           runDoctor(
             target,
             {
+              searchOperations,
               policy: testRulePolicy,
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
@@ -341,11 +350,12 @@ describe("renderOperatorSummaryMarkdown", () => {
   test("markdown contains the three signal sections", () => {
     const r = buildOperatorSummary(vault, {
       storePagesIn,
-      maintenance: OPERATOR_SUMMARY_MAINTENANCE,
+      maintenance: operatorSummaryMaintenance(testRulePolicy),
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -370,11 +380,12 @@ describe("renderOperatorSummaryMarkdown", () => {
     writeFileSync(join(vault, "CLAUDE.md"), "x\n".repeat(300));
     const r = buildOperatorSummary(vault, {
       storePagesIn,
-      maintenance: OPERATOR_SUMMARY_MAINTENANCE,
+      maintenance: operatorSummaryMaintenance(testRulePolicy),
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -422,14 +433,14 @@ describe("buildOperatorSummary - the caller's operations", () => {
       buildOperatorSummary(vault, {
         storePagesIn,
         doctorPass,
-        maintenance: { collect: OPERATOR_SUMMARY_MAINTENANCE.collect } as never,
+        maintenance: { collect: operatorSummaryMaintenance(testRulePolicy).collect } as never,
       }),
     ).toThrow(/opts\.maintenance/);
   });
 
   test("a missing store-page read is refused by name", () => {
     const missing = {
-      maintenance: OPERATOR_SUMMARY_MAINTENANCE,
+      maintenance: operatorSummaryMaintenance(testRulePolicy),
       doctorPass,
     } as unknown as Parameters<typeof buildOperatorSummary>[1];
     expect(() => buildOperatorSummary(vault, missing)).toThrow(/opts\.storePagesIn/);

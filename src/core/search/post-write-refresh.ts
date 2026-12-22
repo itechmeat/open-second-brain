@@ -5,20 +5,24 @@
  * operations from host or entry code instead of importing search.
  */
 
+import type { SearchConfigOperations } from "./types.ts";
 import { existsSync } from "node:fs";
 import { dirname } from "node:path";
 
 import { requireNextStep } from "../brain/next-step.ts";
-import { SEARCH_INDEX_MISSING_CODE } from "../brain/policy/signals/codes.ts";
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
 import {
+  MissingOperationError,
+  requirePolicyOperations,
+  type PlatformDirsEnv,
+  type OwnerProtection,
   INDEX_EVIDENCE,
   INDEX_REFRESH,
-  type IndexEvidence,
-  type NoteRefreshOperations,
-  type PostWriteRefreshClaim,
-} from "../brain/notes/index-refresh.ts";
+} from "../paths/index.ts";
+import type {
+  IndexEvidence,
+  NoteRefreshOperations,
+  PostWriteRefreshClaim,
+} from "../brain/notes/index.ts";
 
 /**
  * The command that reconciles the derived index with the vault. Resolved
@@ -27,7 +31,7 @@ import {
  * and a registry rename fails at import instead of inside the advisory it
  * was meant to explain.
  */
-const REINDEX_COMMAND = requireNextStep(SEARCH_INDEX_MISSING_CODE).nextCommand;
+const REINDEX_COMMAND = requireNextStep("search-index-missing").nextCommand;
 
 /**
  * Read the derived index's freshness. Never throws: this is evidence
@@ -48,6 +52,7 @@ export async function readIndexEvidence(
   configPath: string,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
+  searchOperations: SearchConfigOperations,
 ): Promise<IndexEvidence> {
   try {
     const { resolveSearchConfig } = await import("./search-config.ts");
@@ -56,6 +61,7 @@ export async function readIndexEvidence(
       vault,
       configPath,
       protectToOwner,
+      searchOperations,
       platformDirsEnv,
     });
     if (!existsSync(config.dbPath)) {
@@ -83,7 +89,8 @@ export async function readIndexEvidence(
     } finally {
       await store.close();
     }
-  } catch {
+  } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     return Object.freeze({
       state: INDEX_EVIDENCE.unreadable,
       lastIndexedAt: null,
@@ -148,6 +155,7 @@ export async function claimPostWriteRefresh(
   index: IndexEvidence,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
+  searchOperations: SearchConfigOperations,
   spawn: (argv: string[]) => void,
   configPath: string,
   now?: Date,
@@ -158,6 +166,7 @@ export async function claimPostWriteRefresh(
       vault,
       configPath,
       protectToOwner,
+      searchOperations,
       platformDirsEnv,
     });
     const { invalidateIndexBehindMemo } = await import("./search.ts");
@@ -208,6 +217,7 @@ export async function claimPostWriteRefresh(
     }
     return Object.freeze({ refresh: INDEX_REFRESH.claimed, refreshReason: null });
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     // The token stays `not_claimed` - the report's vocabulary does not
     // grow a third member for a branch nothing can act on - but the
     // failure is no longer swallowed whole: the message lands on the
@@ -232,24 +242,77 @@ export async function claimNoteWriteRefresh(
   vault: string,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
+  searchOperations: SearchConfigOperations,
   spawn: (argv: string[]) => void,
   configPath: string,
   now?: Date,
 ): Promise<PostWriteRefreshClaim> {
-  const index = await readIndexEvidence(vault, true, configPath, protectToOwner, platformDirsEnv);
+  const index = await readIndexEvidence(
+    vault,
+    true,
+    configPath,
+    protectToOwner,
+    platformDirsEnv,
+    searchOperations,
+  );
   return claimPostWriteRefresh(
     vault,
     index,
     protectToOwner,
     platformDirsEnv,
+    searchOperations,
     spawn,
     configPath,
     now,
   );
 }
 
-/** The real operations a note write path receives from host or entry code. */
-export const NOTE_REFRESH_OPERATIONS: NoteRefreshOperations = Object.freeze({
-  readIndexEvidence,
-  claimPostWriteRefresh,
-});
+/**
+ * The members every resolution needs, named here so that a note write
+ * checks them without loading the configuration resolver.
+ */
+const CONFIG_BINDINGS = Object.freeze([
+  "readDeviceId",
+  "resolveVaultScope",
+] as const) satisfies ReadonlyArray<keyof SearchConfigOperations>;
+
+/**
+ * The real operations a note write path receives from host or entry code.
+ * They carry the configuration port, which the notes module does not know;
+ * a missing member is refused here, before the write path starts.
+ */
+export function noteRefreshOperations(
+  searchOperations: SearchConfigOperations,
+): NoteRefreshOperations {
+  requirePolicyOperations(searchOperations, CONFIG_BINDINGS, "noteRefreshOperations");
+  return Object.freeze({
+    readIndexEvidence: (vault, wrote, configPath, protectToOwner, platformDirsEnv) =>
+      readIndexEvidence(
+        vault,
+        wrote,
+        configPath,
+        protectToOwner,
+        platformDirsEnv,
+        searchOperations,
+      ),
+    claimPostWriteRefresh: (
+      vault,
+      index,
+      protectToOwner,
+      platformDirsEnv,
+      spawn,
+      configPath,
+      now,
+    ) =>
+      claimPostWriteRefresh(
+        vault,
+        index,
+        protectToOwner,
+        platformDirsEnv,
+        searchOperations,
+        spawn,
+        configPath,
+        now,
+      ),
+  } satisfies NoteRefreshOperations);
+}

@@ -27,7 +27,7 @@ import {
   BRAIN_PROCESSED_REL,
   BRAIN_RETIRED_REL,
 } from "../../core/brain/path-constants.ts";
-import type { FrontmatterCache } from "../../core/search/result-filters.ts";
+import type { FrontmatterCache } from "../../core/sources/provenance/reach-read.ts";
 import {
   deliveryOriginLabel,
   pageOriginForDelivery,

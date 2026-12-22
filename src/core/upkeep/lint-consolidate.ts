@@ -63,8 +63,9 @@ import {
   PAGE_STALE_DAYS_DEFAULT,
   ageDaysFromIso,
   readLifecycle,
-} from "../brain/notes/page-meta/lifecycle.ts";
-import { MergeChainError, resolveCanonicalId } from "../brain/notes/page-meta/page-id.ts";
+  requirePolicyOperations,
+} from "../paths/index.ts";
+import type { NotesPageIdsGroup } from "../brain/notes/index.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { LINT_CONSOLIDATE_KIND } from "../brain/policy/signals/lint-kinds.ts";
 
@@ -107,7 +108,18 @@ export interface LintReport {
   readonly filesWritten: number;
 }
 
+/** The merge chain operations the merged link pass reads from its caller. */
+export type MergedLinkPolicy = Pick<NotesPageIdsGroup, "MergeChainError" | "resolveCanonicalId">;
+
+/** The members of {@link MergedLinkPolicy}, asked for by name before the first read. */
+export const MERGED_LINK_POLICY_MEMBERS = Object.freeze([
+  "MergeChainError",
+  "resolveCanonicalId",
+] as const satisfies ReadonlyArray<keyof MergedLinkPolicy>);
+
 export interface LintOptions {
+  /** The merge chain operations the module reads from its caller. */
+  readonly policy: MergedLinkPolicy;
   readonly apply: boolean;
   readonly now?: Date;
   readonly staleDays?: number;
@@ -141,30 +153,38 @@ export interface MergedLinkResolver {
   resolve(target: string): MergedLinkResolution;
 }
 
-export function createMergedLinkResolver(vault: string): MergedLinkResolver {
+export function createMergedLinkResolver(
+  vault: string,
+  policy: MergedLinkPolicy,
+): MergedLinkResolver {
+  requirePolicyOperations(policy, MERGED_LINK_POLICY_MEMBERS, "createMergedLinkResolver");
   const memo = new Map<string, MergedLinkResolution>();
   return {
     resolve(target: string): MergedLinkResolution {
       const cached = memo.get(target);
       if (cached !== undefined) return cached;
-      const resolved = resolveOnce(vault, target);
+      const resolved = resolveOnce(vault, target, policy);
       memo.set(target, resolved);
       return resolved;
     },
   };
 }
 
-function resolveOnce(vault: string, target: string): MergedLinkResolution {
+function resolveOnce(
+  vault: string,
+  target: string,
+  policy: MergedLinkPolicy,
+): MergedLinkResolution {
   // Cheap prefix gate before the resolver, which answers MALFORMED for
   // every ordinary note link by throwing. `isBrainArtifactId` asks the
   // wider "is this a Brain artifact at all" question; the strict page-id
   // grammar stays where it belongs, inside the resolver.
   if (!isBrainArtifactId(target)) return NOT_MERGED;
   try {
-    const canonical = resolveCanonicalId(vault, target);
+    const canonical = policy.resolveCanonicalId(vault, target);
     return canonical === target ? NOT_MERGED : Object.freeze({ canonical, unresolvable: null });
   } catch (err) {
-    if (err instanceof MergeChainError) {
+    if (err instanceof policy.MergeChainError) {
       // MALFORMED on the id we STARTED from means the link is outside the
       // merge namespace (a `sig-` artifact, say), which is not a defect: it
       // is the resolver saying this link is not its business.
@@ -304,6 +324,7 @@ function applyDemotion(path: string): boolean {
 }
 
 export function lintConsolidate(vault: string, opts: LintOptions): LintReport {
+  requirePolicyOperations(opts?.policy, MERGED_LINK_POLICY_MEMBERS, "lintConsolidate");
   // Vault-identity write guard (context-integrity-gates, Unit J), placed
   // per the one rule the appliers share: at the entry point, before any
   // other work, and only when the call will write. See the write-guard
@@ -316,7 +337,7 @@ export function lintConsolidate(vault: string, opts: LintOptions): LintReport {
   if (opts.apply) assertVaultIdentityForWrite(vault);
   const now = opts.now ?? new Date();
   const staleDays = opts.staleDays ?? PAGE_STALE_DAYS_DEFAULT;
-  const merge = createMergedLinkResolver(vault);
+  const merge = createMergedLinkResolver(vault, opts.policy);
 
   // Phase 1: scan + collect fix candidates.
   const fixes: LintFix[] = [];

@@ -33,7 +33,7 @@ import {
   buildLinkCandidateManifest,
   linkCandidateSchemaHint,
   type LinkCandidateManifest,
-} from "./notes/link-candidates.ts";
+} from "../vault.ts";
 import { ownerScopeView } from "./owner-scope-view.ts";
 
 /** Vault-relative directory a fleshed profile note lands in. */

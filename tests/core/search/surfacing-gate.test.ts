@@ -6,11 +6,8 @@ import {
   evaluateGradedSurfacing,
   evaluateSurfacingGate,
 } from "../../../src/core/search/surfacing-gate.ts";
-import {
-  computeSurfacingKey,
-  SURFACING_ADMISSION_FLOORS,
-  SurfacingKeyError,
-} from "../../../src/core/search/surfacing-key.ts";
+import { computeSurfacingKey, SurfacingKeyError } from "../../../src/core/search/surfacing-key.ts";
+import { SURFACING_ADMISSION_FLOORS } from "../../../src/core/search/vocabulary.ts";
 import { ideographs, rightToLeftLetters } from "../../helpers/unicode-samples.ts";
 
 test("evaluateSurfacingGate suppresses only structural non-recall prompts", () => {

@@ -253,10 +253,10 @@ import {
   isEmbeddingPriceSource,
 } from "../../../src/core/search/embeddings/pricing.ts";
 import {
-  isRetrievalDegradationCode,
   RETRIEVAL_DEGRADATION,
   RETRIEVAL_DEGRADATION_CODES,
-} from "../../../src/core/search/retrieval-trail.ts";
+  isRetrievalDegradationCode,
+} from "../../../src/core/search/vocabulary.ts";
 import {
   isRerankFailureCategory,
   RERANK_FAILURE_CATEGORIES,

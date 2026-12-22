@@ -9,13 +9,13 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * the vault board"). Every test sets `board.vault_board: on`.
  */
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
-import { NOTE_REFRESH_OPERATIONS } from "../../../src/core/search/post-write-refresh.ts";
+import { noteRefreshOperations } from "../../../src/core/search/post-write-refresh.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { BOARD_RECORD_KINDS } from "../../../src/core/board/constants.ts";
-import { buildBacklinkIndex } from "../../../src/core/brain/link-graph/backlinks.ts";
+import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import { noteLifecycle } from "../../../src/core/brain/notes/lifecycle.ts";
 import { findDuplicateCandidates } from "../../../src/core/upkeep/page-dedup.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
@@ -34,6 +34,9 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { NOTE_LIFECYCLE_EFFECTS } from "../../helpers/destructive-effects.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
+
+const { buildBacklinkIndex } = await openLinkGraph().backlinks();
 
 let bed: BoardBed | undefined;
 let env: StoreEnv | undefined;
@@ -330,7 +333,7 @@ describe("16.1b vault readers and the link retargeting over card notes", () => {
       e.vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -350,7 +353,7 @@ describe("16.1b vault readers and the link retargeting over card notes", () => {
     const [meta] = parseFrontmatterText(original);
     expect(meta["title"]).toBe("Review [[OldDoc]]");
     const before = family();
-    buildBacklinkIndex(e.vault);
+    buildBacklinkIndex(e.vault, undefined, { policy: testRulePolicy });
     findDuplicateCandidates(e.vault);
     expect(family()).toEqual(before);
     const kinds = allRecords(catchUp(store, now)).map((r) => r.kind);

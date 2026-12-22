@@ -1,6 +1,10 @@
 import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
-import type { ClaimGraph, ClaimGraphStorePages, ClaimNode } from "../../core/claims/index.ts";
-type ClaimsDoor = typeof import("../../core/claims/index.ts");
+import type {
+  ClaimGraph,
+  ClaimGraphStorePages,
+  ClaimNode,
+  ClaimsClaimGraphGroup,
+} from "../../core/claims/index.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The claim-ledger surface of the knowledge family (task 3.19):
@@ -59,9 +63,13 @@ export const claimGraphStorePages: ClaimGraphStorePages = (vault) =>
   storeRecordPages(vault, { signalStates: "all" });
 
 /** Load the persisted claim graph, or build a fresh in-memory one. */
-function resolveGraphWith(door: ClaimsDoor, vault: string): ClaimGraph {
+function resolveGraphWith(
+  reads: Pick<ClaimsClaimGraphGroup, "buildClaimGraph" | "loadClaimGraph">,
+  vault: string,
+): ClaimGraph {
   return (
-    door.loadClaimGraph(vault) ?? door.buildClaimGraph(vault, { storePages: claimGraphStorePages })
+    reads.loadClaimGraph(vault) ??
+    reads.buildClaimGraph(vault, { storePages: claimGraphStorePages })
   );
 }
 
@@ -73,16 +81,16 @@ export async function toolBrainClaims(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const door = await import("../../core/claims/index.ts");
   const {
     allClaims,
     buildClaimGraph,
     currentTruth,
+    loadClaimGraph,
     rebuildClaimGraph,
     truthAt,
     whatContests,
     whatReplaced,
-  } = door;
+  } = await (await import("../../core/claims/index.ts")).openClaims().groups("claimGraph");
   const operation = coerceStr(args, "operation", false) ?? "current";
   // A claim row carries the artifact's id, its vault-relative path, its
   // topic AND its full principle text - the sharpest counter-example in
@@ -118,7 +126,7 @@ export async function toolBrainClaims(
   const graph = (): ClaimGraph =>
     privateWithheld()
       ? buildClaimGraph(ctx.vault, { keep: shown, storePages: claimGraphStorePages })
-      : resolveGraphWith(door, ctx.vault);
+      : resolveGraphWith({ buildClaimGraph, loadClaimGraph }, ctx.vault);
   switch (operation) {
     case "rebuild": {
       // The stored projection serves every later caller, a local one

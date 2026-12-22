@@ -13,6 +13,7 @@ import { test, expect } from "bun:test";
 
 import { buildSkillAttachment } from "../../../src/core/surface/skill-attach.ts";
 import type { SkillEntry } from "../../../src/core/surface/skills.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 function entry(name: string, description: string): SkillEntry {
   return Object.freeze({
@@ -38,20 +39,26 @@ const CORPUS = [
 ];
 
 test("a skill matched only on a corpus-common term is dropped", () => {
-  const attachment = buildSkillAttachment({
-    query: "workflow quantise",
-    skills: CORPUS,
-    maxSkills: 10,
-  });
+  const attachment = buildSkillAttachment(
+    {
+      query: "workflow quantise",
+      skills: CORPUS,
+      maxSkills: 10,
+    },
+    searchMembers,
+  );
   expect(attachment.items.map((i) => i.name)).toEqual(["epsilon"]);
 });
 
 test("a query of nothing but corpus-common terms offers nothing", () => {
-  const attachment = buildSkillAttachment({
-    query: "workflow helper",
-    skills: CORPUS,
-    maxSkills: 10,
-  });
+  const attachment = buildSkillAttachment(
+    {
+      query: "workflow helper",
+      skills: CORPUS,
+      maxSkills: 10,
+    },
+    searchMembers,
+  );
   expect(attachment.items).toHaveLength(0);
   expect(attachment.block).toBe("");
   expect(attachment.offerId).toBeNull();
@@ -65,11 +72,14 @@ test("the floor is document frequency, not a word list: same shape, other langua
     entry("delta", "document delta pour les tâches"),
     entry("epsilon", "document quantification réglage"),
   ];
-  const attachment = buildSkillAttachment({
-    query: "document quantification",
-    skills: otherLanguage,
-    maxSkills: 10,
-  });
+  const attachment = buildSkillAttachment(
+    {
+      query: "document quantification",
+      skills: otherLanguage,
+      maxSkills: 10,
+    },
+    searchMembers,
+  );
   expect(attachment.items.map((i) => i.name)).toEqual(["epsilon"]);
 });
 
@@ -80,30 +90,39 @@ test("a term in exactly half the corpus still discriminates", () => {
     entry("gamma", "gamma only"),
     entry("delta", "delta only"),
   ];
-  const attachment = buildSkillAttachment({
-    query: "shared",
-    skills: corpus,
-    maxSkills: 10,
-  });
+  const attachment = buildSkillAttachment(
+    {
+      query: "shared",
+      skills: corpus,
+      maxSkills: 10,
+    },
+    searchMembers,
+  );
   expect(attachment.items.map((i) => i.name)).toEqual(["alpha", "beta"]);
 });
 
 test("a one-skill corpus carries no discrimination, so the floor abstains", () => {
   // With a single descriptor every term has df = 1 = the whole corpus. A
   // floor that fired here would drop the only answer on no evidence.
-  const attachment = buildSkillAttachment({
-    query: "configure embedding search",
-    skills: [entry("embeddings-setup", "Configure embedding providers for semantic search.")],
-  });
+  const attachment = buildSkillAttachment(
+    {
+      query: "configure embedding search",
+      skills: [entry("embeddings-setup", "Configure embedding providers for semantic search.")],
+    },
+    searchMembers,
+  );
   expect(attachment.items.map((i) => i.name)).toEqual(["embeddings-setup"]);
 });
 
 test("the floor filters, it never reorders: survivors keep their ranking", () => {
-  const attachment = buildSkillAttachment({
-    query: "workflow quantise tuning",
-    skills: [...CORPUS, entry("zeta", "workflow tuning helper")],
-    maxSkills: 10,
-  });
+  const attachment = buildSkillAttachment(
+    {
+      query: "workflow quantise tuning",
+      skills: [...CORPUS, entry("zeta", "workflow tuning helper")],
+      maxSkills: 10,
+    },
+    searchMembers,
+  );
   // Both survivors match a discriminating term; the one matching two of
   // them still ranks first, and the four common-only descriptors are gone.
   expect(attachment.items.map((i) => i.name)).toEqual(["epsilon", "zeta"]);

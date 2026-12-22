@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { indexBehindCount, indexVault } from "../../../src/core/search/indexer.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { walkScope } from "../../helpers/search-ports.ts";
 
 let vault: string;
 let dbPath: string;
@@ -43,7 +44,7 @@ beforeEach(async () => {
 afterEach(() => cleanup());
 
 test("a freshly indexed vault measures zero behind", async () => {
-  expect(await indexBehindCount(config)).toEqual({
+  expect(await indexBehindCount(config, walkScope)).toEqual({
     behind: 0,
     unindexed: 0,
     changed: 0,
@@ -62,7 +63,7 @@ test("added, edited, touch-only and deleted files classify exactly", async () =>
   // Added: on disk, never indexed.
   writeMd(vault, "notes/fresh.md", "# fresh\n\nnew body.\n");
 
-  expect(await indexBehindCount(config)).toEqual({
+  expect(await indexBehindCount(config, walkScope)).toEqual({
     behind: 4,
     unindexed: 1,
     changed: 2,
@@ -73,7 +74,7 @@ test("added, edited, touch-only and deleted files classify exactly", async () =>
 test("ignored paths and admission-lane paths are not counted", async () => {
   writeMd(vault, "node_modules/leak.md", "# leak\n");
   writeMd(vault, "Brain/state/ledger.md", "# ledger\n");
-  expect(await indexBehindCount(config)).toEqual({
+  expect(await indexBehindCount(config, walkScope)).toEqual({
     behind: 0,
     unindexed: 0,
     changed: 0,
@@ -88,7 +89,7 @@ test("a missing index is not measured, not zero", async () => {
       vault: bare,
       dbPath: join(bare, ".open-second-brain", "brain.sqlite"),
     });
-    expect(await indexBehindCount(bareConfig)).toBeNull();
+    expect(await indexBehindCount(bareConfig, walkScope)).toBeNull();
   } finally {
     rmSync(bare, { recursive: true, force: true });
   }

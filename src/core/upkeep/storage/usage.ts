@@ -61,6 +61,7 @@ import { join } from "node:path";
 import { machineStateLocation } from "../../state/machine-state.ts";
 import { BRAIN_ROOT_REL, DERIVED_STORE_DIR } from "../../brain/path-constants.ts";
 import { resolveConfiguredIndexPath } from "../../search/paths.ts";
+import { processDirsEnv } from "../../runtime/platform-dirs.ts";
 
 /** Recoverability tiers, mirroring the state catalogue's vocabulary. */
 export const STORAGE_TIER = Object.freeze({
@@ -343,7 +344,8 @@ export function measureStorageUsage(
     const base = dir === ".archives" ? brain : join(state, BRAIN_ROOT_REL);
     measureDirSurface(surface, join(base, dir), [], readings, refusals);
   }
-  const storePath = opts.storePath ?? resolveConfiguredIndexPath(vault, opts.configPath);
+  const storePath =
+    opts.storePath ?? resolveConfiguredIndexPath(vault, processDirsEnv(), opts.configPath);
   // The store's directory is a counted surface of its own, minus the
   // store files - they are the derived_store surface, and the skip list
   // is what keeps one byte from landing in two surfaces.

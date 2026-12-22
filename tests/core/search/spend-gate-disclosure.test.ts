@@ -23,7 +23,7 @@ import {
 } from "../../../src/core/search/benchmark.ts";
 import { COST_GATE_KEY } from "../../../src/core/search/embedding-spend.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
-import { RETRIEVAL_DEGRADATION } from "../../../src/core/search/retrieval-trail.ts";
+import { RETRIEVAL_DEGRADATION } from "../../../src/core/search/vocabulary.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { tuneRecall } from "../../../src/core/search/tuning.ts";
 import { tuningPath } from "../../../src/core/search/tuning-store.ts";

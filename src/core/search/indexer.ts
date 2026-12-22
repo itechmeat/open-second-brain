@@ -25,8 +25,8 @@ import {
   SEMANTIC_CAPABILITY_TIER,
   semanticCapabilityIsBlocked,
   semanticCapabilityLabel,
-  SEMANTIC_VECTOR_CODE,
 } from "./capability-tier.ts";
+import { SEMANTIC_VECTOR_CODE } from "./vocabulary.ts";
 import { sha256Hex } from "../integrity/index.ts";
 import { parseAuthoredAtSeconds } from "./authored-at.ts";
 import { CHUNKER_VERSION, chunkMarkdown } from "./chunker.ts";
@@ -74,10 +74,15 @@ import {
   type ProviderProbeState,
 } from "./provider-probe.ts";
 import { extractFrontmatterRelations } from "../graph/frontmatter-relations.ts";
-import { loadSchemaPack, type SchemaPack } from "../claims/schema-pack.ts";
-import { tieredFieldsForKind } from "../brain/notes/frontmatter-tiers.ts";
-import { parsePinned } from "../rules/preference.ts";
-import { normalizeSchemaToken } from "../claims/schema-vocab.ts";
+import type { ClaimsSchemaPackGroup, SchemaPack } from "../claims/index.ts";
+import type { PolicyCheckpointGroup, PolicyScopeGroup } from "../brain/policy/index.ts";
+import {
+  MissingOperationError,
+  requirePolicyOperations,
+  tieredFieldsForKind,
+} from "../paths/index.ts";
+import type { RulesPinnedReadGroup } from "../rules/index.ts";
+import { normalizeSchemaToken } from "../text/index.ts";
 import type { DegradationNotice } from "../integrity/index.ts";
 import { parseFrontmatterTextWithNotices } from "../vault.ts";
 import { appendMetric } from "../audit/metrics.ts";
@@ -88,10 +93,8 @@ import {
   withProgressAsync,
   type ProgressCounter,
 } from "../brain/progress.ts";
-import { throwIfAborted } from "../brain/policy/safeguard.ts";
 import { extractEntities } from "./entities.ts";
 import { compareStamps, formatStampMismatch, type StampMismatch } from "../integrity/index.ts";
-import { pathCovers } from "../brain/policy/vault-scope/defaults.ts";
 
 import {
   acquireWriterLease,
@@ -125,8 +128,7 @@ import {
   documentAttributesFromFrontmatter,
   readSchemaVersion,
 } from "./schema.ts";
-import { chunkWindowDiagnosticCode, CHUNK_HOLD_REASON, SearchError } from "./types.ts";
-import { walkVault } from "./walker.ts";
+import { walkVault, WALK_SCOPE_MEMBERS, type WalkScope } from "./walker.ts";
 import {
   dropForgottenRecords,
   forgetCatchUpState,
@@ -146,19 +148,22 @@ import {
 } from "./visibility-surface-registry.ts";
 import type { ChunkInput, LinkInput } from "./store.ts";
 import type { ChunkHoldExclusion, PendingVectorScope } from "./store/chunks.ts";
-import type {
-  ChunkWindowCensus,
-  EmbedderRecordCensus,
-  HeldChunkRecord,
-  HeldChunkReport,
-  HeldChunkReportItem,
-  IndexCheckReport,
-  IndexStats,
-  IndexStatusSnapshot,
-  PendingVectorCensus,
-  ResolvedEmbeddingConfig,
-  ResolvedSearchConfig,
-  VisibilityHonestyFinding,
+import {
+  chunkWindowDiagnosticCode,
+  CHUNK_HOLD_REASON,
+  SearchError,
+  type ChunkWindowCensus,
+  type EmbedderRecordCensus,
+  type HeldChunkRecord,
+  type HeldChunkReport,
+  type HeldChunkReportItem,
+  type IndexCheckReport,
+  type IndexStats,
+  type IndexStatusSnapshot,
+  type PendingVectorCensus,
+  type ResolvedEmbeddingConfig,
+  type ResolvedSearchConfig,
+  type VisibilityHonestyFinding,
 } from "./types.ts";
 import type { ValidityWindow } from "./validity.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../graph/visibility.ts";
@@ -214,7 +219,7 @@ export interface IndexVaultOptions {
    * Cooperative deadline (t_06784b8d): checkpointed once per walked
    * file, so a tripped guard aborts between files - never mid-write.
    */
-  readonly safeguard?: import("../brain/policy/safeguard.ts").Safeguard;
+  readonly safeguard?: import("../brain/policy/index.ts").Safeguard;
   /**
    * On-demand cancellation (Indexer Durability suite). Checked at the
    * same boundaries the deadline uses - between files and between embed
@@ -513,11 +518,66 @@ function assertVaultDirectory(vault: string | null): void {
   }
 }
 
+/** The operations an index run takes from the doors of the modules below search. */
+export type IndexRunOperations = WalkScope &
+  Pick<PolicyScopeGroup, "pathCovers"> &
+  Pick<PolicyCheckpointGroup, "throwIfAborted"> &
+  Pick<ClaimsSchemaPackGroup, "loadSchemaPack"> &
+  Pick<RulesPinnedReadGroup, "parsePinned">;
+
+/** The members of {@link IndexRunOperations} a run requires before the writer lock. */
+export const INDEX_RUN_MEMBERS: ReadonlyArray<keyof IndexRunOperations> = Object.freeze([
+  ...WALK_SCOPE_MEMBERS,
+  "loadSchemaPack",
+  "parsePinned",
+  "pathCovers",
+  "throwIfAborted",
+] as const);
+
+/** The operations of an index run, taken from the doors when a run starts. */
+export async function indexRunOperations(): Promise<IndexRunOperations> {
+  const { openPolicy } = await import("../brain/policy/index.ts");
+  const policy = await openPolicy({ vault: null, configPath: "unused" }).groups(
+    "checkpoint",
+    "scope",
+  );
+  const claims = await (await import("../claims/index.ts")).openClaims().groups("schemaPack");
+  const rules = await (await import("../rules/index.ts")).openRules().groups("pinnedRead");
+  return {
+    admitToIndex: policy.admitToIndex,
+    matchScope: policy.matchScope,
+    mayDescend: policy.mayDescend,
+    pathCovers: policy.pathCovers,
+    throwIfAborted: policy.throwIfAborted,
+    loadSchemaPack: claims.loadSchemaPack,
+    parsePinned: rules.parsePinned,
+  };
+}
+
+/** The cancellation check of the embedding phase, for a caller that runs the phase alone. */
+export async function embeddingPhaseOperations(): Promise<
+  Pick<IndexRunOperations, "throwIfAborted">
+> {
+  const { openPolicy } = await import("../brain/policy/index.ts");
+  const policy = await openPolicy({ vault: null, configPath: "unused" }).groups("checkpoint");
+  return { throwIfAborted: policy.throwIfAborted };
+}
+
 export async function indexVault(
   config: ResolvedSearchConfig,
   opts?: IndexVaultOptions,
 ): Promise<IndexStats> {
-  return indexInto(config, opts);
+  return await runIndex(config, await indexRunOperations(), opts);
+}
+
+/** The run of {@link indexVault} over composed operations. */
+export async function runIndex(
+  config: ResolvedSearchConfig,
+  operations: IndexRunOperations,
+  opts?: IndexVaultOptions,
+): Promise<IndexStats> {
+  requirePolicyOperations(operations, INDEX_RUN_MEMBERS, "indexVault");
+  return await indexInto(config, operations, opts);
 }
 
 /**
@@ -529,23 +589,25 @@ export async function indexVault(
  */
 async function indexInto(
   config: ResolvedSearchConfig,
+  operations: IndexRunOperations,
   opts?: IndexVaultOptions,
   storeOverride?: Store,
   outerProgress?: ProgressCounter,
 ): Promise<IndexStats> {
   if (outerProgress !== undefined) {
     outerProgress.start(INDEX_STAGE.walk);
-    return await indexIntoRun(config, outerProgress, opts, storeOverride);
+    return await indexIntoRun(config, operations, outerProgress, opts, storeOverride);
   }
   const progress = progressCounter(OPERATION.reindex, opts?.onProgress);
   progress.start(INDEX_STAGE.walk);
   return await withProgressAsync(progress, () =>
-    indexIntoRun(config, progress, opts, storeOverride),
+    indexIntoRun(config, operations, progress, opts, storeOverride),
   );
 }
 
 async function indexIntoRun(
   config: ResolvedSearchConfig,
+  operations: IndexRunOperations,
   progress: ProgressCounter,
   opts?: IndexVaultOptions,
   storeOverride?: Store,
@@ -580,7 +642,7 @@ async function indexIntoRun(
       frontmatter: Record<string, unknown>;
     }> = [];
 
-    for (const file of walkVault(config)) {
+    for (const file of walkVault(config, operations)) {
       // Cooperative deadline: abort between files, never mid-write.
       // Per-file document upserts are transactional, so a tripped
       // guard leaves a consistent (partially refreshed) index.
@@ -590,7 +652,7 @@ async function indexIntoRun(
       writerLeaseCheckIn();
       progress.advance(INDEX_STAGE.walk);
       // On-demand cancellation, same boundary as the deadline.
-      throwIfAborted(opts?.signal, "index");
+      operations.throwIfAborted(opts?.signal, "index");
       // Mark seen FIRST. If anything downstream throws (read fault,
       // chunker bug, transient FS error), the file must not look
       // "missing" to the deletion sweep below — that would wipe a
@@ -701,7 +763,7 @@ async function indexIntoRun(
           // spelling. Every upserted document is measured; the column's
           // NULL state is reserved for rows the v13 migration carried
           // over and no run has re-examined yet.
-          pinned: parsePinned(frontmatter),
+          pinned: operations.parsePinned(frontmatter),
           // What this run MEASURED of the page's visibility declaration,
           // from the frontmatter already parsed above (v12). The indexer
           // marks; it never skips. A `continue` here would be a live
@@ -864,7 +926,7 @@ async function indexIntoRun(
     // unparseable pack indexes as if no constraints were declared.
     let pack: SchemaPack | null = null;
     try {
-      pack = loadSchemaPack(config.vault);
+      pack = operations.loadSchemaPack(config.vault);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       stats.errors.push({ path: "Brain/_brain.yaml", message: `schema pack unreadable: ${msg}` });
@@ -928,7 +990,7 @@ async function indexIntoRun(
     // semantic backend is genuinely active. Otherwise the run is offline
     // and we record why the semantic backend was deferred.
     if (opts?.embeddings) {
-      await runEmbeddingPhase(store, config, stats, {
+      await runEmbeddingPhase(store, config, stats, operations, {
         forceCost: opts?.forceCost === true,
         ...(opts?.safeguard !== undefined ? { safeguard: opts.safeguard } : {}),
         ...(opts?.signal !== undefined ? { signal: opts.signal } : {}),
@@ -1213,7 +1275,7 @@ export interface EmbeddingPhaseOptions {
    * Recomputed in full when absent.
    */
   readonly plan?: EmbeddingSpendPlan;
-  readonly safeguard?: import("../brain/policy/safeguard.ts").Safeguard;
+  readonly safeguard?: import("../brain/policy/index.ts").Safeguard;
   readonly signal?: AbortSignal;
   /**
    * The RUN's progress counter, not a sink of its own.
@@ -1313,8 +1375,10 @@ export async function runEmbeddingPhase(
   store: Store,
   config: ResolvedSearchConfig,
   stats: EmbeddingPhaseTally,
+  operations: Pick<IndexRunOperations, "throwIfAborted">,
   opts: EmbeddingPhaseOptions = {},
 ): Promise<void> {
+  requirePolicyOperations(operations, ["throwIfAborted"], "runEmbeddingPhase");
   const forceCost = opts.forceCost === true;
   const safeguard = opts.safeguard;
   const signal = opts.signal;
@@ -1433,7 +1497,7 @@ export async function runEmbeddingPhase(
     // Cooperative deadline: embedding batches are the other long
     // phase of an index run - abort between batches, never mid-batch.
     safeguard?.checkpoint();
-    throwIfAborted(signal, "index");
+    operations.throwIfAborted(signal, "index");
     const batch = embeddable.slice(i, i + superBatch);
     progress?.advance(INDEX_STAGE.embed, batch.length);
     const texts = batch.map((p) => p.content);
@@ -1560,6 +1624,17 @@ export async function reindexVaultUnless(
   stillCurrent: (() => boolean) | null,
   opts?: IndexVaultOptions,
 ): Promise<IndexStats | null> {
+  return await runReindex(config, await indexRunOperations(), stillCurrent, opts);
+}
+
+/** The rebuild of {@link reindexVaultUnless} over composed operations. */
+export async function runReindex(
+  config: ResolvedSearchConfig,
+  operations: IndexRunOperations,
+  stillCurrent: (() => boolean) | null,
+  opts?: IndexVaultOptions,
+): Promise<IndexStats | null> {
+  requirePolicyOperations(operations, INDEX_RUN_MEMBERS, "reindexVault");
   // The rebuild owns the run's counter from before the lock wait to after
   // the swap, and hands it to the staging build rather than letting that
   // build open one of its own. Two reasons, and they are the same reason
@@ -1571,11 +1646,14 @@ export async function reindexVaultUnless(
   // `dbPath`), the command exited non-zero after a terminator that said
   // the run had finished.
   const progress = progressCounter(OPERATION.reindex, opts?.onProgress);
-  return await withProgressAsync(progress, () => reindexInto(config, progress, stillCurrent, opts));
+  return await withProgressAsync(progress, () =>
+    reindexInto(config, operations, progress, stillCurrent, opts),
+  );
 }
 
 async function reindexInto(
   config: ResolvedSearchConfig,
+  operations: IndexRunOperations,
   progress: ProgressCounter,
   stillCurrent: (() => boolean) | null,
   opts?: IndexVaultOptions,
@@ -1719,6 +1797,7 @@ async function reindexInto(
     // opening a second one over the same sink.
     let stats = await indexInto(
       tempConfig,
+      operations,
       { ...opts, force: !resume, onProgress: undefined },
       undefined,
       progress,
@@ -2086,7 +2165,8 @@ async function stagingSignatureMatches(
     } finally {
       await store.close();
     }
-  } catch {
+  } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     return false;
   }
 }
@@ -2847,11 +2927,16 @@ export interface IndexBehind {
  * answer is `null`: a failed measurement is not a measurement, and
  * `null` is never a zero.
  */
-export async function indexBehindCount(config: ResolvedSearchConfig): Promise<IndexBehind | null> {
+export async function indexBehindCount(
+  config: ResolvedSearchConfig,
+  scope: WalkScope,
+): Promise<IndexBehind | null> {
+  requirePolicyOperations(scope, WALK_SCOPE_MEMBERS, "indexBehindCount");
   let store: Store;
   try {
     store = await Store.open(config, { mode: "read" });
-  } catch {
+  } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     return null; // No index, or one that would not open: not measured.
   }
   try {
@@ -2859,7 +2944,7 @@ export async function indexBehindCount(config: ResolvedSearchConfig): Promise<In
     const seen = new Set<string>();
     let unindexed = 0;
     let changed = 0;
-    for (const file of walkVault(config)) {
+    for (const file of walkVault(config, scope)) {
       seen.add(file.relPath);
       const prev = existing.get(file.relPath);
       if (prev === undefined) {
@@ -2881,7 +2966,8 @@ export async function indexBehindCount(config: ResolvedSearchConfig): Promise<In
       changed,
       deleted,
     });
-  } catch {
+  } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     return null;
   } finally {
     try {
@@ -2959,6 +3045,19 @@ export async function indexRootCoverage(
   roots: ReadonlyArray<string>,
   admit?: (path: string, indexedTags: ReadonlyArray<string>) => boolean,
 ): Promise<IndexRootCoverage> {
+  const { openPolicy } = await import("../brain/policy/index.ts");
+  const scope = await openPolicy({ vault: null, configPath: "unused" }).groups("scope");
+  return await measureRootCoverage(config, roots, { pathCovers: scope.pathCovers }, admit);
+}
+
+/** The measurement of {@link indexRootCoverage} over composed operations. */
+export async function measureRootCoverage(
+  config: ResolvedSearchConfig,
+  roots: ReadonlyArray<string>,
+  operations: Pick<IndexRunOperations, "pathCovers">,
+  admit?: (path: string, indexedTags: ReadonlyArray<string>) => boolean,
+): Promise<IndexRootCoverage> {
+  requirePolicyOperations(operations, ["pathCovers"], "indexRootCoverage");
   const store = await Store.open(config, { mode: "read" });
   try {
     const paths = [...store.listDocuments().keys()];
@@ -2970,7 +3069,7 @@ export async function indexRootCoverage(
       // normalises them, and indexed paths are what the walker wrote.
       const reached = paths.some(
         (path) =>
-          pathCovers(root, path) &&
+          operations.pathCovers(root, path) &&
           (admit === undefined ||
             admit(path, store.indexedVisibilityByPaths([path]).get(path) ?? NO_INDEXED_TAGS)),
       );

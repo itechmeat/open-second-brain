@@ -55,7 +55,7 @@ import {
   isPathOwnerVisible,
   isPathReadableAtReach,
   type FrontmatterCache,
-} from "../../core/search/result-filters.ts";
+} from "../../core/sources/provenance/reach-read.ts";
 import { contextReach, type ServerContext, contextVault } from "../tool-contract.ts";
 
 /** A vault-relative path test bound to one request's reach and owner. */

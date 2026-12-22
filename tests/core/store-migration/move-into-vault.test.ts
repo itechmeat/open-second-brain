@@ -46,7 +46,9 @@ import {
 } from "../store/fixtures/old-default-store.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -80,6 +82,7 @@ describe("a machine whose store 2.0.0 left outside the vault", () => {
     staleHandle(a);
     // The start's own work, in this process (the worker logic included).
     await ensureVaultCurrent(a.vault, {
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       background: false,
@@ -90,11 +93,13 @@ describe("a machine whose store 2.0.0 left outside the vault", () => {
     const first = collectRuntimeNotices(
       a.vault,
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         oneTime: true,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     const line = first.find((n) => n.code === "store_outside_vault");
     expect(line?.severity).toBe("warning");
@@ -106,18 +111,21 @@ describe("a machine whose store 2.0.0 left outside the vault", () => {
     const again = collectRuntimeNotices(
       a.vault,
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         oneTime: true,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(again.some((n) => n.code === "store_outside_vault")).toBe(false);
     // Every time in the status block and the doctor.
     const block = buildStoreStatusBlock(
       { vault: a.vault, configPath: null },
-      { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+      { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
+      searchMembers,
     );
     const relocation = (block["migration"] as Record<string, Record<string, unknown>>)[
       "relocation"
@@ -127,6 +135,7 @@ describe("a machine whose store 2.0.0 left outside the vault", () => {
     const report = runDoctor(
       a.vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -237,11 +246,13 @@ describe("what an older process writes to the old root after the move", () => {
     const line = collectRuntimeNotices(
       a.vault,
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         oneTime: true,
       },
       defaultConfigPath(),
+      searchMembers,
     ).find((n) => n.code === "store_late_writes");
     expect(line?.message).toContain("o2b store move-into-vault again");
     // A session start carries nothing.

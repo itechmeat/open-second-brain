@@ -10,8 +10,8 @@
  * design.md).
  *
  * This module is strictly read-only: it walks the configured note paths
- * via {@link walkMarkdownFiles}, discovers markers with
- * {@link discoverMarkers} (fence-aware, consumed-sentinel-skipping), and
+ * via `walkMarkdownFiles`, discovers markers with
+ * `discoverMarkers` (fence-aware, consumed-sentinel-skipping), and
  * computes the open set. It never writes a signal, rewrites a file, or
  * annotates a marker. Feedback and `set` markers in the same files are
  * ignored - only `kind === "loop"` markers are read here.
@@ -29,17 +29,17 @@
  * honest reading of "the intention changed".
  */
 
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import { requirePolicyOperations, type PlatformDirsEnv } from "../paths/index.ts";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 
-import { discoverMarkers, type ParsedMarker } from "../brain/notes/inline.ts";
-import {
-  buildNoteWalkRules,
-  resolveNoteRoots,
-  walkMarkdownFiles,
-  type NoteWalkFile,
-} from "../brain/notes/note-walk.ts";
+import type {
+  NotesMarkersGroup,
+  NotesWalkGroup,
+  NoteWalkFile,
+  NoteWalkPolicy,
+  ParsedMarker,
+} from "../brain/notes/index.ts";
 
 /** Same 1 MiB per-file cap `scanInline` applies. */
 const MAX_FILE_SIZE_BYTES = 1_048_576;
@@ -98,9 +98,31 @@ export interface OpenLoopScan {
   readonly orphanCloses: ReadonlyArray<OrphanClose>;
 }
 
+/** The operations a scan of the open loops reads from its caller. */
+export type OpenLoopPolicy = NoteWalkPolicy &
+  Pick<NotesWalkGroup, "buildNoteWalkRules" | "resolveNoteRoots" | "walkMarkdownFiles"> &
+  Pick<NotesMarkersGroup, "discoverMarkers">;
+
+/** The members of {@link OpenLoopPolicy}, asked for by name before the first read. */
+export const OPEN_LOOP_POLICY_MEMBERS = Object.freeze([
+  "buildNoteWalkRules",
+  "resolveNoteRoots",
+  "walkMarkdownFiles",
+  "discoverMarkers",
+  "getBrainSettingAt",
+  "carryOverBrainSetting",
+  "loadNotesConfigSafe",
+  "loadVaultMap",
+  "resolveTokens",
+  "resolveVaultScopeAt",
+  "matchScope",
+  "mayDescend",
+  "pathCovers",
+] as const satisfies ReadonlyArray<keyof OpenLoopPolicy>);
+
 export interface ScanOpenLoopsOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../brain/notes/note-walk.ts").NoteWalkPolicy;
+  readonly policy: OpenLoopPolicy;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
   /** Platform directories of the host, for the note roots read. */
@@ -161,7 +183,8 @@ interface CloseRecord {
  * result rather than an error - there is simply nothing to walk.
  */
 export function scanOpenLoops(vault: string, opts: ScanOpenLoopsOptions): OpenLoopScan {
-  const roots = resolveNoteRoots(
+  requirePolicyOperations(opts?.policy, OPEN_LOOP_POLICY_MEMBERS, "scanOpenLoops");
+  const roots = opts.policy.resolveNoteRoots(
     vault,
     opts.configPath,
     opts.platformDirsEnv,
@@ -170,7 +193,7 @@ export function scanOpenLoops(vault: string, opts: ScanOpenLoopsOptions): OpenLo
   );
   if (roots.length === 0) return emptyScan();
 
-  const rules = buildNoteWalkRules(vault, opts.configPath, opts.policy, opts.exclude);
+  const rules = opts.policy.buildNoteWalkRules(vault, opts.configPath, opts.policy, opts.exclude);
   const cap = opts.maxFileSizeBytes ?? MAX_FILE_SIZE_BYTES;
 
   // Collect every file first so we can scan in a deterministic
@@ -178,7 +201,7 @@ export function scanOpenLoops(vault: string, opts: ScanOpenLoopsOptions): OpenLo
   // traversal order. This is what makes "first occurrence in walk
   // order" (duplicate collapse) stable across runs.
   const files: NoteWalkFile[] = [
-    ...walkMarkdownFiles(vault, roots, rules, opts.policy, { maxFileSizeBytes: cap }),
+    ...opts.policy.walkMarkdownFiles(vault, roots, rules, opts.policy, { maxFileSizeBytes: cap }),
   ];
   files.sort((a, b) => (a.relPath < b.relPath ? -1 : a.relPath > b.relPath ? 1 : 0));
 
@@ -195,7 +218,7 @@ export function scanOpenLoops(vault: string, opts: ScanOpenLoopsOptions): OpenLo
       continue; // races a delete - skip, do not count
     }
     scannedFiles++;
-    for (const marker of discoverMarkers(content)) {
+    for (const marker of opts.policy.discoverMarkers(content)) {
       if (marker.kind !== "loop") continue; // feedback / set ignored
       if (marker.loop === "close") {
         if (typeof marker.id === "string" && marker.id.length > 0) {

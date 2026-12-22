@@ -1,6 +1,6 @@
 /**
  * The tier model of frontmatter fields as a schema pack resolves it, and
- * the merge framework writers use (`src/core/brain/notes/frontmatter-tiers.ts`
+ * the merge framework writers use (`src/core/paths/schema-vocab.ts`
  * documents the four tiers and keeps the drift count over the index; it
  * re-exports these by name).
  */

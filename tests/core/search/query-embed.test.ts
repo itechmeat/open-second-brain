@@ -243,7 +243,7 @@ test("a curated model is fitted to its declared window with no operator key", ()
 test("the gateway constructs no provider: it is pure over config", () => {
   // A config no provider can be built from: makeProvider throws on it.
   const unbuildable = cfg({ baseUrl: null, apiKey: null, costGateUsd: 0 });
-  expect(() => makeProvider(unbuildable.semantic)).toThrow();
+  expect(() => makeProvider({ ...unbuildable.semantic, configPath: null })).toThrow();
   const result = prepareQueryEmbed(unbuildable, "q", TRANSPORT_REACH.remote);
   expect(result instanceof Promise).toBe(false);
   expect(result.kind).toBe("ready");

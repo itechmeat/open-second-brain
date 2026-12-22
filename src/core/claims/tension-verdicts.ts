@@ -27,6 +27,7 @@ import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../paths/index.ts"
 import { existsSync } from "node:fs";
 import { isAbsolute, join, normalize, relative } from "node:path";
 
+import { openDecisionModel } from "../decision-model/index.ts";
 import type {
   AdvisoryDecisionOptions,
   AnnotatedItem,
@@ -157,14 +158,18 @@ export async function verifyTensions(
   if (typeof opts?.noteWalk?.roots !== "function" || typeof opts.noteWalk.files !== "function") {
     throw new TypeError("verifyTensions: the note walk is required");
   }
-  const dm = await import("../decision-model/index.ts");
   const platformDirsEnv = requirePlatformDirsEnv(opts.markSource, "verifyTensions");
-  const cfg = dm.advisoryDecisionConfig(vault, opts, configPath);
-  if (!dm.advisoryUseActive(cfg, "tension")) {
+  const { advisoryDecisionConfig, advisoryUseActive, pageEgressFacts } =
+    await openDecisionModel().advisory();
+  const cfg = advisoryDecisionConfig(vault, opts, configPath);
+  if (!advisoryUseActive(cfg, "tension")) {
     return { available: false, reason: "decision_model_off", rows: plain(records) };
   }
-  const mode = dm.decisionModelModeFor(cfg, "tension") as "shadow" | "enforce";
+  const { decisionModelModeFor } = await openDecisionModel().config();
+  const mode = decisionModelModeFor(cfg, "tension") as "shadow" | "enforce";
   if (records.length === 0) return { available: true, mode, rows: [] };
+  const { TENSION_QUESTIONS, mayLeaveMachine, orderByVerdicts, runPairVerdicts } =
+    await openDecisionModel().groups("questions", "run", "verdicts");
 
   const subjects = resolveSubjects(
     vault,
@@ -176,16 +181,16 @@ export async function verifyTensions(
   );
   const facts = new Map<string, PageEgressFacts>();
   const factsOf = (abs: string | undefined): PageEgressFacts => {
-    if (abs === undefined) return dm.pageEgressFacts(null);
+    if (abs === undefined) return pageEgressFacts(null);
     let f = facts.get(abs);
     if (f === undefined) {
-      f = dm.pageEgressFacts(abs);
+      f = pageEgressFacts(abs);
       facts.set(abs, f);
     }
     return f;
   };
   const pairs: VerdictPairInput[] = records.map((t) => {
-    const pageAllowed = dm.mayLeaveMachine(tensionPageVisibility(vault, t.path));
+    const pageAllowed = mayLeaveMachine(tensionPageVisibility(vault, t.path));
     return {
       id: t.slug,
       a: t.subjectA,
@@ -195,14 +200,14 @@ export async function verifyTensions(
     };
   });
 
-  const run = await dm.runPairVerdicts(
+  const run = await runPairVerdicts(
     pairs,
     {
       use: "tension",
       pairKind: "tension",
-      options: dm.TENSION_QUESTIONS.options,
-      clipChars: dm.TENSION_QUESTIONS.clipChars,
-      question: dm.TENSION_QUESTIONS.question,
+      options: TENSION_QUESTIONS.options,
+      clipChars: TENSION_QUESTIONS.clipChars,
+      question: TENSION_QUESTIONS.question,
     },
     {
       config: cfg,
@@ -221,6 +226,6 @@ export async function verifyTensions(
   return {
     available: true,
     mode: run.mode,
-    rows: dm.orderByVerdicts(records, run.verdicts, run.mode, dm.TENSION_QUESTIONS.lowPriority),
+    rows: orderByVerdicts(records, run.verdicts, run.mode, TENSION_QUESTIONS.lowPriority),
   };
 }

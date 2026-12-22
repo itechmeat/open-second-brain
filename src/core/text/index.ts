@@ -27,13 +27,15 @@ export {
   CODEC_ESC,
   CODEC_ESC_LITERAL,
   CODEC_VERSION,
+  HYGIENE_ALLOW_MARKER,
   WIKI_LINK_FORMATS,
   compress,
   expand,
   isWikiLinkFormat,
   plainText,
+  scanHardcodedPaths,
 } from "./plain-text.ts";
-export type { WikiLinkFormat } from "./plain-text.ts";
+export type { HardcodedPathDetector, HardcodedPathFinding, WikiLinkFormat } from "./plain-text.ts";
 export {
   CLAUDE_CODE_SESSION_ENV,
   KNOWLEDGE_PACK_FIELD,
@@ -72,8 +74,16 @@ export {
   provenanceLevelOf,
   provenanceTrustRank,
   sortByProvenanceTrust,
+  CONTEXT_GUARD_PLACEHOLDER,
+  maskPromptInjection,
 } from "./untrusted-source.ts";
-export type { IntakeTrust, ProvenanceLevel } from "./untrusted-source.ts";
+export type {
+  ContextGuardSource,
+  ContextSafetyReason,
+  ContextSafetyReasonCode,
+  IntakeTrust,
+  ProvenanceLevel,
+} from "./untrusted-source.ts";
 export { normalizeSchemaToken, splitCompoundSchemaKey } from "./schema-token.ts";
 export { brainSettingKey } from "./setting-key.ts";
 export { ENTITY_QUOTE_VARIANT_COLLISION_COMMAND } from "./entity-commands.ts";

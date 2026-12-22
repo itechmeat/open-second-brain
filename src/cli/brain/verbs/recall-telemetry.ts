@@ -1,16 +1,19 @@
+import type { SearchGroupsOf } from "../../../core/search/index.ts";
 import {
-  isRecallChannel,
   isRecallTelemetryMode,
   isRecallTelemetryStatus,
   listRecallTelemetry,
-  RECALL_CHANNELS,
   RECALL_TELEMETRY_MODES,
   RECALL_TELEMETRY_STATUSES,
-  summarizeRecallTelemetry,
   type RecallTelemetryFilter,
-} from "../../../core/search/recall-telemetry.ts";
+} from "../../../core/audit/continuity/telemetry-facts.ts";
 import { computeDeadWeight, DEAD_WEIGHT_MAX_LIMIT } from "../../../core/upkeep/dead-weight.ts";
-import { listGateTelemetry, summarizeGateTelemetry } from "../../../core/audit/gate-telemetry.ts";
+import {
+  listGateTelemetry,
+  summarizeGateTelemetry,
+  isRecallChannel,
+  RECALL_CHANNELS,
+} from "../../../core/audit/gate-telemetry.ts";
 import { computeMemoryCostMeter } from "../../../core/audit/memory-cost-meter.ts";
 import { CliError, brainVerbContext, parse } from "../helpers.ts";
 
@@ -18,7 +21,12 @@ export async function cmdBrainRecallTelemetry(argv: string[]): Promise<number> {
   const subcommand = argv[0];
   const rest = argv.slice(1);
   if (subcommand === "list") return listTelemetry(rest);
-  if (subcommand === "summary") return summarizeTelemetry(rest);
+  const { summarizeRecallTelemetry } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .recallTelemetry();
+  if (subcommand === "summary") return summarizeTelemetry(rest, { summarizeRecallTelemetry });
   // Gate-decision telemetry (Workspace Insight Suite, t_65036e02).
   if (subcommand === "gate-list") return listGate(rest);
   if (subcommand === "gate-summary") return summarizeGate(rest);
@@ -53,7 +61,10 @@ function listTelemetry(argv: string[]): number {
   return 0;
 }
 
-function summarizeTelemetry(argv: string[]): number {
+function summarizeTelemetry(
+  argv: string[],
+  { summarizeRecallTelemetry }: Pick<SearchGroupsOf<"recallTelemetry">, "summarizeRecallTelemetry">,
+): number {
   const { flags } = parseTelemetryFlags(argv);
   const { vault, config } = brainVerbContext(flags);
   const summary = summarizeRecallTelemetry(
