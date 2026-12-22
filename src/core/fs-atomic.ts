@@ -15,6 +15,7 @@ import { isUtf8 } from "node:buffer";
 import {
   closeSync,
   existsSync,
+  fchmodSync,
   fsyncSync,
   linkSync,
   mkdirSync,
@@ -29,6 +30,12 @@ import { basename, dirname, join, resolve } from "node:path";
 export interface AtomicWriteOptions {
   /** File mode for the new inode; omitted callers keep the existing 0644 default. */
   readonly mode?: number;
+  /**
+   * Apply {@link mode} after creating the temporary file, so the process
+   * umask does not mask it (an opt-in for callers that preserve a source
+   * file's exact permissions).
+   */
+  readonly exactMode?: boolean;
   /**
    * Skip the write when the target already holds byte-identical content. Off
    * by default (a write always happens). When on, an unchanged target is left
@@ -211,6 +218,8 @@ export function atomicWriteFileSync(
       renameWithRetry(tmpPath, target, opts.retry, opts.beforeRename);
     },
     opts.mode,
+    undefined,
+    opts.exactMode,
   );
   return true;
 }
@@ -598,6 +607,7 @@ function withTempFile(
   commit: (tmpPath: string) => void,
   mode: number = 0o644,
   flushDir?: () => boolean,
+  exactMode = false,
 ): void {
   const dir = dirname(target);
   mkdirSync(dir, { recursive: true });
@@ -615,6 +625,7 @@ function withTempFile(
   let committed = false;
   try {
     fd = openSync(tmpPath, "wx", mode);
+    if (exactMode) fchmodSync(fd, mode);
     const buf = Buffer.from(contents, "utf8");
     let written = 0;
     while (written < buf.byteLength) {

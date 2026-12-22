@@ -392,18 +392,35 @@ export async function runAgentExecutor(
   for (;;) {
     const command = commands[index]!;
     const left = budget - (Date.now() - started);
-    // oxlint-disable-next-line no-await-in-loop -- sessions run one after another
-    const session = await runAgentSession(queue, owner, command, {
-      protectToOwner: options.protectToOwner,
-      budgetMs: left,
-      o2bCommand: options.o2bCommand,
-      operations,
-      privateAllowed: cfg.privateAllowed,
-      items: options.items ?? cfg.items,
-      batch: options.batch ?? cfg.batch,
-      configPath: options.configPath,
-      env,
-    });
+    let session: AgentSessionRun;
+    try {
+      // oxlint-disable-next-line no-await-in-loop -- sessions run one after another
+      session = await runAgentSession(queue, owner, command, {
+        protectToOwner: options.protectToOwner,
+        budgetMs: left,
+        o2bCommand: options.o2bCommand,
+        operations,
+        privateAllowed: cfg.privateAllowed,
+        items: options.items ?? cfg.items,
+        batch: options.batch ?? cfg.batch,
+        configPath: options.configPath,
+        env,
+      });
+    } catch (err) {
+      recordDreamAgentLastRun(
+        {
+          at: new Date().toISOString(),
+          status: "ran",
+          agent: command.label,
+          model: null,
+          answered: 0,
+          ended: (err as Error).message,
+          failed: true,
+        },
+        stateDir,
+      );
+      throw err;
+    }
     runs.push(session);
     const leftAfter = budget - (Date.now() - started);
     if (session.failed) {

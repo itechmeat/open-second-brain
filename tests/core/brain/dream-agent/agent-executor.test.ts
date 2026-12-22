@@ -284,6 +284,15 @@ describe("the files of a run", () => {
     );
     expect(asked).toBe(1);
     expect(existsSync(dir) ? readdirSync(dir) : []).toEqual([]);
+    expect(readDreamAgentLastRun()).toMatchObject({
+      status: "ran",
+      agent: "custom",
+      answered: 0,
+      failed: true,
+    });
+    expect(readDreamAgentLastRun()?.ended).toContain(
+      "runs folder could not be restricted to its owner",
+    );
   }, 60_000);
 });
 

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import {
   chmodSync,
   existsSync,
+  linkSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -334,9 +335,27 @@ describe("a consumed signal whose name is taken in processed/", () => {
 
   test.skipIf(IS_WINDOWS)("a renamed signal keeps the permissions of its file", () => {
     const again = secondSignalOfTheDay();
-    chmodSync(again, 0o600);
+    chmodSync(again, 0o664);
+    const umask = process.umask(0o022);
+    try {
+      expect(pass("2026-05-15").moved_to_processed).toEqual(["sig-2026-05-14-a-2"]);
+    } finally {
+      process.umask(umask);
+    }
+    expect(statSync(processedSignalPath(vault, "2026-05-14", "a-2")).mode & 0o777).toBe(0o664);
+  });
+
+  test("a duplicate link an interrupted rename left is removed", () => {
+    const again = secondSignalOfTheDay();
+    const renamed = readFileSync(again, "utf8").replace(
+      "id: sig-2026-05-14-a\n",
+      "id: sig-2026-05-14-a-2\n",
+    );
+    writeFileSync(again, renamed);
+    linkSync(again, join(brainDirs(vault).inbox, "sig-2026-05-14-a-2.md"));
     expect(pass("2026-05-15").moved_to_processed).toEqual(["sig-2026-05-14-a-2"]);
-    expect(statSync(processedSignalPath(vault, "2026-05-14", "a-2")).mode & 0o777).toBe(0o600);
+    expect(pass("2026-05-15").moved_to_processed).toEqual(["sig-2026-05-14-a-2"]);
+    expect(readdirSync(brainDirs(vault).inbox).filter((n) => n.endsWith(".md"))).toEqual([]);
   });
 
   test("the same page twice is one signal and keeps its name", () => {
