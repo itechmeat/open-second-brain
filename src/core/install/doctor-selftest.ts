@@ -472,7 +472,8 @@ const indexStage: SelftestStageSpec = {
   name: "index",
   fix: SELFTEST_FIX_STORE,
   run: async (ctx) => {
-    const stats = await indexVault(requireConfig(ctx));
+    // No metric: it would go to the brain store of this machine.
+    const stats = await indexVault(requireConfig(ctx), { recordMetric: false });
     if (stats.errors.length > 0) {
       const first = stats.errors[0]!;
       throw new SearchError(

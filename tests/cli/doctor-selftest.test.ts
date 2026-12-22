@@ -216,31 +216,54 @@ test("the concurrent-write stage exercises the writer lock with two writers", as
   expect(stage?.metrics?.["writers"]).toBe(2);
 });
 
-test("every stage passes on a machine configured without a vault", async () => {
-  // `o2b init` without a vault switches this device to the brain store. The
-  // harness must not see that store: its seeded notes live under the temp
-  // vault's `Brain/`, which a switched machine's walk would skip as an
-  // archived legacy tree. One child per call, so the switch the first one
-  // records is read back by the second from the sandboxed state root.
-  const home = join(sandbox, "home");
-  mkdirSync(home, { recursive: true });
-  const env = {
-    HOME: home,
-    XDG_CONFIG_HOME: join(sandbox, "xdg-config"),
-    XDG_DATA_HOME: join(sandbox, "xdg-data"),
-    XDG_STATE_HOME: join(sandbox, "xdg-state"),
-    XDG_CACHE_HOME: join(sandbox, "xdg-cache"),
-    OPEN_SECOND_BRAIN_CONFIG: join(sandbox, "store-only-config.yaml"),
-    OPEN_SECOND_BRAIN_STORE_ROOT: join(sandbox, "store"),
-  };
-  const init = await runCli(["init", "--agent-name", "Selftest", "--timezone", "UTC"], {
-    env,
-    subprocess: true,
+// A store with a vault bound refuses a write made for another vault; one
+// with no vault bound takes it. The harness must leave both alone.
+for (const bound of [false, true]) {
+  test(`every stage passes on a machine configured ${bound ? "with" : "without"} a vault, and its brain store stays as it was`, async () => {
+    // `o2b init` switches this device to the brain store. The harness must
+    // not see that store: its seeded notes live under the temp vault's
+    // `Brain/`, which a switched machine's walk would skip as an archived
+    // legacy tree. One child per call, so the switch the first one records
+    // is read back by the second from the sandboxed state root.
+    const home = join(sandbox, "home");
+    const vault = join(sandbox, "bound-vault");
+    const storeRoot = join(sandbox, "store");
+    const state = join(sandbox, "xdg-state");
+    mkdirSync(home, { recursive: true });
+    mkdirSync(vault, { recursive: true });
+    const env = {
+      HOME: home,
+      XDG_CONFIG_HOME: join(sandbox, "xdg-config"),
+      XDG_DATA_HOME: join(sandbox, "xdg-data"),
+      XDG_STATE_HOME: state,
+      XDG_CACHE_HOME: join(sandbox, "xdg-cache"),
+      OPEN_SECOND_BRAIN_CONFIG: join(sandbox, "store-only-config.yaml"),
+      OPEN_SECOND_BRAIN_STORE_ROOT: storeRoot,
+    };
+    const init = await runCli(
+      [
+        "init",
+        "--agent-name",
+        "Selftest",
+        "--timezone",
+        "UTC",
+        ...(bound ? ["--vault", vault] : []),
+      ],
+      { env, subprocess: true },
+    );
+    expect(init.returncode).toBe(0);
+    const stores = join(state, "open-second-brain", "stores");
+    expect(existsSync(join(stores, "vault-binding.json"))).toBe(bound);
+    const store = snapshot(storeRoot);
+    expect(store.size).toBeGreaterThan(0);
+    const res = await runCli(["doctor", "selftest", "--json"], { env, subprocess: true });
+    const report = parseSelftestJson(res);
+    expect(report.stages.filter((s) => !s.ok)).toEqual([]);
+    expect(report.ok).toBe(true);
+    expect(res.returncode).toBe(0);
+    expect(snapshot(storeRoot)).toEqual(store);
+    // No failure of the scratch vault is printed, nor counted for the doctor.
+    expect(res.stderr).toBe("");
+    expect(existsSync(join(stores, "store-write.json"))).toBe(false);
   });
-  expect(init.returncode).toBe(0);
-  const res = await runCli(["doctor", "selftest", "--json"], { env, subprocess: true });
-  const report = parseSelftestJson(res);
-  expect(report.stages.filter((s) => !s.ok)).toEqual([]);
-  expect(report.ok).toBe(true);
-  expect(res.returncode).toBe(0);
-});
+}
