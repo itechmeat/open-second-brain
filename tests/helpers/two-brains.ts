@@ -5,8 +5,9 @@
  * second and take none from it.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
+import { dreamTriggerRecordPath } from "../../src/core/dream/trigger/record.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { openRules } from "../../src/core/rules/index.ts";
 import { STORE_ROOT_CONFIG_KEY, STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
@@ -79,19 +80,27 @@ export function makeTwoBrains(options: { readonly private?: "given" | "other" } 
     dualWrite: false,
   });
   delete process.env[STORE_ROOT_ENV];
-  const given = makeBrain(env.parent, "given", options.private === "given");
-  const other = makeBrain(env.parent, "other", options.private === "other");
-  return { given, other, cleanup: () => env.cleanup() };
+  // A setup step that throws leaves the caller no handle to clean up with.
+  try {
+    const given = makeBrain(env.parent, "given", options.private === "given");
+    const other = makeBrain(env.parent, "other", options.private === "other");
+    return { given, other, cleanup: () => env.cleanup() };
+  } catch (err) {
+    env.cleanup();
+    throw err;
+  }
 }
 
-/** Every file a brain keeps, with its digest: its store, its vault and what this device keeps for it. */
+/** Every file a brain keeps, with its digest: its config, store and vault, and what this device keeps for it. */
 export function brainEntries(brain: Brain): Record<string, string> {
   const out: Record<string, string> = {};
   const device = openStore({ root: brain.store, device: "dev-a" }).deviceStateDir;
-  for (const [name, root] of Object.entries({ store: brain.store, vault: brain.vault, device })) {
+  for (const [name, root] of Object.entries({ brain: dirname(brain.configPath), device })) {
     if (!existsSync(root)) continue;
     for (const [rel, digest] of treeEntries(root)) out[`${name}/${rel}`] = digest;
   }
+  const trigger = dreamTriggerRecordPath(brain.store);
+  if (existsSync(trigger)) out["trigger"] = readFileSync(trigger, "utf8");
   return out;
 }
 

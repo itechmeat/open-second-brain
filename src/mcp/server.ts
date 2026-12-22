@@ -301,7 +301,7 @@ export class MCPServer {
     // Best-effort housekeeping: clear prior processes' stale artifacts.
     // Never fatal - a missing/unwritable vault just yields zero pruned.
     try {
-      this.artifactStore.prune(ARTIFACT_TTL_MS);
+      withConfigFile(this.configPath, () => this.artifactStore.prune(ARTIFACT_TTL_MS));
     } catch {
       // ignore
     }
@@ -427,12 +427,15 @@ export class MCPServer {
   /** Public method for CLI tool-call bridge — the legacy code reached into `_tools`. */
   async callTool(name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
     const tool = findTool(this.tools, name);
-    // The same scope `tools/call` runs in: below local reach the readers
-    // answer without what only the `private` partition knows.
-    return withPrivateWithheld(this.reach !== TRANSPORT_REACH.local, async () =>
-      toolResult(
-        tool,
-        this.forCaller(await this.invokeToolHandler(tool, args, undefined, undefined)),
+    // The same scopes `tools/call` runs in: this server's config, and below
+    // local reach the readers answer without what only the `private`
+    // partition knows.
+    return withConfigFile(this.configPath, () =>
+      withPrivateWithheld(this.reach !== TRANSPORT_REACH.local, async () =>
+        toolResult(
+          tool,
+          this.forCaller(await this.invokeToolHandler(tool, args, undefined, undefined)),
+        ),
       ),
     );
   }
@@ -499,19 +502,6 @@ export class MCPServer {
     args: Record<string, unknown>,
     onProgress?: ProgressSink,
     identity?: RequestIdentity,
-  ): Promise<unknown> {
-    // The config this server was given holds for everything a tool does,
-    // however deep: never the file the process environment names.
-    return withConfigFile(this.configPath, () =>
-      this.runToolHandler(tool, args, onProgress, identity),
-    );
-  }
-
-  private async runToolHandler(
-    tool: ToolDefinition,
-    args: Record<string, unknown>,
-    onProgress: ProgressSink | undefined,
-    identity: RequestIdentity | undefined,
   ): Promise<unknown> {
     // The first call of a new UTC day checks whether a dream pass is due
     // (change `dream-session-trigger`): a long-lived server, and one whose
@@ -615,6 +605,16 @@ export class MCPServer {
   async handleRequest(
     request: JsonRpcRequest,
     identity?: RequestIdentity,
+  ): Promise<JsonRpcResponse | null> {
+    // The config this server was given holds for the whole request - the
+    // handler or resource, the parking of a large result and the wording of
+    // an error: never the file the process environment names.
+    return withConfigFile(this.configPath, () => this.answerRequest(request, identity));
+  }
+
+  private async answerRequest(
+    request: JsonRpcRequest,
+    identity: RequestIdentity | undefined,
   ): Promise<JsonRpcResponse | null> {
     if (typeof request !== "object" || request === null) {
       return errorResponse(null, INVALID_REQUEST, "request must be an object");
