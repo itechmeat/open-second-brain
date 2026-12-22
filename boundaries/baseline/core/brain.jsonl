@@ -48,11 +48,6 @@
 {"rule":"D1","file":"src/core/brain/next-step.ts","target":"src/core/brain/policy/signals/signal.ts"}
 {"rule":"D1","file":"src/core/brain/owner-scope-view.ts","target":"src/core/rules/preferences-collect.ts"}
 {"rule":"D1","file":"src/core/brain/owner-scope-view.ts","target":"src/core/rules/store-record-visibility.ts"}
-{"rule":"D1","file":"src/core/brain/pending.ts","target":"src/core/brain/notes/pending/pending-lanes.ts"}
-{"rule":"D1","file":"src/core/brain/pending.ts","target":"src/core/brain/policy/write-gate.ts"}
-{"rule":"D1","file":"src/core/brain/pending.ts","target":"src/core/rules/signal.ts"}
-{"rule":"D1","file":"src/core/brain/pending.ts","target":"src/core/rules/write-disposition.ts"}
-{"rule":"D1","file":"src/core/brain/planted-rows.ts","target":"src/core/brain/notes/inline.ts"}
 {"rule":"D1","file":"src/core/brain/planted-rows.ts","target":"src/core/claims/entities/types.ts"}
 {"rule":"D1","file":"src/core/brain/planted-rows.ts","target":"src/core/rules/trust/untrusted-provenance.ts"}
 {"rule":"D1","file":"src/core/brain/profile-doc.ts","target":"src/core/rules/memory-pages.ts"}
@@ -151,7 +146,6 @@
 {"rule":"L4","file":"src/core/brain/paths.ts","count":1}
 {"rule":"L4","file":"src/core/brain/payload-json.ts","count":1}
 {"rule":"L4","file":"src/core/brain/payload-registry.ts","count":1}
-{"rule":"L4","file":"src/core/brain/pending.ts","count":1}
 {"rule":"L4","file":"src/core/brain/planted-rows.ts","count":1}
 {"rule":"L4","file":"src/core/brain/present-time.ts","count":1}
 {"rule":"L4","file":"src/core/brain/privacy-marker-restamp.ts","count":1}

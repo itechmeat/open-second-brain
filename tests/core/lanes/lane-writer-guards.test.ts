@@ -18,7 +18,7 @@ import {
   rejectPendingLane,
   stageForReview,
 } from "../../../src/core/brain/notes/pending/pending-lanes.ts";
-import { rejectPending, stagePendingSignal } from "../../../src/core/brain/pending.ts";
+import { rejectPending, stagePendingSignal } from "../../helpers/pending-signals.ts";
 import { readSignals } from "../../../src/core/store/read/signals.ts";
 import {
   lanePageExists,

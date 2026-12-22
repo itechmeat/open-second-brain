@@ -30,7 +30,7 @@ import {
   listPending,
   rejectPending,
   stagePendingSignal,
-} from "../../../src/core/brain/pending.ts";
+} from "../../helpers/pending-signals.ts";
 import { loadPreference, writePreference } from "../../../src/core/rules/preference.ts";
 import { writePreferencePageText } from "../../../src/core/rules/preference-page-write.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
@@ -337,7 +337,9 @@ describe("preference page writers once switched", () => {
     // The canonical lives in the fold, with no page file: not dangling.
     const issues: DoctorIssue[] = [];
     mergeChainDanglingCheck.run(
-      { vault: env.vault } as unknown as Parameters<typeof mergeChainDanglingCheck.run>[0],
+      { vault: env.vault, policy: testRulePolicy } as unknown as Parameters<
+        typeof mergeChainDanglingCheck.run
+      >[0],
       { issues, uncertain: [] },
     );
     expect(issues).toEqual([]);
@@ -391,7 +393,7 @@ describe("preference page writers once switched", () => {
     writeFileSync(explicit, `vault: ${env.vault}\ndevice_id: dev-a\n`);
     const issues: DoctorIssue[] = [];
     mergeChainDanglingCheck.run(
-      { vault: env.vault, configPath: explicit } as unknown as Parameters<
+      { vault: env.vault, configPath: explicit, policy: testRulePolicy } as unknown as Parameters<
         typeof mergeChainDanglingCheck.run
       >[0],
       { issues, uncertain: [] },

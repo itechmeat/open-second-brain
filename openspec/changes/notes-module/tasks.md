@@ -107,6 +107,7 @@ Sections 0, 8 and 9 hold for every part and are ticked for the parts done so far
 - [x] 7.13 The opener with its 19 groups, `tests/helpers/notes-groups.ts`, `tests/contract/notes-door.test.ts` and `tests/contract/notes-loads.test.ts`.
 - [x] 7.15 Archive `notes-kernel-facts` in the declaring pull request, which lands the last names it adds to the `kernel-doors` inventory, and run `openspec validate kernel-doors --type spec --strict`.
 - [x] 7.16 First group of the follow-up: the marker grammar, the note walk, the merged links and the link rewrite reach their seven synchronous importers from the caller, and nine recorded edges end (design Decision 14).
+- [x] 7.17 Second group of the follow-up: the doctor pass, the page lint, the stale dependency audit, the ingest and the intake take the record reads, the merge chain, the marker grammar and the review queue from the caller, `src/core/brain/pending.ts` is removed, and 15 recorded edges end (design Decision 15). Three edges stay.
 - [ ] 7.14 The follow-up part: the 23 synchronous importers under `src/core/` take their notes operations from a value they already receive, with the required members checked first by a `TypeError` naming the member, and their recorded edges end (design Decision 13 item 9). The archive of 7.11 follows it.
 
 ## 8. Gates for every part

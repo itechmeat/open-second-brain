@@ -25,16 +25,12 @@ import {
   type QueryByTopicOptions,
 } from "../../../core/search/query.ts";
 import { parseIsoUtc } from "../../../core/text/index.ts";
+import { brainVerbContext, fail, parse, parseOptionalIsoDate, usageError } from "../helpers.ts";
 import {
-  brainVerbContext,
-  fail,
-  parse,
-  parseOptionalIsoDate,
   renderQueryLogText,
   renderQueryPreferenceText,
   renderQueryRuleTopicText,
-  usageError,
-} from "../helpers.ts";
+} from "../query-render.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
 
 /** The two point-in-time flags, which only the expiry filter reads. */

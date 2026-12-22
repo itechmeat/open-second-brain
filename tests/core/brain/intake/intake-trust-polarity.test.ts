@@ -32,6 +32,7 @@
  * `source-trust-existence.test.ts`.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -154,6 +155,7 @@ describe("classifySourceOrigin - a colon in a filename is not a scheme", () => {
 describe("intakeExtraction derives trust from the source it was given", () => {
   test("a cited source outside the vault quarantines even when no trust is declared", () => {
     intakeExtraction(vault, EXTRACTION, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -167,6 +169,7 @@ describe("intakeExtraction derives trust from the source it was given", () => {
   test("one untrusted source among several makes the whole intake untrusted", () => {
     seed("Articles/primer.md");
     intakeExtraction(vault, EXTRACTION, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -187,6 +190,7 @@ describe("intakeExtraction derives trust from the source it was given", () => {
   test("the trust the intake committed under is reported back to its caller", () => {
     seed("Articles/primer.md");
     const res = intakeExtraction(vault, EXTRACTION, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,

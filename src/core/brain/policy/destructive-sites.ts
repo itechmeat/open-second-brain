@@ -140,9 +140,6 @@ const EMPTY_SHELL_ONLY: RecoverabilityFacts = Object.freeze({
 export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclaration>> =
   Object.freeze({
     // --- Moves whose destination is proved before the source goes -------
-    // (`src/core/brain/pending.ts` stopped being a site when the
-    // multi-lane queue moved the engine into `pending/pending-lanes.ts`
-    // and the module became a pure delegation surface.)
     "src/core/brain/notes/pending/pending-lanes.ts": {
       calls: ["unlinkSync"],
       recovery: UNARCHIVED_BRAIN,

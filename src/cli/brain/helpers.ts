@@ -16,8 +16,10 @@
  *   - `./upgrade-render.ts`   - `renderUpgradePlanJson` and
  *                               `printUpgradePlanText`, loaded through
  *                               `upgradeRenderers()` where a plan prints.
- *   - `./query-render.ts`     — text renderers for `brain query`.
- *   - `./rollback-prompt.ts`  — `diffSummary`, `readSingleLine`.
+ *   - `./query-render.ts`     - text renderers for `brain query`, imported
+ *                               by that verb.
+ *   - `./rollback-prompt.ts`  - `diffSummary`, `readSingleLine`, imported
+ *                               by the verbs that prompt.
  *
  * Vault resolution and the `parse` flag-parsing wrapper stay in this
  * file because they are tiny and called by every verb.
@@ -47,10 +49,15 @@ import type {
   RetiredReadPolicy,
   WikilinkRetargetPolicy,
   NotesMarkersGroup,
+  NotesPageIdsGroup,
+  NotesRecordReadsGroup,
   NotesRetargetGroup,
   NotesWalkGroup,
 } from "../../core/brain/notes/index.ts";
 import type { MarkerGrammarPort } from "../../core/brain/text/neutralize-markdown.ts";
+import type { IntakeReviewPort } from "../../core/sources/intake/intake-reach.ts";
+import type { PageLintPolicy } from "../../core/upkeep/page-lint.ts";
+import type { StagedSignalsPort } from "../../core/upkeep/dead-letter-recovery.ts";
 import type { MergedLinkPolicy } from "../../core/upkeep/lint-consolidate.ts";
 import type { PageMergePolicy } from "../../core/upkeep/page-dedup.ts";
 import type { BacklinkIndexPort, OrphanSessionPort } from "../../core/brain/link-graph/index.ts";
@@ -254,13 +261,6 @@ export function upgradeRenderers(): Promise<typeof import("./upgrade-render.ts")
   return import("./upgrade-render.ts");
 }
 
-export {
-  renderQueryPreferenceText,
-  renderQueryRuleTopicText,
-  renderQueryLogText,
-} from "./query-render.ts";
-export { diffSummary, readSingleLine, type DiffSummary } from "./rollback-prompt.ts";
-
 /**
  * Timezone presentation (t_2ccadc6a): additive `timezone` +
  * `local_time` fields for JSON envelopes when the operator configured
@@ -430,9 +430,15 @@ export async function noteLifecycleOperations(): Promise<
   };
 }
 
-/** The record views and the link graph operations the doctor pass reads. */
+/** The record views, the notes operations and the link graph operations the doctor pass reads. */
 export async function doctorReadOperations(): Promise<
-  BasenameReadPolicy & RetiredReadPolicy & BacklinkIndexPort & OrphanSessionPort
+  BasenameReadPolicy &
+    RetiredReadPolicy &
+    NotesRecordReadsGroup &
+    Pick<NotesPageIdsGroup, "pageIdToPath" | "reportMergeChain"> &
+    MarkerGrammarPort &
+    BacklinkIndexPort &
+    OrphanSessionPort
 > {
   const rules = await (
     await import("../../core/rules/index.ts")
@@ -444,6 +450,11 @@ export async function doctorReadOperations(): Promise<
   )
     .openLinkGraph()
     .groups("backlinks", "sessionRefs");
+  const notes = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("markers", "pageIds", "recordReads");
   return {
     storeRecordPages: rules.storeRecordPages,
     UNSTAGED_STATES: rules.UNSTAGED_STATES,
@@ -456,6 +467,12 @@ export async function doctorReadOperations(): Promise<
     ORPHAN_SESSION_SITE: links.ORPHAN_SESSION_SITE,
     collectKnownSessionIds: links.collectKnownSessionIds,
     scanOrphanedSessionRefs: links.scanOrphanedSessionRefs,
+    collectAllBasenames: notes.collectAllBasenames,
+    readAllRetiredRecords: notes.readAllRetiredRecords,
+    readLogSnapshot: notes.readLogSnapshot,
+    pageIdToPath: notes.pageIdToPath,
+    reportMergeChain: notes.reportMergeChain,
+    markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR,
   };
 }
 
@@ -471,16 +488,55 @@ export async function backlinkIndexOperation(): Promise<
   return { buildBacklinkIndex: links.buildBacklinkIndex };
 }
 
-/** The page view of the store records a basename index reads. */
-export async function basenameReadOperations(): Promise<BasenameReadPolicy> {
+/** The notes operations the lint of written pages calls, and the page view its basename index reads. */
+export async function pageLintOperations(): Promise<PageLintPolicy> {
   const rules = await (await import("../../core/rules/index.ts")).openRules().groups("pages");
-  return { storeRecordPages: rules.storeRecordPages, UNSTAGED_STATES: rules.UNSTAGED_STATES };
+  const notes = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("artifacts", "pageIds", "recordReads");
+  return {
+    storeRecordPages: rules.storeRecordPages,
+    UNSTAGED_STATES: rules.UNSTAGED_STATES,
+    collectAllBasenames: notes.collectAllBasenames,
+    MergeChainError: notes.MergeChainError,
+    pageIdToPath: notes.pageIdToPath,
+    reportMergeChain: notes.reportMergeChain,
+    resolveCanonicalId: notes.resolveCanonicalId,
+    validateArtifact: notes.validateArtifact,
+  };
+}
+
+/** The review queue operations and the marker grammar an intake of extracted entities reads. */
+export async function intakeReviewOperations(): Promise<IntakeReviewPort> {
+  const notes = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("markers", "pending");
+  return {
+    assertStagedTargetsAtReach: notes.assertStagedTargetsAtReach,
+    listPendingPages: notes.listPendingPages,
+    stageForReview: notes.stageForReview,
+    markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR,
+  };
 }
 
 /** The signal readers a listing of the staged signals reads. */
 export async function pendingSignalReads(): Promise<PendingSignalReads> {
   const rules = await (await import("../../core/rules/index.ts")).openRules().groups("signals");
   return { parseSignal: rules.parseSignal, parseStoreSignal: rules.parseStoreSignal };
+}
+
+/** The listing of the staged signals and the signal readers it takes, for the dead letters. */
+export async function stagedSignalOperations(): Promise<StagedSignalsPort> {
+  const { listPendingLane } = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .pending();
+  return { ...(await pendingSignalReads()), listPendingLane };
 }
 
 /** The ledger append an applied or rejected page of the queue reads. */

@@ -71,7 +71,7 @@ import {
   listPending,
   rejectPending,
   stagePendingSignal,
-} from "../../../src/core/brain/pending.ts";
+} from "../../helpers/pending-signals.ts";
 import { setPinned } from "../../../src/core/delivery/pin.ts";
 import {
   appendPinnedContext,

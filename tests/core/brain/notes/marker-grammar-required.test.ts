@@ -14,7 +14,17 @@ import {
   runTelegramCapture,
 } from "../../../../src/core/sources/capture/telegram-capture.ts";
 import { distillSource } from "../../../../src/core/sources/distill/distill-source.ts";
-import { testMarkerGrammar } from "../../../helpers/rule-policy.ts";
+import { runDoctor } from "../../../../src/core/brain/doctor/run.ts";
+import { planPlantedRows } from "../../../../src/core/brain/planted-rows.ts";
+import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import { defaultConfigSnapshotGate } from "../../../../src/core/snapshots/snapshot-gate.ts";
+import { ingestSource } from "../../../../src/core/sources/ingest/ingest.ts";
+import {
+  assertIntakeAtReach,
+  intakeExtraction,
+} from "../../../../src/core/sources/intake/extract-intake.ts";
+import { testMarkerGrammar, testRulePolicy } from "../../../helpers/rule-policy.ts";
 
 let vault: string;
 let fetched: number;
@@ -117,5 +127,50 @@ for (const [name, write] of WRITERS) {
       await write(testMarkerGrammar);
       expect(readdirSync(join(vault, "Brain"))).not.toEqual([]);
     });
+  });
+}
+
+const INTAKE = { entities: [{ category: "concept", name: "Route pin" }] };
+const intakeOptions = (policy: never) => ({
+  policy,
+  agent: "a",
+  now: NOW,
+  provenance: { level: "stated" as const, sources: ["[[source.md]]"], premises: [] },
+  readMarkdownNeutralizeMode: shared.readMarkdownNeutralizeMode,
+  platformDirsEnv: processDirsEnv(),
+});
+
+/** The entries that take the grammar inside their policy value. */
+const POLICY_READERS: ReadonlyArray<readonly [string, (policy: never) => unknown]> = [
+  ["planPlantedRows", (policy) => planPlantedRows(vault, policy)],
+  ["runDoctor", (policy) => runDoctor(vault, { policy } as never, defaultConfigPath())],
+  [
+    "ingestSource",
+    (policy) =>
+      ingestSource(
+        vault,
+        { sourcePath: "source.md", summary: "s", extraction: INTAKE },
+        defaultConfigSnapshotGate(),
+        intakeOptions(policy),
+      ),
+  ],
+  [
+    "intakeExtraction",
+    (policy) => intakeExtraction(vault, INTAKE, defaultConfigSnapshotGate(), intakeOptions(policy)),
+  ],
+  ["assertIntakeAtReach", (policy) => assertIntakeAtReach(vault, INTAKE, intakeOptions(policy))],
+];
+
+for (const [name, run] of POLICY_READERS) {
+  describe(`${name} takes the marker grammar in its policy value`, () => {
+    const { markerGrammar: _gone, ...rest } = testRulePolicy;
+    for (const [label, grammar, member] of MISSING) {
+      test(`${label} is refused by name and nothing is written`, () => {
+        expect(() => run({ ...rest, ...grammar } as never)).toThrow(
+          new TypeError(`${name} requires ${member} from the caller`),
+        );
+        expect(readdirSync(join(vault, "Brain"))).toEqual([]);
+      });
+    }
   });
 }

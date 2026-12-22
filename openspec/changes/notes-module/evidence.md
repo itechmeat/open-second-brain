@@ -229,3 +229,22 @@ Measured against the tree of the declaration. The load comparison of `core/brain
 Every other command under `brain` loads two files fewer and every other tool six. `brain note` loads 421 files, and its time is unchanged: in four interleaved batches of 60 runs against two copies of the base, the median processor time of the head (124.0 to 125.5 milliseconds) lies inside the spread of the two copies (124.5 to 126.4). `capture`, `lint --consolidate` and `today` pay up to about one millisecond of processor time for the door and the opener. Exit code and answer of each route are those of the base. `tests/cli/notes-caller-routes.test.ts` and `tests/mcp/notes-caller-routes.test.ts` pin them; the poll of `telegram-capture` needs the network and is not traced, and it composes its grammar with the same helper as `capture`.
 
 With the change `link-graph-module` on the same tree each of these routes loads no more than either change alone: `brain digest` 580, `brain summary` 1083, `brain_brief` digest 1611 and today 1614, `brain_doctor` 1614, the resource `o2b://digest/latest` 1613 and the other resources 1605, `o2b://backlinks/{id}` 1611. The pins of both sets of route tests are lowered to the figures of this tree, and the importers under `src/` that keep a recorded edge into the module fall to 14 with 18 edges.
+
+## Second group of the synchronous importers (design Decision 15)
+
+Measured against the tree that holds the first group and the change `link-graph-module`. The load comparison of `core/brain/notes` prints `findings 0` with no load point added or removed. The importers under `src/` that keep a recorded edge fall from 14 to 3 and their edges from 18 to 3.
+
+| Route | Base files | Head files |
+| --- | --- | --- |
+| CLI `doctor`, `doctor --repair`, `doctor --repair --apply` | 1068 each | 1067 each |
+| CLI `health`, `status`, `trigger scan`, `explorer` | 1038, 1114, 1046, 1119 | 1036, 1111, 1044, 1116 |
+| CLI `summary`, `vitals`, `dead-letters` | 1083, 1015, 440 | 1079, 1008, 439 |
+| CLI `validate --paths`, `inbox-drain`, `inbox-drain --apply` | 382, 549, 549 | 382, 549, 549 |
+| CLI `note`, `pending list`, `digest`, `hygiene scan` | 419, 418, 580, 733 | 417, 416, 578, 728 |
+| MCP `brain_doctor`, `brain_health`, `brain_status` | 1614, 1612, 1612 | 1611 each |
+| MCP `brain_ingest_source`, `brain_intake_entities` | 1605, 1597 | 1604, 1597 |
+| MCP `brain_create_note`, `brain_update_note`, `brain_append_note` | 1613, 1617, 1617 | 1612, 1616, 1616 |
+| MCP `brain_note`, `brain_search`, `brain_feedback` | 1599, 1614, 1612 | 1593, 1608, 1606 |
+| MCP resources `o2b://digest/latest`, `o2b://status`, `o2b://backlinks/{id}` | 1613, 1605, 1611 | 1608, 1599, 1605 |
+
+The 23 hook entries load the same number of files as on the base. Exit code, answer and written files of each route are those of the base, apart from times, run ids and index paths. `tests/cli/notes-caller-routes.test.ts` and `tests/mcp/notes-caller-routes.test.ts` pin the routes that take the operations.

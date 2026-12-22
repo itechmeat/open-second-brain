@@ -1,7 +1,8 @@
 /**
  * The commands of other modules that hand notes operations to the
  * synchronous functions they run: the marker grammar, the walk over the
- * note roots, the merge chain and the link rewrite. Each command is traced
+ * note roots, the merge chain, the link rewrite, the record reads of the
+ * doctor pass and the review queue. Each command is traced
  * in a fresh process against a fresh copy of the rules output fixture. The
  * operations come through the notes door where the command runs, and no
  * command loads more files than it did when those functions imported the
@@ -40,75 +41,151 @@ interface Route {
   readonly opens: boolean;
   readonly pin: number;
   readonly base: number;
-  readonly answer: Record<string, unknown>;
+  /** What the JSON answer holds; absent for a command that answers in text. */
+  readonly answer?: Record<string, unknown>;
+  /** The exit code of the command on the fixture, when it is not zero. */
+  readonly exitCode?: number;
 }
 
 const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["capture", "buy milk", "--guidance", "sort it", "--json"],
     opens: true,
-    pin: 338,
+    pin: 336,
     base: 340,
     answer: { ok: true, body: "buy milk", guidance: "sort it" },
   },
   {
     args: ["distill", "source.md", "--claims", '[{"text":"The sky is blue."}]', "--json"],
     opens: true,
-    pin: 351,
+    pin: 349,
     base: 353,
     answer: { ok: true, created: true, claim_count: 1 },
   },
   {
     args: ["today", "--json"],
     opens: true,
-    pin: 459,
+    pin: 457,
     base: 462,
     answer: { errors: [] },
   },
   {
     args: ["scan-citations", "--path", "Notes", "--json"],
     opens: true,
-    pin: 413,
+    pin: 411,
     base: 415,
     answer: { ok: true, scanned: 1, found: 1, promoted: 1 },
   },
   {
     args: ["lint", "--consolidate", "--apply", "--yes", "--json"],
     opens: true,
-    pin: 350,
+    pin: 348,
     base: 351,
     answer: { ok: true, applied: true, files_written: 1 },
   },
-  { args: ["actions", "--json"], opens: true, pin: 362, base: 365, answer: { ok: true } },
-  { args: ["page-dedup", "--json"], opens: false, pin: 324, base: 329, answer: { ok: true } },
+  { args: ["actions", "--json"], opens: true, pin: 360, base: 365, answer: { ok: true } },
+  { args: ["page-dedup", "--json"], opens: false, pin: 322, base: 329, answer: { ok: true } },
   {
     args: ["digest", "--json"],
     opens: true,
-    pin: 580,
+    pin: 578,
     base: 584,
     answer: { schema_version: 1 },
   },
   {
     args: ["summary", "--skip-dream", "--json"],
     opens: true,
-    pin: 1083,
+    pin: 1079,
     base: 1088,
     answer: { ok: true },
   },
-  { args: ["hygiene", "scan", "--json"], opens: false, pin: 733, base: 743, answer: {} },
+  { args: ["hygiene", "scan", "--json"], opens: false, pin: 728, base: 743, answer: {} },
   {
     args: ["hygiene", "apply", "--ids", "absent", "--json"],
     opens: true,
-    pin: 755,
+    pin: 750,
     base: 762,
     answer: { result: { applied: [], errors: [] } },
   },
   {
     args: ["lifecycle", "correct", "Brain/preferences/pref-pin-a.md", "--value", "x", "--json"],
     opens: true,
-    pin: 465,
+    pin: 463,
     base: 472,
     answer: { ok: true, dry_run: true },
+  },
+  {
+    args: ["doctor", "--json"],
+    opens: true,
+    pin: 1067,
+    base: 1068,
+    answer: {},
+    exitCode: 1,
+  },
+  {
+    args: ["doctor", "--repair", "--json"],
+    opens: true,
+    pin: 1067,
+    base: 1068,
+    answer: {},
+  },
+  {
+    args: ["health"],
+    opens: true,
+    pin: 1036,
+    base: 1038,
+    exitCode: 1,
+  },
+  {
+    args: ["status", "--json"],
+    opens: true,
+    pin: 1111,
+    base: 1114,
+    answer: {},
+  },
+  {
+    args: ["trigger", "scan", "--json"],
+    opens: true,
+    pin: 1044,
+    base: 1046,
+    answer: {},
+  },
+  {
+    args: ["explorer"],
+    // The fixture holds a page the graph refuses, so the live view stops before it serves.
+    exitCode: 1,
+    opens: true,
+    pin: 1116,
+    base: 1119,
+  },
+  {
+    args: ["validate", "--paths", "Notes/route-pin.md", "--json"],
+    opens: true,
+    pin: 382,
+    base: 382,
+    answer: {},
+    exitCode: 1,
+  },
+  {
+    args: ["vitals", "--json"],
+    opens: false,
+    pin: 1008,
+    base: 1015,
+    answer: {},
+  },
+  {
+    args: ["inbox-drain", "--json"],
+    opens: true,
+    pin: 549,
+    base: 549,
+    answer: {},
+  },
+  {
+    args: ["dead-letters", "--json"],
+    opens: true,
+    pin: 439,
+    base: 440,
+    answer: {},
   },
 ];
 
@@ -175,9 +252,11 @@ describe("the commands that hand notes operations to other modules", () => {
     test(`brain ${route.args.join(" ")} loads within its pinned figure`, () => {
       const f = newFixture();
       const trace = traceCliRoute(["brain", ...route.args], envFor(f), f.root, ROUTE_NOW_ISO);
-      expect(trace.exitCode).toBe(0);
-      expect(JSON.parse(trace.stdout)).toMatchObject(route.answer);
-      console.log(`brain ${route.args[0]}: ${trace.files.length} files (before ${route.base})`);
+      expect(trace.exitCode).toBe(route.exitCode ?? 0);
+      if (route.answer !== undefined) expect(JSON.parse(trace.stdout)).toMatchObject(route.answer);
+      console.log(
+        `brain ${route.args.join(" ")}: ${trace.files.length} files (before ${route.base})`,
+      );
       expect(trace.files.includes(NOTES_OPENER)).toBe(route.opens);
       expect(trace.files.length).toBeLessThanOrEqual(route.pin);
       expect(route.pin).toBeLessThanOrEqual(route.base);

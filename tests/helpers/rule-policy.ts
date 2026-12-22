@@ -70,19 +70,39 @@ const rules = await openRules().groups(
   "vaultMap",
 );
 
-const notes = await openNotes().groups("markers", "pageIds", "retarget", "walk");
+const notes = await openNotes().groups(
+  "artifacts",
+  "markers",
+  "pageIds",
+  "pending",
+  "recordReads",
+  "retarget",
+  "walk",
+);
 
 /** The notes operations the synchronous functions of other modules read from their caller. */
 type NotesPortOperations = Pick<
-  NotesGroupsOf<"markers" | "pageIds" | "retarget" | "walk">,
+  NotesGroupsOf<
+    "artifacts" | "markers" | "pageIds" | "pending" | "recordReads" | "retarget" | "walk"
+  >,
   | "MergeChainError"
+  | "assertStagedTargetsAtReach"
   | "basenameCollides"
   | "buildNoteWalkRules"
+  | "collectAllBasenames"
   | "discoverMarkers"
+  | "listPendingLane"
+  | "listPendingPages"
+  | "pageIdToPath"
+  | "readAllRetiredRecords"
+  | "readLogSnapshot"
+  | "reportMergeChain"
   | "resolveCanonicalId"
   | "resolveNoteRoots"
   | "retargetWikilinks"
   | "setMergedInto"
+  | "stageForReview"
+  | "validateArtifact"
   | "walkMarkdownFiles"
 >;
 
@@ -92,7 +112,6 @@ export const testMarkerGrammar: MarkerGrammarPort = {
 };
 
 const linkGraph = await openLinkGraph().groups("backlinks", "sessionRefs");
-const { readLogSnapshot } = await openNotes().recordReads();
 
 /** Every operation the link graph files read from their caller, and the ones a doctor pass carries. */
 type LinkGraphCallerOperations = BacklinkIndexPort &
@@ -119,6 +138,7 @@ export const testRulePolicy: RuleCallerPort &
   PolicyGroupsOf<"scope" | "binding"> &
   NotesCallerOperations &
   NotesPortOperations &
+  MarkerGrammarPort &
   LinkGraphCallerOperations = {
   ...(await policy.rulePolicy()),
   ...(await policy.groups("scope", "binding")),
@@ -162,7 +182,6 @@ export const testRulePolicy: RuleCallerPort &
   ORPHAN_SESSION_SITE: linkGraph.ORPHAN_SESSION_SITE,
   collectKnownSessionIds: linkGraph.collectKnownSessionIds,
   scanOrphanedSessionRefs: linkGraph.scanOrphanedSessionRefs,
-  readLogSnapshot,
   signalPageRaw: rules.signalPageRaw,
   memoryPageExists: rules.memoryPageExists,
   rewriteStorePreference: rules.rewriteStorePreference,
@@ -178,14 +197,25 @@ export const testRulePolicy: RuleCallerPort &
   writeSignal: rules.writeSignal,
   loadVaultMap: rules.loadVaultMap,
   resolveTokens: rules.resolveTokens,
+  ...testMarkerGrammar,
   MergeChainError: notes.MergeChainError,
+  assertStagedTargetsAtReach: notes.assertStagedTargetsAtReach,
   basenameCollides: notes.basenameCollides,
   buildNoteWalkRules: notes.buildNoteWalkRules,
+  collectAllBasenames: notes.collectAllBasenames,
   discoverMarkers: notes.discoverMarkers,
+  listPendingLane: notes.listPendingLane,
+  listPendingPages: notes.listPendingPages,
+  pageIdToPath: notes.pageIdToPath,
+  readAllRetiredRecords: notes.readAllRetiredRecords,
+  readLogSnapshot: notes.readLogSnapshot,
+  reportMergeChain: notes.reportMergeChain,
   resolveCanonicalId: notes.resolveCanonicalId,
   resolveNoteRoots: notes.resolveNoteRoots,
   retargetWikilinks: notes.retargetWikilinks,
   setMergedInto: notes.setMergedInto,
+  stageForReview: notes.stageForReview,
+  validateArtifact: notes.validateArtifact,
   walkMarkdownFiles: notes.walkMarkdownFiles,
 };
 

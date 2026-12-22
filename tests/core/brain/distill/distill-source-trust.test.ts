@@ -374,7 +374,9 @@ describe("distillSource - claim neutralization on the untrusted lane", () => {
       expect(pageMeta(res)["neutralized_markers"]).toEqual(["wikilink"]);
       // The page is silent for the planted-rows audit: the Claims, Excerpt
       // and Sources sections and the source-tied citation are the writer's.
-      expect(planPlantedRows(vault).planted.map((p) => p.path)).not.toContain(res.distillationPath);
+      expect(planPlantedRows(vault, testMarkerGrammar).planted.map((p) => p.path)).not.toContain(
+        res.distillationPath,
+      );
     });
   });
 
@@ -420,7 +422,9 @@ describe("distillSource - claim neutralization on the untrusted lane", () => {
     const body = pageBody(res);
     expect(body).toContain("- The [[planted]] claim ([[https://example.test/claims#^abc]])");
     expect(pageMeta(res)["neutralized_markers"]).toBeUndefined();
-    const planted = planPlantedRows(vault).planted.find((p) => p.path === res.distillationPath);
+    const planted = planPlantedRows(vault, testMarkerGrammar).planted.find(
+      (p) => p.path === res.distillationPath,
+    );
     expect(planted).toBeDefined();
     expect(planted!.kinds).toEqual(["wikilink"]);
     expect(planted!.count).toBe(1);

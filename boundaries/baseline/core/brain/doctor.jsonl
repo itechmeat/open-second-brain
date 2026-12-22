@@ -41,7 +41,6 @@
 {"rule":"D1","file":"src/core/brain/doctor/inbox-archive-check.ts","target":"src/core/rules/signal-archive.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/lessons-block-check.ts","target":"src/core/rules/lessons-promotion.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/mcp-token-agent-check.ts","target":"src/core/brain/secrets/token-store.ts"}
-{"rule":"D1","file":"src/core/brain/doctor/merge-chain-check.ts","target":"src/core/brain/notes/page-meta/page-id.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/merge-chain-check.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/migration-check.ts","target":"src/core/rules/gates/legacy-archive.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/payload-checks.ts","target":"src/core/brain/policy/config-exports.ts"}
@@ -53,11 +52,9 @@
 {"rule":"D1","file":"src/core/brain/doctor/record-checks.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/record-checks.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/record-checks.ts","target":"src/core/rules/signal.ts"}
-{"rule":"D1","file":"src/core/brain/doctor/records.ts","target":"src/core/brain/notes/record-reads.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/records.ts","target":"src/core/rules/memory-page-records.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/records.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/records.ts","target":"src/core/rules/preference.ts"}
-{"rule":"D1","file":"src/core/brain/doctor/repair.ts","target":"src/core/brain/notes/record-reads.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/repair.ts","target":"src/core/brain/policy/signals/codes.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/repair.ts","target":"src/core/brain/policy/signals/consent.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/repair.ts","target":"src/core/brain/policy/signals/registry.ts"}
@@ -69,7 +66,6 @@
 {"rule":"D1","file":"src/core/brain/doctor/report.ts","target":"src/core/rules/trust/operator-summary.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/rule-subjects-check.ts","target":"src/core/rules/rule-subject-store.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/rule-subjects-check.ts","target":"src/core/rules/rule-subject-summary.ts"}
-{"rule":"D1","file":"src/core/brain/doctor/run.ts","target":"src/core/brain/notes/record-reads.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/run.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/run.ts","target":"src/core/rules/trust/compute-trust-verdict.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/run.ts","target":"src/core/rules/trust/compute-verification-delta.ts"}

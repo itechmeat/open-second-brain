@@ -14,9 +14,9 @@ import {
   ok,
   okJson,
   parse,
-  readSingleLine,
   upgradeRenderers,
 } from "../helpers.ts";
+import { readSingleLine } from "../rollback-prompt.ts";
 import { info } from "../../output.ts";
 import {
   AUTO_MIGRATION_STATE,

@@ -44,7 +44,6 @@ import {
 import { parseFrontmatter } from "../../vault.ts";
 import { brainDirs } from "../paths.ts";
 import { readMergedInto } from "../../paths/index.ts";
-import { pageIdToPath, reportMergeChain } from "../notes/page-meta/page-id.ts";
 import type { DoctorCheck } from "./check.ts";
 import { readSweptDir, SWEEP_ORIGIN, type SweptPath } from "../../integrity/index.ts";
 import type { DoctorIssue } from "../types.ts";
@@ -73,7 +72,7 @@ const DEDUP_EXCLUSION_CONSEQUENCE =
 
 export const mergeChainDanglingCheck: DoctorCheck = {
   failSoft: false,
-  run({ vault, configPath }, { issues, uncertain }) {
+  run({ vault, configPath, policy }, { issues, uncertain }) {
     // Every store read of this check follows the doctor's own config, as
     // the record and log readers of the pass do.
     const context = configPath !== undefined ? { configPath } : {};
@@ -100,7 +99,7 @@ export const mergeChainDanglingCheck: DoctorCheck = {
     const reported = new Set<string>();
     const findings: DoctorIssue[] = [];
     for (const id of carriers) {
-      const report = reportMergeChain(vault, id, configPath);
+      const report = policy.reportMergeChain(vault, id, configPath);
       // DEPTH/CYCLE/MALFORMED are lint's unresolvable classes; a resolved
       // chain is a merge that finished. Only a dead terminal is ours.
       if (report.outcome !== "dangling") continue;
@@ -115,7 +114,7 @@ export const mergeChainDanglingCheck: DoctorCheck = {
       const key = `${carrier} ${target}`;
       if (reported.has(key)) continue;
       reported.add(key);
-      const path = pageIdToPath(vault, carrier);
+      const path = policy.pageIdToPath(vault, carrier);
       findings.push({
         severity: "warning",
         code: MERGE_CHAIN_DANGLING_CODE,

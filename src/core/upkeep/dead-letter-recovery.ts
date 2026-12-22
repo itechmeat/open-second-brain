@@ -63,8 +63,7 @@ import {
   type ExtractedSignalItem,
 } from "../rules/extract-signals.ts";
 import { classifyDurability, resolveDurabilityDenylist } from "../rules/gates/durability.ts";
-import { listPending, resolveWriteApprovalEnabled } from "../brain/pending.ts";
-import type { PendingSignalReads } from "../brain/notes/index.ts";
+import type { NotesPendingGroup, PendingSignalReads } from "../brain/notes/index.ts";
 import { assertResponseCheck } from "../brain/response-checks.ts";
 import {
   EXTRACTED_SIGNALS_SHAPE,
@@ -73,7 +72,7 @@ import {
 } from "../brain/response-shape.ts";
 import { listSessionRawTurns } from "../audit/continuity/session-turns.ts";
 import { parseFrontmatterText } from "../vault.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import { requirePolicyOperations, type PlatformDirsEnv } from "../paths/index.ts";
 
 // ----- Vocabulary -----------------------------------------------------------
 
@@ -392,6 +391,9 @@ function measureDelivery(
   });
 }
 
+/** The listing of the staged signals and the signal readers it takes from its caller. */
+export type StagedSignalsPort = PendingSignalReads & Pick<NotesPendingGroup, "listPendingLane">;
+
 // ----- Classification -------------------------------------------------------
 
 /**
@@ -408,10 +410,15 @@ export function classifyDeadLetter(
   record: DeadLetterRecord,
   opts: {
     readonly platformDirsEnv: PlatformDirsEnv;
-    readonly policy: import("../brain/policy/index.ts").RulePolicyPort & PendingSignalReads;
+    readonly policy: import("../brain/policy/index.ts").RulePolicyPort & StagedSignalsPort;
   },
   configPath: string,
 ): DeadLetterClassification {
+  requirePolicyOperations(
+    opts?.policy,
+    ["listPendingLane", "parseSignal", "parseStoreSignal"],
+    "classifyDeadLetter",
+  );
   if (!isDeadLetterLane(record.lane)) {
     return Object.freeze({
       category: DEAD_LETTER_RECOVERY_CATEGORY.notRecoverable,
@@ -510,9 +517,9 @@ export function classifyDeadLetter(
     });
   }
 
-  const staged = listPending(vault, opts.policy).filter(
-    (entry) => entry.signal.session_ref === record.reference,
-  );
+  const staged = opts.policy
+    .listPendingLane(vault, "signals", opts.policy)
+    .entries.filter((entry) => entry.signal?.session_ref === record.reference);
   if (staged.length > 0 && staged[0] !== undefined) {
     return Object.freeze({
       category: DEAD_LETTER_RECOVERY_CATEGORY.pending,
@@ -615,7 +622,7 @@ function replayItems(
 /** Test and caller seams for {@link planRecovery}, mirroring the commit's own options. */
 export interface PlanRecoveryOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../brain/policy/index.ts").RulePolicyPort & PendingSignalReads;
+  readonly policy: import("../brain/policy/index.ts").RulePolicyPort & StagedSignalsPort;
   /** Pre-compiled durability denylist; resolved from config when omitted. */
   readonly durabilityDenylist?: ReadonlyArray<RegExp>;
   /** Write-approval toggle; resolved from config when omitted. */
@@ -665,7 +672,8 @@ export function planRecovery(
   const dedup = buildDedupIndex(vault);
   const denylist = opts.durabilityDenylist ?? resolveDurabilityDenylist(opts.platformDirsEnv);
   const staged =
-    opts.writeApprovalEnabled ?? resolveWriteApprovalEnabled(opts.configPath, opts.env);
+    opts.writeApprovalEnabled ??
+    opts.policy.resolveWriteApprovalLane("signals", opts.configPath, opts.env);
   // The plan previews exactly what the apply would re-run: the MISSING
   // items the commit would not recognise as already delivered. The items
   // that landed before the failure are not recovery's input - replaying
@@ -703,7 +711,7 @@ export function planRecovery(
 
 export interface ApplyRecoveryOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../brain/policy/index.ts").RulePolicyPort & PendingSignalReads;
+  readonly policy: import("../brain/policy/index.ts").RulePolicyPort & StagedSignalsPort;
   /** Acting agent name for the re-run commit. */
   readonly agent: string;
   readonly now: Date;

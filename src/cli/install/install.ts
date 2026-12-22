@@ -37,7 +37,7 @@
 
 import { parseFlags } from "../argparse.ts";
 import { ok } from "../output.ts";
-import { readSingleLine } from "../brain/helpers.ts";
+import { readSingleLine } from "../brain/rollback-prompt.ts";
 import type { LaneConsentVerdict } from "../../core/brain/policy/index.ts";
 import { defaultConfigPath, discoverConfig, resolveVault } from "../../core/config.ts";
 import { defaultRegistry } from "../../core/install/registry.ts";

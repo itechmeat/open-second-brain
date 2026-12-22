@@ -71,11 +71,11 @@ import {
   okJson,
   openRulePolicy,
   parse,
-  readSingleLine,
   resolveBrainAgent,
   usageError,
   writeJson,
 } from "../helpers.ts";
+import { readSingleLine } from "../rollback-prompt.ts";
 
 /**
  * The digest group of the rules handle. Each verb binds it where it reads

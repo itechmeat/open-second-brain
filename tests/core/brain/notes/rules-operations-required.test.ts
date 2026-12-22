@@ -60,7 +60,15 @@ import {
   operatorSummaryMaintenance,
 } from "../../../../src/core/upkeep/maintenance/collect.ts";
 import { mergePage, patchWikilinks } from "../../../../src/core/upkeep/page-dedup.ts";
+import { classifyDeadLetter } from "../../../../src/core/upkeep/dead-letter-recovery.ts";
 import { lintWrittenPages } from "../../../../src/core/upkeep/page-lint.ts";
+import { drainInbox } from "../../../../src/core/sources/capture/inbox-drain.ts";
+import { ingestSource } from "../../../../src/core/sources/ingest/ingest.ts";
+import {
+  assertIntakeAtReach,
+  intakeExtraction,
+} from "../../../../src/core/sources/intake/extract-intake.ts";
+import { assertIntakePlanAtReach } from "../../../../src/core/sources/intake/intake-reach.ts";
 import { auditStaleDependencies } from "../../../../src/core/upkeep/stale-dependency.ts";
 import { DECLARED_SKILL_PROPOSALS } from "../../../../src/core/surface/skill-proposals.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
@@ -150,6 +158,17 @@ const ADVISORY_READS = [
   "parseStoreSignal",
 ];
 const RETIRED_READS = ["storeRetiredRecords", "parseRetired"];
+const KNOWN_BASENAMES = ["collectAllBasenames", "storeRecordPages"];
+const MERGE_CHAIN_REPORT = ["pageIdToPath", "reportMergeChain"];
+const INTAKE_REVIEW = ["assertStagedTargetsAtReach", "listPendingPages", "stageForReview"];
+const INTAKE = { entities: [{ category: "concept", name: "Route pin" }] };
+const INTAKE_OPTIONS = {
+  agent: "a",
+  now: new Date("2026-06-04T10:00:00Z"),
+  provenance: { level: "stated" as const, sources: ["[[Notes/Old.md]]"], premises: [] },
+  readMarkdownNeutralizeMode: () => "enforce" as const,
+  platformDirsEnv: processDirsEnv(),
+};
 const RESOLUTION = ["appendDecisionLedger", "routeSignalState"];
 type SignalWriterPolicy = Parameters<RulesSignalsGroup["writeSignal"]>[2]["policy"];
 type PreferenceWriterPolicy = Parameters<RulesPreferencesGroup["writePreference"]>[2]["policy"];
@@ -373,23 +392,88 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     name: "lintWrittenPages",
-    members: ["storeRecordPages"],
+    members: [...KNOWN_BASENAMES, ...MERGED_LINKS, ...MERGE_CHAIN_REPORT, "validateArtifact"],
     invoke: (policy) => lintWrittenPages(vault, ["Notes/Old.md"], { policy, readable: () => true }),
   },
   {
     name: "auditStaleDependencies",
-    members: RETIRED_READS,
+    members: ["readAllRetiredRecords", ...RETIRED_READS],
     invoke: (policy) => auditStaleDependencies(vault, { policy }),
   },
   {
     name: "runDoctor",
-    members: ["storeRecordPages", ...RETIRED_READS],
+    members: [
+      ...KNOWN_BASENAMES,
+      ...RETIRED_READS,
+      "readAllRetiredRecords",
+      "readLogSnapshot",
+      ...MERGE_CHAIN_REPORT,
+    ],
     invoke: (policy) => runDoctor(vault, { policy } as never, defaultConfigPath()),
   },
   {
     name: "applyRepair",
-    members: ["storeRecordPages"],
+    members: KNOWN_BASENAMES,
     invoke: (policy) => applyRepair(vault, { policy } as never),
+  },
+  {
+    name: "ingestSource",
+    members: INTAKE_REVIEW,
+    invoke: (policy) =>
+      ingestSource(
+        vault,
+        { sourcePath: "Notes/Old.md", summary: "s", extraction: INTAKE },
+        defaultConfigSnapshotGate(),
+        { ...INTAKE_OPTIONS, policy },
+      ),
+  },
+  {
+    name: "intakeExtraction",
+    members: INTAKE_REVIEW,
+    invoke: (policy) =>
+      intakeExtraction(vault, INTAKE, defaultConfigSnapshotGate(), { ...INTAKE_OPTIONS, policy }),
+  },
+  {
+    name: "assertIntakeAtReach",
+    members: INTAKE_REVIEW,
+    // At local reach the check reads nothing: the refusal still comes first.
+    invoke: (policy) => assertIntakeAtReach(vault, INTAKE, { ...INTAKE_OPTIONS, policy }),
+  },
+  {
+    name: "assertIntakePlanAtReach",
+    members: ["assertStagedTargetsAtReach"],
+    invoke: (policy) => assertIntakePlanAtReach(vault, {} as never, policy),
+  },
+  {
+    name: "drainInbox",
+    members: INTAKE_REVIEW,
+    // The entry operations are present, so the refusal names the queue.
+    invoke: (policy) =>
+      drainInbox(vault, defaultConfigSnapshotGate(), {
+        ...INTAKE_OPTIONS,
+        policy,
+        apply: true,
+        stageIdeaHub: () => 0,
+        admitIngest: () => null,
+        obligations: {
+          parseCadence: () => null,
+          existingSlug: () => null,
+          open: () => "",
+          isRefusal: () => false,
+        },
+      } as never),
+  },
+  {
+    name: "classifyDeadLetter",
+    members: ["listPendingLane", "parseSignal", "parseStoreSignal"],
+    // A letter of an unknown lane: the refusal still comes before the early return.
+    invoke: (policy) =>
+      classifyDeadLetter(
+        vault,
+        { lane: "unknown" } as never,
+        { policy, platformDirsEnv: processDirsEnv() },
+        defaultConfigPath(),
+      ),
   },
   {
     name: "applyHygienePlan",
@@ -533,6 +617,26 @@ test("the basename universe names the missing set of signal states", () => {
   expect(() => collectAllBasenames(vault, rest as never)).toThrow(
     new TypeError("collectAllBasenames requires the policy value UNSTAGED_STATES from the caller"),
   );
+});
+
+describe("the basename universe of a pass names the missing set of signal states", () => {
+  const { UNSTAGED_STATES: _gone, ...rest } = testRulePolicy;
+  const policy = rest as never;
+  const entries: ReadonlyArray<readonly [string, () => unknown]> = [
+    ["runDoctor", () => runDoctor(vault, { policy } as never, defaultConfigPath())],
+    ["applyRepair", () => applyRepair(vault, { policy } as never)],
+    [
+      "lintWrittenPages",
+      () => lintWrittenPages(vault, ["Notes/Old.md"], { policy, readable: () => true }),
+    ],
+  ];
+  for (const [name, run] of entries) {
+    test(`${name} refuses before it reads`, () => {
+      expect(run).toThrow(
+        new TypeError(`${name} requires the policy value UNSTAGED_STATES from the caller`),
+      );
+    });
+  }
 });
 
 describe("a routed fact with nothing to route", () => {

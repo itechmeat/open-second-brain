@@ -175,7 +175,7 @@ An importer under `src/core/` that calls a notes operation synchronously below i
 #### Scenario: The recorded importers
 
 - **WHEN** the D1 entries whose target lies in the module and whose file lies under `src/` are listed
-- **THEN** they name the 14 files design Decision 13 item 9 lists as staying and no other
+- **THEN** they name the three files design Decision 13 item 9 lists as staying and no other
 
 ### Requirement: A synchronous importer takes notes operations from its caller
 
@@ -190,6 +190,16 @@ A function of another module that reads a notes operation synchronously SHALL ta
 
 - **WHEN** a capture, a distillation or a poll for captures runs without `markerGrammar`, or with one that lacks a reader
 - **THEN** it raises a `TypeError` naming what is missing, whatever the mode of the neutralizing gate, and nothing is fetched or written
+
+#### Scenario: A pass that absorbs failures
+
+- **WHEN** the doctor pass, the repair, the stale dependency audit or the lint of written pages runs without one of its members
+- **THEN** it raises a `TypeError` naming that member before any check runs, and no report is returned
+
+#### Scenario: The review queue is missing
+
+- **WHEN** an ingest, an intake or a drain of the inbox runs without a queue operation or without the marker grammar, at any reach
+- **THEN** it raises a `TypeError` naming what is missing, and no entity, summary, staged page or ledger row is written
 
 #### Scenario: The commands and tools above them
 

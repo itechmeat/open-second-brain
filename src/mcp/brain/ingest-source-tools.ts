@@ -255,7 +255,10 @@ export async function toolBrainIngestSource(
         defaultConfigSnapshotGate(),
         {
           agent,
-          policy: await openRulePolicy(),
+          policy: {
+            ...(await openRulePolicy()),
+            ...(await (await import("../rule-claims-operations.ts")).intakeReviewOperations()),
+          },
           now: new Date(),
           // A page the caller may not read at its reach answers as an absent one.
           readable: readableAtContextReach(ctx),

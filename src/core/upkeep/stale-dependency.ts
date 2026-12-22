@@ -12,7 +12,7 @@
  * currency:
  *
  *   - `moveToRetired` renames `pref-<slug>` to `ret-<slug>` and stamps
- *     `retired_at`. The records arrive through `notes/record-reads.ts`,
+ *     `retired_at`. The records arrive through the policy value,
  *     so the parse discipline is the one the doctor shares, not this
  *     module's.
  *   - `tombstone` stamps `_status: tombstoned` and `tombstoned_at` on
@@ -64,8 +64,7 @@ import {
 } from "../commitments/decisions/receipts.ts";
 import { memoryFromStore, storePagesIn } from "../rules/memory-pages.ts";
 import { requirePolicyOperations } from "../paths/index.ts";
-import type { RetiredReadPolicy } from "../brain/notes/index.ts";
-import { readAllRetiredRecords, RETIRED_READ_MEMBERS } from "../brain/notes/record-reads.ts";
+import type { NotesRecordReadsGroup, RetiredReadPolicy } from "../brain/notes/index.ts";
 import {
   joinStaleDependencies,
   STALE_DEPENDENCY_CONSUMER,
@@ -113,9 +112,12 @@ const DIR_ABSENT_ERRNO = "ENOENT";
 
 // ----- Public shapes --------------------------------------------------------
 
+/** The retired snapshot of the notes module and the readers it takes. */
+type RetiredRecordsPort = RetiredReadPolicy & Pick<NotesRecordReadsGroup, "readAllRetiredRecords">;
+
 export interface StaleDependencyOptions {
   /** The readers of the retired records and the backlink index, from the caller. */
-  readonly policy: RetiredReadPolicy & BacklinkIndexPort;
+  readonly policy: RetiredRecordsPort & BacklinkIndexPort;
   /** Wall clock; tests pin it. Defaults to now. */
   readonly now?: Date;
   /** Consumer window in days; defaults to {@link STALE_DEPENDENCY_LOOKBACK_DAYS}. */
@@ -191,10 +193,15 @@ export function auditStaleDependencies(
   vault: string,
   opts: StaleDependencyOptions,
 ): StaleDependencyReport {
-  requirePolicyOperations(opts?.policy, RETIRED_READ_MEMBERS, "auditStaleDependencies");
   requirePolicyOperations(
-    opts.policy,
-    ["buildBacklinkIndex", "storePagesIn"],
+    opts?.policy,
+    [
+      "readAllRetiredRecords",
+      "storeRetiredRecords",
+      "parseRetired",
+      "buildBacklinkIndex",
+      "storePagesIn",
+    ],
     "auditStaleDependencies",
   );
   const now = opts.now ?? new Date();
@@ -458,7 +465,7 @@ function collectStates(
   vault: string,
   artifacts: ReadonlyArray<BrainArtifactFile>,
   nowMs: number,
-  policy: RetiredReadPolicy,
+  policy: RetiredRecordsPort,
 ): ReadonlyArray<StaleDependencyState> {
   const out: StaleDependencyState[] = [];
   const push = (
@@ -475,7 +482,7 @@ function collectStates(
 
   let retired;
   try {
-    retired = readAllRetiredRecords(vault, policy);
+    retired = policy.readAllRetiredRecords(vault, policy);
   } catch (err) {
     throw new StaleDependencyReadError("retired record read failed", brainDirs(vault).retired, err);
   }

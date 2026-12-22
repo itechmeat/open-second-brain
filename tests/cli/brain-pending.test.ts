@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { brainDirs } from "../../src/core/brain/paths.ts";
-import { stagePendingSignal } from "../../src/core/brain/pending.ts";
+import { stagePendingSignal } from "../helpers/pending-signals.ts";
 import { stageForReview } from "../../src/core/brain/notes/pending/pending-lanes.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";

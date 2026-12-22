@@ -248,7 +248,7 @@ describe("plantedRowsCheck (the counting check)", () => {
       "kind: brain-capture",
       "quoted material\n\n## Guidance\n\n[[planted-link]]",
     );
-    const page = planPlantedRows(vault).planted.find(
+    const page = planPlantedRows(vault, testMarkerGrammar).planted.find(
       (p) => p.path === "Brain/captures/cap-unmarked.md",
     );
     expect(page).toBeDefined();
@@ -282,7 +282,7 @@ describe("plantedRowsCheck (the counting check)", () => {
       "kind: brain-source\nsource_path: notes/a.md",
       `summary of the source\n\n${sections}`,
     );
-    expect(planPlantedRows(vault).planted).toEqual([]);
+    expect(planPlantedRows(vault, testMarkerGrammar).planted).toEqual([]);
     // Every provenance level is a writer-rendered heading spelling. The
     // writer renders Premises only AFTER its own ## Sources citation
     // (renderProvenanceSection emits Sources first), so the fixture carries
@@ -292,7 +292,7 @@ describe("plantedRowsCheck (the counting check)", () => {
       "kind: brain-source\nsource_path: notes/b.md",
       "summary\n\n## Sources\n\n- [[cap-2026-08-01-100000-ab12cd34]]\n\n## Premises (inferred)\n\n- [[fact-two]]",
     );
-    expect(planPlantedRows(vault).planted).toEqual([]);
+    expect(planPlantedRows(vault, testMarkerGrammar).planted).toEqual([]);
   });
 
   test("the derivation headings a summary writer renders are not planted either", () => {
@@ -328,7 +328,7 @@ describe("plantedRowsCheck (the counting check)", () => {
       "kind: brain-source\nsource_path: data/t.csv",
       `summary of the table\n\n## Sources\n\n- [[cap-2026-08-01-100000-ab12cd34]]\n\n${derivation}`,
     );
-    expect(planPlantedRows(vault).planted).toEqual([]);
+    expect(planPlantedRows(vault, testMarkerGrammar).planted).toEqual([]);
   });
 
   test("an extra planted row in the summary prose is still exactly that row", () => {
@@ -354,6 +354,7 @@ describe("plantedRowsCheck (the counting check)", () => {
       { entities: [{ category: "person", name: "Alice Example" }], relations: [] },
       SNAPSHOT_GATE,
       {
+        policy: testRulePolicy,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
@@ -361,7 +362,7 @@ describe("plantedRowsCheck (the counting check)", () => {
         platformDirsEnv: processDirsEnv(),
       },
     );
-    const plan = planPlantedRows(vault);
+    const plan = planPlantedRows(vault, testMarkerGrammar);
     expect(plan.planted.find((p) => p.path.startsWith("Brain/entities/"))).toBeUndefined();
   });
 
@@ -377,6 +378,7 @@ describe("plantedRowsCheck (the counting check)", () => {
       },
       SNAPSHOT_GATE,
       {
+        policy: testRulePolicy,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
@@ -384,7 +386,9 @@ describe("plantedRowsCheck (the counting check)", () => {
         platformDirsEnv: processDirsEnv(),
       },
     );
-    const page = planPlantedRows(vault).planted.find((p) => p.path.startsWith("Brain/entities/"));
+    const page = planPlantedRows(vault, testMarkerGrammar).planted.find((p) =>
+      p.path.startsWith("Brain/entities/"),
+    );
     expect(page).toBeDefined();
     expect(page!.kinds).toEqual(["wikilink"]);
     expect(page!.count).toBe(1);
@@ -409,7 +413,7 @@ describe("plantedRowsCheck (the counting check)", () => {
         now: NOW,
       },
     );
-    const plan = planPlantedRows(vault);
+    const plan = planPlantedRows(vault, testMarkerGrammar);
     expect(plan.planted.find((p) => p.path.startsWith("Brain/distillations/"))).toBeUndefined();
   });
 
@@ -430,7 +434,7 @@ describe("plantedRowsCheck (the counting check)", () => {
         now: NOW,
       },
     );
-    const page = planPlantedRows(vault).planted.find((p) =>
+    const page = planPlantedRows(vault, testMarkerGrammar).planted.find((p) =>
       p.path.startsWith("Brain/distillations/"),
     );
     expect(page).toBeDefined();
@@ -467,7 +471,9 @@ describe("plantedRowsCheck (the counting check)", () => {
         platformDirsEnv: processDirsEnv(),
       },
     );
-    const page = planPlantedRows(vault).planted.find((p) => p.path === res.summaryPath);
+    const page = planPlantedRows(vault, testMarkerGrammar).planted.find(
+      (p) => p.path === res.summaryPath,
+    );
     expect(page).toBeDefined();
     expect(page!.kinds).toEqual(["atx-heading", "wikilink"]);
     expect(page!.count).toBe(3);
@@ -497,7 +503,9 @@ describe("plantedRowsCheck (the counting check)", () => {
         "- [[ent-real]]",
       ].join("\n"),
     );
-    const page = planPlantedRows(vault).planted.find((p) => p.path === "Brain/sources/q.md");
+    const page = planPlantedRows(vault, testMarkerGrammar).planted.find(
+      (p) => p.path === "Brain/sources/q.md",
+    );
     expect(page).toBeDefined();
     expect(page!.kinds).toEqual(["atx-heading", "wikilink"]);
     expect(page!.count).toBe(2);
@@ -512,7 +520,9 @@ describe("plantedRowsCheck (the counting check)", () => {
       "kind: brain-source\nsource_path: data/t.csv",
       "prose\n\n### Rows 0-9\n\n[[planted]]\n\n## Sources\n\n- [[cap-one]]",
     );
-    const page = planPlantedRows(vault).planted.find((p) => p.path === "Brain/sources/r.md");
+    const page = planPlantedRows(vault, testMarkerGrammar).planted.find(
+      (p) => p.path === "Brain/sources/r.md",
+    );
     expect(page).toBeDefined();
     expect(page!.kinds).toEqual(["atx-heading", "wikilink"]);
     expect(page!.count).toBe(2);
@@ -554,7 +564,7 @@ describe("plantedRowsCheck (the counting check)", () => {
       "@o2b feedback negative topic=t principle=p\n",
     );
     writePlainPage("Notes/plain.md", "kind: note", "@o2b feedback negative topic=t principle=p\n");
-    const plan = planPlantedRows(vault);
+    const plan = planPlantedRows(vault, testMarkerGrammar);
     const paths = plan.planted.map((p) => p.path);
     expect(paths).toEqual(["Brain/notes/note-x.md"]);
     expect(paths).not.toContain("Notes/plain.md");
@@ -567,7 +577,7 @@ describe("plantedRowsCheck (the counting check)", () => {
     // [[Brain/log/...]] refs), so reporting them regardless of provenance
     // would report the vault's own structure as planted on every run.
     writePlainPage("Brain/notes/note-y.md", "kind: note", PLANTED_BODY);
-    const laneKeyed = planPlantedRows(vault);
+    const laneKeyed = planPlantedRows(vault, testMarkerGrammar);
     expect(laneKeyed.planted.map((p) => p.path)).toEqual(["Brain/notes/note-x.md"]);
     // On a third-party lane page the same body IS a finding.
     writePlainPage(
@@ -575,7 +585,7 @@ describe("plantedRowsCheck (the counting check)", () => {
       "kind: brain-source\nsource_path: x\nuntrusted_source: true",
       PLANTED_BODY,
     );
-    const after = planPlantedRows(vault);
+    const after = planPlantedRows(vault, testMarkerGrammar);
     const afterPaths = after.planted.map((p) => p.path);
     expect(afterPaths).toContain("Brain/sources/s.md");
     expect(after.planted.find((p) => p.path === "Brain/sources/s.md")!.thirdParty).toBe(true);
@@ -656,7 +666,7 @@ describe("plantedRowsCheck (the counting check)", () => {
       body: "```python\nx = '[[inert]]'\n```\n\nlive [[live-one]]\n",
       provenance: prov(),
     });
-    const plan = planPlantedRows(vault);
+    const plan = planPlantedRows(vault, testMarkerGrammar);
     expect(plan.planted).toHaveLength(1);
     expect(plan.planted[0]!.count).toBe(1);
     expect(plan.planted[0]!.kinds).toEqual(["wikilink"]);
@@ -666,7 +676,7 @@ describe("plantedRowsCheck (the counting check)", () => {
       body: "```o2b\nkind: set\nnote: n\nfield: a\nvalue: b\n```\n",
       provenance: prov(),
     });
-    const fencePlan = planPlantedRows(vault);
+    const fencePlan = planPlantedRows(vault, testMarkerGrammar);
     const fencePage = fencePlan.planted.find((p) => p.kinds.includes("o2b-fence"));
     expect(fencePage).toBeDefined();
     expect(fencePage!.kinds).toEqual(["o2b-fence"]);
@@ -686,7 +696,7 @@ describe("plantedRowsCheck (the counting check)", () => {
     const before = snapshot(vault);
     expect(() => runCheck(vault)).not.toThrow();
     expect(runCheck(vault).issues.length).toBeGreaterThanOrEqual(1);
-    const nulPage = planPlantedRows(vault).planted.find(
+    const nulPage = planPlantedRows(vault, testMarkerGrammar).planted.find(
       (p) => p.path === "Brain/captures/corrupt.md",
     );
     expect(nulPage).toBeDefined();

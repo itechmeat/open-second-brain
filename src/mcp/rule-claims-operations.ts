@@ -15,11 +15,16 @@ import type {
   WikilinkRetargetPolicy,
   SessionSubmitPolicy,
   NotesMarkersGroup,
+  NotesPageIdsGroup,
+  NotesRecordReadsGroup,
   NotesRetargetGroup,
   NotesWalkGroup,
 } from "../core/brain/notes/index.ts";
+import type { MarkerGrammarPort } from "../core/brain/text/neutralize-markdown.ts";
 import type { MergedLinkPolicy } from "../core/upkeep/lint-consolidate.ts";
 import type { BacklinkIndexPort, OrphanSessionPort } from "../core/brain/link-graph/index.ts";
+import type { IntakeReviewPort } from "../core/sources/intake/intake-reach.ts";
+import type { PageLintPolicy } from "../core/upkeep/page-lint.ts";
 import type { RuleClaimsPort } from "../core/rules/index.ts";
 
 /** The claims door's operations, as the rule writers read them from their caller. */
@@ -160,9 +165,15 @@ export async function noteLifecycleOperations(): Promise<
   };
 }
 
-/** The record views and the link graph operations the doctor pass reads. */
+/** The record views, the notes operations and the link graph operations the doctor pass reads. */
 export async function doctorReadOperations(): Promise<
-  BasenameReadPolicy & RetiredReadPolicy & BacklinkIndexPort & OrphanSessionPort
+  BasenameReadPolicy &
+    RetiredReadPolicy &
+    NotesRecordReadsGroup &
+    Pick<NotesPageIdsGroup, "pageIdToPath" | "reportMergeChain"> &
+    MarkerGrammarPort &
+    BacklinkIndexPort &
+    OrphanSessionPort
 > {
   const rules = await (
     await import("../core/rules/index.ts")
@@ -174,6 +185,11 @@ export async function doctorReadOperations(): Promise<
   )
     .openLinkGraph()
     .groups("backlinks", "sessionRefs");
+  const notes = await (
+    await import("../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("markers", "pageIds", "recordReads");
   return {
     storeRecordPages: rules.storeRecordPages,
     UNSTAGED_STATES: rules.UNSTAGED_STATES,
@@ -186,6 +202,12 @@ export async function doctorReadOperations(): Promise<
     ORPHAN_SESSION_SITE: links.ORPHAN_SESSION_SITE,
     collectKnownSessionIds: links.collectKnownSessionIds,
     scanOrphanedSessionRefs: links.scanOrphanedSessionRefs,
+    collectAllBasenames: notes.collectAllBasenames,
+    readAllRetiredRecords: notes.readAllRetiredRecords,
+    readLogSnapshot: notes.readLogSnapshot,
+    pageIdToPath: notes.pageIdToPath,
+    reportMergeChain: notes.reportMergeChain,
+    markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR,
   };
 }
 
@@ -207,10 +229,39 @@ export async function resourceBacklinkOperations(): Promise<BacklinkIndexPort> {
   return { ...(await backlinkIndexOperation()), storePagesIn: rules.storePagesIn };
 }
 
-/** The page view of the store records a basename index reads. */
-export async function basenameReadOperations(): Promise<BasenameReadPolicy> {
+/** The notes operations the lint of written pages calls, and the page view its basename index reads. */
+export async function pageLintOperations(): Promise<PageLintPolicy> {
   const rules = await (await import("../core/rules/index.ts")).openRules().groups("pages");
-  return { storeRecordPages: rules.storeRecordPages, UNSTAGED_STATES: rules.UNSTAGED_STATES };
+  const notes = await (
+    await import("../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("artifacts", "pageIds", "recordReads");
+  return {
+    storeRecordPages: rules.storeRecordPages,
+    UNSTAGED_STATES: rules.UNSTAGED_STATES,
+    collectAllBasenames: notes.collectAllBasenames,
+    MergeChainError: notes.MergeChainError,
+    pageIdToPath: notes.pageIdToPath,
+    reportMergeChain: notes.reportMergeChain,
+    resolveCanonicalId: notes.resolveCanonicalId,
+    validateArtifact: notes.validateArtifact,
+  };
+}
+
+/** The review queue operations and the marker grammar an intake of extracted entities reads. */
+export async function intakeReviewOperations(): Promise<IntakeReviewPort> {
+  const notes = await (
+    await import("../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("markers", "pending");
+  return {
+    assertStagedTargetsAtReach: notes.assertStagedTargetsAtReach,
+    listPendingPages: notes.listPendingPages,
+    stageForReview: notes.stageForReview,
+    markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR,
+  };
 }
 
 /** What a write batch reads beside a note write: the evidence writer and its judges. */
