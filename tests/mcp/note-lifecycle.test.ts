@@ -15,7 +15,15 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -27,6 +35,7 @@ import { LIFECYCLE_FILE_TOOLS } from "../../src/mcp/brain/lifecycle-file-tools.t
 import { MCPError } from "../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 
 let vault: string;
 let configHome: string;
@@ -90,6 +99,29 @@ describe("brain_note_lifecycle registration", () => {
 });
 
 describe("folder actions through the tool", () => {
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "an unrestricted local call names the page it could not read",
+    async () => {
+      note("Notes/Alpha.md", "alpha\n");
+      note("Notes/Closed.md", "[[Alpha]]\n");
+      chmodSync(join(vault, "Notes/Closed.md"), 0o000);
+      try {
+        const local = { ...ctx, reach: TRANSPORT_REACH.local };
+        const res = (await tool.handler(local, {
+          action: "delete",
+          path: "Notes/Alpha.md",
+          apply: false,
+        })) as ToolResult;
+        const references = res["references"] as Record<string, unknown>;
+        expect(references["unread_files"]).toEqual([
+          { path: "Notes/Closed.md", reason: expect.any(String) },
+        ]);
+      } finally {
+        chmodSync(join(vault, "Notes/Closed.md"), 0o600);
+      }
+    },
+  );
+
   test("a folder action refuses confirm and delete_linked instead of dropping them", async () => {
     note("Projects/Old/a.md", "alpha\n");
     for (const extra of [{ confirm: true }, { delete_linked: true }]) {
