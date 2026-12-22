@@ -670,6 +670,9 @@ const PORT_NAMED =
 /** A port member typed by the function of its own name in the same module. */
 const PORT_OWN = /readonly\s+([A-Za-z0-9_$]+)\s*:\s*typeof\s+\1\s*;/g;
 
+/** A port member typed by a function, in any form {@link PORT_OWN} does not read. */
+const PORT_TYPED = /readonly\s+[A-Za-z0-9_$]+\??\s*:\s*typeof\s+[^;]+;/;
+
 /** A rules, claims or notes group, or the module of the rules or claims door, named in a port. */
 const PORT_SOURCE =
   /(?:Rules|Claims|Notes)[A-Za-z]+Group|import\(\s*"[^"]*\/(?:rules|claims)\/index\.ts"/;
@@ -761,7 +764,16 @@ function linkGraphPortOf(src: string): CallerPort {
     if (file === join(dir, "open.ts") || file === join(dir, "index.ts")) continue;
     const declarations = readFileSync(file, "utf8");
     pickPortMembers("link graph", declarations, members, true);
-    for (const m of declarations.replace(COMMENT, "").matchAll(PORT_OWN)) own.add(m[1]!);
+    const rest = declarations.replace(COMMENT, "").replace(PORT_OWN, (_, member: string) => {
+      own.add(member);
+      return "";
+    });
+    const unread = PORT_TYPED.exec(rest);
+    if (unread !== null) {
+      throw new Error(
+        `the link graph ports name ${unread[0]} in a form the census does not follow`,
+      );
+    }
   }
   members.set("linkGraph", own);
   return { label: "link graph", members };
