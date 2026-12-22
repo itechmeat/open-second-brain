@@ -383,11 +383,17 @@ describe("the snapshot archive", () => {
       if (String(from) !== `${archive}.damaged`) shown.push(String(to));
       real(from, to);
     });
+    const realLink = fs.linkSync;
+    const linkSpy = spyOn(fs, "linkSync").mockImplementation((from, to) => {
+      shown.push(String(to));
+      realLink(from, to);
+    });
     try {
       expect(() => rollback(a.vault)).toThrow(
         `Put a whole copy of it at ${archive} from a backup or another device, then roll back again`,
       );
     } finally {
+      linkSpy.mockRestore();
       spy.mockRestore();
     }
     // No other archive stands under the snapshot's name, not even for a moment.
@@ -414,7 +420,10 @@ describe("the snapshot archive", () => {
     renameSync(archive, `${archive}.damaged`);
     rmSync(copyOf(a));
     rmSync(join(a.vault, "Brain", ".snapshots", basename(archive)), { force: true });
-    expect(() => rollback(a.vault)).toThrow(`${archive}.damaged`);
+    const wayOut = `Put a whole copy of it at ${archive} from a backup or another device`;
+    expect(() => rollback(a.vault)).toThrow(`kept as ${archive}.damaged. ${wayOut}`);
+    rmSync(`${archive}.damaged`);
+    expect(() => rollback(a.vault)).toThrow(`is gone. ${wayOut}`);
   });
 });
 

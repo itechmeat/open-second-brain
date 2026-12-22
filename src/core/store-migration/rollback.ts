@@ -438,20 +438,22 @@ function extractSnapshot(
   sha256: string | undefined,
 ): ReturnType<typeof extractSnapshotToTemp> {
   const archive = snapshotPath(vault, runId);
+  const wayOut =
+    `Put a whole copy of it at ${archive} from a backup or another device, then roll back ` +
+    "again";
   const verified = (found: string, path: string): void => {
     if (sha256 === undefined || found === sha256) return;
     throw new RollbackRefusedError(
       `the migration snapshot ${path} is not the one the backup's manifest names, and no whole ` +
-        `copy of it is left. Put a whole copy of it at ${archive} from a backup or another ` +
-        "device, then roll back again",
+        `copy of it is left. ${wayOut}`,
     );
   };
   const damaged = `${archive}.damaged`;
   let failure: unknown = new RollbackRefusedError(
     existsSync(damaged)
       ? `the migration snapshot ${runId} could not be extracted and no copy of it is left; the ` +
-          `damaged archive is kept as ${damaged}`
-      : `the migration snapshot ${runId} is gone`,
+          `damaged archive is kept as ${damaged}. ${wayOut}`
+      : `the migration snapshot ${runId} is gone. ${wayOut}`,
   );
   const present = existsSync(archive);
   if (present) {
