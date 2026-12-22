@@ -311,12 +311,12 @@ export async function cmdBrainNoteLifecycle(argv: string[]): Promise<number> {
   const config = (flags["config"] as string | undefined) ?? defaultConfigPath();
   const vault = resolveBrainVault(flags["vault"] as string | undefined, config);
 
-  const { noteRefreshOperations } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .freshness();
   try {
+    const { noteRefreshOperations } = await (
+      await import("../../../core/search/index.ts")
+    )
+      .openSearch()
+      .freshness();
     // What the note and folder targets and the link retarget read, loaded
     // here, where the command runs.
     const policy = await noteLifecycleOperations();

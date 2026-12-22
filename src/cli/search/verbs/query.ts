@@ -94,7 +94,6 @@ export async function cmdSearchQuery(argv: ReadonlyArray<string>): Promise<numbe
   )
     .openSearch()
     .groups("storeRecords", "search", "options", "crossVault");
-  const { indexVault } = await (await import("../../../core/search/index.ts")).openSearch().index();
   const {
     parseStructuredRecallQueryDocument,
     structuredRecallQueryText,
@@ -155,6 +154,12 @@ export async function cmdSearchQuery(argv: ReadonlyArray<string>): Promise<numbe
     : null;
 
   if (flagBoolean(flags, "auto-refresh")) {
+    // Only a refresh reads the index writer; a plain query never loads it.
+    const { indexVault } = await (
+      await import("../../../core/search/index.ts")
+    )
+      .openSearch()
+      .index();
     try {
       await indexVault(cfg);
     } catch (e) {

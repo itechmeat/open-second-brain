@@ -121,15 +121,15 @@ export async function cmdBrainTrigger(argv: string[]): Promise<number> {
   const json = flags["json"] === true;
   const now = new Date();
 
-  const { attestationIndexStampReader } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .stamp();
   try {
     const vault = resolveBrainVault(flags["vault"] as string | undefined, config);
 
     if (action === "scan") {
+      const { attestationIndexStampReader } = await (
+        await import("../../../core/search/index.ts")
+      )
+        .openSearch()
+        .stamp();
       const cooldownDays = resolveTriggerCooldownDays(config);
       const policy = { ...(await openRulePolicy()), ...(await doctorReadOperations()) };
       const searchOperations = await searchConfigOperations(defaultConfigPath());

@@ -264,6 +264,12 @@ export async function cmdBrainExtractSignals(argv: string[]): Promise<number> {
       }
       throw error;
     }
+    // Loaded before the commit writes: a failed load leaves nothing written.
+    let commitKind: "decision_model_extract_commit" | null = null;
+    if (decisionModel !== null) {
+      const records = await openDecisionModel().records();
+      commitKind = records.DECISION_MODEL_EXTRACT_COMMIT_KIND;
+    }
     const now = new Date();
     const res = rules.commitExtractedSignals(
       vault,
@@ -287,11 +293,10 @@ export async function cmdBrainExtractSignals(argv: string[]): Promise<number> {
       },
       defaultConfigPath(),
     );
-    if (decisionModel !== null) {
-      const records = await openDecisionModel().records();
+    if (decisionModel !== null && commitKind !== null) {
       rules.recordExtractPrefilterCommit(vault, decisionModel, res, now, {
         decisionModelModeFor: decision.decisionModelModeFor,
-        DECISION_MODEL_EXTRACT_COMMIT_KIND: records.DECISION_MODEL_EXTRACT_COMMIT_KIND,
+        DECISION_MODEL_EXTRACT_COMMIT_KIND: commitKind,
       });
     }
     if (asJson) {
