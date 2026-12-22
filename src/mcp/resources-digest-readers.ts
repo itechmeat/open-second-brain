@@ -18,7 +18,7 @@ import {
   regenerateLessons,
   renderLessonsForReader,
 } from "../core/rules/lessons.ts";
-import { renderDigest } from "../core/delivery/digest.ts";
+import { renderDigest, type RenderDigestOptions } from "../core/delivery/digest.ts";
 import { requirePolicyOperations } from "../core/paths/index.ts";
 import {
   MERGED_LINK_POLICY_MEMBERS,
@@ -41,7 +41,6 @@ import {
   requireBacklinkIndex,
 } from "./resources-shared.ts";
 import { withPrivateShown } from "../core/store/caller-reach.ts";
-import type { TopicReviewOperations } from "../core/topics/verdicts.ts";
 
 /**
  * Vault-relative paths of the two generated digest files, the probes the
@@ -162,7 +161,7 @@ export function readDigestLatest(
   ctx: ResourceContext,
   uri: string,
   view: RequestView,
-  topicReview: TopicReviewOperations,
+  topicReview: RenderDigestOptions["topicReview"],
 ): ResourceContent {
   const { buildBacklinkIndex, storePagesIn } = requireBacklinkIndex(ctx, "readDigestLatest");
   const { MergeChainError, resolveCanonicalId } = ctx.policy;

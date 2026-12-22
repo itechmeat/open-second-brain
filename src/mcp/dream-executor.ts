@@ -9,9 +9,8 @@
  *    run's, the model is the session's statement.
  *  - `dream_work_finish {}`: every lease the run still holds is released.
  *
- * No capability tool, no resource, no prompt: the resource methods answer
- * an empty list and a read is refused; initialize advertises tools only
- * and gives the fixed task as its instructions.
+ * No capability tool, no resource, no prompt: a list is empty, a read is
+ * refused, and initialize gives the fixed task as its instructions.
  *
  * The profile is not a value of the `tool_profile` setting and not an
  * install profile: it is reachable only as `o2b mcp --tool-profile
@@ -705,7 +704,8 @@ export async function serveDreamExecutor(
   const { preferencePageProse } = await openRules().dreamPass();
   // Registered in the order a session is offered them: rollup, topics, board, agent check.
   const serving = await openDream().executor();
-  await (await import("../core/topics/dream-operations.ts")).registerTopicWork();
+  const { openTopics } = await import("../core/topics/index.ts");
+  await (await openTopics().work()).registerTopicWork();
   await import("../core/board/dream-operations.ts");
   serving.registerAgentCheckWork();
   const dream: DreamExecutorGroup = {

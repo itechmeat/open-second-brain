@@ -81,7 +81,7 @@ import { StorageCapacityError } from "../core/upkeep/storage/capacity-error.ts";
 import { ConfigReadError } from "../core/config.ts";
 import { SEARCH_ERROR_CODES, SearchError } from "../core/search/index.ts";
 import { StoreWriteError, type StoreWriteFailure } from "../core/store/store-write.ts";
-import type { TopicRefusalCode } from "../core/topics/write.ts";
+import type { TopicRefusalCode } from "../core/topics/index.ts";
 import { WRITE_BINDING_REFUSED_CODE } from "../core/brain/policy/write-binding/index.ts";
 import {
   VAULT_ADAPTER_REQUIRED_CODE,

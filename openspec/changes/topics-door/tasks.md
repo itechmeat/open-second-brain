@@ -9,7 +9,7 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-graduatio
 3. Keep evidence of a run under one temporary folder outside the checkout and remove it at the end. Runs with a guard removed, catch lines and load sets go into `evidence.md` of this folder.
 4. Write the failing test first. Keep every new file below 700 lines. Relocate no file and leave no shim; the three files that join a neighbour are deleted. Do not let a file above 700 lines grow.
 5. Compare loads as sets. A file that Decision 7 does not name for a point, or a total above the base, stops the slice. No pin is raised.
-6. No `require` or other alternate loading form. No dynamic import outside `open.ts` and `dream-operations.ts`, except at the point of use of a caller, and none inside an operation that writes.
+6. No `require` or other alternate loading form. No dynamic import outside `open.ts` and the loaders of Decision 4 (in part 1 `dream-operations.ts`), except at the point of use of a caller, and none inside an operation that writes.
 7. When a figure differs from the design, the measurement holds and the design is corrected in the same pull request.
 
 ## Order of the slices
@@ -105,28 +105,28 @@ Each slice begins with the failing cases of a missing member and brings the catc
 
 ## 6. Door (design Decision 8)
 
-- [ ] 6.1 `index.ts`, `open.ts`, `tests/helpers/topics-groups.ts`, `tests/contract/topics-door.test.ts` and `topics-loads.test.ts`.
+- [x] 6.1 `index.ts`, `open.ts`, `tests/helpers/topics-groups.ts`, `tests/contract/topics-door.test.ts` and `topics-loads.test.ts`.
 - [x] 6.2 The composer opens the door of the dream. The types of the dream come from its door. Done with part 1, since that door exists.
 
 ## 7. Consumers (design Decision 8)
 
 7.1 to 7.4 share no file and can be coded side by side after 6.1.
 
-- [ ] 7.1 `src/cli/topic.ts`, `src/cli/brain/verbs/note.ts`, `src/mcp/brain/topic-tools.ts`, `src/mcp/brain/evidence-tools.ts`, and the type import of `src/mcp/tool-error-codes.ts`.
-- [ ] 7.2 `src/core/delivery/digest.ts`, `src/cli/brain/verbs/digest.ts`, `src/mcp/brain/brief-view-tools.ts`, `src/mcp/resources.ts`, `src/mcp/resources-digest-readers.ts`, `src/mcp/resources-topic-readers.ts`.
-- [ ] 7.3 `src/cli/brain/verbs/dream.ts`, `src/cli/dream/run.ts`, `src/mcp/brain/dream-tools.ts`, and the two files of the lane.
-- [ ] 7.4 The three doctor files of 4.5, `src/cli/dream/queue.ts`, `src/cli/dream/status.ts` and `src/mcp/dream-executor.ts`.
-- [ ] 7.5 The type imports of the recorded importers move to the door. Pin the recorded edges.
-- [ ] 7.6 The two route tests. Lower a pin that has slack.
+- [x] 7.1 `src/cli/topic.ts`, `src/cli/brain/verbs/note.ts`, `src/mcp/brain/topic-tools.ts`, `src/mcp/brain/evidence-tools.ts`, and the type import of `src/mcp/tool-error-codes.ts`.
+- [x] 7.2 `src/core/delivery/digest.ts`, `src/cli/brain/verbs/digest.ts`, `src/mcp/brain/brief-view-tools.ts`, `src/mcp/resources.ts`, `src/mcp/resources-digest-readers.ts`, `src/mcp/resources-topic-readers.ts`.
+- [x] 7.3 `src/cli/brain/verbs/dream.ts`, `src/cli/dream/run.ts`, `src/mcp/brain/dream-tools.ts`, and the two files of the lane.
+- [x] 7.4 The three doctor files of 4.5, `src/cli/dream/queue.ts`, `src/cli/dream/status.ts` and `src/mcp/dream-executor.ts`.
+- [x] 7.5 The type imports of the recorded importers move to the door. Pin the recorded edges.
+- [x] 7.6 The two route tests. Lower a pin that has slack.
 
 ## 8. Declaration (design Decisions 9 and 10)
 
-- [ ] 8.1 `module.json` from the listing, the catalogue row in both forms, `accepted-loads.json`, `bun run boundaries:update -- --base origin/main`, `bun run scripts/pack-manifest.ts --write`.
-- [ ] 8.2 `docs/modules/core/topics.md` with its seven promises, each with its test, and its exceptions; `tests/contract/topics-promises.test.ts`.
-- [ ] 8.3 Update the catalogue files the checks name.
+- [x] 8.1 `module.json` from the listing, the catalogue row in both forms, `accepted-loads.json`, `bun run boundaries:update -- --base origin/main`, `bun run scripts/pack-manifest.ts --write`.
+- [x] 8.2 `docs/modules/core/topics.md` with its seven promises, each with its test, and its exceptions; `tests/contract/topics-promises.test.ts`.
+- [x] 8.3 Update the catalogue files the checks name.
 
 ## 9. Acceptance
 
-- [ ] 9.1 Run the violations of Decision 1 for part 2 in a disposable copy, and each promise with its guard removed.
-- [ ] 9.2 Run `bun run boundaries:check -- --base origin/main`, `bun run boundaries:measure -- --module core/topics`, the comparison with the saved base, `bun run fmt:check`, `bun run check:paths:strict`, `bun run catalog:check`, `bunx openspec validate topics-door --strict`, the full suite in four shards, and the Python plugin tests if a tool description changed.
-- [ ] 9.3 Remove the evidence folder and every temporary worktree.
+- [x] 9.1 Run the violations of Decision 1 for part 2 in a disposable copy, and each promise with its guard removed.
+- [x] 9.2 Run `bun run boundaries:check -- --base origin/main`, `bun run boundaries:measure -- --module core/topics`, the comparison with the saved base, `bun run fmt:check`, `bun run check:paths:strict`, `bun run catalog:check`, `bunx openspec validate topics-door --strict`, the full suite in four shards, and the Python plugin tests if a tool description changed.
+- [x] 9.3 Remove the evidence folder and every temporary worktree.

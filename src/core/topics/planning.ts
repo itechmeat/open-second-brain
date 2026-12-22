@@ -100,8 +100,9 @@ import {
   topicGroupKey,
   verdictOfAnswer,
   type TopicVerdicts,
+  writeVerdictRecords,
+  type VerdictWriteCounts,
 } from "./verdicts.ts";
-import { writeVerdictRecords, type VerdictWriteCounts } from "./verdict-writes.ts";
 import { MissingOperationError } from "../paths/index.ts";
 import {
   closedInputHash,

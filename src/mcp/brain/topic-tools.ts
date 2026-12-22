@@ -16,18 +16,14 @@ import "../../core/board/dream-operations.ts";
 import { callerEnv } from "../../core/runtime/connection-context.ts";
 import { writerSessionKey } from "../../core/delivery/agent-context/session-identity.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import { runTopicShowWithPage } from "../../core/view/topic-show.ts";
 import {
-  runTopicAction,
-  TopicActionError,
-  type TopicActionInput,
-} from "../../core/topics/actions.ts";
-import {
+  openTopics,
   TOPIC_ACTIONS,
   TOPIC_RECORD_ACTION_KINDS,
   TOPIC_STATUSES,
-} from "../../core/topics/constants.ts";
-import { runTopicShowWithPage } from "../../core/view/topic-show.ts";
-import { topicRefusalCode, TopicWriteError } from "../../core/topics/write.ts";
+  type TopicActionInput,
+} from "../../core/topics/index.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { MCPError } from "../protocol.ts";
@@ -136,6 +132,8 @@ async function toolBrainTopic(
   if (!(TOPIC_ACTIONS as ReadonlyArray<string>).includes(action)) {
     throw unknownOperationError(`${TOOL}: 'action' must be one of ${TOPIC_ACTIONS.join(", ")}`);
   }
+  const { runTopicAction, TopicActionError, topicRefusalCode, TopicWriteError } =
+    await openTopics().actions();
   try {
     const input = inputOf(args, action);
     const context = {
@@ -144,9 +142,7 @@ async function toolBrainTopic(
       ...(sessionOf(ctx) !== undefined ? { session: sessionOf(ctx)! } : {}),
       ...(action === "review"
         ? {
-            reviewOperations: await (
-              await import("../../core/topics/dream-operations.ts")
-            ).loadTopicReviewOperations(),
+            reviewOperations: await (await openTopics().actions()).loadTopicReviewOperations(),
           }
         : {}),
     };

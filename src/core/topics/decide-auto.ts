@@ -19,17 +19,18 @@
  * `undefined`, and the pass runs as it would with nothing produced.
  */
 
-import type {
-  ClosedQuestionsRun,
-  DreamAgentHost,
-  DreamExecutorsGroup,
-  DreamOperations,
-  DreamPlace,
-  DreamQueue,
-  DreamQueueGroup,
-  DreamWorkItem,
-  DreamWorkStateName,
-  ProduceSpec,
+import {
+  openDream,
+  type ClosedQuestionsRun,
+  type DreamAgentHost,
+  type DreamExecutorsGroup,
+  type DreamOperations,
+  type DreamPlace,
+  type DreamQueue,
+  type DreamQueueGroup,
+  type DreamWorkItem,
+  type DreamWorkStateName,
+  type ProduceSpec,
 } from "../dream/index.ts";
 import type { DecisionProvider } from "../decision-model/index.ts";
 import {
@@ -40,12 +41,15 @@ import {
   type ClosedOperation,
   type ClosedQuestion,
   type TopicQuestionState,
+  registerTopicWork,
 } from "./decide-operations.ts";
 import {
   TOPIC_QUESTION_MEMBERS,
   TOPIC_WORDING_OPERATION,
   wordingProduceSpec,
+  type TopicPlanningOperations,
   type TopicQuestionOperations,
+  type TopicWorkOperations,
 } from "./decide-questions.ts";
 import { withBackgroundLockWait } from "../store/local-lock.ts";
 import {
@@ -61,7 +65,7 @@ import {
 /** The model budget of a live pass when `dream.model_budget_ms` is unset. */
 export const DREAM_MODEL_BUDGET_MS = 20_000;
 
-/** What asking the closed questions takes from the dream and the decision model (`dream-operations.ts`). */
+/** What asking the closed questions takes from the dream and the decision model (`loadTopicPassOperations`). */
 export interface TopicAskOperations
   extends
     TopicQuestionOperations,
@@ -89,6 +93,40 @@ export const TOPIC_ASK_MEMBERS: Readonly<Record<keyof TopicAskOperations, true>>
   runAgentExecutor: true,
   runDecisionExecutor: true,
 };
+
+/** What a live pass takes: the registration, the questions it asks and its planning. */
+export interface TopicPassOperations
+  extends TopicWorkOperations, TopicAskOperations, TopicPlanningOperations {}
+
+/**
+ * Load what a pass asks and plans the topics with, and register the topic
+ * operations. A caller awaits this before it reads or writes anything.
+ */
+export async function loadTopicPassOperations(): Promise<TopicPassOperations> {
+  const work = await registerTopicWork();
+  const dream = await openDream().groups("queue", "executors");
+  const { openDecisionModel } = await import("../decision-model/index.ts");
+  const model = await openDecisionModel().groups("questions", "operations");
+  return {
+    ...work,
+    BUILTIN_USE_THRESHOLDS: model.BUILTIN_USE_THRESHOLDS,
+    DreamQueueIncompleteSnapshotError: dream.DreamQueueIncompleteSnapshotError,
+    RELEASE_EGRESS_REFUSED: dream.RELEASE_EGRESS_REFUSED,
+    RELEASE_SHADOW: dream.RELEASE_SHADOW,
+    THRESHOLD_NAME: model.THRESHOLD_NAME,
+    askedAgainOccurrence: dream.askedAgainOccurrence,
+    assertDreamOwner: dream.assertDreamOwner,
+    closeDuplicateWork: dream.closeDuplicateWork,
+    dreamQueueOn: dream.dreamQueueOn,
+    isClosedOperation: model.isClosedOperation,
+    markAppliedByPlanning: dream.markAppliedByPlanning,
+    produceWorkBatch: dream.produceWorkBatch,
+    readDreamOwner: dream.readDreamOwner,
+    recheckAccepted: dream.recheckAccepted,
+    runAgentExecutor: dream.runAgentExecutor,
+    runDecisionExecutor: dream.runDecisionExecutor,
+  };
+}
 
 export interface PrepareClosedQuestionsOptions {
   readonly protectToOwner: OwnerProtection;

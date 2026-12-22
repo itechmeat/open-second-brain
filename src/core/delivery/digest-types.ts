@@ -16,18 +16,23 @@ import type { ActionItem } from "../upkeep/maintenance/action-scorer.ts";
 import { type LinkOutputFormat } from "../brain/wikilink.ts";
 import type { QuietReader } from "../board/dream-step.ts";
 import type { BrainConfidence, TrustVerdict } from "../brain/types.ts";
+import type { TopicReviewOperations, TopicsReviewGroup } from "../topics/index.ts";
 
 // ----- Public types ---------------------------------------------------------
 
 export type DigestFormat = "markdown" | "json";
+
+/** The two functions of the topic section with the operations its read takes. */
+export interface DigestTopicReview
+  extends Pick<TopicsReviewGroup, "readTopicReview" | "renderTopicReview">, TopicReviewOperations {}
 
 export interface RenderDigestOptions {
   /** The policy operations the module reads from its caller. */
   readonly policy: import("../brain/policy/index.ts").RulePolicyPort &
     Pick<import("../brain/link-graph/index.ts").BacklinkIndexPort, "buildBacklinkIndex"> &
     import("../upkeep/lint-consolidate.ts").MergedLinkPolicy;
-  /** What the topic section reads the standing merge verdicts with. */
-  readonly topicReview: import("../topics/verdicts.ts").TopicReviewOperations;
+  /** The topic section, and what it reads the standing merge verdicts with. */
+  readonly topicReview: DigestTopicReview;
   /** Inclusive lower bound. Defaults to `until - 24h`. */
   readonly since?: Date;
   /** Exclusive upper bound. Defaults to `new Date()`. */

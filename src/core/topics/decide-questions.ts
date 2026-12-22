@@ -16,7 +16,13 @@
  * writes anything.
  */
 
-import type { DreamQueueGroup, DreamWorkAsk, DreamWorkItem, ProduceSpec } from "../dream/index.ts";
+import {
+  openDream,
+  type DreamQueueGroup,
+  type DreamWorkAsk,
+  type DreamWorkItem,
+  type ProduceSpec,
+} from "../dream/index.ts";
 import type {
   DecisionModelOperationsGroup,
   DecisionModelQuestionsGroup,
@@ -237,7 +243,7 @@ export function closedAnswerRejection(value: unknown, item: DreamWorkItem): stri
 
 // ----- What the questions are made with ------------------------------------
 
-/** What the closed questions take from the dream and the decision model (`dream-operations.ts`). */
+/** What the closed questions take from the dream and the decision model. */
 export interface TopicQuestionOperations
   extends
     TopicVerdictOperations,
@@ -279,7 +285,7 @@ export const TOPIC_WORK_MEMBERS: Readonly<Record<keyof TopicWorkOperations, true
   registerDreamWorkOperation: true,
 };
 
-/** What a planning pass takes from the dream and the decision model (`dream-operations.ts`). */
+/** What a planning pass takes from the dream and the decision model. */
 export interface TopicPlanningOperations
   extends
     TopicQuestionOperations,
@@ -309,4 +315,26 @@ export function requireTopicPlanning(
 ): void {
   requireOperationFacts(options, ["place", "operations"], consumer);
   requireOperationFacts(options!.operations, Object.keys(TOPIC_PLANNING_MEMBERS), consumer);
+}
+
+/** What the topic operations are registered with, loaded from the doors of the two modules. */
+export async function loadTopicWorkOperations(): Promise<TopicWorkOperations> {
+  const { openDecisionModel } = await import("../decision-model/index.ts");
+  const queue = await openDream().queue();
+  const model = await openDecisionModel().groups("topicQuestions", "operations");
+  return {
+    CLOSED_OPERATIONS: model.CLOSED_OPERATIONS,
+    DREAM_WORK_LIFE_OVER_NOTE: queue.DREAM_WORK_LIFE_OVER_NOTE,
+    EVENT_KIND_OPTIONS: model.EVENT_KIND_OPTIONS,
+    TOPIC_DECISION_LIMITS: model.TOPIC_DECISION_LIMITS,
+    TOPIC_SAME_QUESTIONS: model.TOPIC_SAME_QUESTIONS,
+    TOPIC_USE_QUESTION_VERSION: model.TOPIC_USE_QUESTION_VERSION,
+    dreamWorkInputHash: queue.dreamWorkInputHash,
+    dreamWorkItemBody: queue.dreamWorkItemBody,
+    dreamWorkOperation: queue.dreamWorkOperation,
+    readDreamWork: queue.readDreamWork,
+    readDreamWorkLater: queue.readDreamWorkLater,
+    registerDreamWorkOperation: queue.registerDreamWorkOperation,
+    useOfOperation: model.useOfOperation,
+  };
 }

@@ -75,6 +75,7 @@ import {
   wordingInputHash,
   wordingRejection,
   type TopicQuestionOperations,
+  loadTopicWorkOperations,
   type TopicWorkOperations,
   type WordingGroup,
 } from "./decide-questions.ts";
@@ -813,4 +814,11 @@ export function registerTopicWorkOperations(operations: TopicWorkOperations): vo
       operations.registerDreamWorkOperation(operation);
     }
   }
+}
+
+/** Load what the topic operations are registered with, and register them. */
+export async function registerTopicWork(): Promise<TopicWorkOperations> {
+  const operations = await loadTopicWorkOperations();
+  registerTopicWorkOperations(operations);
+  return operations;
 }

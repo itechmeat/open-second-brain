@@ -2,7 +2,7 @@
  * Test adapters for the dream assembly operations that take host inputs:
  * each wrapper supplies the production host operation the caller would.
  */
-import { testTopicOperations } from "./topic-operations.ts";
+import { testTopicOperations, testTopicStep } from "./topic-operations.ts";
 import { RUNNING_PROCESS } from "../../src/core/runtime/process-alive.ts";
 import { AGENT_PROGRAMS } from "../../src/core/runtime/run-program.ts";
 import { testPlace } from "./dream-place.ts";
@@ -89,12 +89,7 @@ export function buildLaneTasks(
       dreamHost:
         options.dreamHost ??
         (async () =>
-          dreamPassHost(
-            BOARD_HOST,
-            PULSE_VIEW_OPERATIONS,
-            loadedBoardPageStep(),
-            testTopicOperations,
-          )),
+          dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, loadedBoardPageStep(), testTopicStep)),
     },
     searchMembers,
   );

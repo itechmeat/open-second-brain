@@ -46,11 +46,7 @@ import {
   resolveSafeguardTimeoutMs,
   SafeguardTimeoutError,
 } from "../../../core/brain/policy/index.ts";
-import {
-  prepareClosedQuestions,
-  type PrepareClosedQuestionsOptions,
-} from "../../../core/topics/decide-auto.ts";
-import { loadTopicPassOperations } from "../../../core/topics/dream-operations.ts";
+import { openTopics, type PrepareClosedQuestionsOptions } from "../../../core/topics/index.ts";
 import { readBoardDreamLogs } from "../../../core/board/dream-reads.ts";
 import { runHealEnrichment } from "../../../core/upkeep/heal-run.ts";
 import { dreamPassHostFor } from "../../../core/upkeep/maintenance/dream-pass-steps.ts";
@@ -395,7 +391,7 @@ async function brainDream(argv: string[]): Promise<number> {
       stageDream,
       validateDreamBundle,
     } = await openDream().groups("owner", "staged");
-    const topicOperations = await loadTopicPassOperations();
+    const topicOperations = await (await openTopics().questions()).loadTopicPassOperations();
     try {
       if (action === "stage") {
         const bundle = stageDream(vaultFor(`dream ${action}`), {
@@ -592,7 +588,8 @@ async function brainDream(argv: string[]): Promise<number> {
     recordDreamOutcome,
     requireDreamOutcome,
   } = await openDream().groups("owner", "pass", "run");
-  const topicOperations = await loadTopicPassOperations();
+  const topics = await openTopics().questions();
+  const topicOperations = await topics.loadTopicPassOperations();
   const expectRaw = flags["expect"] as string | undefined;
   let expect: number | null = null;
   if (expectRaw !== undefined) {
@@ -701,7 +698,9 @@ async function brainDream(argv: string[]): Promise<number> {
   }
   let summary;
   try {
-    const closedQuestions = dryRun ? undefined : await prepareClosedQuestions(vault, decideOptions);
+    const closedQuestions = dryRun
+      ? undefined
+      : await topics.prepareClosedQuestions(vault, decideOptions);
     // The board's reads of this machine's session logs (bounded, never throws; change task-board).
     const boardReads = dryRun
       ? undefined

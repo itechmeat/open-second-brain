@@ -20,7 +20,7 @@ import { machinePlace } from "../../core/config.ts";
  */
 
 import { openDream, type DreamOwnerReleaseResult } from "../../core/dream/index.ts";
-import { registerTopicWork } from "../../core/topics/dream-operations.ts";
+import { openTopics } from "../../core/topics/index.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
@@ -76,7 +76,7 @@ async function toolBrainDreamOwner(
       replayStatusJson,
       waitingByOperation,
     } = await door.groups("queueStatus", "replayStatus");
-    await registerTopicWork();
+    await (await openTopics().work()).registerTopicWork();
     const status = dreamOwnerStatus(vault, { look: local, settings }, place);
     return {
       operation,

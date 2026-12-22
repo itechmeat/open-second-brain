@@ -106,3 +106,20 @@ The order in which each surface registers them, on the base and now. `tests/core
 | `dream status`, `dream queue`, `dream queue retry`, `dream owner`, `dream run`, `brain dream` with and without `--dry-run`, `brain dream stage`, `brain maintenance run` | B, `rollup-summary`, T |
 | `brain_dream` with and without `dry_run`, `brain_dream_owner`, `brain_doctor`, `brain_health`, `brain_brief`, `brain_trigger`, `brain_maintenance` | B, `rollup-summary`, T |
 | the executor server | `rollup-summary`, T, B, `agent-check` |
+
+## The door
+
+Each row was broken once in a disposable copy, and the named test failed.
+
+| Broken | Test |
+| --- | --- |
+| the door exports a value of `actions.ts` | `topics-door.test.ts`, the exports; `topics-loads.test.ts`, the closure |
+| `src/cli/topic.ts` imports `write.ts` by a static import | `topics-door.test.ts`, the recorded edges |
+| the group `note` hands over a member more | `topics-door.test.ts`, the members |
+| the fold keeps `private` below local reach | `topics-promises.test.ts`, promise 2 |
+| a private capture, or a group of them, counts as shared | the same, promise 3 |
+| an answer over a partial read says nothing of it | the same, promise 4 |
+| a name of two topics takes the first | the same, promise 5 |
+| the pass plans without asking who the owner is | the same, promise 6 |
+
+A freeze is refused twice, by the write of a topic and by the appender below it; with the first check removed the promise still holds.

@@ -54,7 +54,8 @@ import {
 import { dreamWorkInputHash } from "../dream/queue/records.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { readTopicsOf, type TopicRead } from "../topics/read.ts";
+import { readTopicsOf } from "../topics/read.ts";
+import type { TopicRead } from "../topics/index.ts";
 import { readLocal } from "./action-writes.ts";
 import { COLUMN_DONE, STATE_DEFERRED } from "./constants.ts";
 import type { BoardCard } from "./fold-types.ts";

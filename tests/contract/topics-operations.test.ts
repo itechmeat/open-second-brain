@@ -13,7 +13,7 @@ import { readDreamWorkAt } from "../../src/core/dream/queue/queue.ts";
 import { MissingOperationError } from "../../src/core/paths/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
 import { runTopicAction } from "../../src/core/topics/actions.ts";
-import { loadTopicReviewOperations } from "../../src/core/topics/dream-operations.ts";
+import { openTopics } from "../../src/core/topics/index.ts";
 import { readTopicReview } from "../../src/core/topics/review.ts";
 import {
   standingMergeHints,
@@ -30,7 +30,9 @@ import { testRulePolicy } from "../helpers/rule-policy.ts";
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const CLI = join(import.meta.dir, "..", "..", "src", "cli", "main.ts");
-const review = await loadTopicReviewOperations();
+const topics = await openTopics().review();
+const review = await topics.loadTopicReviewOperations();
+const sections = await openTopics().review();
 const { storePagesIn } = await openRules().groups("pages");
 
 let f: ClosedFixture;
@@ -59,7 +61,12 @@ describe.each([...TOPIC_REVIEW_MEMBERS])("without %s", (member) => {
       (configPath) =>
         renderDigest(
           f.vault,
-          { policy: testRulePolicy, storePagesIn, topicReview: partial, configPath },
+          {
+            policy: testRulePolicy,
+            storePagesIn,
+            topicReview: { ...sections, ...partial },
+            configPath,
+          },
           defaultConfigPath(),
         ),
     ],
@@ -71,7 +78,7 @@ describe.each([...TOPIC_REVIEW_MEMBERS])("without %s", (member) => {
           {
             policy: testRulePolicy,
             storePagesIn,
-            topicReview: partial,
+            topicReview: { ...sections, ...partial },
             configPath,
             format: "json",
           },

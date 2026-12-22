@@ -240,9 +240,8 @@ export async function toolBrainDigest(
     defaultConfigPath(),
     policy,
   ).enforcedScope;
-  const topicReview = await (
-    await import("../../core/topics/dream-operations.ts")
-  ).loadTopicReviewOperations();
+  const { digestTopicReview } = await import("../rule-claims-operations.ts");
+  const topicReview = await digestTopicReview();
   const renderFor = (renderFormat: DigestFormat, readable?: (rel: string) => boolean) =>
     renderDigest(
       ctx.vault,

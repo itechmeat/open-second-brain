@@ -33,7 +33,7 @@ import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
 import { withConfigFile } from "../../core/paths/index.ts";
 import { sortedReplacer } from "../helpers.ts";
 import { cmdQueue, DREAM_QUEUE_USAGE } from "./queue.ts";
-import { registerTopicWork } from "../../core/topics/dream-operations.ts";
+import { openTopics } from "../../core/topics/index.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 
@@ -147,7 +147,7 @@ async function ownerUnderConfig({ flags, positional }: ParsedArgs): Promise<numb
 
   if (!here && !release) {
     const views = await openDream().groups("queueStatus", "replayStatus");
-    await registerTopicWork();
+    await (await openTopics().work()).registerTopicWork();
     const status = dream.dreamOwnerStatus(vault, { look: true, settings }, place);
     const queue = views.queueStatus(vault, {
       place,

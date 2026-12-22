@@ -3,16 +3,22 @@
  * the decision model, loaded once and registered with the work queue, and
  * the functions that take it with it supplied, as the production callers do.
  */
-import { withTopicPass as withPass } from "../../src/core/topics/dream-topic-step.ts";
+import {
+  topicDreamPassStep,
+  withTopicPass as withPass,
+} from "../../src/core/topics/dream-topic-step.ts";
 import * as ask from "../../src/core/topics/decide-auto.ts";
 import * as questions from "../../src/core/topics/decide-operations.ts";
 import * as planning from "../../src/core/topics/planning.ts";
-import { loadTopicPassOperations } from "../../src/core/topics/dream-operations.ts";
+import { openTopics } from "../../src/core/topics/index.ts";
 import type { StoreHandle } from "../../src/core/store/store-open.ts";
 import type { DreamWorkReads } from "../../src/core/dream/index.ts";
 import { testPlace } from "./dream-place.ts";
 
-export const testTopicOperations = await loadTopicPassOperations();
+export const testTopicOperations = await (await openTopics().questions()).loadTopicPassOperations();
+
+/** The topic step of a pass, as the callers of `dreamPassHost` hand it over. */
+export const testTopicStep = topicDreamPassStep(testTopicOperations);
 
 export const { CLOSED_OPERATIONS, isClosedOperation, THRESHOLD_NAME, useOfOperation } =
   testTopicOperations;

@@ -27,7 +27,7 @@ import {
   TOPIC_PLANNING_MEMBERS,
   TOPIC_WORK_MEMBERS,
 } from "../../src/core/topics/decide-questions.ts";
-import type { TopicPassOperations } from "../../src/core/topics/dream-operations.ts";
+import type { TopicPassOperations } from "../../src/core/topics/index.ts";
 import { withTopicPass } from "../../src/core/topics/dream-topic-step.ts";
 import { runAutoTopicPlanning, runTopicPlanning } from "../../src/core/topics/planning.ts";
 import { closedFixture, type ClosedFixture } from "../core/topics/fixtures/closed-fixture.ts";

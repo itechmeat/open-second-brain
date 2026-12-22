@@ -11,29 +11,24 @@ import { openReceiptBatch } from "../../commitments/decisions/receipts.ts";
 import type { BoardHost } from "../../paths/index.ts";
 import type { BoardPageStep, PulseViewOperations } from "../../pulse/view-operations.ts";
 import { collectBetweenSteps } from "../../runtime/collect-garbage.ts";
-import { topicDreamPassStep } from "../../topics/dream-topic-step.ts";
 import { viewDreamPassStep } from "../../view/dream-view-step.ts";
-import type { TopicPlanningOperations } from "../../topics/decide-questions.ts";
-import type { DreamHost } from "../../dream/index.ts";
+import { openTopics, type TopicPlanningOperations } from "../../topics/index.ts";
+import type { DreamHost, DreamPassStep } from "../../dream/index.ts";
 
 /**
  * The host record of a live dream pass: topic, board and view steps, heal
  * enrichment, the receipts, the collection between steps and the warnings. `boardPage` is the board page step as the entry loaded
  * it (`PulseViewOperations.boardPage`), or `null` when the store has no page.
- * `topics` is what the topic step plans with (`loadTopicPassOperations`).
+ * `topicStep` is the topic step (`topicDreamPassStep` of the topics door).
  */
 export function dreamPassHost(
   boardHost: BoardHost,
   pulse: PulseViewOperations,
   boardPage: BoardPageStep | null,
-  topics: TopicPlanningOperations,
+  topicStep: DreamPassStep,
 ): DreamHost {
   return {
-    passSteps: [
-      topicDreamPassStep(topics),
-      boardDreamPassStep(),
-      viewDreamPassStep(pulse, boardPage),
-    ],
+    passSteps: [topicStep, boardDreamPassStep(), viewDreamPassStep(pulse, boardPage)],
     healEnrichment: runHealEnrichment,
     boardHost,
     openReceiptBatch,
@@ -42,7 +37,10 @@ export function dreamPassHost(
   };
 }
 
-/** The host of one pass: a pass that writes takes the step of the board page of `configPath` too. */
+/**
+ * The host of one pass: a pass that writes takes the step of the board page of `configPath` too.
+ * `topics` is what the topic step plans with (`loadTopicPassOperations`).
+ */
 export async function dreamPassHostFor(
   boardHost: BoardHost,
   pulse: PulseViewOperations,
@@ -50,11 +48,12 @@ export async function dreamPassHostFor(
   writes: boolean,
   topics: TopicPlanningOperations,
 ): Promise<DreamHost> {
+  const { topicDreamPassStep } = await openTopics().step();
   return dreamPassHost(
     boardHost,
     pulse,
     writes ? await pulse.boardPage.load(configPath) : null,
-    topics,
+    topicDreamPassStep(topics),
   );
 }
 
@@ -70,7 +69,7 @@ export function dreamPassHostAtStart(
   configPath: string,
 ): () => Promise<DreamHost> {
   return async () => {
-    const { loadTopicPassOperations } = await import("../../topics/dream-operations.ts");
+    const { loadTopicPassOperations } = await openTopics().questions();
     return dreamPassHostFor(boardHost, pulse, configPath, true, await loadTopicPassOperations());
   };
 }

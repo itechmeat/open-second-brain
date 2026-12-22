@@ -52,8 +52,7 @@ import {
   OPERATION,
   resolveSafeguardTimeoutMs,
 } from "../../core/brain/policy/index.ts";
-import { decideBudgetWithin, prepareClosedQuestions } from "../../core/topics/decide-auto.ts";
-import { loadTopicPassOperations } from "../../core/topics/dream-operations.ts";
+import { openTopics } from "../../core/topics/index.ts";
 import { readBoardDreamLogs } from "../../core/board/dream-reads.ts";
 import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
 import { withConfigFile } from "../../core/paths/index.ts";
@@ -436,7 +435,8 @@ async function runOnePass(
   // front door writes to the work queue already.
   const operations = await dream.loadDreamOperations();
   const pass = await openDream().pass();
-  const topicOperations = await loadTopicPassOperations();
+  const topics = await openTopics().groups("questions", "step");
+  const topicOperations = await topics.loadTopicPassOperations();
   // One deadline for the whole run: the safeguard starts before the
   // model work, which spends the deadline first, never more than its own
   // budget, and the pass gets what is left. A catch-up pass gives the
@@ -445,11 +445,12 @@ async function runOnePass(
   const timeoutMs = resolveSafeguardTimeoutMs(OPERATION.dream, place.configPath, process.env);
   const runSafeguard =
     catchUpLeftMs === undefined ? createSafeguard({ operation: OPERATION.dream, timeoutMs }) : null;
-  const deadlineMs = catchUpLeftMs !== undefined ? catchUpLeftMs : decideBudgetWithin(timeoutMs, 0);
+  const deadlineMs =
+    catchUpLeftMs !== undefined ? catchUpLeftMs : topics.decideBudgetWithin(timeoutMs, 0);
   const closedQuestions =
     deadlineMs === 0
       ? undefined
-      : await prepareClosedQuestions(vault, {
+      : await topics.prepareClosedQuestions(vault, {
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           boardHost: BOARD_HOST,
@@ -501,7 +502,12 @@ async function runOnePass(
           ...(boardReads !== undefined ? { boardReads } : {}),
           safeguard,
         },
-        dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, boardPage, topicOperations),
+        dreamPassHost(
+          BOARD_HOST,
+          PULSE_VIEW_OPERATIONS,
+          boardPage,
+          topics.topicDreamPassStep(topicOperations),
+        ),
       ),
     );
   } catch (err) {

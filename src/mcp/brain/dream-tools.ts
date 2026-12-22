@@ -26,12 +26,7 @@ import { runHealEnrichment } from "../../core/upkeep/heal-run.ts";
 import { dreamPassHostFor } from "../../core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
-import {
-  decideBudgetWithin,
-  prepareClosedQuestions,
-  type PrepareClosedQuestionsOptions,
-} from "../../core/topics/decide-auto.ts";
-import { loadTopicPassOperations } from "../../core/topics/dream-operations.ts";
+import { openTopics, type PrepareClosedQuestionsOptions } from "../../core/topics/index.ts";
 import { readBoardDreamLogs } from "../../core/board/dream-reads.ts";
 import type { ProgressSink } from "../../core/brain/progress.ts";
 import { DREAM_GATE_NAMES } from "../../core/paths/index.ts";
@@ -256,7 +251,8 @@ export async function toolBrainDream(
     }
   }
 
-  const topicOperations = await loadTopicPassOperations();
+  const topics = await openTopics().questions();
+  const topicOperations = await topics.loadTopicPassOperations();
   if (action !== "run") {
     if (gates !== undefined) {
       throw new MCPError(
@@ -464,7 +460,7 @@ export async function toolBrainDream(
   // run produces nothing and asks nothing. The same config and run date
   // the pass below plans with. The model work spends the call's one
   // deadline too: its budget is clamped to what is left.
-  const deadlineMs = decideBudgetWithin(safeguard.timeoutMs, Date.now() - startedAt);
+  const deadlineMs = topics.decideBudgetWithin(safeguard.timeoutMs, Date.now() - startedAt);
   const decideOptions: PrepareClosedQuestionsOptions = {
     protectToOwner: ctx.protectToOwner,
     platformDirsEnv: processDirsEnv(),
@@ -494,7 +490,9 @@ export async function toolBrainDream(
   let summary: DreamRunSummary;
   try {
     const closedQuestions =
-      dryRun || deadlineMs === 0 ? undefined : await prepareClosedQuestions(vault, decideOptions);
+      dryRun || deadlineMs === 0
+        ? undefined
+        : await topics.prepareClosedQuestions(vault, decideOptions);
     // The board's reads of this machine's session logs: none below local
     // reach, bounded, never throws (change task-board).
     const boardReads = dryRun

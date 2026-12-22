@@ -101,6 +101,7 @@
 {"rule":"D1","file":"src/core/brain/doctor/rerank-health-check.ts","target":"src/core/search/rerank/registry.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/rerank-health-check.ts","target":"src/core/search/rerank/sunset.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/rerank-health-check.ts","target":"src/core/search/search-config.ts"}
+{"rule":"D1","file":"src/core/brain/doctor/review-obligation-check.ts","target":"src/core/topics/decision-titles.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/rule-subjects-check.ts","target":"src/core/rules/rule-subject-store.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/rule-subjects-check.ts","target":"src/core/rules/rule-subject-summary.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/run.ts","target":"src/core/brain/policy/config-exports.ts"}

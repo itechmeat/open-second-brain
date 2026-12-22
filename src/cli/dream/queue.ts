@@ -22,7 +22,7 @@ import { resolveVault } from "../../core/config.ts";
 // The queue view reads from the registry who answers each item: the board
 // registers when its file loads, the topics where the queue is read.
 import "../../core/board/dream-operations.ts";
-import { registerTopicWork } from "../../core/topics/dream-operations.ts";
+import { openTopics } from "../../core/topics/index.ts";
 import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
 import { withConfigFile } from "../../core/paths/index.ts";
 import { sortedReplacer } from "../helpers.ts";
@@ -92,7 +92,7 @@ async function list(
   if (state !== undefined && !(DREAM_WORK_STATES as ReadonlyArray<string>).includes(state)) {
     throw new CliError(`--state must be one of ${DREAM_WORK_STATES.join(", ")}`);
   }
-  await registerTopicWork();
+  await (await openTopics().work()).registerTopicWork();
   const place = machinePlace(configPath);
   const { decisions } = await dream.loadDreamStatusOperations();
   const status = dream.queueStatus(vault, {
@@ -152,7 +152,7 @@ async function change(
   const place = machinePlace(configPath);
   // The status view brings the rollup operation, as at every other reader.
   const dream = await openDream().groups("operations", "owner", "queue", "queueStatus");
-  await registerTopicWork();
+  await (await openTopics().work()).registerTopicWork();
   const { DreamNotOwnerError, DreamQueueItemError, DreamQueueUnboundError } = dream;
   // An item is reread when it is offered or approved, a rollup of rule pages too.
   const { preferencePageProse } = await dream.loadDreamOperations();

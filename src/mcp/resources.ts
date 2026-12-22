@@ -77,6 +77,7 @@ import {
 } from "./resources-digest-readers.ts";
 import { readLog, readPreference, readRuleTopic } from "./resources-record-readers.ts";
 import { readBacklinks } from "./resources-backlink-readers.ts";
+import { openTopics } from "../core/topics/index.ts";
 import { readTopicById } from "./resources-topic-readers.ts";
 
 export type {
@@ -194,13 +195,15 @@ export async function readResource(ctx: ResourceContext, uri: string): Promise<R
       return readActive(ctx, uri, requestView(ctx));
     case "lessons":
       return readLessons(ctx, uri, requestView(ctx));
-    case "digestLatest":
-      return readDigestLatest(
-        ctx,
-        uri,
-        requestView(ctx),
-        await (await import("../core/topics/dream-operations.ts")).loadTopicReviewOperations(),
-      );
+    case "digestLatest": {
+      const { loadTopicReviewOperations, readTopicReview, renderTopicReview } =
+        await openTopics().review();
+      return readDigestLatest(ctx, uri, requestView(ctx), {
+        readTopicReview,
+        renderTopicReview,
+        ...(await loadTopicReviewOperations()),
+      });
+    }
     case "status":
       return readStatus(ctx, uri);
     case "preference":
@@ -211,7 +214,7 @@ export async function readResource(ctx: ResourceContext, uri: string): Promise<R
       // A ULID-shaped value that names no topic the caller sees is still a
       // rule-topic slug through the old name.
       return (
-        readTopicById(ctx, uri, parsed.id) ??
+        (await readTopicById(ctx, uri, parsed.id)) ??
         (await readRuleTopic(ctx, uri, parsed.id, requestView(ctx)))
       );
     case "log":

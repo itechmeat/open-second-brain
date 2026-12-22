@@ -20,7 +20,6 @@
 
 import type { AppendResult } from "../store/appender.ts";
 import type { Authority } from "../store/constants.ts";
-import { sharedSetting } from "./settings.ts";
 import { DELIVERY_TREATMENT, shapeStoredTextForDelivery } from "../brain/delivery-shaping.ts";
 import {
   TOPIC_ACTIONS,
@@ -44,6 +43,7 @@ import {
   standingMergeHints,
   TOPIC_REVIEW_MEMBERS,
   type TopicReviewOperations,
+  sharedSetting,
 } from "./verdicts.ts";
 import { readTopics, type TopicRead } from "./read.ts";
 import { canonicalTopicScope } from "./records.ts";

@@ -20,8 +20,7 @@ import { AGENT_PROGRAMS } from "../../runtime/run-program.ts";
 import { RUNNING_PROCESS } from "../../runtime/process-alive.ts";
 import { machinePlace } from "../../config.ts";
 import "../../board/dream-operations.ts";
-import { decideBudgetWithin, prepareClosedQuestions } from "../../topics/decide-auto.ts";
-import { loadTopicPassOperations } from "../../topics/dream-operations.ts";
+import { openTopics } from "../../topics/index.ts";
 
 import { readBoardDreamLogs } from "../../board/dream-reads.ts";
 import { defaultConfigSnapshotGate } from "../../snapshots/snapshot-gate.ts";
@@ -178,6 +177,8 @@ export function buildLaneTasks(
         // The wall clock the day record is kept on (change
         // `dream-session-trigger`, design D4).
         const startedAt = new Date();
+        const { decideBudgetWithin, loadTopicPassOperations, prepareClosedQuestions } =
+          await openTopics().questions();
         const deadlineMs = decideBudgetWithin(safeguard.timeoutMs, 0);
         // Everything the pass and its record are made of is loaded before
         // the claim and the first write: the front door writes to the work

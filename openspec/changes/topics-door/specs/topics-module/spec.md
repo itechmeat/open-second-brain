@@ -177,7 +177,7 @@ Operations on two vaults in one process SHALL leave each vault as the same opera
 
 ### Requirement: Callers pass what the module does not own
 
-The module SHALL take the agent, the device, the platform folders, the model budget, the facts of the decision model and the operations of the dream from its caller. No file of the module SHALL import host code, and only its composer SHALL load values of the dream or of the decision model.
+The module SHALL take the agent, the device, the platform folders, the model budget, the facts of the decision model and the operations of the dream from its caller. No file of the module SHALL import host code, and only its loaders SHALL load values of the dream or of the decision model.
 
 #### Scenario: A value import returns
 

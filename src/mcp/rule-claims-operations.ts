@@ -22,6 +22,7 @@ import type {
   NotesRetargetGroup,
   NotesWalkGroup,
 } from "../core/brain/notes/index.ts";
+import type { DigestTopicReview } from "../core/delivery/digest-types.ts";
 import type { MarkerGrammarPort } from "../core/brain/text/neutralize-markdown.ts";
 import type { MergedLinkPolicy } from "../core/upkeep/lint-consolidate.ts";
 import type { SourceReadPort } from "../core/brain/portability/index.ts";
@@ -169,6 +170,14 @@ export async function noteLifecycleOperations(): Promise<
   };
 }
 
+/** The review of topics a digest shows, with the queue operations its read takes. */
+export async function digestTopicReview(): Promise<DigestTopicReview> {
+  const { openTopics } = await import("../core/topics/index.ts");
+  const { loadTopicReviewOperations, readTopicReview, renderTopicReview } =
+    await openTopics().review();
+  return { readTopicReview, renderTopicReview, ...(await loadTopicReviewOperations()) };
+}
+
 /**
  * The record views, the notes operations and the link graph operations the
  * doctor pass reads, with the operations of the work queue registered.
@@ -187,7 +196,8 @@ export async function doctorReadOperations(): Promise<
 > {
   // The doctor reads the work queue, and reads from the registry who answers
   // each item: the topics register first and the board after them.
-  await (await import("../core/topics/dream-operations.ts")).registerTopicWork();
+  const { openTopics } = await import("../core/topics/index.ts");
+  await (await openTopics().work()).registerTopicWork();
   await import("../core/board/dream-operations.ts");
   const { loadDreamStatusOperations } = await openDream().operations();
   const { decisions, settings } = await loadDreamStatusOperations();

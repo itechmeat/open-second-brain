@@ -456,7 +456,8 @@ export async function doctorReadOperations(): Promise<
     DreamStatusOperations["settings"]
 > {
   const { openDream } = await import("../../core/dream/index.ts");
-  await (await import("../../core/topics/dream-operations.ts")).registerTopicWork();
+  const { openTopics } = await import("../../core/topics/index.ts");
+  await (await openTopics().work()).registerTopicWork();
   await import("../../core/board/dream-operations.ts");
   const dream = await (await openDream().operations()).loadDreamStatusOperations();
   const rules = await (

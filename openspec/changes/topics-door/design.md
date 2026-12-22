@@ -180,7 +180,7 @@ There is no common container. A function names with `Pick` what it reads. No mem
 | T6 registry | `registerDreamWorkOperation`, `dreamWorkOperation` | the registration | the composer, the doctor, the three commands and the server of the queue, and `brain_dream_owner` |
 | T7 standing work | `readDreamWorkAt` | the merge hints of the review | the callers of the review |
 
-**The composer.** `src/core/topics/dream-operations.ts` holds `loadTopicPassOperations` for T3 to T6, `registerTopicWork` for the surfaces that only read the queue, and `loadTopicReviewOperations` for T7. It is the only file of the unit that loads values of the dream or the decision model, and it loads them through the doors of both. The door of the decision model is opened only where questions are asked, so the review and the digest do not load it: the hints of `topic-same` carry the version of their own item and need no fact of the questions.
+**The composer.** In part 2 the file is split into three loaders (Decision 8). `src/core/topics/dream-operations.ts` holds `loadTopicPassOperations` for T3 to T6, `registerTopicWork` for the surfaces that only read the queue, and `loadTopicReviewOperations` for T7. It is the only file of the unit that loads values of the dream or the decision model, and it loads them through the doors of both. The door of the decision model is opened only where questions are asked, so the review and the digest do not load it: the hints of `topic-same` carry the version of their own item and need no fact of the questions.
 
 The ports and the check of the planning stand in `decide-questions.ts`, beside the texts and shapes the questions are made of, because every file that takes a port loads it.
 
@@ -236,22 +236,37 @@ Outside the unit two joins pay for the composer at every route that loads it. `t
 
 A measured set replaces every projection. A pin is the measured figure, and no pin is raised.
 
-| Point | Leaves | Arrives |
-| --- | --- | --- |
-| `topic` except `review`, `brain note --topic` | `decide-operations.ts` with the questions and the wording, `verdict-writes.ts` where only it is used, `catch-up.ts`, `undo-fold.ts` and the queue files no other import holds. The static closure of `src/cli/topic.ts` loses 12 files, that of `note-topic.ts` 77 (P) | the door, its opener |
-| `topic review`, `brain digest` | the same questions; 8 files of the static closure of the digest (P) | the door, its opener, the composer |
-| `brain dream`, `dream run`, `dream status`, `dream queue`, the lane | the 3 joined files, and the inner file of policy where nothing else loads it | the door, its opener, the composer |
-| `brain doctor` | the 2 joined files its set holds, `verdict-writes.ts` | the door, its opener, the composer |
-| The MCP entry | every topic file that only the tools hold | the door, its opener, `constants.ts` |
-| The hooks | `undo-fold.ts` | nothing |
+| Point | Base | Part 1 | Part 2 |
+| --- | --- | --- | --- |
+| `topic list`, `show`, `create`, `archive` | 382 | 381 | 382 |
+| `topic review` | 385 | 384 | 384 |
+| `brain note` without and with `--topic` | 382, 395 | the same | 382, 394 |
+| `brain digest` | 540 | 539 | 539 |
+| `brain doctor`, `brain health` | 990, 948 | 989, 947 | 990, 948 |
+| `brain status`, `brain summary`, `brain trigger scan` | 1030, 994, 956 | 1029, 993, 955 | 1030, 994, 956 |
+| `dream status`, `dream queue`, `dream owner` | 723, 715, 722 | 718, 710, 717 | 714, 706, 713 |
+| `dream run`, `brain dream`, `brain maintenance run` | 813, 822, 921 | the same | the same |
+| the executor server | 534 | 530 | 531 |
+| `brain_topic` with `list` and `show`, with `review` | 1449, 1450 | not measured | 1435, 1435 |
+| `brain_note` with a topic, `brain_brief` with the digest, `brain_dream` | 1449, 1464, 1496 | not measured | 1436, 1450, 1492 |
+| `o2b://topic/{id}`, `o2b://digest/latest` | 1458, 1465 | not measured | 1444, 1451 |
 
-Measured after sections 2 and 3, against the merged corrections: `topic list`, `create` and `show` 421 to 409, `topic review` 421 to 410, `brain note --topic` 439 to 427, `brain digest` 549 to 542, `brain doctor`, `brain status` and `brain summary` two files less, the commands of the dream and every MCP route one file less, `brain_brief` with the digest view and `o2b://digest/latest` unchanged at 1509. The only file that arrived is `dream-operations.ts`, at the review and the digests (M).
+Every figure counts the files of `src` a fresh process loads (M). The base is the merged state with the door of the dream, before the ports. A hook loads no file of part 2.
+
+The door brings two files to a route, `index.ts` and `open.ts`; `constants.ts` is loaded there already. Four joins inside the unit pay for them:
+
+| File | Joins | Saves a file at |
+| --- | --- | --- |
+| `dream-operations.ts` | the files that name the sets: `decide-auto.ts`, `decide-questions.ts` with `decide-operations.ts`, and `verdicts.ts` | every route that loads the composer |
+| `verdict-writes.ts` | `verdicts.ts` | the daily pass |
+| `settings.ts` | `verdicts.ts`, which both of its importers load; `read.ts` would hand its imports to the hook that greets a neighbour | `topic`, the digest |
+| `named-topic.ts` | `note-topic.ts`, its only importer | `brain note --topic` |
 
 1. `topic` keeps files of the dream after this change, because `src/cli/topic.ts` loads the registrations of the board for their effect. `task-board-door` owns that import.
-2. The margin of the doctor is zero. If a total rises above the base, the slice stops and the design names a further file that leaves; the pin does not move.
+2. The margin of the doctor, of the daily pass and of `topic list` is zero. If a total rises above the base, the slice stops and the design names a further file that leaves; the pin does not move.
 3. C4 adds an import of `src/core/store/content-write-gates.ts`, which the appender of the store loads today at every point that loads `write.ts`.
-4. A module declared later than this text is imported statically only where its door is light and the total stays. Otherwise its value becomes a member of the composer.
-5. `accepted-loads.json` lists the arriving files per point and nothing else; the reasons stand here. It names no hook. The figure of each new demand point, the groups of `open.ts` and the composer, is copied here from its `route` line when it exists.
+4. A module declared later than this text is imported statically only where its door is light and the total stays. Otherwise its value becomes a member of a loader.
+5. `accepted-loads.json` lists the arriving files per point and nothing else; the reasons stand here. It names no hook. The figure of each new demand point, the groups of `open.ts`, is copied here from its `route` line when it exists.
 
 ## Decision 8. The door
 
@@ -259,15 +274,18 @@ Measured after sections 2 and 3, against the merged corrections: `topic list`, `
 
 `openTopics()` is synchronous, reads nothing and holds no state.
 
-| Group | Members | First user |
+| Group | Members | Users |
 | --- | --- | --- |
-| `actions` | `runTopicAction`, `TopicActionError`, `TopicWriteError`, `topicRefusalCode` | `topic`, `brain_topic`, `o2b://topic/{id}` |
+| `actions` | `runTopicAction`, `TopicActionError`, `TopicWriteError`, `topicRefusalCode`, `loadTopicReviewOperations` | `topic`, `brain_topic`, `o2b://topic/{id}` |
 | `note` | `planNoteTopic`, `attachNoteToTopic`, `NoteTopicError` | `brain note`, `brain_note` |
-| `review` | `readTopicReview`, `renderTopicReview` | the three callers of the digest |
-| `questions` | `prepareClosedQuestions`, `decideBudgetWithin` | `brain dream`, `dream run`, `brain_dream`, the lane |
-| `step` | `topicDreamPassStep` | the callers of `dreamPassHost` |
-| `work` | `registerTopicWorkOperations` | the doctor, `dream status`, `dream queue`, the executor server |
-| `dreamOperations` | `loadTopicPassOperations`, `loadTopicReviewOperations` | every caller that needs T3 to T7 |
+| `review` | `readTopicReview`, `renderTopicReview`, `loadTopicReviewOperations` | the three callers of the digest |
+| `questions` | `prepareClosedQuestions`, `decideBudgetWithin`, `loadTopicPassOperations` | `brain dream`, `dream run`, `brain_dream`, the lane, `dreamPassHostFor` |
+| `step` | `topicDreamPassStep` | `dreamPassHostFor`, `dream run` |
+| `work` | `registerTopicWork` | every surface that reads the queue |
+
+The opener forwards members and composes nothing, because the two censuses that follow a handle read it that way. So the composer of part 1 becomes three loaders, `loadTopicPassOperations`, `registerTopicWork` and `loadTopicReviewOperations`, each in the file that declares the set it returns. They are the only places of the unit that open the doors of the dream and the decision model. `loadTopicReviewOperations` is a member of two groups, since `topic review` never loads `review.ts` and the digest never loads `actions.ts`.
+
+`dreamPassHost` takes the topic step as a value, so it stays synchronous. `dreamPassHostFor` loads the group `step` itself.
 
 A group exists when a consumer of this change uses it. The board, the pulse board and the view add the groups of folds, pages and the writer role in their own changes, where their loads are measured.
 
@@ -292,9 +310,9 @@ A group exists when a consumer of this change uses it. The board, the pulse boar
 
 ## Decision 9. The declaration
 
-`module.json` has layer `domain`, tier 1 and no `forbidExternal`: store files the unit imports reach host files that start processes, so a promise about them would be false. `allow` is what the listing prints. Expected: `core/decision-model`, `core/dream`, `core/paths`, `core/store-engine` and `core/text`, and `core/store-migration` if it is declared by then. Policy, secrets and rules leave.
+`module.json` has layer `domain`, tier 1 and no `forbidExternal`: store files the unit imports reach host files that start processes, so a promise about them would be false. `allow` is what the listing prints. Expected: `core/decision-model`, `core/dream`, `core/paths`, `core/store-engine` and `core/text`, with nothing else. `core/store-migration` is not declared, so its one file is an exception. Policy, secrets and rules leave.
 
-The exceptions fall from 47 to about 34 (P): the 12 files of the dream and the 2 host files leave, and the freeze gate of C4 arrives. `src/core/brain/delivery-shaping.ts` and `src/core/brain/record-origin.ts` have no planned owner and take the form "a module claims this file". The catalogue row is changed to the measured `allow`. `docs/module-store-remainder.md` keeps its row of the six topic settings: its condition is that the names leave `src/core/store/constants.ts`, which this change does not do.
+The exceptions fall from 47 to 34 (M): the 12 files of the dream and the 2 host files leave, and the freeze gate of C4 arrives. `src/core/brain/delivery-shaping.ts` and `src/core/brain/record-origin.ts` have no planned owner and take the form "a module claims this file". The catalogue row is changed to the measured `allow`. `docs/module-store-remainder.md` keeps its row of the six topic settings: its condition is that the names leave `src/core/store/constants.ts`, which this change does not do.
 
 ## Decision 10. Contract page and tests
 
@@ -312,9 +330,9 @@ Exceptions on the page: S1, the memo of head words, until the fold a topic belon
 
 | Test | Holds |
 | --- | --- |
-| `tests/contract/topics-door.test.ts` | inventory, closure, group members, the dynamic imports, recorded edges |
-| `tests/contract/topics-loads.test.ts` | the files of each group in a fresh process |
-| `tests/contract/topics-promises.test.ts` | the seven promises through the door |
+| `tests/contract/topics-door.test.ts` | inventory, group members, recorded edges |
+| `tests/contract/topics-loads.test.ts` | closure, the dynamic imports, the files of a group in a fresh process |
+| `tests/contract/topics-promises.test.ts` | promises 2 to 6 through the door; the fold property test holds the first, the test of two vaults the seventh |
 | `tests/contract/topics-two-vaults.test.ts` | G7 |
 | `tests/contract/topics-operations.test.ts` | every member of the composer is the binding of its owner, and every missing member is refused |
 | `tests/cli/topics-routes.test.ts`, `tests/mcp/topics-routes.test.ts` | the routes of the context, each with its outcome and its pin |

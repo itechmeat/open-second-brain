@@ -10,7 +10,6 @@
 
 import { SETTING_TOPIC_QUIET_DAYS } from "../store/constants.ts";
 import { settingValue } from "../store/fold-settings.ts";
-import { sharedSettingsOf } from "./settings.ts";
 import { configuredStore } from "../store/read/store-entities.ts";
 import { reviewTopics, type TopicReview } from "./plan.ts";
 import { readTopicsOf } from "./read.ts";
@@ -18,6 +17,7 @@ import {
   standingMergeHints,
   TOPIC_REVIEW_MEMBERS,
   type TopicReviewOperations,
+  sharedSettingsOf,
 } from "./verdicts.ts";
 import type { TopicFold } from "./fold.ts";
 import { requireOperationFacts } from "../paths/index.ts";

@@ -1,8 +1,11 @@
 /** The production operations of the topic review, and the digest called with them. */
 import { renderDigest as render } from "../../src/core/delivery/digest.ts";
-import { loadTopicReviewOperations } from "../../src/core/topics/dream-operations.ts";
+import { openTopics } from "../../src/core/topics/index.ts";
 
-export const topicReview = await loadTopicReviewOperations();
+const topics = await openTopics().review();
+
+/** The review group with what its read takes, as the callers of the digest hand it over. */
+export const topicReview = { ...topics, ...(await topics.loadTopicReviewOperations()) };
 
 type DigestArguments = Parameters<typeof render>;
 
