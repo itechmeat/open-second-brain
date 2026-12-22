@@ -238,9 +238,30 @@ export function isViewPageFile(path: string): boolean {
   }
 }
 
-/** Throw {@link ViewPageWriteError} when the file at `target` is a page of the human view. */
-function assertNotViewPage(target: string): void {
-  if (isViewPageFile(target)) throw new ViewPageWriteError(target);
+/** The read errors that say no page stands at a path: nothing, a folder, or a link to itself. */
+const NO_PAGE_CODES: ReadonlySet<string> = new Set(["ENOENT", "ENOTDIR", "EISDIR", "ELOOP"]);
+
+/**
+ * Throw {@link ViewPageWriteError} when the file at `target` is a page of the
+ * human view. A Windows sharing violation (a sync client that holds the page
+ * for a moment) is waited out as `seams` allow, and stops the write when it
+ * lasts, since the rename would wait it out too and replace the page. On
+ * POSIX a note without read permission is replaced as before: a writer clears
+ * its own note that way.
+ */
+function assertNotViewPage(target: string, seams: RenameRetrySeams = {}): void {
+  if (!target.toLowerCase().endsWith(".md")) return;
+  let text = "";
+  try {
+    withWindowsSharingRetry(() => {
+      text = readFileSync(target, "utf8");
+    }, seams);
+  } catch (err) {
+    if ((seams.platform ?? process.platform) !== "win32") return;
+    if (NO_PAGE_CODES.has((err as NodeJS.ErrnoException | null)?.code ?? "")) return;
+    throw err;
+  }
+  if (isViewPageText(text)) throw new ViewPageWriteError(target);
 }
 
 /**
@@ -255,7 +276,7 @@ export function atomicWriteFileSync(
   const expected = opts.expectBefore;
   if (expected !== undefined) assertExpectedBefore(target, expected);
   if (opts.skipIfUnchanged && isUnchanged(target, contents)) return false;
-  assertNotViewPage(target);
+  assertNotViewPage(target, opts.retry);
   withTempFile(
     target,
     contents,
@@ -283,7 +304,10 @@ const COPY_CHUNK_BYTES = 1024 * 1024;
 /**
  * Atomic overwrite of `target` with the bytes of the file `source`, copied
  * in steps: the memory it takes does not grow with the file. The temp file
- * beside the target has `mode` before its first byte.
+ * beside the target has `mode` before its first byte. With `expectBefore:
+ * null` the finished copy is linked into place, so a file made at any moment
+ * before that is never replaced; only a file system without hard links falls
+ * back to a rename, right after a last look.
  */
 export function atomicCopyFileSync(
   source: string,
@@ -309,13 +333,36 @@ export function atomicCopyFileSync(
     target,
     copy,
     (tmpPath) => {
-      if (expected !== undefined) assertExpectedBefore(target, expected);
-      renameWithRetry(tmpPath, target);
+      if (expected === null && linkedInto(tmpPath, target)) return;
+      renameWithRetry(tmpPath, target, {}, () => {
+        if (expected !== undefined) assertExpectedBefore(target, expected);
+      });
     },
     opts.mode,
     undefined,
     opts.exactMode,
   );
+}
+
+/**
+ * Give the finished `tmpPath` the name `target` unless something has it
+ * (`FileDriftError`). False when no hard link could be made here.
+ */
+function linkedInto(tmpPath: string, target: string): boolean {
+  try {
+    linkSync(tmpPath, target);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException | null)?.code === FILE_EXISTS_CODE) {
+      throw new FileDriftError(target);
+    }
+    return false;
+  }
+  try {
+    unlinkSync(tmpPath);
+  } catch {
+    // the copy is in place; a walk knows the leftover name (`isAtomicWriteTemp`)
+  }
+  return true;
 }
 
 /** Write all of `bytes` at the file position of `fd`. */
@@ -455,7 +502,11 @@ export function atomicWriteText(
   opts.validate?.(candidate);
   if (opts.skipIfUnchanged && isUnchanged(targetPath, candidate)) return false;
   const deadline = opts.deadline;
-  assertNotViewPage(targetPath);
+  const clock = deadline?.now ?? Date.now;
+  assertNotViewPage(
+    targetPath,
+    deadline === undefined ? {} : { now: clock, budgetMs: Math.max(0, deadline.at - clock()) },
+  );
   withTempFile(
     targetPath,
     candidate,

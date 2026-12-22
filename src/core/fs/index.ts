@@ -1,3 +1,4 @@
+export { compareFiles } from "./compare-files.ts";
 export { identityOfStats, pathIdentity, sameDevIno, sameIdentity } from "./fs-identity.ts";
 export type { FileIdentity } from "./fs-identity.ts";
 export {
