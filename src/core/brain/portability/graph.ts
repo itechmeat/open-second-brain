@@ -215,9 +215,9 @@ function mergeIntoPage(
   const added = new Set<string>();
   const link = (target: string): void => {
     if (linked.has(target)) return;
-    const text = `[[${target}]]`;
     // A media target is no link to `extractWikilinks`, so it is looked for as text.
-    if (extractWikilinks(text).length === 0 && body.includes(text)) return;
+    const isMedia = extractWikilinks(`[[${target}]]`).length === 0;
+    if (isMedia && ["]]", "|", "#"].some((end) => body.includes(`[[${target}${end}`))) return;
     added.add(target);
   };
   for (const target of normalizedTargets(links)) link(target);
@@ -227,9 +227,12 @@ function mergeIntoPage(
     const fresh = normalizedTargets(targets).filter(
       (target) => !own.some((edge) => edge.target === target),
     );
-    if (relation !== null && own.length === 0 && fresh.length === 1) {
-      const empty = Object.keys(meta).find((key) => relationFromFrontmatterField(key) === relation);
-      changes[empty ?? relation] = `[[${fresh[0]}]]`;
+    const key = Object.keys(meta).find((name) => relationFromFrontmatterField(name) === relation);
+    // A value that names no page (`"[[#Section]]"`) is a value all the same.
+    const free = key === undefined || String(meta[key]) === "";
+    if (relation !== null && free && own.length === 0 && fresh.length === 1) {
+      changes[key ?? relation] = `[[${fresh[0]}]]`;
+      held.push({ relation, target: fresh[0]! });
     } else {
       for (const target of fresh) link(target);
     }

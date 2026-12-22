@@ -163,6 +163,31 @@ describe("importVaultGraph", () => {
     }
   });
 
+  test("merge mode replaces no value and lists no picture twice", () => {
+    const page = join(vault, "Notes", "Alpha.md");
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    const text = '---\ntitle: Alpha\nrelated: "[[#Part]]"\n---\n![[photo.png|300]]\n';
+    writeFileSync(page, text);
+    const node = {
+      ...GRAPH.nodes[0]!,
+      links: ["photo.png"],
+      relations: { related: ["Gamma"], extends: ["Base"], Extends: ["Other"] },
+    };
+    importVaultGraph(
+      vault,
+      { nodes: [node] },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        mode: "merge",
+        configPath: defaultConfigPath(),
+      },
+    );
+    expect(readFileSync(page, "utf8")).toBe(
+      text.replace("\n---\n!", '\nextends: "[[Base]]"\n---\n!') + "\n- [[Gamma]]\n- [[Other]]\n",
+    );
+  });
+
   test("merge mode rejects a page it cannot change and goes on", () => {
     mkdirSync(join(vault, "Notes"), { recursive: true });
     const latin = Buffer.from("---\ntitle: A\n---\nCaf\xe9\n", "latin1");

@@ -29,6 +29,7 @@ import { normalizeAgentArgument } from "../../agent-identity.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import {
   type FrontmatterChanges,
+  FrontmatterEditError,
   editFrontmatterText,
   readPageForEdit,
   writeEditedPage,
@@ -196,9 +197,15 @@ function writePagePair(onDisk: ReadonlyArray<MemoryPatch>, relPred: string, relS
     // Both changes are made before the first write, so a page that cannot
     // be changed safely stops the pair with nothing written.
     const edits = onDisk.map(({ target, patch }) => {
-      const bytes = readPageForEdit(target.abs);
-      const next = editFrontmatterText(bytes, patch as FrontmatterChanges);
-      return { abs: target.abs, rel: target.rel, bytes, next };
+      try {
+        const bytes = readPageForEdit(target.abs);
+        const next = editFrontmatterText(bytes, patch as FrontmatterChanges);
+        return { abs: target.abs, rel: target.rel, bytes, next };
+      } catch (err) {
+        if (!(err instanceof FrontmatterEditError)) throw err;
+        const reason = `${target.rel} was left as it is: ${err.message}`;
+        throw new FrontmatterEditError(reason, { cause: err });
+      }
     });
     for (const { next, ...page } of edits) {
       writeEditedPage(page.abs, page.bytes, next);

@@ -23,7 +23,12 @@ import type { PlatformDirsEnv } from "../../../paths/index.ts";
 import { join } from "node:path";
 
 import { ensureInsideVault, vaultRelative } from "../../../path-safety.ts";
-import { FrontmatterEditError, editPageFrontmatter } from "../../../vault.ts";
+import {
+  FrontmatterEditError,
+  editFrontmatterText,
+  editPageFrontmatter,
+  readPageForEdit,
+} from "../../../vault.ts";
 import { REPAIR_VERDICT, requireRepairCapability } from "../../applier-capability.ts";
 import { computeContentHash, verifyContentHash } from "../../../integrity/index.ts";
 import { brainDirs, preferencePath } from "../../paths.ts";
@@ -358,6 +363,18 @@ function restampContentHash(
 }
 
 /**
+ * What a preview asks before it announces a re-stamp: the change is made
+ * and thrown away.
+ *
+ * @throws {FrontmatterEditError} when the apply would leave the page as it is.
+ */
+function assertRestampable(vault: string, slug: string): void {
+  const path = preferencePath(vault, slug);
+  if (preferencesStoreOnly(vault) || !existsSync(path)) return;
+  editFrontmatterText(readPageForEdit(path), { _content_hash: "0" });
+}
+
+/**
  * Chmod a Brain/ entry to owner-only (`0o600` file, `0o700` dir). The
  * path is re-validated through `ensureInsideVault` and re-stat'd so the
  * canonical mode is derived at apply time, keeping the operation
@@ -408,22 +425,18 @@ export function applyRemediation(
       skipped.push(step);
       continue;
     }
-    if (opts.dryRun) {
-      applied.push(step);
-      budget--;
-      continue;
-    }
-    let didWrite = false;
+    let didWrite = opts.dryRun;
     if (step.action === "restamp-content-hash") {
       try {
-        didWrite = restampContentHash(vault, step.target, opts.platformDirsEnv);
+        if (opts.dryRun) assertRestampable(vault, step.target);
+        else didWrite = restampContentHash(vault, step.target, opts.platformDirsEnv);
       } catch (err) {
         // The page cannot be changed without losing something: left as it is.
         if (!(err instanceof FrontmatterEditError)) throw err;
         skipped.push({ ...step, detail: `${step.detail}; left as it is: ${err.message}` });
         continue;
       }
-    } else if (step.action === "harden-permissions") {
+    } else if (step.action === "harden-permissions" && !opts.dryRun) {
       didWrite = hardenPermissions(vault, step.target);
     }
     if (didWrite) {

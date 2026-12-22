@@ -345,7 +345,10 @@ function markdownFilesUnder(
         // The listing says what a plain file is, and one that is not a page
         // holds no link. Any other name may be a folder of pages.
         const page = entry.name.endsWith(".md");
-        if ((page || !entry.isFile()) && policy.mayDescend(rel, rules)) miss(rel, err, !page);
+        const mayHoldLinks = entry.isFile()
+          ? page && policy.matchScope(rel, rules).inScope
+          : !RETARGET_SKIP_DIRS.has(entry.name) && policy.mayDescend(rel, rules);
+        if (mayHoldLinks) miss(rel, err, !page);
         continue;
       }
       if (info.isDirectory()) {

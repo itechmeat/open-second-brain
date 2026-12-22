@@ -2042,6 +2042,9 @@ describe("a page or folder that cannot be read", () => {
     note("Projects/Old.md", "x\n");
     // Listed, but nothing in it can be looked at: only its page counts.
     note("Shelf/photo.png", "x");
+    // And not a folder the scan passes over.
+    note("Shelf/node_modules/Read.md", "[[Projects/Old]]\n");
+    note("Brain/_brain.yaml", "schema_version: 1\nvault:\n  ignore_paths:\n    - Drafts\n");
     const remove = {
       ...input(),
       action: NOTE_LIFECYCLE_ACTION.delete,
@@ -2060,6 +2063,12 @@ describe("a page or folder that cannot be read", () => {
       chmodSync(join(vault, "Shelf"), 0o400);
       const held = await noteLifecycle(vault, { ...remove, apply: false }, NOTE_LIFECYCLE_EFFECTS);
       expect(held.references.unreadFiles.map((f) => f.path)).toEqual(["Shelf/Page.md"]);
+      chmodSync(join(vault, "Shelf"), 0o700);
+      rmSync(join(vault, "Shelf/Page.md"));
+      chmodSync(join(vault, "Shelf"), 0o400);
+      const done = await noteLifecycle(vault, { ...remove, expect: 0 }, NOTE_LIFECYCLE_EFFECTS);
+      expect(done.applied).toBe(true);
+      expect(existsSync(join(vault, "Projects/Old.md"))).toBe(false);
     } finally {
       chmodSync(join(vault, "Shelf"), 0o700);
     }

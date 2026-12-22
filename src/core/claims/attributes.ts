@@ -72,6 +72,8 @@ export interface AssignNoteAttributeOptions {
   readonly pack: SchemaPack;
   /** The caller-named write check; see {@link CallerNamedWriteCheck}. */
   readonly governWritePath: CallerNamedWriteCheck;
+  /** Run every check, the change of the page included, and write nothing. */
+  readonly dryRun?: true;
 }
 
 export interface RemoveNoteAttributeOptions {
@@ -168,7 +170,7 @@ export function assignNoteAttribute(
 ): NoteAttributeResult {
   const governWritePath = requireWriteCheck(opts, "assignNoteAttribute");
   // Vault-identity write guard (context-integrity-gates, Unit J).
-  assertVaultIdentityForWrite(vault);
+  if (opts.dryRun !== true) assertVaultIdentityForWrite(vault);
   // The note-target envelope's walls, applied at this seam because the
   // file is reached through the weaker `resolveNotePath`: the operator's
   // standing rules and the write binding's own config are refused by
@@ -191,7 +193,8 @@ export function assignNoteAttribute(
   );
   const changed = !sameEntries(existing, next);
   if (changed) {
-    writeEditedPage(path, raw, editFrontmatterText(raw, { attributes: next }));
+    const text = editFrontmatterText(raw, { attributes: next });
+    if (opts.dryRun !== true) writeEditedPage(path, raw, text);
   }
   return { path: relPath, attributes: next, changed };
 }
