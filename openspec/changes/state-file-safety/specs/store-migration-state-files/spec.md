@@ -40,6 +40,11 @@ A skill, a token map, a state file or a restored file SHALL be published under i
 - **WHEN** a copy stops in the middle and the command is run again
 - **THEN** no part of the copy is taken for the user's file, and the second run places it
 
+#### Scenario: A state file of an earlier release was cut
+
+- **WHEN** a switched machine restores its backed-up state files for the first time and one of them holds only the beginning of its backup
+- **THEN** the cut file is kept under `adopt-conflicts/`, the whole one takes its place, and any other file that differs stays as it is
+
 #### Scenario: The snapshot archive is damaged
 
 - **WHEN** a rollback cannot extract the snapshot archive and a copy of it extracts
@@ -127,12 +132,17 @@ The removal marker, the import watermark and the import throttle SHALL be kept p
 
 ### Requirement: A running process follows this machine's state
 
-Where this machine's state lives, and that the machine is switched, SHALL be remembered by a process only while the switch marker, the machine configuration and the vault are as they were when it was found. A process started before a store was created, the machine was switched or a migration was rolled back SHALL follow the change at its next write, and SHALL honour a freeze set after it.
+Where this machine's state lives, and that the machine is switched, SHALL be remembered by a process only while the switch marker, the machine configuration, the identity file of the store and the vault are as they were when it was found. An identity file that is gone or cannot be read names no other store, so what was known SHALL stay. A process started before a store was created or replaced by another one, the machine was switched or a migration was rolled back SHALL follow the change at its next write, and SHALL honour a freeze set after it.
 
 #### Scenario: A server was running before the store existed
 
 - **WHEN** another process creates the store and freezes the vault
 - **THEN** the server refuses the next write and names the freeze
+
+#### Scenario: Another store takes the place of the one a server reads
+
+- **WHEN** a store with another id is put at the same root and frozen
+- **THEN** the server uses the state folder of the new store, refuses the next write, and the freeze of the former store no longer counts
 
 #### Scenario: A server was running before a rollback
 
@@ -155,7 +165,7 @@ A rollback SHALL write back into the legacy tree, once, each record another proc
 
 ### Requirement: An unknown store format is refused before any write
 
-A release that finds a store format it does not know SHALL refuse to open the store and SHALL ask for an update. A store with no format field or a known one SHALL open as before.
+A release that finds a store format it does not know SHALL refuse to open the store and SHALL ask for an update. A number below the first format, or between two, is unknown too. A store with no format field or a known one SHALL open as before.
 
 #### Scenario: Another machine moved the store to a newer format
 

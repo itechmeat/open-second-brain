@@ -374,15 +374,22 @@ export function resolveConfiguredStoreRoot(
  */
 export function configuredStoreStamp(): string {
   const path = defaultConfigPath();
+  return `${processDirsEnv().env[STORE_ROOT_ENV] ?? ""}\u0000${path}\u0000${fileStampNow(path) ?? "absent"}`;
+}
+
+/**
+ * The stamp of the file at `path` by one `stat`, or null when it is absent
+ * or cannot be examined. Take it before reading the file; one too young to
+ * vouch for the bytes equals no other (`stampKey`).
+ */
+export function fileStampNow(path: string): string | null {
   const readAtMs = Date.now();
-  let stat;
   try {
-    stat = statSync(path, { bigint: true, throwIfNoEntry: false });
+    const stat = statSync(path, { bigint: true, throwIfNoEntry: false });
+    return stat === undefined ? null : stampKey(stat, readAtMs);
   } catch {
-    stat = undefined;
+    return null;
   }
-  const key = stat === undefined ? "absent" : stampKey(stat, readAtMs);
-  return `${processDirsEnv().env[STORE_ROOT_ENV] ?? ""}\u0000${path}\u0000${key}`;
 }
 
 /** The device-local directory holding every store's state: `<state base>/open-second-brain/stores`. */

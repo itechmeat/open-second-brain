@@ -428,7 +428,7 @@ function linkedAbove(source: string, rel: string): MigrationRefusal {
 }
 
 /** Whether something is at `path`, a link whose target is gone included. */
-function occupied(path: string): boolean {
+function isOccupied(path: string): boolean {
   return lstatSync(path, { throwIfNoEntry: false }) !== undefined;
 }
 
@@ -454,24 +454,26 @@ function removeBound(path: string, digest: string): string | null {
   return null;
 }
 
+/** The device and file number of what `path` leads to; null when there is none to compare. */
+function folderIdentity(path: string): string | null {
+  try {
+    const stat = statSync(path, { bigint: true });
+    return stat.ino === 0n ? null : `${stat.dev}:${stat.ino}`;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Whether `path` is `dir` or lies below it, by name or by the folder the
  * filesystem finds: another spelling, a link and a mount count.
  */
 function isWithin(path: string, dir: string): boolean {
   if (path === dir || path.startsWith(dir.endsWith(sep) ? dir : `${dir}${sep}`)) return true;
-  const identity = (at: string): string | null => {
-    try {
-      const stat = statSync(at, { bigint: true });
-      return stat.ino === 0n ? null : `${stat.dev}:${stat.ino}`;
-    } catch {
-      return null;
-    }
-  };
-  const wanted = identity(dir);
+  const wanted = folderIdentity(dir);
   if (wanted === null) return false;
   for (let at = path; ; at = dirname(at)) {
-    if (identity(at) === wanted) return true;
+    if (folderIdentity(at) === wanted) return true;
     if (dirname(at) === at) return false;
   }
 }
@@ -874,7 +876,7 @@ export function applyStateMigration(
     );
   }
   const manifestPath = join(plan.destination, MIGRATION_MANIFEST_FILE);
-  if (occupied(manifestPath)) {
+  if (isOccupied(manifestPath)) {
     throw new StateMigrationError(
       `${manifestPath} appeared after this plan was made ` +
         `(${MIGRATION_REFUSAL.destinationOccupied}); nothing has been moved - name another ` +
@@ -902,7 +904,7 @@ export function applyStateMigration(
       // clobbered. `lstat` rather than `existsSync`: a dangling symlink
       // is something at the target too, and copying through it writes
       // wherever it points.
-      if (occupied(target)) {
+      if (isOccupied(target)) {
         throw new StateMigrationError(
           `${target} appeared at the destination after this plan was made ` +
             `(${MIGRATION_REFUSAL.destinationOccupied}); it is left exactly as it is and ` +

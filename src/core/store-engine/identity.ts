@@ -10,7 +10,7 @@
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
-import { STORE_FORMAT_VERSION, STORE_IDENTITY_FILE, STORE_PARTITIONS } from "../store/constants.ts";
+import { isKnownStoreFormat, STORE_IDENTITY_FILE, STORE_PARTITIONS } from "../store/constants.ts";
 import {
   LinkedVaultStoreFolderError,
   StoreFormatError,
@@ -44,7 +44,7 @@ export function readStoreId(dir: string): string | null {
   }
   const format =
     typeof parsed === "object" && parsed !== null ? Reflect.get(parsed, "format") : undefined;
-  if (format !== undefined && !(typeof format === "number" && format <= STORE_FORMAT_VERSION)) {
+  if (!isKnownStoreFormat(format)) {
     throw new StoreFormatError(join(dir, STORE_IDENTITY_FILE), format);
   }
   // Valid JSON that is no object (`null`, a number) carries no store id either.
