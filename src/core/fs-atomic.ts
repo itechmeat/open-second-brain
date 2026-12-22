@@ -131,7 +131,8 @@ function linkedFile(path: string): string {
     const to = readlinkSync(file);
     if (namesDirectoryTarget(to)) {
       throw new Error(
-        `${path} is a symbolic link to a directory, not a regular file; nothing was written.`,
+        `${path} is a symbolic link whose target "${to}" is written as a directory, ` +
+          "not a regular file; nothing was written.",
       );
     }
     const named = isAbsolute(to) ? to : `${realpathSync.native(dirname(file))}/${to}`;
@@ -189,7 +190,8 @@ function isSymbolicLink(path: string): boolean {
  * `real/.` (where `real` is a regular file) be written as `real`.
  */
 function namesDirectoryTarget(target: string): boolean {
-  const last = target.split(/[\\/]/).at(-1);
+  const separators = process.platform === "win32" ? /[\\/]/ : "/";
+  const last = target.split(separators).at(-1);
   return last === "" || last === "." || last === "..";
 }
 
