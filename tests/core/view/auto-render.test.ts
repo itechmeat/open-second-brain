@@ -129,6 +129,19 @@ describe("automatic view render", () => {
     ]);
   });
 
+  test("every step reads the configuration the pass was given, not the environment's", () => {
+    writerStore();
+    const configPath = join(parent, "given.yaml");
+    fs.writeFileSync(configPath, "agent_name: given\n");
+    const read: string[] = [];
+    const note = () => void read.push(defaultConfigPath());
+    const steps = { importLateWrites: note, collectGarbage: note };
+    const pass = { ...VIEW_PORTS, steps, trigger: "worker", boardPage: null, configPath } as const;
+    expect(runAutoViewPass(pass)?.status).toBe("waiting-for-claim");
+    expect(read).toEqual([configPath, configPath]);
+    expect(defaultConfigPath()).not.toBe(configPath);
+  });
+
   test("a spent time budget defers the remaining pages to the next pass", () => {
     writerStore();
     runAutoViewPass({ ...VIEW_PORTS, trigger: "dream", boardPage: null });

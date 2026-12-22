@@ -31,6 +31,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { readVaultIdentity } from "../brain/vault-identity.ts";
+import { withConfigFile } from "../paths/index.ts";
 import { purgeLostBoardHtml } from "../store/partition-leave.ts";
 import { inspectStore, openStore, type StoreHandle } from "../store/store-open.ts";
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
@@ -112,8 +113,16 @@ function storeInUse(host: ViewPassHost, configPath: string | undefined): StoreHa
   return openStore({ root, device });
 }
 
-/** One render pass for `options.trigger`; `null` when the store is not in use here. */
+/**
+ * One render pass for `options.trigger`; `null` when the store is not in use
+ * here. Every step runs under the config file the pass was given, those that
+ * ask for the default one included.
+ */
 export function runAutoViewPass(options: AutoViewOptions): AutoViewResult | null {
+  return withConfigFile(options.configPath, () => autoViewPass(options));
+}
+
+function autoViewPass(options: AutoViewOptions): AutoViewResult | null {
   requireViewAutoPorts(options, "runAutoViewPass");
   const { pulse, host, steps, rules } = options;
   if (
