@@ -605,12 +605,11 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
   "src/core/dream/dream-apply.ts": {
     categories: [C.lifecycleMove],
-    calls: ["chmodSync", "linkSync", "renameSync", "unlinkSync", "writeSync"],
+    calls: ["renameSync", "unlinkSync"],
     reason:
       "moves every consumed signal out of `inbox/` into its processed location, over no other " +
       "signal: one whose name is taken there first gets a free id, rewritten through the shared " +
-      "atomic writer and claimed under its free name by an exclusive hard link, or an exclusive " +
-      "create where the filesystem has no links, before the inbox name is removed. A rename " +
+      "atomic writer and renamed over the empty page that claimed the name. A rename " +
       "authors no content - the signal file's bytes are the same bytes at a new name - and it " +
       "is deliberately best-effort per signal, because a source already moved by an earlier run " +
       "is benign on a rerun while a real I/O failure is still surfaced.",

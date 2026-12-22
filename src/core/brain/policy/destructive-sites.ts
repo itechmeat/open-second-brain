@@ -185,11 +185,11 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
       calls: ["renameSync", "unlinkSync"],
       recovery: UNARCHIVED_BRAIN,
       reason:
-        "moves each consumed signal from `inbox/` into its processed location, removing the " +
-        "inbox name after an exclusive hard link claims its free new name. Both run inside the " +
-        "dream pass, whose pre-run archive covers the whole Brain tree - coverage this entry " +
-        "cannot claim itself, because the archive belongs to the caller and this module is " +
-        "reachable from tests without one.",
+        "moves each consumed signal from `inbox/` into its processed location, and removes the " +
+        "empty page that claimed a free inbox name when the rename onto it fails. Both run " +
+        "inside the dream pass, whose pre-run archive covers the whole Brain tree - coverage " +
+        "this entry cannot claim itself, because the archive belongs to the caller and this " +
+        "module is reachable from tests without one.",
     },
     "src/core/commitments/intentions.ts": {
       calls: ["renameSync", "rmSync"],

@@ -26,18 +26,7 @@
 import { legacyVaultOf } from "../brain/no-vault.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import type { Authority } from "../store/constants.ts";
-import {
-  chmodSync,
-  closeSync,
-  existsSync,
-  fsyncSync,
-  linkSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  statSync,
-  writeSync,
-} from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import { openReceiptBatch } from "../commitments/decisions/receipts.ts";
@@ -95,7 +84,6 @@ import {
   type HeldEntities,
   type StorePreference,
 } from "../store/read/store-entities.ts";
-import { NO_LINK_CODES } from "../store/blobs.ts";
 import { markEvents, preferenceTouchedSince, type EventsMark } from "../store/read/events-mark.ts";
 import type { CheckedRuleEntry } from "../rules/rule-state-place.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../graph/visibility.ts";
@@ -689,41 +677,12 @@ function withSignalId(text: string, id: string): string {
   throw new Error("its frontmatter has no id line that can be changed");
 }
 
-/** Create `path` exclusively with the bytes of `from` and the source mode. */
-function writeSignalExclusive(path: string, from: string, mode: number): void {
-  const bytes = readFileSync(from);
-  const fd = openSync(path, "wx", mode);
-  let closed = false;
-  try {
-    let written = 0;
-    while (written < bytes.byteLength) written += writeSync(fd, bytes, written);
-    fsyncSync(fd);
-    closeSync(fd);
-    closed = true;
-    if (process.platform !== "win32" && (statSync(path).mode & 0o7777) !== mode) {
-      chmodSync(path, mode);
-    }
-  } catch (err) {
-    if (!closed) closeSync(fd);
-    try {
-      unlinkWithRetry(path);
-    } catch {
-      // A partial page is left for the scan to report.
-    }
-    throw err;
-  }
-}
+/** Why a planned free name cannot be used after all. */
+const NAME_TAKEN = "the name was taken since the scan";
 
-/** Claim `to` exclusively for the bytes of `from`: link, or create it where the filesystem has no links. */
-function claimSignalName(from: string, to: string, mode: number): void {
-  try {
-    linkSync(from, to);
-    return;
-  } catch (err) {
-    const code = (err as NodeJS.ErrnoException | null)?.code;
-    if (code === undefined || !NO_LINK_CODES.has(code)) throw err;
-  }
-  writeSignalExclusive(to, from, mode);
+/** Remove a claimed name while it is still the empty page the claim made. */
+function releaseSignalName(path: string): void {
+  if (existsSync(path) && statSync(path).size === 0) unlinkWithRetry(path);
 }
 
 /** The page under its new id and name; the signal as planned when it needs none. */
@@ -739,29 +698,31 @@ function settleSignalName<T extends { readonly id: string; readonly path: string
     const path = join(brainDirs(vault).inbox, `${sig.id}.md`);
     const mode = statSync(sig.path).mode & 0o7777;
     const renamed = withSignalId(text, sig.id);
-    atomicWriteFileSync(sig.path, renamed, { expectBefore: text, mode, exactMode: true });
+    // An empty page claims the name, so the signal itself never has two.
     try {
-      claimSignalName(sig.path, path, mode);
+      closeSync(openSync(path, "wx", mode));
     } catch (err) {
       if (!isFileAlreadyExists(err)) throw err;
-      atomicWriteFileSync(sig.path, text, { expectBefore: renamed, mode, exactMode: true });
-      throw new Error("the name was taken since the scan", { cause: err });
+      throw new Error(NAME_TAKEN, { cause: err });
     }
+    let rewritten = false;
     try {
-      unlinkWithRetry(sig.path);
+      atomicWriteFileSync(sig.path, renamed, { expectBefore: text, mode, exactMode: true });
+      rewritten = true;
+      renameWithRetry(sig.path, path, {}, () => {
+        if (existsSync(path) && statSync(path).size > 0) throw new Error(NAME_TAKEN);
+      });
     } catch (err) {
-      // The old name is gone already: `path` is then the only copy left.
-      if ((err as NodeJS.ErrnoException | null)?.code === "ENOENT") return { ...sig, path };
-      if (existsSync(sig.path)) {
-        try {
-          unlinkWithRetry(path);
+      try {
+        releaseSignalName(path);
+        if (rewritten) {
           atomicWriteFileSync(sig.path, text, { expectBefore: renamed, mode, exactMode: true });
-        } catch (rollbackErr) {
-          throw new Error(
-            `the rename could not be rolled back: ${(rollbackErr as Error).message}`,
-            { cause: err },
-          );
         }
+      } catch (rollbackErr) {
+        throw new Error(
+          `${(err as Error).message}; the rename could not be rolled back: ${(rollbackErr as Error).message}`,
+          { cause: err },
+        );
       }
       throw err;
     }
@@ -777,12 +738,11 @@ function settleSignalName<T extends { readonly id: string; readonly path: string
 /**
  * Give each planned signal the scan named afresh (`withFreeSignalIds`) its
  * new page in the inbox, id and file name alike, before a rule cites it.
- * The id changes first, then the name is claimed exclusively and the old
- * name removed: a pass stopped before the claim leaves one page; one
- * stopped after it leaves the same page under both names until the next
- * pass removes the duplicate, and a failed unlink takes the claim back. The
- * next pass moves it by its id; an archived one keeps the file name it has,
- * as every archive does.
+ * An empty page claims the name exclusively, the id changes, and one rename
+ * puts the signal over the claim: a pass stopped at any point leaves one
+ * page of the signal and at most the empty claim, which a scan reports as
+ * unreadable. After the id changed, the next pass moves a consumed signal by
+ * its id; an archived one keeps the file name it has, as every archive does.
  *
  * A consumed signal that cannot be renamed stops the pass here, before any
  * rule is written: a rule must not cite an id no signal has. No rule cites
@@ -848,8 +808,6 @@ function moveConsumedSignals(vault: string | null, plan: PlanState): string[] {
             throw new Error(`${basename(dest())} holds another signal; left in the inbox`);
           }
           renameWithRetry(sig.path, dest());
-          // Two hard links to one inode do not move under rename(2).
-          if (existsSync(sig.path) && sameFile(sig.path, dest())) unlinkWithRetry(sig.path);
         },
       });
       moved.push(sig.id);
