@@ -48,6 +48,9 @@ import {
   renameWithRetry,
 } from "../fs-atomic.ts";
 
+/** The file name of the token map, in a vault's secrets as beside the machine config. */
+export { DEVICE_TOKEN_FILE } from "../brain/secrets/device-token-path.ts";
+
 const TOKEN_COPY_NOTE = "device-tokens.json";
 
 const sha256 = (path: string): string =>

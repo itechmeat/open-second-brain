@@ -81,7 +81,6 @@ import {
   lockSiblingOriginal,
   renameWithRetry,
 } from "../fs-atomic.ts";
-import { DEVICE_TOKEN_FILE } from "../brain/secrets/device-token-path.ts";
 import { requireOwnerProtection, type OwnerProtection } from "../paths/index.ts";
 import { snapshotPath } from "../state/machine-state-paths.ts";
 import { extractSnapshotToTemp } from "../snapshots/snapshot.ts";
@@ -111,7 +110,11 @@ import {
   snapshotCopyIn,
   type MigrationBackup,
 } from "./backup.ts";
-import { handBackDeviceTokens, removeDeviceTokens } from "../runtime/device-config.ts";
+import {
+  DEVICE_TOKEN_FILE,
+  handBackDeviceTokens,
+  removeDeviceTokens,
+} from "../runtime/device-config.ts";
 import { itemRecords, migrationCatalogue, recordDestination } from "./catalogue.ts";
 import { contentKey, fileCopyVerdicts, itemKey, itemSum, recordsSignature } from "./convert.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
