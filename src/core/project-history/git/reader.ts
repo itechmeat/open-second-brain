@@ -278,6 +278,32 @@ export function readHistoryGraph(repoPath: string): ReadonlyArray<GitHistoryEntr
     });
 }
 
+/** The commit `HEAD` names; `null` when it names none yet, or git fails. */
+export function readHeadSha(repoPath: string): string | null {
+  if (!isGitRepo(repoPath)) return null;
+  const raw = runGit(repoPath, ["rev-parse", "--verify", "-q", "HEAD^{commit}"], { quiet: true });
+  const sha = raw?.trim();
+  return isFullSha(sha) ? sha : null;
+}
+
+/**
+ * What can give a commit other parents than its own object names: the
+ * replacement refs, as text. `null` when the history can change under an
+ * unchanged `HEAD` in a way this does not show (a shallow clone, a grafts
+ * file), or git fails.
+ */
+export function readParentOverrides(repoPath: string): string | null {
+  const probe = runGit(repoPath, [
+    "rev-parse",
+    "--is-shallow-repository",
+    "--git-path",
+    "info/grafts",
+  ]);
+  const [shallow, grafts] = (probe ?? "").split("\n");
+  if (shallow !== "false" || !grafts || existsSync(resolve(repoPath, grafts))) return null;
+  return runGit(repoPath, ["for-each-ref", "--format=%(refname) %(objectname)", "refs/replace"]);
+}
+
 /** Names of the newest `count` commits of `HEAD`, the ones a walk bounded at `count` reads. */
 export function readNewestShas(repoPath: string, count: number): ReadonlyArray<string> | null {
   const raw = runGit(repoPath, ["rev-list", `--max-count=${count}`, "HEAD"]);

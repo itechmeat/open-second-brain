@@ -1318,7 +1318,7 @@ Payload bytes are private-region-stripped and redacted (`redactRawOutput`, no sc
 ### Project history (since v0.40.0)
 
 ```text
-o2b brain git                 ingest <repo-path> [--max-count N] - read-only walk of a worktree; commit/tag/release records + digest note land under Brain/projects/git/<repo-key>/; incremental via SHA-validated watermark, full re-scan with a reported warning on force-push or tampered state; one run reads at most N commits (default 1000), what an incremental run leaves is reported as `remaining_commits` and read by the next run, and an explicit larger N also reaches further back than the first run did
+o2b brain git                 ingest <repo-path> [--max-count N] - read-only walk of a worktree; commit/tag/release records + digest note land under Brain/projects/git/<repo-key>/; incremental via SHA-validated watermark, full re-scan with a reported warning on force-push or tampered state; one run reads at most N commits (default 1000), what an incremental run leaves is reported as `remaining_commits` and read by the next run, and an explicit N brings the newest N commits first, so a larger one also reaches further back than the first run did
                               status - per-repo watermarks and record counts
                               find [text] [--repo K] [--file F] [--author A] [--since S] [--until U] [--limit N] - query ingested history newest-first; no live git on the query path
                               mine [--repo K] - surface decision-shaped commits as draft ADR candidate notes under Brain/decisions/candidates/ (sha-stable identity, skip-existing)

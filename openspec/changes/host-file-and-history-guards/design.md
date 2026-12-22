@@ -30,11 +30,19 @@ A run stays bounded by `--max-count`, as its documentation says, and reports the
 
 ## Decision 6. Commits passed over earlier
 
-Every incremental run lists the names and parents of the whole history, which reads no commit, and takes each commit that is missing from the store although one of its ancestors is there. The part a bounded first run leaves out has no stored ancestor, so it stays out.
+An incremental run lists the names and parents of the whole history, which reads no commit, and takes each commit that is missing from the store although one of its ancestors is there. The part a bounded first run leaves out has no stored ancestor, so it stays out.
 
-One case is not recognised: a branch that forked before the stored part and was merged inside a skipped range has no stored ancestor. A run with an explicit `--max-count` that reaches back far enough reads it: such a run takes the newest N commits that are missing. That also makes the existing advice to repeat a bounded first run with a larger bound true; before, the repeated run was incremental and read nothing.
+One case is not recognised: a branch that forked before the stored part and was merged inside a skipped range has no stored ancestor. A run with an explicit `--max-count` that reaches back far enough reads it: after such a run the store holds the newest N commits of the history, and only the reads those did not need go to older unread ones. A user who names a bound asks for that many recent commits, so they must not have to wait behind a long backlog; nothing is lost by the order, since the watermark stays while any commit of the range is left. That also makes the existing advice to repeat a bounded first run with a larger bound true; before, the repeated run was incremental and read nothing.
 
-## Decision 7. Other places that were compared
+Commits read late are appended after newer ones. The store keeps its order of appends, and the digest shows its recent commits by their time.
+
+## Decision 7. The look at the whole history is skipped when it is proven empty
+
+Listing the whole history costs about 3 ms for each 1000 commits. A run that finds no commit missing above a stored one writes a digest into its state: of the names of all stored commits and of the replacement refs. While that digest still fits, every commit of the head lies below the watermark, where nothing is missing, or in the range after it, so the run lists the range alone. This also holds for merges and for a rewritten history, and a run that leaves a part of its range keeps the proof.
+
+Any other state makes a run look at everything again: records that came by a sync or are gone, a state file of an earlier version, a commit that could not be parsed, a shallow clone, a grafts file, an explicit bound. The look holds one name per commit and parent in memory, about 100 MB for a million commits. It has no limit, because a limit would make the ingest of such a repository fail or lose its promise.
+
+## Decision 8. Other places that were compared
 
 Writers of files that belong to others: the generic snippet is written in place and keeps mode and link; the bundled plugin, hook and sidecar files are the product's own; backups beside a host file were private already; the configuration writer of the Hermes plugin keeps mode and link already.
 

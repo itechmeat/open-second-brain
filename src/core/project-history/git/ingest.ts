@@ -13,6 +13,9 @@
  * watermark, says what was read, so a history with merges needs no order
  * and an interrupted run nothing of its own. The same look at the store
  * finds the commits an earlier version passed over ({@link unreadCommits}).
+ * That look lists the whole history, so a run that proves there are none
+ * records the state of the store it proved it for ({@link storeCheck});
+ * while the store still is in that state, only `<last>..HEAD` is listed.
  *
  * Two degraded paths both fall back to a FULL re-scan with a reported
  * warning instead of failing or duplicating:
@@ -31,6 +34,7 @@
  * construction, and the only writes land inside the vault.
  */
 
+import { createHash } from "node:crypto";
 import { mkdirSync, rmSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
@@ -40,8 +44,10 @@ import { repoKey as deriveRepoKey } from "./identity.ts";
 import {
   readCommits,
   readCommitsBySha,
+  readHeadSha,
   readHistoryGraph,
   readNewestShas,
+  readParentOverrides,
   readTags,
   revListRange,
   shaExists,
@@ -78,8 +84,9 @@ export interface IngestGitHistoryOptions {
    * The most commits this run reads. Default 1000. A first run and a
    * re-scan take the NEWEST; an incremental run takes the oldest unread
    * ones and leaves the rest to the next run. Named by the caller, it also
-   * says how far back the history is wanted: an incremental run then reads
-   * the newest `maxCount` commits the store does not hold.
+   * says how far back the history is wanted: after an incremental run the
+   * store then holds the newest `maxCount` commits of the history, and only
+   * the reads those did not need go to older unread ones.
    */
   readonly maxCount?: number;
   readonly now?: Date;
@@ -154,6 +161,20 @@ function unreadCommits(
   return unread;
 }
 
+/**
+ * A digest of what the absence of a gap depends on besides the watermark:
+ * the commits stored and the overrides of the history's own parents.
+ * `null` when the history can change in a way this would not show, so that
+ * nothing is taken as proven.
+ */
+function storeCheck(repo: string, known: ReadonlySet<string>): string | null {
+  const overrides = readParentOverrides(repo);
+  if (overrides === null) return null;
+  const hash = createHash("sha256").update(overrides);
+  for (const sha of [...known].toSorted()) hash.update(`\n${sha}`);
+  return hash.digest("hex");
+}
+
 /** Names the commits of `batch` git gave in a form the reader cannot parse; `null` when none. */
 function unparsedWarning(
   batch: ReadonlyArray<string>,
@@ -209,29 +230,51 @@ export function ingestGitHistory(
     sinceSha = probe.state.lastSha;
   }
 
-  const history = readHistoryGraph(repo);
+  const known = new Set(listGitCommits(vault, key).map((commit) => commit.sha));
+  // Nothing is missing up to the watermark, proven by an earlier run for the
+  // very store there is now. Every commit of the head is then either below
+  // the watermark, and stored or left out on purpose, or in the range.
+  const proven = probe.state?.checkedStore;
+  const provenHead =
+    sinceSha !== undefined &&
+    opts.maxCount === undefined &&
+    proven !== undefined &&
+    proven === storeCheck(repo, known)
+      ? readHeadSha(repo)
+      : null;
+  const history = provenHead === null ? readHistoryGraph(repo) : [];
   if (history === null) {
     throw new GitIngestError(`not a git repository (or git unavailable): ${repo}`);
   }
-  const head = history.at(-1)?.sha ?? null;
-  const known = new Set(listGitCommits(vault, key).map((commit) => commit.sha));
+  const head = provenHead ?? history.at(-1)?.sha ?? null;
   let commits: ReadonlyArray<GitCommit> = [];
+  let range: ReadonlySet<string> = new Set();
   if (head !== null && sinceSha !== undefined) {
-    const wanted = new Set(readOrRefuse(revListRange(repo, sinceSha, head), repo));
-    if (opts.maxCount !== undefined) {
-      for (const sha of readOrRefuse(readNewestShas(repo, maxCount), repo)) wanted.add(sha);
-    }
-    const unread = unreadCommits(history, known, wanted);
-    const batch = unread.slice(0, maxCount);
+    range = new Set(readOrRefuse(revListRange(repo, sinceSha, head), repo));
+    const newest = new Set(
+      opts.maxCount === undefined ? [] : readOrRefuse(readNewestShas(repo, maxCount), repo),
+    );
+    const unread =
+      provenHead === null
+        ? unreadCommits(history, known, new Set([...range, ...newest]))
+        : [...range].filter((sha) => !known.has(sha));
+    // The newest ones first when they were asked for, all in the order of the history.
+    const first = unread.filter((sha) => newest.has(sha));
+    const rest = unread.filter((sha) => !newest.has(sha));
+    const chosen = new Set([...first, ...rest].slice(0, maxCount));
+    const batch = unread.filter((sha) => chosen.has(sha));
     commits = readOrRefuse(readCommitsBySha(repo, batch), repo);
     remaining = unread.length - batch.length;
     warning = unparsedWarning(batch, commits);
   } else if (head !== null) {
     commits = readOrRefuse(readCommits(repo, { maxCount }), repo);
     if (commits.length === 0) readOrRefuse(null, repo);
-    for (const { sha } of commits) known.add(sha);
-    remaining = unreadCommits(history, known, new Set()).length;
   }
+  const unparsed = warning !== null && mode === "incremental";
+  for (const { sha } of commits) known.add(sha);
+  // Gaps in the whole history as the store will be after this run.
+  const gaps = unreadCommits(history, known, new Set());
+  if (sinceSha === undefined) remaining = gaps.length;
   if (commits.length >= maxCount && history.length > commits.length && mode !== "incremental") {
     // A bounded initial/rescan walk kept only the NEWEST maxCount
     // commits; older history is outside the watermark and will not
@@ -277,10 +320,11 @@ export function ingestGitHistory(
 
   // Advance the watermark to the head this run read. An INCREMENTAL run
   // that left commits unread keeps the previous one, so they stay inside
-  // the next run's range, and so does one with no head to move to; on a re-scan the prior watermark is the very sha that failed
-  // to resolve, so writing it back would loop the repo through rescan
-  // warnings forever - clear the state instead and let the next run
-  // start clean as an initial walk.
+  // the next run's range, and so does one with no head to move to; on a
+  // re-scan the prior watermark is the very sha that failed to resolve, so
+  // writing it back would loop the repo through rescan warnings forever -
+  // clear the state instead and let the next run start clean as an initial
+  // walk.
   const newest =
     sinceSha === undefined
       ? (commits.at(-1)?.sha ?? null)
@@ -288,7 +332,21 @@ export function ingestGitHistory(
         ? sinceSha
         : (head ?? sinceSha);
   if (newest !== null) {
-    writeGitState(vault, key, { repoPath: repo, lastSha: newest, lastIngestedAt: now });
+    // Proven for the new watermark: no gap at all below the head, or, while
+    // the watermark stays, none outside the range the next run lists again.
+    const proves =
+      !unparsed &&
+      (provenHead !== null ||
+        (newest === head
+          ? gaps.length === 0
+          : history.some(({ sha }) => sha === newest) && gaps.every((sha) => range.has(sha))));
+    const checkedStore = proves ? storeCheck(repo, known) : null;
+    writeGitState(vault, key, {
+      repoPath: repo,
+      lastSha: newest,
+      lastIngestedAt: now,
+      ...(checkedStore === null ? {} : { checkedStore }),
+    });
   } else if (mode === "rescan") {
     rmSync(gitStatePath(vault, key), { force: true });
   }

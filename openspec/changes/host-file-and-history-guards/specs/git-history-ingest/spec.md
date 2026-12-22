@@ -33,3 +33,23 @@ An incremental git ingest SHALL also read a commit reachable from the head that 
 #### Scenario: A bounded first run
 - **WHEN** a first run stored the 2 newest of 6 commits and a run without a named bound follows
 - **THEN** that run stores nothing, and a run with bound 5 stores 3 more
+
+### Requirement: A named bound brings the newest commits
+
+After an incremental git ingest with a named bound N the store SHALL hold the newest N commits of the history that git can give. Other unread commits SHALL be left to the next run.
+
+#### Scenario: A bound below the backlog
+- **WHEN** 8 commits are new and a run names bound 3
+- **THEN** the 3 newest are stored, 5 are reported as left, and the next run without a bound stores them
+
+### Requirement: The whole history is listed only when a gap is possible
+
+An incremental git ingest without a named bound SHALL list only the range after the watermark when an earlier run proved, for the commits the store holds now, that none is missing. In every other case it SHALL look at the whole history.
+
+#### Scenario: Nothing changed but the head
+- **WHEN** a complete run is followed by new commits and another run
+- **THEN** that run lists the range after the watermark only and stores the new commits
+
+#### Scenario: The store changed
+- **WHEN** a stored commit is gone, or a sync brought others, since the last run
+- **THEN** the next run looks at the whole history and reads what is missing

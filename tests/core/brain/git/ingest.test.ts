@@ -15,7 +15,9 @@ import {
   GitIngestError,
   ingestGitHistory,
 } from "../../../../src/core/project-history/git/ingest.ts";
+import { renderGitDigest } from "../../../../src/core/project-history/git/digest.ts";
 import * as reader from "../../../../src/core/project-history/git/reader.ts";
+import * as store from "../../../../src/core/project-history/git/store.ts";
 import {
   appendGitRecords,
   gitStoreDir,
@@ -258,15 +260,137 @@ test("commits an earlier version passed over come back with an ordinary run", ()
   expect(storedShas()).toEqual(all.toSorted());
 });
 
-test("a run interrupted before the mark moved is finished by the next one", () => {
+test("bounded runs after one interrupted before its mark still read everything", () => {
   const all = commitRange(1, 1);
   ingestGitHistory(vault, repo);
-  const before = readGitState(vault, repoKey(repo)).state!;
   all.push(...commitRange(2, 6));
-  ingestGitHistory(vault, repo, { maxCount: 2 });
-  writeGitState(vault, repoKey(repo), before);
-  const res = ingestGitHistory(vault, repo);
-  expect([res.newCommits, res.remainingCommits]).toEqual([3, 0]);
+  // The records are stored, the mark is not: the process ends in between.
+  const write = spyOn(store, "writeGitState").mockImplementationOnce(() => {
+    throw new Error("interrupted");
+  });
+  try {
+    expect(() => ingestGitHistory(vault, repo, { maxCount: 2 })).toThrow("interrupted");
+  } finally {
+    write.mockRestore();
+  }
+  expect(storedShas()).toHaveLength(3);
+  for (let runs = 0; runs < 3; runs += 1) ingestGitHistory(vault, repo, { maxCount: 2 });
+  expect(storedShas()).toEqual(all.toSorted());
+});
+
+test("a named bound gets the newest commits first, and the rest is not lost", () => {
+  const all = commitRange(1, 1);
+  ingestGitHistory(vault, repo);
+  all.push(...commitRange(2, 9));
+  const named = ingestGitHistory(vault, repo, { maxCount: 3 });
+  expect([named.newCommits, named.remainingCommits]).toEqual([3, 5]);
+  expect(storedShas()).toEqual([all[0]!, ...all.slice(-3)].toSorted());
+  expect(ingestGitHistory(vault, repo).newCommits).toBe(5);
+  expect(storedShas()).toEqual(all.toSorted());
+});
+
+test("a commit read late does not pass for the newest", () => {
+  const record = (n: number) => ({
+    kind: "commit" as const,
+    sha: String(n).repeat(40),
+    authorName: "a",
+    authorEmail: "a@example.com",
+    committedAt: `2026-01-0${n}T00:00:00Z`,
+    subject: `c${n}`,
+    body: "",
+    files: [],
+    release: null,
+  });
+  const digest = renderGitDigest({
+    repoKey: "k",
+    repoPath: "/r",
+    commits: [record(1), record(4), record(2), record(3)],
+    tags: [],
+  });
+  expect(digest.match(/\bc\d$/gm)).toEqual(["c4", "c3", "c2", "c1"]);
+});
+
+/** Whether a run listed the whole history. */
+function listsWholeHistory(run: () => unknown): boolean {
+  const graph = spyOn(reader, "readHistoryGraph");
+  try {
+    run();
+    return graph.mock.calls.length > 0;
+  } finally {
+    graph.mockRestore();
+  }
+}
+
+test("the whole history is listed only while a gap is possible", () => {
+  const all = commitRange(1, 3);
+  ingestGitHistory(vault, repo);
+  const key = repoKey(repo);
+  const plain = () => ingestGitHistory(vault, repo);
+  expect(listsWholeHistory(plain)).toBe(false);
+  // New commits, a merge among them, need the range alone.
+  git("checkout", "-q", "-b", "side", "HEAD~1");
+  all.push(...commitRange(10, 11));
+  git("checkout", "-q", "main");
+  git("merge", "-q", "--no-ff", "-m", "merge side", "side");
+  all.push(git("rev-parse", "HEAD"));
+  expect(listsWholeHistory(plain)).toBe(false);
+  expect(storedShas()).toEqual(all.toSorted());
+
+  // The store changed under the mark: records gone, as after a restore or a late sync.
+  const kept = listGitCommits(vault, key).filter((c) => c.sha !== all[1]);
+  rmSync(gitStoreDir(vault, key), { recursive: true, force: true });
+  const state = readGitState(vault, key).state;
+  expect(state).toBeNull();
+  appendGitRecords(vault, key, kept);
+  writeGitState(vault, key, { repoPath: repo, lastSha: all.at(-1)!, lastIngestedAt: "t" });
+  expect(listsWholeHistory(plain)).toBe(true);
+  expect(storedShas()).toEqual(all.toSorted());
+  expect(listsWholeHistory(plain)).toBe(false);
+});
+
+test("a proof for another store, or for a clone cut short, is not used", () => {
+  const all = commitRange(1, 4);
+  ingestGitHistory(vault, repo);
+  const key = repoKey(repo);
+  const proven = readGitState(vault, key).state!;
+  expect(proven.checkedStore).toMatch(/^[0-9a-f]{64}$/);
+  const kept = listGitCommits(vault, key).filter((c) => c.sha !== all[2]);
+  rmSync(gitStoreDir(vault, key), { recursive: true, force: true });
+  appendGitRecords(vault, key, kept);
+  writeGitState(vault, key, proven);
+  expect(ingestGitHistory(vault, repo).newCommits).toBe(1);
+
+  const cut = `${repo}-cut`;
+  git("clone", "-q", "--depth", "2", `file://${repo}`, cut);
+  ingestGitHistory(vault, cut);
+  expect(readGitState(vault, repoKey(cut)).state!.checkedStore).toBeUndefined();
+});
+
+test("a commit git gave in no readable form is named and tried again", () => {
+  const all = commitRange(1, 1);
+  ingestGitHistory(vault, repo);
+  all.push(...commitRange(2, 4));
+  const real = reader.readCommitsBySha;
+  const read = spyOn(reader, "readCommitsBySha").mockImplementationOnce((path, shas) =>
+    real(path, shas)!.filter((commit) => commit.sha !== all[2]),
+  );
+  try {
+    expect(ingestGitHistory(vault, repo).warning).toContain(all[2]!.slice(0, 7));
+  } finally {
+    read.mockRestore();
+  }
+  expect(ingestGitHistory(vault, repo).newCommits).toBe(1);
+  expect(storedShas()).toEqual(all.toSorted());
+});
+
+test("a run that leaves commits keeps the proof for the next one", () => {
+  const all = commitRange(1, 1);
+  ingestGitHistory(vault, repo);
+  all.push(...commitRange(2, 6));
+  // A named bound always looks at everything; the plain run after it need not.
+  expect(listsWholeHistory(() => ingestGitHistory(vault, repo, { maxCount: 2 }))).toBe(true);
+  expect(mark()).toBe(all[0]!);
+  expect(listsWholeHistory(() => ingestGitHistory(vault, repo))).toBe(false);
   expect(storedShas()).toEqual(all.toSorted());
 });
 

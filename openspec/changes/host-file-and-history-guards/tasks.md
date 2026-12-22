@@ -13,6 +13,8 @@
 - [x] 2.2 The watermark moves only over a range read whole; the rest is reported.
 - [x] 2.3 Manual, reference, help text and feature catalogue say so.
 
+- [x] 2.4 A named bound brings the newest commits, the digest orders by commit time, and the whole history is listed only when a gap is possible.
+
 ## 3. Guards
 
 - [x] 3.1 Tests of the migration gate of `brain init` and of the write guards of the explicit upgrade and the git ingest; each fails when its guard is removed.

@@ -1890,7 +1890,8 @@ an incremental run leaves some unread the watermark stays, the run says
 how many are left and the next one reads on. Commits missing above ones
 the store holds, which a bounded run of an earlier version could pass
 over, are read the same way. A first run keeps the newest commits only;
-a later run with a larger `--max-count` reaches further back. A force-pushed or tampered watermark degrades to a
+a later run with a `--max-count` of its own brings the newest that many
+commits first, so a larger one reaches further back. A force-pushed or tampered watermark degrades to a
 reported full re-scan, never to silent loss. Each repo gets one
 deterministic digest note (releases, recent commits, hot files), so
 full-text search can discover the history, while `o2b brain git find`

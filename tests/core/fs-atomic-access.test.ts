@@ -41,6 +41,27 @@ afterEach(() => {
   rmSync(tmp, { recursive: true, force: true });
 });
 
+/** A group other than this process's own that a file can really be given; membership alone does not say so. */
+function assignableGroup(): number | undefined {
+  const own = process.getgid?.();
+  const dir = mkdtempSync(join(tmpdir(), "o2b-fs-group-"));
+  try {
+    return process.getgroups?.().find((gid) => {
+      if (gid === own) return false;
+      const probe = join(dir, "probe");
+      writeFileSync(probe, "");
+      try {
+        chownSync(probe, process.getuid!(), gid);
+        return statSync(probe).gid === gid;
+      } catch {
+        return false;
+      }
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 const modeOf = (path: string) => statSync(path).mode & 0o777;
 
 describe.skipIf(IS_WINDOWS)("the mode of a file that is replaced", () => {
@@ -63,9 +84,7 @@ describe.skipIf(IS_WINDOWS)("the mode of a file that is replaced", () => {
     expect(modeOf(target)).toBe(0o600);
   });
 
-  // A second group of this user is needed to give the file one that a new file would not get.
-  const own = process.getgid?.();
-  const other = process.getgroups?.().find((gid) => gid !== own);
+  const other = assignableGroup();
   test.skipIf(other === undefined)("its group stays with the group's rights", () => {
     const target = join(tmp, "f");
     writeFileSync(target, "before");
