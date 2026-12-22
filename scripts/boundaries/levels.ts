@@ -19,7 +19,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { parseManifest } from "../pack-manifest.ts";
+import { parseManifest } from "../package-files.ts";
 import type { ModuleCounts, ModuleFigures, ModuleLevel } from "./declared.ts";
 import type { GateInputs } from "./gate.ts";
 import { pageExceptions } from "./pages.ts";

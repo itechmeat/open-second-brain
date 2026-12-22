@@ -161,8 +161,11 @@ import { isFileAlreadyExists, renameWithRetry } from "../../fs-atomic.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
 import type { NoteTargetPolicy, WikilinkRetargetPolicy } from "./note-walk.ts";
 import { assertExpectedCount } from "../count-guard.ts";
-import { type NoteLifecycleEffects, type TraceNoteDerivations } from "./destructive-effects.ts";
-import { DERIVATION_SCAN_SCOPE } from "./destructive-effects.ts";
+import {
+  DERIVATION_SCAN_SCOPE,
+  type NoteLifecycleEffects,
+  type TraceNoteDerivations,
+} from "./destructive-effects.ts";
 import { BRAIN_LOG_REL, BRAIN_ROOT_REL } from "../path-constants.ts";
 import {
   classifyRecoverability,

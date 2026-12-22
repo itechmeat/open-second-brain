@@ -39,12 +39,10 @@ interface Route {
   /** The file of the verb, for a verb of the search command. */
   readonly verb?: string;
   readonly exitCode: number;
-  /**
-   * False for the rebuild, which writes the index itself. It exits with 1
-   * here: its writer lease ages against file times, and the tracer freezes
-   * the clock. It has loaded all it needs by then.
-   */
+  /** False for the rebuild, which writes the index itself. */
   readonly indexed?: false;
+  /** True for a run whose clock stands at its launch instead of the fixed instant. */
+  readonly atLaunch?: true;
   /** False for a command that reads no vault. */
   readonly takesVault?: false;
   /** False for a verb that reads no search operation. */
@@ -71,10 +69,13 @@ const ROUTES: ReadonlyArray<Route> = [
   },
   { args: ["search", "index", "--json"], verb: "indexing.ts", exitCode: 0, pin: 498, base: 669 },
   {
+    // A rebuild compares the age of its writer lock with the clock: under the
+    // fixed instant of the other routes the lock can look stale while it is held.
     args: ["search", "reindex", "--json"],
     verb: "indexing.ts",
-    exitCode: 1,
+    exitCode: 0,
     indexed: false,
+    atLaunch: true,
     pin: 502,
     base: 669,
   },
@@ -206,6 +207,9 @@ const ROUTES: ReadonlyArray<Route> = [
   { args: ["brain", "recall-telemetry", "summary", "--json"], exitCode: 0, pin: 360, base: 361 },
 ];
 
+/** The time of the machine, which the fixed test clock does not change. */
+const realNowIso = (): string => new Date(performance.timeOrigin + performance.now()).toISOString();
+
 let template: Fixture;
 const fresh: Fixture[] = [];
 
@@ -234,7 +238,8 @@ describe("the commands of the search module", () => {
         arg.replace("<inputs>", join(f.root, "inputs")).replace("<fixtures>", FIXTURES),
       );
       const vault = (route.takesVault ?? true) ? ["--vault", f.vault] : [];
-      const trace = traceCliRoute([...args, ...vault], env, f.root, ROUTE_NOW_ISO);
+      const now = route.atLaunch === true ? realNowIso() : ROUTE_NOW_ISO;
+      const trace = traceCliRoute([...args, ...vault], env, f.root, now);
       expect(trace.exitCode).toBe(route.exitCode);
       expect(trace.files.includes(OPENER)).toBe(route.opens ?? true);
       if (route.verb !== undefined) {

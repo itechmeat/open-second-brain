@@ -82,7 +82,6 @@ import { requireNextStep } from "../next-step.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import type { NoteOwnerGatePolicy, NoteTargetPolicy, NoteWritePolicy } from "./note-walk.ts";
 import { validateArtifact } from "./write-session/validate.ts";
-import type { WriteSessionError } from "./write-session/types.ts";
 import { renderNoteTemplate, type NoteTemplateVariables } from "./note-template.ts";
 import { recordNoteWrite } from "./write-record.ts";
 import type { PrivacyVerdict } from "../../store/operation-privacy.ts";

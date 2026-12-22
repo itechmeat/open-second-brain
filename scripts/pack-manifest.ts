@@ -3,22 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { atomicWriteFileSync } from "../src/core/fs-atomic.ts";
 import { spawnNpmSync } from "./npm.ts";
-
-export interface PackSizes {
-  packedSize: number;
-  unpackedSize: number;
-}
-
-export interface PackManifest {
-  paths: string[];
-  /**
-   * Paths the package carries when they were built and lacks otherwise
-   * (`? <path>` lines): the stdio forwarder's binaries, which only CI builds
-   * for every platform. A missing one is never an error; an unlisted one is.
-   */
-  optional: string[];
-  ceilings: PackSizes;
-}
+import { normalize, type PackManifest, type PackSizes, parseManifest } from "./package-files.ts";
 
 export const FORBIDDEN_PACKED_PATHS = [
   ".apb/",
@@ -34,10 +19,6 @@ export const FORBIDDEN_PACKED_PATHS = [
   "**/__pycache__/**",
   "*.pyc",
 ] as const;
-
-export function normalize(path: string): string {
-  return path.replaceAll("\\", "/").replace(/^\.\//, "");
-}
 
 /**
  * What a release tarball must carry beyond the manifest: every optional
@@ -191,24 +172,6 @@ export function findLifecycleScripts(packageJson: unknown): string[] {
     .filter((name) => ["preinstall", "install", "postinstall", "prepare"].includes(name))
     .toSorted()
     .map((name) => `forbidden lifecycle script: ${name}`);
-}
-
-export function parseManifest(text: string): PackManifest {
-  let packedSize: number | undefined;
-  let unpackedSize: number | undefined;
-  const paths: string[] = [];
-  const optional: string[] = [];
-  for (const line of text.split(/\r?\n/)) {
-    const packed = line.match(/^# Maximum packed size: (\d+) bytes$/);
-    const unpacked = line.match(/^# Maximum unpacked size: (\d+) bytes$/);
-    if (packed) packedSize = Number(packed[1]);
-    else if (unpacked) unpackedSize = Number(unpacked[1]);
-    else if (line.startsWith("? ")) optional.push(normalize(line.slice(2)));
-    else if (line && !line.startsWith("#")) paths.push(normalize(line));
-  }
-  if (packedSize === undefined || unpackedSize === undefined)
-    throw new Error("package-files.txt must declare both size ceilings");
-  return { paths, optional, ceilings: { packedSize, unpackedSize } };
 }
 
 export function validatePack(input: {

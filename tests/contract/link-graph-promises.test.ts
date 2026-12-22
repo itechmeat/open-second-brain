@@ -53,15 +53,14 @@ function put(vault: string, rel: string, text: string): string {
   return path;
 }
 
-/** Every file under the notes and the signals of `vault`, with its bytes. */
+/** Every file under `vault`, with its bytes. */
 function bytesOf(vault: string): Record<string, string> {
   const out: Record<string, string> = {};
   const walk = (dir: string): void => {
     for (const name of readdirSync(dir).toSorted()) {
       const path = join(dir, name);
       if (statSync(path).isDirectory()) walk(path);
-      else if (name.endsWith(".md"))
-        out[relative(vault, path)] = readFileSync(path).toString("base64");
+      else out[relative(vault, path)] = readFileSync(path).toString("base64");
     }
   };
   if (existsSync(vault)) walk(vault);
@@ -264,11 +263,14 @@ describe("3. graph measurements follow the index revision", () => {
     );
   });
 
-  test("a closed index answers no further measurement", async () => {
+  test("a new revision is measured again, and a closed index answers nothing", async () => {
     const store = await indexed(2, [[0, 1]]);
     expect(graph.graphStats(store).edgeCount).toBe(1);
-    store.bumpIndexRevision();
+    // The links of the open index change: the measure follows at the next revision only.
+    Object.assign(store, { resolvedDocLinkPairs: () => [] });
     expect(graph.graphStats(store).edgeCount).toBe(1);
+    store.bumpIndexRevision();
+    expect(graph.graphStats(store).edgeCount).toBe(0);
     await store.close();
     await store.close();
     expect(() => graph.graphStats(store)).toThrow();
@@ -339,19 +341,27 @@ describe("5. repairs need evidence and confirmation", () => {
     const paths = Array.from({ length: 26 }, (_, i) =>
       putSignal(vault, `orphan-${String(i).padStart(2, "0")}`, `session:gone-${i}#turn-1`),
     );
+    put(vault, "Notes/from.md", "---\nkind: note\n---\n\nText.\n");
+    put(vault, "Notes/to.md", "---\nkind: note\n---\n\nText.\n");
+    // A link a confirmed run would write.
+    const candidates = [
+      {
+        source: "Notes/from.md",
+        target: "Notes/to.md",
+        strength: "explicit_reference",
+        confidence: 1,
+        reason: "named in the text",
+      },
+    ] as const;
+    const lane = { policy, configPath: "unused.yaml", platformDirsEnv: processDirsEnv() };
     const before = bytesOf(vault);
     expect(graph.runOrphanRepair(vault, { policy, nowMs: NOW_MS }).mode).toBe("dry-run");
+    expect(graph.runRepairLane(vault, candidates, lane).written).toBe(1);
     expect(() =>
       graph.runOrphanRepair(vault, { policy, nowMs: NOW_MS, apply: true, confirm: "yes" }),
     ).toThrow(graph.OrphanRepairConfirmationError);
     expect(() =>
-      graph.runRepairLane(vault, [], {
-        policy,
-        configPath: "unused.yaml",
-        platformDirsEnv: processDirsEnv(),
-        apply: true,
-        confirm: "yes",
-      }),
+      graph.runRepairLane(vault, candidates, { ...lane, apply: true, confirm: "yes" }),
     ).toThrow(graph.RepairConfirmationError);
     expect(bytesOf(vault)).toEqual(before);
 
