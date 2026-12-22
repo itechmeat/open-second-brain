@@ -7,6 +7,7 @@
  */
 import { describe, expect, test } from "bun:test";
 
+import { applyRepair } from "../../../../src/core/brain/doctor/repair.ts";
 import { runDoctor } from "../../../../src/core/brain/doctor/run.ts";
 import { collectExplorerData } from "../../../../src/core/brain/explorer.ts";
 import { UNFILTERED_ARTIFACT_REFS } from "../../../../src/core/brain/artifact-ref-view.ts";
@@ -67,6 +68,13 @@ const PREFERENCE_PAGES = ["storePageInPreferenceFolders", "storePagesIn"];
 const SESSION = ["storeMemoryRead", "parseSignal"];
 const ENTITY_SCOPE = ["vaultPageInStatusScope", "ENTITY_STATUS_SCOPE"];
 const INDEX = ["buildBacklinkIndex", "storePagesIn"];
+const DOCTOR = [
+  ...INDEX,
+  ...SESSION,
+  "collectKnownSessionIds",
+  "scanOrphanedSessionRefs",
+  "ORPHAN_SESSION_SITE",
+];
 
 const CONSUMERS: ReadonlyArray<Consumer> = [
   {
@@ -164,14 +172,13 @@ const CONSUMERS: ReadonlyArray<Consumer> = [
   },
   {
     name: "runDoctor",
-    members: [
-      ...INDEX,
-      ...SESSION,
-      "collectKnownSessionIds",
-      "scanOrphanedSessionRefs",
-      "ORPHAN_SESSION_SITE",
-    ],
+    members: DOCTOR,
     run: (policy) => runDoctor(VAULT, { policy, now: NOW, env: {} } as never, CONFIG),
+  },
+  {
+    name: "applyRepair",
+    members: DOCTOR,
+    run: (policy) => applyRepair(VAULT, { policy, env: {}, dryRun: false } as never),
   },
 ];
 
@@ -194,6 +201,37 @@ describe("the operations a link graph consumer reads from its caller are require
     for (const member of members) {
       test(`${name} refuses a policy value without ${member} before any read`, () => {
         const partial: Record<string, unknown> = { ...full };
+        expect(member in partial).toBe(true);
+        delete partial[member];
+        const [typed, message] = refusalOf(() => run(partial as never));
+        expect([typed, message]).toEqual([true, expect.stringContaining(member)]);
+      });
+    }
+  }
+});
+
+describe("the hub thresholds are asked for before any page is read", () => {
+  const SETTINGS = [
+    "loadBrainConfig",
+    "resolveLinkGraph",
+    "BRAIN_LINK_GRAPH_DEFAULTS",
+    "DEFAULT_BRAIN_CONFIG",
+  ];
+  const { ENTITY_STATUS_SCOPE, vaultPageInStatusScope } = testRulePolicy;
+  const readers: Readonly<Record<string, (settings: never) => unknown>> = {
+    auditMoc: (settings) =>
+      auditMoc(VAULT, "pref-a", { policy: testRulePolicy, configPath: CONFIG, settings }),
+    createIdeaHubStager: (settings) =>
+      createIdeaHubStager(CONFIG, {
+        ...(settings as object),
+        ENTITY_STATUS_SCOPE,
+        vaultPageInStatusScope,
+      } as never),
+  };
+  for (const [name, run] of Object.entries(readers)) {
+    for (const member of SETTINGS) {
+      test(`${name} refuses settings without ${member}`, () => {
+        const partial: Record<string, unknown> = { ...linkGraphSettings };
         expect(member in partial).toBe(true);
         delete partial[member];
         const [typed, message] = refusalOf(() => run(partial as never));

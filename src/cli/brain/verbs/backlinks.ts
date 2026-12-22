@@ -1,7 +1,14 @@
 import { defaultConfigPath } from "../../../core/config.ts";
 import { gatedOwnerScopeView } from "../../../core/brain/owner-scope-view.ts";
 import { normaliseWikilinkTarget } from "../../../core/brain/wikilink.ts";
-import { brainVerbContext, fail, openRulePolicy, parse, resolveBrainAgent } from "../helpers.ts";
+import {
+  backlinkIndexOperation,
+  brainVerbContext,
+  fail,
+  openRulePolicy,
+  parse,
+  resolveBrainAgent,
+} from "../helpers.ts";
 import { reachView } from "../../../core/brain/reach-view.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
 
@@ -35,11 +42,7 @@ export async function cmdBrainBacklinks(argv: string[]): Promise<number> {
   // `owner_scope_delivery: off` the view hides nothing and the output is
   // byte-identical.
   const policy = await openRulePolicy();
-  const { buildBacklinkIndex } = await (
-    await import("../../../core/brain/link-graph/index.ts")
-  )
-    .openLinkGraph()
-    .backlinks();
+  const { buildBacklinkIndex } = await backlinkIndexOperation();
   const { storePagesIn } = await (await import("../../../core/rules/index.ts")).openRules().pages();
   const index = buildBacklinkIndex(
     vault,
