@@ -400,6 +400,36 @@ describe("a tree put back into the vault across volumes", () => {
     expect(stopped.cause).toBe(fault);
   });
 
+  test("a resumed removal names the versions it already replaced before a check stops it", () => {
+    const r = heldBack();
+    const replaced = `${r.archive}.replaced`;
+    mkdirSync(join(replaced, "Brain"), { recursive: true });
+    writeFileSync(join(replaced, "Brain", "earlier.md"), "earlier\n");
+    const original = readFileSync(at(r.archive, PAGE), "utf8");
+    r.a.write(PAGE, original.slice(0, 10));
+    let error: unknown;
+    try {
+      removeLegacyTree(r.a.vault, r.a.store(), {
+        agent: "t",
+        force: true,
+        now: new Date(AT),
+      });
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(RemovalStoppedError);
+    const stopped = error as RemovalStoppedError;
+    expect(stopped.replaced).toBe(replaced);
+    expect(stopped.summary).toMatch(/shorter in the vault/);
+  });
+
+  test("a stopped removal summary keeps notes added after construction", () => {
+    const stopped = new RemovalStoppedError("the move stopped", "/state/archive.replaced");
+    stopped.message += "; the gate stays closed";
+    expect(stopped.message).toContain("kept in /state/archive.replaced");
+    expect(stopped.summary).toBe("the move stopped; the gate stays closed");
+  });
+
   test("a page an earlier release put back by half refuses, and changes nothing", () => {
     const r = heldBack();
     const records = r.a.records().length;

@@ -361,21 +361,31 @@ function replacedKept(
   return existsSync(replaced) && !holdsNoFile(replaced) ? replaced : undefined;
 }
 
+/** The clause that names the folder of versions a move replaced, or empty when none. */
+function replacedFolderClause(replaced: string | undefined): string {
+  return replaced === undefined ? "" : `; the versions the move replaced are kept in ${replaced}`;
+}
+
 /** A removal that stopped after a move, with the folder of the versions the move replaced. */
 export class RemovalStoppedError extends Error {
   override readonly name = "RemovalStoppedError";
+  private readonly reason: string;
+
   constructor(
     /** The message without the folder, for a report that names it itself. */
-    readonly summary: string,
+    summary: string,
     readonly replaced: string | undefined,
     cause?: unknown,
   ) {
-    super(
-      replaced === undefined
-        ? summary
-        : `${summary}; the versions the move replaced are kept in ${replaced}`,
-      cause === undefined ? undefined : { cause },
-    );
+    super(summary + replacedFolderClause(replaced), cause === undefined ? undefined : { cause });
+    this.reason = summary;
+  }
+
+  /** The message with any note added after construction, without the folder clause. */
+  get summary(): string {
+    const full = this.reason + replacedFolderClause(this.replaced);
+    if (this.message.startsWith(full)) return this.reason + this.message.slice(full.length);
+    return this.message;
   }
 }
 
@@ -696,6 +706,8 @@ function removeUnderGate(
 ): RemovalResult {
   const { catalogue, roots, resumed, progress } = plan;
   if (resumed !== null) {
+    // An earlier run may have displaced versions already: name them whatever stops this one.
+    progress.archive = resumed.archive;
     refuseCutShort(vault, resumed.archive, roots, catalogue);
     // Half a copy of a file, when the stopped run was in the middle of one.
     for (const staging of [putBackStaging(vault), archiveStaging(resumed.archive)]) {
