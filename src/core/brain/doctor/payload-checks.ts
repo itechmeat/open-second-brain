@@ -20,6 +20,12 @@
  * of them reports a count instead of flooding the report; one finding per
  * oversized SHARD, naming the row count and the worst row.
  *
+ * The refs are bounded to the ones the reader may see before the first
+ * place is named, the places are counted or the cap is applied. Below
+ * local reach no orphan is reported: whether a file is unreferenced is a
+ * fact about every referrer, the withheld ones included, and the file
+ * itself says nothing about who may know of it.
+ *
  * Fail-soft: a payload scan that throws leaves the rest of the report
  * intact, because none of these conditions is structural.
  */
@@ -36,6 +42,7 @@ import {
 } from "../../upkeep/payload-inventory.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
+import { withholdsPrivate } from "./store-check.ts";
 
 /** A stored payload nothing references. */
 export const PAYLOAD_ORPHAN_CODE = "payload-orphan";
@@ -58,10 +65,21 @@ const ROW_ENVELOPE_CHARS = 8_192;
 export const payloadRegistryCheck: DoctorCheck = {
   failSoft: true,
   run(ctx: DoctorCheckContext, out: DoctorFindings): void {
-    const inventory = buildPayloadInventory(ctx.vault);
+    const belowLocal = withholdsPrivate(ctx);
+    const bounded = belowLocal || ctx.readable !== undefined;
+    const inventory = buildPayloadInventory(
+      ctx.vault,
+      bounded
+        ? { readable: ctx.readable ?? (() => true), withholdsPrivate: belowLocal }
+        : undefined,
+    );
+    // At local reach the orphans are those of the whole vault, whoever reads.
+    const orphans = belowLocal
+      ? []
+      : (bounded ? buildPayloadInventory(ctx.vault) : inventory).orphans;
     pushCapped(
       out,
-      inventory.orphans.map((orphan): DoctorIssue => ({
+      orphans.map((orphan): DoctorIssue => ({
         severity: "warning",
         code: PAYLOAD_ORPHAN_CODE,
         path: join(ctx.vault, orphan.path),

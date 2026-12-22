@@ -121,6 +121,24 @@ export interface PayloadInventory {
   readonly missing: ReadonlyArray<MissingPayload>;
 }
 
+/**
+ * What one reader may see of the refs a vault holds. A referrer it leaves
+ * out is asked for before anything is counted, so the inventory names,
+ * orders and counts as the same vault without that referrer.
+ */
+export interface PayloadReaderView {
+  /** Whether the reader may read the page at a vault-relative path. */
+  readonly readable: (rel: string) => boolean;
+  /**
+   * The reader is below local reach: only pages and the shareable rows of
+   * the continuity ledger refer, and a payload's own text only where a
+   * remote caller may read that payload. Every other file (a private or
+   * summary row, a log day, a JSON ledger) can hold the ref of a private
+   * record and carries no visibility of its own to judge it by.
+   */
+  readonly withholdsPrivate: boolean;
+}
+
 /** What a gc pass found and, with `apply`, removed. */
 export interface PayloadGcResult {
   readonly applied: boolean;
@@ -179,16 +197,24 @@ export function listStoredPayloadFiles(
 
 /**
  * Every payload ref the vault holds, keyed by digest, with the files
- * (and ledger rows) that hold it - transitive through the store.
+ * (and ledger rows) that hold it - transitive through the store. With
+ * `view`, the refs one reader may see ({@link PayloadReaderView}).
  */
-export function scanPayloadReferences(vault: string): ReadonlyMap<string, PayloadReferrer[]> {
+export function scanPayloadReferences(
+  vault: string,
+  view?: PayloadReaderView,
+): ReadonlyMap<string, PayloadReferrer[]> {
   const refs = new Map<string, PayloadReferrer[]>();
   const add = (sha256: string, referrer: PayloadReferrer): void => {
     const list = refs.get(sha256);
     if (list === undefined) refs.set(sha256, [referrer]);
     else list.push(referrer);
   };
-  for (const rel of walkTextFiles(vault)) scanFile(vault, rel, add);
+  for (const rel of walkTextFiles(vault)) {
+    scanFile(vault, rel, (sha256, referrer) => {
+      if (view === undefined || refersFor(view, referrer)) add(sha256, referrer);
+    });
+  }
 
   // Transitive pass: a payload reachable from the vault keeps the
   // payloads its own text names. Remote readability is resolved after,
@@ -220,15 +246,34 @@ export function scanPayloadReferences(vault: string): ReadonlyMap<string, Payloa
     }
   }
   for (const [sha256, inner] of contained) {
+    if (view?.withholdsPrivate === true && !remote.has(sha256)) continue;
     const path = posix.join(BRAIN_PAYLOADS_REL, `${sha256}.txt`);
     for (const child of inner) add(child, { path, remoteReadable: remote.has(sha256) });
   }
   return refs;
 }
 
-/** Stored, orphaned and missing payloads in one pass. */
-export function buildPayloadInventory(vault: string): PayloadInventory {
-  const refs = scanPayloadReferences(vault);
+/** Whether a file or a ledger row refers to a payload for this reader. */
+function refersFor(view: PayloadReaderView, referrer: PayloadReferrer): boolean {
+  // Only a ledger row carries a line. A page's verdict is asked last: it
+  // reads the page's frontmatter.
+  if (referrer.line !== undefined) return !view.withholdsPrivate || referrer.remoteReadable;
+  if (view.withholdsPrivate) {
+    if (!referrer.path.endsWith(".md") || referrer.path.startsWith(`${BRAIN_LOG_REL}/`)) {
+      return false;
+    }
+  }
+  return view.readable(referrer.path);
+}
+
+/**
+ * Stored, orphaned and missing payloads in one pass. With `view`, the
+ * referrers are those one reader may see; a payload then counts as an
+ * orphan when only withheld referrers name it, so a caller that passes a
+ * view must not report the orphans.
+ */
+export function buildPayloadInventory(vault: string, view?: PayloadReaderView): PayloadInventory {
+  const refs = scanPayloadReferences(vault, view);
   const files = listStoredPayloadFiles(vault);
   const storedSet = new Set(files.map((file) => file.sha256));
   const stored = files.map((file) => {
