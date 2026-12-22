@@ -28,13 +28,15 @@ import type { PlatformDirsEnv } from "../paths/index.ts";
 import type { Authority } from "../store/constants.ts";
 import {
   chmodSync,
-  constants,
-  copyFileSync,
+  closeSync,
   existsSync,
+  fsyncSync,
   linkSync,
   mkdirSync,
+  openSync,
   readFileSync,
   statSync,
+  writeSync,
 } from "node:fs";
 import { basename, join } from "node:path";
 
@@ -687,7 +689,32 @@ function withSignalId(text: string, id: string): string {
   throw new Error("its frontmatter has no id line that can be changed");
 }
 
-/** Claim `to` exclusively for the bytes of `from`: link, or copy where the filesystem has no links. */
+/** Create `path` exclusively with the bytes of `from` and the source mode. */
+function writeSignalExclusive(path: string, from: string, mode: number): void {
+  const bytes = readFileSync(from);
+  const fd = openSync(path, "wx", mode);
+  let closed = false;
+  try {
+    let written = 0;
+    while (written < bytes.byteLength) written += writeSync(fd, bytes, written);
+    fsyncSync(fd);
+    closeSync(fd);
+    closed = true;
+    if (process.platform !== "win32" && (statSync(path).mode & 0o7777) !== mode) {
+      chmodSync(path, mode);
+    }
+  } catch (err) {
+    if (!closed) closeSync(fd);
+    try {
+      unlinkWithRetry(path);
+    } catch {
+      // A partial page is left for the scan to report.
+    }
+    throw err;
+  }
+}
+
+/** Claim `to` exclusively for the bytes of `from`: link, or create it where the filesystem has no links. */
 function claimSignalName(from: string, to: string, mode: number): void {
   try {
     linkSync(from, to);
@@ -696,15 +723,7 @@ function claimSignalName(from: string, to: string, mode: number): void {
     const code = (err as NodeJS.ErrnoException | null)?.code;
     if (code === undefined || !NO_LINK_CODES.has(code)) throw err;
   }
-  try {
-    copyFileSync(from, to, constants.COPYFILE_EXCL);
-    if (process.platform !== "win32") chmodSync(to, mode);
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException | null)?.code !== "EEXIST" && existsSync(to)) {
-      unlinkWithRetry(to);
-    }
-    throw err;
-  }
+  writeSignalExclusive(to, from, mode);
 }
 
 /** The page under its new id and name; the signal as planned when it needs none. */
@@ -731,8 +750,19 @@ function settleSignalName<T extends { readonly id: string; readonly path: string
     try {
       unlinkWithRetry(sig.path);
     } catch (err) {
-      unlinkWithRetry(path);
-      atomicWriteFileSync(sig.path, text, { expectBefore: renamed, mode, exactMode: true });
+      // The old name is gone already: `path` is then the only copy left.
+      if ((err as NodeJS.ErrnoException | null)?.code === "ENOENT") return { ...sig, path };
+      if (existsSync(sig.path)) {
+        try {
+          unlinkWithRetry(path);
+          atomicWriteFileSync(sig.path, text, { expectBefore: renamed, mode, exactMode: true });
+        } catch (rollbackErr) {
+          throw new Error(
+            `the rename could not be rolled back: ${(rollbackErr as Error).message}`,
+            { cause: err },
+          );
+        }
+      }
       throw err;
     }
     return { ...sig, path };
@@ -819,7 +849,7 @@ function moveConsumedSignals(vault: string | null, plan: PlanState): string[] {
           }
           renameWithRetry(sig.path, dest());
           // Two hard links to one inode do not move under rename(2).
-          if (existsSync(sig.path)) unlinkWithRetry(sig.path);
+          if (existsSync(sig.path) && sameFile(sig.path, dest())) unlinkWithRetry(sig.path);
         },
       });
       moved.push(sig.id);

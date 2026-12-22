@@ -16,6 +16,7 @@ import {
   closeSync,
   existsSync,
   fchmodSync,
+  fstatSync,
   fsyncSync,
   linkSync,
   mkdirSync,
@@ -625,7 +626,7 @@ function withTempFile(
   let committed = false;
   try {
     fd = openSync(tmpPath, "wx", mode);
-    if (exactMode) fchmodSync(fd, mode);
+    if (exactMode && (fstatSync(fd).mode & 0o7777) !== mode) fchmodSync(fd, mode);
     const buf = Buffer.from(contents, "utf8");
     let written = 0;
     while (written < buf.byteLength) {

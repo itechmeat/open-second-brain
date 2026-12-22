@@ -407,18 +407,25 @@ export async function runAgentExecutor(
         env,
       });
     } catch (err) {
-      recordDreamAgentLastRun(
-        {
-          at: new Date().toISOString(),
-          status: "ran",
-          agent: command.label,
-          model: null,
-          answered: 0,
-          ended: (err as Error).message,
-          failed: true,
-        },
-        stateDir,
-      );
+      try {
+        recordDreamAgentLastRun(
+          {
+            at: new Date().toISOString(),
+            status: "ran",
+            agent: command.label,
+            model: null,
+            answered: runs.reduce((n, r) => n + r.answered, 0),
+            ended: err instanceof Error ? err.message : String(err),
+            failed: true,
+          },
+          stateDir,
+        );
+      } catch (recordErr) {
+        process.stderr.write(
+          `warning: could not record the failed dream agent run: ` +
+            `${recordErr instanceof Error ? recordErr.message : String(recordErr)}\n`,
+        );
+      }
       throw err;
     }
     runs.push(session);
