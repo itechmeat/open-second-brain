@@ -138,14 +138,15 @@ First rule: check before the `try`. Second rule, where the operation is obtained
 | `cross-vault.ts`, the session focus and the loop over origins | No focus; an origin that is not reached | Both catches rethrow; an origin that fails for another reason stays a warning |
 | `dangling-targets.ts`, `gap-recall.ts`, `link-ratchet.ts`, `post-write-refresh.ts`, `store-open.ts`, `search.ts` | An unreadable or unmeasured index | Every catch around `resolveSearchConfig`, `Store.open` or a run rethrows |
 | `belief-semantic-load.ts` | A disclosed query failure | The group is loaded and checked before the first provider call |
-| `registry.ts`, `post-rank.ts`, `gap-loop.ts`, `provider-consent.ts`, `result-filters.ts` | None: these catches surround no port call after Decision 2 | No change |
+| `registry.ts`, `post-rank.ts`, `provider-consent.ts`, `result-filters.ts` | None: these catches surround no port call after Decision 2 | No change |
+| `gap-loop.ts` | A recall that failed: the gap task stays open | The catch around the recall rethrows |
 
 Outside search the same rule holds for the catch around a call that takes a port:
 
 - **Commands, tools and libraries rethrow:** the retrieval plan and corpus probes of the tools, `src/core/delivery/store-status.ts`, `src/core/upkeep/hygiene/detectors/dedup.ts` and `document-dedup.ts`, `src/core/maintenance/ensure-current.ts` and the reindex task, the legacy claim and scan files of the store migration, the dream scan, and the context pack.
 - **The doctor** composes P1 once before it runs a check. `chunk-holds-check.ts`, `embeddings-health-check.ts`, `embedding-sunset-check.ts` and `rerank-health-check.ts` rethrow, and so do the three loops that run a check marked fail-soft, so that a finding never stands for a missing operation. `recall-channel-coverage.ts` and `store-integrity.ts` hold no port call.
 - **Runtime notices** (`src/core/brain/runtime-notices.ts`) and the session lifecycle check P1 at their entry, before their blocks of best effort. Status and doctor callers show the refusal.
-- **Hooks** stay fail-open. `hooks/recall-inject.ts`, `hooks/neighbour-updates.ts` and `hooks/gap-promote.ts` compose and check outside their inner catches. `hooks/hygiene-digest.ts` composes P1 in `computeDigest` after its gates and before the scan, outside the catch that leaves the dangling count unmeasured. In all of them the outer catch ends the hook as it does for any failure, and where the hook writes a decision record it records an error rather than an empty result. A test composes the operations of each hook and requires every member, so a missing one fails there.
+- **Hooks** stay fail-open. `hooks/neighbour-updates.ts` and `hooks/gap-promote.ts` compose and check outside their inner catches. `hooks/recall-inject.ts` loads and composes inside one inner `try`, whose catch records an error decision and ends the hook. `hooks/hygiene-digest.ts` composes P1 in `computeDigest` after its gates and before the scan, outside the catch that leaves the dangling count unmeasured. In the others the outer catch ends the hook as it does for any failure, and where the hook writes a decision record it records an error rather than an empty result. A test composes the operations of each hook and requires every member, so a missing one fails there.
 
 `evidence.md` lists every catch around a port call again, one row per place.
 
@@ -227,7 +228,7 @@ A name that only tests or a recorded importer take is in no group. The door forw
 | D, only with the decision rerank | `src/core/decision-model/index.ts`, `src/core/decision-model/open.ts` |
 | K, only when `custody` holds | `index.ts`, `store.ts`, `exec.ts`, `bundle.ts`, `sync-exposure.ts`, `device-token-path.ts`, `token-store.ts`, `crypto.ts`, `owner-copy.ts` and `attestation-paths.ts` of `src/core/brain/secrets/`, `src/core/reliability/audit.ts`, `src/core/agent-identity.ts` |
 | S, part 2 | `index.ts`, `open.ts` and `vocabulary.ts` of `src/core/search/` |
-| T, part 2, commands of the doctor, the health report, the summary, the status and the trigger scan | `belief-semantic-load.ts` of `src/core/search/`, which the group `stamp` loads with the index stamp |
+| T, part 2, commands of the doctor, the health report, the summary, the status, the trigger scan, `brain attest sign`, `brain attest verify` and the live explorer | `belief-semantic-load.ts` of `src/core/search/`, which the group `stamp` loads with the index stamp |
 | U, part 2, `brain status` | `self-heal.ts`, `index-repair.ts` and `entity-refresh.ts` of `src/core/search/`, which the group `maintenance` loads with the freshness status |
 
 The reason is the same for each: the point runs an operation of that module, and the door with its opener is the smallest way to it. Files a part creates by itself, such as a port type file without a value, are not loaded.
