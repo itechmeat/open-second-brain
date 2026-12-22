@@ -196,16 +196,16 @@ export interface RenameRetrySeams {
 /**
  * The id line of a page the human view writer rendered
  * (`view/pages.ts`, `view/topic-pages.ts`), at the start of any line: an
- * owner may have put a property block or a title above it.
+ * owner may have put a property block or a title above it. The writer never
+ * indents it, so an indented one is a quotation in a code block.
  */
-const VIEW_PAGE_LINE_RE =
-  /^\uFEFF?[ \t]*<!-- open-second-brain-view store=\S+ page=\S.*?-->[ \t]*\r?$/mu;
+const VIEW_PAGE_LINE_RE = /^\uFEFF?<!-- open-second-brain-view store=\S+ page=\S.*?-->[ \t]*\r?$/mu;
 /** A line that opens or closes a fenced block, with the fence's own characters. */
 const FENCE_LINE_RE = /^ {0,3}(`{3,}|~{3,})(.*)$/u;
 
 /**
  * Whether `text` is a page of the human view, by the id line the view
- * writer gives it. One quoted in a fenced block is an example: a note that
+ * writer gives it. One quoted in a code block is an example: a note that
  * explains the view stays an ordinary note.
  */
 export function isViewPageText(text: string): boolean {

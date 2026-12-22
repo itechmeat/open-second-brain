@@ -325,6 +325,8 @@ describe("a page reached another way", () => {
       `# The view\n\n\`\`\`markdown\n${line}\n\n# Rules\n\`\`\`\n\nThat is a page.\n`,
       `~~~~\n~~~\n${line}\n~~~~\n`,
       `The line \`${line}\` names it.\n`,
+      `# The view\n\n    ${line}\n\n    # Rules\n`,
+      `# The view\n\n\t${line}\n`,
       "<!-- open-second-brain-view store=S page=\n",
     ]) {
       writeFileSync(note, quoted);
