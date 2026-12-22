@@ -24,6 +24,9 @@ Each row was run in a disposable copy of the tree with one behaviour switched of
 | G4 at the hooks | the line that names the member (`src/core/maintenance/pulse-operations.ts`) | `tests/hooks/pulse-missing-operation.test.ts` | the member is not on standard error; 3 tests fail |
 | G7 | the name of the home folder among the withheld names (`outdated-facts.ts`) | `outdated-server-list.test.ts` | `alice` is shown, expected nothing; 3 tests fail |
 | Direction | an import of the page service in `wake-signal.ts` | `tests/contract/pulse-direction.test.ts` | the edge to `src/core/pages/html-state.ts` is listed |
+| Held brain, web page | the question whether the configuration names the held brain (`src/core/pages/pulse/watch.ts`) | `renumber-store.test.ts` | the other brain's token gets 200 and the other view folder holds `pulse.md`; 2 tests fail |
+| Held brain, page | the view operations bound to the held brain (`src/core/pages/pulse/watch.ts`) | `renumber-store.test.ts` | the other view folder holds `pulse.md`, expected nothing; 2 tests fail |
+| Held brain, change command | the bound command (`src/core/pages/pulse/watch-state.ts`) | `renumber-store.test.ts` | the command of the other brain ran, expected none |
 
 Two findings of these runs:
 

@@ -1566,7 +1566,8 @@ function renderPage(
   const settled = outcome === "page" || (outcome === "nothing" && roleKnown);
   try {
     if (settled) rmSync(pagePendingPath(store), { force: true });
-    else atomicWriteText(pagePendingPath(store), "");
+    // A page that waits for long is noted once, so an idle watch writes nothing.
+    else if (!existsSync(pagePendingPath(store))) atomicWriteText(pagePendingPath(store), "");
   } catch {
     // best effort: the next render pass looks at the page anyway
   }

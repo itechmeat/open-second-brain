@@ -148,6 +148,39 @@ Every record the module appends, a renumber and the end of a session included, a
 - **WHEN** the configuration names another store right after the writer checked it
 - **THEN** the name is in the store the board was read from, and the other store gets nothing
 
+### Requirement: A running service publishes only the brain it holds
+
+The watch service SHALL hold the store and the vault of its start. It SHALL use a web setting, a page folder or the change command only after proving, once the value was read, that the configuration still names both. Otherwise it SHALL write no Markdown page and start no change command; its checks and renumbers SHALL go on in the held store. A configuration that cannot be read proves nothing.
+
+#### Scenario: The configuration names another store
+
+- **WHEN** the service of store A runs with the view folder of A, and the configuration then names store B with another view folder
+- **THEN** the view folder of B stays empty, and the page of A is left for later
+
+#### Scenario: The configuration names another vault
+
+- **WHEN** the configuration names the same store with another vault, token and view folder
+- **THEN** the outcome is the same as for another store, and the state of the web page names the vault
+
+#### Scenario: The change command of another brain
+
+- **WHEN** the dispatcher holds the queue of A while the configuration names B and the change command of B
+- **THEN** it runs nothing and keeps the queue, and the command of A gets the queue once the configuration names A again
+
+### Requirement: The web page closes while the configuration names another brain
+
+At its next check the watch service SHALL close the web page and its open streams, and name the reason once in its log and in the state `watch status` shows. The token of its start SHALL open nothing then, and the page SHALL NOT be served without one. Until that check the applied settings stand. When the configuration names the held brain again, the service SHALL serve by the settings read then and write the page it left.
+
+#### Scenario: Neither token opens the board
+
+- **WHEN** the service of store A runs with the token of A, and the configuration then names store B with another token
+- **THEN** after a check neither token gets the board of A, and the log and the state of the web page name the store of B
+
+#### Scenario: The configuration names the held brain again
+
+- **WHEN** the configuration of A is put back while the service runs
+- **THEN** the token of A gets the board again, and the page of A shows what changed meanwhile
+
 ### Requirement: The board stays in the shared partition
 
 The module SHALL read and write the board and its settings in the shared partition only. A text with a private region SHALL be refused before any record is appended, and a write inside a private operation SHALL be refused. No record of the private partition SHALL reach the board, its snapshot, its index, its page, a session block or the input of the change command.

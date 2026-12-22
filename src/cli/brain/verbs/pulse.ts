@@ -48,6 +48,7 @@ import {
   PULSE_HOST_FACTS,
   PULSE_VIEW_OPERATIONS,
 } from "../../../core/maintenance/pulse-operations.ts";
+import { heldBrain, heldCommandSettings } from "../../../core/pages/pulse/watch-state.ts";
 import { cmdPulseOpen, cmdPulseWatch } from "./pulse-watch.ts";
 import type { McpSharedOps } from "../../mcp-shared.ts";
 import { cmdPulseAdopt, cmdPulseMove, cmdPulseName, cmdPulseOrder } from "./pulse-owner.ts";
@@ -120,7 +121,8 @@ async function cmdTrigger(argv: ReadonlyArray<string>): Promise<number> {
       configPath,
       now: Date.now,
       host: await dispatcherHost(),
-      settings: PULSE_HOST_FACTS,
+      // The command of the brain whose queue this is, also after a switch of the config.
+      settings: heldCommandSettings(PULSE_HOST_FACTS, heldBrain(opened.store, configPath)),
     });
   }
   if (sub !== "test") return usageError(TRIGGER_USAGE);

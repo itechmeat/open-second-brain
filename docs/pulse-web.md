@@ -549,6 +549,14 @@ the listener is refused (`web` `listener-failed`, its message naming
 `pulse_web_token`), and the service, its polling and the Markdown page keep
 working.
 
+The service belongs to the brain it was started for: its store and the
+vault configured then. When the machine configuration names another store or
+vault, the service takes over none of its web settings, its view folder or
+its change command. Within one check it closes the page (`web`
+`listener-failed`, its message naming the other brain), so the earlier token
+opens nothing either, and it serves again when the configuration names its
+own brain. Restart the service to serve the other one.
+
 ### The access token
 
 With `pulse_web_token` set the page answers only with it. `o2b brain pulse

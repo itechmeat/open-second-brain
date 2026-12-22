@@ -24,10 +24,13 @@
  * this very process, while it is registered here.
  */
 
-import { readFileSync, statSync } from "node:fs";
+import { readFileSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import type { StoreHandle } from "../../store/store-open.ts";
+import { resolveVault } from "../../config.ts";
+import { ConfigReadError } from "../../paths/index.ts";
+import { inspectStore, readStoreId, type StoreHandle } from "../../store/store-open.ts";
+import { partitionDir, resolveConfiguredStoreRoot } from "../../store/store-paths.ts";
 import { processDirsEnv } from "../../runtime/platform-dirs.ts";
 import { processAlive } from "../../runtime/process-alive.ts";
 import {
@@ -36,7 +39,7 @@ import {
   readProcessFacts,
 } from "../../runtime/process-identity.ts";
 import { holderLiveness, type HolderProbes } from "../../store/holder-liveness.ts";
-import type { PulsePlaceHost } from "../../pulse/host-facts.ts";
+import type { PulseCommandSettings, PulsePlaceHost } from "../../pulse/host-facts.ts";
 import { namedServerFacts } from "../../pulse/outdated-facts.ts";
 import {
   countOutdatedServers,
@@ -300,6 +303,98 @@ export function servedPulseWebAddress(
 ): string | null {
   const state = runningPulseWatch(store, now);
   return state !== null && state.web === "running" ? state.web_address : null;
+}
+
+/** The brain a long-lived process of the board holds: its store and the vault configured at its start. */
+export interface HeldBrain {
+  readonly store: StoreHandle;
+  /** `null` when the machine config named no vault then: no vault is another one. */
+  readonly vault: string | null;
+}
+
+/** The brain of `store`, held from now on with the vault the machine config at `configPath` names. */
+export function heldBrain(store: StoreHandle, configPath: string | undefined): HeldBrain {
+  try {
+    return { store, vault: resolveVault(configPath) };
+  } catch {
+    return { store, vault: null };
+  }
+}
+
+/** The same folder, by its real path when it can be read. */
+function sameFolder(a: string, b: string): boolean {
+  if (a === b) return true;
+  try {
+    return realpathSync.native(a) === realpathSync.native(b);
+  } catch {
+    return false;
+  }
+}
+
+/** Whether the store found at `root` is `store`: the same identity at the same place. */
+function isHeldStore(root: string, store: StoreHandle): boolean {
+  if (sameFolder(root, store.root)) {
+    try {
+      const id = readStoreId(partitionDir(root, "shared"));
+      return id === null || id === store.storeId;
+    } catch {
+      // The held store's own identity file cannot be read now: no sign of another store.
+      return true;
+    }
+  }
+  try {
+    // An open follows a relocated store: the handle then names the root it was found at.
+    const found = inspectStore(root);
+    return found !== null && found.storeId === store.storeId && sameFolder(found.root, store.root);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Why the machine config at `configPath` no longer names the brain `held`,
+ * `null` while it does. Throws the read's error while the config cannot be
+ * read: it names nothing then, and no value read before is known as this
+ * brain's. A process that goes on reading a config after its start asks this after
+ * it read a web setting, the view folder or the change command and before
+ * it uses one: the value may belong to the other brain. A config that is
+ * read and names no usable store names another one.
+ */
+export function configuredElsewhere(
+  held: HeldBrain,
+  configPath: string | undefined,
+): string | null {
+  try {
+    const vault = resolveVault(configPath);
+    const { root } = resolveConfiguredStoreRoot(configPath, vault);
+    if (!isHeldStore(root, held.store)) return `it names the brain store at ${root}`;
+    return vault === null || held.vault === null || sameFolder(vault, held.vault)
+      ? null
+      : `it names the vault at ${vault}`;
+  } catch (err) {
+    if (err instanceof ConfigReadError) throw err;
+    return err instanceof Error ? err.message : String(err);
+  }
+}
+
+/**
+ * `settings` with a change command that is only ever the one of `held`:
+ * once the machine config names another brain, reading the command throws,
+ * as for a config that cannot be read, so the queue waits and nothing runs.
+ */
+export function heldCommandSettings<T extends Pick<PulseCommandSettings, "pulseCommand">>(
+  settings: T,
+  held: HeldBrain,
+): T {
+  return {
+    ...settings,
+    pulseCommand: (configPath?: string): string | undefined => {
+      const command = settings.pulseCommand(configPath);
+      const elsewhere = configuredElsewhere(held, configPath);
+      if (elsewhere !== null) throw new Error(`it is another brain's: ${elsewhere}`);
+      return command;
+    },
+  };
 }
 
 /** What {@link stopPulseWatchService} did. */
