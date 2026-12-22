@@ -32,22 +32,15 @@
  * the survey could be keyed on.
  */
 
+import type {
+  EmbeddingSunsetSurvey,
+  EmbeddingSunsetVerdict,
+  ResolvedRerankConfig,
+} from "../../search/index.ts";
 import { MissingOperationError } from "../../paths/index.ts";
-import { assertHttpEgressEndpoint } from "../../search/embeddings/http-util.ts";
-import { resolveSearchConfig } from "../../search/search-config.ts";
-import {
-  EMBEDDING_SUNSET,
-  EMBEDDING_SUNSET_SURVEY_HORIZON_DAYS,
-  EMBEDDING_SUNSET_UNDETERMINED_REASON,
-  type EmbeddingSunsetSurvey,
-  type EmbeddingSunsetVerdict,
-} from "../../search/embeddings/sunset.ts";
-import { loadRerankRegistry } from "../../search/rerank/registry.ts";
-import { classifyRerankSunset, RERANK_SUNSET_SURVEY } from "../../search/rerank/sunset.ts";
-import type { ResolvedRerankConfig } from "../../search/index.ts";
 import { envOrConfig } from "../../validate.ts";
 import type { DoctorIssue } from "../types.ts";
-import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
+import type { DoctorCheck, DoctorCheckContext, DoctorFindings, DoctorPolicy } from "./check.ts";
 import { EMBEDDING_SUNSET_WARNING_WINDOW_DAYS } from "./embedding-sunset-check.ts";
 import { pushUncertain } from "../../integrity/index.ts";
 
@@ -140,7 +133,11 @@ const BASE_URL_PLACEHOLDER = `<${BASE_URL_KEY}>`;
  * {@link carriesCredentials} cannot see, so every occurrence of the value is
  * replaced with {@link BASE_URL_PLACEHOLDER} and the rest of the message kept.
  */
-function baseUrlRefusal(rerank: ResolvedRerankConfig, baseUrl: string): string | null {
+function baseUrlRefusal(
+  rerank: ResolvedRerankConfig,
+  baseUrl: string,
+  policy: Pick<DoctorPolicy, "assertHttpEgressEndpoint">,
+): string | null {
   // The opt-out admits any parseable http URL; answer that here so the
   // runtime's once-per-process plain-http warning is not spent by doctor.
   if (rerank.allowInsecureHttp === true) {
@@ -151,12 +148,13 @@ function baseUrlRefusal(rerank: ResolvedRerankConfig, baseUrl: string): string |
     }
   }
   try {
-    assertHttpEgressEndpoint(baseUrl, BASE_URL_KEY, {
+    policy.assertHttpEgressEndpoint(baseUrl, BASE_URL_KEY, {
       allowInsecureHttp: rerank.allowInsecureHttp === true,
       key: ALLOW_INSECURE_HTTP_KEY,
     });
     return null;
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     const message = err instanceof Error ? err.message : String(err);
     return message.split(baseUrl).join(BASE_URL_PLACEHOLDER);
   }
@@ -170,7 +168,7 @@ function endpointGaps(rerank: ResolvedRerankConfig, ctx: DoctorCheckContext): st
   } else if (carriesCredentials(rerank.baseUrl)) {
     gaps.push(CREDENTIALED_BASE_URL);
   } else {
-    const refusal = baseUrlRefusal(rerank, rerank.baseUrl);
+    const refusal = baseUrlRefusal(rerank, rerank.baseUrl, ctx.policy);
     if (refusal !== null) gaps.push(refusal);
   }
   if (blank(rerank.model)) gaps.push(`${MODEL_KEY} is not set`);
@@ -186,7 +184,10 @@ function endpointGaps(rerank: ResolvedRerankConfig, ctx: DoctorCheckContext): st
   // the key itself, so an unset key value is not the name's doing.
   if (!blank(rerank.baseUrl) && !blank(rerank.model) && !blank(rerank.envKey)) return gaps;
   const provider = configuredProviderName(ctx);
-  if (provider !== null && !loadRerankRegistry(ctx.vault).some((p) => p.name === provider)) {
+  if (
+    provider !== null &&
+    !ctx.policy.loadRerankRegistry(ctx.vault).some((p) => p.name === provider)
+  ) {
     gaps.unshift(
       `${PROVIDER_KEY} names ${provider}, which no registered rerank profile carries, so its ` +
         "base URL, model and key variable were not applied",
@@ -220,22 +221,28 @@ function unsurveyedMessage(verdict: EmbeddingSunsetVerdict): string {
   );
 }
 
-function undeterminedMessage(verdict: EmbeddingSunsetVerdict): string {
+function undeterminedMessage(
+  verdict: EmbeddingSunsetVerdict,
+  policy: Pick<
+    DoctorPolicy,
+    "EMBEDDING_SUNSET_SURVEY_HORIZON_DAYS" | "EMBEDDING_SUNSET_UNDETERMINED_REASON"
+  >,
+): string {
   switch (verdict.reason) {
-    case EMBEDDING_SUNSET_UNDETERMINED_REASON.surveyStale:
+    case policy.EMBEDDING_SUNSET_UNDETERMINED_REASON.surveyStale:
       return (
         `the rerank decommission survey covers ${verdict.model} and records no announcement, but ` +
-        `it was reviewed ${verdict.surveyed_at}, more than ${EMBEDDING_SUNSET_SURVEY_HORIZON_DAYS} ` +
+        `it was reviewed ${verdict.surveyed_at}, more than ${policy.EMBEDDING_SUNSET_SURVEY_HORIZON_DAYS} ` +
         "days ago. A negative is a claim about the world and it expires, so this build will not " +
         "report it as a clean bill of health"
       );
-    case EMBEDDING_SUNSET_UNDETERMINED_REASON.surveyEntryMalformed:
+    case policy.EMBEDDING_SUNSET_UNDETERMINED_REASON.surveyEntryMalformed:
       return (
         `the rerank decommission survey entry for ${verdict.model} carries a date this build ` +
         "cannot parse, so no verdict was reached. That is a defect in the shipped table rather " +
         "than in this vault"
       );
-    case EMBEDDING_SUNSET_UNDETERMINED_REASON.modelUnresolved:
+    case policy.EMBEDDING_SUNSET_UNDETERMINED_REASON.modelUnresolved:
       // Unreachable from `run`: a missing model is the endpoint finding
       // and the survey is never consulted for it. Kept as its own arm so
       // the switch stays total over the closed reason vocabulary.
@@ -252,16 +259,15 @@ function undeterminedMessage(verdict: EmbeddingSunsetVerdict): string {
  * check reads, so injecting it makes every verdict reachable from a test
  * without editing the shipped table.
  */
-export function makeRerankHealthCheck(
-  survey: EmbeddingSunsetSurvey = RERANK_SUNSET_SURVEY,
-): DoctorCheck {
+export function makeRerankHealthCheck(survey?: EmbeddingSunsetSurvey): DoctorCheck {
   return {
     failSoft: true,
     run(ctx: DoctorCheckContext, out: DoctorFindings): void {
+      const { policy } = ctx;
       const path = ctx.configPath ?? ctx.vault;
       let rerank: ResolvedRerankConfig;
       try {
-        rerank = resolveSearchConfig({
+        rerank = policy.resolveSearchConfig({
           vault: ctx.vault,
           configPath: ctx.configPath,
           protectToOwner: ctx.protectToOwner,
@@ -298,11 +304,15 @@ export function makeRerankHealthCheck(
       // condition.
       if (rerank.model === null || blank(rerank.model)) return;
 
-      const verdict = classifyRerankSunset(rerank.model, ctx.now.getTime(), survey);
+      const verdict = policy.classifyRerankSunset(
+        rerank.model,
+        ctx.now.getTime(),
+        survey ?? policy.RERANK_SUNSET_SURVEY,
+      );
       switch (verdict.state) {
-        case EMBEDDING_SUNSET.noneAnnounced:
+        case policy.EMBEDDING_SUNSET.noneAnnounced:
           return;
-        case EMBEDDING_SUNSET.announced:
+        case policy.EMBEDDING_SUNSET.announced:
           if ((verdict.days_remaining ?? 0) > EMBEDDING_SUNSET_WARNING_WINDOW_DAYS) return;
           out.issues.push({
             severity: "warning",
@@ -312,18 +322,18 @@ export function makeRerankHealthCheck(
             message: announcedMessage(verdict),
           } satisfies DoctorIssue);
           return;
-        case EMBEDDING_SUNSET.unsurveyed:
+        case policy.EMBEDDING_SUNSET.unsurveyed:
           pushUncertain(out.uncertain, {
             code: RERANK_MODEL_SUNSET_UNSURVEYED_CODE,
             path,
             message: unsurveyedMessage(verdict),
           });
           return;
-        case EMBEDDING_SUNSET.undetermined:
+        case policy.EMBEDDING_SUNSET.undetermined:
           pushUncertain(out.uncertain, {
             code: RERANK_MODEL_SUNSET_UNDETERMINED_CODE,
             path,
-            message: undeterminedMessage(verdict),
+            message: undeterminedMessage(verdict, policy),
           });
           return;
       }

@@ -5,12 +5,10 @@
  * inject time, and which sections would relieve it.
  */
 
+import { MissingOperationError } from "../../paths/index.ts";
 import { existsSync } from "node:fs";
 
 import { parseFrontmatter } from "../../vault.ts";
-import { computeActiveBudgetPressure } from "../../rules/active-budget-pressure.ts";
-import { compiledDigestPath } from "../../rules/compiled-digest-path.ts";
-import { INJECT_BUDGET_CHARS_DEFAULT } from "../policy/config-exports.ts";
 import type { DoctorCheck } from "./check.ts";
 
 /**
@@ -29,13 +27,14 @@ import type { DoctorCheck } from "./check.ts";
  */
 export const activeBudgetPressureCheck: DoctorCheck = {
   failSoft: true,
-  run({ vault, config }, { issues }) {
+  run({ vault, config, policy }, { issues }) {
     // The vault file on an unswitched machine, the device-local digest
     // cache the session start reads on a switched one.
     let path: string;
     try {
-      path = compiledDigestPath(vault, "active");
-    } catch {
+      path = policy.compiledDigestPath(vault, "active");
+    } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
       return;
     }
     if (!existsSync(path)) return;
@@ -47,8 +46,8 @@ export const activeBudgetPressureCheck: DoctorCheck = {
       // rewrites; not this probe's concern.
       return;
     }
-    const budget = config?.active?.inject_budget_chars ?? INJECT_BUDGET_CHARS_DEFAULT;
-    const pressure = computeActiveBudgetPressure(body.trim(), budget);
+    const budget = config?.active?.inject_budget_chars ?? policy.INJECT_BUDGET_CHARS_DEFAULT;
+    const pressure = policy.computeActiveBudgetPressure(body.trim(), budget);
     if (pressure.status === "healthy") return; // quiet on healthy vaults
 
     const pct = Math.round(pressure.fillRate * 100);

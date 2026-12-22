@@ -44,7 +44,6 @@ import {
   legacyTreeRemovedRecords,
   standingDoneRecords,
 } from "../../store-migration/migration-records.ts";
-import { readRemovalMarker } from "../../rules/gates/legacy-archive.ts";
 import { cohortStatusHere, migrationStoreHere } from "../../store-migration/cohort-here.ts";
 import type { CohortStatus } from "../../store-migration/cohort-status.ts";
 import { legacyDeviceEvidence } from "../../store-migration/device-evidence.ts";
@@ -71,6 +70,7 @@ import type {
   DoctorCheck,
   DoctorCheckContext,
   DoctorFindings,
+  DoctorPolicy,
   StoreSideCheckContext,
   StoreSideDoctorCheck,
 } from "./check.ts";
@@ -240,14 +240,14 @@ function transitionFindings(ctx: DoctorCheckContext, out: DoctorFindings): void 
   const brain = join(ctx.vault, BRAIN_ROOT_REL);
   if (!pathPresent(ctx.vault, brain)) return;
   const vaultId = readVaultIdentity(ctx.vault)?.vault_id ?? null;
-  const removedHere = readRemovalMarker(store, ctx.vault) !== null;
+  const removedHere = ctx.policy.readRemovalMarker(store, ctx.vault) !== null;
   // A record of another vault's removal must not match a tree with no
   // identity marker (the marker sat in the removed tree): with no id, only
   // this vault's own removal marker counts.
   const removedAnywhere =
     vaultId !== null && legacyTreeRemovedRecords(store).some((r) => r.body["vault_id"] === vaultId);
   if (removedHere || removedAnywhere) {
-    const returning = retiredBySilenceWriting(ctx.vault, store, vaultId);
+    const returning = retiredBySilenceWriting(ctx.vault, store, vaultId, ctx.policy);
     if (returning !== null) {
       out.issues.push({
         severity: "warning",
@@ -397,6 +397,7 @@ function retiredBySilenceWriting(
   vault: string,
   store: StoreHandle,
   vaultId: string | null,
+  policy: Pick<DoctorPolicy, "readRemovalMarker">,
 ): Returning | null {
   const retired = new Map<string, number | null>();
   const note = (list: unknown, days: unknown): void => {
@@ -413,7 +414,7 @@ function retiredBySilenceWriting(
       }
     }
   }
-  note(readRemovalMarker(store, vault)?.retired_by_silence, null);
+  note(policy.readRemovalMarker(store, vault)?.retired_by_silence, null);
   const writing = [...legacyDeviceEvidence(vault).keys()].filter((d) => retired.has(d)).toSorted();
   if (writing.length === 0) return null;
   return { devices: writing, thresholdDays: retired.get(writing[0]!) ?? null };

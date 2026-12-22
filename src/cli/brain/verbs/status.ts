@@ -10,11 +10,10 @@ import {
   brainVerbContext,
   fail,
   parse,
-  openRulePolicy,
   doctorReadOperations,
+  openRulePolicy,
   snapshotHygieneScan,
 } from "../helpers.ts";
-import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { loadDiagnosticHost } from "../../../core/serving/index.ts";
@@ -44,6 +43,11 @@ export async function cmdBrainStatus(argv: string[]): Promise<number> {
   try {
     const policy = { ...(await openRulePolicy()), ...(await doctorReadOperations()) };
     const searchOperations = await searchConfigOperations(config);
+    const { runDoctor } = await (
+      await import("../../../core/brain/doctor/index.ts")
+    )
+      .openDoctor()
+      .pass();
     snapshot = await buildOperatorSnapshot(vault, {
       policy,
       platformDirsEnv: processDirsEnv(),

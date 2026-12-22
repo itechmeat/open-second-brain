@@ -42,6 +42,8 @@ interface Route {
   readonly args: ReadonlyArray<string>;
   readonly opens: boolean;
   readonly pin: number;
+  /** Files the command must not load, when it needs only a part of a module. */
+  readonly without?: RegExp;
   readonly base: number;
   /** What the JSON answer holds; absent for a command that answers in text. */
   readonly answer?: Record<string, unknown>;
@@ -153,7 +155,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["summary", "--skip-dream", "--json"],
     opens: true,
-    pin: 1003,
+    pin: 989,
     base: 1088,
     answer: { ok: true },
   },
@@ -175,7 +177,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["doctor", "--json"],
     opens: true,
-    pin: 993,
+    pin: 968,
     base: 1068,
     answer: {},
     exitCode: 1,
@@ -183,14 +185,14 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["doctor", "--repair", "--json"],
     opens: true,
-    pin: 993,
+    pin: 961,
     base: 1068,
     answer: {},
   },
   {
     args: ["health"],
     opens: true,
-    pin: 958,
+    pin: 945,
     base: 1038,
     exitCode: 1,
     says: "[ERROR]",
@@ -198,14 +200,23 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["status", "--json"],
     opens: true,
-    pin: 1038,
+    pin: 1035,
     base: 1114,
+    answer: {},
+  },
+  {
+    // Only a scan opens the doctor.
+    args: ["trigger", "list", "--json"],
+    opens: false,
+    pin: 419,
+    base: 939,
+    without: /^src\/core\/brain\/doctor\//u,
     answer: {},
   },
   {
     args: ["trigger", "scan", "--json"],
     opens: true,
-    pin: 966,
+    pin: 953,
     base: 1046,
     answer: {},
   },
@@ -214,7 +225,7 @@ const ROUTES: ReadonlyArray<Route> = [
     // The fixture holds a page the graph refuses, so the live view stops before it serves.
     exitCode: 1,
     opens: true,
-    pin: 1034,
+    pin: 701,
     base: 1119,
     says: "could not be parsed, so the graph would be incomplete",
   },
@@ -233,7 +244,9 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["vitals", "--json"],
     opens: false,
-    pin: 926,
+    pin: 552,
+    // The scorecard reads the semantic report, not a pass.
+    without: /^src\/core\/brain\/doctor\/(?:run|repair|installation-checks)\.ts$/u,
     base: 1015,
     answer: {},
   },
@@ -262,7 +275,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["doctor", "--repair", "--apply", "--yes", "--json"],
     opens: true,
-    pin: 993,
+    pin: 961,
     base: 1068,
     answer: {},
   },
@@ -347,6 +360,7 @@ describe("the commands that hand notes operations to other modules", () => {
         `brain ${route.args.join(" ")}: ${trace.files.length} files (before ${route.base})`,
       );
       expect(trace.files.includes(NOTES_OPENER)).toBe(route.opens);
+      expect(trace.files.filter((file) => route.without?.test(file) === true)).toEqual([]);
       expect(trace.files.length).toBeLessThanOrEqual(route.pin);
       expect(route.pin).toBeLessThanOrEqual(route.base);
     });

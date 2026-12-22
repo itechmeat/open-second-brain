@@ -127,7 +127,7 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
   [
     "doctor/records readAllPreferenceRecords",
     (vault) =>
-      readAllPreferenceRecords(vault)
+      readAllPreferenceRecords(vault, testRulePolicy)
         .map((r) => ({ path: r.path, pref: r.pref }))
         .toSorted((a, b) => a.path.localeCompare(b.path)),
   ],
@@ -205,7 +205,8 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
     (vault) =>
       computeVaultVitals(vault, {
         operations: vitalsPort,
-        semanticHealth: (target) => computeSemanticHealth(target, defaultConfigPath()),
+        semanticHealth: (target) =>
+          computeSemanticHealth(target, defaultConfigPath(), { policy: testRulePolicy }),
       }),
   ],
   [
@@ -223,7 +224,7 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
         configPath: defaultConfigPath(),
       }).findings.map((f) => f.id),
   ],
-  ["remediation collectDriftedSlugs", (vault) => collectDriftedSlugs(vault)],
+  ["remediation collectDriftedSlugs", (vault) => collectDriftedSlugs(vault, testRulePolicy)],
   [
     "retention buildRetentionReview",
     (vault) => buildRetentionReview(vault, { now: FIXTURE_NOW }).recommendations,
@@ -386,7 +387,11 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
   ],
   [
     "semantic-health computeSemanticHealth",
-    (vault) => computeSemanticHealth(vault, defaultConfigPath(), { now: FIXTURE_NOW }),
+    (vault) =>
+      computeSemanticHealth(vault, defaultConfigPath(), {
+        now: FIXTURE_NOW,
+        policy: testRulePolicy,
+      }),
   ],
 ];
 
@@ -593,7 +598,7 @@ describe("legacy record listing order", () => {
         const dirs = brainDirs(env.vault);
         return {
           listed: [readdirSync(dirs.preferences), readdirSync(dirs.retired)],
-          preferences: readAllPreferenceRecords(env.vault).map((r) => r.pref.id),
+          preferences: readAllPreferenceRecords(env.vault, testRulePolicy).map((r) => r.pref.id),
           retired: readAllRetiredRecords(env.vault, testRulePolicy).map((r) => r.retired.id),
         };
       },

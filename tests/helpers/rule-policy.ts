@@ -22,6 +22,13 @@ import type {
   PreferencePagePolicy,
   RepairLinkPolicy,
 } from "../../src/core/brain/link-graph/index.ts";
+import type {
+  DoctorReadsPort,
+  DoctorUpkeepPort,
+  DoctorRepairPort,
+} from "../../src/core/brain/doctor/index.ts";
+import { openSearch } from "../../src/core/search/index.ts";
+import { openUpkeep } from "../../src/core/upkeep/index.ts";
 import type { RuleCallerPort, RulesUpkeepWorkGroup } from "../../src/core/rules/index.ts";
 import type {
   DeadLetterPort,
@@ -156,6 +163,9 @@ export const testRulePolicy: RuleCallerPort &
   LinkGraphCallerOperations &
   HygieneMembersPort &
   RulesUpkeepWorkGroup &
+  DoctorReadsPort &
+  DoctorUpkeepPort &
+  DoctorRepairPort &
   DeadLetterPort &
   LintPreferencesPort &
   PageDuplicatesPort &
@@ -163,7 +173,17 @@ export const testRulePolicy: RuleCallerPort &
   PayloadReferencesPort &
   StoreMemoryPort &
   RecordReads = {
-  ...(await openRules().groups("upkeepWork", "upkeepRecovery")),
+  ...(await policy.diagnosticSettings()),
+  ...(await policy.diagnosticSignals()),
+  ...(await openRules().groups(
+    "upkeepWork",
+    "upkeepRecovery",
+    "diagnosticReads",
+    "diagnosticWork",
+  )),
+  ...(await openClaims().diagnosticReads()),
+  ...(await openSearch().diagnostics()),
+  ...(await openUpkeep().groups("payloads", "staleDependencies", "storageSizes")),
   memoryFromStore: rules.memoryFromStore,
   preferencesStoreOnly: rules.preferencesStoreOnly,
   resolveVault,

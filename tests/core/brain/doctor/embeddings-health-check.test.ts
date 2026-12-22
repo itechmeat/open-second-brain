@@ -110,6 +110,7 @@ function run(
   const uncertain: DoctorUncertainEntry[] = [];
   makeEmbeddingsHealthCheck(probe).run(
     {
+      policy: testRulePolicy,
       vault,
       now,
       configPath: configOverride ?? configPath,
@@ -253,6 +254,7 @@ describe("the probe reads the index the context names", () => {
       return snapshot({ staleEmbeddings: 2 });
     }).run(
       {
+        policy: testRulePolicy,
         vault,
         now: NOW,
         configPath,

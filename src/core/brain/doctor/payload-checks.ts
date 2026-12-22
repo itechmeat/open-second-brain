@@ -29,14 +29,6 @@
 
 import { join } from "node:path";
 
-import {
-  BRAIN_SESSION_PAYLOAD_DEFAULTS,
-  resolveSessionPayloadPolicy,
-} from "../policy/config-exports.ts";
-import {
-  buildPayloadInventory,
-  findOversizedContinuityRows,
-} from "../../upkeep/payload-inventory.ts";
 import type { DoctorIssue } from "../types.ts";
 import { withholdsPrivate } from "./store-check.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
@@ -64,7 +56,13 @@ const ROW_ENVELOPE_CHARS = 8_192;
 export const payloadRegistryCheck: DoctorCheck = {
   failSoft: true,
   run(ctx: DoctorCheckContext, out: DoctorFindings): void {
-    const inventory = buildPayloadInventory(ctx.vault, ctx.configPath, ctx.policy, [], true);
+    const inventory = ctx.policy.buildPayloadInventory(
+      ctx.vault,
+      ctx.configPath,
+      ctx.policy,
+      [],
+      true,
+    );
     const local = !withholdsPrivate(ctx);
     // Below local reach a gap in the private partition or in this machine's
     // own state is not told of, and neither is it counted.
@@ -126,10 +124,10 @@ export const payloadRegistryCheck: DoctorCheck = {
 
     const policy =
       ctx.config !== undefined
-        ? resolveSessionPayloadPolicy(ctx.config)
-        : BRAIN_SESSION_PAYLOAD_DEFAULTS;
+        ? ctx.policy.resolveSessionPayloadPolicy(ctx.config)
+        : ctx.policy.BRAIN_SESSION_PAYLOAD_DEFAULTS;
     const bound = policy.max_text_chars * 2 + ROW_ENVELOPE_CHARS;
-    for (const shard of findOversizedContinuityRows(ctx.vault, bound)) {
+    for (const shard of ctx.policy.findOversizedContinuityRows(ctx.vault, bound)) {
       out.issues.push({
         severity: "warning",
         code: CONTINUITY_ROW_OVERSIZED_CODE,

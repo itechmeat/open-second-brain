@@ -32,7 +32,6 @@ const openerTypes = [
 
 const NO_ROOM = "the route has no room for the door and the opener";
 const DELIVERY = "a synchronous reader; ends when `core/delivery` is declared";
-const DOCTOR = "ends when the doctor receives the group from its caller";
 
 /** Every edge of a shipped file past the door, with its disposition. */
 const RECORDED: Readonly<Record<string, string>> = {
@@ -43,11 +42,6 @@ const RECORDED: Readonly<Record<string, string>> = {
   "src/cli/brain/verbs/storage.ts -> storage/forecast.ts": NO_ROOM,
   "src/cli/brain/verbs/storage.ts -> storage/report.ts": NO_ROOM,
   "src/cli/brain/verbs/watchdog.ts -> watchdog.ts": NO_ROOM,
-  "src/core/brain/doctor/payload-checks.ts -> payload-inventory.ts": DOCTOR,
-  "src/core/brain/doctor/run.ts -> stale-dependency.ts": DOCTOR,
-  "src/core/brain/doctor/stale-dependency-check.ts -> hygiene/stale-dependency-join.ts": DOCTOR,
-  "src/core/brain/doctor/storage-capacity.ts -> storage/forecast.ts": DOCTOR,
-  "src/core/brain/doctor/storage-capacity.ts -> storage/usage.ts": DOCTOR,
   "src/core/brain/review-candidates.ts -> page-lint.ts": NO_ROOM,
   "src/core/brain/session-recall.ts -> hygiene/session-recall-search.ts": NO_ROOM,
   "src/core/delivery/anticipatory-cache.ts -> hygiene/session-recall-search.ts": NO_ROOM,

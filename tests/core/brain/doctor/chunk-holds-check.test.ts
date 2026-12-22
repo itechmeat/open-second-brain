@@ -37,8 +37,8 @@ import {
   chunkHoldsCheck,
   makeChunkHoldsCheck,
   type ChunkHoldsProbe,
-  type HeldChunkDocRow,
 } from "../../../../src/core/brain/doctor/chunk-holds-check.ts";
+import type { HeldChunkDocRow } from "../../../../src/core/search/index.ts";
 import { DOCTOR_EXIT_EXCLUSIONS } from "../../../../src/core/brain/doctor/exits.ts";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { runDoctor } from "../../../../src/core/brain/doctor/run.ts";
@@ -94,6 +94,7 @@ function run(probe: ChunkHoldsProbe, extra: Partial<DoctorCheckContext> = {}): D
   const uncertain: never[] = [];
   makeChunkHoldsCheck(probe).run(
     {
+      policy: testRulePolicy,
       vault,
       now: NOW,
       configPath,

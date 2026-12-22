@@ -13,7 +13,6 @@
  */
 
 import { MissingOperationError } from "../../paths/index.ts";
-import { computeTrustVerdict } from "../../rules/trust/compute-trust-verdict.ts";
 import type { TrustVerdict } from "../types.ts";
 import type { DoctorFindings, InstallationChecks, StoreSideDoctorCheck } from "./check.ts";
 import { adoptConflictsCheck } from "./adopt-conflicts-check.ts";
@@ -78,6 +77,7 @@ export function runStoreSideDoctor(
 ): RunDoctorResult {
   const findings: DoctorFindings = { issues: [], uncertain: [] };
   const ctx = {
+    policy: opts.policy,
     vault,
     now: opts.now ?? new Date(),
     dbPath: opts.dbPath,
@@ -106,7 +106,7 @@ export function runStoreSideDoctor(
   }
   const warnings = findings.issues.filter((i) => i.severity === "warning");
   const errors = findings.issues.filter((i) => i.severity === "error");
-  const trustVerdict: TrustVerdict = computeTrustVerdict({
+  const trustVerdict: TrustVerdict = opts.policy.computeTrustVerdict({
     doctorWarnings: warnings,
     doctorErrors: errors,
     dreamWarnings: [],

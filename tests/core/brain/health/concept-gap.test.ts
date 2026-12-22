@@ -11,10 +11,19 @@
 
 import { describe, expect, test } from "bun:test";
 
-import {
-  detectConceptGaps,
-  latestEntryMsByTerm,
-} from "../../../../src/core/brain/doctor/health/concept-gap.ts";
+import * as conceptGap from "../../../../src/core/brain/doctor/health/concept-gap.ts";
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+
+const detectConceptGaps = (
+  principles: ReadonlyArray<string>,
+  coveredTopics: ReadonlyArray<string>,
+  opts: { readonly minFrequency: number },
+) => conceptGap.detectConceptGaps(principles, coveredTopics, opts, testRulePolicy);
+
+const latestEntryMsByTerm = (
+  principles: ReadonlyArray<string>,
+  dates: ReadonlyArray<string | null> | undefined,
+) => conceptGap.latestEntryMsByTerm(principles, dates, testRulePolicy);
 
 describe("detectConceptGaps", () => {
   test("flags an entity recurring across enough distinct principles", () => {

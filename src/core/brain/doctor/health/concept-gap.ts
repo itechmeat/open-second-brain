@@ -13,8 +13,11 @@
  * Frequency + structure only, no vocabulary list. Pure and deterministic.
  */
 
-import { extractEntities } from "../../../search/entities.ts";
+import type { DoctorPolicy } from "../check.ts";
 import { tokenise, parseIsoUtc } from "../../../text/index.ts";
+
+/** The extractor of the names a text holds, from the caller. */
+export type EntityExtraction = Pick<DoctorPolicy, "extractEntities">;
 
 export interface ConceptGapFinding {
   readonly term: string;
@@ -37,6 +40,7 @@ export function detectConceptGaps(
   principles: ReadonlyArray<string>,
   coveredTopics: ReadonlyArray<string>,
   opts: DetectConceptGapsOptions,
+  entities: EntityExtraction,
 ): ConceptGapFinding[] {
   // Topic slugs are kebab/snake-cased ("kanban-grooming"); the shared
   // tokeniser keeps `-`/`_` inside tokens, so split slug separators
@@ -51,7 +55,7 @@ export function detectConceptGaps(
   for (const principle of principles) {
     // extractEntities dedupes within a single text, so each entity is
     // counted at most once per corpus entry (document frequency).
-    for (const entity of extractEntities(principle)) {
+    for (const entity of entities.extractEntities(principle)) {
       docFreq.set(entity, (docFreq.get(entity) ?? 0) + 1);
     }
   }
@@ -80,13 +84,14 @@ export function detectConceptGaps(
 export function latestEntryMsByTerm(
   principles: ReadonlyArray<string>,
   dates: ReadonlyArray<string | null> | undefined,
+  entities: EntityExtraction,
 ): Map<string, number> {
   const out = new Map<string, number>();
   for (let index = 0; index < principles.length; index++) {
     const rawDate = dates?.[index] ?? null;
     const parsed = rawDate === null ? Number.NaN : parseIsoUtc(rawDate);
     const entryMs = Number.isFinite(parsed) ? parsed : Number.POSITIVE_INFINITY;
-    for (const entity of extractEntities(principles[index]!)) {
+    for (const entity of entities.extractEntities(principles[index]!)) {
       const prior = out.get(entity);
       if (prior === undefined || entryMs > prior) out.set(entity, entryMs);
     }

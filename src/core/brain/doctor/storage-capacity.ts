@@ -31,14 +31,8 @@
  * gate does: the aggregate is advisory, the census is the fact.
  */
 
-import { resolveStorage } from "../policy/config-exports.ts";
+import type { StorageForecastTier } from "../../upkeep/index.ts";
 import { TRANSPORT_REACH } from "../../graph/transport-reach.ts";
-import {
-  STORAGE_FORECAST_TIER,
-  forecastStorageUsage,
-  type StorageForecastTier,
-} from "../../upkeep/storage/forecast.ts";
-import { measureStorageUsage } from "../../upkeep/storage/usage.ts";
 import { brainDirs } from "../paths.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 import { pushUncertain } from "../../integrity/index.ts";
@@ -68,7 +62,7 @@ export const storageCapacityCheck: DoctorCheck = {
   failSoft: true,
   run(ctx: DoctorCheckContext, out: DoctorFindings): void {
     if (ctx.config === undefined) return;
-    const storage = resolveStorage(ctx.config);
+    const storage = ctx.policy.resolveStorage(ctx.config);
     if (storage.cap_bytes === null) return;
 
     // The whole-vault reading is a local-reach fact (`brain_storage`'s
@@ -88,7 +82,7 @@ export const storageCapacityCheck: DoctorCheck = {
       return;
     }
 
-    const usage = measureStorageUsage(ctx.vault, {
+    const usage = ctx.policy.measureStorageUsage(ctx.vault, {
       now: ctx.now,
       ...(ctx.dbPath !== undefined ? { storePath: ctx.dbPath } : {}),
       configPath: ctx.configPath,
@@ -106,7 +100,7 @@ export const storageCapacityCheck: DoctorCheck = {
       return;
     }
 
-    const forecast = forecastStorageUsage(ctx.vault, {
+    const forecast = ctx.policy.forecastStorageUsage(ctx.vault, {
       capBytes: storage.cap_bytes,
       latestUsage: usage,
       warnPercent: storage.warn_percent,
@@ -114,7 +108,7 @@ export const storageCapacityCheck: DoctorCheck = {
       warnDays: storage.warn_days,
       criticalDays: storage.critical_days,
     });
-    if (forecast.tier === STORAGE_FORECAST_TIER.critical) {
+    if (forecast.tier === ctx.policy.STORAGE_FORECAST_TIER.critical) {
       out.issues.push({
         severity: "error",
         code: STORAGE_CAPACITY_CRITICAL_CODE,
@@ -125,7 +119,7 @@ export const storageCapacityCheck: DoctorCheck = {
       });
       return;
     }
-    if (forecast.tier === STORAGE_FORECAST_TIER.warn) {
+    if (forecast.tier === ctx.policy.STORAGE_FORECAST_TIER.warn) {
       out.issues.push({
         severity: "warning",
         code: STORAGE_CAPACITY_WARN_CODE,

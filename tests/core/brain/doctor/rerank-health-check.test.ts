@@ -121,6 +121,7 @@ function run(
   const uncertain: DoctorUncertainEntry[] = [];
   makeRerankHealthCheck(survey).run(
     {
+      policy: testRulePolicy,
       vault,
       now,
       configPath,

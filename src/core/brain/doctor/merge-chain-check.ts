@@ -33,18 +33,13 @@
  * it ends at that file, which exists.
  */
 
+import type { MemoryPageKind } from "../../rules/index.ts";
 import { join } from "node:path";
 
-import {
-  memoryFromStore,
-  type MemoryPageKind,
-  storeMemoryPage,
-  storeRecordPages,
-} from "../../rules/memory-pages.ts";
 import { parseFrontmatter } from "../../vault.ts";
 import { brainDirs } from "../paths.ts";
 import { readMergedInto } from "../../paths/index.ts";
-import type { DoctorCheck } from "./check.ts";
+import type { DoctorCheck, DoctorPolicy } from "./check.ts";
 import { readSweptDir, SWEEP_ORIGIN, type SweptPath } from "../../integrity/index.ts";
 import type { DoctorIssue } from "../types.ts";
 
@@ -84,9 +79,9 @@ export const mergeChainDanglingCheck: DoctorCheck = {
         "missing from this report",
       uncertain,
     };
-    const fromStore = memoryFromStore(vault, configPath);
+    const fromStore = policy.memoryFromStore(vault, configPath);
     const carriers = fromStore
-      ? storePointerCarriers(vault, context)
+      ? storePointerCarriers(vault, context, policy)
       : [
           ...scanPointerCarriers(dirs.preferences, swept),
           ...scanPointerCarriers(dirs.retired, swept),
@@ -105,7 +100,7 @@ export const mergeChainDanglingCheck: DoctorCheck = {
       if (report.outcome !== "dangling") continue;
       // `reportMergeChain` judges the terminal by its page file; once
       // switched the canonical is a record of the fold, with no file.
-      if (fromStore && storeMemoryPage(vault, report.at, context) !== undefined) continue;
+      if (fromStore && policy.storeMemoryPage(vault, report.at, context) !== undefined) continue;
       // A dangling verdict on a one-id walk means the start page carries no
       // pointer at all - there is no pointer of ours to name.
       if (report.visited.length < 2) continue;
@@ -143,8 +138,9 @@ export const mergeChainDanglingCheck: DoctorCheck = {
 function storePointerCarriers(
   vault: string,
   context: { readonly configPath?: string },
+  policy: Pick<DoctorPolicy, "storeRecordPages">,
 ): ReadonlyArray<string> {
-  const pages = storeRecordPages(vault, { ...context, kinds: POINTER_KINDS });
+  const pages = policy.storeRecordPages(vault, { ...context, kinds: POINTER_KINDS });
   const ordered = [
     ...pages.filter((p) => p.kind === "preference"),
     ...pages.filter((p) => p.kind === "retired"),

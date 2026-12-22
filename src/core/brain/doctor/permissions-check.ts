@@ -28,26 +28,19 @@
  * when a real write from this machine would actually be refused.
  */
 
+import { resolvePermission } from "../../paths/index.ts";
 import { join } from "node:path";
 
 import { isStoreOnly } from "../../store/store-only.ts";
 import { StoreUnavailableError } from "../../store/read/protection-store.ts";
 import { storeOpenFailureDetail, withholdsPrivate } from "./store-check.ts";
-import {
-  loadPermissionsDocumentFor,
-  PERMISSIONS_SETTING_LABEL,
-  storedPermissionsText,
-} from "../policy/permissions/document-source.ts";
-import {
-  loadPermissionsDocument,
-  PERMISSIONS_DOCUMENT_REL,
-  PermissionsDocumentError,
-  type PermissionsDocument,
-} from "../policy/permissions/document.ts";
-import { resolvePermission } from "../policy/permissions/resolve.ts";
-import { denyRulesOutside } from "../policy/permissions/legacy-conflict.ts";
 import type { DoctorIssue } from "../types.ts";
-import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
+import type { DoctorCheck, DoctorCheckContext, DoctorFindings, DoctorPolicy } from "./check.ts";
+
+/** A permissions document that was read and is not absent. */
+type PermissionsDocument = NonNullable<
+  ReturnType<DoctorPolicy["loadPermissionsDocument"]>["document"]
+>;
 
 export const PERMISSIONS_UNREADABLE_CODE = "permissions-unreadable";
 
@@ -59,11 +52,14 @@ export const PERMISSIONS_AGENT_DENIED_CODE = "permissions-agent-denied";
  * its stream cannot be read (the gates then fail closed on the setting, and
  * the document check reports that as unreadable).
  */
-function settingInForce(configPath: string | undefined): boolean {
+function settingInForce(
+  configPath: string | undefined,
+  policy: Pick<DoctorPolicy, "PermissionsDocumentError" | "storedPermissionsText">,
+): boolean {
   try {
-    return storedPermissionsText(configPath) !== null;
+    return policy.storedPermissionsText(configPath) !== null;
   } catch (err) {
-    if (!(err instanceof PermissionsDocumentError)) throw err;
+    if (!(err instanceof policy.PermissionsDocumentError)) throw err;
     return true;
   }
 }
@@ -73,14 +69,16 @@ export const permissionsDocumentCheck: DoctorCheck = {
   run(ctx: DoctorCheckContext, out: DoctorFindings): void {
     // Where the gates read the document on this machine: the shared
     // setting, or the legacy file on an unswitched machine that has none.
-    const fromSetting = settingInForce(ctx.configPath);
-    const where = fromSetting ? PERMISSIONS_SETTING_LABEL : PERMISSIONS_DOCUMENT_REL;
+    const fromSetting = settingInForce(ctx.configPath, ctx.policy);
+    const where = fromSetting
+      ? ctx.policy.PERMISSIONS_SETTING_LABEL
+      : ctx.policy.PERMISSIONS_DOCUMENT_REL;
     const at = fromSetting
-      ? PERMISSIONS_SETTING_LABEL
-      : join(ctx.vault, ...PERMISSIONS_DOCUMENT_REL.split("/"));
+      ? ctx.policy.PERMISSIONS_SETTING_LABEL
+      : join(ctx.vault, ...ctx.policy.PERMISSIONS_DOCUMENT_REL.split("/"));
     let document: PermissionsDocument;
     try {
-      const loaded = loadPermissionsDocumentFor(
+      const loaded = ctx.policy.loadPermissionsDocumentForAt(
         ctx.vault,
         ctx.configPath,
         ctx.host.permissionWarningSinkFor(ctx.vault, ctx.configPath),
@@ -90,7 +88,7 @@ export const permissionsDocumentCheck: DoctorCheck = {
     } catch (err) {
       // A non-document failure is not this check's finding; the pass's
       // fail-soft wrapper records those its own way.
-      if (!(err instanceof PermissionsDocumentError)) throw err;
+      if (!(err instanceof ctx.policy.PermissionsDocumentError)) throw err;
       // The loader's error carries the `protectionStore` reason as its
       // cause; its text holds only the reach-safe twin. Below local
       // reach the finding keeps its code and the source it names
@@ -153,24 +151,24 @@ export const permissionsLegacyOnlyCheck: DoctorCheck = {
   run(ctx: DoctorCheckContext, out: DoctorFindings): void {
     let legacy: PermissionsDocument | null;
     try {
-      legacy = loadPermissionsDocument(
+      legacy = ctx.policy.loadPermissionsDocument(
         ctx.vault,
         ctx.host.permissionWarningSinkFor(ctx.vault, ctx.configPath),
       ).document;
     } catch (err) {
-      if (!(err instanceof PermissionsDocumentError)) throw err;
+      if (!(err instanceof ctx.policy.PermissionsDocumentError)) throw err;
       return;
     }
     let stored: string | null;
     try {
-      stored = storedPermissionsText(ctx.configPath);
+      stored = ctx.policy.storedPermissionsText(ctx.configPath);
     } catch (err) {
       // An unreadable settings stream is the document check's finding.
-      if (!(err instanceof PermissionsDocumentError)) throw err;
+      if (!(err instanceof ctx.policy.PermissionsDocumentError)) throw err;
       return;
     }
     if (
-      !denyRulesOutside(
+      !ctx.policy.denyRulesOutside(
         legacy,
         stored,
         ctx.host.permissionWarningSinkFor(ctx.vault, ctx.configPath),
@@ -181,13 +179,13 @@ export const permissionsLegacyOnlyCheck: DoctorCheck = {
     out.issues.push({
       severity: "warning",
       code: PERMISSIONS_LEGACY_ONLY_CODE,
-      path: join(ctx.vault, ...PERMISSIONS_DOCUMENT_REL.split("/")),
+      path: join(ctx.vault, ...ctx.policy.PERMISSIONS_DOCUMENT_REL.split("/")),
       message:
-        `${PERMISSIONS_DOCUMENT_REL} holds deny rules no gate of this machine reads: the gates ` +
-        `read the ${PERMISSIONS_SETTING_LABEL}, which ` +
+        `${ctx.policy.PERMISSIONS_DOCUMENT_REL} holds deny rules no gate of this machine reads: the gates ` +
+        `read the ${ctx.policy.PERMISSIONS_SETTING_LABEL}, which ` +
         `${stored === null ? "is not set" : "holds a different document"}. The file leaves ` +
         "with the legacy tree. To keep the rules in force, set them: o2b brain settings set " +
-        `permissions.document "$(cat ${PERMISSIONS_DOCUMENT_REL})"`,
+        `permissions.document "$(cat ${ctx.policy.PERMISSIONS_DOCUMENT_REL})"`,
     } satisfies DoctorIssue);
   },
 };

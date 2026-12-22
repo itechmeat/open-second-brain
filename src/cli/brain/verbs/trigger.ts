@@ -29,10 +29,8 @@ import {
   okJson,
   parse,
   resolveBrainVault,
-  openRulePolicy,
   doctorReadOperations,
 } from "../helpers.ts";
-import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { loadDiagnosticHost } from "../../../core/serving/index.ts";
@@ -133,8 +131,13 @@ export async function cmdBrainTrigger(argv: string[]): Promise<number> {
     if (action === "scan") {
       const diagnosticHost = await loadDiagnosticHost();
       const cooldownDays = resolveTriggerCooldownDays(config);
-      const policy = { ...(await openRulePolicy()), ...(await doctorReadOperations()) };
+      const policy = await doctorReadOperations();
       const searchOperations = await searchConfigOperations(defaultConfigPath());
+      const { runDoctor } = await (
+        await import("../../../core/brain/doctor/index.ts")
+      )
+        .openDoctor()
+        .pass();
       const result = scanTriggers(vault, {
         now,
         cooldownDays,

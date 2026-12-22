@@ -28,20 +28,12 @@
  * per-file surprise folds into that file's warning.
  */
 
+import type { LessonApprovalRow } from "../../rules/index.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
-import {
-  LESSONS_APPROVALS_FILE,
-  lessonIdsInBlockBody,
-  lessonsApprovalsPath,
-  planLessonsBlock,
-  readLessonApprovals,
-  type LessonApprovalRow,
-  type LessonsBlockPlan,
-} from "../../rules/lessons-promotion.ts";
-import { RULES_BLOCK_ID } from "../../paths/index.ts";
+import type { DoctorCheck, DoctorCheckContext, DoctorFindings, DoctorPolicy } from "./check.ts";
+import { MissingOperationError, RULES_BLOCK_ID } from "../../paths/index.ts";
 import type { DoctorHost } from "./host.ts";
 
 /** How a managed lessons block grades, in the census-registered vocabulary. */
@@ -109,6 +101,10 @@ export interface LessonsBlockStateRow {
   readonly qualifiedIds: ReadonlyArray<string>;
 }
 
+/** The ledger, the plan and the parser of a lessons block, with what the plan reads. */
+type LessonsBlockPolicy = Parameters<DoctorPolicy["planLessonsBlock"]>[2]["policy"] &
+  Pick<DoctorPolicy, "lessonIdsInBlockBody" | "planLessonsBlock" | "readLessonApprovals">;
+
 interface Grade {
   readonly state: LessonsBlockState;
   readonly staleIds: ReadonlyArray<string>;
@@ -151,7 +147,7 @@ function gradeFile(
   now: Date,
   configPath: string,
   env: Readonly<Record<string, string | undefined>>,
-  policy: import("../../rules/lessons-promotion.ts").LessonsPromotionPolicy,
+  policy: LessonsBlockPolicy,
   host: Pick<DoctorHost, "readRulesBlock" | "RulesBlockError">,
 ): Grade | null {
   // Defense in depth beside candidateFiles: any caller handing this
@@ -187,7 +183,7 @@ function gradeFile(
   // qualify different lessons, and grading the block against the wrong
   // list reported drifted or stale for a block the selected config
   // renders current. No path given, the planner keeps its own default.
-  const plan: LessonsBlockPlan = planLessonsBlock(
+  const plan = policy.planLessonsBlock(
     vault,
     file,
     {
@@ -198,7 +194,9 @@ function gradeFile(
     },
     configPath,
   );
-  const staleIds = lessonIdsInBlockBody(extracted).filter((id) => plan.staleIds.includes(id));
+  const staleIds = policy
+    .lessonIdsInBlockBody(extracted)
+    .filter((id) => plan.staleIds.includes(id));
   if (staleIds.length > 0) {
     return {
       state: LESSONS_BLOCK_STATE.staleLessons,
@@ -235,14 +233,15 @@ export function lessonsBlockStates(
     readonly now?: Date;
     readonly configPath: string;
     readonly env: Readonly<Record<string, string | undefined>>;
-    readonly policy: import("../../rules/lessons-promotion.ts").LessonsPromotionPolicy;
+    readonly policy: LessonsBlockPolicy;
     readonly host: Pick<DoctorHost, "readRulesBlock" | "RulesBlockError">;
   },
 ): ReadonlyArray<LessonsBlockStateRow> {
   let ledger: ReadonlyArray<LessonApprovalRow>;
   try {
-    ledger = readLessonApprovals(vault);
-  } catch {
+    ledger = opts.policy.readLessonApprovals(vault);
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return [];
   }
   const now = opts.now ?? new Date();
@@ -283,7 +282,8 @@ export function lessonsBlockStates(
           qualifiedIds: grade.qualifiedIds,
         });
       }
-    } catch {
+    } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
       // A per-file surprise stays out of the readiness rows; the check
       // below is the surface that names it as a warning.
     }
@@ -296,15 +296,16 @@ export const lessonsBlockCheck: DoctorCheck = {
   run(ctx: DoctorCheckContext, out: DoctorFindings): void {
     let ledger: ReadonlyArray<LessonApprovalRow>;
     try {
-      ledger = readLessonApprovals(ctx.vault);
+      ledger = ctx.policy.readLessonApprovals(ctx.vault);
     } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
       out.issues.push({
         severity: "warning",
         code: LESSONS_LEDGER_UNREADABLE_CODE,
         // Where the ledger lives: the vault, or the device-local state once switched.
-        path: lessonsApprovalsPath(ctx.vault),
+        path: ctx.policy.lessonsApprovalsPath(ctx.vault),
         message:
-          `the lessons approvals ledger ${LESSONS_APPROVALS_FILE} could not be read: ` +
+          `the lessons approvals ledger ${ctx.policy.LESSONS_APPROVALS_FILE} could not be read: ` +
           `${(err as Error).message} - no lesson can be approved, denied or refreshed while the ` +
           "ledger is unreadable; move the file aside or delete it to start clean, which lifts " +
           "every approval (the fail-closed direction)",
@@ -325,6 +326,7 @@ export const lessonsBlockCheck: DoctorCheck = {
           ctx.host,
         );
       } catch (err) {
+        if (err instanceof MissingOperationError) throw err;
         out.issues.push({
           severity: "warning",
           code: LESSONS_BLOCK_DRIFTED_CODE,

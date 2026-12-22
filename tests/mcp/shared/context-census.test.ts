@@ -38,8 +38,6 @@ const RAW_ENV_READS: Readonly<Record<string, number>> = {
   "src/core/audit/attestation/signing.ts": 1,
   "src/core/brain/checkpoint-store.ts": 1,
   "src/core/brain/dedup-index-cache.ts": 1,
-  "src/core/brain/doctor/dream-queue-check.ts": 1,
-  "src/core/brain/doctor/rerank-health-check.ts": 1,
   "src/core/dream/queue/agent-check.ts": 1,
   "src/core/dream/queue/agent-executor.ts": 2,
   "src/core/dream/queue/decision-executor.ts": 1,

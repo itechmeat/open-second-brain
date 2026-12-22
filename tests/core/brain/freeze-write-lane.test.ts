@@ -498,6 +498,7 @@ describe("the content writers of upkeep and the doctor", () => {
       );
       expect(plan.steps.map((step) => step.target)).toContain("Brain/wide.md");
       return applyRemediation(vault, plan, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         dryRun: false,
       });

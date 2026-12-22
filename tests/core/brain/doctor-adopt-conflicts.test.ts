@@ -5,6 +5,7 @@
  * live, the other's waits there. The finding names the folder, the count
  * and the remedy; silent when nothing was kept aside. Read-only.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -42,6 +43,7 @@ function run(e: StoreEnv): DoctorFindings {
   const out: DoctorFindings = { issues: [], uncertain: [] };
   adoptConflictsCheck.run(
     {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
       env: process.env,

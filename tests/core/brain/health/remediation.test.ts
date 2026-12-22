@@ -115,6 +115,7 @@ describe("applyRemediation", () => {
     writeDriftedPref("a-drift");
     const plan = planRemediation({ ...allFindings, driftedSlugs: ["a-drift"] }, { stepCap: 10 });
     const outcome = applyRemediation(vault, plan, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       dryRun: true,
     });
@@ -129,6 +130,7 @@ describe("applyRemediation", () => {
     writeDriftedPref("a-drift");
     const plan = planRemediation({ ...allFindings, driftedSlugs: ["a-drift"] }, { stepCap: 10 });
     const outcome = applyRemediation(vault, plan, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       dryRun: false,
     });
@@ -155,6 +157,7 @@ describe("applyRemediation", () => {
       { stepCap: 10 },
     );
     const out = applyRemediation(vault, plan, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       dryRun: false,
     });
@@ -176,6 +179,7 @@ describe("applyRemediation", () => {
       { stepCap: 1 },
     );
     const outcome = applyRemediation(vault, plan, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       dryRun: false,
     });
@@ -233,6 +237,7 @@ describe("harden-permissions (D2)", () => {
     expect(permStep!.classification).toBe("auto-safe");
 
     const outcome = applyRemediation(vault, plan, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       dryRun: false,
     });
@@ -258,6 +263,7 @@ describe("harden-permissions (D2)", () => {
       { stepCap: 10 },
     );
     const outcome = applyRemediation(vault, plan, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       dryRun: true,
     });
@@ -313,6 +319,7 @@ describe("harden-permissions (D2)", () => {
           symlinkSync(elsewhere, folder);
           symlinkSync(page, file);
           const out = applyRemediation(vault, plan, {
+            policy: testRulePolicy,
             platformDirsEnv: processDirsEnv(),
             dryRun: false,
           });
@@ -343,7 +350,11 @@ describe("harden-permissions (D2)", () => {
       },
       { stepCap: 10 },
     );
-    applyRemediation(vault, plan, { platformDirsEnv: processDirsEnv(), dryRun: false });
+    applyRemediation(vault, plan, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      dryRun: false,
+    });
     // The second collection sees a hardened tree.
     const second = collectWidePermissions(vault, { platform: "linux" });
     expect(second.some((f) => f.path === "Brain/preferences/wide.md")).toBe(false);
@@ -375,6 +386,7 @@ test("a page left as it is is a skipped step that says why", () => {
   // The preview says the same as the run.
   for (const dryRun of [true, false]) {
     const outcome = applyRemediation(vault, planRemediation(findings, { stepCap: 10 }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       dryRun,
     });

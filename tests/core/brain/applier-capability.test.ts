@@ -30,7 +30,7 @@ import {
   requireMechanicalRepair,
   requireRepairCapability,
 } from "../../../src/core/brain/applier-capability.ts";
-import { REPAIR_FIXER_CODES, applyRepair } from "../../../src/core/brain/doctor/repair.ts";
+import { REPAIR_FIXER_KEYS, applyRepair } from "../../../src/core/brain/doctor/repair.ts";
 import { REPAIR_CODE } from "../../../src/core/brain/policy/signals/codes.ts";
 import { PRIVACY_MARKER_UNSTAMPED_CODE } from "../../../src/core/brain/doctor/privacy-marker-check.ts";
 import { LINT_CONSOLIDATE_KIND } from "../../../src/core/paths/index.ts";
@@ -117,12 +117,13 @@ describe("applier capability table - shape", () => {
 
 describe("applier capability table - cannot disagree with the fixers", () => {
   test("the diagnostics fixer registry and the table name the same codes", () => {
-    expect([...REPAIR_FIXER_CODES].toSorted()).toEqual(codesForSurface(REPAIR_SURFACE.diagnostics));
-    for (const code of REPAIR_FIXER_CODES) {
+    const fixerCodes: ReadonlyArray<string> = REPAIR_FIXER_KEYS.map((key) => REPAIR_CODE[key]);
+    expect(fixerCodes.toSorted()).toEqual(codesForSurface(REPAIR_SURFACE.diagnostics));
+    for (const code of fixerCodes) {
       expect(requireMechanicalRepair(code).code).toBe(code);
     }
-    expect(REPAIR_FIXER_CODES.has(REPAIR_CODE.walGap)).toBe(true);
-    expect(REPAIR_FIXER_CODES.has(REPAIR_CODE.orphanedReference)).toBe(true);
+    expect(fixerCodes).toContain(REPAIR_CODE.walGap);
+    expect(fixerCodes).toContain(REPAIR_CODE.orphanedReference);
   });
 
   test("the remediation planner's classification matches the table verdict", () => {
@@ -296,6 +297,7 @@ describe("write-guard placement is identical across the three appliers", () => {
     ).toBe(true);
     expect(
       applyRemediation(vault, planRemediation(NO_FINDINGS, { stepCap: 1 }), {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         dryRun: true,
       }).dryRun,
@@ -332,6 +334,7 @@ describe("write-guard placement is identical across the three appliers", () => {
     ).rejects.toThrow(VaultIdentityMismatchError);
     expect(() =>
       applyRemediation(vault, planRemediation(NO_FINDINGS, { stepCap: 1 }), {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         dryRun: false,
       }),

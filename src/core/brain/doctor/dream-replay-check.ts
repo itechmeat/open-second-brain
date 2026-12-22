@@ -22,7 +22,7 @@
  * machine with no store or without the `shared` partition.
  */
 
-import { loadBrainConfig } from "../policy/config-exports.ts";
+import { MissingOperationError } from "../../paths/index.ts";
 import {
   daysBehind,
   DREAM_REPLAY_COMMAND,
@@ -120,8 +120,9 @@ export const dreamReplayCheck: StoreSideDoctorCheck = {
     }
     let current: string | null = null;
     try {
-      current = policyDigest(loadBrainConfig(ctx.vault, ctx.configPath));
-    } catch {
+      current = policyDigest(ctx.policy.loadBrainConfig(ctx.vault, ctx.configPath));
+    } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
       current = null;
     }
     const changed = [...state.plans.values()].filter(

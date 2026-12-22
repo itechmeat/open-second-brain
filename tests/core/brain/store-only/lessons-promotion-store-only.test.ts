@@ -94,7 +94,11 @@ test("the active-budget watermark reads the digest a switched vault keeps", () =
 
   const issues: Array<{ code: string }> = [];
   activeBudgetPressureCheck.run(
-    { vault: env.vault, config: { active: { inject_budget_chars: 1000 } } } as never,
+    {
+      policy: testRulePolicy,
+      vault: env.vault,
+      config: { active: { inject_budget_chars: 1000 } },
+    } as never,
     { issues } as never,
   );
   expect(issues.map((i) => i.code)).toEqual(["active-budget-pressure"]);

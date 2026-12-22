@@ -13,17 +13,12 @@ import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings
 import { defaultConfigPath } from "../../core/config.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
 import type { MaintenanceCollectError } from "../../core/rules/index.ts";
-import { runDoctor } from "../../core/brain/doctor/run.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
-import { annotateEntityAliasIssues } from "../../core/brain/doctor/entity-alias-verdicts.ts";
 import { verdictFields } from "../../core/decision-model/pair-verdict.ts";
 import { doctorIssueRefs } from "../../core/brain/temporal/render/finding-refs.ts";
-import { applyRepair } from "../../core/brain/doctor/repair.ts";
 import { type DoctorIssueNaming } from "../../core/brain/policy/signals/naming.ts";
 import { nextCommandField } from "../../core/brain/next-step.ts";
-import { NO_EXIT_KEY, noExitReasons } from "../../core/brain/doctor/exits.ts";
 import { buildOperatorSnapshot } from "../../core/brain/temporal/operator-snapshot.ts";
-import { foldSemanticHealthVerdict } from "../../core/brain/doctor/health/reconcile.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import type { DoctorIssue } from "../../core/brain/types.ts";
 import { type ServerContext, type ToolDefinition, openRulePolicy } from "../tool-contract.ts";
@@ -82,10 +77,8 @@ async function toolBrainDoctor(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const policy = {
-    ...(await openRulePolicy()),
-    ...(await (await import("../rule-claims-operations.ts")).doctorReadOperations()),
-  };
+  const { doctorReadOperations } = await import("../rule-claims-operations.ts");
+  const policy = await doctorReadOperations();
   // `null` on a server with no vault: the pass runs the store-side checks
   // (design D14). A repair rewrites the legacy tree and reads `ctx.vault`,
   // which refuses with `vault_required` there.
@@ -117,8 +110,16 @@ async function toolBrainDoctor(
     if (strict && apply) {
       throw new Error("brain_doctor: cannot combine strict (read-only) with repair + apply");
     }
+    const { applyRepair } = await (
+      await import("../../core/brain/doctor/index.ts")
+    )
+      .openDoctor()
+      .repair();
     const outcome = applyRepair(ctx.vault, {
-      policy,
+      policy: {
+        ...policy,
+        ...(await (await import("../rule-claims-operations.ts")).doctorRepairOperations()),
+      },
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       readIndexStamp: attestationIndexStampReader(processDirsEnv()),
@@ -167,6 +168,11 @@ async function toolBrainDoctor(
     return { format, repair: outcome };
   }
 
+  const { NO_EXIT_KEY, noExitReasons, runDoctor } = await (
+    await import("../../core/brain/doctor/index.ts")
+  )
+    .openDoctor()
+    .groups("exits", "pass");
   const result = runDoctor(
     vault,
     {
@@ -248,7 +254,9 @@ async function toolBrainDoctor(
   const aliasVerdicts =
     vault === null
       ? null
-      : await annotateEntityAliasIssues(
+      : await (
+          await (await import("../../core/brain/doctor/index.ts")).openDoctor().aliasVerdicts()
+        ).annotateEntityAliasIssues(
           vault,
           warnings,
           {
@@ -260,6 +268,7 @@ async function toolBrainDoctor(
             resolveSecret: resolveConfiguredSecret,
           },
           defaultConfigPath(),
+          (await import("../rule-claims-operations.ts")).entityAliasVerdictOperations(policy),
         );
 
   // Why a reported code carries no `next_command`. Without it the field's
@@ -380,10 +389,8 @@ async function toolBrainHealth(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const policy = {
-    ...(await openRulePolicy()),
-    ...(await (await import("../rule-claims-operations.ts")).doctorReadOperations()),
-  };
+  const { doctorReadOperations } = await import("../rule-claims-operations.ts");
+  const policy = await doctorReadOperations();
   const format = coerceFormat(args);
   // The detectors run over the records this caller may read: a concept
   // gap is a term and its frequency taken over principle TEXT, so the
@@ -397,6 +404,11 @@ async function toolBrainHealth(
   )
     .openSearch()
     .stamp();
+  const { foldSemanticHealthVerdict, runDoctor } = await (
+    await import("../../core/brain/doctor/index.ts")
+  )
+    .openDoctor()
+    .groups("pass", "semantic");
   const result = runDoctor(
     ctx.vault,
     {
@@ -509,6 +521,11 @@ async function toolBrainStatus(
   )
     .openSearch()
     .stamp();
+  const { runDoctor } = await (
+    await import("../../core/brain/doctor/index.ts")
+  )
+    .openDoctor()
+    .pass();
   const snapshot = await buildOperatorSnapshot(ctx.vault, {
     policy,
     platformDirsEnv: processDirsEnv(),

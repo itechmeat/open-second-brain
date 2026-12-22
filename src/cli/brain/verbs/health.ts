@@ -1,15 +1,7 @@
 import { defaultConfigPath } from "../../../core/config.ts";
 import { searchConfigOperations } from "../../helpers.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
-import { runDoctor } from "../../../core/brain/doctor/run.ts";
-import {
-  brainVerbContext,
-  fail,
-  ok,
-  parse,
-  openRulePolicy,
-  doctorReadOperations,
-} from "../helpers.ts";
+import { brainVerbContext, fail, ok, parse, doctorReadOperations } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { loadDiagnosticHost } from "../../../core/serving/index.ts";
@@ -34,11 +26,16 @@ export async function cmdBrainHealth(argv: string[]): Promise<number> {
     .openSearch()
     .stamp();
   try {
+    const { runDoctor } = await (
+      await import("../../../core/brain/doctor/index.ts")
+    )
+      .openDoctor()
+      .pass();
     result = runDoctor(
       vault,
       {
         configPath: defaultConfigPath(),
-        policy: { ...(await openRulePolicy()), ...(await doctorReadOperations()) },
+        policy: await doctorReadOperations(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         protectToOwner: restrictToOwner,

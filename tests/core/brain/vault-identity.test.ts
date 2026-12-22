@@ -53,7 +53,7 @@ import {
 } from "../../../src/core/search/gaps/gap-loop.ts";
 import { writeHandoffNote } from "../../../src/core/delivery/handoff.ts";
 import { appendEditHistory } from "../../../src/core/rules/lifecycle/edit-history.ts";
-import { recordThesis } from "../../../src/core/brain/doctor/health/thesis.ts";
+import { recordThesis } from "../../helpers/theses.ts";
 import { exportSecretBundle, importSecretBundle } from "../../../src/core/brain/secrets/bundle.ts";
 import { applyHygienePlan } from "../../../src/core/upkeep/hygiene/apply.ts";
 import type { HygienePlan } from "../../../src/core/upkeep/hygiene/plan.ts";

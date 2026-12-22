@@ -21,11 +21,7 @@ import {
   removePledge,
   showPledge,
 } from "../../../../src/core/commitments/pledges.ts";
-import {
-  closeThesis,
-  recordThesis,
-  showThesis,
-} from "../../../../src/core/brain/doctor/health/thesis.ts";
+import { closeThesis, recordThesis, showThesis } from "../../../helpers/theses.ts";
 import {
   backfillOutcome,
   recordDecision,

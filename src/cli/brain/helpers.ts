@@ -39,6 +39,13 @@ import { formatLocalTimestamp } from "../../core/brain/present-time.ts";
 import { isoSecondAt } from "../../core/paths/index.ts";
 import { noVaultRoot } from "../../core/runtime/platform-dirs.ts";
 import { servedVault, configuredVaultMissing } from "../../core/store/store-only.ts";
+import type {
+  EntityAliasVerdictPort,
+  SemanticHealthPolicy,
+  DoctorReadsPort,
+  DoctorRepairPort,
+  DoctorUpkeepPort,
+} from "../../core/brain/doctor/index.ts";
 import type { PolicyGroupName, PolicyGroupsOf } from "../../core/brain/policy/index.ts";
 import type {
   SessionSubmitPolicy,
@@ -465,9 +472,16 @@ export async function noteLifecycleOperations(): Promise<
   };
 }
 
-/** The record views, the notes operations and the link graph operations the doctor pass reads. */
+/**
+ * What the doctor pass reads from other modules: the diagnostic groups of
+ * the settings, the rules, the claims and the search index, three groups of
+ * upkeep, the record views, the notes operations and the link graph
+ * operations.
+ */
 export async function doctorReadOperations(): Promise<
-  BasenameReadPolicy &
+  DoctorReadsPort &
+    DoctorUpkeepPort &
+    BasenameReadPolicy &
     RetiredReadPolicy &
     NotesRecordReadsGroup &
     Pick<NotesPageIdsGroup, "pageIdToPath" | "reportMergeChain"> &
@@ -481,7 +495,7 @@ export async function doctorReadOperations(): Promise<
     await import("../../core/rules/index.ts")
   )
     .openRules()
-    .groups("pages", "pageRecords", "preferences", "signals");
+    .groups("diagnosticReads", "pages", "pageRecords", "preferences", "signals");
   const links = await (
     await import("../../core/brain/link-graph/index.ts")
   )
@@ -492,7 +506,24 @@ export async function doctorReadOperations(): Promise<
   )
     .openNotes()
     .groups("markers", "pageIds", "recordReads");
+  const claims = await (await import("../../core/claims/index.ts")).openClaims().diagnosticReads();
+  const search = await (await import("../../core/search/index.ts")).openSearch().diagnostics();
+  const settings = await (
+    await import("../../core/brain/policy/index.ts")
+  )
+    .openPolicy({ vault: null, configPath: "unused" })
+    .diagnosticSettings();
+  const upkeep = await (
+    await import("../../core/upkeep/index.ts")
+  )
+    .openUpkeep()
+    .groups("payloads", "staleDependencies", "storageSizes");
   return {
+    ...settings,
+    ...rules,
+    ...claims,
+    ...search,
+    ...upkeep,
     storeRecordPages: rules.storeRecordPages,
     UNSTAGED_STATES: rules.UNSTAGED_STATES,
     storeRetiredRecords: rules.storeRetiredRecords,
@@ -512,6 +543,31 @@ export async function doctorReadOperations(): Promise<
     pageIdToPath: notes.pageIdToPath,
     reportMergeChain: notes.reportMergeChain,
     markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR,
+  };
+}
+
+/** What a repair and a remediation take beyond the pass: the rule writers and the repair codes. */
+export async function doctorRepairOperations(): Promise<DoctorRepairPort> {
+  const work = await (await import("../../core/rules/index.ts")).openRules().diagnosticWork();
+  const signals = await (
+    await import("../../core/brain/policy/index.ts")
+  )
+    .openPolicy({ vault: null, configPath: "unused" })
+    .diagnosticSignals();
+  return {
+    storePreferenceRecords: work.storePreferenceRecords,
+    memoryFromStore: work.memoryFromStore,
+    storeMemoryPageAt: work.storeMemoryPageAt,
+    routePreferencePage: work.routePreferencePage,
+    preferenceLockTarget: work.preferenceLockTarget,
+    preferencesStoreOnly: work.preferencesStoreOnly,
+    loadPreference: work.loadPreference,
+    parsePreference: work.parsePreference,
+    preferencePrivacy: work.preferencePrivacy,
+    preferenceStoreRecords: work.preferenceStoreRecords,
+    storeFieldsOf: work.storeFieldsOf,
+    REPAIR_CODE: signals.REPAIR_CODE,
+    resolveSignal: signals.resolveSignal,
   };
 }
 
@@ -821,6 +877,24 @@ export async function hygieneApplyOperations(): Promise<HygieneApplyPort> {
   };
 }
 
+/** What the semantic report reads when no pass runs. */
+export async function semanticHealthOperations(): Promise<SemanticHealthPolicy> {
+  const settings = await (
+    await import("../../core/brain/policy/index.ts")
+  )
+    .openPolicy({ vault: null, configPath: "unused" })
+    .diagnosticSettings();
+  const rules = await (await import("../../core/rules/index.ts")).openRules().diagnosticReads();
+  const search = await (await import("../../core/search/index.ts")).openSearch().diagnostics();
+  return { ...settings, ...rules, extractEntities: search.extractEntities };
+}
+
+/** The operations of the decision model a verdict on duplicates calls. */
+const decisionOperations: DedupVerdictPort["decisionOperations"] = async () => {
+  const decisions = await import("../../core/decision-model/index.ts");
+  return decisions.openDecisionModel().groups("advisory", "questions", "verdicts");
+};
+
 /** What the verdicts on duplicates read; the decision operations load only for a pair to judge. */
 export function dedupVerdictOperations(scan: HygieneScanPort): DedupVerdictPort {
   return {
@@ -828,10 +902,21 @@ export function dedupVerdictOperations(scan: HygieneScanPort): DedupVerdictPort 
     parsePreference: scan.parsePreference,
     parsePreferenceMeta: scan.parsePreferenceMeta,
     storePagesIn: scan.storePagesIn,
-    decisionOperations: async () => {
-      const decisions = await import("../../core/decision-model/index.ts");
-      return decisions.openDecisionModel().groups("advisory", "questions", "verdicts");
-    },
+    decisionOperations,
+  };
+}
+
+/** What the verdicts on alias candidates read; the decision operations load only for a candidate. */
+export function entityAliasVerdictOperations(
+  reads: Omit<EntityAliasVerdictPort, "decisionOperations">,
+): EntityAliasVerdictPort {
+  return {
+    ENTITY_STATUS_SCOPE: reads.ENTITY_STATUS_SCOPE,
+    buildEntityIndex: reads.buildEntityIndex,
+    decisionOperations,
+    entityLexicalAliasCandidates: reads.entityLexicalAliasCandidates,
+    entityStatusInScope: reads.entityStatusInScope,
+    resolveEntitySemanticDedupConfig: reads.resolveEntitySemanticDedupConfig,
   };
 }
 

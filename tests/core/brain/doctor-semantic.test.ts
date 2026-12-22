@@ -14,7 +14,8 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { computeSemanticHealth, runDoctor } from "../../../src/core/brain/doctor/run.ts";
+import { computeSemanticHealth } from "../../../src/core/brain/doctor/semantic-health-check.ts";
+import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { writePreference } from "../../../src/core/rules/preference.ts";
@@ -203,7 +204,10 @@ describe("runDoctor semantic health", () => {
       `[[${neg}]]`,
     ]);
 
-    const standalone = computeSemanticHealth(vault, defaultConfigPath(), { now: NOW });
+    const standalone = computeSemanticHealth(vault, defaultConfigPath(), {
+      now: NOW,
+      policy: testRulePolicy,
+    });
     const viaDoctor = runDoctor(
       vault,
       {

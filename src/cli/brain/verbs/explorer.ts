@@ -31,7 +31,6 @@ import {
   snapshotHygieneScan,
 } from "../helpers.ts";
 import type { BacklinkIndexPort } from "../../../core/brain/link-graph/index.ts";
-import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { loadDiagnosticHost } from "../../../core/serving/index.ts";
@@ -166,6 +165,11 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
   )
     .openSearch()
     .stamp();
+  const { runDoctor } = await (
+    await import("../../../core/brain/doctor/index.ts")
+  )
+    .openDoctor()
+    .pass();
   try {
     server = buildLiveServer(vault, port, {
       policy,

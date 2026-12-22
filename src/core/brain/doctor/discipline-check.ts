@@ -1,8 +1,7 @@
+import { MissingOperationError } from "../../paths/index.ts";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { brainConfigExists } from "../../brain/policy/load.ts";
-import { loadBrainConfig } from "../policy/config-exports.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { acquireProcessLock } from "../../store/process-lock.ts";
 import { storesStateDir } from "../../store/store-paths.ts";
@@ -53,8 +52,8 @@ export const disciplineDoctorCheck: StoreSideDoctorCheck = {
   failSoft: true,
   run(ctx: StoreSideCheckContext, out: DoctorFindings): void {
     if (withholdsPrivate(ctx)) return;
-    if (ctx.vault === null || !brainConfigExists(ctx.vault, ctx.configPath)) return;
-    const config = loadBrainConfig(ctx.vault, ctx.configPath).discipline_report;
+    if (ctx.vault === null || !ctx.policy.brainConfigExists(ctx.vault, ctx.configPath)) return;
+    const config = ctx.policy.loadBrainConfig(ctx.vault, ctx.configPath).discipline_report;
     if (!config?.enabled) return;
     const date = ctx.host.yesterdayWindow(ctx.now, config.timezone).localDate;
     const path = cachePath(ctx.vault, date);
@@ -89,7 +88,8 @@ export const disciplineDoctorCheck: StoreSideDoctorCheck = {
       } finally {
         release();
       }
-    } catch {
+    } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
       return;
     }
   },

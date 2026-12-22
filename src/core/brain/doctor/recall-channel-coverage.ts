@@ -44,13 +44,13 @@
  * without mutating process environment.
  */
 
+import { MissingOperationError } from "../../paths/index.ts";
 import { readdirSync } from "node:fs";
 
 import { hookAuditDir } from "../../state/machine-state-paths.ts";
-import { summarizeRecallTelemetry } from "../../search/recall-telemetry.ts";
 import { RECALL_CHANNEL, RECALL_CHANNELS, type RecallChannel } from "../../audit/gate-telemetry.ts";
 import type { DoctorIssue } from "../types.ts";
-import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
+import type { DoctorCheck, DoctorCheckContext, DoctorFindings, DoctorPolicy } from "./check.ts";
 import { pushUncertain, sweptFailureReason } from "../../integrity/index.ts";
 
 /** An enabled channel with nothing delivered inside the window. */
@@ -171,10 +171,18 @@ type DeliveryCounts =
  * included - and a check that reports nothing is indistinguishable from
  * a vault with nothing wrong.
  */
-function deliveryCounts(vault: string, since: string): DeliveryCounts {
+function deliveryCounts(
+  vault: string,
+  since: string,
+  policy: Pick<DoctorPolicy, "summarizeRecallTelemetry">,
+): DeliveryCounts {
   try {
-    return { kind: "counted", byChannel: summarizeRecallTelemetry(vault, { since }).by_channel };
+    return {
+      kind: "counted",
+      byChannel: policy.summarizeRecallTelemetry(vault, { since }).by_channel,
+    };
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return { kind: "unreadable", reason: describe(err) };
   }
 }
@@ -199,7 +207,7 @@ export const recallChannelCoverageCheck: DoctorCheck = {
     const since = new Date(
       ctx.now.getTime() - RECALL_CHANNEL_COVERAGE_WINDOW_DAYS * MS_PER_DAY,
     ).toISOString();
-    const delivered = deliveryCounts(ctx.vault, since);
+    const delivered = deliveryCounts(ctx.vault, since, ctx.policy);
 
     for (const channel of RECALL_CHANNELS) {
       const state = installState(channel, ctx);

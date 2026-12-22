@@ -5,6 +5,7 @@
  */
 
 import { openClaims } from "../../src/core/claims/index.ts";
+import type { EntityAliasVerdictPort } from "../../src/core/brain/doctor/index.ts";
 import { openDecisionModel } from "../../src/core/decision-model/index.ts";
 import { runJsonCommandBridge } from "../../src/core/reliability/command-bridge.ts";
 import { openRules } from "../../src/core/rules/index.ts";
@@ -68,6 +69,12 @@ export const dedupVerdictPort: DedupVerdictPort = {
   parsePreferenceMeta: hygieneScanPort.parsePreferenceMeta,
   storePagesIn: hygieneScanPort.storePagesIn,
   decisionOperations: () => openDecisionModel().groups("advisory", "questions", "verdicts"),
+};
+
+/** What the verdicts on alias candidates read. */
+export const aliasVerdictPort: EntityAliasVerdictPort = {
+  ...(await openClaims().diagnosticReads()),
+  decisionOperations: dedupVerdictPort.decisionOperations,
 };
 
 /** The call of a configured conflict resolver, as entry code passes it. */

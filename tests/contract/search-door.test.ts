@@ -370,7 +370,11 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   },
   "./store.ts": { values: ["Store"], types: ["Store"] },
   "./store/brain-records.ts": { values: ["getRecord", "headSeq", "ownRecordsTail"], types: [] },
-  "./store/chunks.ts": { values: [], types: ["ChunkHoldExclusion"] },
+  "./embeddings/sunset.ts": {
+    values: [],
+    types: ["EmbeddingSunsetSurvey", "EmbeddingSunsetVerdict"],
+  },
+  "./store/chunks.ts": { values: [], types: ["ChunkHoldExclusion", "HeldChunkDocRow"] },
   "./store/documents.ts": { values: [], types: ["DocumentInput"] },
   "./store/embedding-abi.ts": {
     values: [
@@ -470,35 +474,6 @@ const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<st
   synchronous: {
     "src/core/upkeep/storage/usage.ts": ["paths.ts"],
     "src/core/upkeep/watchdog.ts": ["paths.ts"],
-    "src/core/brain/doctor/chunk-holds-check.ts": [
-      "embedding-spend.ts",
-      "search-config.ts",
-      "store/chunks.ts",
-      "store/state.ts",
-    ],
-    "src/core/brain/doctor/embedding-sunset-check.ts": [
-      "embeddings/signature.ts",
-      "embeddings/sunset.ts",
-      "search-config.ts",
-    ],
-    "src/core/brain/doctor/embeddings-health-check.ts": [
-      "embedding-spend.ts",
-      "indexer.ts",
-      "search-config.ts",
-      "store/counts.ts",
-      "store/state.ts",
-      "store/vectors.ts",
-    ],
-    "src/core/brain/doctor/health/concept-gap.ts": ["entities.ts"],
-    "src/core/brain/doctor/recall-channel-coverage.ts": ["recall-telemetry.ts"],
-    "src/core/brain/doctor/rerank-health-check.ts": [
-      "embeddings/http-util.ts",
-      "embeddings/sunset.ts",
-      "rerank/registry.ts",
-      "rerank/sunset.ts",
-      "search-config.ts",
-    ],
-    "src/core/brain/doctor/store-integrity.ts": ["freshen.ts"],
   },
   table: { "src/mcp/search-tools.ts": ["search-options-descriptor.ts"] },
   forwarder: {
@@ -534,7 +509,7 @@ const OPENER_TYPES: ReadonlyArray<string> = [
 ];
 
 const MEMBER_COUNT = 233;
-const TYPE_COUNT = 86;
+const TYPE_COUNT = 89;
 const sorted = (names: ReadonlyArray<string>): string[] => names.toSorted();
 /** Every member of the groups. */
 const memberValues = sorted(Object.values(INVENTORY).flatMap((f) => f.values));

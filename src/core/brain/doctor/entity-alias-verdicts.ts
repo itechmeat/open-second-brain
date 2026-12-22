@@ -19,29 +19,25 @@
  * Never writes an entity file; the merge stays the operator's.
  */
 
+import type {
+  BrainEntity,
+  ClaimsDiagnosticReadsGroup,
+  EntityAliasCandidate,
+} from "../../claims/index.ts";
+import type {
+  AdvisoryDecisionOptions,
+  AnnotatedItem,
+  PairVerdict,
+  VerdictPairInput,
+} from "../../decision-model/index.ts";
 import {
-  advisoryDecisionConfig,
-  advisoryUseActive,
-  pageEgressFacts,
-  type AdvisoryDecisionOptions,
-} from "../../decision-model/advisory.ts";
-import {
-  orderByVerdicts,
-  runPairVerdicts,
-  type AnnotatedItem,
-  type PairVerdict,
-  type VerdictPairInput,
-} from "../../decision-model/pair-verdict.ts";
-import { DEDUP_QUESTIONS } from "../../decision-model/questions.ts";
-import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../../paths/index.ts";
-import { buildEntityIndex } from "../../claims/entities/index-builder.ts";
-import {
-  entityLexicalAliasCandidates,
-  resolveEntitySemanticDedupConfig,
-  type EntityAliasCandidate,
-} from "../../claims/entities/semantic-dedup.ts";
-import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "../../claims/entities/status-scope.ts";
-import type { BrainEntity } from "../../claims/entities/types.ts";
+  MissingOperationError,
+  requireOperationFacts,
+  requirePlatformDirsEnv,
+  requirePolicyOperations,
+  type PlatformDirsEnv,
+} from "../../paths/index.ts";
+import type { DedupVerdictPort } from "../../upkeep/index.ts";
 import { ENTITY_ALIAS_CANDIDATE_CODE, entityAliasCandidateMessage } from "./entity-checks.ts";
 
 interface IssueLike {
@@ -49,7 +45,13 @@ interface IssueLike {
   readonly message: string;
 }
 
-function entitySide(entity: BrainEntity | undefined, name: string): VerdictPairInput["sideA"] {
+type DecisionOperations = Awaited<ReturnType<DedupVerdictPort["decisionOperations"]>>;
+
+function entitySide(
+  entity: BrainEntity | undefined,
+  name: string,
+  { pageEgressFacts }: Pick<DecisionOperations, "pageEgressFacts">,
+): VerdictPairInput["sideA"] {
   if (entity === undefined) return { text: "", visibility: null, privateRegions: null };
   const facts = pageEgressFacts(entity.path);
   return { text: name, visibility: facts.visibility, privateRegions: facts.privateRegions };
@@ -64,6 +66,19 @@ export interface EntityAliasVerdictOptions extends AdvisoryDecisionOptions {
   readonly markSource: PlatformDirsEnv;
 }
 
+/** What the verdicts on alias candidates read of the claims and of the decision model. */
+export interface EntityAliasVerdictPort
+  extends
+    Pick<
+      ClaimsDiagnosticReadsGroup,
+      | "ENTITY_STATUS_SCOPE"
+      | "buildEntityIndex"
+      | "entityLexicalAliasCandidates"
+      | "entityStatusInScope"
+      | "resolveEntitySemanticDedupConfig"
+    >,
+    Pick<DedupVerdictPort, "decisionOperations"> {}
+
 /**
  * Annotate the `entity-alias-candidate` entries of a doctor warning
  * list. Returns null when there is nothing to do (use off, no candidate);
@@ -74,31 +89,60 @@ export async function annotateEntityAliasIssues<T extends IssueLike>(
   warnings: ReadonlyArray<T>,
   opts: EntityAliasVerdictOptions,
   configPath: string,
+  operations: EntityAliasVerdictPort,
 ): Promise<ReadonlyArray<AnnotatedItem<T>> | null> {
+  requirePolicyOperations(
+    operations,
+    [
+      "buildEntityIndex",
+      "decisionOperations",
+      "entityLexicalAliasCandidates",
+      "entityStatusInScope",
+      "resolveEntitySemanticDedupConfig",
+    ],
+    "annotateEntityAliasIssues",
+  );
+  requireOperationFacts(operations, ["ENTITY_STATUS_SCOPE"], "annotateEntityAliasIssues");
   if (!warnings.some((w) => w.code === ENTITY_ALIAS_CANDIDATE_CODE)) return null;
-  const cfg = advisoryDecisionConfig(vault, opts, configPath);
+  const decisions = await operations.decisionOperations();
+  requirePolicyOperations(
+    decisions,
+    [
+      "advisoryDecisionConfig",
+      "advisoryUseActive",
+      "orderByVerdicts",
+      "pageEgressFacts",
+      "runPairVerdicts",
+    ],
+    "annotateEntityAliasIssues",
+  );
+  requireOperationFacts(decisions, ["DEDUP_QUESTIONS"], "annotateEntityAliasIssues");
+  const { DEDUP_QUESTIONS, advisoryUseActive, orderByVerdicts, runPairVerdicts } = decisions;
+  const { ENTITY_STATUS_SCOPE, entityStatusInScope } = operations;
+  const cfg = decisions.advisoryDecisionConfig(vault, opts, configPath);
   if (!advisoryUseActive(cfg, "dedup")) return null;
 
   let byMessage: Map<string, EntityAliasCandidate>;
   let entities: Map<string, BrainEntity>;
   try {
-    const dedupCfg = resolveEntitySemanticDedupConfig(
+    const dedupCfg = operations.resolveEntitySemanticDedupConfig(
       requirePlatformDirsEnv(opts.markSource, "annotateEntityAliasIssues"),
     );
     byMessage = new Map(
-      entityLexicalAliasCandidates(vault, { threshold: dedupCfg.lexicalThreshold }).map((c) => [
-        entityAliasCandidateMessage(c),
-        c,
-      ]),
+      operations
+        .entityLexicalAliasCandidates(vault, { threshold: dedupCfg.lexicalThreshold })
+        .map((c) => [entityAliasCandidateMessage(c), c]),
     );
     // Only records the canonical read scope admits may be sent; the
     // candidates come from that scope already.
     entities = new Map(
-      buildEntityIndex(vault)
+      operations
+        .buildEntityIndex(vault)
         .entities.filter((e) => entityStatusInScope(e.status, ENTITY_STATUS_SCOPE.canonical))
         .map((e) => [e.id, e]),
     );
-  } catch {
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return null;
   }
 
@@ -113,8 +157,8 @@ export async function annotateEntityAliasIssues<T extends IssueLike>(
         id: c.id,
         a: c.a,
         b: c.b,
-        sideA: entitySide(entities.get(c.a), c.name_a),
-        sideB: entitySide(entities.get(c.b), c.name_b),
+        sideA: entitySide(entities.get(c.a), c.name_a, decisions),
+        sideB: entitySide(entities.get(c.b), c.name_b, decisions),
       },
     });
   });

@@ -54,12 +54,12 @@ import {
 } from "../../../commitments/obligations.ts";
 import { isValidSlug, thesesDir, thesisPath, validateIsoDate } from "../../paths.ts";
 import { type BrainSignalSign, type BrainCommitmentTier } from "../../types.ts";
-import { readCommitmentTier, validateCommitmentTier } from "../../../rules/commitment.ts";
 import {
   DEFAULT_NEGATION_MARKERS,
   deriveNoteStance,
   stanceJudgeable,
   extractSpan,
+  requirePolicyOperations,
   type NoteForContradiction,
   isoDateAt,
   isoSecondAt,
@@ -73,6 +73,16 @@ import {
   parseLanePage,
   writeLaneText,
 } from "../../../store/lane-pages.ts";
+
+import type { DoctorPolicy } from "../check.ts";
+
+/** The operations of the rules the thesis pages take: how a commitment tier is read and checked. */
+export type ThesisCommitmentPort = Pick<
+  DoctorPolicy,
+  "readCommitmentTier" | "validateCommitmentTier"
+>;
+
+const COMMITMENT_MEMBERS = ["readCommitmentTier", "validateCommitmentTier"] as const;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -226,7 +236,11 @@ function parseStatus(raw: unknown): ThesisStatus {
   return raw === THESIS_STATUS.closed ? THESIS_STATUS.closed : THESIS_STATUS.active;
 }
 
-function parsePage(vault: string, slug: string): ThesisPage | null {
+function parsePage(
+  vault: string,
+  slug: string,
+  operations: ThesisCommitmentPort,
+): ThesisPage | null {
   const path = thesisPath(vault, slug);
   if (!lanePageExists(vault, path)) return null;
   const [meta, body] = parseLanePage(vault, path);
@@ -250,14 +264,19 @@ function parsePage(vault: string, slug: string): ThesisPage | null {
     lastUpdated: parseIsoOrEmpty(meta["last_updated"]),
     lastSupportAt: lastSupport.length > 0 ? lastSupport : null,
     agent: typeof meta["agent"] === "string" ? meta["agent"] : "",
-    commitment: readCommitmentTier(meta),
+    commitment: operations.readCommitmentTier(meta),
     notes: sections.get(SECTION_NOTES) ?? "",
     path,
   });
 }
 
 /** Create a declared-thesis page. Refuses to clobber an existing slug. */
-export function recordThesis(vault: string, input: RecordThesisInput): ThesisPage {
+export function recordThesis(
+  vault: string,
+  input: RecordThesisInput,
+  operations: ThesisCommitmentPort,
+): ThesisPage {
+  requirePolicyOperations(operations, COMMITMENT_MEMBERS, "recordThesis");
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertLaneWrite(vault);
   const statement = input.statement.trim();
@@ -272,8 +291,9 @@ export function recordThesis(vault: string, input: RecordThesisInput): ThesisPag
   // thesis's exact statement, filed under its old slug), or that is itself
   // another thesis's listed slug: the lookup by statement and by slug
   // would then name two theses.
-  const stored = locateThesis(vault, statement);
-  const claimed = stored.page !== null ? null : claimedTitleSlot(statement, thesisLookup(vault));
+  const stored = locateThesis(vault, statement, operations);
+  const claimed =
+    stored.page !== null ? null : claimedTitleSlot(statement, thesisLookup(vault, operations));
   const slug = stored.page !== null ? stored.slug : (claimed ?? titleSlug(statement));
   if (stored.page !== null || claimed !== null || lanePageExists(vault, thesisPath(vault, slug))) {
     throw new ThesisError(`thesis already exists: ${slug} (remove it first to recreate)`);
@@ -292,7 +312,7 @@ export function recordThesis(vault: string, input: RecordThesisInput): ThesisPag
       : isoDateAt({ nowMs: now.getTime() }),
     lastSupportAt: input.lastSupportAt ? validateIsoDate(input.lastSupportAt) : null,
     agent: input.agent,
-    commitment: validateCommitmentTier(input.commitment),
+    commitment: operations.validateCommitmentTier(input.commitment),
     notes: (input.notes ?? "").trim(),
   };
   const path = thesisPath(vault, slug);
@@ -310,10 +330,15 @@ export function recordThesis(vault: string, input: RecordThesisInput): ThesisPag
 }
 
 /** Revise a thesis; bumps `last_updated` to now (or the injected clock). */
-export function updateThesis(vault: string, input: UpdateThesisInput): ThesisPage {
+export function updateThesis(
+  vault: string,
+  input: UpdateThesisInput,
+  operations: ThesisCommitmentPort,
+): ThesisPage {
+  requirePolicyOperations(operations, COMMITMENT_MEMBERS, "updateThesis");
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertLaneWrite(vault);
-  const { slug, page: prior } = locateThesis(vault, input.slug);
+  const { slug, page: prior } = locateThesis(vault, input.slug, operations);
   if (prior === null) throw new ThesisError(`no thesis: ${slug}`);
   const now = input.now ?? new Date();
   const page = {
@@ -334,7 +359,9 @@ export function updateThesis(vault: string, input: UpdateThesisInput): ThesisPag
     lastSupportAt: prior.lastSupportAt,
     agent: prior.agent,
     commitment:
-      input.commitment !== undefined ? validateCommitmentTier(input.commitment) : prior.commitment,
+      input.commitment !== undefined
+        ? operations.validateCommitmentTier(input.commitment)
+        : prior.commitment,
     notes: input.notes !== undefined ? input.notes.trim() : prior.notes,
   };
   writeLaneText(vault, prior.path, render(page));
@@ -348,11 +375,13 @@ export function updateThesis(vault: string, input: UpdateThesisInput): ThesisPag
 export function recordThesisSupport(
   vault: string,
   slug: string,
+  operations: ThesisCommitmentPort,
   opts: { date?: string; now?: Date } = {},
 ): ThesisPage {
+  requirePolicyOperations(operations, COMMITMENT_MEMBERS, "recordThesisSupport");
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertLaneWrite(vault);
-  const { slug: normalized, page: prior } = locateThesis(vault, slug);
+  const { slug: normalized, page: prior } = locateThesis(vault, slug, operations);
   if (prior === null) throw new ThesisError(`no thesis: ${normalized}`);
   const now = opts.now ?? new Date();
   const date = opts.date ? validateIsoDate(opts.date) : isoDateAt({ nowMs: now.getTime() });
@@ -363,10 +392,15 @@ export function recordThesisSupport(
 }
 
 /** Formally close a thesis (the graveyard's recommended action). */
-export function closeThesis(vault: string, slug: string): ThesisPage {
+export function closeThesis(
+  vault: string,
+  slug: string,
+  operations: ThesisCommitmentPort,
+): ThesisPage {
+  requirePolicyOperations(operations, COMMITMENT_MEMBERS, "closeThesis");
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertLaneWrite(vault);
-  const { slug: normalized, page: prior } = locateThesis(vault, slug);
+  const { slug: normalized, page: prior } = locateThesis(vault, slug, operations);
   if (prior === null) throw new ThesisError(`no thesis: ${normalized}`);
   const page = { ...prior, status: THESIS_STATUS.closed };
   const { path: _path, ...rest } = page;
@@ -375,16 +409,26 @@ export function closeThesis(vault: string, slug: string): ThesisPage {
 }
 
 /** One thesis, or null. */
-export function showThesis(vault: string, slug: string): ThesisPage | null {
-  return locateThesis(vault, slug).page;
+export function showThesis(
+  vault: string,
+  slug: string,
+  operations: ThesisCommitmentPort,
+): ThesisPage | null {
+  requirePolicyOperations(operations, COMMITMENT_MEMBERS, "showThesis");
+  return locateThesis(vault, slug, operations).page;
 }
 
 /**
  * The slug of the thesis page a caller's statement or slug names
  * ({@link locateThesis}); the statement's `titleSlug` when none does.
  */
-export function resolveThesisSlug(vault: string, value: string): string {
-  return locateThesis(vault, value).slug;
+export function resolveThesisSlug(
+  vault: string,
+  value: string,
+  operations: ThesisCommitmentPort,
+): string {
+  requirePolicyOperations(operations, COMMITMENT_MEMBERS, "resolveThesisSlug");
+  return locateThesis(vault, value, operations).slug;
 }
 
 /**
@@ -397,27 +441,39 @@ export function resolveThesisSlug(vault: string, value: string): string {
  * which `thesisPath` refuses) counts as absent, so a valid new statement
  * containing it is still recorded.
  */
-function locateThesis(vault: string, value: string): TitledPageLocation<ThesisPage> {
-  return locateTitledPage(value, thesisLookup(vault));
+function locateThesis(
+  vault: string,
+  value: string,
+  operations: ThesisCommitmentPort,
+): TitledPageLocation<ThesisPage> {
+  return locateTitledPage(value, thesisLookup(vault, operations));
 }
 
-function thesisLookup(vault: string): TitledPageLookup<ThesisPage> {
+function thesisLookup(
+  vault: string,
+  operations: ThesisCommitmentPort,
+): TitledPageLookup<ThesisPage> {
   return {
-    read: (slug) => (isValidSlug(slug) ? parsePage(vault, slug) : null),
+    read: (slug) => (isValidSlug(slug) ? parsePage(vault, slug, operations) : null),
     titleOf: (page) => page.statement,
     stems: () => laneStems(vault, thesesDir(vault), "thesis-"),
   };
 }
 
 /** All theses sorted by slug; optionally only the active ones. */
-export function listTheses(vault: string, options: { activeOnly?: boolean } = {}): ThesisPage[] {
+export function listTheses(
+  vault: string,
+  operations: ThesisCommitmentPort,
+  options: { activeOnly?: boolean } = {},
+): ThesisPage[] {
+  requirePolicyOperations(operations, COMMITMENT_MEMBERS, "listTheses");
   const dir = thesesDir(vault);
   if (!lanePageExists(vault, dir)) return [];
   const out: ThesisPage[] = [];
   for (const name of listLaneFiles(vault, dir, "")) {
     if (!name.endsWith(".md") || !name.startsWith("thesis-")) continue;
     const slug = name.replace(/^thesis-/u, "").replace(/\.md$/u, "");
-    const page = parsePage(vault, slug);
+    const page = parsePage(vault, slug, operations);
     if (page === null) continue;
     if (options.activeOnly && page.status !== THESIS_STATUS.active) continue;
     out.push(page);
