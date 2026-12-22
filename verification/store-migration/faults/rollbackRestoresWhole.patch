@@ -1,6 +1,6 @@
 --- a/src/core/store-migration/rollback.ts
 +++ b/src/core/store-migration/rollback.ts
-@@ -1144,7 +1144,7 @@
+@@ -1145,7 +1145,7 @@
        ...backup.files.map((f) => f.path).filter((p) => !p.startsWith(`${BRAIN_ROOT_REL}/`)),
      ]);
      const journal = replayJournal(dir);

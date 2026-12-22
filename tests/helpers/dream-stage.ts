@@ -5,13 +5,21 @@ import { dreamPassHost } from "../../src/core/upkeep/maintenance/dream-pass-step
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
 import { loadedBoardPageStep } from "./board-page-step.ts";
 import type { DreamStageOptions } from "../../src/core/dream/dream-stage.ts";
+import { MIGRATION_HOST } from "./store-migration-operations.ts";
 
 export const { DREAM_STAGE_SCHEMA_VERSION, discardDreamBundle, listDreamBundles } = real;
 
 function options(opts: DreamStageOptions): DreamStageOptions {
   return {
     ...opts,
-    host: opts.host ?? dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, loadedBoardPageStep()),
+    host:
+      opts.host ??
+      dreamPassHost(
+        BOARD_HOST,
+        PULSE_VIEW_OPERATIONS,
+        loadedBoardPageStep(),
+        MIGRATION_HOST.preferenceText,
+      ),
   };
 }
 

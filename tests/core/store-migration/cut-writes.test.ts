@@ -21,7 +21,6 @@ import { dirname, join } from "node:path";
 import { renderMigration } from "../../../src/cli/brain/verbs/migrate-store.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { placeDeviceTokens } from "../../../src/core/runtime/device-config.ts";
-import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { migrationCatalogue } from "../../../src/core/store-migration/catalogue.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import { copyStateFile, placeVaultFiles } from "../../../src/core/store-migration/local-state.ts";
@@ -37,6 +36,7 @@ import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { makeLegacyVault, type LegacyVaultFixture } from "./fixtures/legacy-vault.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { rollback } from "./fixtures/outcome.ts";
+import { OWNER_COPIES } from "../../helpers/store-migration-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -214,7 +214,7 @@ describe("a copy the disk cut part way", () => {
     const umask = process.umask(0o077);
     try {
       placeVaultFiles(a.vault, migrationCatalogue(a.vault));
-      copyStateFile(from, root, "plain/SKILL.md", restrictToOwner, new Set());
+      copyStateFile(from, root, "plain/SKILL.md", OWNER_COPIES, new Set());
     } finally {
       process.umask(umask);
     }
@@ -248,10 +248,10 @@ describe("a copy the disk cut part way", () => {
     const destination = join(legacy.parent, "destination");
     applyStateMigration(
       planStateMigration({ vault: legacy.vault, destination, env: {}, config: {} }),
-      restrictToOwner,
+      OWNER_COPIES,
     );
     cutWrite("state", destination);
-    const again = applyStateRollback(planStateRollback({ destination }), restrictToOwner);
+    const again = applyStateRollback(planStateRollback({ destination }), OWNER_COPIES);
     expect(again.refused.filter((r) => r.code === "source_diverged")).toEqual([]);
     for (const path of [rel, secret]) {
       expect(readFileSync(join(legacy.vault, path), "utf8")).toBe(body);

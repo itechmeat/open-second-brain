@@ -36,6 +36,7 @@ import { collectBetweenSteps } from "../runtime/collect-garbage.ts";
 import { purgeLostBoardHtml } from "../store/partition-leave.ts";
 import { inspectStore, openStore, type StoreHandle } from "../store/store-open.ts";
 import { runAutoTransition } from "../store-migration/auto-transition.ts";
+import { requirePreferenceBodies, type PreferenceBodies } from "../store-migration/destinations.ts";
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import { VIEW_AUTO_PASS_FILE, VIEW_AUTO_PASS_INTERVAL_MS, VIEW_STATE_DIR } from "./constants.ts";
 import type { BoardPageStep, PulseViewOperations } from "../pulse/view-operations.ts";
@@ -60,6 +61,8 @@ interface AutoViewPassOptions {
   readonly onStart?: () => void;
   /** The pulse board's view and launch operations, supplied by host or entry code. */
   readonly pulse: PulseViewOperations;
+  /** For the late legacy writes the pass imports before it renders. */
+  readonly preferenceText: PreferenceBodies;
 }
 
 /**
@@ -124,6 +127,7 @@ export function runAutoViewPass(options: AutoViewOptions): AutoViewResult | null
         "starts it, loaded when the page exists, or null when there is no page",
     );
   }
+  const preferenceText = requirePreferenceBodies(options.preferenceText, "runAutoViewPass");
   const now = options.now ?? Date.now;
   try {
     // The board's page goes when the private partition is lost, before the
@@ -154,6 +158,7 @@ export function runAutoViewPass(options: AutoViewOptions): AutoViewResult | null
       agent,
       vaultId: vault === null ? null : (readVaultIdentity(vault)?.vault_id ?? null),
       trigger: options.trigger,
+      preferenceText,
       ...(options.now !== undefined ? { now: options.now } : {}),
     });
     // The import reads the whole store, shard by shard, and keeps little of

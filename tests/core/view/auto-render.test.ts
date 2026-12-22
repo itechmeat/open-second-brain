@@ -30,6 +30,7 @@ import {
   seedWriterStore,
   type AutoViewEnv,
 } from "./fixtures/auto-env.ts";
+import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
 
 const HOUR = 3_600_000;
 
@@ -55,11 +56,22 @@ function writerStore(): StoreHandle {
 describe("automatic view render", () => {
   test("no store, or no device id: nothing runs", () => {
     expect(
-      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream", boardPage: null }),
+      runAutoViewPass({
+        preferenceText: MIGRATION_HOST.preferenceText,
+        pulse: PULSE_VIEW_OPERATIONS,
+        trigger: "dream",
+        boardPage: null,
+      }),
     ).toBeNull();
     initStore({ root });
     process.env["O2B_DEVICE_ID"] = "";
-    expect(runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "session-start" })).toBeNull();
+    expect(
+      runAutoViewPass({
+        preferenceText: MIGRATION_HOST.preferenceText,
+        pulse: PULSE_VIEW_OPERATIONS,
+        trigger: "session-start",
+      }),
+    ).toBeNull();
   });
 
   test("the session-start trigger renders at most once an hour", () => {
@@ -67,28 +79,54 @@ describe("automatic view render", () => {
     let clock = NOW;
     const now = () => clock;
     expect(
-      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "session-start", now })?.status,
+      runAutoViewPass({
+        preferenceText: MIGRATION_HOST.preferenceText,
+        pulse: PULSE_VIEW_OPERATIONS,
+        trigger: "session-start",
+        now,
+      })?.status,
     ).toBe("waiting-for-claim");
     clock += HOUR - 1;
     expect(
-      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "session-start", now }),
+      runAutoViewPass({
+        preferenceText: MIGRATION_HOST.preferenceText,
+        pulse: PULSE_VIEW_OPERATIONS,
+        trigger: "session-start",
+        now,
+      }),
     ).toEqual({ status: "throttled" });
     clock += 2;
     expect(
-      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "session-start", now })?.status,
+      runAutoViewPass({
+        preferenceText: MIGRATION_HOST.preferenceText,
+        pulse: PULSE_VIEW_OPERATIONS,
+        trigger: "session-start",
+        now,
+      })?.status,
     ).toBe("rendered");
     expect(fs.readFileSync(join(view, "about-me.md"), "utf8")).toContain("- Rule A.");
     // The dream trigger is not throttled.
     expect(
-      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream", boardPage: null, now })
-        ?.status,
+      runAutoViewPass({
+        preferenceText: MIGRATION_HOST.preferenceText,
+        pulse: PULSE_VIEW_OPERATIONS,
+        trigger: "dream",
+        boardPage: null,
+        now,
+      })?.status,
     ).toBe("rendered");
   });
 
   test("a spent time budget defers the remaining pages to the next pass", () => {
     writerStore();
-    runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream", boardPage: null });
+    runAutoViewPass({
+      preferenceText: MIGRATION_HOST.preferenceText,
+      pulse: PULSE_VIEW_OPERATIONS,
+      trigger: "dream",
+      boardPage: null,
+    });
     const result = runAutoViewPass({
+      preferenceText: MIGRATION_HOST.preferenceText,
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "dream",
       boardPage: loadedBoardPageStep(),
@@ -104,15 +142,29 @@ describe("automatic view render", () => {
 
   test("a dream or worker pass handed no board page step is refused before anything runs; a session start needs none", () => {
     expect(() =>
-      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream" } as never),
+      runAutoViewPass({
+        preferenceText: MIGRATION_HOST.preferenceText,
+        pulse: PULSE_VIEW_OPERATIONS,
+        trigger: "dream",
+      } as never),
     ).toThrow(/board page step/u);
     expect(() =>
-      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "worker", budgetMs: 1 } as never),
+      runAutoViewPass({
+        preferenceText: MIGRATION_HOST.preferenceText,
+        pulse: PULSE_VIEW_OPERATIONS,
+        trigger: "worker",
+        budgetMs: 1,
+      } as never),
     ).toThrow(/board page step/u);
     writerStore();
     // `null` is the step of an entry that found no page: the pass runs and skips the step.
     expect(
-      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream", boardPage: null })?.status,
+      runAutoViewPass({
+        preferenceText: MIGRATION_HOST.preferenceText,
+        pulse: PULSE_VIEW_OPERATIONS,
+        trigger: "dream",
+        boardPage: null,
+      })?.status,
     ).not.toBe("error");
   });
 
@@ -129,6 +181,7 @@ describe("automatic view render", () => {
       return { answer: {}, wrote: true, stamp: null };
     });
     const result = runAutoViewPass({
+      preferenceText: MIGRATION_HOST.preferenceText,
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "dream",
       boardPage: step,
@@ -150,12 +203,22 @@ describe("automatic view render", () => {
     });
     // The step runs only while the page exists.
     expect(
-      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream", boardPage: step })?.status,
+      runAutoViewPass({
+        preferenceText: MIGRATION_HOST.preferenceText,
+        pulse: PULSE_VIEW_OPERATIONS,
+        trigger: "dream",
+        boardPage: step,
+      })?.status,
     ).not.toBe("error");
     fs.mkdirSync(dirname(boardHtmlPath(store)), { recursive: true });
     fs.writeFileSync(boardHtmlPath(store), "<html></html>");
     expect(
-      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream", boardPage: step }),
+      runAutoViewPass({
+        preferenceText: MIGRATION_HOST.preferenceText,
+        pulse: PULSE_VIEW_OPERATIONS,
+        trigger: "dream",
+        boardPage: step,
+      }),
     ).toEqual({
       status: "error",
       error: "the publisher could not be loaded",
@@ -166,6 +229,7 @@ describe("automatic view render", () => {
     writerStore();
     process.env[VIEW_TARGET_ENV] = join(root, "shared", "view");
     const result = runAutoViewPass({
+      preferenceText: MIGRATION_HOST.preferenceText,
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "dream",
       boardPage: null,

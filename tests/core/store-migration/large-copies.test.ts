@@ -11,7 +11,6 @@ import { basename, dirname, join } from "node:path";
 
 import { atomicCopyFileSync, isFileDrift } from "../../../src/core/fs-atomic.ts";
 import { sha256HexOfFile } from "../../../src/core/integrity/index.ts";
-import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { buildManifest } from "../../../src/core/brain/manifest.ts";
 import { filesCutShort, sameEntry } from "../../../src/core/store-migration/backup.ts";
 import { migrationCatalogue } from "../../../src/core/store-migration/catalogue.ts";
@@ -28,6 +27,7 @@ import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeFleet } from "./fixtures/fleet.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { rollback } from "./fixtures/outcome.ts";
+import { OWNER_COPIES } from "../../helpers/store-migration-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -85,10 +85,10 @@ describe("large files are copied in steps", () => {
     const steps = wholeFileSteps(() => {
       const plan = planStateMigration({ vault, destination, env: {}, config: {}, now: new Date() });
       expect(plan.refusals).toEqual([]);
-      applyStateMigration(plan, restrictToOwner);
+      applyStateMigration(plan, OWNER_COPIES);
       expect(at(destination)).toEqual(digests);
       for (const rel of files) fs.rmSync(join(vault, ...rel.split("/")), { force: true });
-      applyStateRollback(planStateRollback({ destination }), restrictToOwner);
+      applyStateRollback(planStateRollback({ destination }), OWNER_COPIES);
     });
     expect(at(vault)).toEqual(digests);
     expect(steps).toEqual([]);

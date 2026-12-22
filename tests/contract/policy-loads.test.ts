@@ -30,6 +30,7 @@ const GROUPS = [
   "scope",
   "binding",
   "settingReads",
+  "settingsImport",
   "checkpoint",
 ] as const;
 
@@ -113,9 +114,24 @@ describe("the load shape of the policy door", () => {
   test("the read groups load no settings writer, ledger, freeze or protection", () => {
     const { importsByMethod } = openerFacts(OPEN);
     expect(importsByMethod.get("settingReads")).toEqual(["./load.ts", "./settings-source.ts"]);
+    expect(importsByMethod.get("settingsImport")).toEqual([
+      "./defaults.ts",
+      "./settings-keys.ts",
+      "./permissions/document.ts",
+      "./permissions/legacy-conflict.ts",
+      "./permissions/document-source.ts",
+    ]);
     expect(importsByMethod.get("checkpoint")).toEqual(["./safeguard.ts"]);
     const reached = new Set<string>();
-    const queue = ["src/core/brain/policy/load.ts", "src/core/brain/policy/settings-source.ts"];
+    const queue = [
+      "load",
+      "settings-source",
+      "defaults",
+      "settings-keys",
+      "permissions/document",
+      "permissions/legacy-conflict",
+      "permissions/document-source",
+    ].map((name) => `src/core/brain/policy/${name}.ts`);
     for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
       if (reached.has(file)) continue;
       reached.add(file);

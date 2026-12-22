@@ -40,6 +40,7 @@ import { card, writeSource } from "../board/fixtures/projection.ts";
 import { switchDevice } from "../brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
 import { VIEW_TARGET_HOST } from "../../../src/core/config.ts";
+import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
 
 const LOCK_WAIT = "OPEN_SECOND_BRAIN_LOCK_WAIT_MS";
 const savedWait = process.env[LOCK_WAIT];
@@ -162,6 +163,7 @@ describe("a page left while the private partition is not held here goes first (c
         expect(run(e.vault, { action: "show" }).refusal?.code).toBe("needs-private");
       } else if (entry === "view pass") {
         runAutoViewPass({
+          preferenceText: MIGRATION_HOST.preferenceText,
           pulse: PULSE_VIEW_OPERATIONS,
           trigger: "session-start",
           configPath: e.configPath,

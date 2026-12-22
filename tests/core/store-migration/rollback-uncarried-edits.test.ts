@@ -25,6 +25,7 @@ import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { rollback } from "./fixtures/outcome.ts";
 import { filesBelow } from "./fixtures/stopped-fs.ts";
+import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -139,6 +140,7 @@ describe("a link that leads out of Brain/ when records are written back", () => 
         onStart: () => {},
         onRecord: (r) => written.push(r.id),
       },
+      MIGRATION_HOST.preferenceText,
     );
     expect(refused.map((r) => r.id)).toEqual([record.id]);
     expect(written).toEqual([]);
@@ -167,6 +169,7 @@ describe("a link that leads out of Brain/ when records are written back", () => 
         "dev-a",
         { records: [record], all: [record] },
         { done: new Set(), started: new Map(), onStart: () => {}, onRecord: swap },
+        MIGRATION_HOST.preferenceText,
       ),
     ).toThrow(/leads out of/);
     expect(readdirSync(outside)).toEqual([]);

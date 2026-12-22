@@ -60,7 +60,7 @@ import {
   BRAIN_ROOT_REL,
 } from "../brain/path-constants.ts";
 import { preferencePath, retiredPath, validateSlug } from "../brain/paths.ts";
-import { preferencePageBody } from "../rules/preference.ts";
+import type { PreferenceBodies } from "./destinations.ts";
 import { PREFERENCE_TEXT_FIELD } from "../store/preference-fields.ts";
 import { brainRelOfEntry, lanePlaceOf } from "../store/lane-paths.ts";
 import { rawParsesBack, renderLaneText } from "../store/lane-raw.ts";
@@ -416,6 +416,7 @@ function preferenceBody(
   text: unknown,
   isRetired: boolean,
   keepBody: string | undefined,
+  { preferencePageBody }: PreferenceBodies,
 ): string {
   if (typeof text === "string") return preferencePageBody(frontmatter, text, isRetired);
   if (keepBody !== undefined) return parseFrontmatterWithNotices(keepBody)[1];
@@ -431,6 +432,7 @@ function exportPreferences(
   ids: ReadonlySet<string>,
   all: ReadonlyArray<StoreRecord>,
   before: BeforeReplace | undefined,
+  bodies: PreferenceBodies,
 ): void {
   const fold = foldPreferences(all);
   for (const id of ids) {
@@ -452,7 +454,7 @@ function exportPreferences(
     const { [PREFERENCE_TEXT_FIELD]: text, ...fields } = state.fields;
     const frontmatter = { ...fields, ...state.counters } as FrontmatterMap;
     const keepBody = [target, other].find((p) => existsSync(p));
-    const body = preferenceBody(frontmatter, text, isRetired, keepBody);
+    const body = preferenceBody(frontmatter, text, isRetired, keepBody, bodies);
     write(vault, target, formatFrontmatter(frontmatter, body), before);
     if (existsSync(other)) remove(vault, other, before);
   }
@@ -587,6 +589,7 @@ export function exportRecords(
   device: string,
   plan: ExportPlan,
   journal: ExportJournal,
+  bodies: PreferenceBodies,
 ): RefusedRecord[] {
   const { done, beforeReplace } = journal;
   const refused: RefusedRecord[] = [];
@@ -646,7 +649,7 @@ export function exportRecords(
     else if (!done.has(record.id)) journal.onRecord(record);
   }
   if (signalTargets.size > 0) exportSignals(vault, signals, signalTargets, beforeReplace);
-  if (prefs.size > 0) exportPreferences(vault, prefs, plan.all, beforeReplace);
+  if (prefs.size > 0) exportPreferences(vault, prefs, plan.all, beforeReplace, bodies);
   if (pinned.length > 0) {
     exportPinned(
       vault,

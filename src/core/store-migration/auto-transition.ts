@@ -29,6 +29,7 @@
  *  - **Fail open.** Every failure is returned, never thrown.
  */
 
+import { requirePreferenceBodies, type PreferenceBodies } from "./destinations.ts";
 import { readdirSync, type Dirent } from "node:fs";
 import { join } from "node:path";
 
@@ -106,11 +107,14 @@ export interface AutoTransitionOptions {
   readonly agent: string;
   readonly vaultId: string | null;
   readonly trigger: AutoTransitionTrigger;
+  /** For the preference pages it imports. */
+  readonly preferenceText: PreferenceBodies;
   readonly now?: () => number;
 }
 
 /** One automatic transition import; see the module header for when it runs. */
 export function runAutoTransition(options: AutoTransitionOptions): AutoTransitionResult {
+  requirePreferenceBodies(options.preferenceText, "the automatic import of late legacy writes");
   try {
     const { store, vault } = options;
     if (vault === null || !deviceSwitchedHere(store, store.device))
@@ -147,6 +151,7 @@ export function runAutoTransition(options: AutoTransitionOptions): AutoTransitio
     // The import records the watermark itself, from the stamps taken
     // before its final pass (`transition-watermark.ts`).
     const result = importLateLegacyWrites(vault, store, options.agent, options.vaultId, {
+      preferenceText: options.preferenceText,
       recordWatermark: true,
     });
     return { status: "imported", ...result };

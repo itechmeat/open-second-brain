@@ -26,10 +26,7 @@ import {
 } from "../../../src/core/store-migration/backup.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import { moveDeviceLocalState } from "../../../src/core/store-migration/local-state.ts";
-import {
-  copyOwnerOnly,
-  ensureOwnerOnlyRoot,
-} from "../../../src/core/brain/secrets/owner-only-copy.ts";
+import { copyOwnerOnly, ensureOwnerOnlyRoot } from "../../../src/core/brain/secrets/index.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeFleet, type Fleet } from "./fixtures/fleet.ts";

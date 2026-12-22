@@ -16,6 +16,7 @@ import { SCRATCH_DIR } from "../../../src/core/store-migration/spill-map.ts";
 import { importLateLegacyWrites } from "../../../src/core/store-migration/transition.ts";
 import { homeEnv } from "../../helpers/platform.ts";
 import { makeMigrationBench, type MigrationBench } from "./fixtures/migration-env.ts";
+import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
 
 let bench: MigrationBench;
 beforeEach(() => {
@@ -49,7 +50,10 @@ test("an import killed while it held the lock is taken over at once, and its scr
   mkdirSync(join(dir, SCRATCH_DIR), { recursive: true });
   writeFileSync(scratch, "left by the killed import");
 
-  const result = importLateLegacyWrites(bench.vault, store, "test-agent", null, { waitMs: 0 });
+  const result = importLateLegacyWrites(bench.vault, store, "test-agent", null, {
+    preferenceText: MIGRATION_HOST.preferenceText,
+    waitMs: 0,
+  });
   expect(result.converged).toBe(true);
   expect(existsSync(scratch)).toBe(false);
 });

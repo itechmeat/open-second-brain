@@ -25,5 +25,5 @@
 +    },
 +  });
    for (const top of roots) {
-     moveTree(
-       join(vault, top),
+     moveTree(join(vault, top), join(archive, top), archive, archiveStaging(archive), options);
+   }

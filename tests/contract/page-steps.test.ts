@@ -37,6 +37,7 @@ import { repoProject } from "../core/pulse/fixtures/project.ts";
 import { raiseOn } from "../core/pulse/fixtures/machines.ts";
 import { enterMachine, watchedMachine, type Watched } from "../core/pulse/fixtures/watch.ts";
 import type { TestStore } from "../helpers/test-store.ts";
+import { MIGRATION_HOST } from "../helpers/store-migration-operations.ts";
 
 const mkTemp = tempDirs();
 const FIXED_CARD = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
@@ -174,6 +175,7 @@ describe("the board page refresh after a dream pass and never at a session start
     writeBoard(env.vault, [cardCreate("Added after the page")]);
     const before = `${statSync(paths.page).mtimeMs}:${readFileSync(paths.page, "utf8")}`;
     const session = runAutoViewPass({
+      preferenceText: MIGRATION_HOST.preferenceText,
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "session-start",
       configPath: env.configPath,
@@ -183,6 +185,7 @@ describe("the board page refresh after a dream pass and never at a session start
     expect(session?.status).not.toBe("error");
     expect(`${statSync(paths.page).mtimeMs}:${readFileSync(paths.page, "utf8")}`).toBe(before);
     const dream = runAutoViewPass({
+      preferenceText: MIGRATION_HOST.preferenceText,
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "dream",
       // The step an entry loads before the pass, with the page present.
@@ -203,8 +206,17 @@ describe("the board page refresh after a dream pass and never at a session start
     expect(await PULSE_VIEW_OPERATIONS.boardPage.load(env.configPath)).toBeNull();
     const common = { pulse: PULSE_VIEW_OPERATIONS, configPath: env.configPath } as const;
     const results = [
-      runAutoViewPass({ ...common, trigger: "session-start" }),
-      runAutoViewPass({ ...common, trigger: "dream", boardPage: null }),
+      runAutoViewPass({
+        preferenceText: MIGRATION_HOST.preferenceText,
+        ...common,
+        trigger: "session-start",
+      }),
+      runAutoViewPass({
+        preferenceText: MIGRATION_HOST.preferenceText,
+        ...common,
+        trigger: "dream",
+        boardPage: null,
+      }),
     ];
     for (const result of results) {
       // A pass that found no store would return null and never reach the page decision.

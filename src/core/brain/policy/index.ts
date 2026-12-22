@@ -28,6 +28,7 @@ export type {
   PolicyGroupsOf,
   PolicyScopeGroup,
   PolicySettingReadsGroup,
+  PolicySettingsImportGroup,
   RulePolicyPort,
 } from "./open.ts";
 export type { InspectResult, VaultScope } from "./vault-scope/index.ts";

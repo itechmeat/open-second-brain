@@ -63,24 +63,25 @@ Compare the file lists with the open branches again before a slice starts.
 Each of 3.2 to 3.5 begins with the failing rows of G7 for its port, one for each entry and member, with a case for the failure that stays absorbed, and brings the catches of Decision 5 that lie around it.
 
 - [x] 3.1 Give the storage adapters their explicit parameter. Run the tests of each changed file. `store-relocation.ts` keeps the configuration path as its default until 3.2.
-- [ ] 3.2 The four refusal helpers raise `MissingOperationError`. Then G8: write `context.test.ts` with the decoy and see it fail; M4: replace each read of device, configuration, store location, machine state and home folder. Remove `resolveAppendShardId()` and `configuredStore()` without an argument. The move into the vault passes its place to `store-relocation.ts`, and the configuration path leaves that file. `inspectStore()` and the ledger of seen shards still read the platform folders of the process: give both the folders of the caller.
+- [x] 3.2a The four refusal helpers raise `MissingOperationError`.
+- [ ] 3.2 G8: write `context.test.ts` with the decoy and see it fail; M4: replace each read of device, configuration, store location, machine state and home folder. Remove `resolveAppendShardId()` and `configuredStore()` without an argument. The move into the vault passes its place to `store-relocation.ts`, and the configuration path leaves that file. `inspectStore()` and the ledger of seen shards still read the platform folders of the process: give both the folders of the caller.
 - [ ] 3.3 M5: process identity, host name, liveness, exit cleanup and the environment of the removal worker, `upgrade-state.ts` included. Exercise a live, a stopped, a reused and an undecidable holder.
-- [ ] 3.4 Add the read groups `settingsImport` of policy and `preferenceText` of rules and the two names of the secrets door, with their door tests, group types and the lines of their contract pages. Look whether one of the three capabilities is in `openspec/specs/` by now, and if so carry its delta as Decision 1 states.
-- [ ] 3.5 M1, M2, M3, M6 and M7 with their callers.
-- [ ] 3.6 Write the composer test of Decision 4, item 5, with its census.
+- [x] 3.4 Add the read groups `settingsImport` of policy and `preferenceText` of rules and the two names of the secrets door, with their door tests, group types and the lines of their contract pages. Look whether one of the three capabilities is in `openspec/specs/` by now, and if so carry its delta as Decision 1 states.
+- [x] 3.5 M1, M2, M3, M6 and M7 with their callers.
+- [x] 3.6 Write the composer test of Decision 4, item 5, with its census: `tests/contract/store-migration-composers.test.ts`. The bindings of M5 and the two switches of the automatic runs join it with 3.2 and 3.3.
 
 ## 4. Refusals (design Decision 5)
 
-- [ ] 4.1 List every catch around a port call, inside the unit and in its callers, one evidence row each with its rule. A row without a case of G7 gets one.
+- [x] 4.1 List every catch around a port call, inside the unit and in its callers, one evidence row each with its rule. A row without a case of G7 gets one.
 - [x] 4.2 `ensureVaultCurrent` takes the function that builds the record. Write the test of Decision 4, item 4.
-- [ ] 4.3 The callers outside check their members at their entry. Prove for the doctor, the status and the notices that a missing operation of another module still costs one block only.
+- [ ] 4.3 The callers outside check their members at their entry. Done for M1, M2, M3, M6 and M7; M4 and M5 follow with 3.2 and 3.3. Prove for the doctor, the status and the notices that a missing operation of another module still costs one block only.
 
 ## 5. Light readers (design Decision 6)
 
 - [x] 5.1 `hooks/lib/device-audit-dir.ts` and its four hooks.
 - [x] 5.2 `auto-removal-notice.ts` and `relocation-surface.ts` with their readers; the foreground import in `ensure-current.ts`.
 - [x] 5.3 The import of `store-move.ts` in `src/cli/store.ts` when its verb runs.
-- [ ] 5.4 M3 through `runAutoViewPass` and its callers of Decision 4; `runAutoTransition` stays a static import until 7.5. Measure `view-render` and the dream pass.
+- [x] 5.4 M3 through `runAutoViewPass` and its callers of Decision 4; `runAutoTransition` stays a static import until 7.5. Measure `view-render` and the dream pass.
 
 ## 6. Acceptance of part 1
 

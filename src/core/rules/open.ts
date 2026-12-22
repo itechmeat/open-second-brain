@@ -490,6 +490,12 @@ export interface RulesPinnedReadGroup extends Pick<
   "parsePinned"
 > {}
 
+/** The preferenceText read group: the body of a preference page and the prose of its record. */
+export interface RulesPreferenceTextGroup extends Pick<
+  typeof import("./preference-body.ts"),
+  "preferencePageBody" | "withPreferenceProse"
+> {}
+
 /** Every group by name. */
 export interface RulesGroups {
   readonly facts: RulesFactsGroup;
@@ -515,6 +521,7 @@ export interface RulesGroups {
   readonly retrieval: RulesRetrievalGroup;
   readonly recordReads: RulesRecordReadsGroup;
   readonly pinnedRead: RulesPinnedReadGroup;
+  readonly preferenceText: RulesPreferenceTextGroup;
 }
 
 /** The name of a group. */
@@ -552,6 +559,7 @@ export interface RulesHandle {
   retrieval(): Promise<RulesRetrievalGroup>;
   recordReads(): Promise<RulesRecordReadsGroup>;
   pinnedRead(): Promise<RulesPinnedReadGroup>;
+  preferenceText(): Promise<RulesPreferenceTextGroup>;
   /** Load the named groups together and return their members in one object. */
   groups<K extends RulesGroupName>(...names: ReadonlyArray<K>): Promise<RulesGroupsOf<K>>;
 }
@@ -1100,6 +1108,10 @@ export function openRules(): RulesHandle {
         buildMemoryTrustAssessment: trustRetrievalReceipts.buildMemoryTrustAssessment,
         buildRetrievalDecisionTrace: trustRetrievalReceipts.buildRetrievalDecisionTrace,
       };
+    },
+    async preferenceText(): Promise<RulesPreferenceTextGroup> {
+      const { preferencePageBody, withPreferenceProse } = await import("./preference-body.ts");
+      return { preferencePageBody, withPreferenceProse };
     },
     async recordReads(): Promise<RulesRecordReadsGroup> {
       const [

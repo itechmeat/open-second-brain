@@ -24,6 +24,7 @@
  * {@link GATED_IMPORT_WAIT_MS}.
  */
 
+import { requirePreferenceBodies, type PreferenceBodies } from "./destinations.ts";
 import { dirname, join } from "node:path";
 
 import { mkdirSync } from "node:fs";
@@ -64,6 +65,8 @@ export interface TransitionImportOptions {
    * from an archive, or under a rollback, does not.
    */
   readonly recordWatermark?: boolean;
+  /** For the preference pages it imports. */
+  readonly preferenceText: PreferenceBodies;
   /** Entries a per-item map holds in memory before it moves to disk (`MigrationOptions.spillAt`). */
   readonly spillAt?: number;
 }
@@ -89,8 +92,10 @@ export function importLateLegacyWrites(
   store: StoreHandle,
   agent: string,
   vaultId: string | null,
-  options: TransitionImportOptions = {},
+  options: TransitionImportOptions,
 ): TransitionResult {
+  // Before the lock, and past every catch that counts an item it cannot read.
+  requirePreferenceBodies(options?.preferenceText, "the import of late legacy writes");
   const dir = migrationDir(store);
   const release = acquireTransitionImportLock(dir, options.waitMs);
   try {
@@ -163,6 +168,7 @@ function importUnderLock(
     journal,
     scope,
     pool: dualWritePool(store, journal, scope, unmarked),
+    preferenceText: options.preferenceText,
     scratch,
     ...(hooks !== undefined ? { hooks } : {}),
     ...(incremental !== undefined ? { incremental } : {}),

@@ -26,6 +26,7 @@ import { refuseDocumentDeny } from "../../../src/core/rules/write-disposition.ts
 import { resolveAgentName } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { writeSharedSettingEntries } from "../../helpers/policy-capabilities.ts";
+import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {
@@ -140,7 +141,12 @@ describe("schema field lists imported as whole lists", () => {
       brainConfigPath(a.vault),
       "schema_version: 1\nschema:\n  page_types:\n    - note\n    - paper\n",
     );
-    importBrainSettings(a.vault, openStore({ root: a.storeRoot, device: a.device }), "migrator");
+    importBrainSettings(
+      a.vault,
+      openStore({ root: a.storeRoot, device: a.device }),
+      "migrator",
+      MIGRATION_HOST.settings,
+    );
     expect(pageTypes(a)).toEqual(["note", "paper"]);
     sync(a, b);
     await apply(b, [addType("memo"), removeType("note")]);

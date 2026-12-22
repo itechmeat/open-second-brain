@@ -33,7 +33,8 @@ import {
   proceduralHintsPath,
   proceduralMemoryUsagePath,
 } from "../state/machine-state-paths.ts";
-import { readProceduralState } from "../surface/procedural-graph.ts";
+import type { RemovalOperations } from "./migration-host.ts";
+import { MissingOperationError } from "../paths/index.ts";
 
 /** The lane of the procedural memory files. */
 const PROCEDURAL_LANE = "procedural-memory";
@@ -54,6 +55,7 @@ export function retireAdoptedLaneEntries(
   store: StoreHandle,
   vault: string,
   agent: string,
+  readProceduralState: RemovalOperations["readProceduralState"],
 ): string[] {
   const partitionOf = new Map<string, StorePartition>();
   const records: StoreRecord[] = [];
@@ -74,7 +76,8 @@ export function retireAdoptedLaneEntries(
     // may not write) leaves the record live, the one copy there is.
     try {
       readProceduralState(vault, path(vault));
-    } catch {
+    } catch (error) {
+      if (error instanceof MissingOperationError) throw error;
       continue;
     }
     if (!existsSync(path(vault))) continue;

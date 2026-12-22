@@ -53,7 +53,7 @@ import { toolBrainLabels, toolBrainSecrets, toolBrainTiers } from "./admin-polic
 import { callerEnv } from "../../core/runtime/connection-context.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
-import { searchConfigOperations } from "../rule-claims-operations.ts";
+import { loadPreferenceText, searchConfigOperations } from "../rule-claims-operations.ts";
 
 // ----- brain_maintenance (t_166d1226) ------------------------------------------
 
@@ -232,6 +232,7 @@ async function toolBrainMaintenance(
         BOARD_HOST,
         PULSE_VIEW_OPERATIONS,
         ctx.configPath ?? defaultConfigPath(),
+        loadPreferenceText,
       ),
       vault: ctx.vault,
       configPath: ctx.configPath ?? defaultConfigPath(),

@@ -24,6 +24,7 @@ import {
   type LegacyVaultFixture,
 } from "./fixtures/legacy-vault.ts";
 import { runMigration } from "./fixtures/migrate.ts";
+import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -59,8 +60,15 @@ function settle(): void {
 }
 
 const run = (vault: string, trigger: AutoTransitionTrigger): string =>
-  runAutoTransition({ store: a.store(), vault, agent: "t", vaultId: null, trigger, now: () => now })
-    .status;
+  runAutoTransition({
+    preferenceText: MIGRATION_HOST.preferenceText,
+    store: a.store(),
+    vault,
+    agent: "t",
+    vaultId: null,
+    trigger,
+    now: () => now,
+  }).status;
 
 const files = (prefix: string): string[] =>
   readdirSync(migrationDir(a.store())).filter((name) => name.startsWith(prefix));

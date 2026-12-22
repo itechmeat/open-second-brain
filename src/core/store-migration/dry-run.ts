@@ -25,6 +25,7 @@
  * It never writes: no store, no index, no cache, no lock, no log event.
  */
 
+import { requirePreferenceBodies, type PreferenceBodies } from "./destinations.ts";
 import { SEARCHABLE_STORE_STREAMS } from "../search/brain-store/constants.ts";
 import { estimateIndexBuild } from "../search/index-estimate.ts";
 import { join, relative, sep } from "node:path";
@@ -194,6 +195,7 @@ function scanEntry(
   entry: CatalogueEntry,
   families: ReadonlyMap<string, Set<string>>,
   chunk: () => void,
+  bodies: PreferenceBodies,
 ): { tally: ScanTally; partitions: PartitionCounts | null; records: number; documents: number } {
   const tally = emptyTally();
   let records = 0;
@@ -206,7 +208,7 @@ function scanEntry(
   for (const locator of entry.locators) {
     scanLocator(locator, tally, (item) => {
       if (destination === null || partitions === null) return;
-      const built = itemRecords(vault, destination, item);
+      const built = itemRecords(vault, destination, item, bodies);
       partitions[itemPartition(built)] += 1;
       families.get(item.path)?.add(recordsSignature(built));
       records += built.length;
@@ -226,6 +228,7 @@ function planSyncCopies(
   vault: string,
   leftovers: SyncLeftovers,
   families: ReadonlyMap<string, Set<string>>,
+  bodies: PreferenceBodies,
   onProblem: (surface: string, problem: ScanTally["problems"][number]) => void,
 ): SyncCopyReport & {
   readonly store_records_imported: number;
@@ -249,7 +252,7 @@ function planSyncCopies(
       // Matched against the original and the earlier copies, as the pass does.
       const mine: string[] = [];
       scanCopyLines(copy.locator, copy.path, copy.original, tally, (item) => {
-        const built = itemRecords(vault, destination, item);
+        const built = itemRecords(vault, destination, item, bodies);
         const signature = recordsSignature(built);
         if (family.has(signature)) {
           copies.identical(copy);
@@ -273,7 +276,7 @@ function planSyncCopies(
     else if (destination === null) copies.kept(copy, "its original is gone");
     else {
       try {
-        const built = itemRecords(vault, destination, verdict.item);
+        const built = itemRecords(vault, destination, verdict.item, bodies);
         copies.imported(copy);
         storeRecordsImported += built.length;
         if (isSearchableDestination(destination)) searchableDocumentsImported += built.length;
@@ -297,6 +300,8 @@ function isSearchableDestination(destination: ReturnType<typeof recordDestinatio
 }
 
 export interface MigrationDryRunOptions {
+  /** For the preference pages it would import. */
+  readonly preferenceText: PreferenceBodies;
   /** The clock the roster window is measured against; defaults to now. */
   readonly nowMs?: number;
 }
@@ -304,8 +309,9 @@ export interface MigrationDryRunOptions {
 /** Plan the migration of `vault` without writing anything. */
 export function planMigrationDryRun(
   vault: string,
-  options: MigrationDryRunOptions = {},
+  options: MigrationDryRunOptions,
 ): MigrationDryRun {
+  requirePreferenceBodies(options?.preferenceText, "the dry run of the store migration");
   // One operation over every legacy row: the privacy judges share their
   // per-vault work across the rows (`withPrivacyBatch`).
   return withPrivacyBatch(() => planDryRun(vault, options));
@@ -338,7 +344,13 @@ function planDryRun(vault: string, options: MigrationDryRunOptions): MigrationDr
   };
   for (const entry of catalogue) {
     allLocators.push(...entry.locators);
-    const { tally, partitions, records, documents } = scanEntry(vault, entry, families, chunk);
+    const { tally, partitions, records, documents } = scanEntry(
+      vault,
+      entry,
+      families,
+      chunk,
+      options.preferenceText,
+    );
     storeRecords += records;
     for (const [device, seen] of tally.devices) {
       const total = devices.get(device) ?? { files: 0, items: 0, lastSeenMs: 0 };
@@ -376,15 +388,21 @@ function planDryRun(vault: string, options: MigrationDryRunOptions): MigrationDr
     });
   }
 
-  const syncCopies = planSyncCopies(vault, leftovers, families, (surface, problem) => {
-    problems += 1;
-    const row = surfaces.find((s) => s.id === surface);
-    if (row !== undefined)
-      surfaces[surfaces.indexOf(row)] = { ...row, unparseable: row.unparseable + 1 };
-    if (unparseable.length < DRY_RUN_PROBLEM_LIST_CAP) {
-      unparseable.push({ surface, ...problem, path: vaultRel(vault, problem.path) });
-    }
-  });
+  const syncCopies = planSyncCopies(
+    vault,
+    leftovers,
+    families,
+    options.preferenceText,
+    (surface, problem) => {
+      problems += 1;
+      const row = surfaces.find((s) => s.id === surface);
+      if (row !== undefined)
+        surfaces[surfaces.indexOf(row)] = { ...row, unparseable: row.unparseable + 1 };
+      if (unparseable.length < DRY_RUN_PROBLEM_LIST_CAP) {
+        unparseable.push({ surface, ...problem, path: vaultRel(vault, problem.path) });
+      }
+    },
+  );
 
   const unmapped = unclaimedEntries(
     vault,

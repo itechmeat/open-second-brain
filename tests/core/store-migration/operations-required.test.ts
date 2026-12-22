@@ -1,0 +1,209 @@
+/**
+ * Every operation of another module comes from the caller, and one left out
+ * is refused by its name before the vault is read or written.
+ */
+
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { runAutoStoreMigration } from "../../../src/core/store-migration/auto-worker.ts";
+import { runAutoLegacyRemoval } from "../../../src/core/store-migration/auto-removal.ts";
+import { migrateStore, removeLegacy, rollback } from "../../../src/core/store-migration/outcome.ts";
+import { importBrainSettings } from "../../../src/core/store-migration/brain-settings.ts";
+import {
+  applyStateMigration,
+  applyStateRollback,
+} from "../../../src/core/store-migration/state-migrate.ts";
+import { planMigrationDryRun } from "../../../src/core/store-migration/dry-run.ts";
+import { importLateLegacyWrites } from "../../../src/core/store-migration/transition.ts";
+import { takeMigrationBackups } from "../../../src/core/store-migration/backup.ts";
+import { moveDeviceLocalState } from "../../../src/core/store-migration/local-state.ts";
+import { runAutoTransition } from "../../../src/core/store-migration/auto-transition.ts";
+import { runAutoViewPass } from "../../../src/core/view/auto-render.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { MissingOperationError } from "../../../src/core/paths/index.ts";
+import {
+  MIGRATION_HOST,
+  OWNER_COPIES,
+  UNDO_OPERATIONS,
+} from "../../helpers/store-migration-operations.ts";
+
+let root: string;
+let vault: string;
+let configPath: string;
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), "o2b-operations-required-"));
+  vault = join(root, "vault");
+  configPath = join(root, "config", "config.yaml");
+});
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+const COPIES = ["protectToOwner", "copyOwnerOnly", "ensureOwnerOnlyRoot"];
+const HOST_MEMBERS = [
+  ...COPIES,
+  "settings",
+  "preferenceText",
+  "placeDeviceTokens",
+  "writeDeviceSettings",
+  "permissionWarningSink",
+  "createStore",
+  "runUpgrade",
+  "claimViewWriter",
+  "readViewWriter",
+  "claimDreamOwner",
+];
+
+interface Entry {
+  readonly name: string;
+  readonly members: ReadonlyArray<string>;
+  readonly operations: object;
+  readonly call: (operations: never) => unknown;
+}
+
+const ENTRIES: ReadonlyArray<Entry> = [
+  {
+    name: "migrateStore",
+    members: HOST_MEMBERS,
+    operations: MIGRATION_HOST,
+    call: (host) => migrateStore(vault, { host, configPath }),
+  },
+  {
+    name: "runMigration",
+    members: HOST_MEMBERS,
+    operations: MIGRATION_HOST,
+    call: (host) => runMigration(vault, { host, configPath, settleMs: 0 }),
+  },
+  {
+    name: "runAutoStoreMigration",
+    members: HOST_MEMBERS,
+    operations: MIGRATION_HOST,
+    call: (host) => runAutoStoreMigration(vault, { host, configPath }),
+  },
+  {
+    name: "importBrainSettings",
+    members: Object.keys(MIGRATION_HOST.settings).filter((name) => name !== "BRAIN_YAML_KEYS"),
+    operations: MIGRATION_HOST.settings,
+    call: (settings) => importBrainSettings(vault, null as never, "test", settings),
+  },
+  {
+    name: "rollback",
+    members: [...COPIES, "preferenceText", "handBackDeviceTokens", "removeDeviceTokens"],
+    operations: UNDO_OPERATIONS,
+    call: (operations: object) =>
+      rollback(vault, {
+        ...(operations as typeof MIGRATION_HOST & typeof UNDO_OPERATIONS),
+        configPath,
+      }),
+  },
+  {
+    name: "removeLegacy",
+    members: [...COPIES, "preferenceText", "readProceduralState"],
+    operations: UNDO_OPERATIONS,
+    call: (operations: object) =>
+      removeLegacy(vault, {
+        ...(operations as typeof MIGRATION_HOST & typeof UNDO_OPERATIONS),
+        configPath,
+      }),
+  },
+  {
+    name: "runAutoLegacyRemoval",
+    members: [...COPIES, "preferenceText", "readProceduralState"],
+    operations: UNDO_OPERATIONS,
+    call: (operations: object) =>
+      runAutoLegacyRemoval(vault, {
+        ...(operations as typeof MIGRATION_HOST & typeof UNDO_OPERATIONS),
+        configPath,
+      }),
+  },
+  {
+    name: "planMigrationDryRun",
+    members: ["preferenceText"],
+    operations: MIGRATION_HOST,
+    call: (operations) => planMigrationDryRun(vault, operations),
+  },
+  {
+    name: "importLateLegacyWrites",
+    members: ["preferenceText"],
+    operations: MIGRATION_HOST,
+    call: (operations) => importLateLegacyWrites(vault, null as never, "test", null, operations),
+  },
+  {
+    name: "runAutoTransition",
+    members: ["preferenceText"],
+    operations: MIGRATION_HOST,
+    call: (operations: object) =>
+      runAutoTransition({
+        ...(operations as typeof MIGRATION_HOST & typeof UNDO_OPERATIONS),
+        store: null as never,
+        vault,
+        agent: "test",
+        vaultId: null,
+        trigger: "dream",
+      }),
+  },
+  {
+    name: "runAutoViewPass",
+    members: ["preferenceText"],
+    operations: MIGRATION_HOST,
+    call: (operations: object) =>
+      runAutoViewPass({
+        ...(operations as typeof MIGRATION_HOST & typeof UNDO_OPERATIONS),
+        pulse: PULSE_VIEW_OPERATIONS,
+        configPath,
+        trigger: "session-start",
+      }),
+  },
+  {
+    name: "takeMigrationBackups",
+    members: COPIES,
+    operations: OWNER_COPIES,
+    call: (copies) => takeMigrationBackups(vault, [], join(root, "run"), null, copies),
+  },
+  {
+    name: "moveDeviceLocalState",
+    members: COPIES,
+    operations: OWNER_COPIES,
+    call: (copies) => moveDeviceLocalState(vault, [], join(root, "run"), copies),
+  },
+  {
+    name: "applyStateMigration",
+    members: COPIES,
+    operations: OWNER_COPIES,
+    call: (copies) => applyStateMigration(null as never, copies),
+  },
+  {
+    name: "applyStateRollback",
+    members: COPIES,
+    operations: OWNER_COPIES,
+    call: (copies) => applyStateRollback(null as never, copies),
+  },
+];
+
+/** What the refusal calls a member. */
+const spoken = (member: string): RegExp =>
+  member === "protectToOwner"
+    ? /owner protection is required/
+    : member === "preferenceText"
+      ? /requires preferencePageBody, withPreferenceProse from its caller/
+      : member === "settings"
+        ? /the settings import requires/
+        : new RegExp(`requires .*\\b${member}\\b.* from its caller`);
+
+describe("an operation the caller left out", () => {
+  for (const { name, members, operations, call } of ENTRIES) {
+    for (const member of members) {
+      test(`${name} refuses a record without ${member} and touches nothing`, () => {
+        const partial = { ...operations, [member]: undefined } as never;
+        expect(() => call(partial)).toThrow(MissingOperationError);
+        expect(() => call(partial)).toThrow(spoken(member));
+        expect(existsSync(vault)).toBe(false);
+        expect(readdirSync(root)).toEqual([]);
+      });
+    }
+  }
+});

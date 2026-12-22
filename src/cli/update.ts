@@ -321,6 +321,8 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
     return 2;
   }
 
+  // Loaded before the update writes: afterwards the files on disk may be another release's.
+  const migrationHost = await storeMigrationHost();
   const result = runUpdate(defaultRegistry, env, {
     dryRun: args.dryRun,
     force: args.force,
@@ -328,7 +330,7 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
   });
 
   const storeMigration = updateStoreMigration(env.vault, {
-    host: storeMigrationHost(),
+    host: migrationHost,
     configPath: env.env["OPEN_SECOND_BRAIN_CONFIG"]!,
     skip: args.skipStoreMigration,
     dryRun: args.dryRun,

@@ -56,6 +56,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     ],
     types: [],
   },
+  "./owner-copy.ts": { values: ["copyOwnerOnly", "ensureOwnerOnlyRoot"], types: [] },
   "./exec.ts": { values: ["runWithSecret", "SecretExecDeniedError"], types: [] },
   "./bundle.ts": {
     values: [
@@ -102,7 +103,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./context.ts": { values: [], types: ["SecretContext", "SecretInvocation"] },
 };
 
-const VALUE_COUNT = 46;
+const VALUE_COUNT = 48;
 const TYPE_COUNT = 3;
 
 /** Names the door keeps private: the raw store read, the exec resolver, a reference name nobody moved for. */
@@ -308,7 +309,7 @@ function compileCases(): Map<string, number[]> {
 }
 
 describe("the door of core/brain/secrets", () => {
-  test("the inventory holds 46 values and 3 types", () => {
+  test("the inventory holds 48 values and 3 types", () => {
     expect([expectedValues.length, expectedTypes.length]).toEqual([VALUE_COUNT, TYPE_COUNT]);
   });
 

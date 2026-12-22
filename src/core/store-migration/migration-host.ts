@@ -8,10 +8,15 @@
  */
 
 import {
-  MissingOperationError,
-  requireOwnerProtection,
-  type OwnerProtection,
-} from "../paths/index.ts";
+  requireMembers,
+  requireOwnerCopies,
+  requirePreferenceBodies,
+  type OwnerCopies,
+  type PreferenceBodies,
+} from "./destinations.ts";
+import { MissingOperationError } from "../paths/index.ts";
+import type { PolicyGroupsOf } from "../brain/policy/index.ts";
+import type { ClaimsSchemaPackGroup } from "../claims/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import type { SelfHealUpgradeOutcome } from "./upgrade-state.ts";
 
@@ -20,9 +25,26 @@ export type MigrationViewWriterClaim =
   | { readonly claimed: true }
   | { readonly claimed: false; readonly writer: string | null };
 
-export interface StoreMigrationHost {
-  /** Restrict copied secrets and state to the current user. */
-  protectToOwner: OwnerProtection;
+export interface StoreMigrationHost extends OwnerCopies {
+  /** What the settings import reads of policy and claims. */
+  readonly settings: SettingsImport;
+  /** For the preference pages it imports. */
+  readonly preferenceText: PreferenceBodies;
+  /** Write the device settings of `_brain.yaml` to the machine config, and place its token map. */
+  readonly writeDeviceSettings: (
+    lines: ReadonlyArray<{ readonly line: string }>,
+    configPath: string | undefined,
+  ) => DeviceConfigWrite;
+  readonly placeDeviceTokens: (
+    vault: string,
+    configPath: string,
+    migrationDir: string,
+  ) => DeviceTokenPlacement;
+  /** Where a refused permissions document is reported. */
+  readonly permissionWarningSink: (
+    vault: string,
+    configPath: string | undefined,
+  ) => Parameters<SettingsImport["legacyPermissionsConflict"]>[2];
   /** Create the configured brain store unless it exists (`ensureBrainStore`). */
   createStore(options: { readonly configPath?: string }): void;
   /** Run the automatic managed-file upgrade worker for one vault. */
@@ -45,6 +67,117 @@ export interface StoreMigrationHost {
   ): unknown;
 }
 
+/** What the import of `_brain.yaml` and `_permissions.yaml` takes from policy and claims. */
+export interface SettingsImport
+  extends
+    PolicyGroupsOf<"settingsImport">,
+    Pick<ClaimsSchemaPackGroup, "STORE_SCHEMA_PACK_SOURCE" | "schemaRecordAttestation"> {}
+
+const SETTINGS_IMPORT_MEMBERS = [
+  "DEFAULT_BRAIN_CONFIG",
+  "PERMISSIONS_DOCUMENT_REL",
+  "PERMISSIONS_DOCUMENT_SETTING",
+  "brainConfigKey",
+  "brainKeyHome",
+  "legacyPermissionsConflict",
+  "storedPermissionsText",
+  "STORE_SCHEMA_PACK_SOURCE",
+  "schemaRecordAttestation",
+] as const satisfies ReadonlyArray<keyof SettingsImport>;
+
+/** The token map of the vault, as a rollback names it. */
+export interface VaultTokenMap {
+  /** The file in the vault, never the copy in this machine's state. */
+  readonly path: string;
+  /** The hash of the version the rollback's restore put back, or null. */
+  readonly restored: string | null;
+}
+
+/** What the migration did with the device keys of `_brain.yaml`. */
+export interface DeviceConfigWrite {
+  /** The machine config the keys went to. */
+  readonly path: string;
+  /** Config lines appended. */
+  readonly written: ReadonlyArray<string>;
+  /** Config keys the machine config already set, left as they were. */
+  readonly kept: ReadonlyArray<string>;
+}
+
+/** Where the machine's copy of the vault's token map went. */
+export type DeviceTokenPlacement =
+  | { readonly status: "none" }
+  | {
+      readonly status: "copied" | "same" | "kept";
+      readonly path: string;
+      /** Where a device copy that could not be parsed was moved, when there was one. */
+      readonly set_aside?: string;
+    };
+
+/** What a rollback takes from its caller: the copies, and the way back of the device token map. */
+export interface RollbackOperations extends OwnerCopies {
+  /** For the pages it writes back or imports. */
+  readonly preferenceText: PreferenceBodies;
+  /** Give the vault's token map the content of the device copy while the device is still switched. */
+  readonly handBackDeviceTokens: (migrationDir: string, map: VaultTokenMap) => void;
+  /** Undo the placement of the token map; the path of a copy set aside, or null. */
+  readonly removeDeviceTokens: (migrationDir: string, map: VaultTokenMap) => string | null;
+}
+
+/** What a removal takes from its caller: the copies, and the adoption of the procedural state. */
+export interface RemovalOperations extends OwnerCopies {
+  /** For the pages it writes back or imports. */
+  readonly preferenceText: PreferenceBodies;
+  /** Read one procedural file of this machine, adopting the store's copy on the first read. */
+  readonly readProceduralState: (vault: string, path: string) => string | null;
+}
+
+/** `operations`, or a refusal by name before any read or write. */
+export function requireRollbackOperations(operations: RollbackOperations | undefined): void {
+  requireOwnerCopies(operations);
+  requirePreferenceBodies(operations?.preferenceText, "the rollback");
+  requireMembers(operations, ["handBackDeviceTokens", "removeDeviceTokens"], "the rollback");
+}
+
+/** `operations`, or a refusal by name before any read or write. */
+export function requireRemovalOperations(operations: RemovalOperations | undefined): void {
+  requireOwnerCopies(operations);
+  requirePreferenceBodies(operations?.preferenceText, "the removal of the legacy tree");
+  requireMembers(operations, ["readProceduralState"], "the removal of the legacy tree");
+}
+
+/** The rollback operations of `from`, without what else it holds. */
+export function rollbackOperationsOf(from: RollbackOperations): RollbackOperations {
+  const { protectToOwner, copyOwnerOnly, ensureOwnerOnlyRoot } = from;
+  const { preferenceText, handBackDeviceTokens, removeDeviceTokens } = from;
+  return {
+    protectToOwner,
+    copyOwnerOnly,
+    ensureOwnerOnlyRoot,
+    preferenceText,
+    handBackDeviceTokens,
+    removeDeviceTokens,
+  };
+}
+
+/** The removal operations of `from`, without what else it holds. */
+export function removalOperationsOf(from: RemovalOperations): RemovalOperations {
+  const { protectToOwner, copyOwnerOnly, ensureOwnerOnlyRoot, readProceduralState } = from;
+  const { preferenceText } = from;
+  return {
+    protectToOwner,
+    copyOwnerOnly,
+    ensureOwnerOnlyRoot,
+    preferenceText,
+    readProceduralState,
+  };
+}
+
+/** `settings`, or a refusal by name before any read or write. */
+export function requireSettingsImport(settings: SettingsImport | undefined): SettingsImport {
+  requireMembers(settings, SETTINGS_IMPORT_MEMBERS, "the settings import");
+  return settings!;
+}
+
 /** Raised before any write when a portable migration operation got no host record. */
 export class StoreMigrationHostMissingError extends MissingOperationError {
   override readonly name = "StoreMigrationHostMissingError";
@@ -55,10 +188,26 @@ export class StoreMigrationHostMissingError extends MissingOperationError {
 
 /**
  * `host`, or an explicit refusal when the caller passed none or a record
- * without owner protection.
+ * that lacks a member.
  */
 export function requireMigrationHost(host: StoreMigrationHost | undefined): StoreMigrationHost {
   if (host === undefined) throw new StoreMigrationHostMissingError();
-  requireOwnerProtection(host.protectToOwner);
+  requireOwnerCopies(host);
+  requireSettingsImport(host.settings);
+  requirePreferenceBodies(host.preferenceText, "the store migration");
+  requireMembers(
+    host,
+    [
+      "placeDeviceTokens",
+      "writeDeviceSettings",
+      "permissionWarningSink",
+      "createStore",
+      "runUpgrade",
+      "claimViewWriter",
+      "readViewWriter",
+      "claimDreamOwner",
+    ],
+    "the store migration",
+  );
   return host;
 }

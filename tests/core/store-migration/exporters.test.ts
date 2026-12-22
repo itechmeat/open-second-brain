@@ -27,6 +27,7 @@ import {
 } from "../../../src/core/store-migration/exporters.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
+import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
 
 const temp = tempDirs();
 let store: TestStore;
@@ -66,7 +67,13 @@ const rows = (): string[] => readFileSync(SHARD(), "utf8").split("\n").filter(Bo
 describe("exportRecords, log events", () => {
   test("two equal events of a fresh run are two rows", () => {
     const records = [event(Date.UTC(2026, 10, 8, 9)), event(Date.UTC(2026, 10, 8, 9))];
-    exportRecords(vault, "dev-a", { records, all: records }, journal());
+    exportRecords(
+      vault,
+      "dev-a",
+      { records, all: records },
+      journal(),
+      MIGRATION_HOST.preferenceText,
+    );
     expect(rows()).toHaveLength(2);
   });
 
@@ -78,10 +85,17 @@ describe("exportRecords, log events", () => {
       "dev-a",
       { records: [record], all: [record] },
       journal(new Map(), new Set(), (r, tail) => marks.set(r.id, { tail })),
+      MIGRATION_HOST.preferenceText,
     );
     expect(marks.get(record.id)).toEqual({ tail: null });
     // The kill came after the append, before the journal said it was done.
-    exportRecords(vault, "dev-a", { records: [record], all: [record] }, journal(marks));
+    exportRecords(
+      vault,
+      "dev-a",
+      { records: [record], all: [record] },
+      journal(marks),
+      MIGRATION_HOST.preferenceText,
+    );
     expect(rows()).toHaveLength(1);
   });
 
@@ -96,6 +110,7 @@ describe("exportRecords, log events", () => {
       "dev-a",
       { records: [first], all: [first, second] },
       journal(new Map(), new Set(), (r, tail) => marks.set(r.id, { tail })),
+      MIGRATION_HOST.preferenceText,
     );
     const tailAfterFirst = JSON.parse(rows()[0]!)["h"] as string;
     marks.set(second.id, { tail: tailAfterFirst });
@@ -104,6 +119,7 @@ describe("exportRecords, log events", () => {
       "dev-a",
       { records: [first, second], all: [first, second] },
       journal(new Map([[second.id, marks.get(second.id)!]]), new Set([first.id])),
+      MIGRATION_HOST.preferenceText,
     );
     expect(rows()).toHaveLength(2);
   });
@@ -133,7 +149,13 @@ describe("exportRecords, signal pages", () => {
     const theirs = join(vault, "Brain", "inbox", "processed", "x.md");
     mkdirSync(join(theirs, ".."), { recursive: true });
     writeFileSync(theirs, "---\nid: sig-theirs\ntopic: theirs\nprinciple: Theirs\n---\n");
-    exportRecords(vault, "dev-a", { records: [signal], all: [signal] }, journal());
+    exportRecords(
+      vault,
+      "dev-a",
+      { records: [signal], all: [signal] },
+      journal(),
+      MIGRATION_HOST.preferenceText,
+    );
     expect(readFileSync(join(vault, "Brain", "inbox", "x.md"), "utf8")).toContain("sig-mine");
     expect(existsSync(theirs)).toBe(true);
   });
@@ -160,7 +182,13 @@ describe("exportRecords, signal pages", () => {
       const moved = join(vault, "Brain", "inbox", "processed", "x.md");
       mkdirSync(join(moved, ".."), { recursive: true });
       writeFileSync(moved, "---\nid: sig-mine\ntopic: mine\nprinciple: Mine\n---\n");
-      exportRecords(vault, "dev-a", { records: all, all }, journal());
+      exportRecords(
+        vault,
+        "dev-a",
+        { records: all, all },
+        journal(),
+        MIGRATION_HOST.preferenceText,
+      );
       expect(existsSync(moved)).toBe(false);
       expect(existsSync(join(vault, "Brain", "inbox", "x.md"))).toBe(!forgotten);
     });
@@ -190,7 +218,13 @@ describe("exportRecords, how a page is written", () => {
   const write = (name: string): void => {
     const record = signalAt(`Brain/inbox/${name}`);
     mkdirSync(inbox(), { recursive: true });
-    exportRecords(vault, "dev-a", { records: [record], all: [record] }, journal());
+    exportRecords(
+      vault,
+      "dev-a",
+      { records: [record], all: [record] },
+      journal(),
+      MIGRATION_HOST.preferenceText,
+    );
   };
 
   test("a page whose name fills the limit of the file system is written, and nothing beside it", () => {
@@ -254,6 +288,7 @@ describe("exportRecords, how a page is written", () => {
           ...journal(),
           beforeReplace: (path) => seen.push(path),
         },
+        MIGRATION_HOST.preferenceText,
       );
       expect(seen).toEqual([join(alias, "Brain", "linked.md")]);
       expect(readFileSync(file, "utf8")).toContain("sig-mine");
@@ -286,7 +321,13 @@ describe("exportRecords, how a page is written", () => {
         agent: "t",
         body: { authority: "human", content: "Pinned." },
       }).record;
-      exportRecords(vault, "dev-a", { records: [record], all: [record] }, journal());
+      exportRecords(
+        vault,
+        "dev-a",
+        { records: [record], all: [record] },
+        journal(),
+        MIGRATION_HOST.preferenceText,
+      );
       expect(readFileSync(file, "utf8")).toBe("theirs\n");
       expect(readFileSync(pinned, "utf8")).toBe("Pinned.\n");
     },

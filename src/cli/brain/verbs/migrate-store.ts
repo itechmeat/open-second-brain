@@ -35,9 +35,9 @@ import {
   MigrationRefusedError,
   type MigrationResult,
 } from "../../../core/store-migration/migrate.ts";
-import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { migrateStore, type MigrateStoreOutcome } from "../../../core/store-migration/outcome.ts";
-import { storeMigrationHost } from "../../store-migration-host.ts";
+import { openRules } from "../../../core/rules/index.ts";
+import { removalOperations, storeMigrationHost } from "../../store-migration-host.ts";
 import type { SyncCopyReport } from "../../../core/store-migration/sync-leftovers.ts";
 import {
   clearAutoMigrationState,
@@ -136,7 +136,7 @@ export async function cmdBrainMigrateStore(argv: string[]): Promise<number> {
       `the automatic store migration worker (process ${process.pid}) starts for ${vault}`,
     );
     const outcome = runAutoStoreMigration(vault, {
-      host: storeMigrationHost(),
+      host: await storeMigrationHost(),
       lockToken: autoToken,
       configPath: config,
       progress: workerLogLine,
@@ -171,7 +171,9 @@ export async function cmdBrainMigrateStore(argv: string[]): Promise<number> {
 
   let plan: MigrationDryRun;
   try {
-    plan = planMigrationDryRun(vault);
+    plan = planMigrationDryRun(vault, {
+      preferenceText: await openRules().preferenceText(),
+    });
   } catch (exc) {
     return failWith("plan the brain store migration", exc);
   }
@@ -186,16 +188,16 @@ export async function cmdBrainMigrateStore(argv: string[]): Promise<number> {
   return plan.ok ? 0 : 1;
 }
 
-function migrate(
+async function migrate(
   vault: string,
   configPath: string,
   resume: boolean,
   waitMs: number,
   json: boolean,
-): number {
+): Promise<number> {
   let outcome: MigrateStoreOutcome;
   try {
-    outcome = migrateStore(vault, { host: storeMigrationHost(), resume, configPath, waitMs });
+    outcome = migrateStore(vault, { host: await storeMigrationHost(), resume, configPath, waitMs });
   } catch (exc) {
     if (exc instanceof MigrationRefusedError) {
       process.stderr.write(`error: ${exc.message}\n`);
@@ -549,6 +551,7 @@ async function afterSwitch(
   // The board page step is loaded before the first pass, which renders
   // synchronously; the pass itself loads nothing.
   const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(configPath);
+  const operations = await removalOperations();
   const view = (): void => {
     try {
       const result = runAutoViewPass({
@@ -556,6 +559,7 @@ async function afterSwitch(
         trigger: "worker",
         configPath,
         boardPage,
+        preferenceText: operations.preferenceText,
       });
       if (result !== null) log(`the human view: ${describeAutoView(result)}`);
     } catch (err) {
@@ -566,7 +570,7 @@ async function afterSwitch(
   try {
     runAutoLegacyRemoval(vault, {
       configPath,
-      protectToOwner: restrictToOwner,
+      ...operations,
       progress: log,
     });
   } catch (err) {

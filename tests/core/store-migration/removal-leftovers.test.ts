@@ -254,7 +254,7 @@ describe("a machine whose tree left by sync", () => {
     expect(text).toContain("dev-c (last evidence 2026-09-01)");
     expect(text).not.toContain("retired by hand");
   });
-  test("with nothing of the tree left, the removal succeeds and names the cohort as a removal does", () => {
+  test("with nothing of the tree left, the removal succeeds and names the cohort as a removal does", async () => {
     const { b } = treeLeftOnBoth("silence");
     // The deletion took this machine's leftover folder too (rsync --delete).
     rmSync(join(b.vault, ".open-second-brain"), { recursive: true, force: true });
@@ -275,7 +275,7 @@ describe("a machine whose tree left by sync", () => {
     };
     let code: number;
     try {
-      code = runRemoveLegacy(b.vault, process.env["OPEN_SECOND_BRAIN_CONFIG"]!, false, false);
+      code = await runRemoveLegacy(b.vault, process.env["OPEN_SECOND_BRAIN_CONFIG"]!, false, false);
     } finally {
       (process.stdout as unknown as { write: typeof realWrite }).write = realWrite;
     }

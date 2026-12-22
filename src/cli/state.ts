@@ -28,7 +28,6 @@ import {
   type MigrationPlan,
   type RollbackPlan,
 } from "../core/store-migration/state-migrate.ts";
-import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import { inventoryStateSurfaces, renderStateInventory } from "../core/state/surfaces.ts";
 import { parseFlags } from "./argparse.ts";
 import { readSingleLine } from "./brain/rollback-prompt.ts";
@@ -185,7 +184,8 @@ async function cmdStateMigrate(argv: ReadonlyArray<string>): Promise<number> {
   }
 
   try {
-    const result = applyStateMigration(plan, restrictToOwner);
+    const { ownerCopies } = await import("./owner-copies.ts");
+    const result = applyStateMigration(plan, await ownerCopies());
     if (asJson) {
       process.stdout.write(`${JSON.stringify({ plan, result }, sortedReplacer, 2)}\n`);
     } else {
@@ -287,7 +287,8 @@ async function cmdStateRollback(argv: ReadonlyArray<string>): Promise<number> {
   }
 
   try {
-    const result = applyStateRollback(plan, restrictToOwner);
+    const { ownerCopies } = await import("./owner-copies.ts");
+    const result = applyStateRollback(plan, await ownerCopies());
     if (asJson) {
       process.stdout.write(`${JSON.stringify({ plan, result }, sortedReplacer, 2)}\n`);
     } else {

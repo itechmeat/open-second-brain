@@ -32,6 +32,7 @@ import {
   trustVerifiedPrefixes,
 } from "../src/core/store/verified-prefixes.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
+import { openRules } from "../src/core/rules/index.ts";
 
 const HOOK = "view-render";
 
@@ -75,7 +76,9 @@ async function main(): Promise<void> {
     } catch {
       // the payload carries nothing this hook needs
     }
+    const preferenceText = await openRules().preferenceText();
     const result = runAutoViewPass({
+      preferenceText,
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "session-start",
       budgetMs: Math.floor(ceilingMs / 2),

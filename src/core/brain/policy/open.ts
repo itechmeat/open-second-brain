@@ -1,5 +1,5 @@
 /**
- * The policy handle: one context, nine operation groups loaded on demand
+ * The policy handle: one context, ten operation groups loaded on demand
  * and one owned run memo.
  *
  * `openPolicy(context)` is synchronous and reads nothing. Opening a handle
@@ -204,6 +204,25 @@ export interface PolicySettingReadsGroup {
   readSettingsInStore: typeof import("./load.ts").brainSettingsFromStore;
 }
 
+/**
+ * What the import of a vault's `_brain.yaml` and `_permissions.yaml` into
+ * the store reads: the shipped defaults, the home of each key and the
+ * permissions document. A read group that loads no settings writer.
+ */
+export interface PolicySettingsImportGroup
+  extends
+    Pick<typeof import("./defaults.ts"), "DEFAULT_BRAIN_CONFIG">,
+    Pick<
+      typeof import("./permissions/document.ts"),
+      "PERMISSIONS_DOCUMENT_REL" | "PERMISSIONS_DOCUMENT_SETTING"
+    >,
+    Pick<
+      typeof import("./settings-keys.ts"),
+      "BRAIN_YAML_KEYS" | "brainConfigKey" | "brainKeyHome"
+    >,
+    Pick<typeof import("./permissions/legacy-conflict.ts"), "legacyPermissionsConflict">,
+    Pick<typeof import("./permissions/document-source.ts"), "storedPermissionsText"> {}
+
 /** The cancellation check of a running operation. */
 export interface PolicyCheckpointGroup {
   /** Throw when the signal is aborted, naming the operation. */
@@ -249,6 +268,7 @@ export interface PolicyGroupMap {
   scope: PolicyScopeGroup;
   binding: PolicyBindingGroup;
   settingReads: PolicySettingReadsGroup;
+  settingsImport: PolicySettingsImportGroup;
   checkpoint: PolicyCheckpointGroup;
 }
 
@@ -262,7 +282,7 @@ export type PolicyGroupsOf<K extends PolicyGroupName> = (
   ? I
   : never;
 
-/** The policy handle: nine operation groups and close. */
+/** The policy handle: ten operation groups and close. */
 export interface PolicyHandle {
   settings(): Promise<PolicySettingsGroup>;
   permissions(): Promise<PolicyPermissionsGroup>;
@@ -272,6 +292,7 @@ export interface PolicyHandle {
   scope(): Promise<PolicyScopeGroup>;
   binding(): Promise<PolicyBindingGroup>;
   settingReads(): Promise<PolicySettingReadsGroup>;
+  settingsImport(): Promise<PolicySettingsImportGroup>;
   checkpoint(): Promise<PolicyCheckpointGroup>;
   /** The operations a later module takes from the caller, loaded on demand. */
   rulePolicy(): Promise<RulePolicyPort>;
@@ -557,6 +578,29 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
           loadIntegrityConfigSafe: guard(loadOps.loadIntegrityConfigSafe),
           readBrainSettingsFromStore: guard(source.readBrainSettingsFromStore),
           readSettingsInStore: guard(loadOps.brainSettingsFromStore),
+        };
+      });
+    },
+
+    async settingsImport(): Promise<PolicySettingsImportGroup> {
+      const loadModule = () =>
+        Promise.all([
+          import("./defaults.ts"),
+          import("./settings-keys.ts"),
+          import("./permissions/document.ts"),
+          import("./permissions/legacy-conflict.ts"),
+          import("./permissions/document-source.ts"),
+        ]);
+      return load(loadModule, ([defaults, keys, document, legacy, source]) => {
+        return {
+          DEFAULT_BRAIN_CONFIG: defaults.DEFAULT_BRAIN_CONFIG,
+          PERMISSIONS_DOCUMENT_REL: document.PERMISSIONS_DOCUMENT_REL,
+          PERMISSIONS_DOCUMENT_SETTING: document.PERMISSIONS_DOCUMENT_SETTING,
+          BRAIN_YAML_KEYS: keys.BRAIN_YAML_KEYS,
+          brainConfigKey: guard(keys.brainConfigKey),
+          brainKeyHome: guard(keys.brainKeyHome),
+          legacyPermissionsConflict: guard(legacy.legacyPermissionsConflict),
+          storedPermissionsText: guard(source.storedPermissionsText),
         };
       });
     },

@@ -39,7 +39,7 @@ import {
   type HolderProbes,
 } from "../store/holder-liveness.ts";
 import { MIGRATION_RUN_PREFIX } from "./quiesce.ts";
-import { sameVaultPath } from "../store/removal-marker.ts";
+import { sameVaultPath } from "../state/layout.ts";
 
 /** The two looks at a running process the liveness rule of storage judges a holder with. */
 const HOLDER_PROBES: HolderProbes = {

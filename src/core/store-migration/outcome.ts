@@ -18,16 +18,11 @@
  */
 
 import { readMigrationGateState } from "../migration-gate.ts";
-import { requireOwnerProtection, type OwnerProtection } from "../paths/index.ts";
 import { deviceSwitchedHere } from "../store/store-only.ts";
-import { legacyPermissionsConflict } from "../brain/policy/permissions/legacy-conflict.ts";
-import { storedPermissionsText } from "../brain/policy/permissions/document-source.ts";
-import { permissionWarningSinkFor } from "../runtime/permission-warnings.ts";
 import { readVaultIdentity } from "../brain/vault-identity.ts";
 import { bindVaultToStore, vaultBindingStatus } from "../vault-adapter/vault-binding.ts";
 import { importBrainSettings, type BrainSettingsImport } from "./brain-settings.ts";
 import { clearRollbackRecord, migrationDir, unseenHeldShards } from "./journal.ts";
-import { writeDeviceSettings, type DeviceConfigWrite } from "../runtime/device-config.ts";
 import { ROLLBACK_RUN_PREFIX } from "./gate-state.ts";
 import type { CutWait } from "./later.ts";
 import {
@@ -40,7 +35,16 @@ import {
   type MigrationOptions,
   type MigrationResult,
 } from "./migrate.ts";
-import { requireMigrationHost } from "./migration-host.ts";
+import {
+  removalOperationsOf,
+  requireMigrationHost,
+  requireRemovalOperations,
+  requireRollbackOperations,
+  rollbackOperationsOf,
+  type DeviceConfigWrite,
+  type RemovalOperations,
+  type RollbackOperations,
+} from "./migration-host.ts";
 import { removeLegacyTree, type RemovalResult } from "./removal.ts";
 
 export { MigrationSwitchedError } from "./migrate.ts";
@@ -131,16 +135,16 @@ export function migrateStore(vault: string, options: MigrationOptions): MigrateS
     let deviceConfig: DeviceConfigWrite | null = null;
     let permissionsConflict = false;
     if (!alreadyBound) {
-      settings = importBrainSettings(vault, store, agent);
-      deviceConfig = writeDeviceSettings(settings.device, options.configPath);
+      settings = importBrainSettings(vault, store, agent, host.settings);
+      deviceConfig = host.writeDeviceSettings(settings.device, options.configPath);
       // Deny rules the stored document does not hold: two operator
       // policies are not merged by guesswork; the vault stays unbound
       // (its migration offered) and doctor names the file
       // (`permissions-legacy-only`) until the operator reconciles them.
-      permissionsConflict = legacyPermissionsConflict(
+      permissionsConflict = host.settings.legacyPermissionsConflict(
         vault,
-        storedPermissionsText(options.configPath),
-        permissionWarningSinkFor(vault, options.configPath),
+        host.settings.storedPermissionsText(options.configPath),
+        host.permissionWarningSink(vault, options.configPath),
       );
     }
     const vaultId = readVaultIdentity(vault)?.vault_id ?? null;
@@ -148,6 +152,7 @@ export function migrateStore(vault: string, options: MigrationOptions): MigrateS
     // pass, so that import starts from a point whose content is in the
     // store (`transition-watermark.ts`).
     const result = importLateLegacyWrites(vault, store, agent, vaultId, {
+      preferenceText: host.preferenceText,
       recordWatermark: true,
       ...(options.hooks !== undefined ? { hooks: options.hooks } : {}),
       ...(options.spillAt !== undefined ? { spillAt: options.spillAt } : {}),
@@ -224,23 +229,21 @@ function rollbackMayHoldGate(): boolean {
 /** `--remove-legacy [--force]`: move the legacy tree out of the vault when the cohort allows. */
 export function removeLegacy(
   vault: string,
-  options: {
+  options: RemovalOperations & {
     readonly configPath?: string;
     readonly agent?: string;
     readonly force?: boolean;
     /** This machine's wall clock (the silence rule's cap and the archive's date). */
     readonly now?: Date;
-    /** Restricts the secret folders the removal copies to their owner (the host's). */
-    readonly protectToOwner: OwnerProtection;
   },
 ): RemovalResult {
   // Refused before the store is opened: opening it may already write.
-  requireOwnerProtection(options.protectToOwner);
+  requireRemovalOperations(options);
   const store = openMigrationStore(vault, options.configPath);
   const agent = options.agent ?? safeAgent(options.configPath);
   return removeLegacyTree(vault, store, {
     agent,
-    protectToOwner: options.protectToOwner,
+    ...removalOperationsOf(options),
     ...(options.force ? { force: true } : {}),
     ...(options.now !== undefined ? { now: options.now } : {}),
   });
@@ -249,23 +252,21 @@ export function removeLegacy(
 /** `--rollback`: take this machine back to the legacy layout. */
 export function rollback(
   vault: string,
-  options: {
+  options: RollbackOperations & {
     readonly configPath?: string;
     readonly agent?: string;
-    /** Restricts the restored secret folders to their owner (the host's). */
-    readonly protectToOwner: OwnerProtection;
     readonly hooks?: RollbackHooks;
     /** Entries a per-item map holds in memory before it moves to disk (`MigrationOptions.spillAt`). */
     readonly spillAt?: number;
   },
 ): RollbackResult {
   // Refused before the store is opened: opening it may already write.
-  requireOwnerProtection(options.protectToOwner);
+  requireRollbackOperations(options);
   const store = openMigrationStore(vault, options.configPath);
   const agent = options.agent ?? safeAgent(options.configPath);
   return rollbackMigration(vault, store, {
     agent,
-    protectToOwner: options.protectToOwner,
+    ...rollbackOperationsOf(options),
     ...(options.hooks ? { hooks: options.hooks } : {}),
     ...(options.spillAt !== undefined ? { spillAt: options.spillAt } : {}),
   });

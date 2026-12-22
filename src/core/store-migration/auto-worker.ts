@@ -60,7 +60,7 @@
 import { resolveAppendShardId } from "../brain/ledger-shards.ts";
 import { listMetrics } from "../audit/metrics.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../brain/types.ts";
-import { isoSecondAt } from "../paths/index.ts";
+import { isoSecondAt, MissingOperationError } from "../paths/index.ts";
 import {
   describeSelfHealUpgradeLock,
   readSelfHealUpgradeLock,
@@ -287,6 +287,7 @@ export function runAutoStoreMigration(
   try {
     return start(vault, { ...opts, host });
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return run(AUTO_MIGRATION_OUTCOME.failed, {
       error: reportableText(errorMessage(err)),
       manualCommand: MIGRATE_STORE_COMMAND,
@@ -792,7 +793,7 @@ function attemptOnLegacy(
     // The dry run reads the legacy tree alone and writes nothing.
     a.progress("checking what a migration would move");
     hooks?.atStep?.(AUTO_MIGRATION_STEP.dryRun);
-    const plan = planMigrationDryRun(vault);
+    const plan = planMigrationDryRun(vault, { preferenceText: a.host.preferenceText });
     if (!plan.ok) {
       const listed = plan.unmapped
         .slice(0, 10)
@@ -861,6 +862,7 @@ function attemptOnLegacy(
       try {
         w.createStore(a.cfg);
       } catch (err) {
+        if (err instanceof MissingOperationError) throw err;
         if (err instanceof AutoMigrationClaimLostError) return notOurTurn();
         return recordFailure(
           a,
@@ -919,6 +921,7 @@ function attemptOnLegacy(
     guarded(() => w.clear());
     return run(AUTO_MIGRATION_OUTCOME.notNeeded);
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     if (err instanceof MigrationSwitchedError) {
       // Another run switched this machine before this one started (a
       // manual run, or another vault's migration): nothing of this attempt

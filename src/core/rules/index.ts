@@ -26,6 +26,7 @@ export type {
   RulesPrefilterGroup,
   RulesRetrievalGroup,
   RulesPinnedReadGroup,
+  RulesPreferenceTextGroup,
   RulesRecordReadsGroup,
   RulesSignalsGroup,
   RulesStandingGroup,

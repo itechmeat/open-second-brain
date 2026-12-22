@@ -39,6 +39,7 @@ import { makeFleet, type Fleet } from "./fixtures/fleet.ts";
 import { setSilenceDays } from "./fixtures/silence.ts";
 import { renderMigration } from "../../../src/cli/brain/verbs/migrate-store.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
 
 // Tests here run whole migrations; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -353,7 +354,11 @@ describe("a transition import", () => {
     process.env["OPEN_SECOND_BRAIN_LOCK_WAIT_MS"] = "50";
     try {
       withLocalLock(join(migrationDir(store), "transition-import"), () => {
-        expect(() => importLateLegacyWrites(a.vault, store, "t", null)).toThrow(/busy/);
+        expect(() =>
+          importLateLegacyWrites(a.vault, store, "t", null, {
+            preferenceText: MIGRATION_HOST.preferenceText,
+          }),
+        ).toThrow(/busy/);
       });
     } finally {
       if (prior === undefined) delete process.env["OPEN_SECOND_BRAIN_LOCK_WAIT_MS"];

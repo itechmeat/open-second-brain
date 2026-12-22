@@ -41,6 +41,7 @@
  * that key and checksum) all see one item, imported once.
  */
 
+import type { PreferenceBodies } from "./destinations.ts";
 import { lstatSync, readFileSync } from "node:fs";
 import { relative, sep } from "node:path";
 
@@ -115,6 +116,8 @@ export interface ConvertContext {
   readonly scope: JournalScope;
   /** The dual-written copies (of any device) not matched yet, by content key. */
   readonly pool: DualWritePool;
+  /** For the preference pages the run imports. */
+  readonly preferenceText: PreferenceBodies;
   readonly hooks?: ConvertHooks;
   /** Called after each batch of items is journaled, with how many it held. */
   readonly onJournaled?: (items: number) => void;
@@ -466,7 +469,7 @@ function runPass(ctx: ConvertContext): PassResult {
         }
         // A shape error here marks the item unparseable: it is archived,
         // not imported, and does not block the migration.
-        const records = itemRecords(ctx.vault, destination, item);
+        const records = itemRecords(ctx.vault, destination, item, ctx.preferenceText);
         families.get(item.path)?.add(recordsSignature(records));
         importOne(item, records, key, sum);
       });
@@ -496,7 +499,7 @@ function runPass(ctx: ConvertContext): PassResult {
       // lines of the original are. Its rows join the family afterwards.
       const mine: string[] = [];
       scanCopyLines(copy.locator, copy.path, copy.original, tally, (item) => {
-        const records = itemRecords(ctx.vault, destination, item);
+        const records = itemRecords(ctx.vault, destination, item, ctx.preferenceText);
         const signature = recordsSignature(records);
         if (family.has(signature)) {
           copies.identical(copy);
@@ -514,7 +517,7 @@ function runPass(ctx: ConvertContext): PassResult {
       else {
         let records: ReadonlyArray<DualWriteRecord>;
         try {
-          records = itemRecords(ctx.vault, destination, verdict.item);
+          records = itemRecords(ctx.vault, destination, verdict.item, ctx.preferenceText);
         } catch (error) {
           copies.kept(copy, (error as Error).message);
           continue;

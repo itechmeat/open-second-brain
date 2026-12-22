@@ -6,10 +6,10 @@ import type {
   MigrateStoreOutcome,
   TransitionSettings,
 } from "../../../../src/core/store-migration/outcome.ts";
+import type { RemovalOperations } from "../../../../src/core/store-migration/migration-host.ts";
 import type { MigrationOptions } from "../../../../src/core/store-migration/migrate.ts";
-import { storeMigrationHost } from "../../../../src/cli/store-migration-host.ts";
-import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { MIGRATION_HOST, UNDO_OPERATIONS } from "../../../helpers/store-migration-operations.ts";
 
 export const { MigrationSwitchedError } = real;
 
@@ -17,30 +17,30 @@ export function removeLegacy(
   vault: string,
   options: Partial<Parameters<typeof real.removeLegacy>[1]> = {},
 ): ReturnType<typeof real.removeLegacy> {
-  return real.removeLegacy(vault, { protectToOwner: restrictToOwner, ...options });
+  return real.removeLegacy(vault, { ...UNDO_OPERATIONS, ...options });
 }
 
 type RemovalOptions = Parameters<typeof tree.removeLegacyTree>[2];
 export function removeLegacyTree(
   vault: string,
   store: Parameters<typeof tree.removeLegacyTree>[1],
-  options: Omit<RemovalOptions, "protectToOwner"> & Partial<RemovalOptions>,
+  options: Omit<RemovalOptions, keyof RemovalOperations> & Partial<RemovalOptions>,
 ): ReturnType<typeof tree.removeLegacyTree> {
-  return tree.removeLegacyTree(vault, store, { protectToOwner: restrictToOwner, ...options });
+  return tree.removeLegacyTree(vault, store, { ...UNDO_OPERATIONS, ...options });
 }
 
 export function runAutoLegacyRemoval(
   vault: string,
   options: Partial<Parameters<typeof auto.runAutoLegacyRemoval>[1]> = {},
 ): ReturnType<typeof auto.runAutoLegacyRemoval> {
-  return auto.runAutoLegacyRemoval(vault, { protectToOwner: restrictToOwner, ...options });
+  return auto.runAutoLegacyRemoval(vault, { ...UNDO_OPERATIONS, ...options });
 }
 
 export function rollback(
   vault: string,
   options: Partial<Parameters<typeof real.rollback>[1]> = {},
 ): ReturnType<typeof real.rollback> {
-  return real.rollback(vault, { protectToOwner: restrictToOwner, ...options });
+  return real.rollback(vault, { ...UNDO_OPERATIONS, ...options });
 }
 export type { MigrateStoreOutcome, TransitionSettings };
 export function migrateStore(
@@ -50,6 +50,6 @@ export function migrateStore(
   return real.migrateStore(vault, {
     ...options,
     configPath: options.configPath ?? defaultConfigPath(),
-    host: options.host ?? storeMigrationHost(),
+    host: options.host ?? MIGRATION_HOST,
   } as MigrationOptions);
 }

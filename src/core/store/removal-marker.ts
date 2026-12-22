@@ -6,12 +6,11 @@
  * through the rules file `rules/gates/legacy-archive.ts`.
  */
 
-import { readFileSync, realpathSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import { pathIsInsideOn } from "../path-safety.ts";
-import { MIGRATION_STATE_DIR, vaultKey } from "../state/layout.ts";
+import { MIGRATION_STATE_DIR, realOrSelf, sameVaultPath, vaultKey } from "../state/layout.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import { configuredStore } from "./read/store-entities.ts";
 import type { StoreHandle } from "./store-open.ts";
@@ -38,32 +37,6 @@ interface RemovalMarker {
     readonly device: string;
     readonly last_evidence: string | null;
   }>;
-}
-
-/** The real path of `path` (links and junctions resolved), or `path` when it cannot be resolved. */
-function realOrSelf(path: string): string {
-  try {
-    return realpathSync(path);
-  } catch {
-    return path;
-  }
-}
-
-/**
- * Whether two vault paths name the same folder, by the platform's own
- * rules: case-insensitive on Windows, exact elsewhere, and on the host with
- * links and junctions resolved.
- */
-export function sameVaultPath(
-  a: string,
-  b: string,
-  platform: NodeJS.Platform = process.platform,
-): boolean {
-  const rules = platform === "win32" ? "win32" : "posix";
-  const host = platform === process.platform;
-  const left = host ? realOrSelf(a) : a;
-  const right = host ? realOrSelf(b) : b;
-  return pathIsInsideOn(rules, left, right) && pathIsInsideOn(rules, right, left);
 }
 
 /** The marker of `vault`, then the one file for all vaults that 2.6.4 and earlier wrote. */

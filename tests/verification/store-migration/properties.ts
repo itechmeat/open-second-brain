@@ -327,7 +327,7 @@ async function backupBeforeImport(history: {
         migrationCatalogue(sandbox.vault),
         dir,
         null,
-        productionHost().protectToOwner,
+        productionHost,
         history.tampered
           ? {
               afterManifest: () => {

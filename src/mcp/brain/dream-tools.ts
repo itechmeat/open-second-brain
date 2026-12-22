@@ -240,7 +240,8 @@ export async function toolBrainDream(
       // dream pass; the sink is the caller's, dropped here until now.
       return {
         ...runDreamStep(ctx.vault, stepArg, {
-          healEnrichment: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null).healEnrichment,
+          healEnrichment: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null, null)
+            .healEnrichment,
           safeguard: toolSafeguard(ctx, OPERATION.dream),
           ...configOpt,
           ...(onProgress ? { onProgress } : {}),
@@ -281,6 +282,9 @@ export async function toolBrainDream(
         PULSE_VIEW_OPERATIONS,
         action === "apply"
           ? await PULSE_VIEW_OPERATIONS.boardPage.load(configOpt.configPath)
+          : null,
+        action === "apply"
+          ? await (await import("../rule-claims-operations.ts")).loadPreferenceText()
           : null,
       ),
       now,
@@ -418,7 +422,7 @@ export async function toolBrainDream(
         // Preview the run being guarded, overrides and all.
         ...(gates !== undefined ? { gates } : {}),
       },
-      dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null),
+      dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null, null),
     );
     const previewList = dreamChangeList(preview);
     enforceCountGuard({
@@ -508,6 +512,7 @@ export async function toolBrainDream(
           BOARD_HOST,
           PULSE_VIEW_OPERATIONS,
           dryRun ? null : await PULSE_VIEW_OPERATIONS.boardPage.load(configOpt.configPath),
+          dryRun ? null : await (await import("../rule-claims-operations.ts")).loadPreferenceText(),
         ),
       );
     } catch (exc) {

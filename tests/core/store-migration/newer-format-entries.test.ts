@@ -22,6 +22,7 @@ import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { MIGRATION_STEP, runMigration } from "./fixtures/migrate.ts";
 import { migrateStore, removeLegacy, rollback, runAutoLegacyRemoval } from "./fixtures/outcome.ts";
 import { updateStoreMigration } from "./fixtures/update-step.ts";
+import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
 
 setDefaultTimeout(60_000);
 
@@ -73,7 +74,10 @@ const ENTRIES: ReadonlyArray<[string, (store: StoreHandle) => unknown, "throws" 
   ["the removal by force", () => removeLegacy(a.vault, { force: true }), "throws"],
   [
     "the late import over a store opened before the upgrade",
-    (store) => importLateLegacyWrites(a.vault, store, "t", null),
+    (store) =>
+      importLateLegacyWrites(a.vault, store, "t", null, {
+        preferenceText: MIGRATION_HOST.preferenceText,
+      }),
     "throws",
   ],
   ["the removal worker", () => runAutoLegacyRemoval(a.vault), "reports"],

@@ -83,7 +83,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 
 import { atomicWriteFileSync, FileDriftError } from "../fs-atomic.ts";
 import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
-import { requireOwnerProtection, type OwnerProtection } from "../paths/index.ts";
+import { requireOwnerCopies, type OwnerCopies } from "./destinations.ts";
 import { linkBelow, realpathInsideVault } from "../path-safety.ts";
 import { assertNoMigrationInProgress } from "../migration-gate.ts";
 import {
@@ -850,11 +850,8 @@ export interface MigrationResult {
  * both copies plus a manifest, which {@link planStateRollback} reads as
  * already-restored rather than as a conflict.
  */
-export function applyStateMigration(
-  plan: MigrationPlan,
-  protectToOwner: OwnerProtection,
-): MigrationResult {
-  requireOwnerProtection(protectToOwner);
+export function applyStateMigration(plan: MigrationPlan, owner: OwnerCopies): MigrationResult {
+  requireOwnerCopies(owner);
   // Moving the per-vault state out is a write into it: refused while a store
   // migration of the vault holds this machine's gate (it is moving the same
   // state into the store).
@@ -915,7 +912,7 @@ export function applyStateMigration(
         absolute(plan.source, entry.relative_path),
         plan.destination,
         entry.relative_path,
-        protectToOwner,
+        owner,
         prepared,
       );
       const digest = sha256HexOfFile(target);
@@ -1499,11 +1496,8 @@ export interface RollbackResult {
  * from either half. An incomplete rollback keeps it, because the refused
  * entries are still the only record of where those bytes came from.
  */
-export function applyStateRollback(
-  plan: RollbackPlan,
-  protectToOwner: OwnerProtection,
-): RollbackResult {
-  requireOwnerProtection(protectToOwner);
+export function applyStateRollback(plan: RollbackPlan, owner: OwnerCopies): RollbackResult {
+  requireOwnerCopies(owner);
   assertNoMigrationInProgress(plan.source);
   refuseSharedRoot(plan.source, plan.destination);
   const restored: string[] = [];
@@ -1556,7 +1550,7 @@ export function applyStateRollback(
         continue;
       }
       try {
-        copyStateFile(entry.from, plan.source, entry.relative_path, protectToOwner, prepared);
+        copyStateFile(entry.from, plan.source, entry.relative_path, owner, prepared);
       } catch (error) {
         // The vault made its own file while the copy was written: that one stays.
         if (!(error instanceof FileDriftError)) throw error;

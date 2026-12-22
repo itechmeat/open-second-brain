@@ -84,6 +84,7 @@ import {
 } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
+import { openRules } from "../../../core/rules/index.ts";
 
 /**
  * What this verb's exit code says, and why a refusal has its own number.
@@ -410,7 +411,9 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
           env: process.env,
           o2bCommand,
           boardHost: BOARD_HOST,
-          dreamHost: dreamPassHostAtStart(BOARD_HOST, PULSE_VIEW_OPERATIONS, config),
+          dreamHost: dreamPassHostAtStart(BOARD_HOST, PULSE_VIEW_OPERATIONS, config, () =>
+            openRules().preferenceText(),
+          ),
           vault,
           configPath: config,
           warn: permissionWarningSinkFor(vault, config),

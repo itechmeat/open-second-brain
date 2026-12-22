@@ -37,6 +37,7 @@ import { refuseDocumentDeny } from "../../../src/core/rules/write-disposition.ts
 import { resolveAgentName } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { writeSharedSettingEntries } from "../../helpers/policy-capabilities.ts";
+import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {
@@ -279,7 +280,12 @@ describe("the migration's import", () => {
       "schema_version: 1\nschema:\n  page_types:\n    - paper\n    - memo\n",
     );
     tick();
-    importBrainSettings(env.vault, openStore({ root: env.storeRoot, device: "dev-a" }), "migrator");
+    importBrainSettings(
+      env.vault,
+      openStore({ root: env.storeRoot, device: "dev-a" }),
+      "migrator",
+      MIGRATION_HOST.settings,
+    );
     switchDevice(env.storeRoot);
     await apply(env, [addType("person")]);
     expect(loadSchemaPack(env.vault).declarations.page_types).toEqual(["paper", "memo", "person"]);

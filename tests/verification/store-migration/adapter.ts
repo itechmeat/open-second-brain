@@ -70,16 +70,15 @@ import { cohortRecordsInFlight } from "../../../src/core/store-migration/cohort-
 import { makeFleet, type Fleet, type Machine } from "../../core/store-migration/fixtures/fleet.ts";
 import { setSilenceDays } from "../../core/store-migration/fixtures/silence.ts";
 import { moveNeverHeld } from "../../helpers/held-partitions.ts";
-import { storeMigrationHost } from "../../../src/cli/store-migration-host.ts";
 
 import * as migrateModule from "../../../src/core/store-migration/migrate.ts";
-import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import * as outcomeModule from "../../../src/core/store-migration/outcome.ts";
 import * as rollbackModule from "../../../src/core/store-migration/rollback.ts";
 import * as removalModule from "../../../src/core/store-migration/removal.ts";
 import * as autoTransitionModule from "../../../src/core/store-migration/auto-transition.ts";
 import type { MigrationOptions } from "../../../src/core/store-migration/migrate.ts";
 import type { Trace, Json } from "./trace-files.ts";
+import { MIGRATION_HOST, UNDO_OPERATIONS } from "../../helpers/store-migration-operations.ts";
 
 export { migrateModule, outcomeModule, rollbackModule, removalModule, autoTransitionModule };
 
@@ -111,7 +110,7 @@ export function migrationOptions(
     ...FAST,
     configPath,
     agent: "t",
-    host: storeMigrationHost(),
+    host: MIGRATION_HOST,
     ...extra,
   };
 }
@@ -142,7 +141,7 @@ export function rollbackEntry(
 ): rollbackModule.RollbackResult {
   return outcomeModule.rollback(vault, {
     configPath,
-    protectToOwner: restrictToOwner,
+    ...UNDO_OPERATIONS,
     agent: "t",
     ...(extra.hooks !== undefined ? { hooks: extra.hooks } : {}),
     ...(extra.spillAt !== undefined ? { spillAt: extra.spillAt } : {}),
@@ -156,7 +155,7 @@ export function removeLegacyEntry(
 ): removalModule.RemovalResult {
   return outcomeModule.removeLegacy(vault, {
     configPath,
-    protectToOwner: restrictToOwner,
+    ...UNDO_OPERATIONS,
     agent: "t",
     ...(extra.force === true ? { force: true } : {}),
     ...(extra.now !== undefined ? { now: extra.now } : {}),
@@ -179,6 +178,7 @@ export function autoTransitionEntry(
     agent: options.agent ?? "t",
     vaultId: options.vaultId ?? null,
     trigger: options.trigger ?? "dream",
+    preferenceText: MIGRATION_HOST.preferenceText,
     ...(options.now !== undefined ? { now: options.now } : {}),
   });
 }
@@ -821,13 +821,7 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
             const dir = migrationDir(store);
             mkdirSync(dir, { recursive: true });
             try {
-              takeMigrationBackups(
-                b.vault,
-                migrationCatalogue(b.vault),
-                dir,
-                null,
-                storeMigrationHost().protectToOwner,
-              );
+              takeMigrationBackups(b.vault, migrationCatalogue(b.vault), dir, null, MIGRATION_HOST);
               context["verified"] = true;
               context["refused"] = false;
             } catch (error) {
@@ -1594,7 +1588,7 @@ export function scenarioFor(trace: Trace): TraceScenario {
 }
 
 /** The host record the command line builds, exported for tests that inspect it. */
-export const productionHost = storeMigrationHost;
+export const productionHost = MIGRATION_HOST;
 
 /** Re-exported for property tests that build a synthetic switched store. */
 export { appendRecord, initStore, isDeviceSwitched, MIGRATION_COHORT_KIND, MIGRATION_STREAM };

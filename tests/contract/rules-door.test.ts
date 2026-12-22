@@ -642,6 +642,7 @@ const OPENER_TYPES: ReadonlyArray<string> = [
   "RulesRetrievalGroup",
   "RulesRecordReadsGroup",
   "RulesPinnedReadGroup",
+  "RulesPreferenceTextGroup",
 ];
 
 /** The read groups: members of other groups repeated over fewer files, by the file that declares each. */
@@ -668,6 +669,7 @@ const READ_GROUPS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray
     "./expiration.ts": ["filterExpired", "isExpired"],
   },
   pinnedRead: { "./preference.ts": ["parsePinned"] },
+  preferenceText: { "./preference-body.ts": ["preferencePageBody", "withPreferenceProse"] },
 };
 
 const sorted = (names: ReadonlyArray<string>): string[] => names.toSorted();

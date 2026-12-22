@@ -20,12 +20,12 @@ import {
 } from "../../../src/core/rules/gates/legacy-archive.ts";
 import {
   readRemovalMarker as storageRead,
-  sameVaultPath as storageSame,
   unreadableRemovalMarker as storageUnreadable,
   writeRemovalMarker,
 } from "../../../src/core/store/removal-marker.ts";
 import { legacyArchivePath as keptLegacyArchivePath } from "../../../src/core/store/legacy-kept.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
+import { sameVaultPath as storageSame } from "../../../src/core/state/layout.ts";
 
 let env: StoreEnv | null = null;
 afterEach(() => {

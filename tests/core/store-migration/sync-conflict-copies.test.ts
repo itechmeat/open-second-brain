@@ -46,6 +46,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -110,7 +111,9 @@ describe("the dry run", () => {
     bench = plantedBench();
     const bad = "Brain/log/2026-10-28.dev-b.sync-conflict-20261028-211618-QFQZVF3.jsonl";
     bench.fx.write(bad, `${JSON.stringify(ROW_SHARED)}\n{not json\n`);
-    const plan = planMigrationDryRun(bench.vault);
+    const plan = planMigrationDryRun(bench.vault, {
+      preferenceText: MIGRATION_HOST.preferenceText,
+    });
     expect(plan.unparseable).toContainEqual(expect.objectContaining({ path: bad, line: 2 }));
     const result = runMigration(bench.vault, FAST);
     expect(result.ok).toBe(true);
@@ -119,7 +122,9 @@ describe("the dry run", () => {
 
   test("passes with every kind of sync leftover and reports what each becomes", () => {
     bench = plantedBench();
-    const plan = planMigrationDryRun(bench.vault);
+    const plan = planMigrationDryRun(bench.vault, {
+      preferenceText: MIGRATION_HOST.preferenceText,
+    });
     expect(plan.unmapped).toEqual([]);
     expect(plan.ok).toBe(true);
     const by = new Map(plan.sync_copies.surfaces.map((s) => [s.surface, s]));
@@ -171,7 +176,9 @@ describe("the dry run", () => {
     bench.fx.write(".open-second-brain/hook-state/session-a.json", "{}\n");
     bench.fx.write(copy, '{"other":true}\n');
 
-    const plan = planMigrationDryRun(bench.vault);
+    const plan = planMigrationDryRun(bench.vault, {
+      preferenceText: MIGRATION_HOST.preferenceText,
+    });
 
     expect(plan.ok).toBe(true);
     expect(plan.sync_copies.in_folders).toContainEqual({
@@ -192,7 +199,9 @@ describe("the dry run", () => {
     bench.fx.write("Brain/skills/tidy/SKILL.md", "# tidy\n");
     bench.fx.write(copy, "# tidy, other version\n");
 
-    const plan = planMigrationDryRun(bench.vault);
+    const plan = planMigrationDryRun(bench.vault, {
+      preferenceText: MIGRATION_HOST.preferenceText,
+    });
 
     const entry = plan.sync_copies.in_folders?.find((c) => c.path === copy);
     expect(entry?.goes).toBe("vault-files");
@@ -207,7 +216,9 @@ describe("the dry run", () => {
     bench = plantedBench();
     bench.fx.write("Brain/log/notes.txt", "by hand\n");
     bench.fx.write("Brain/log/notes.sync-conflict-20261028-211616-QFQZVF3.txt", "by hand\n");
-    const plan = planMigrationDryRun(bench.vault);
+    const plan = planMigrationDryRun(bench.vault, {
+      preferenceText: MIGRATION_HOST.preferenceText,
+    });
     expect(plan.ok).toBe(false);
     expect(plan.unmapped.map((u) => u.path)).toEqual([
       "Brain/log/notes.sync-conflict-20261028-211616-QFQZVF3.txt",
@@ -290,7 +301,9 @@ describe("the migration", () => {
     bench = plantedBench();
     const twice = "Brain/log/2026-10-28.dev-b.sync-conflict-20261028-211619-QFQZVF3.jsonl";
     bench.fx.write(twice, jsonlOf(ROW_TWICE, ROW_TWICE));
-    const plan = planMigrationDryRun(bench.vault);
+    const plan = planMigrationDryRun(bench.vault, {
+      preferenceText: MIGRATION_HOST.preferenceText,
+    });
     const surface = plan.sync_copies.surfaces.find((s) => s.surface === "brain_log")!;
     const result = runMigration(bench.vault, FAST);
     expect(result.ok).toBe(true);
@@ -355,7 +368,9 @@ describe("the migration", () => {
         `---\nid: ${id}\ntopic: fact\nprinciple: ${principle}\nagent: "@a"\n---\nRaw.\n`,
       ),
     );
-    const planned = planMigrationDryRun(bench.vault).sync_copies;
+    const planned = planMigrationDryRun(bench.vault, {
+      preferenceText: MIGRATION_HOST.preferenceText,
+    }).sync_copies;
     const result = runMigration(bench.vault, FAST);
     expect(result.ok).toBe(true);
     // The planted fixture's own signal copies: one identical, two kept.
@@ -545,11 +560,15 @@ describe("after the switch", () => {
     expect(runMigration(bench.vault, FAST).ok).toBe(true);
     const store = bench.store();
     plantSyncLeftovers(bench.fx.write);
-    const first = importLateLegacyWrites(bench.vault, store, "t", null);
+    const first = importLateLegacyWrites(bench.vault, store, "t", null, {
+      preferenceText: MIGRATION_HOST.preferenceText,
+    });
     expect(first.converged).toBe(true);
     expect(logRecords(bench.records(), textOf(ROW_ONLY_IN_COPY))).toHaveLength(1);
     expect(auditRecords(bench.records(), "s-4")).toHaveLength(1);
-    const again = importLateLegacyWrites(bench.vault, store, "t", null);
+    const again = importLateLegacyWrites(bench.vault, store, "t", null, {
+      preferenceText: MIGRATION_HOST.preferenceText,
+    });
     expect(again.imported).toBe(0);
     expect(logRecords(bench.records(), textOf(ROW_ONLY_IN_COPY))).toHaveLength(1);
   });

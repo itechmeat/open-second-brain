@@ -112,6 +112,7 @@ const GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "./expiration.ts",
   ],
   pinnedRead: ["./preference.ts"],
+  preferenceText: ["./preference-body.ts"],
 };
 
 describe("the load shape of the rules door", () => {

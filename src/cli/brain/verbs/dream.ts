@@ -89,6 +89,7 @@ import {
 } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
+import { openRules } from "../../../core/rules/index.ts";
 
 // The runnable set is read from the step registry, never retyped: a
 // usage line that advertises a step the pass refuses is its own dead end.
@@ -346,7 +347,7 @@ async function brainDream(argv: string[]): Promise<number> {
     let result: DreamStepResult;
     try {
       result = runDreamStep(vaultFor("dream --step"), stepRequest, {
-        healEnrichment: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null).healEnrichment,
+        healEnrichment: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null, null).healEnrichment,
         safeguard: guard(),
         configPath: config,
         ...(stepObservation?.sink !== undefined ? { onProgress: stepObservation.sink } : {}),
@@ -442,6 +443,7 @@ async function brainDream(argv: string[]): Promise<number> {
           BOARD_HOST,
           PULSE_VIEW_OPERATIONS,
           action === "apply" ? await PULSE_VIEW_OPERATIONS.boardPage.load(config) : null,
+          action === "apply" ? await openRules().preferenceText() : null,
         ),
         now: now ?? new Date(),
         platformDirsEnv: processDirsEnv(),
@@ -600,7 +602,7 @@ async function brainDream(argv: string[]): Promise<number> {
           // all, or it asserts a count for a pass that will not happen.
           ...(gates !== null ? { gates } : {}),
         },
-        dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null),
+        dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null, null),
       );
       const matchList = [
         ...preview.new_unconfirmed,
@@ -715,6 +717,7 @@ async function brainDream(argv: string[]): Promise<number> {
           BOARD_HOST,
           PULSE_VIEW_OPERATIONS,
           dryRun ? null : await PULSE_VIEW_OPERATIONS.boardPage.load(config),
+          dryRun ? null : await openRules().preferenceText(),
         ),
       );
     } catch (exc) {

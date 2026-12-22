@@ -34,8 +34,7 @@ import { mkdirSync, rmSync } from "node:fs";
 import { errorMessage } from "../strings.ts";
 import { resolveAutoLegacyRemoval } from "../config.ts";
 import { atomicCreateFileSyncExclusive, FileAlreadyExistsError } from "../fs-atomic.ts";
-import type { OwnerProtection } from "../paths/index.ts";
-import { sameVaultPath } from "../store/removal-marker.ts";
+import { sameVaultPath } from "../state/layout.ts";
 import {
   carried,
   carriedFolder,
@@ -51,6 +50,11 @@ import {
 import { legacyRootPresent } from "./auto-probe.ts";
 import { autoMigrationStateDir } from "./auto-state.ts";
 import { cohortRecordsInFlight } from "./cohort-in-flight.ts";
+import {
+  removalOperationsOf,
+  requireRemovalOperations,
+  type RemovalOperations,
+} from "./migration-host.ts";
 import { openMigrationStore, recordOwnSwitchCut, safeAgent } from "./migrate.ts";
 import { removeLegacy } from "./outcome.ts";
 import {
@@ -61,6 +65,7 @@ import {
   replacedByUnfinishedRemoval,
   type RemovalResult,
 } from "./removal.ts";
+import { MissingOperationError } from "../paths/index.ts";
 
 /**
  * Take the removal lock: an exclusive create, over a holder that is gone.
@@ -184,11 +189,9 @@ function publishOwnSwitchCut(vault: string, options: RunAutoLegacyRemovalOptions
   }
 }
 
-export interface RunAutoLegacyRemovalOptions {
+export interface RunAutoLegacyRemovalOptions extends RemovalOperations {
   readonly configPath?: string;
   readonly now?: Date;
-  /** Restricts the secret folders the removal copies to their owner (the host's). */
-  readonly protectToOwner: OwnerProtection;
   /** One-line progress for the worker log. */
   readonly progress?: (line: string) => void;
 }
@@ -217,12 +220,13 @@ function unfinishedRemoval(vault: string, configPath?: string): boolean {
  * device's own migration cut is published first, whatever the setting
  * says: the other devices' removals wait for it. Returns the recorded
  * state, or null when the setting is off or another worker holds the
- * lock. Never throws.
+ * lock. Throws only when the caller left out an operation.
  */
 export function runAutoLegacyRemoval(
   vault: string,
   options: RunAutoLegacyRemovalOptions,
 ): AutoRemovalState | null {
+  requireRemovalOperations(options);
   const now = options.now ?? new Date();
   let enabled: boolean;
   try {
@@ -268,11 +272,12 @@ export function runAutoLegacyRemoval(
         const result = removeLegacy(vault, {
           ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
           now,
-          protectToOwner: options.protectToOwner,
+          ...removalOperationsOf(options),
         });
         state = stateOf(result, at);
       }
     } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
       const stopped = err instanceof RemovalStoppedError ? err : null;
       state = {
         at,
@@ -290,6 +295,7 @@ export function runAutoLegacyRemoval(
     options.progress?.(`the automatic removal of the legacy tree: ${recorded.outcome}`);
     return recorded;
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     options.progress?.(`the automatic removal failed: ${errorMessage(err)}`);
     return null;
   } finally {

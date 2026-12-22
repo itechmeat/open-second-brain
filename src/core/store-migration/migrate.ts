@@ -75,12 +75,6 @@ import {
   type BrainSettingsImport,
 } from "./brain-settings.ts";
 import { migrationCatalogue } from "./catalogue.ts";
-import {
-  placeDeviceTokens,
-  writeDeviceSettings,
-  type DeviceConfigWrite,
-  type DeviceTokenPlacement,
-} from "../runtime/device-config.ts";
 import { waitForCut, type CutWait } from "./later.ts";
 import {
   carryFreezeToDevice,
@@ -138,10 +132,16 @@ import {
   releaseGateAfter,
   releaseStoppedRunGate,
 } from "./quiesce.ts";
-import { sameVaultPath } from "../store/removal-marker.ts";
+import { sameVaultPath } from "../state/layout.ts";
 import { MigrationScratch } from "./spill-map.ts";
 import { gcHint } from "../store/gc-hint.ts";
-import { requireMigrationHost, type StoreMigrationHost } from "./migration-host.ts";
+import {
+  requireMigrationHost,
+  type DeviceConfigWrite,
+  type DeviceTokenPlacement,
+  type StoreMigrationHost,
+} from "./migration-host.ts";
+import { MissingOperationError } from "../paths/index.ts";
 
 /** The most passes the final delta pass may take before the run gives up. */
 export const MIGRATION_MAX_PASSES = 20;
@@ -521,7 +521,8 @@ function claimDreamOwnerAfterSwitch(
   if (agent === UNCONFIGURED_AGENT_NAME || agent === FALLBACK_MIGRATION_AGENT) return;
   try {
     host.claimDreamOwner(store, agent, { writer: agent, authority: "human" });
-  } catch {
+  } catch (error) {
+    if (error instanceof MissingOperationError) throw error;
     // best-effort: `o2b dream owner --here` binds it later
   }
 }
@@ -648,7 +649,8 @@ interface BeforeGate {
 
 function beforeGate(vault: string, store: StoreHandle, options: MigrationOptions): BeforeGate {
   const previous = preflight(store, options);
-  const plan = planMigrationDryRun(vault);
+  const { preferenceText } = requireMigrationHost(options.host);
+  const plan = planMigrationDryRun(vault, { preferenceText });
   if (!plan.ok) {
     if (plan.unreadable_folders.length > 0) {
       throw new MigrationRefusedError(
@@ -874,19 +876,15 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     if (!state.backed_up) {
       openFreezeMarker(vault, store.device);
       const snapshot = backupStep(() =>
-        takeMigrationSnapshot(vault, options.configPath, dir, host.protectToOwner),
+        takeMigrationSnapshot(vault, options.configPath, dir, host),
       );
       options.hooks?.atStep?.(MIGRATION_STEP.snapshotTaken);
-      backup = backupStep(() =>
-        takeMigrationBackups(vault, catalogue, dir, snapshot, host.protectToOwner),
-      );
+      backup = backupStep(() => takeMigrationBackups(vault, catalogue, dir, snapshot, host));
       save({ backed_up: true });
     }
     options.hooks?.atStep?.(MIGRATION_STEP.backedUp);
     progress("backed up, importing the legacy tree");
-    const local = backupStep(() =>
-      moveDeviceLocalState(vault, catalogue, dir, host.protectToOwner),
-    );
+    const local = backupStep(() => moveDeviceLocalState(vault, catalogue, dir, host));
     // Accepted skills are files agents read: they move to the vault's own
     // skills/ folder, never into the store (design D14, task 2.10).
     const skills = backupStep(() => placeVaultFiles(vault, catalogue));
@@ -920,6 +918,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
       journal,
       scope,
       pool: dualWritePool(store, journal, scope, unmarked),
+      preferenceText: host.preferenceText,
       ...(options.hooks ? { hooks: options.hooks } : {}),
       ...(options.importBatchItems !== undefined ? { batchItems: options.importBatchItems } : {}),
       // Recorded, never used to skip: the first import after the switch
@@ -1026,7 +1025,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     options.hooks?.atStep?.(MIGRATION_STEP.verified);
     let settings: ReturnType<typeof importBrainSettings>;
     try {
-      settings = importBrainSettings(vault, store, agent);
+      settings = importBrainSettings(vault, store, agent, host.settings);
     } catch (error) {
       if (!(error instanceof BrainSettingsUnreadableError)) throw error;
       // As an unreadable held shard before the switch: the run fails and
@@ -1040,8 +1039,12 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     // Device keys go to this machine's config and the token map beside it,
     // so neither falls back to a default once the vault's files stop
     // counting (D14 items 3 and 15).
-    const deviceConfig = writeDeviceSettings(settings.device, options.configPath);
-    const deviceTokens = placeDeviceTokens(vault, options.configPath ?? defaultConfigPath(), dir);
+    const deviceConfig = host.writeDeviceSettings(settings.device, options.configPath);
+    const deviceTokens = host.placeDeviceTokens(
+      vault,
+      options.configPath ?? defaultConfigPath(),
+      dir,
+    );
     freezePlaced = carryFreezeToDevice(vault, dir, store.device, state.freeze, (freeze) =>
       save({ freeze }),
     );

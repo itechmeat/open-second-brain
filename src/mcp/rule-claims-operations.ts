@@ -27,7 +27,7 @@ import type { SourceReadPort } from "../core/brain/portability/index.ts";
 import type { BacklinkIndexPort, OrphanSessionPort } from "../core/brain/link-graph/index.ts";
 import type { IntakeReviewPort } from "../core/sources/intake/intake-reach.ts";
 import type { PageLintPolicy } from "../core/upkeep/page-lint.ts";
-import type { RuleClaimsPort } from "../core/rules/index.ts";
+import type { RuleClaimsPort, RulesGroupsOf } from "../core/rules/index.ts";
 import type { PackStampReads, RecordReads, SearchConfigOperations } from "../core/search/index.ts";
 
 /** The claims door's operations, as the rule writers read them from their caller. */
@@ -64,6 +64,13 @@ export async function policyGroups<K extends PolicyGroupName>(
 ): Promise<PolicyGroupsOf<K>> {
   const { openPolicy } = await import("../core/brain/policy/index.ts");
   return openPolicy({ vault: null, configPath: "unused" }).groups(...names);
+}
+
+/** The preference bodies the view step of a dream pass takes for the late legacy writes it imports. */
+export async function loadPreferenceText(): Promise<RulesGroupsOf<"preferenceText">> {
+  const { openRules } = await import("../core/rules/index.ts");
+  const { preferencePageBody, withPreferenceProse } = await openRules().preferenceText();
+  return { preferencePageBody, withPreferenceProse };
 }
 
 /** The schema pack read and the write binding check the submit of a write session reads. */

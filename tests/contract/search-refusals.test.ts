@@ -18,7 +18,7 @@ import { runStoreSideDoctor } from "../../src/core/brain/doctor/store-side-pass.
 import { captureSessionLifecycleEvent } from "../../src/core/brain/session-lifecycle.ts";
 import { buildOperatorSnapshot } from "../../src/core/brain/temporal/operator-snapshot.ts";
 import { refreshAnticipatoryCache } from "../../src/core/delivery/anticipatory-cache.ts";
-import { ensureVaultCurrent } from "../../src/core/maintenance/ensure-current.ts";
+import { ensureVaultCurrent } from "../helpers/ensure-current.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 import { addProviderProfile } from "../../src/core/search/embeddings/registry.ts";
 import { SearchError } from "../../src/core/search/types.ts";
@@ -611,6 +611,11 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/core/search/search-config.ts": 1,
   "src/core/search/search.ts": 1,
   "src/core/search/self-heal.ts": 1,
+  "src/core/store-migration/auto-removal.ts": 2,
+  "src/core/store-migration/auto-worker.ts": 3,
+  "src/core/store-migration/backup.ts": 1,
+  "src/core/store-migration/migrate.ts": 1,
+  "src/core/store-migration/retire-adopted.ts": 1,
   "src/core/upkeep/hygiene/detectors/dedup.ts": 1,
   "src/core/upkeep/hygiene/detectors/document-dedup.ts": 1,
   "src/mcp/brain/hygiene-tools.ts": 1,

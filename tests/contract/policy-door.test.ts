@@ -39,6 +39,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
       "PolicyHandle",
       "PolicyScopeGroup",
       "PolicySettingReadsGroup",
+      "PolicySettingsImportGroup",
       "RulePolicyPort",
     ],
   },
@@ -81,7 +82,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
 };
 
 const VALUE_COUNT = 9;
-const TYPE_COUNT = 31;
+const TYPE_COUNT = 32;
 
 /** A name an inner file of the module exports and the door keeps out. */
 const PRIVATE_NAME = "loadPermissionsDocument";
@@ -156,6 +157,16 @@ const GROUPS: Readonly<Record<string, ReadonlyArray<string>>> = {
     "writeBindingAdmits",
   ],
   settingReads: ["loadIntegrityConfigSafe", "readBrainSettingsFromStore", "readSettingsInStore"],
+  settingsImport: [
+    "BRAIN_YAML_KEYS",
+    "DEFAULT_BRAIN_CONFIG",
+    "PERMISSIONS_DOCUMENT_REL",
+    "PERMISSIONS_DOCUMENT_SETTING",
+    "brainConfigKey",
+    "brainKeyHome",
+    "legacyPermissionsConflict",
+    "storedPermissionsText",
+  ],
   checkpoint: ["throwIfAborted"],
 };
 
@@ -235,7 +246,7 @@ function compileCases(): Map<string, number[]> {
 }
 
 describe("the door of core/brain/policy", () => {
-  test("the inventory holds 9 values and 29 types", () => {
+  test("the inventory holds 9 values and 32 types", () => {
     expect([expectedValues.length, expectedTypes.length]).toEqual([VALUE_COUNT, TYPE_COUNT]);
   });
 
@@ -314,7 +325,7 @@ describe("the door of core/brain/policy", () => {
     }
   });
 
-  test("the handle has nine promise groups, close and the exact group members", async () => {
+  test("the handle has ten promise groups, close and the exact group members", async () => {
     const handle = openPolicy({ vault: null, configPath: "/nonexistent/config.yaml" });
     expect(sorted(Object.keys(handle))).toEqual(
       sorted([
@@ -326,6 +337,7 @@ describe("the door of core/brain/policy", () => {
         "scope",
         "binding",
         "settingReads",
+        "settingsImport",
         "checkpoint",
         "rulePolicy",
         "groups",

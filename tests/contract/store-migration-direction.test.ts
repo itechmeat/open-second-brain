@@ -37,8 +37,6 @@ const EDGES: Edges = {
       "migrate",
       "move-into-vault",
     ],
-    "runtime/device-config.ts": ["migrate", "outcome", "rollback"],
-    "runtime/permission-warnings.ts": ["outcome"],
     "runtime/platform-dirs.ts": [
       "auto-state",
       "auto-worker",
@@ -54,19 +52,6 @@ const EDGES: Edges = {
       "spill-map",
     ],
     "runtime/process-identity.ts": ["auto-state", "auto-worker", "gate-state", "quiesce"],
-  },
-  later: {
-    "surface/procedural-graph.ts": ["retire-adopted"],
-  },
-  inner: {
-    "brain/policy/defaults.ts": ["brain-settings"],
-    "brain/policy/permissions/document-source.ts": ["outcome"],
-    "brain/policy/permissions/document.ts": ["brain-settings"],
-    "brain/policy/permissions/legacy-conflict.ts": ["outcome"],
-    "brain/policy/settings-keys.ts": ["brain-settings"],
-    "brain/secrets/owner-only-copy.ts": ["backup", "local-state"],
-    "claims/schema-pack-store.ts": ["brain-settings"],
-    "rules/preference.ts": ["exporters", "row-records"],
   },
   search: {
     "search/brain-store/constants.ts": ["dry-run"],

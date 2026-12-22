@@ -36,6 +36,8 @@ import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { removeLegacy, rollback, runAutoLegacyRemoval } from "./fixtures/outcome.ts";
+import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
+import { UNDO_OPERATIONS } from "../../helpers/store-migration-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -291,6 +293,7 @@ describe("the records of a rollback", () => {
       "dev-a",
       { records: [record], all: [record] },
       { done: new Set(), started: new Map(), onStart: () => {}, onRecord: () => {} },
+      MIGRATION_HOST.preferenceText,
     );
     expect(refused).toEqual([]);
     const lines = readFileSync(shard, "utf8").trimEnd().split("\n");
@@ -411,7 +414,7 @@ describe("the backup restore of a rollback", () => {
     const protectToOwner = Object.assign((path: string) => restricted.push(path) > 0, {
       warn: () => {},
     }) as unknown as OwnerProtection;
-    realRollback(a.vault, { protectToOwner });
+    realRollback(a.vault, { ...UNDO_OPERATIONS, protectToOwner });
     expect(restricted).toContain(join(a.vault, ".open-second-brain", "secrets"));
   });
 
