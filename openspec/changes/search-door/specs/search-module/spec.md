@@ -71,6 +71,16 @@ A catch between a port check and the entry of a command, tool or library call SH
 - **WHEN** a search runs with `loadSchemaPack` absent from its operations
 - **THEN** the search is refused and names `loadSchemaPack`, and no answer with an empty vocabulary is returned
 
+#### Scenario: A repair that failed before
+
+- **WHEN** the automatic rebuild of an index failed and the open after it meets a missing operation
+- **THEN** `MissingOperationError` is raised and not a search error, and any other failure of that open raises the search error of the base
+
+#### Scenario: The count of notes behind the index
+
+- **WHEN** the count of unindexed notes runs without `admitToIndex`
+- **THEN** it is refused by that name before the index opens, and an index that cannot be opened still counts as not measured
+
 #### Scenario: An ordinary TypeError
 
 - **WHEN** a registered provider file makes the expansion throw a `TypeError` that is not a `MissingOperationError`
@@ -78,21 +88,45 @@ A catch between a port check and the entry of a command, tool or library call SH
 
 ### Requirement: The configuration resolver takes its operations from the caller
 
-`resolveSearchConfig` SHALL take `SearchConfigOperations` beside the owner protection it already requires: `resolveVaultScope`, `resolveNamedSecret`, `resolveMergedValue` and `readDeviceId`. The resolved configuration SHALL carry them for later resolutions of the same request.
+`resolveSearchConfig` SHALL take `SearchConfigOperations` beside the owner protection it already requires. `resolveVaultScope` and `readDeviceId` SHALL be required always, the custody and decision members as the next requirements state. The resolved configuration SHALL carry them for later resolutions of the same request.
 
 #### Scenario: A caller omits one
 
 - **WHEN** a caller passes no `readDeviceId`
 - **THEN** the resolver refuses by that name before it reads the configuration file or the vault
 
+### Requirement: Each composer passes the real operations
+
+The composers for commands, tools and hooks SHALL be the only shipped places that build the configuration operations. The custody members they pass SHALL be the bindings of the secrets door, and their scope and walk members SHALL come from the policy handle.
+
+#### Scenario: The custody bindings
+
+- **WHEN** each composer runs for a configuration that holds a secret reference
+- **THEN** `resolveNamedSecret` and `resolveMergedValue` are identical to the exports of the secrets door
+
+#### Scenario: An excluded folder
+
+- **WHEN** the operations of each composer resolve and walk a vault that excludes a folder
+- **THEN** the scope and the walk equal those of the policy door, and no file of the folder is returned
+
 ### Requirement: Secret custody loads when a key needs it
 
-Resolving a search configuration SHALL load no file of `src/core/brain/secrets/` for its key reads unless a configured value is a secret reference or the provider is a registered one.
+One predicate of the module SHALL decide whether a configuration needs custody: a value of the configuration or the environment is a secret reference, or a provider is configured whose name is not built in. The composer and the resolver SHALL both use it. Only when it holds SHALL the composer load the secrets door, by a dynamic import that is awaited, and the resolver require `resolveNamedSecret` and `resolveMergedValue`. No file SHALL gain a use of `require`.
 
 #### Scenario: No reference is configured
 
 - **WHEN** the configuration holds no secret reference and no registered provider
-- **THEN** the operations load no custody file
+- **THEN** the operations load no custody file and the resolver accepts them without the custody members
+
+#### Scenario: A reference without the operations
+
+- **WHEN** a configured key or an environment value is a reference and the caller passes no `resolveNamedSecret`
+- **THEN** the resolver refuses by that name before it reads the vault
+
+#### Scenario: A configuration that cannot be read
+
+- **WHEN** the configuration file cannot be read
+- **THEN** the composer loads no door for it and the resolver raises the same read error as before
 
 #### Scenario: A locked store
 
@@ -110,12 +144,12 @@ Exactly when the configured rerank kind is `decision-model`, the resolver SHALL 
 
 ### Requirement: Search and index runs load their operations at the run
 
-`search`, `indexVault` and `reindexVault` SHALL obtain the operations of rules, claims, policy and the link graph by a literal dynamic import of the doors of those modules, check them outside every catch before the first index read, and hand each synchronous helper only the members it reads. Loading a file of the module SHALL load no door of those modules by a value import.
+`search`, `indexVault`, `reindexVault` and `indexRootCoverage` SHALL obtain the operations of rules, claims, policy and the link graph by a literal dynamic import of their doors and pass them to an inner run function. That function SHALL require them, check them outside every catch before the first index read, and hand each synchronous helper only the members it reads. No parameter SHALL exist for tests only.
 
 #### Scenario: A hook that resolves a configuration only
 
 - **WHEN** the prompt hook of the navigation map runs
-- **THEN** its trace holds no file of `src/core/rules/trust/` that is loaded for search and no file of the link graph
+- **THEN** its trace holds no file of `src/core/rules/trust/` that is loaded for search and no file of the link graph, because no file of the module imports a door of those modules by value
 
 #### Scenario: Callers of search are unchanged
 
@@ -124,7 +158,7 @@ Exactly when the configured rerank kind is `decision-model`, the resolver SHALL 
 
 ### Requirement: The search door holds the opener, the types and the load-time values
 
-`src/core/search/index.ts` SHALL export the value `openSearch`, type names, and exactly the 11 load-time values the design lists. Its static value closure SHALL hold only the door, `open.ts` and the six dependency-free files that declare those values. Every other value other code takes SHALL be a member of a group.
+`src/core/search/index.ts` SHALL export the value `openSearch`, type names, and exactly the 10 load-time values the design lists. Its static value closure SHALL hold only the door, `open.ts` and the five dependency-free files that declare those values. Every other value other code takes SHALL be a member of a group, except a value only a recorded importer reads.
 
 #### Scenario: The inventory is checked
 
@@ -138,7 +172,7 @@ Exactly when the configured rerank kind is `decision-model`, the resolver SHALL 
 
 ### Requirement: Every search operation is a member of one group
 
-`openSearch()` SHALL return a handle with the method `groups` and one method for each of the 14 groups of the design. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. A member SHALL be in one group. Opening the handle SHALL load no file and hold no state.
+`openSearch()` SHALL return a handle with the method `groups` and one method for each of the 26 groups of the design. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. A member SHALL be in one group. Opening the handle SHALL load no file and hold no state.
 
 #### Scenario: A group is loaded
 
@@ -166,17 +200,36 @@ A file outside the module SHALL reach an inner file of the module only through a
 
 ### Requirement: No route of another module loads more files
 
-No hook and no route of another module SHALL load more source files than on the merged base of its part, measured in a fresh process under the resolve tracer. No pin SHALL be raised. A route of search MAY exceed its base by at most four opener files after its own compensation, and its figure SHALL then be stated and pinned.
+Loads SHALL be measured in a fresh process under the resolve tracer against one base for both parts, the merged tree before part 1. At each traced point the files that arrive SHALL be among those the design names for that point and its condition. No hook and no route of another module SHALL load more files than on the base, and no pin SHALL be raised.
 
 #### Scenario: The hooks
 
 - **WHEN** the load test of the hook entries runs on the head of each part
-- **THEN** each entry loads no more files than its measured base, and the pins of the test are equal to or lower than before
+- **THEN** each entry loads no more files than on the base, every arriving file is one the design names for it, and the pins of the test are equal to or lower than before
+
+#### Scenario: A swap of equal size
+
+- **WHEN** an entry loses one file and loads another that the design does not name
+- **THEN** the load test fails and names the file, although the count is unchanged
 
 #### Scenario: The decision rerank is configured
 
 - **WHEN** the hooks that resolve a search configuration run with the rerank kind `decision-model`
 - **THEN** none loads more files than it does on the base with that setting
+
+### Requirement: A route of search grows only by a named load
+
+A route of search SHALL load no more files than on the base, with one exception. `brain bench` MAY exceed its base by 3 files when the configuration needs custody, every arriving file being one of the custody files the design lists. Each route of search SHALL have a pinned figure.
+
+#### Scenario: A search command
+
+- **WHEN** a verb of the search command runs
+- **THEN** its trace holds the file of that verb and of no other verb, and its count is below the base
+
+#### Scenario: A traced search without an index
+
+- **WHEN** the route test traces a search
+- **THEN** the fixture holds a current index first, so that no wait for a background build runs under the frozen clock
 
 ### Requirement: The module adds no host value
 
