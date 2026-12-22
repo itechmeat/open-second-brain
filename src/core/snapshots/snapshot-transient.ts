@@ -27,7 +27,7 @@
  *
  * Everything else, an unknown `.lock` or `.tmp` included, is archived.
  */
-import { closeSync, readdirSync, readSync, type Stats } from "node:fs";
+import { closeSync, lstatSync, readdirSync, readSync, type Stats } from "node:fs";
 
 import { isAtomicWriteTemp, lockSiblingOriginal } from "../fs-atomic.ts";
 import { openRegularFileForRead } from "../store/safe-fs.ts";
@@ -50,6 +50,16 @@ const STAMP_MAX_BYTES = 128;
 
 function isGone(err: unknown): boolean {
   return (err as NodeJS.ErrnoException | null)?.code === "ENOENT";
+}
+
+/** Whether the entry at `abs` is gone now (`lstat` finds nothing). */
+function isGoneNow(abs: string | Buffer): boolean {
+  try {
+    lstatSync(abs);
+    return false;
+  } catch (err) {
+    return isGone(err);
+  }
 }
 
 /**
@@ -108,8 +118,11 @@ export function productTransientKind(
   } catch (err) {
     return isGone(err) ? "vanished" : null;
   }
-  // No regular file any more (a FIFO, a link, a directory swapped in): content.
-  if (head === null) return null;
+  // The guarded opener answers null both for a name that is no longer a
+  // regular file (a FIFO, a link, a directory swapped in: content) and for
+  // one that vanished while it was being opened (Windows cannot tell the two
+  // apart inside the opener). The name decides: gone is vanished.
+  if (head === null) return isGoneNow(abs) ? "vanished" : null;
   if (head.length === 0) return original.endsWith(".jsonl") ? "shard-lock" : null;
   if (head.length > STAMP_MAX_BYTES) return null;
   return LOCK_STAMP_BODY_RE.test(head.toString("utf8")) ? "lock-stamped" : null;

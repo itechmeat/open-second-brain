@@ -7,7 +7,6 @@
 {"rule":"C3","file":"src/core/brain/vault-dirty.ts","external":"node:child_process"}
 {"rule":"D1","file":"src/core/brain/authored-at-backfill.ts","target":"src/core/rules/signal-state.ts"}
 {"rule":"D1","file":"src/core/brain/config-template.ts","target":"src/core/brain/policy/config-exports.ts"}
-{"rule":"D1","file":"src/core/brain/config-template.ts","target":"src/core/claims/schema-vocab.ts"}
 {"rule":"D1","file":"src/core/brain/config-template.ts","target":"src/core/rules/scoped-rules.ts"}
 {"rule":"D1","file":"src/core/brain/deep-synthesis.ts","target":"src/core/claims/entities/index-builder.ts"}
 {"rule":"D1","file":"src/core/brain/deep-synthesis.ts","target":"src/core/claims/truth/contamination.ts"}
