@@ -127,4 +127,32 @@ describe("exportRecords, signal pages", () => {
     expect(readFileSync(join(vault, "Brain", "inbox", "x.md"), "utf8")).toContain("sig-mine");
     expect(existsSync(theirs)).toBe(true);
   });
+
+  for (const forgotten of [false, true]) {
+    const title = forgotten ? "a forgotten signal" : "a signal written back";
+    test(`${title} leaves no page of its own in another lifecycle folder`, () => {
+      const at = Date.UTC(2026, 10, 8, 9);
+      const put = (kind: string, body: Record<string, unknown>, now: number): StoreRecord =>
+        appendRecord(
+          openStore({ root: store.root, device: "dev-a" }),
+          { partition: "shared", stream: "events", kind, agent: "t", body },
+          { now: () => now },
+        ).record;
+      const signal = put(
+        "signal",
+        { authority: "human", id: "sig-mine", topic: "mine", path: "Brain/inbox/x.md" },
+        at,
+      );
+      const all = [signal];
+      if (forgotten) {
+        all.push(put("signal-removed", { authority: "human", signal: "sig-mine" }, at + 1));
+      }
+      const moved = join(vault, "Brain", "inbox", "processed", "x.md");
+      mkdirSync(join(moved, ".."), { recursive: true });
+      writeFileSync(moved, "---\nid: sig-mine\ntopic: mine\nprinciple: Mine\n---\n");
+      exportRecords(vault, "dev-a", { records: all, all }, journal());
+      expect(existsSync(moved)).toBe(false);
+      expect(existsSync(join(vault, "Brain", "inbox", "x.md"))).toBe(!forgotten);
+    });
+  }
 });

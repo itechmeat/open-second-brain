@@ -195,13 +195,9 @@ function forgetSignalPage(vault: string, record: StoreRecord, before?: BeforeRep
  * is never removed for this one. A page that cannot be read stays.
  */
 function removeSignalPageOf(path: string, id: unknown, before?: BeforeReplace): void {
-  let text: string;
-  try {
-    text = readFileSync(path, "utf8");
-  } catch {
-    return;
-  }
-  if (parseFrontmatterWithNotices(text)[0]["id"] === id) remove(path, before);
+  if (!existsSync(path)) return;
+  const own = parseFrontmatterWithNotices(path)[0]["id"];
+  if (own !== undefined && own === id) remove(path, before);
 }
 
 /** Every folder a signal page can sit in, by its lifecycle. */
