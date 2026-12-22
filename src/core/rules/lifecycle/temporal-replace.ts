@@ -25,12 +25,15 @@
  * `validity.ts` (re-exported here), so a reader never imports this writer.
  */
 
-import { readFileSync } from "node:fs";
-
 import { normalizeAgentArgument } from "../../agent-identity.ts";
-import { atomicWriteFileSync } from "../../fs-atomic.ts";
-import type { FrontmatterMap } from "../../types.ts";
-import { writeFrontmatterAtomic } from "../../vault.ts";
+import { atomicWriteFileSync, isFileDrift } from "../../fs-atomic.ts";
+import {
+  type FrontmatterChanges,
+  FrontmatterEditError,
+  editFrontmatterText,
+  readPageForEdit,
+  writeEditedPage,
+} from "../../vault.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
 import { StoreWriteError } from "../../store/store-write.ts";
 import { appendLogEvent } from "../../brain/log.ts";
@@ -183,26 +186,49 @@ export function temporalReplace(input: TemporalReplaceInput): TemporalReplaceRes
   return { at: stored, predecessor: relPred, successor: relSucc, agent, loggedAt };
 }
 
+/** Run `step`; its refusal to change the page names the page. */
+function namingPage<T>(rel: string, step: () => T): T {
+  try {
+    return step();
+  } catch (err) {
+    if (!(err instanceof FrontmatterEditError)) throw err;
+    throw new FrontmatterEditError(`${rel} was left as it is: ${err.message}`, { cause: err });
+  }
+}
+
 /**
  * Write the facts that are page files, in order, with the patch of each
  * applied. A failed later write rolls the earlier ones back to their
  * captured bytes, so the pair is both or neither.
  */
 function writePagePair(onDisk: ReadonlyArray<MemoryPatch>, relPred: string, relSucc: string): void {
-  const written: Array<{ abs: string; rel: string; bytes: string }> = [];
+  const written: Array<{ abs: string; rel: string; bytes: string; written: string }> = [];
   try {
-    for (const { target, patch } of onDisk) {
-      const bytes = readFileSync(target.abs, "utf8");
-      const next: FrontmatterMap = { ...(target.meta as FrontmatterMap) };
-      for (const [name, value] of Object.entries(patch)) next[name] = value as never;
-      writeFrontmatterAtomic(target.abs, next, target.body, { overwrite: true });
-      written.push({ abs: target.abs, rel: target.rel, bytes });
+    // Both changes are made before the first write, so a page that cannot
+    // be changed safely stops the pair with nothing written.
+    const edits = onDisk.map(({ target, patch }) =>
+      namingPage(target.rel, () => {
+        const bytes = readPageForEdit(target.abs);
+        const next = editFrontmatterText(bytes, patch as FrontmatterChanges);
+        return { abs: target.abs, rel: target.rel, bytes, next };
+      }),
+    );
+    for (const { next, ...page } of edits) {
+      const changed = namingPage(page.rel, () => writeEditedPage(page.abs, page.bytes, next));
+      if (changed) written.push({ ...page, written: next });
     }
   } catch (err) {
     for (const page of written) {
       try {
-        atomicWriteFileSync(page.abs, page.bytes);
+        atomicWriteFileSync(page.abs, page.bytes, { expectBefore: page.written });
       } catch (restoreErr) {
+        if (isFileDrift(restoreErr)) {
+          throw new TemporalReplaceError(
+            `temporalReplace: successor write failed (${(err as Error).message}) AND the ` +
+              `rollback of ${page.rel} was skipped because it changed again`,
+            { cause: restoreErr },
+          );
+        }
         throw new TemporalReplaceError(
           `temporalReplace: successor write failed AND predecessor rollback failed for ${page.rel}: ${(restoreErr as Error).message}`,
           { cause: restoreErr },

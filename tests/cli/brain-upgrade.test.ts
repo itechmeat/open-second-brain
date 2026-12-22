@@ -114,6 +114,25 @@ describe("brain upgrade", () => {
     expect(snapEntries.some((n: string) => n.startsWith("upgrade-"))).toBe(true);
   });
 
+  test("--apply names a page it could not repair beside the files it updated", async () => {
+    await bootstrap();
+    writeFileSync(join(vault, "Brain", "_BRAIN.md"), "stale\n");
+    writeFileSync(
+      join(vault, "Brain", "preferences", "pref-broken.md"),
+      '---\nkind: brain-preference\nid: pref-broken\nprinciple: "Wait.</principle>" # mine\n---\n',
+    );
+    const digest = upgradeModule.planUpgrade(vault).digest;
+    const apply = ["brain", "upgrade", "--vault", vault, "--apply", "--yes", "--json"];
+    const r = await runCli([...apply, "--approval-digest", digest], {
+      env: { OPEN_SECOND_BRAIN_CONFIG: config },
+    });
+    expect(r.returncode).toBe(0);
+    expect(JSON.parse(r.stdout)).toMatchObject({
+      files_updated: ["Brain/_BRAIN.md"],
+      not_repaired: [{ path: "Brain/preferences/pref-broken.md" }],
+    });
+  });
+
   test("--apply in --json mode requires --yes (non-interactive guard)", async () => {
     await bootstrap();
     writeFileSync(join(vault, "Brain", "_BRAIN.md"), "stale\n");

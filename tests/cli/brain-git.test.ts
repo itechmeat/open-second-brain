@@ -119,6 +119,20 @@ test("ingest + status + find round-trip over a real repo", async () => {
   expect(fileHits.commits[0]!.subject).toBe("fix: beta hotfix");
 });
 
+test("a bounded ingest says in both outputs what it left unread", async () => {
+  const run = ["brain", "git", "ingest", repo, "--vault", vault];
+  commitFile("a.txt", "0", "c0");
+  await runCli(run);
+  for (let i = 1; i <= 5; i += 1) commitFile("a.txt", String(i), `c${i}`);
+
+  const json = await runCli([...run, "--max-count", "2", "--json"]);
+  expect(JSON.parse(json.stdout)).toMatchObject({ new_commits: 2, remaining_commits: 3 });
+  const plain = await runCli([...run, "--max-count", "2"]);
+  expect(plain.stdout + plain.stderr).toContain("1 commit(s) left unread");
+  const last = await runCli([...run, "--json"]);
+  expect(JSON.parse(last.stdout)).toMatchObject({ new_commits: 1, remaining_commits: 0 });
+});
+
 test("find requires some filter and reports empty results cleanly", async () => {
   const bare = await runCli(["brain", "git", "find", "--vault", vault, "--json"]);
   expect(bare.returncode).toBe(1);

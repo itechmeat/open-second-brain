@@ -87,6 +87,8 @@ const STAMP_CONSTANT_HOME = posix.join("core", "sources", "provenance", "source-
  */
 const PAGE_WRITE_PRIMITIVES: ReadonlyArray<string> = Object.freeze([
   "writeFrontmatterAtomic",
+  "editPageFrontmatter",
+  "writeEditedPage",
   "formatFrontmatter",
 ]);
 

@@ -422,7 +422,13 @@ export type DreamHealEnrichment = (
     readonly safeguard?: import("../brain/policy/index.ts").Safeguard;
     readonly onProgress?: import("../brain/progress.ts").ProgressSink;
   },
-) => { readonly scanned: number; readonly enriched: number; readonly pages: ReadonlyArray<string> };
+) => {
+  readonly scanned: number;
+  readonly enriched: number;
+  readonly pages: ReadonlyArray<string>;
+  /** Pages left as they were, each with the reason. */
+  readonly skipped?: ReadonlyArray<{ readonly path: string; readonly reason: string }>;
+};
 
 export interface DreamPassStages {
   readonly topics: TailStage;

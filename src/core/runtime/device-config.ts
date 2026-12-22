@@ -357,7 +357,7 @@ export function writeDeviceSettings(
     atomicWriteFileSync(
       path,
       `${before}${sep}${written.join("\n")}\n`,
-      process.platform === "win32" ? {} : { mode },
+      process.platform === "win32" ? { followLink: true } : { mode, followLink: true },
     );
   }
   return { path, written, kept };

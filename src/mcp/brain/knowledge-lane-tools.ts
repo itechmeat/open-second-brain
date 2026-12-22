@@ -10,6 +10,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * the public KNOWLEDGE_TOOLS surface.
  */
 
+import { FrontmatterEditError } from "../../core/vault.ts";
 import { join } from "node:path";
 import { existsSync } from "node:fs";
 import { resolveTriggerCooldownDays } from "../../core/config.ts";
@@ -250,6 +251,7 @@ export async function toolBrainBridges(
     } catch (exc) {
       const message = (exc as Error).message ?? String(exc);
       if (
+        exc instanceof FrontmatterEditError ||
         /outside the vault|does not exist|link constraint|drive-relative note path/.test(message)
       ) {
         throw new MCPError(INVALID_PARAMS, `brain_bridges accept: ${message}`);

@@ -175,7 +175,7 @@ const ROUTES: ReadonlyArray<Route> = [
     answer: DONE,
     commits: SESSION_TARGET,
     readsRules: false,
-    pin: 1593,
+    pin: 1594,
     base: 1656,
   },
   {
