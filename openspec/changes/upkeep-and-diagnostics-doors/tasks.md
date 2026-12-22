@@ -71,13 +71,18 @@ C comes before D in `src/mcp/tool-error-codes.ts`, B before E in `src/core/searc
 
 ## 1. Tests first (design Decision 2)
 
-- [ ] 1.1 G1 in `maintenance/lease-gate.test.ts`: while a migration holds the gate, a lane gets no lease and the lease file is not created.
-- [ ] 1.2 G2, and the payload half of G3, in `payload-collection-race.test.ts`: a page gains the reference after the plan, before the lock; a vault with another identity. The other half of G3 in `maintenance/relink-identity.test.ts`.
-- [ ] 1.3 G4 and G5 in `doctor/repair-evidence.test.ts`, on a store, with a shard lost and with a second writer between the plan and the write. G6 in `tests/mcp/repair-at-reach.test.ts` with a plan made at local reach.
-- [ ] 1.4 G7 and G8 in `doctor/remediation-guards.test.ts`: a link in place of a folder after the plan; a rule that is not confirmed and carries a stamp.
-- [ ] 1.5 G9 and G11 on present imports until the doors exist: `tests/contract/upkeep-two-vaults.test.ts` and `doctor-two-vaults.test.ts`. The brain named by the environment stays byte-identical. Two lanes with a custom command each run in one process, and the end of one does not end the command of the other.
-- [ ] 1.6 G10 as tables of every entry and member; G12 as a table of every writing entry on a frozen vault, each first shown to write on a free one. G13 over a vault, a vault with a store and a switched machine, by a digest of every file before and after. G9 and G10 fail now, turn green with sections 3 to 7, and are merged only green.
-- [ ] 1.7 Remove the guards of the rows Decision 2 marks as read only, and the second guard behind each row that survived. Record which test fails. Report a row that is red for another reason and add it to the correction.
+The tests extend files that exist where one fits, so that one isolated test edit does not select more files. All paths are under `tests/`.
+
+- [x] 1.1 G1 in `core/brain/maintenance/lease-gate.test.ts`: while a migration holds the gate, a lane gets no lease and the lease file is not created.
+- [x] 1.2 G2, and the payload half of G3, in `core/brain/payload-registry.test.ts`: a page gains the reference after the plan, before the lock; a vault with another identity. The other half of G3 in `core/brain/maintenance/relink-anchors.test.ts`.
+- [x] 1.3 G4 and G5 in `core/brain/store-only/doctor-repair-store-only.test.ts`, on a store, with a shard lost and with a second writer between the plan and the write. G6 in `mcp/health-repair-reach.test.ts` with a plan approved at local reach.
+- [x] 1.4.1 G7 and G8 in `core/brain/health/remediation.test.ts`: a link in place of a planned entry; a rule that is not confirmed and carries a stamp.
+- [ ] 1.4.2 G7 for an entry below a folder that a link replaced, with the target of the link inside the vault. This is red on the base (Decision 2), so the test comes with the repair.
+- [x] 1.5.1 The part of G9 and G11 that holds: a pass of the doctor over the vault its caller names leaves the brain of the environment byte-identical and answers the same (`core/brain/doctor-store-migration.test.ts`); two lanes with a custom command each run in one process, and the end of one does not end the command of the other (`core/brain/maintenance/custom-tasks.test.ts`); the lease of one vault is not the lease of another (`lease-gate.test.ts`).
+- [ ] 1.5.2 The rest of G9 and G11 in `contract/upkeep-two-vaults.test.ts` and `contract/doctor-two-vaults.test.ts`, with section 3 and the doors: the watchdog, the application of a hygiene plan, the clusters task, and every other entry over two vaults in turn.
+- [x] 1.6.1 G12 as a table of writing entries on a frozen vault in `core/brain/freeze-write-lane.test.ts`, each first shown to write on a free one. G13 over a vault, a vault with a store and a switched machine in `core/brain/doctor-store-migration.test.ts`.
+- [ ] 1.6.2 G10 as tables of every entry and member. It fails now, turns green with sections 3 to 7, and is merged only green. The recovery of a dead letter and the lane itself join the table of G12.
+- [x] 1.7 Remove the guards of the rows Decision 2 marks as read only, and the second guard behind each row that survived. Record which test fails (`evidence.md`). Report a row that is red for another reason and add it to the correction.
 
 ## 2. Names, storage fact and read groups (Decisions 3 and 4)
 

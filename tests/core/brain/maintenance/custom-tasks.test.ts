@@ -494,6 +494,56 @@ describe("createCustomLaneTask", () => {
     PROCESS_TREE_TEST_TIMEOUT_MS,
   );
 
+  test(
+    "two lanes in one process: ending the command of one vault leaves the other's running",
+    async () => {
+      const vaults = [vault, join(dir, "vault-b")];
+      mkdirSync(vaults[1]!);
+      const lanes = vaults.map((of, i) => {
+        const pidsPath = join(dir, `tree-${i}.json`);
+        const controller = new AbortController();
+        const outcome = rejection(
+          createCustomLaneTask(spec("tree", { command: command("tree", pidsPath) }), {
+            vault: of,
+            signal: controller.signal,
+          }).run(),
+        );
+        return { pidsPath, controller, outcome };
+      });
+      const pids: number[][] = [];
+      try {
+        for (const lane of lanes) {
+          const seen = JSON.parse(await waitForFile(lane.pidsPath)) as {
+            child: number;
+            grandchild: number;
+          };
+          pids.push([seen.child, seen.grandchild]);
+        }
+        lanes[0]!.controller.abort();
+        expect(await lanes[0]!.outcome).toBeInstanceOf(SafeguardAbortError);
+        await expectGone(pids[0]!);
+        expect(pids[1]!.map(alive)).toEqual([true, true]);
+      } finally {
+        for (const lane of lanes) lane.controller.abort();
+      }
+      expect(await lanes[1]!.outcome).toBeInstanceOf(SafeguardAbortError);
+      await expectGone(pids[1]!);
+
+      // Each command is told its own vault.
+      const told = await Promise.all(
+        vaults.map(async (of, i) => {
+          const out = join(dir, `seen-${i}.json`);
+          await createCustomLaneTask(spec("ok", { command: command("ok", out) }), {
+            vault: of,
+          }).run();
+          return (JSON.parse(readFileSync(out, "utf8")) as { vault: string }).vault;
+        }),
+      );
+      expect(told).toEqual(vaults);
+    },
+    PROCESS_TREE_TEST_TIMEOUT_MS,
+  );
+
   test.skipIf(IS_WINDOWS)(
     "a shell that exits 0 succeeds at once; what it left in the background dies at the timeout",
     async () => {

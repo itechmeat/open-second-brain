@@ -55,6 +55,8 @@ import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { testPortabilityPolicy } from "../../helpers/portability-policy.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { searchMembers } from "../../helpers/search-members.ts";
+import { replaceVaultIdentity } from "../../helpers/vault-identity.ts";
+import { VaultIdentityMismatchError } from "../../../src/core/brain/vault-identity.ts";
 
 let vault: string;
 
@@ -321,6 +323,65 @@ describe("inventory, gc and doctor", () => {
     const old = collectPayloadGarbage(vault, { apply: true, now, configPath: defaultConfigPath() });
     expect(old.removed).toEqual([`Brain/.payloads/${orphan.slice("osb-payload://".length)}.txt`]);
     expect(existsSync(orphanFile)).toBe(false);
+  });
+
+  test("a payload only another payload names is kept while that one is referenced", () => {
+    const { orphan } = seed();
+    const holder = new PayloadRegistry({
+      vault,
+      maxInlineChars: 10_000,
+      maxTextChars: 10,
+    }).externalizeOversized(`A long turn that quotes [payload: ${orphan} chars=5].`).payloads[0]!
+      .ref;
+    const page = join(vault, "holder.md");
+    writeFileSync(page, `# Holder\n\n[payload: ${holder} chars=5]\n`);
+    const files = [orphan, holder].map((ref) =>
+      payloadPath(vault, ref.slice("osb-payload://".length)),
+    );
+    expect(readFileSync(files[1]!, "utf8")).toContain(orphan);
+    for (const file of files) ageFile(file);
+    const gc = () =>
+      collectPayloadGarbage(vault, { apply: true, configPath: defaultConfigPath() }).removed.length;
+    expect(gc()).toBe(0);
+    expect(files.map((file) => existsSync(file))).toEqual([true, true]);
+    // Without the page nothing names the outer one, so both go.
+    rmSync(page);
+    expect(gc()).toBe(2);
+  });
+
+  test("a payload a page names after the plan and before the lock is kept", () => {
+    const { orphan } = seed();
+    const orphanFile = payloadPath(vault, orphan.slice("osb-payload://".length));
+    ageFile(orphanFile);
+    let planned = false;
+    const result = collectPayloadGarbage(vault, {
+      apply: true,
+      // Read once, when the plan is made and the recovery point is still to
+      // come: another writer lands a page there.
+      get configPath() {
+        planned = true;
+        writeFileSync(join(vault, "late.md"), `# Late\n\n[payload: ${orphan} chars=5]\n`);
+        return defaultConfigPath();
+      },
+    });
+    // The recovery point exists, so the payload was planned for removal.
+    expect([planned, result.snapshot === null]).toEqual([true, false]);
+    expect(result.removed).toEqual([]);
+    expect(existsSync(orphanFile)).toBe(true);
+  });
+
+  test("gc of a vault whose identity changed is refused before anything is taken or removed", () => {
+    const { orphan } = seed();
+    const orphanFile = payloadPath(vault, orphan.slice("osb-payload://".length));
+    ageFile(orphanFile);
+    const snapshots = join(brainDirs(vault).brain, ".snapshots");
+    replaceVaultIdentity(vault);
+    const gc = (apply: boolean) =>
+      collectPayloadGarbage(vault, { apply, configPath: defaultConfigPath() });
+    expect(() => gc(true)).toThrow(VaultIdentityMismatchError);
+    expect([existsSync(orphanFile), existsSync(snapshots)]).toEqual([true, false]);
+    // The preview reads only, so it still says what an apply would remove.
+    expect(gc(false).orphans.map((e) => e.ref)).toEqual([orphan]);
   });
 
   test("a put that finds the payload already stored makes it young again", () => {

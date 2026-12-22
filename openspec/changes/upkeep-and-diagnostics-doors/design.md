@@ -108,7 +108,7 @@ The correction is separate because it changes what is deleted and rewritten, whi
 | A repair of evidence leaves a rule alone while a shard this machine has read is gone | `store-only/doctor-repair-store-only.test.ts` |
 | A missing operation leaves the doctor's loop over its checks by name | `tests/contract/search-refusals.test.ts` |
 
-Rows held by reading only: a payload named inside another payload counts as referenced, and a removal takes a recovery point first (`payload-registry.test.ts`); a custom command without its switch does not run (`maintenance/custom-tasks.test.ts`). Task 1.7 proves each by a run with the guard removed.
+Rows proved by a run with the guard removed (`evidence.md`): a removal takes a recovery point first, and a payload named inside another payload counts as referenced (`payload-registry.test.ts`, the second with a test of its own, since none noticed the missing guard); a custom command without its switch does not run (`maintenance/custom-tasks.test.ts`).
 
 **Repaired by the correction `upkeep-data-guards`.** Each was reproduced on temporary brains. It is a change of its own; where its merged code says more than this table, the code is the base of this change.
 
@@ -136,6 +136,12 @@ Rows held by reading only: a payload named inside another payload counts as refe
 | G11 | Two vaults in one process do not affect each other, the running commands of both lanes included | not probed |
 | G12 | A frozen vault gets no content write from any entry of both units | holds for the entries probed (M); a forced maintenance run still writes its lease database before it is refused, by design of the lock |
 | G13 | A whole pass of the doctor and a hygiene scan change no byte of the vault, the store or the state folder | held for single findings only (`doctor-store-migration.test.ts`) |
+
+What the tests of section 1 found beyond this table:
+
+- **G7 is red in one case.** When a folder that holds a planned entry is replaced by a link to another folder of the same vault before the write, the entry is changed through the link: the check looks at the last part of the path only, and the check of the vault's border lets a target inside the vault pass. The file loses the rights of the group and of others, its content stays. The repair belongs to the correction; task 1.4.2 adds the test with it.
+- **G13 holds for the vault and the store, and not to the letter for the state folder.** A first pass of the doctor may note there where the index belongs and that the machine is switched; a hygiene scan also notes the shards it has read, as every reader does. The pass of the doctor records no shard as seen. The test names these files and allows no other.
+- **G3 and G4 each have a second guard.** The recovery point refuses a vault with another identity, and a fold with a lost shard is never the same read twice. Each test fails when both are removed.
 
 G9 and G10 turn green with Decisions 4 and 5 and are merged only green. A row that turns out red for another reason is a fault: it is added to the correction, not repaired silently here.
 

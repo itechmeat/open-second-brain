@@ -41,6 +41,8 @@ import {
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { searchOperations } from "../../../helpers/search-ports.ts";
+import { replaceVaultIdentity } from "../../../helpers/vault-identity.ts";
+import { VaultIdentityMismatchError } from "../../../../src/core/brain/vault-identity.ts";
 
 const NOW = new Date("2026-10-19T04:00:00Z");
 
@@ -218,6 +220,27 @@ describe("runRelinkAnchors", () => {
     expect(report.perSource).toEqual([{ source: "notes/meeting.md", signals: 1, anchorsAdded: 1 }]);
     const after = inboxFiles().map((f) => readFileSync(join(brainDirs(vault).inbox, f), "utf8"));
     expect(after).toEqual(before);
+  });
+
+  test("apply on a vault whose identity changed is refused and writes neither a signal nor a log line", () => {
+    writeEntityNode("people", "ent-people-ada-lovelace", "Ada Lovelace");
+    writeSourcePage("notes/meeting.md", "# Meeting\n\n- [[ent-people-ada-lovelace]] joined.\n");
+    writePageSourcedSignal({
+      sourceRef: "notes/meeting.md",
+      principle: "The depot got five units",
+      storedEntityIds: [],
+    });
+    const pages = () =>
+      inboxFiles().map((f) => readFileSync(join(brainDirs(vault).inbox, f), "utf8"));
+    const before = [pages(), logSnapshot()];
+    replaceVaultIdentity(vault);
+
+    expect(() => runRelinkAnchors(vault, { now: NOW, apply: true })).toThrow(
+      VaultIdentityMismatchError,
+    );
+    expect([pages(), logSnapshot()]).toEqual(before);
+    // There was a link to add, and the preview of it stays available.
+    expect(runRelinkAnchors(vault, { now: NOW }).anchorsAdded).toBe(1);
   });
 
   test("apply unions text-derived and link-derived anchors additively, and is idempotent", () => {

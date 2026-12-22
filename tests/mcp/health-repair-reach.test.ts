@@ -29,6 +29,10 @@ import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
+import { applyRepair, type ApplyRepairOptions } from "../../src/core/brain/doctor/repair.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { attestationIndexStamp } from "../helpers/host-inputs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 const PRIVATE_SLUG = "zzwithheldrulezz";
 const PRIVATE_PATH = `Brain/preferences/pref-${PRIVATE_SLUG}.md`;
@@ -185,6 +189,37 @@ describe("a reserved preference is absent from health and repair at remote reach
     );
     expect(withheld).toBe(absent);
     expect(readFileSync(join(a.vault, PRIVATE_PATH), "utf8")).toBe(before);
+    expect(logText(a)).not.toContain(PRIVATE_SLUG);
+  });
+
+  test("a plan approved at local reach repairs no reserved record below it", () => {
+    const a = fixture(true);
+    process.env["OPEN_SECOND_BRAIN_CONFIG"] = a.configPath;
+    const sharedSlug = "zzsharedrulezz";
+    const sharedPath = `Brain/preferences/pref-${sharedSlug}.md`;
+    confirmed(a.vault, sharedSlug, "name a branch after its change", [DEAD_SIGNAL]);
+    const repair = (options: { dryRun: boolean } & Partial<ApplyRepairOptions>) =>
+      applyRepair(a.vault, {
+        searchOperations,
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        protectToOwner: restrictToOwner,
+        env: process.env,
+        configPath: a.configPath,
+        ...options,
+      });
+    const target = (path: string) => `${path}::_evidenced_by::${DEAD_SIGNAL}`;
+    const approvedTargets = repair({ dryRun: true }).applied.map((f) => f.target);
+    expect(approvedTargets).toContain(target(PRIVATE_PATH));
+    expect(approvedTargets).toContain(target(sharedPath));
+
+    const before = readFileSync(join(a.vault, PRIVATE_PATH), "utf8");
+    const out = repair({ dryRun: false, approvedTargets, reach: TRANSPORT_REACH.remote });
+    expect(out.applied.map((f) => f.target)).toEqual([target(sharedPath)]);
+    expect(JSON.stringify(out)).not.toContain(PRIVATE_SLUG);
+    expect(readFileSync(join(a.vault, PRIVATE_PATH), "utf8")).toBe(before);
+    expect(readFileSync(join(a.vault, sharedPath), "utf8")).not.toContain(DEAD_SIGNAL);
     expect(logText(a)).not.toContain(PRIVATE_SLUG);
   });
 
