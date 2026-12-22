@@ -15,19 +15,15 @@
 import { lstatSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 
-import { requireOwnerProtection, type OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import { requireOwnerProtection, type OwnerProtection } from "../paths/index.ts";
 import type { CatalogueEntry } from "./catalogue.ts";
 import { DESTINATION_KIND } from "./destinations.ts";
 import { MIGRATION_LOCAL_DIR as LOCAL_DIR } from "../state/layout.ts";
-import {
-  copyOwnerOnly,
-  ensureOwnerOnlyRoot,
-  secretFolderOf,
-} from "../brain/secrets/owner-only-copy.ts";
+import { copyOwnerOnly, ensureOwnerOnlyRoot } from "../brain/secrets/owner-only-copy.ts";
 import { atomicCopyFileSync } from "../fs-atomic.ts";
 import { linkBelow, realpathInsideVault } from "../path-safety.ts";
 import { sha256HexOfFile } from "../integrity/index.ts";
-import { SWITCHED_SKILLS_DIR } from "../surface/skills-dir.ts";
+import { secretFolderOf, SWITCHED_SKILLS_DIR } from "../brain/path-constants.ts";
 
 function filesBelow(path: string): string[] {
   let stat;

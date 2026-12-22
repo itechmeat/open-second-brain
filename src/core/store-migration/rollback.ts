@@ -73,6 +73,7 @@ import {
   BRAIN_ROOT_REL,
   BRAIN_SNAPSHOT_EXCLUDED_ENTRIES,
   BRAIN_SNAPSHOTS_REL,
+  SECRET_FOLDERS,
 } from "../brain/path-constants.ts";
 import {
   atomicCopyFileSync,
@@ -106,7 +107,6 @@ import {
   refuseLinkedPlaces,
   restoreMigrationBackups,
   sameEntry,
-  SECRET_FOLDERS,
   snapshotCopyIn,
   type MigrationBackup,
 } from "./backup.ts";
@@ -178,7 +178,7 @@ import {
   readRemovalMarker,
   sameVaultPath,
   unreadableRemovalMarker,
-} from "../rules/gates/legacy-archive.ts";
+} from "../store/removal-marker.ts";
 import {
   GATED_IMPORT_WAIT_MS,
   importLateLegacyWrites,

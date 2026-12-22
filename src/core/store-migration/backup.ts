@@ -40,11 +40,11 @@ import { atomicCopyFileSync, atomicWriteFileSync } from "../fs-atomic.ts";
 import { sha256HexOfFile } from "../integrity/index.ts";
 import { linkBelow, realpathInsideVault } from "../path-safety.ts";
 
-import { requireOwnerProtection, type OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import { requireOwnerProtection, type OwnerProtection } from "../paths/index.ts";
 import { WRITE_LANE } from "../brain/freeze-marker.ts";
 import { asMigrationGateHolder } from "../migration-gate.ts";
 import { sleepSync } from "../fs-atomic.ts";
-import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
+import { BRAIN_ROOT_REL, secretFolderOf } from "../brain/path-constants.ts";
 import { takeSnapshot } from "../snapshots/snapshot-gate.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../brain/types.ts";
 import { readVaultIdentity } from "../brain/vault-identity.ts";
@@ -58,11 +58,7 @@ import {
 } from "../state/layout.ts";
 import { rawLines } from "./legacy-scan.ts";
 import type { SyncCopyKept } from "./sync-leftovers.ts";
-import {
-  copyOwnerOnly,
-  ensureOwnerOnlyRoot,
-  secretFolderOf,
-} from "../brain/secrets/owner-only-copy.ts";
+import { copyOwnerOnly, ensureOwnerOnlyRoot } from "../brain/secrets/owner-only-copy.ts";
 
 /** A backup that could not be taken or did not verify. */
 export class MigrationBackupError extends Error {
@@ -627,8 +623,6 @@ export function readSyncCopiesArchive(migrationDir: string): SyncCopiesArchive |
     return null;
   }
 }
-
-export { SECRET_FOLDERS, secretFolderOf } from "../brain/secrets/owner-only-copy.ts";
 
 /** Make the folder of copies `dir`, open to its owner alone as every copy on this machine. */
 export function prepareCopiesFolder(dir: string, protectToOwner: OwnerProtection): void {

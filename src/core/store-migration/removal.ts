@@ -73,7 +73,12 @@ import { compareRecords } from "../store/envelope.ts";
 import { AUTHORITY_FIELD, STORE_PARTITIONS, type StorePartition } from "../store/constants.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { legacyRootNames, migrationCatalogue } from "./catalogue.ts";
-import { BRAIN_ROOT_REL, DERIVED_STORE_DIR } from "../brain/path-constants.ts";
+import {
+  BRAIN_ROOT_REL,
+  DERIVED_STORE_DIR,
+  SECRET_FOLDERS,
+  secretFolderOf,
+} from "../brain/path-constants.ts";
 import { treeBytes } from "./sizes.ts";
 import { describeUnseen, migrationDir, unseenHeldShards } from "./journal.ts";
 import { claims } from "./legacy-claims.ts";
@@ -85,13 +90,10 @@ import {
   prepareCopiesFolder,
   readMigrationBackup,
   sameEntry,
-  SECRET_FOLDERS,
-  secretFolderOf,
   treeWithin,
 } from "./backup.ts";
 import { requireOwnerProtection, type OwnerProtection } from "../paths/index.ts";
-import { sameVaultPath } from "../rules/gates/legacy-archive.ts";
-import { writeRemovalMarker } from "../store/removal-marker.ts";
+import { sameVaultPath, writeRemovalMarker } from "../store/removal-marker.ts";
 import {
   isDeviceSwitched,
   legacyDevices,

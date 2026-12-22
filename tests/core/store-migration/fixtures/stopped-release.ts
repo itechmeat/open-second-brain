@@ -16,6 +16,28 @@ export const STOPPED_DEVICE = "dev-a";
 /** The stop inside the import: records of a batch written, their journal rows not. */
 export const BEFORE_ITS_JOURNAL_ROW = "importing";
 
+/**
+ * The stops on the way back from a finished migration: the first record
+ * written back into the restored tree, the switch of the machine cleared,
+ * and the legacy tree in the archive before its last import.
+ */
+export const STOPS_BACK = [
+  "rollback-writing-back",
+  "rollback-switch-cleared",
+  "removal-archived",
+] as const;
+
+/** Log events the machine wrote after its switch, before the rollback. */
+export const AFTER_THE_SWITCH_EVENTS = Object.freeze(
+  ["third", "fourth"].map((text, at) =>
+    Object.freeze({
+      timestamp: `2026-11-02T1${at}:00:00Z`,
+      event_type: "note",
+      body: { text },
+    }),
+  ),
+);
+
 /** Stands for the folder everything lay in. */
 export const ROOT_PLACEHOLDER = "@ROOT@";
 /** Ends the name of a file kept as base64. */

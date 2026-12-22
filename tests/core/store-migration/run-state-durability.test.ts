@@ -167,3 +167,31 @@ describe("a write of the run state that fails", () => {
     for (const [key, records] of bench.byKey()) expect([key, records.length]).toEqual([key, 1]);
   });
 });
+
+test("a run killed after its snapshot, before anything records it, takes a new one", () => {
+  const child = Bun.spawnSync(
+    [
+      process.execPath,
+      join(import.meta.dir, "fixtures", "kill-child.ts"),
+      "migrate-step",
+      bench.vault,
+      MIGRATION_STEP.snapshotTaken,
+    ],
+    { env: { ...process.env } },
+  );
+  expect(child.signalCode, child.stderr.toString()).toBe("SIGKILL");
+  const killed = runStateOf(dir);
+  expect(killed).toMatchObject({ phase: "in-progress", backed_up: false });
+  expect(readMigrationBackup(dir)).toBeNull();
+  const copies = (): string[] => fs.readdirSync(join(dir, "backup", "snapshot")).toSorted();
+  const [orphan] = copies();
+  expect(orphan).toBeString();
+
+  const outcome = migrateStore(bench.vault, { ...FAST, resume: true });
+  if (outcome.mode !== "migration") throw new Error(`mode ${outcome.mode}`);
+  expect(outcome).toMatchObject({ ok: true, run_id: killed!.run_id });
+  const taken = readMigrationBackup(dir)!.snapshot!;
+  expect(orphan).not.toContain(taken);
+  expect(copies().some((name) => name.includes(taken))).toBe(true);
+  for (const [key, records] of bench.byKey()) expect([key, records.length]).toEqual([key, 1]);
+});

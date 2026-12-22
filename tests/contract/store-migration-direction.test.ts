@@ -51,7 +51,6 @@ const EDGES: Edges = {
   },
   later: {
     "surface/procedural-graph.ts": ["retire-adopted"],
-    "surface/skills-dir.ts": ["local-state"],
   },
   inner: {
     "brain/policy/defaults.ts": ["brain-settings"],
@@ -60,17 +59,7 @@ const EDGES: Edges = {
     "brain/policy/permissions/legacy-conflict.ts": ["outcome"],
     "brain/policy/settings-keys.ts": ["brain-settings"],
     "brain/secrets/owner-only-copy.ts": ["backup", "local-state"],
-    "brain/secrets/owner-protection.ts": ["backup", "local-state"],
     "claims/schema-pack-store.ts": ["brain-settings"],
-    "rules/gates/legacy-archive.ts": [
-      "auto-removal",
-      "gate-state",
-      "migrate",
-      "quiesce",
-      "removal",
-      "rollback",
-    ],
-    "rules/preference-store.ts": ["exporters"],
     "rules/preference.ts": ["exporters", "row-records"],
   },
   search: {

@@ -128,6 +128,7 @@ describe("the steps of a migration", () => {
       [BEFORE_GATE, NOTHING],
       [MIGRATION_STEP.gateTaken, gated],
       [MIGRATION_STEP.gateClosed, onRecord],
+      [MIGRATION_STEP.snapshotTaken, onRecord],
       [MIGRATION_STEP.backedUp, backedUp],
       [AFTER_BACKUP, backedUp],
       [FIRST_ITEM, importing],

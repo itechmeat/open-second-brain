@@ -61,7 +61,7 @@ import {
 } from "../brain/path-constants.ts";
 import { preferencePath, retiredPath, validateSlug } from "../brain/paths.ts";
 import { preferencePageBody } from "../rules/preference.ts";
-import { PREFERENCE_TEXT_FIELD } from "../rules/preference-store.ts";
+import { PREFERENCE_TEXT_FIELD } from "../store/preference-fields.ts";
 import { brainRelOfEntry, lanePlaceOf } from "../store/lane-paths.ts";
 import { rawParsesBack, renderLaneText } from "../store/lane-raw.ts";
 import { signalPagePath } from "../store/read/signals.ts";

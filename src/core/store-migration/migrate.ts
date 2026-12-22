@@ -138,7 +138,7 @@ import {
   releaseGateAfter,
   releaseStoppedRunGate,
 } from "./quiesce.ts";
-import { sameVaultPath } from "../rules/gates/legacy-archive.ts";
+import { sameVaultPath } from "../store/removal-marker.ts";
 import { MigrationScratch } from "./spill-map.ts";
 import { gcHint } from "../store/gc-hint.ts";
 import { requireMigrationHost, type StoreMigrationHost } from "./migration-host.ts";
@@ -226,6 +226,11 @@ export const MIGRATION_STEP = Object.freeze({
   gateTaken: "gate-taken",
   /** The gate is closed and the run is on record. */
   gateClosed: "gate-closed",
+  /**
+   * The snapshot is taken and nothing says so yet: a run stopped here takes
+   * a new one, since no record vouches for this one.
+   */
+  snapshotTaken: "snapshot-taken",
   /** The snapshot and the backups are taken and verified. */
   backedUp: "backed-up",
   /**
@@ -871,6 +876,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
       const snapshot = backupStep(() =>
         takeMigrationSnapshot(vault, options.configPath, dir, host.protectToOwner),
       );
+      options.hooks?.atStep?.(MIGRATION_STEP.snapshotTaken);
       backup = backupStep(() =>
         takeMigrationBackups(vault, catalogue, dir, snapshot, host.protectToOwner),
       );
