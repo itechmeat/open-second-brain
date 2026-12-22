@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9034126 bytes
-# Maximum unpacked size: 30946397 bytes
+# Maximum packed size: 9043456 bytes
+# Maximum unpacked size: 30982909 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -503,11 +503,13 @@ src/core/board/fold-index.ts
 src/core/board/fold-types.ts
 src/core/board/fold.ts
 src/core/board/heads.ts
+src/core/board/index.ts
 src/core/board/intake-join.ts
 src/core/board/intake.ts
 src/core/board/machine-settings.ts
 src/core/board/normalise.ts
 src/core/board/obsidian.ts
+src/core/board/open.ts
 src/core/board/permissions.ts
 src/core/board/project-resolver.ts
 src/core/board/project.ts
@@ -1565,6 +1567,7 @@ src/core/rules/trust/role.ts
 src/core/rules/trust/self-approval-guardrail.ts
 src/core/rules/trust/untrusted-provenance.ts
 src/core/rules/write-disposition.ts
+src/core/runtime/board-store.ts
 src/core/runtime/collect-garbage.ts
 src/core/runtime/connection-context.ts
 src/core/runtime/device-config.ts

@@ -1331,7 +1331,9 @@ var init_view_target = __esm(() => {
 });
 
 // src/core/paths/board-host.ts
-var init_board_host = () => {};
+var init_board_host = __esm(() => {
+  init_platform_dirs();
+});
 
 // src/core/text/citation-markers.ts
 var init_citation_markers = () => {};
