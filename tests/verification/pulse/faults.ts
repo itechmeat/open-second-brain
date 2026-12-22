@@ -1,12 +1,12 @@
 /**
  * The seeded faults of the pulse rows (design decision 6 of the change
  * `pulse-verification-pilot`). Each patch under `verification/pulse/faults/`
- * changes one rule of `src/core/pulse/fold.ts`. A proof stages only that
- * file in a disposable directory, applies the patch to the unmodified copy
- * (one target, exact context, confined to the directory), rewrites each of
- * its relative import specifiers to the `file://` URL of the checkout file
- * it resolves to, and loads the copy in a child process, which runs the
- * row's generated property and replays the row's kept traces against it.
+ * changes one rule of `src/core/pulse/fold.ts`. A proof copies `src/` and
+ * `package.json` to a disposable directory with a directory link to the
+ * installed packages, applies the patch to the copied file (one target,
+ * exact context, confined to the directory), and loads the copy in a child
+ * process, which runs the row's generated property and replays the row's
+ * kept traces against it.
  * The fault counts only when the row's own property fails with the row's
  * named wrong result and a replay of the row fails too; anything else,
  * a load error and a timeout included, fails the proof. No file of the
@@ -15,6 +15,7 @@
  *   bun tests/verification/pulse/faults.ts [--protocol <dir>]   prove every row's fault
  */
 import {
+  cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -22,11 +23,11 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { PULSE_ROWS, WRONG_RESULTS, type PulseRow } from "./matrix.ts";
 import { runWithin } from "./spawn.ts";
@@ -50,8 +51,9 @@ const NEW_HEADER = "+++ b/";
 const HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
 /** The write flag that creates a file and refuses one that exists, a link included. */
 const EXCLUSIVE_WRITE = "wx";
-/** A relative import specifier of the staged file. */
-const RELATIVE_SPECIFIER = /(\bfrom\s+|\bimport\s*\(\s*)"(\.{1,2}\/[^"]+)"/g;
+/** What a staged copy holds of the checkout, beside the link to the packages. */
+const COPIED = ["src", "package.json"];
+const PACKAGES_DIR = "node_modules";
 
 /** A refusal of a patch, of a staged copy or of a proof. */
 export class FaultError extends Error {}
@@ -129,25 +131,7 @@ export function inside(root: string, path: string): boolean {
   return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
 }
 
-/**
- * `text` with each relative import specifier rewritten to the `file://` URL
- * of the checkout file it resolves to from the checkout's copy of
- * `fold.ts`; each rewritten target must be that same real file.
- */
-export function rewriteSpecifiers(text: string): string {
-  const base = dirname(CHECKOUT_FOLD);
-  return text.replace(RELATIVE_SPECIFIER, (_match, head: string, specifier: string) => {
-    const target = resolve(base, specifier);
-    if (!existsSync(target)) throw new FaultError(`${specifier} resolves to no checkout file`);
-    const url = pathToFileURL(realpathSync(target)).href;
-    if (realpathSync(fileURLToPath(url)) !== realpathSync(resolve(base, specifier))) {
-      throw new FaultError(`${specifier} would load another file than the checkout's`);
-    }
-    return `${head}"${url}"`;
-  });
-}
-
-/** A staged copy of `fold.ts` under a fresh root, patched unless `patch` is `null`. */
+/** A staged copy of the sources under a fresh root, its `fold.ts` patched unless `patch` is `null`. */
 export interface Staged {
   readonly root: string;
   readonly file: string;
@@ -165,22 +149,33 @@ function nearestExisting(path: string): string {
 }
 
 /**
- * Stage `fold.ts` under `root` and apply `patch`; refuses a patch that
- * changes nothing, a directory that leads out of the root before anything
+ * Stage the sources under `root` and apply `patch` to the copied
+ * `fold.ts`; refuses a patch that changes nothing, a directory that leads out of the root before anything
  * is created, and a staged file that already exists.
  */
 export function stageFold(root: string, patch: string | null): Staged {
   const file = join(root, ...FOLD_PATH.split("/"));
   const existing = nearestExisting(dirname(file));
   if (existing !== realpathSync(root) && !inside(root, existing)) throw leavesRoot(root);
-  mkdirSync(dirname(file), { recursive: true });
   if (lstatSync(file, { throwIfNoEntry: false }) !== undefined) {
     throw new FaultError(`${file} already exists`);
   }
   const original = readFileSync(CHECKOUT_FOLD, "utf8");
   const patched = patch === null ? original : applyPatch(original, patch);
   if (patch !== null && patched === original) throw new FaultError("the patch changes nothing");
-  writeFileSync(file, rewriteSpecifiers(patched), { flag: EXCLUSIVE_WRITE });
+  mkdirSync(dirname(file), { recursive: true });
+  for (const name of COPIED) {
+    cpSync(join(REPO_ROOT, name), join(root, name), {
+      recursive: true,
+      filter: (source) => source !== CHECKOUT_FOLD,
+    });
+  }
+  symlinkSync(
+    realpathSync(join(REPO_ROOT, PACKAGES_DIR)),
+    join(root, PACKAGES_DIR),
+    process.platform === "win32" ? "junction" : "dir",
+  );
+  writeFileSync(file, patched, { flag: EXCLUSIVE_WRITE });
   if (!inside(root, file)) throw leavesRoot(root);
   return { root, file };
 }

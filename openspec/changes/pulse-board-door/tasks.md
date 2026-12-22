@@ -96,7 +96,7 @@ Only K, H, I and J touch `handler.ts`, one after the other. Whichever of two cha
 - [ ] 7.2 Move the hooks one by one. Trace every pinned hook after each; an importer that raises a total goes back to its recorded edge.
 - [ ] 7.3 Measure the room of the server's two routes, then move the tool files that fit.
 - [ ] 7.4 Pin the remaining edges in the door test with their dispositions. Turn type imports to the door.
-- [ ] 7.5 Stage each fault patch in a disposable copy of `src/` and `package.json` with a directory link to the packages; keep the refusal of a patch that does not apply. The child still loads the staged `fold.ts`.
+- [x] 7.5 Stage each fault patch in a disposable copy of `src/` and `package.json` with a directory link to the packages; keep the refusal of a patch that does not apply. The child still loads the staged `fold.ts`.
 - [ ] 7.6 Point the adapter files and the child at the group `fold`, the child at the one of the staged copy, and update `mapping.md`.
 
 ## 8. Contract and acceptance
