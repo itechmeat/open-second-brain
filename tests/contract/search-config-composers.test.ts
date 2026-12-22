@@ -7,9 +7,8 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Glob } from "bun";
 import ts from "typescript";
 
 import { searchConfigOperations as hookOperations } from "../../hooks/lib/hook-vault.ts";
@@ -22,10 +21,10 @@ import { resolveSearchConfig, SEARCH_CONFIG_MEMBERS } from "../../src/core/searc
 import type { SearchConfigOperations } from "../../src/core/search/types.ts";
 import { walkVault } from "../../src/core/search/walker.ts";
 import { searchConfigOperations as toolOperations } from "../../src/mcp/rule-claims-operations.ts";
+import { sourcesBelow } from "../helpers/shipped-sources.ts";
 import { createTempVault, writeMd } from "../helpers/search-fixtures.ts";
 import { walkScope } from "../helpers/search-ports.ts";
 
-const ROOT = join(import.meta.dir, "../..");
 const COMPOSERS = {
   commands: commandOperations,
   tools: toolOperations,
@@ -181,24 +180,24 @@ const COMPOSER_FILES = [
 
 test("no shipped file outside the composers writes the search configuration port", () => {
   const writers: string[] = [];
-  for (const pattern of ["src/**/*.ts", "hooks/**/*.ts", "scripts/**/*.ts"]) {
-    for (const file of new Glob(pattern).scanSync({ cwd: ROOT })) {
-      const path = file.replaceAll("\\", "/");
-      const text = readFileSync(join(ROOT, file), "utf8");
-      if (!text.includes("resolveVaultScope")) continue;
-      const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
-      const visit = (node: ts.Node): void => {
-        if (
-          ts.isObjectLiteralExpression(node) &&
-          node.properties.some((entry) => entry.name?.getText(source) === "resolveVaultScope") &&
-          node.properties.some((entry) => entry.name?.getText(source) === "readDeviceId")
-        ) {
-          writers.push(path);
-        }
-        ts.forEachChild(node, visit);
-      };
-      visit(source);
-    }
+  for (const { path, text } of [
+    ...sourcesBelow("src"),
+    ...sourcesBelow("hooks"),
+    ...sourcesBelow("scripts"),
+  ]) {
+    if (!text.includes("resolveVaultScope")) continue;
+    const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+    const visit = (node: ts.Node): void => {
+      if (
+        ts.isObjectLiteralExpression(node) &&
+        node.properties.some((entry) => entry.name?.getText(source) === "resolveVaultScope") &&
+        node.properties.some((entry) => entry.name?.getText(source) === "readDeviceId")
+      ) {
+        writers.push(path);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
   }
   expect(writers.toSorted()).toEqual(COMPOSER_FILES);
 });
@@ -251,13 +250,13 @@ function ownValues(path: string, text: string): string[] {
 
 test("a value of the port or of the walk decision is only ever taken from its door", () => {
   const found: string[] = [];
-  for (const pattern of ["src/**/*.ts", "hooks/**/*.ts", "scripts/**/*.ts"]) {
-    for (const file of new Glob(pattern).scanSync({ cwd: ROOT })) {
-      const path = file.replaceAll("\\", "/");
-      const text = readFileSync(join(ROOT, file), "utf8");
-      if (!Object.keys(OWNERS).some((name) => text.includes(name))) continue;
-      found.push(...ownValues(path, text));
-    }
+  for (const { path, text } of [
+    ...sourcesBelow("src"),
+    ...sourcesBelow("hooks"),
+    ...sourcesBelow("scripts"),
+  ]) {
+    if (!Object.keys(OWNERS).some((name) => text.includes(name))) continue;
+    found.push(...ownValues(path, text));
   }
   expect(found).toEqual([]);
   // The rule sees a value written on the spot.

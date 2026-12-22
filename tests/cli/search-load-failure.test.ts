@@ -20,9 +20,6 @@ import { REFUSED_LOAD, runWithRefusedLoad } from "../helpers/refused-search-load
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
-const MAIN = "src/cli/main.ts";
-const EXPLORER_CHILD = "tests/helpers/explorer-route-child.ts";
-
 let tmp: string;
 let vault: string;
 let config: string;
@@ -37,11 +34,13 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(tmp, { recursive: true, force: true }));
 
-function run(args: ReadonlyArray<string>, refused: SearchGroupName, script = MAIN) {
-  return runWithRefusedLoad(script, args, [refused], {
-    cwd: tmp,
-    env: { ...homeEnv(tmp), HOME: tmp, OPEN_SECOND_BRAIN_CONFIG: config },
-  });
+const childOptions = () => ({
+  cwd: tmp,
+  env: { ...homeEnv(tmp), HOME: tmp, OPEN_SECOND_BRAIN_CONFIG: config },
+});
+
+function run(args: ReadonlyArray<string>, refused: SearchGroupName) {
+  return runWithRefusedLoad("src/cli/main.ts", args, [refused], childOptions());
 }
 
 describe("an interruptible command leaves no listener behind", () => {
@@ -76,7 +75,12 @@ test("a self-heal run records the failed load under its run id", async () => {
 test("the explorer asks for the recall telemetry on its counts route alone", async () => {
   const answers = await Promise.all(
     ["/", "/status.json", "/missing", "/counts.json"].map(async (path) => {
-      const result = await run([vault, config, path], "recallTelemetry", EXPLORER_CHILD);
+      const result = await runWithRefusedLoad(
+        "tests/helpers/explorer-route-child.ts",
+        [vault, config, path],
+        ["recallTelemetry"],
+        childOptions(),
+      );
       expect(result.exitCode).toBe(0);
       const answer = JSON.parse(result.stdout) as { status: number; body: string };
       return { path, ...answer, asked: result.asked.includes("recallTelemetry") };
