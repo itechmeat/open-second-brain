@@ -390,6 +390,15 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "pages through the shared atomic write), and one appended row per log event in this " +
       "device's own day shard; a page whose fold removed it is deleted. They run only under the migration gate during a rollback.",
   },
+  "src/core/store-migration/freeze-carry.ts": {
+    categories: [C.lockPrimitive, C.metadataOnly],
+    calls: ["chmodSync", "rmSync"],
+    reason:
+      "the owner's stop signal crosses the switch and comes back with the rollback: the marker is " +
+      "written through the shared atomic writer, one that stands for a lifted freeze is removed, " +
+      "and a marker this account cannot read gets its owner's read permission. It runs only " +
+      "inside a migration or a rollback that holds the gate.",
+  },
   "src/core/store-migration/removal.ts": {
     categories: [C.archiveTransfer, C.lifecycleMove],
     calls: ["cpSync", "renameSync", "rmSync", "rmdirSync", "unlinkSync"],
@@ -1618,8 +1627,9 @@ const DIRECT_ROWS = ROWS.filter((row) => row.directCalls.length > 0);
  * 93 -> 94: the anticipatory refresh queue (`src/core/delivery/anticipatory-queue.ts`), the session capture hook's hand-off to its refresh worker: request files written to a `.tmp` and renamed, taken by an `unlinkSync`, all device-local state under the store state directory, never in a vault.
  * 94 -> 95: the shared MCP process (`src/core/serving/shared/server.ts`) removes its own socket in the user's runtime folder when it stops.
  * 100 -> 99: `src/core/store-migration/local-state.ts` copies skills and state through the shared atomic writer, so a stopped copy leaves no cut file.
+ * 99 -> 100: `src/core/store-migration/freeze-carry.ts` removes the marker of a lifted freeze and opens an unreadable one.
  */
-const DIRECT_WRITE_ROWS = 99;
+const DIRECT_WRITE_ROWS = 100;
 
 /**
  * Measured modules reaching a write through a shared helper. An equality.
@@ -1920,8 +1930,10 @@ const DIRECT_WRITE_ROWS = 99;
  * 133 -> 134: `src/core/dream/dream-apply.ts` writes a free id into an
  * inbox signal whose name in `processed/` another signal holds (change
  * dream-one-brain), through the shared atomic writer.
+ * 134 -> 135: `src/core/store-migration/freeze-carry.ts` writes the freeze
+ * marker a migration carries and a rollback brings back.
  */
-const SHARED_HELPER_ROWS = 134;
+const SHARED_HELPER_ROWS = 135;
 
 // ----- Origin-channel coverage boundary (Unit C) ----------------------------
 
@@ -2062,8 +2074,9 @@ const STAMPED_PATHS: ReadonlySet<string> = new Set(
  * 94 -> 95: the owner-only copy helper (`src/core/brain/secrets/owner-copy.ts`, cut-remaining-cycles
  * group 2) copies custody files with permission-restoring direct calls, custody state and no note.
  * 99 -> 98: the migration's skill and device-local copies (`src/core/store-migration/local-state.ts`) go through the shared atomic writer.
+ * 98 -> 99: the freeze marker a migration carries (`src/core/store-migration/freeze-carry.ts`), a stop signal and no note.
  */
-const UNSTAMPED_DIRECT_ROWS = 98;
+const UNSTAMPED_DIRECT_ROWS = 99;
 
 /**
  * Shared-helper write sites the stamp does not reach, measured the same
@@ -2242,8 +2255,9 @@ const UNSTAMPED_DIRECT_ROWS = 98;
  * 129 -> 130: the free id of an inbox signal whose name is taken in
  * `processed/` (change dream-one-brain); the page keeps the origin channel
  * it was written with.
+ * 130 -> 131: the freeze marker a migration carries, a stop signal and no note.
  */
-const UNSTAMPED_SHARED_ROWS = 130;
+const UNSTAMPED_SHARED_ROWS = 131;
 
 describe("in-vault write-site census", () => {
   test("every direct-fs write site carries a written exclusion", () => {

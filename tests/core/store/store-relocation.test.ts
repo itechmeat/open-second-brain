@@ -45,11 +45,11 @@ import {
 import { readStoreBindings } from "../../../src/core/store/store-identity.ts";
 import * as config from "../../../src/core/config.ts";
 import { runAutoStoreMigration } from "../store-migration/fixtures/auto-worker.ts";
+import { moveStoreIntoVault } from "../../../src/core/store-migration/move-into-vault.ts";
 import {
-  moveStoreIntoVault,
   readRelocationState,
   relocationSurface,
-} from "../../../src/core/store-migration/move-into-vault.ts";
+} from "../../../src/core/store-migration/relocation-surface.ts";
 import { migrateStore } from "../store-migration/fixtures/outcome.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import {

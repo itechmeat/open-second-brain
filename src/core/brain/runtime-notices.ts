@@ -29,8 +29,9 @@ import { pathPresent } from "../vault-unexaminable.ts";
 import type { SearchConfigOperations, SearchGroupsOf } from "../search/index.ts";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { resolveAutoLegacyRemoval } from "../config.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import { relocationSurface } from "../store-migration/move-into-vault.ts";
+import { relocationSurface } from "../store-migration/relocation-surface.ts";
 import { storeNotArrivedText } from "../store-migration/store-wait.ts";
 import { withGateJudge } from "../migration-gate.ts";
 import { join } from "node:path";
@@ -55,7 +56,7 @@ import {
   reportableText,
 } from "../store-migration/auto-state.ts";
 import { isStoreOnly } from "../store/store-only.ts";
-import { peekAutoRemovalNotice } from "../store-migration/auto-removal.ts";
+import { peekAutoRemovalNotice } from "../store-migration/auto-removal-notice.ts";
 import { refusalReason } from "../store-migration/auto-report.ts";
 import type { AutoMigrationFailure } from "../store-migration/auto-state.ts";
 import type { GateDecision } from "../store-migration/gate-decision.ts";
@@ -275,7 +276,7 @@ function collectRuntimeNoticesJudged(
   // longer possible.
   if (opts.oneTime === true) {
     try {
-      const removal = peekAutoRemovalNotice(vault, configPath);
+      const removal = peekAutoRemovalNotice(vault, resolveAutoLegacyRemoval(configPath));
       if (removal !== null) {
         const done = update.findIndex((u) => u.notice.code === STORE_MIGRATION_DONE_CODE);
         if (removal.line.code === "legacy_tree_removed" && done >= 0) {

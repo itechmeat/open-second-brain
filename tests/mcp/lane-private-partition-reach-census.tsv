@@ -2,7 +2,7 @@
 # One row per <file>::<function>::<primitive>, tab-separated: key, class, note, reviewed calls (the
 # number of calls of the primitive in the function when the row was reviewed; a call added later
 # fails the test until the row is reviewed again). Kept true by
-# Rows with no handler ancestor (no call chain from src/mcp/ is found above them; reviewed by hand, a call graph through the MCP registration tables is deferred): 259
+# Rows with no handler ancestor (no call chain from src/mcp/ is found above them; reviewed by hand, a call graph through the MCP registration tables is deferred): 265
 # lane-private-partition-reach-census.test.ts; the classes are listed there.
 src/core/audit/attestation/record.ts::writeAttestationRecord::atomicCreateFileSyncExclusive	no-lane-decision	-	1
 src/core/audit/attestation/record.ts::writeStoreAttestation::storeWrite	no-lane-decision	-	1
@@ -273,9 +273,11 @@ src/core/rules/standing-rules-write.ts::clearOperatorRules::removeLanePage	not-r
 src/core/rules/standing-rules-write.ts::writeOperatorRules::writeLaneText	not-reachable	an operator command writer (o2b brain signal, o2b brain standing-rules); the MCP handlers import the rules door, which names it, but no tool calls it	1
 src/core/runtime/device-config.ts::createOwnerOnly::atomicCopyFileSync	no-lane-decision	writes the device copy of the MCP token map in a restricted folder of its own; no lane is read for it	1
 src/core/runtime/device-config.ts::createOwnerOnly::rmSync	no-lane-decision	removes the folder the device copy of the MCP token map was written in; no lane is read for it	1
+src/core/runtime/device-config.ts::placeDeviceTokens::atomicWriteFileSync	no-lane-decision	notes that this machine had its own MCP token map; no lane is read for it	1
 src/core/runtime/device-config.ts::placeDeviceTokens::rmSync	no-lane-decision	removes this migration's own copy of the MCP token map, or its note; no lane is read for it	2
 src/core/runtime/device-config.ts::removeDeviceTokens::renameSync	no-lane-decision	-	1
-src/core/runtime/device-config.ts::removeDeviceTokens::rmSync	no-lane-decision	-	2
+src/core/runtime/device-config.ts::removeDeviceTokens::rmSync	no-lane-decision	-	3
+src/core/runtime/device-config.ts::revokeInVaultMap::atomicWriteFileSync	no-lane-decision	takes a token this machine revoked out of the restored map; no lane is read for it	1
 src/core/runtime/device-config.ts::writeDeviceSettings::atomicWriteFileSync	no-lane-decision	-	1
 src/core/runtime/device-config.ts::writeOwnerOnlyOver::rmSync	no-lane-decision	-	1
 src/core/runtime/device-config.ts::writeTokenNote::atomicWriteFileSync	no-lane-decision	notes where the device copy of the MCP token map is; no lane is read for it	1
@@ -368,12 +370,9 @@ src/core/store-engine/clock.ts::replaceClock::unlinkSync	primitive	a helper of t
 src/core/store-engine/clock.ts::replaceClock::writeFileSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
 src/core/store-migration/auto-claimed-writes.ts::claimedWrites::atomicWriteFileSync	no-lane-decision	-	1
 src/core/store-migration/auto-claimed-writes.ts::claimedWrites::unlinkSync	no-lane-decision	-	1
-src/core/store-migration/auto-removal.ts::clearAutoRemovalState::rmSync	no-lane-decision	-	1
-src/core/store-migration/auto-removal.ts::releaseLock::rmSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	1
-src/core/store-migration/auto-removal.ts::takeLock::atomicCreateFileSyncExclusive	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	1
-src/core/store-migration/auto-removal.ts::takeLock::rmSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	1
-src/core/store-migration/auto-removal.ts::writeOwnCutCheck::atomicWriteFileSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	1
-src/core/store-migration/auto-removal.ts::writeState::atomicWriteFileSync	not-reachable	the removal runs from the command line only; the MCP collects runtime notices without oneTime, so the notice never commits	1
+src/core/store-migration/auto-removal-notice.ts::clearAutoRemovalState::rmSync	no-lane-decision	-	1
+src/core/store-migration/auto-removal-notice.ts::writeOwnCutCheck::atomicWriteFileSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	1
+src/core/store-migration/auto-removal-notice.ts::writeState::atomicWriteFileSync	not-reachable	the removal runs from the command line only; the MCP collects runtime notices without oneTime, so the notice never commits	1
 src/core/store-migration/auto-state.ts::claimAutoMigrationLock::unlinkSync	no-lane-decision	-	1
 src/core/store-migration/auto-state.ts::claimAutoMigrationLock::writeFileSync	no-lane-decision	-	1
 src/core/store-migration/auto-state.ts::clearAutoMigrationNotice::unlinkSync	no-lane-decision	-	1
@@ -405,6 +404,13 @@ src/core/store-migration/brain-settings.ts::importBrainSettings::appendRecord	no
 src/core/store-migration/exporters.ts::exportLogEvent::appendFileSync	no-lane-decision	-	1
 src/core/store-migration/exporters.ts::remove::rmSync	no-lane-decision	-	1
 src/core/store-migration/exporters.ts::write::atomicWriteFileSync	primitive	a write helper: the caller match is a lane writer or a name collision; the decision is judged at the callers' rows	1
+src/core/store-migration/freeze-carry.ts::carryFreezeToDevice::atomicWriteFileSync	no-lane-decision	carries the owner's freeze marker across a migration or its rollback; no lane is read for it	1
+src/core/store-migration/freeze-carry.ts::carryFreezeToDevice::rmSync	no-lane-decision	carries the owner's freeze marker across a migration or its rollback; no lane is read for it	1
+src/core/store-migration/freeze-carry.ts::dropDeviceFreeze::rmSync	no-lane-decision	carries the owner's freeze marker across a migration or its rollback; no lane is read for it	1
+src/core/store-migration/freeze-carry.ts::freezeBackToVault::atomicWriteFileSync	no-lane-decision	carries the owner's freeze marker across a migration or its rollback; no lane is read for it	1
+src/core/store-migration/freeze-carry.ts::freezeBackToVault::rmSync	no-lane-decision	carries the owner's freeze marker across a migration or its rollback; no lane is read for it	1
+src/core/store-migration/freeze-carry.ts::keepLateFreeze::atomicWriteFileSync	no-lane-decision	carries the owner's freeze marker across a migration or its rollback; no lane is read for it	1
+src/core/store-migration/freeze-carry.ts::openFreezeMarker::atomicWriteFileSync	no-lane-decision	carries the owner's freeze marker across a migration or its rollback; no lane is read for it	1
 src/core/store-migration/incremental-reads.ts::saveIncrementalReads::atomicWriteFileSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
 src/core/store-migration/journal.ts::appendJournalRows::appendFileSync	no-lane-decision	-	1
 src/core/store-migration/journal.ts::clearRollbackRecord::rmSync	no-lane-decision	-	3
@@ -414,8 +420,8 @@ src/core/store-migration/lane-id-repair.ts::repairLaneEntryIds::storeWrite	primi
 src/core/store-migration/local-state.ts::copyStateFile::atomicCopyFileSync	no-lane-decision	copies one file of the state tree whole; no lane is read for it	1
 src/core/store-migration/local-state.ts::placeVaultFiles::atomicCopyFileSync	no-lane-decision	copies an accepted skill into the vault's skills folder; no lane is read for it	1
 src/core/store-migration/migrate.ts::settingsRecord::appendRecord	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	1
-src/core/store-migration/move-into-vault.ts::clearState::rmSync	no-lane-decision	-	1
-src/core/store-migration/move-into-vault.ts::writeState::atomicWriteFileSync	no-lane-decision	-	1
+src/core/store-migration/relocation-surface.ts::clearRelocationState::rmSync	no-lane-decision	-	1
+src/core/store-migration/relocation-surface.ts::writeRelocationState::atomicWriteFileSync	no-lane-decision	-	1
 src/core/store-migration/removal.ts::dropRebuildable::rmSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	1
 src/core/store-migration/removal.ts::moveAcross::rmSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	2
 src/core/store-migration/removal.ts::putBack::rmSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	2

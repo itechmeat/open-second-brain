@@ -30,7 +30,7 @@ import {
 } from "../migration-gate.ts";
 import { Database } from "bun:sqlite";
 
-import { defaultConfigPath } from "../config.ts";
+import { defaultConfigPath, resolveAutoLegacyRemoval } from "../config.ts";
 import {
   o2bCommand,
   spawnFreshenChild,
@@ -75,10 +75,9 @@ import {
 } from "../store-migration/auto-state.ts";
 import type { GateNone } from "../store-migration/gate-decision.ts";
 import { gatherGate } from "../store-migration/gate-state.ts";
-import { runAutoStoreMigration } from "../store-migration/auto-worker.ts";
 import { hostDetachedLauncher } from "./detached-launcher.ts";
 import type { StoreMigrationHost } from "../store-migration/migration-host.ts";
-import { startAutoLegacyRemoval } from "../store-migration/auto-removal.ts";
+import { startAutoLegacyRemoval } from "../store-migration/auto-removal-notice.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
 import {
   requirePolicyOperations,
@@ -225,8 +224,12 @@ export interface EnsureCurrentResult {
 }
 
 export interface EnsureCurrentOptions {
-  /** The store migration host operations; required before any migration write. */
-  readonly storeMigrationHost: StoreMigrationHost;
+  /**
+   * Builds the store migration host operations. Required at the entry, and
+   * called only where the migration runs in this process (`background: false`):
+   * a start hands the migration to a worker, which builds its own.
+   */
+  readonly storeMigrationHost: () => StoreMigrationHost | Promise<StoreMigrationHost>;
   /** When true (default for startup), a needed reindex runs detached and the
    * call returns immediately. When false, the reindex is awaited (used by
    * tests and explicit callers). */
@@ -272,6 +275,14 @@ function readLastIndexedAt(
   }
 }
 
+/** The live environment a worker starts with; the config path travels the way every verb reads it. */
+function workerEnvironment(configPath?: string): NodeJS.ProcessEnv {
+  return {
+    ...process.env,
+    ...(configPath !== undefined ? { OPEN_SECOND_BRAIN_CONFIG: configPath } : {}),
+  };
+}
+
 /**
  * Start the managed-file upgrade in a detached worker, unless a recorded
  * failure is cooling down or another worker has the vault.
@@ -315,10 +326,7 @@ function startSelfHealUpgrade(
     spawnSelfDetached(
       [...o2bCommand(), "brain", "upgrade", "--vault", vault, SELF_HEAL_FLAG, token],
       {
-        env: {
-          ...process.env,
-          ...(configPath !== undefined ? { OPEN_SECOND_BRAIN_CONFIG: configPath } : {}),
-        },
+        env: workerEnvironment(configPath),
       },
     );
   } catch (e) {
@@ -606,10 +614,7 @@ function spawnWorker(
   return spawnSelfDetachedChild(
     [...o2bCommand(), "brain", "migrate-store", "--vault", vault, AUTO_MIGRATION_FLAG, token],
     {
-      env: {
-        ...process.env,
-        ...(configPath !== undefined ? { OPEN_SECOND_BRAIN_CONFIG: configPath } : {}),
-      },
+      env: workerEnvironment(configPath),
       stderrLog: log,
       appendStderrLog: true,
     },
@@ -727,6 +732,11 @@ async function ensureVaultCurrentJudged(
   opts: EnsureCurrentOptions,
 ): Promise<EnsureCurrentResult> {
   const background = opts.background ?? true;
+  if (typeof opts.storeMigrationHost !== "function") {
+    throw new MissingOperationError(
+      "ensureVaultCurrent requires the function that builds the store migration host operations",
+    );
+  }
   const {
     SEARCH_CONFIG_MEMBERS,
     resolveSearchConfig,
@@ -795,6 +805,17 @@ async function ensureVaultCurrentJudged(
     };
   }
 
+  // The migration this process runs itself, with its operations, is loaded
+  // before anything is changed. A start loads neither: the worker does.
+  const migrateHere = background
+    ? null
+    : await Promise.all([
+        import("../store-migration/auto-worker.ts"),
+        opts.storeMigrationHost(),
+      ]).then(([{ runAutoStoreMigration }, host]) => (): void => {
+        runAutoStoreMigration(vault, { host, configPath: opts.configPath });
+      });
+
   // A store 2.0.0 left at the per-user default outside the vault is never
   // moved from here: a person runs `o2b store move-into-vault` with the
   // agent sessions closed (`store-migration/move-into-vault.ts`), and the
@@ -843,12 +864,9 @@ async function ensureVaultCurrentJudged(
     } catch (e) {
       errors.push(`brain-upgrade: ${message(e)}`);
     }
-    if (!background) {
+    if (migrateHere !== null) {
       try {
-        runAutoStoreMigration(vault, {
-          host: opts.storeMigrationHost,
-          configPath: opts.configPath,
-        });
+        migrateHere();
         migrationSpawn = AUTO_MIGRATION_SPAWN.foreground;
       } catch (e) {
         errors.push(`store-migration: ${message(e)}`);
@@ -861,18 +879,21 @@ async function ensureVaultCurrentJudged(
   //     same worker finishes them. Nothing else on a switched machine.
   if (switched && mode.reason === "device-switched") {
     try {
-      if (background) {
+      if (migrateHere === null) {
         migrationSpawn = startSwitchFinish(vault, opts.configPath, new Date());
         // 1d. Nothing left to finish: the legacy tree leaves the vault once
         //     the cohort allows (`auto-removal.ts`), in its own worker.
         if (migrationSpawn === null) {
-          startAutoLegacyRemoval(vault, opts.configPath, new Date(), hostDetachedLauncher());
+          startAutoLegacyRemoval(vault, {
+            enabled: resolveAutoLegacyRemoval(opts.configPath),
+            configPath: opts.configPath,
+            now: new Date(),
+            launcher: hostDetachedLauncher(),
+            env: workerEnvironment(),
+          });
         }
       } else {
-        runAutoStoreMigration(vault, {
-          host: opts.storeMigrationHost,
-          configPath: opts.configPath,
-        });
+        migrateHere();
         migrationSpawn = AUTO_MIGRATION_SPAWN.foreground;
       }
     } catch (e) {

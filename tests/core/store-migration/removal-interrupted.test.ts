@@ -29,7 +29,7 @@ import { openStore } from "../../../src/core/store/store-open.ts";
 import {
   autoRemovalNoticeFor,
   type AutoRemovalState,
-} from "../../../src/core/store-migration/auto-removal.ts";
+} from "../../../src/core/store-migration/auto-removal-notice.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import { MigrationGateBusyError } from "../../../src/core/store-migration/quiesce.ts";
 import {

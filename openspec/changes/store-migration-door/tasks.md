@@ -72,13 +72,13 @@ Each of 3.2 to 3.5 begins with the failing rows of G7 for its port, one for each
 ## 4. Refusals (design Decision 5)
 
 - [ ] 4.1 List every catch around a port call, inside the unit and in its callers, one evidence row each with its rule. A row without a case of G7 gets one.
-- [ ] 4.2 `ensureVaultCurrent` takes the function that builds the record. Write the test of Decision 4, item 4.
+- [x] 4.2 `ensureVaultCurrent` takes the function that builds the record. Write the test of Decision 4, item 4.
 - [ ] 4.3 The callers outside check their members at their entry. Prove for the doctor, the status and the notices that a missing operation of another module still costs one block only.
 
 ## 5. Light readers (design Decision 6)
 
 - [x] 5.1 `hooks/lib/device-audit-dir.ts` and its four hooks.
-- [ ] 5.2 `auto-removal-notice.ts` and `relocation-surface.ts` with their readers; the foreground import in `ensure-current.ts`.
+- [x] 5.2 `auto-removal-notice.ts` and `relocation-surface.ts` with their readers; the foreground import in `ensure-current.ts`.
 - [x] 5.3 The import of `store-move.ts` in `src/cli/store.ts` when its verb runs.
 - [ ] 5.4 M3 through `runAutoViewPass` and its callers of Decision 4; `runAutoTransition` stays a static import until 7.5. Measure `view-render` and the dream pass.
 

@@ -51,10 +51,8 @@ import {
   AUTO_MIGRATION_OUTCOME,
   runAutoStoreMigration,
 } from "../../../core/store-migration/auto-worker.ts";
-import {
-  AUTO_LEGACY_REMOVAL_FLAG,
-  runAutoLegacyRemoval,
-} from "../../../core/store-migration/auto-removal.ts";
+import { runAutoLegacyRemoval } from "../../../core/store-migration/auto-removal.ts";
+import { AUTO_LEGACY_REMOVAL_FLAG } from "../../../core/store-migration/auto-removal-notice.ts";
 import { describeAutoView, runAutoViewPass } from "../../../core/view/auto-render.ts";
 import { brainVerbContext, failWith, parse, usageError, writeJson } from "../helpers.ts";
 import {

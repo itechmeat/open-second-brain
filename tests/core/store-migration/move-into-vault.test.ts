@@ -29,11 +29,11 @@ import { inspectStore } from "../../../src/core/store/store-open.ts";
 import { deviceStateDirFor, shardLockTarget } from "../../../src/core/store/store-paths.ts";
 import * as storeRelocation from "../../../src/core/store/store-relocation.ts";
 import { buildStoreStatusBlock } from "../../../src/core/delivery/store-status.ts";
+import { moveStoreIntoVault } from "../../../src/core/store-migration/move-into-vault.ts";
 import {
-  moveStoreIntoVault,
   readRelocationState,
   relocationSurface,
-} from "../../../src/core/store-migration/move-into-vault.ts";
+} from "../../../src/core/store-migration/relocation-surface.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import {

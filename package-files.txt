@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9088032 bytes
-# Maximum unpacked size: 31116361 bytes
+# Maximum packed size: 9089430 bytes
+# Maximum unpacked size: 31121289 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -1937,6 +1937,7 @@ src/core/store-engine/types.ts
 src/core/store-engine/write-fs.ts
 src/core/store-migration/auto-claimed-writes.ts
 src/core/store-migration/auto-probe.ts
+src/core/store-migration/auto-removal-notice.ts
 src/core/store-migration/auto-removal.ts
 src/core/store-migration/auto-report.ts
 src/core/store-migration/auto-state.ts
@@ -1977,6 +1978,7 @@ src/core/store-migration/migration-records.ts
 src/core/store-migration/move-into-vault.ts
 src/core/store-migration/outcome.ts
 src/core/store-migration/quiesce.ts
+src/core/store-migration/relocation-surface.ts
 src/core/store-migration/removal.ts
 src/core/store-migration/retire-adopted.ts
 src/core/store-migration/rollback.ts

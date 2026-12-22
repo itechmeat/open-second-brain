@@ -1132,7 +1132,7 @@ export const WORKER_SPAWN_SITES: Readonly<Record<string, SpawnSite>> = Object.fr
   },
   // The automatic removal of the legacy tree (release 2.0.1) starts through
   // the host detached-launch port.
-  "src/core/store-migration/auto-removal.ts": {
+  "src/core/store-migration/auto-removal-notice.ts": {
     calls: 1,
     starts: ["automatic removal of the legacy tree (migrate-store --auto-remove-legacy)"],
   },

@@ -229,6 +229,47 @@ describe("the migration step of ensureVaultCurrent", () => {
     expect(readAutoMigrationFailure(vault)).toBeNull();
   });
 
+  test("a start that is not awaited has started the worker a turn later, and never builds the host record", async () => {
+    // The session start hook does not wait for this call and may end soon:
+    // nothing may be loaded between the first yield and the start.
+    await (
+      await import("../../../src/core/search/index.ts")
+    )
+      .openSearch()
+      .groups("config", "maintenance", "storeRecords");
+    let built = false;
+    const started = ensureVaultCurrent(vault, {
+      searchOperations,
+      ...host(),
+      storeMigrationHost: () => {
+        built = true;
+        return new Promise<never>(() => {});
+      },
+      background: true,
+      configPath,
+    });
+    for (let turn = 0; turn < 3; turn++) {
+      // eslint-disable-next-line no-await-in-loop
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    }
+    expect(existsSync(autoMigrationLockPath(vault))).toBe(true);
+    expect((await started).migrationSpawn).toBe(AUTO_MIGRATION_SPAWN.spawned);
+    expect(built).toBe(false);
+  });
+
+  test("a start without the builder of the host record is refused by name", async () => {
+    await expect(
+      ensureVaultCurrent(vault, {
+        searchOperations,
+        ...host(),
+        storeMigrationHost: {} as never,
+        background: true,
+        configPath,
+      }),
+    ).rejects.toThrow(/requires the function that builds the store migration host operations/);
+    expect(existsSync(autoMigrationLockPath(vault))).toBe(false);
+  });
+
   test("a live claim on the worker lock: the start skips without waiting and starts nothing", () => {
     // A live worker's claim: fresh mtime, so not stale.
     const token = claimAutoMigrationLock(vault, new Date());

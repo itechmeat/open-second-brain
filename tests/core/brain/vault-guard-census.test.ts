@@ -371,6 +371,8 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "records automatic migration state, notices and metrics in the device-local automatic migration folder and store, outside every vault.",
   "src/core/store-migration/auto-probe.ts":
     "never writes. It opens migration journal and probe files read-only to inspect their tails and facts.",
+  "src/core/store-migration/auto-removal-notice.ts":
+    "keys the automatic legacy removal state and lock in the device-local automatic migration folder; the removal itself runs through the removal module under the gate.",
   "src/core/store-migration/auto-removal.ts":
     "keys the automatic legacy removal state and lock in the device-local automatic migration folder; the removal itself runs through the removal module under the gate.",
   "src/core/store-migration/auto-state.ts":
@@ -383,6 +385,8 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "never writes. It opens device evidence files read-only to read their tails and records.",
   "src/core/store-migration/exporters.ts":
     "legacy exporters write the vault pages and log shards of a rollback from the verified store fold while the rollback holds the migration gate.",
+  "src/core/store-migration/freeze-carry.ts":
+    "carries the freeze marker between the vault and the device-local migration folder only while the migration or its rollback holds the gate.",
   "src/core/store-migration/incremental-reads.ts":
     "writes the incremental read watermark file in the device-local migration folder; no vault path is written.",
   "src/core/store-migration/journal.ts":
@@ -391,7 +395,7 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "writes its repaired marker in the store's device-local state folder and updates store records through storeWrite; no vault file is written.",
   "src/core/store-migration/local-state.ts":
     "copies legacy accepted skills into the vault skills folder and device-local surfaces into the migration folder only while the migration gate is held.",
-  "src/core/store-migration/move-into-vault.ts":
+  "src/core/store-migration/relocation-surface.ts":
     "writes the store relocation state record in the device-local folder of all stores while moving a store with its copy verification.",
   "src/core/store-migration/quiesce.ts":
     "creates the migration gate lock folder in the device-local machine state root; no vault file is written.",
@@ -616,6 +620,8 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
   "src/core/store-migration/auto-claimed-writes.ts":
     "writes only device-local automatic migration state outside the vault",
   "src/core/store-migration/auto-probe.ts": "never writes; its opens are read-only",
+  "src/core/store-migration/auto-removal-notice.ts":
+    "writes only device-local automatic migration state outside the vault",
   "src/core/store-migration/auto-removal.ts":
     "writes only device-local automatic migration state outside the vault",
   "src/core/store-migration/auto-state.ts":
@@ -627,6 +633,8 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
   "src/core/store-migration/device-evidence.ts": "never writes; its opens are read-only",
   "src/core/store-migration/exporters.ts":
     "runs under the migration gate it holds; its writes are the run's own",
+  "src/core/store-migration/freeze-carry.ts":
+    "runs under the migration gate it holds; its writes are the run's own",
   "src/core/store-migration/incremental-reads.ts":
     "writes only the device-local migration folder outside the vault",
   "src/core/store-migration/journal.ts":
@@ -635,7 +643,7 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
     "writes only device-local state; store records go through storeWrite",
   "src/core/store-migration/local-state.ts":
     "runs under the migration gate it holds; its writes are the run's own",
-  "src/core/store-migration/move-into-vault.ts":
+  "src/core/store-migration/relocation-surface.ts":
     "writes only device-local relocation state outside the vault",
   "src/core/store-migration/quiesce.ts":
     "writes only the migration gate lock in machine state outside the vault",

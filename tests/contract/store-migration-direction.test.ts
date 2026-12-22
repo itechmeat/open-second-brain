@@ -39,9 +39,15 @@ const EDGES: Edges = {
     ],
     "runtime/device-config.ts": ["migrate", "outcome", "rollback"],
     "runtime/permission-warnings.ts": ["outcome"],
-    "runtime/platform-dirs.ts": ["auto-state", "auto-worker", "lane-id-repair", "move-into-vault"],
+    "runtime/platform-dirs.ts": [
+      "auto-state",
+      "auto-worker",
+      "lane-id-repair",
+      "move-into-vault",
+      "relocation-surface",
+    ],
     "runtime/process-alive.ts": [
-      "auto-removal",
+      "auto-removal-notice",
       "auto-state",
       "gate-state",
       "quiesce",

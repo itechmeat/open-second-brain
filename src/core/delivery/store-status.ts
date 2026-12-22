@@ -30,7 +30,7 @@ import { migrationAvailability } from "../store/migration-availability.ts";
 import { readStoreStatusFacts, type StoreStatusSource } from "../store/store-status.ts";
 import { autoMigrationReport, autoMigrationReportJson } from "../store-migration/auto-report.ts";
 import { cohortStatusHere } from "../store-migration/cohort-here.ts";
-import { relocationSurface } from "../store-migration/move-into-vault.ts";
+import { relocationSurface } from "../store-migration/relocation-surface.ts";
 import { readTopicPlanOutcome, topicPlanOutcomeAtReach } from "../topics/plan-outcome.ts";
 import { describeViewTarget } from "./store-location.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";

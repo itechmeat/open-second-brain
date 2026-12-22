@@ -218,7 +218,7 @@ export async function runSharedProcess(
             ])
               .then(([maintenance, host, searchOperations]) =>
                 maintenance.ensureVaultCurrent(vault, {
-                  storeMigrationHost: host.storeMigrationHost(),
+                  storeMigrationHost: host.storeMigrationHost,
                   platformDirsEnv: processDirsEnv(),
                   protectToOwner: restrictToOwner,
                   searchOperations,

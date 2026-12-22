@@ -8,7 +8,7 @@ import { describe, expect, test } from "bun:test";
 import { runMigration } from "../../../src/core/store-migration/migrate.ts";
 import { runAutoStoreMigration } from "../../../src/core/store-migration/auto-worker.ts";
 import { migrateStore } from "../../../src/core/store-migration/outcome.ts";
-import { startAutoLegacyRemoval } from "../../../src/core/store-migration/auto-removal.ts";
+import { startAutoLegacyRemoval } from "../../../src/core/store-migration/auto-removal-notice.ts";
 import {
   MissingOperationError,
   requireOwnerProtection,
@@ -72,7 +72,7 @@ describe("the store migration host record", () => {
   });
 
   test("startAutoLegacyRemoval refuses when the detached launcher is missing", () => {
-    expect(() => startAutoLegacyRemoval("/nonexistent/vault", undefined, new Date())).toThrow(
+    expect(() => startAutoLegacyRemoval("/nonexistent/vault", {} as never)).toThrow(
       DetachedLauncherMissingError,
     );
   });

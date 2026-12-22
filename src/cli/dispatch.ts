@@ -1471,7 +1471,7 @@ async function cmdMcp(argv: string[]): Promise<number> {
       ])
         .then(([maintenance, host, searchOperations]) =>
           maintenance.ensureVaultCurrent(vault, {
-            storeMigrationHost: host.storeMigrationHost(),
+            storeMigrationHost: host.storeMigrationHost,
             platformDirsEnv: processDirsEnv(),
             protectToOwner: restrictToOwner,
             searchOperations,

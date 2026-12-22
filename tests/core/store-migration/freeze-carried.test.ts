@@ -129,7 +129,7 @@ describe("the migration", () => {
   test("the marker is in place before the switch is recorded", async () => {
     const a = machine();
     await freeze(a, "stop everything");
-    let there: boolean | null = null;
+    let there = false as boolean;
     migrate(a, {
       hooks: {
         atStep: (step) => {

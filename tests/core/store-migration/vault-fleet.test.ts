@@ -39,7 +39,7 @@ import { AUTO_MIGRATION_OUTCOME, runAutoStoreMigration } from "./fixtures/auto-w
 import { readAutoMigrationWaiting } from "../../../src/core/store-migration/auto-state.ts";
 import { migrateStore, runAutoLegacyRemoval } from "./fixtures/outcome.ts";
 import { cohortRecordsInFlight } from "../../../src/core/store-migration/cohort-in-flight.ts";
-import { takeAutoRemovalNotice } from "../../../src/core/store-migration/auto-removal.ts";
+import { takeAutoRemovalNotice } from "./fixtures/auto-removal-notice.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { moveStoreIntoVault } from "../../../src/core/store-migration/move-into-vault.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
@@ -266,7 +266,7 @@ describe("the automatic removal and records in flight", () => {
     expect(waiting?.in_flight).toBe(true);
     expect(waiting?.pending?.map((d) => d.device)).toEqual(["dev-b"]);
     expect(existsSync(join(a.vault, "Brain"))).toBe(true);
-    const line = takeAutoRemovalNotice(a.vault, undefined, now);
+    const line = takeAutoRemovalNotice(a.vault, now);
     expect(line?.message).toContain("until the records of device dev-b have arrived");
     expect(line?.message).toContain(".open-second-brain-store/");
 

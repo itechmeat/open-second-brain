@@ -113,19 +113,6 @@ import {
 import { GATED_IMPORT_WAIT_MS, importLateLegacyWrites } from "./transition.ts";
 import { cohortRecordsInFlight } from "./cohort-in-flight.ts";
 
-/**
- * Whether a legacy root is in the vault: `Brain/`, or this machine's
- * `.open-second-brain/` the sync never carried. Two `stat`s; a root that
- * cannot be examined counts as present. What a start reads before it asks
- * for the automatic removal (`auto-removal.ts`).
- */
-export function legacyRootPresent(vault: string): boolean {
-  return (
-    pathPresent(vault, join(vault, BRAIN_ROOT_REL)) ||
-    pathPresent(vault, join(vault, DERIVED_STORE_DIR))
-  );
-}
-
 /** Whether `dir` holds no file at any depth: only folders, every one empty of files. */
 function holdsNoFile(dir: string, ignored: (path: string) => boolean = () => false): boolean {
   for (const name of readdirSync(dir)) {

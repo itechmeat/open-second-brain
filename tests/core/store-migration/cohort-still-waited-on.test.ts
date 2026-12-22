@@ -24,7 +24,7 @@ import { STORE_ROOT_ENV, STORE_VAULT_DIR } from "../../../src/core/store/constan
 import { retireDevice } from "../../../src/core/store/device-roster.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { AUTO_MIGRATION_OUTCOME, runAutoStoreMigration } from "./fixtures/auto-worker.ts";
-import { shouldStartAutoLegacyRemoval } from "../../../src/core/store-migration/auto-removal.ts";
+import { shouldStartAutoLegacyRemoval } from "./fixtures/auto-removal-notice.ts";
 import { cohortRecordsInFlight } from "../../../src/core/store-migration/cohort-in-flight.ts";
 import * as migrationRecords from "../../../src/core/store-migration/migration-records.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
@@ -232,12 +232,10 @@ describe("a device's check for its own cut", () => {
     process.env[STORE_ROOT_ENV] = root;
     try {
       const now = Date.now();
-      expect(shouldStartAutoLegacyRemoval(b.vault, undefined, new Date(now))).toBe(true);
+      expect(shouldStartAutoLegacyRemoval(b.vault, new Date(now))).toBe(true);
       expect(runAutoLegacyRemoval(b.vault, { now: new Date(now) })).toBeNull();
       // Asked again at the hourly retry, not ended.
-      expect(shouldStartAutoLegacyRemoval(b.vault, undefined, new Date(now + 2 * HOUR_MS))).toBe(
-        true,
-      );
+      expect(shouldStartAutoLegacyRemoval(b.vault, new Date(now + 2 * HOUR_MS))).toBe(true);
       // `shared/` arrives: the next check records the cut, and ends.
       cpSync(join(b.vaultStore, "shared"), join(root, "shared"), { recursive: true });
       expect(runAutoLegacyRemoval(b.vault, { now: new Date(now + 2 * HOUR_MS) })).toBeNull();
@@ -246,9 +244,7 @@ describe("a device's check for its own cut", () => {
           .switchRecordsWithCuts(openStore({ root, device: "dev-b" }))
           .filter((r) => r.device === "dev-b"),
       ).toHaveLength(1);
-      expect(shouldStartAutoLegacyRemoval(b.vault, undefined, new Date(now + 4 * HOUR_MS))).toBe(
-        false,
-      );
+      expect(shouldStartAutoLegacyRemoval(b.vault, new Date(now + 4 * HOUR_MS))).toBe(false);
     } finally {
       for (const [key, value] of [
         [AUTO_LEGACY_REMOVAL_ENV, saved.removal],

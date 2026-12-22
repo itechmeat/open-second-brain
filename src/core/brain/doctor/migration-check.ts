@@ -36,7 +36,7 @@
  */
 
 import { resolveAutoLegacyRemoval } from "../../config.ts";
-import { relocationSurface } from "../../store-migration/move-into-vault.ts";
+import { relocationSurface } from "../../store-migration/relocation-surface.ts";
 import { pathPresent } from "../../vault-unexaminable.ts";
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from "node:fs";
 import { join } from "node:path";

@@ -36,7 +36,7 @@ import { collectBetweenSteps } from "../runtime/collect-garbage.ts";
 import { purgeLostBoardHtml } from "../store/partition-leave.ts";
 import { inspectStore, openStore, type StoreHandle } from "../store/store-open.ts";
 import { runAutoTransition } from "../store-migration/auto-transition.ts";
-import { deviceStateDirFor, resolveConfiguredStoreRoot } from "../store/store-paths.ts";
+import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import { VIEW_AUTO_PASS_FILE, VIEW_AUTO_PASS_INTERVAL_MS, VIEW_STATE_DIR } from "./constants.ts";
 import type { BoardPageStep, PulseViewOperations } from "../pulse/view-operations.ts";
 import { requirePulseViewOperations } from "../pulse/view-operations.ts";

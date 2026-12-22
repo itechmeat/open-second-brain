@@ -63,7 +63,6 @@ import { defaultConfigPath } from "../src/core/config.ts";
  */
 
 import { resolveAnswerQuoteCheckModes } from "../src/core/runtime/quote-check-modes.ts";
-import { storeMigrationHost } from "../src/cli/store-migration-host.ts";
 import {
   resolveQuoteCheckEnabled,
   resolveRecallInjectEnabled,
@@ -311,7 +310,8 @@ async function main(): Promise<void> {
       // Fire-and-forget: never put maintenance on the hook's critical path.
       // background:true spawns the reindex detached; we do not await the result.
       void ensureVaultCurrent(vault, {
-        storeMigrationHost: storeMigrationHost(),
+        storeMigrationHost: async () =>
+          (await import("../src/cli/store-migration-host.ts")).storeMigrationHost(),
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         background: true,

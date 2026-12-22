@@ -19,13 +19,15 @@
  *    the Brain log is sharded per device and syncs with the vault, so a
  *    shard of another device holding that event says another device
  *    created (or used) a store for this vault and started migrating it.
+ *  - {@link legacyRootPresent}: whether the legacy tree is still in the vault.
  */
 
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
-import { basename } from "node:path";
+import { basename, join } from "node:path";
 import { errorMessage } from "../strings.ts";
 
 import { listLogShardFiles } from "../brain/log-jsonl.ts";
+import { BRAIN_ROOT_REL, DERIVED_STORE_DIR } from "../brain/path-constants.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_SNAPSHOT_REASON } from "../brain/types.ts";
 import { readDeviceId } from "../config.ts";
 import { deviceSwitchedHere } from "../store/store-only.ts";
@@ -35,6 +37,7 @@ import {
   resolveConfiguredStoreRoot,
   StoreRootInsideVaultError,
 } from "../store/store-paths.ts";
+import { pathPresent } from "../vault-unexaminable.ts";
 import {
   migrationDir,
   readMigrationState,
@@ -42,6 +45,19 @@ import {
   type MigrationStateRead,
   type RollbackRecordRead,
 } from "./journal.ts";
+
+/**
+ * Whether a legacy root is in the vault: `Brain/`, or this machine's
+ * `.open-second-brain/` the sync never carried. Two `stat`s; a root that
+ * cannot be examined counts as present. What a start reads before it asks
+ * for the automatic removal.
+ */
+export function legacyRootPresent(vault: string): boolean {
+  return (
+    pathPresent(vault, join(vault, BRAIN_ROOT_REL)) ||
+    pathPresent(vault, join(vault, DERIVED_STORE_DIR))
+  );
+}
 
 /** This device's migration run as its device-local state records it. */
 export interface OwnMigrationRun {

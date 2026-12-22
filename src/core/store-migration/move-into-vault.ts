@@ -31,20 +31,18 @@
  * are kept in a small device-local record those surfaces add to their line.
  */
 
-import { type Dirent, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { type Dirent, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { errorMessage } from "../strings.ts";
 
 import { resolveVault } from "../config.ts";
 import { DREAM_OWNER_STATE_DIR, DREAM_PASS_LOCK } from "./dream-owner-state.ts";
-import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import {
   MOVE_INTO_VAULT_COMMAND,
   STORE_FORMAT_FILE,
   STORE_PARTITIONS,
-  STORE_VAULT_DIR,
   type StorePartition,
 } from "../store/constants.ts";
 import { processLockHeld } from "../store/process-lock.ts";
@@ -58,7 +56,6 @@ import {
   defaultStoreRoot,
   deviceStateDirFor,
   resolveConfiguredStoreRoot,
-  storesStateDir,
 } from "../store/store-paths.ts";
 import {
   carryLateWrites,
@@ -69,76 +66,11 @@ import {
   type CarryResult,
   type RelocationStep,
 } from "../store/store-relocation.ts";
-import { autoLegacyRemovalRunning } from "./auto-removal.ts";
+import { autoLegacyRemovalRunning } from "./auto-removal-notice.ts";
 import { describeAutoMigrationRunning, readAutoMigrationRunning } from "./auto-state.ts";
+import { clearRelocationState, writeRelocationState } from "./relocation-surface.ts";
 
 export { MOVE_INTO_VAULT_COMMAND } from "../store/constants.ts";
-
-/** The flag that runs only the carry of late writes. */
-export const MOVE_INTO_VAULT_CARRY_COMMAND = `${MOVE_INTO_VAULT_COMMAND} --carry`;
-
-/** What the person is told to do before a run, in every refusal and line. */
-const CLOSE_SESSIONS =
-  "close every agent session on this machine (Claude Code, Codex, Hermes, OpenClaw and any " +
-  "other client that runs Open Second Brain) and wait for running o2b commands to finish";
-
-/** {@link CLOSE_SESSIONS} at the start of a sentence. */
-const CLOSE_SESSIONS_SENTENCE = `C${CLOSE_SESSIONS.slice(1)}`;
-
-// ----- The device-local record ---------------------------------------------
-
-/** Device-local record of the command's last refusal or failure, or of a carry that did not finish. */
-export const RELOCATION_STATE_FILE = "relocation-state.json";
-
-export interface RelocationState {
-  /** `refused`/`failed`: the last move; `carry-failed`: the last carry of late writes. */
-  readonly kind: "refused" | "failed" | "carry-failed";
-  readonly from: string | null;
-  readonly to: string | null;
-  readonly reason: string;
-  readonly at: string;
-}
-
-export function relocationStatePath(): string {
-  return join(storesStateDir(processDirsEnv()), RELOCATION_STATE_FILE);
-}
-
-/** The record, or null when there is none (or it cannot be read). */
-export function readRelocationState(): RelocationState | null {
-  try {
-    const parsed = JSON.parse(readFileSync(relocationStatePath(), "utf8")) as RelocationState;
-    if (
-      (parsed.kind === "refused" || parsed.kind === "failed" || parsed.kind === "carry-failed") &&
-      typeof parsed.reason === "string"
-    ) {
-      return parsed;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-function writeState(state: RelocationState): void {
-  try {
-    const path = relocationStatePath();
-    mkdirSync(dirname(path), { recursive: true });
-    atomicWriteFileSync(path, `${JSON.stringify(state, null, 2)}\n`);
-  } catch {
-    // The record is for the surfaces; the relocation's own state is the marker.
-  }
-}
-
-/** Drop the record when it is of one of `kinds` (a later run settled it). */
-function clearState(kinds: ReadonlyArray<RelocationState["kind"]>): void {
-  const state = readRelocationState();
-  if (state === null || !kinds.includes(state.kind)) return;
-  try {
-    rmSync(relocationStatePath(), { force: true });
-  } catch {
-    // left for the next run
-  }
-}
 
 // ----- Who writes the store now ----------------------------------------------
 
@@ -491,18 +423,18 @@ export function moveStoreIntoVault(options: MoveIntoVaultOptions = {}): MoveInto
       case "live":
         return outcome;
       case "refused":
-        writeState({ kind: "refused", from, to, reason: outcome.reason, at });
+        writeRelocationState({ kind: "refused", from, to, reason: outcome.reason, at });
         return { kind: "refused", reason: outcome.reason, from, to };
       case "relocated": {
         const durationMs = Math.round(performance.now() - started);
-        clearState(["refused", "failed"]);
+        clearRelocationState(["refused", "failed"]);
         let carry: CarryResult | { error: string };
         try {
           carry = carryLateWrites(options.configPath);
           settleCarry(outcome.from, outcome.to, carry, at);
         } catch (err) {
           carry = { error: errorMessage(err) };
-          writeState({
+          writeRelocationState({
             kind: "carry-failed",
             from: outcome.from,
             to: outcome.to,
@@ -522,7 +454,7 @@ export function moveStoreIntoVault(options: MoveIntoVaultOptions = {}): MoveInto
       }
     }
   } catch (err) {
-    writeState({ kind: "failed", from, to, reason: errorMessage(err), at });
+    writeRelocationState({ kind: "failed", from, to, reason: errorMessage(err), at });
     return { kind: "failed", reason: errorMessage(err), from, to };
   }
 }
@@ -530,10 +462,10 @@ export function moveStoreIntoVault(options: MoveIntoVaultOptions = {}): MoveInto
 /** Keep or drop the carry record after a carry that ran to its end. */
 function settleCarry(from: string, to: string, carry: CarryResult, at: string): void {
   if (carry.waiting === 0) {
-    clearState(["carry-failed"]);
+    clearRelocationState(["carry-failed"]);
     return;
   }
-  writeState({
+  writeRelocationState({
     kind: "carry-failed",
     from,
     to,
@@ -552,7 +484,7 @@ function carryLate(
 ): MoveIntoVaultResult {
   const at = now.toISOString();
   if (!lateWritesPending(options.configPath)) {
-    clearState(["carry-failed"]);
+    clearRelocationState(["carry-failed"]);
     return {
       kind: "nothing",
       reason: `this machine's brain store moved into ${to} already, and nothing waits in the old folder ${from}`,
@@ -565,109 +497,12 @@ function carryLate(
     settleCarry(from, to, carry, at);
     return { kind: "carried", from, to, carry };
   } catch (err) {
-    writeState({ kind: "carry-failed", from, to, reason: errorMessage(err), at });
+    writeRelocationState({ kind: "carry-failed", from, to, reason: errorMessage(err), at });
     return { kind: "failed", reason: errorMessage(err), from, to };
   }
 }
 
 // ----- What the surfaces say ---------------------------------------------------
-
-/** One line every surface shows while the store needs the command (or cannot be opened). */
-export interface RelocationSurface {
-  /**
-   * Notice code (session start and status). Doctor names the first two as
-   * `store-outside-vault` and `store-late-writes` (`migration-check.ts`);
-   * the third is the store check's `store-root-invalid`.
-   */
-  readonly code: "store_outside_vault" | "store_late_writes" | "store_relocation_unreadable";
-  readonly text: string;
-  readonly from: string;
-  readonly to: string | null;
-  /** The command that settles it, or null when only a person's decision does. */
-  readonly command: string | null;
-}
-
-/** What the person is told when the store sits outside the vault. */
-export function storeOutsideVaultText(
-  from: string,
-  to: string,
-  last: RelocationState | null,
-): string {
-  const stopped =
-    last !== null && (last.kind === "refused" || last.kind === "failed")
-      ? ` The last run of the command stopped: ${last.reason}.`
-      : "";
-  return (
-    `This machine's brain store is at ${from}, outside the vault, so no other machine can ` +
-    "receive its records (Open Second Brain 2.0.0 put it there). To move it into the vault's " +
-    `hidden ${STORE_VAULT_DIR}/ folder, ${CLOSE_SESSIONS}, then run ${MOVE_INTO_VAULT_COMMAND}. ` +
-    `It keeps ${from} as a recovery copy, and nothing moves it by itself.${stopped}`
-  );
-}
-
-/** What the person is told when late writes wait in the old root. */
-export function lateWritesText(from: string, last: RelocationState | null): string {
-  const stopped =
-    last !== null && last.kind === "carry-failed"
-      ? ` The last carry did not finish: ${last.reason}.`
-      : "";
-  return (
-    `A process of an older Open Second Brain release wrote to this machine's old brain store ` +
-    `folder ${from} after the store moved into the vault; those records wait there and no ` +
-    `other machine receives them. ${CLOSE_SESSIONS_SENTENCE}, ` +
-    `then run ${MOVE_INTO_VAULT_COMMAND} again to carry them over.${stopped}`
-  );
-}
-
-/**
- * The relocation line for this machine, or null when there is nothing to
- * say: the store is outside the vault, late writes wait in the old root,
- * or the old root's marker cannot be read. Cheap when nothing is owed (two
- * `stat`s and one small read); a walk of this device's folders in the old
- * root after a move. Never throws.
- */
-export function relocationSurface(configPath?: string): RelocationSurface | null {
-  try {
-    const from = defaultStoreRoot(processDirsEnv());
-    const read = readRelocationMarker(from);
-    if (read.kind === "unreadable") {
-      return {
-        code: "store_relocation_unreadable",
-        text: `${relocationUnavailableReason(from, {
-          kind: "unreadable",
-          marker: read.path,
-          why: read.why,
-        })}.`,
-        from,
-        to: null,
-        command: null,
-      };
-    }
-    const pending = pendingRelocation(configPath);
-    const last = readRelocationState();
-    if (pending !== null) {
-      return {
-        code: "store_outside_vault",
-        text: storeOutsideVaultText(pending.from, pending.to, last),
-        from: pending.from,
-        to: pending.to,
-        command: MOVE_INTO_VAULT_COMMAND,
-      };
-    }
-    if (read.kind === "valid" && lateWritesPending(configPath)) {
-      return {
-        code: "store_late_writes",
-        text: lateWritesText(from, last),
-        from,
-        to: read.marker.to,
-        command: MOVE_INTO_VAULT_CARRY_COMMAND,
-      };
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
 
 function readdirSyncTyped(dir: string): Dirent[] {
   return readdirSync(dir, { withFileTypes: true });
