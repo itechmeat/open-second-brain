@@ -9,7 +9,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * record. No edge is ever written here: the store is the only artifact.
  */
 
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { testMarkerGrammar, testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -83,6 +83,7 @@ describe("drainInbox hub candidates", () => {
   test("an apply-mode idea route stages a candidate for its unique hub", () => {
     writeHub("Brain/areas/ops.md", "Ops Hub");
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: IDEA_BODY,
       provenance: prov(1),
@@ -113,6 +114,7 @@ describe("drainInbox hub candidates", () => {
 
   test("zero hubs stages a skip-no-hub refusal and no candidate", () => {
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: IDEA_BODY,
       provenance: prov(1),
@@ -141,6 +143,7 @@ describe("drainInbox hub candidates", () => {
     writeHub("Brain/areas/alpha-hub.md", "Alpha Hub");
     writeHub("Brain/areas/beta-hub.md", "Beta Hub");
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: IDEA_BODY,
       provenance: prov(1),
@@ -171,6 +174,7 @@ describe("drainInbox hub candidates", () => {
     mkdirSync(dirname(storePath()), { recursive: true });
     writeFileSync(storePath(), "not json\n", "utf8");
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: IDEA_BODY,
       provenance: prov(1),
@@ -194,11 +198,13 @@ describe("drainInbox hub candidates", () => {
 
   test("obligation and source-reference routes stage nothing", () => {
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "https://example.com/article",
       provenance: prov(1),
     });
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: `${CAPTURE_OBLIGATION_MARKER}:weekly review the backlog`,
       provenance: prov(2),
@@ -222,6 +228,7 @@ describe("drainInbox hub candidates", () => {
   test("a dry-run drain stages nothing", () => {
     writeHub("Brain/areas/ops.md", "Ops Hub");
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: IDEA_BODY,
       provenance: prov(1),
@@ -245,6 +252,7 @@ describe("drainInbox hub candidates", () => {
   test("re-routing the same capture after a failed archive stages the record once", () => {
     writeHub("Brain/areas/ops.md", "Ops Hub");
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: IDEA_BODY,
       provenance: prov(1),

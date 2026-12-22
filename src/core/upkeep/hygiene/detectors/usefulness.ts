@@ -16,7 +16,7 @@ import { brainDirs } from "../../../brain/paths.ts";
 import { memoryFromStore, storePagesIn } from "../../../rules/memory-pages.ts";
 import { parsePreference, parsePreferenceMeta } from "../../../rules/preference.ts";
 import type { BrainPreference } from "../../../brain/types.ts";
-import { listRecallTelemetry } from "../../../search/recall-telemetry.ts";
+import { listRecallTelemetry } from "../../../audit/continuity/telemetry-facts.ts";
 import { hygieneFindingId } from "./id.ts";
 import type { HygieneDetectorContext, HygieneFinding } from "../types.ts";
 

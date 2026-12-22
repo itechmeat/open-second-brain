@@ -9,6 +9,7 @@ import { packContext } from "../../../src/core/delivery/context-pack.ts";
 import { CONTEXT_GUARD_PLACEHOLDER } from "../../../src/core/brain/policy/safety/context-guard.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 let vault: string;
 
@@ -59,6 +60,7 @@ describe("packContext", () => {
         maxTokens: 1000,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(r.tokensUsed).toBe(0);
     expect(r.items.length).toBe(0);
@@ -80,6 +82,7 @@ describe("packContext", () => {
         maxTokens: 100_000,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(full.items[0]!.trimmed).toBe(false);
     expect([...full.items[0]!.body].length).toBeGreaterThanOrEqual(500);
@@ -93,6 +96,7 @@ describe("packContext", () => {
         maxCharsPerMemory: 100,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect([...capped.items[0]!.body].length).toBe(100);
     expect(capped.items[0]!.trimmed).toBe(true);
@@ -126,6 +130,7 @@ describe("packContext", () => {
         maxTotalChars: 60,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(capped.items.map((i) => i.id)).toEqual(["pref-a"]);
     expect(capped.skipped.find((s) => s.id === "pref-z")?.reason).toBe("over-char-budget");
@@ -151,6 +156,7 @@ describe("packContext", () => {
         maxTokens: 10_000,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     const ids = r.items.map((i) => i.id);
     expect(ids).toEqual(["pref-c", "pref-s", "pref-p"]);
@@ -177,6 +183,7 @@ describe("packContext", () => {
         maxTokens: 10_000,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(r.items[0]!.id).toBe("pref-new");
     expect(r.items[1]!.id).toBe("pref-old");
@@ -206,6 +213,7 @@ describe("packContext", () => {
         maxTokens: 10_000,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(defaultPack.items.map((item) => item.id)).toEqual(["pref-zebra", "pref-alpha"]);
 
@@ -218,6 +226,7 @@ describe("packContext", () => {
         transforms: { cacheStableOrdering: true },
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(stablePack.items.map((item) => item.id)).toEqual(["pref-alpha", "pref-zebra"]);
     expect(stablePack.items.map((item) => item.originalRank)).toEqual([2, 1]);
@@ -248,6 +257,7 @@ describe("packContext", () => {
         maxTokens: 10_000,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(defaultPack.items.map((item) => item.body)).toEqual(["shared body", "shared body"]);
 
@@ -260,6 +270,7 @@ describe("packContext", () => {
         transforms: { deduplicateRepeatedContext: true },
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(dedupedPack.items[0]!.body).toBe("shared body");
     expect(dedupedPack.items[1]!.body).toBe("Repeated context omitted; see pref-first.");
@@ -291,6 +302,7 @@ describe("packContext", () => {
         maxTokens: 10_000,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     const off = packContext(
       vault,
@@ -301,6 +313,7 @@ describe("packContext", () => {
         densityRanking: false,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(JSON.stringify(off)).toBe(JSON.stringify(absent));
     // Recency wins with density off: the newer sparse page leads.
@@ -346,6 +359,7 @@ describe("packContext", () => {
         densityRanking: true,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(r.items.map((i) => i.id)).toEqual(["pref-older-dense", "pref-newer-sparse"]);
     // The score that broke the tie is surfaced on the leading item.
@@ -387,6 +401,7 @@ describe("packContext", () => {
         densityRanking: true,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(r.items.map((i) => i.id)).toEqual(["pref-sparse-core", "pref-dense-peripheral"]);
     // Tier is the coarse gate even though the peripheral page is denser.
@@ -415,6 +430,7 @@ describe("packContext", () => {
         maxTokens: 30,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(r.items.length).toBeGreaterThanOrEqual(1);
     expect(r.tokensUsed).toBeLessThanOrEqual(30);
@@ -444,6 +460,7 @@ describe("packContext", () => {
         query: "imperative",
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(r.items.map((i) => i.id)).toEqual(["pref-match"]);
     expect(r.skipped[0]!.reason).toBe("filter-miss");
@@ -466,6 +483,7 @@ describe("packContext", () => {
         query: "RÉVISION",
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(r.items.length).toBe(1);
   });
@@ -481,6 +499,7 @@ describe("packContext", () => {
           maxTokens: 0,
         },
         defaultConfigPath(),
+        searchMembers,
       ).items.length,
     ).toBe(0);
     expect(
@@ -492,6 +511,7 @@ describe("packContext", () => {
           maxTokens: -5,
         },
         defaultConfigPath(),
+        searchMembers,
       ).items.length,
     ).toBe(0);
   });
@@ -532,6 +552,7 @@ describe("packContext", () => {
         includeLanes: true,
       },
       defaultConfigPath(),
+      searchMembers,
     ).lanes!;
 
     expect(lanes.directives.map((item) => item.id)).toContain("pref-directive");
@@ -559,6 +580,7 @@ describe("packContext", () => {
           maxTokens: 10_000,
         },
         defaultConfigPath(),
+        searchMembers,
       ).lanes,
     ).toBeUndefined();
   });
@@ -586,6 +608,7 @@ describe("packContext", () => {
         maxTokens: 10_000,
       },
       defaultConfigPath(),
+      searchMembers,
     );
 
     expect(report.items[0]!.body).toBe(CONTEXT_GUARD_PLACEHOLDER);
@@ -619,6 +642,7 @@ describe("packContext", () => {
         maxTokens: 10_000,
       },
       defaultConfigPath(),
+      searchMembers,
     );
 
     expect(report.items[0]!.body).toContain("trusted runbook fixture");
@@ -640,6 +664,7 @@ describe("packContext - untrusted_source_delimiting flag (Unit 1)", () => {
         maxTokens: 10_000,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(r.items[0]!.body).toBe(CONTEXT_GUARD_PLACEHOLDER);
     expect(r.items[0]!.body).not.toContain("untrusted_source");
@@ -659,6 +684,7 @@ describe("packContext - untrusted_source_delimiting flag (Unit 1)", () => {
         maxTokens: 10_000,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     const body = r.items[0]!.body;
     expect(body.startsWith("<untrusted_source ")).toBe(true);
@@ -688,6 +714,7 @@ describe("packContext - epistemic provenance markers (ACM)", () => {
         maxTokens: 10_000,
       },
       defaultConfigPath(),
+      searchMembers,
     ).items[0]!;
     expect(item.epistemic).toBe("observed");
     expect(item.evidenceRefs).toEqual([]);
@@ -704,6 +731,7 @@ describe("packContext - epistemic provenance markers (ACM)", () => {
         maxTokens: 10_000,
       },
       defaultConfigPath(),
+      searchMembers,
     ).items[0]!;
     expect(item.epistemic).toBe("observed");
     expect(item.evidenceRefs).toEqual(["[[sig-1]]"]);
@@ -722,6 +750,7 @@ describe("packContext - epistemic provenance markers (ACM)", () => {
           maxTokens: 10_000,
         },
         defaultConfigPath(),
+        searchMembers,
       ).items.map((i) => [i.id, i]),
     );
     expect(byId.get("pref-der")!.epistemic).toBe("derived");

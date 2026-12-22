@@ -17,14 +17,15 @@
  */
 
 import { existsSync, readdirSync } from "node:fs";
+import type {
+  EmbeddingProvider,
+  SearchConfigOperations,
+  SearchGroupsOf,
+} from "../../../search/index.ts";
+import { providerProducesVectors } from "../../../egress/provider-vectors.ts";
 import { join } from "node:path";
 
-import { resolveSearchConfig } from "../../../search/search-config.ts";
-import { makeProvider } from "../../../search/embeddings/provider.ts";
-import { providerProducesVectors } from "../../../search/embeddings/contract.ts";
-import type { EmbeddingProvider } from "../../../search/embeddings/contract.ts";
 import { findMergeCandidates } from "../../../rules/merge-candidates.ts";
-import { isMergeResolved, mergePointerLookup } from "../../../paths/index.ts";
 import { brainDirs } from "../../../brain/paths.ts";
 import { memoryFromStore, storePagesIn } from "../../../rules/memory-pages.ts";
 import { parsePreference, parsePreferenceMeta } from "../../../rules/preference.ts";
@@ -32,7 +33,12 @@ import type { BrainPreference } from "../../../brain/types.ts";
 import { hygieneFindingId } from "./id.ts";
 import type { HygieneDetectorContext, HygieneFinding } from "../types.ts";
 import type { OwnerProtection } from "../../../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../../../paths/index.ts";
+import {
+  isMergeResolved,
+  mergePointerLookup,
+  MissingOperationError,
+  type PlatformDirsEnv,
+} from "../../../paths/index.ts";
 
 /** Cosine-similarity threshold for the embedding layer (upstream default). */
 export const DEDUP_EMBEDDING_THRESHOLD = 0.97;
@@ -50,6 +56,8 @@ export type DedupMethod = "embedding" | "lexical";
 
 export interface SemanticDedupOptions {
   readonly protectToOwner: OwnerProtection;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   readonly platformDirsEnv: PlatformDirsEnv;
   /**
    * Embedding provider override. `undefined` resolves the vault's
@@ -135,17 +143,29 @@ function resolveConfiguredProvider(
   vault: string,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
+  searchOperations: SearchConfigOperations,
   configPath: string,
+  {
+    resolveSearchConfig,
+    makeProvider,
+  }: Pick<SearchGroupsOf<"config" | "embedding">, "resolveSearchConfig" | "makeProvider">,
 ): EmbeddingProvider | null {
   try {
-    const config = resolveSearchConfig({ vault, configPath, protectToOwner, platformDirsEnv });
+    const config = resolveSearchConfig({
+      vault,
+      configPath,
+      protectToOwner,
+      searchOperations,
+      platformDirsEnv,
+    });
     // The consent travels with the configuration that would spend it:
     // this semantic configuration was resolved env-only (no config path),
     // so the consent reads the same source instead of whatever file the
     // process happens to default to.
-    const provider = makeProvider({ ...config.semantic, configPath: config.configPath });
+    const provider = makeProvider({ ...config.semantic, configPath: config.configPath ?? null });
     return providerProducesVectors(provider) ? provider : null;
-  } catch {
+  } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     return null;
   }
 }
@@ -162,9 +182,21 @@ export async function detectSemanticDedup(
   opts: SemanticDedupOptions,
   configPath: string,
 ): Promise<SemanticDedupResult> {
+  const { resolveSearchConfig, makeProvider } = await (
+    await import("../../../search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "embedding");
   const provider =
     opts.provider === undefined
-      ? resolveConfiguredProvider(vault, opts.protectToOwner, opts.platformDirsEnv, configPath)
+      ? resolveConfiguredProvider(
+          vault,
+          opts.protectToOwner,
+          opts.platformDirsEnv,
+          opts.searchOperations,
+          configPath,
+          { resolveSearchConfig, makeProvider },
+        )
       : opts.provider;
   const lexical = (): SemanticDedupResult =>
     Object.freeze({

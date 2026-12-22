@@ -7,6 +7,7 @@ import {
   PENDING_STAGED_DIAGNOSTIC_CODE,
   PendingStageConflictError,
   WRITE_PATH_ADVISORY_KEY,
+  MissingOperationError,
 } from "../../core/paths/index.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
@@ -19,7 +20,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  */
 
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
-import { claimNoteWriteRefresh } from "../../core/search/post-write-refresh.ts";
+import type { ResolvedSearchConfig } from "../../core/search/index.ts";
 import type {
   AppendNoteOperation,
   UpdateNoteOperation,
@@ -43,8 +44,6 @@ import {
 } from "../../core/upkeep/page-lint-widening.ts";
 import { resolveNearDuplicateWriteWideningEnabled } from "../../core/config.ts";
 import { ROUTE_STAGE, timeStage, timeStageSync } from "../../core/route-scope.ts";
-import { resolveSearchConfig } from "../../core/search/search-config.ts";
-import type { ResolvedSearchConfig } from "../../core/search/types.ts";
 import { rethrowVaultFrozen } from "../frozen-refusal.ts";
 import { rethrowVaultUnreadable } from "../vault-unreachable.ts";
 import { MCPError } from "../protocol.ts";
@@ -62,6 +61,7 @@ import {
 } from "./notes-shared.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { searchConfigOperations } from "../rule-claims-operations.ts";
 
 /** Starts the detached stale-index refresh through the host launch module. */
 async function spawnFreshen(args: string[]): Promise<void> {
@@ -110,7 +110,13 @@ export async function toolBrainCreateNote(
   )
     .openNotes()
     .create();
+  const searchOperations = await searchConfigOperations(ctx.configPath ?? defaultConfigPath());
 
+  const { claimNoteWriteRefresh } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .freshness();
   try {
     const res = createNote(ctx.vault, {
       policy: {
@@ -167,6 +173,7 @@ export async function toolBrainCreateNote(
           ctx.vault,
           ctx.protectToOwner,
           processDirsEnv(),
+          searchOperations,
           spawnFreshen,
           ctx.configPath ?? defaultConfigPath(),
         )
@@ -280,7 +287,13 @@ export async function toolBrainUpdateNote(
     ...(content !== undefined ? { body: content } : {}),
     ...(allowEmpty !== undefined ? { allowEmpty } : {}),
   };
+  const searchOperations = await searchConfigOperations(ctx.configPath ?? defaultConfigPath());
   const result = await runSingleWrite(ctx, op, "brain_update_note");
+  const { claimNoteWriteRefresh } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .freshness();
   // The flag comes off the kernel result rather than being restated here:
   // one fact, one source. A skipped update wrote no bytes, so it names no
   // page for the lint and carries no audit half - the same shape a
@@ -297,6 +310,7 @@ export async function toolBrainUpdateNote(
         ctx.vault,
         ctx.protectToOwner,
         processDirsEnv(),
+        searchOperations,
         spawnFreshen,
         ctx.configPath ?? defaultConfigPath(),
       )
@@ -321,7 +335,13 @@ export async function toolBrainAppendNote(
   const path = coerceStr(args, "path", true)!;
   const content = coerceStr(args, "content", true)!;
   const op: AppendNoteOperation = { kind: "append_note", path, content };
+  const searchOperations = await searchConfigOperations(ctx.configPath ?? defaultConfigPath());
   const result = await runSingleWrite(ctx, op, "brain_append_note");
+  const { claimNoteWriteRefresh } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .freshness();
   // Skipped-append receipts follow the skipped-update shape: no bytes
   // landed, so no page to lint and no audit half to mistake.
   //
@@ -336,6 +356,7 @@ export async function toolBrainAppendNote(
         ctx.vault,
         ctx.protectToOwner,
         processDirsEnv(),
+        searchOperations,
         spawnFreshen,
         ctx.configPath ?? defaultConfigPath(),
       )
@@ -497,7 +518,7 @@ export async function noteWriteResult<T extends Record<string, unknown>>(
   const widening = await timeStage(ROUTE_STAGE.nearDuplicateLookup, () =>
     widenNearDuplicates(ctx, pages, readable),
   );
-  const policy = await (await import("../rule-claims-operations.ts")).basenameReadOperations();
+  const policy = await (await import("../rule-claims-operations.ts")).pageLintOperations();
   const opts: LintWrittenPagesOptions =
     widening === undefined
       ? { policy, readable }
@@ -527,14 +548,21 @@ export async function widenNearDuplicates(
   const configPath = ctx.configPath ?? defaultConfigPath();
   if (!resolveNearDuplicateWriteWideningEnabled(configPath)) return undefined;
   let config: ResolvedSearchConfig;
+  const { resolveSearchConfig } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .config();
   try {
     config = resolveSearchConfig({
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: ctx.vault,
       configPath,
+      searchOperations: await searchConfigOperations(configPath),
     });
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return wideningUnavailable(err);
   }
   return collectWideningCandidates(config, ctx.vault, pages, readable);

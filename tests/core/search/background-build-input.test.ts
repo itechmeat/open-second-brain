@@ -34,6 +34,7 @@ import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 import { switchDevice } from "../brain/fixtures/memory-twins.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { SearchError } from "../../../src/core/search/search-error.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 // The build runs in a spawned o2b; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -54,7 +55,12 @@ function prepare(prefix: string): {
   switchDevice(made);
   mkdirSync(join(made.vault, "Notes"), { recursive: true });
   writeFileSync(join(made.vault, "Notes", "godwit.md"), "# Godwit\n\nBar-tailed godwit notes.\n");
-  const config = resolveSearchConfig({ ...host(), vault: made.vault, configPath: made.configPath });
+  const config = resolveSearchConfig({
+    searchOperations,
+    ...host(),
+    vault: made.vault,
+    configPath: made.configPath,
+  });
   expect(config.brainStore).not.toBeNull();
   expect(existsSync(config.dbPath)).toBe(false);
   return { env: made, config };

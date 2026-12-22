@@ -28,7 +28,15 @@ import {
 } from "../brain/policy/safety/context-guard.ts";
 import { brainDirs } from "../brain/paths.ts";
 import { BELIEF_VECTORS_BACKFILL_COMMAND } from "../claims/belief-semantic.ts";
-import { SearchError } from "../search/search-error.ts";
+import {
+  SearchError,
+  type PackStampReads,
+  type RecallTelemetryOptions,
+  type SearchConfigOperations,
+  type SearchGroupsOf,
+  type SearchSessionFocus,
+} from "../search/index.ts";
+import type { RecallAdequacyVerdict } from "../audit/receipts/answer-quote-facts.ts";
 import {
   collectPreferencePages,
   formatOwnerScopeWarning,
@@ -40,13 +48,6 @@ import {
   isTombstoned,
   resolveChainTip,
 } from "../rules/lifecycle/tombstone-read.ts";
-import {
-  chainVerdict,
-  PAGE_TIER,
-  readTier,
-  requirePolicyOperations,
-  type PageTier,
-} from "../paths/index.ts";
 import { preferChainTips } from "./inject-governor.ts";
 import { tensionWarningsForContextItems } from "../claims/tensions.ts";
 import { readCommitmentTier } from "../rules/commitment.ts";
@@ -66,17 +67,11 @@ import {
   type PackingPolicy,
   type RecallBudgetAllocation,
   type RecallBudgetLaneName,
-} from "../search/recall-budget.ts";
+} from "../audit/receipts/char-budget.ts";
 import { emitContextReceipt, type ContextReceiptOptions } from "../audit/context-receipts.ts";
-import type { RecallAdequacyVerdict } from "../search/recall-adequacy.ts";
 import { emitGatedTelemetry } from "../audit/continuity/emit.ts";
 import type { NotesPromptPrefixGroup } from "../brain/notes/index.ts";
 import { isoSecond } from "../brain/time.ts";
-import {
-  emitRecallTelemetry,
-  recallTelemetryEnvelope,
-  type RecallTelemetryOptions,
-} from "../search/recall-telemetry.ts";
 import {
   applyContextTransforms,
   type ContextTransformOptions,
@@ -89,17 +84,21 @@ import {
   type ContextLanesReport,
 } from "./context-lanes.ts";
 import { buildAttentionContextBlock } from "./attention-flows.ts";
-import { buildPackStamp } from "../search/pack-stamp.ts";
 import type { ContextPackStamp } from "../brain/pack-stamp.ts";
-import { scoreSessionFocusTarget, sessionFocusIsActive } from "../search/session-focus.ts";
-import type { SearchSessionFocus } from "../search/types.ts";
 import { anchorEntityForms } from "../claims/atomic-facts.ts";
 import { buildEntityIndex } from "../claims/entities/index-builder.ts";
 import type { BrainEntity } from "../claims/entities/types.ts";
 import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "../claims/entities/status-scope.ts";
 import { resolveEntityLexicon } from "../claims/entities/lexicon.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import {
+  chainVerdict,
+  PAGE_TIER,
+  readTier,
+  requirePolicyOperations,
+  type PageTier,
+  type PlatformDirsEnv,
+} from "../paths/index.ts";
 
 const TIER_ORDER: ReadonlyArray<PageTier> = [
   PAGE_TIER.core,
@@ -445,7 +444,11 @@ export interface ContextPackReport {
  * reading taken microseconds later.
  */
 export interface PackStampOptions {
+  /** The setting and rule page reads the stamp takes from its caller. */
+  readonly reads: PackStampReads;
   readonly protectToOwner: OwnerProtection;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly now: Date;
   /**
@@ -854,6 +857,16 @@ function collectCandidates(
   return { candidates: out, hiddenByOwnerScope };
 }
 
+/** The search operations a pack reads from its caller. */
+export type ContextPackSearchReads = Pick<
+  SearchGroupsOf<"recallTelemetry" | "focus" | "packStamp">,
+  | "sessionFocusIsActive"
+  | "scoreSessionFocusTarget"
+  | "buildPackStamp"
+  | "emitRecallTelemetry"
+  | "recallTelemetryEnvelope"
+>;
+
 /**
  * A stamped call is statically known to return a stamped report, so a
  * persisting caller never has to handle an "impossible" absent stamp -
@@ -864,16 +877,25 @@ export function packContext(
   vault: string,
   opts: ContextPackOptions & { readonly stamp: PackStampOptions },
   configPath: string,
+  search: ContextPackSearchReads,
 ): ContextPackReport & { readonly stamp: ContextPackStamp };
 export function packContext(
   vault: string,
   opts: ContextPackOptions,
   configPath: string,
+  search: ContextPackSearchReads,
 ): ContextPackReport;
 export function packContext(
   vault: string,
   opts: ContextPackOptions,
   configPath: string,
+  {
+    sessionFocusIsActive,
+    scoreSessionFocusTarget,
+    buildPackStamp,
+    emitRecallTelemetry,
+    recallTelemetryEnvelope,
+  }: ContextPackSearchReads,
 ): ContextPackReport {
   if (opts.promptPrefix) {
     requirePolicyOperations(opts.promptPrefix, PROMPT_PREFIX_MEMBERS, "packContext");
@@ -900,6 +922,7 @@ export function packContext(
         ...withOptionalLanes(opts, []),
       },
       startedAtMs,
+      { buildPackStamp, emitRecallTelemetry, recallTelemetryEnvelope },
     );
   }
   // One query argument, two readings (v1.53.0). `ranked` takes the query
@@ -1282,6 +1305,7 @@ export function packContext(
             ...packingFor(keptItems),
           },
           startedAtMs,
+          { buildPackStamp, emitRecallTelemetry, recallTelemetryEnvelope },
           ownerScopeWarnings,
           withheldIds,
         );
@@ -1302,6 +1326,7 @@ export function packContext(
         ...packingFor(finalItems),
       },
       startedAtMs,
+      { buildPackStamp, emitRecallTelemetry, recallTelemetryEnvelope },
       ownerScopeWarnings,
       withheldIds,
     );
@@ -1473,6 +1498,7 @@ export function packContext(
           ...semanticReport,
         },
         startedAtMs,
+        { buildPackStamp, emitRecallTelemetry, recallTelemetryEnvelope },
         ownerScopeWarnings,
         withheldIds,
         tailTrim === null ? null : tailTrimReportOf(tailTrim, new Set(keptItems.map((i) => i.id))),
@@ -1494,6 +1520,7 @@ export function packContext(
       ...semanticReport,
     },
     startedAtMs,
+    { buildPackStamp, emitRecallTelemetry, recallTelemetryEnvelope },
     ownerScopeWarnings,
     withheldIds,
     tailTrim === null ? null : tailTrimReportOf(tailTrim, new Set(finalItems.map((i) => i.id))),
@@ -1753,6 +1780,14 @@ function finalizeContextPackReport(
    * to observe, so the `warnings` key stays absent and the pack stays
    * byte-identical.
    */
+  {
+    buildPackStamp,
+    emitRecallTelemetry,
+    recallTelemetryEnvelope,
+  }: Pick<
+    SearchGroupsOf<"recallTelemetry" | "packStamp">,
+    "buildPackStamp" | "emitRecallTelemetry" | "recallTelemetryEnvelope"
+  >,
   extraWarnings: ReadonlyArray<string> = [],
   /**
    * Ids of candidates {@link ContextPackOptions.visible} withheld. A
@@ -1816,9 +1851,11 @@ function finalizeContextPackReport(
   // no future exit can forget it. Absent option → absent key.
   if (opts.stamp !== undefined) {
     const stampSource = {
+      reads: opts.stamp.reads,
       ...(opts.stamp.configPath !== undefined ? { configPath: opts.stamp.configPath } : {}),
       protectToOwner: opts.stamp.protectToOwner,
       platformDirsEnv: opts.stamp.platformDirsEnv,
+      searchOperations: opts.stamp.searchOperations,
     };
     enriched = { ...enriched, stamp: buildPackStamp(vault, opts.stamp.now, stampSource) };
   }

@@ -105,7 +105,7 @@ The handle `openNotes()` returns SHALL have the method `groups` and one method f
 #### Scenario: Which names are members
 
 - **WHEN** the members are compared with the operations importers outside the module took from its files on the base
-- **THEN** each operation defined in the module is a member, no name a kernel door declares is one, and a name only tests take is none
+- **THEN** each operation defined in the module is a member, except the entry checks, member lists and record read helpers only the synchronous importers of design Decision 13 item 9 take (`requireBasenameReads`, `requireRetargetOperations`, `RETIRED_READ_MEMBERS`, `NOTE_WALK_POLICY_MEMBERS`, `contextOf`, `listRecordDir` and `MARKDOWN_EXT`), no name a kernel door declares is one, and a name only tests take is none
 
 #### Scenario: A group is loaded
 
@@ -161,21 +161,65 @@ Every command and tool registered by `core/brain/notes` whose handler reaches no
 
 ### Requirement: Handlers without a notes edge stay as they are
 
-Owned registrations whose handler reaches no notes code (`note-history`, `tiers`, `synthesis-tools` and `admin-tools`) SHALL keep their registrations and take no door. A command or tool file of another module that reaches notes code SHALL take it through the door as the owned handlers do, so that no file under `src/cli/` or `src/mcp/` imports an inner notes file.
+Owned registrations whose handler reaches no notes code (`note-history`, `tiers` and `admin-tools`, and the tools of `synthesis-tools` other than `brain_session_checkpoint`) SHALL keep their registrations and take no door. A command or tool file of another module that reaches notes code SHALL take it through the door as the owned handlers do, so that no file under `src/cli/` or `src/mcp/` imports an inner notes file.
 
 #### Scenario: A non-owned handler
 
 - **WHEN** the baseline is read after the declaration
 - **THEN** it holds no D1 entry from a file under `src/cli/` or `src/mcp/` to a file of the module
 
-### Requirement: Synchronous callers of other domain modules keep their recorded edges until their own change
+### Requirement: No source file outside the module keeps a recorded edge into it
 
-An importer under `src/core/` that calls a notes operation synchronously below its entry SHALL keep the edge that the declaration records, with the disposition of design Decision 13 item 9, and no other source file SHALL hold one. The number of those importers SHALL only fall.
+A file under `src/` or `hooks/` outside the module SHALL reach a notes operation through the door, or take it from its caller, and the baseline SHALL hold no edge from such a file to an inner file of the module.
 
 #### Scenario: The recorded importers
 
-- **WHEN** the D1 entries whose target lies in the module and whose file lies under `src/` are listed
-- **THEN** they name the 23 files of design Decision 13 item 9 and no other
+- **WHEN** the D1 entries whose target lies in the module and whose file lies under `src/` or `hooks/` are listed
+- **THEN** the list is empty
+
+### Requirement: A synchronous importer takes notes operations from its caller
+
+A function of another module that reads a notes operation synchronously SHALL take it in a value it already receives and SHALL refuse, before any read or write, a value without a member it needs, with a `TypeError` naming the function and the member. A path that absorbs failures SHALL ask before it starts, so a missing member is never one more collected failure.
+
+#### Scenario: A member is missing
+
+- **WHEN** the open loop scan, the citation scan, the dashboard of today, the merged link pass, the maintenance collector, the digest, the page merge, the document retirement, the hygiene apply, the classification of a dead letter or the forecast of its recovery runs without one of its members
+- **THEN** it raises a `TypeError` naming that member, and no file changes
+
+#### Scenario: The marker grammar is missing
+
+- **WHEN** a capture, a distillation, a poll for captures or the plan of the planted rows runs without `markerGrammar`, or with one that lacks a reader
+- **THEN** it raises a `TypeError` naming what is missing, whatever the mode of the neutralizing gate, and nothing is fetched or written
+
+#### Scenario: A pass that absorbs failures
+
+- **WHEN** the doctor pass, the repair, the stale dependency audit or the lint of written pages runs without one of its members
+- **THEN** it raises a `TypeError` naming that member before any check runs, and no report is returned
+
+#### Scenario: A session save or capture
+
+- **WHEN** a session checkpoint runs without `appendBrainNote`, with or without a diary line, or a session capture or its dedup check runs without a marker reader
+- **THEN** it raises a `TypeError` naming that member, no item is collected as failed, and nothing is written
+
+#### Scenario: The published SDK call
+
+- **WHEN** a program calls `createBrain(vault)` with the vault alone and then `createNote`
+- **THEN** the note is written synchronously, as before
+
+#### Scenario: The ingest of the SDK without a queue operation
+
+- **WHEN** a program passes `createBrain` a review queue operation or the marker grammar with no value and then calls `ingestSource`
+- **THEN** it raises a `TypeError` naming what is missing, and no source page is written
+
+#### Scenario: The review queue is missing
+
+- **WHEN** an ingest, an intake or a drain of the inbox runs without a queue operation or without the marker grammar, at any reach
+- **THEN** it raises a `TypeError` naming what is missing, and no entity, summary, staged page or ledger row is written
+
+#### Scenario: The commands and tools above them
+
+- **WHEN** a command or tool that runs one of these functions is traced in a fresh process
+- **THEN** it takes the operations from the notes door where it runs, its answer is that of the base, and it loads no more files than before
 
 ### Requirement: Other entry points load nothing more
 
@@ -184,7 +228,7 @@ Startup, hooks and unrelated commands SHALL load no additional file other than t
 #### Scenario: Load points compared with the base
 
 - **WHEN** the load listing of the measurement command runs on the base and on the head of a part, and the two file sets of each load point are compared
-- **THEN** no load point gains a file other than those the requirement permits, and the only new load points are the door, the opener, the files the opener names and `src/core/topics/note-topic.ts`, which `brain note` loads at run time for a note that names a topic
+- **THEN** no load point gains a file other than those the requirement permits, and the only new load points are the door, the files the opener names and `src/core/topics/note-topic.ts`, which `brain note` loads at run time for a note that names a topic
 
 ### Requirement: Owned route loads are pinned
 

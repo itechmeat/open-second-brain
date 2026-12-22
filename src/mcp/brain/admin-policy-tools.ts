@@ -15,8 +15,6 @@ import { relative } from "node:path";
 import { toPosix } from "../../core/path-safety.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import { resolveAgentName } from "../../core/config.ts";
-import { resolveSearchConfig } from "../../core/search/search-config.ts";
-import { Store } from "../../core/search/store.ts";
 import { StandingRulesWriteRefusedError } from "../../core/rules/standing-rules.ts";
 import { GovernedPathWriteRefusedError } from "../../core/brain/policy/write-binding/index.ts";
 import { assertVaultIdentityForWrite } from "../../core/brain/vault-identity.ts";
@@ -25,7 +23,7 @@ import type * as Custody from "../../core/brain/secrets/index.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { requiredStringArg } from "./shared.ts";
 import { writeFrontmatterAtomic } from "../../core/vault.ts";
-import { resolveNotePath } from "../../core/brain/note-path.ts";
+import { resolveNotePath } from "../../core/paths/index.ts";
 import type { FrontmatterMap } from "../../core/types.ts";
 import { readLabels } from "../../core/text/index.ts";
 import { parseFrontmatter } from "../../core/vault.ts";
@@ -36,6 +34,7 @@ import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { searchConfigOperations } from "../rule-claims-operations.ts";
 
 /**
  * `brain_labels suggest`: advisory decision-model suggestions (use
@@ -206,11 +205,17 @@ export async function toolBrainTiers(
   if (op !== "check" && op !== "restore" && op !== "accept") {
     throw unknownOperationError("brain_tiers: operation must be check|restore|accept");
   }
+  const { resolveSearchConfig, Store } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "store");
   const searchConfig = resolveSearchConfig({
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? defaultConfigPath(),
+    searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
   });
   if (op === "check") {
     // Fail-soft: a vault that was never indexed has no snapshots and

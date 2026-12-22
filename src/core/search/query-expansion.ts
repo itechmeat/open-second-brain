@@ -23,8 +23,7 @@
  * queries and benchmark runs stay comparable.
  */
 
-import { listEntities } from "../claims/entities/registry.ts";
-import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "../claims/entities/status-scope.ts";
+import type { ClaimsEntityReadsGroup } from "../claims/index.ts";
 import { tokenizeForExpansion } from "./synonyms.ts";
 import type { StructuredRecallQueryDocument } from "./types.ts";
 
@@ -32,6 +31,12 @@ import type { StructuredRecallQueryDocument } from "./types.ts";
 export const EXPANSION_MAX_LEX_TERMS = 8;
 /** Default cap on matched registry entities woven into vec/hyde. */
 export const EXPANSION_MAX_ENTITIES = 3;
+
+/** The entity page reads an expansion takes from its caller. */
+export type ExpansionReads = Pick<
+  ClaimsEntityReadsGroup,
+  "ENTITY_STATUS_SCOPE" | "entityStatusInScope" | "listEntities"
+>;
 
 export interface ExpandQueryOptions {
   readonly maxLexTerms?: number;
@@ -52,6 +57,7 @@ export interface ExpandQueryOptions {
 export function expandQuery(
   vault: string | null,
   query: string,
+  entities: ExpansionReads,
   opts: ExpandQueryOptions = {},
 ): StructuredRecallQueryDocument {
   const maxLexTerms = Math.max(1, opts.maxLexTerms ?? EXPANSION_MAX_LEX_TERMS);
@@ -70,7 +76,7 @@ export function expandQuery(
   const baseTokens = meaningful.length > 0 ? meaningful : allTokens;
   const lexTerms = baseTokens.slice(0, maxLexTerms);
 
-  const entityNames = matchEntities(vault, baseTokens).slice(0, maxEntities);
+  const entityNames = matchEntities(vault, baseTokens, entities).slice(0, maxEntities);
 
   const vec: string[] = [trimmed];
   if (entityNames.length > 0) {
@@ -108,15 +114,22 @@ export function expandQuery(
  * machine read path taking it would re-implement the filter it is meant
  * to defer to.
  */
-function matchEntities(vault: string | null, queryTokens: ReadonlyArray<string>): string[] {
+function matchEntities(
+  vault: string | null,
+  queryTokens: ReadonlyArray<string>,
+  entities: ExpansionReads,
+): string[] {
   // No vault: no entity registry to match against (design D14).
   if (vault === null) return [];
   if (queryTokens.length === 0) return [];
   const wanted = new Set(queryTokens);
   let names: string[];
   try {
-    names = listEntities(vault)
-      .filter((entity) => entityStatusInScope(entity.status, ENTITY_STATUS_SCOPE.canonical))
+    names = entities
+      .listEntities(vault)
+      .filter((entity) =>
+        entities.entityStatusInScope(entity.status, entities.ENTITY_STATUS_SCOPE.canonical),
+      )
       .filter((entity) =>
         [entity.name, ...entity.aliases].some((label) =>
           tokenizeForExpansion(label).some((token) => wanted.has(token)),

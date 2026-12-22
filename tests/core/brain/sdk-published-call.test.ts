@@ -111,4 +111,31 @@ describe("createBrain with the vault alone", () => {
     const brain = createBrain(vault, configPath, () => SNAPSHOT_GATE, policy);
     expect(() => brain.exportPreferencesJson()).toThrow(/storeMemoryPages/);
   });
+
+  for (const member of [
+    "assertStagedTargetsAtReach",
+    "listPendingPages",
+    "stageForReview",
+    "markerGrammar",
+  ]) {
+    test(`an ingest without ${member} is refused by name and writes no source`, () => {
+      writeFileSync(join(vault, "x.md"), "bytes of x\n", "utf8");
+      const policy = { [member]: undefined } as never;
+      const brain = createBrain(vault, configPath, () => SNAPSHOT_GATE, policy);
+      const source = {
+        sourcePath: "x.md",
+        summary: "summary x",
+        extraction: { entities: [], relations: [] },
+      };
+      let refusal: unknown;
+      try {
+        brain.ingestSource(source, INGEST);
+      } catch (err) {
+        refusal = err;
+      }
+      expect(refusal).toBeInstanceOf(TypeError);
+      expect((refusal as Error).message).toContain(member);
+      expect(brain.listSources()).toEqual([]);
+    });
+  }
 });

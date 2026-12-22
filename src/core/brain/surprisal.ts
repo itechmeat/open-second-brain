@@ -9,8 +9,8 @@
  * changes which signals the dream pass processes.
  */
 
-import { Store } from "../search/store.ts";
-import type { ResolvedSearchConfig } from "../search/types.ts";
+import { MissingOperationError } from "../paths/index.ts";
+import type { ResolvedSearchConfig, Store } from "../search/index.ts";
 
 /** Neighbours averaged into one novelty score. */
 export const SURPRISAL_NEIGHBORS = 5;
@@ -42,9 +42,11 @@ export async function scoreSignalNovelty(
   if (signals.length === 0) return [];
 
   let store: Store;
+  const { Store } = await (await import("../search/index.ts")).openSearch().store();
   try {
     store = await Store.open(config, { mode: "read" });
-  } catch {
+  } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     return allNull();
   }
   try {

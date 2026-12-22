@@ -16,10 +16,8 @@ import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { parseRecallBenchmarkDataset } from "../../../src/core/search/benchmark.ts";
 import { INPUT_WINDOW_TOKENS_KEY } from "../../../src/core/search/embeddings/presets.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
-import {
-  RETRIEVAL_DEGRADATION,
-  semanticLaneMissing,
-} from "../../../src/core/search/retrieval-trail.ts";
+import { semanticLaneMissing } from "../../../src/core/search/retrieval-trail.ts";
+import { RETRIEVAL_DEGRADATION } from "../../../src/core/search/vocabulary.ts";
 import { tuneRecall } from "../../../src/core/search/tuning.ts";
 import { tuningPath } from "../../../src/core/search/tuning-store.ts";
 import { SearchError, type ResolvedSearchConfig } from "../../../src/core/search/types.ts";

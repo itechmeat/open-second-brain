@@ -9,7 +9,6 @@ import { defaultConfigPath } from "../core/config.ts";
 
 import { isUlid } from "../core/store/ulid.ts";
 import { readFileSync } from "node:fs";
-import { BrainNotFoundError } from "../core/search/query.ts";
 import { gatedOwnerScopeView } from "../core/brain/owner-scope-view.ts";
 import { everyArtifactRefView, type ArtifactRefView } from "../core/brain/artifact-ref-view.ts";
 import { reachView } from "../core/brain/reach-view.ts";
@@ -31,7 +30,12 @@ const RESOURCE_SCHEMES: ReadonlyArray<string> = spellingsOf("resourceScheme");
 
 export interface ResourceContext {
   /** The policy operations the resource readers take from their caller. */
-  readonly policy: import("../core/rules/index.ts").RuleCallerPort & Partial<BacklinkIndexPort>;
+  readonly policy: import("../core/rules/index.ts").RuleCallerPort &
+    Partial<
+      BacklinkIndexPort &
+        import("../core/upkeep/lint-consolidate.ts").MergedLinkPolicy &
+        import("../core/search/index.ts").RecordReads
+    >;
   readonly vault: string;
   /**
    * The identity this server resolved for the caller, threaded from
@@ -113,20 +117,6 @@ export interface RequestView {
   readonly ownerScope: string | null;
   readonly reach: TransportReach;
   readonly refs: ArtifactRefView;
-}
-
-/**
- * The error a resource raises for something the caller may not see.
- *
- * Byte-identical to the one a genuinely ABSENT artifact produces
- * (`BrainNotFoundError`, rendered as `INTERNAL_ERROR` above), because a
- * distinguishable refusal is an existence oracle over exactly the
- * population the gate exists to hide - the same convention
- * `preferences-collect.ts` states for counts and `brain_search_expand`
- * already follows for a chunk id.
- */
-export function notFound(id: string): MCPError {
-  return new MCPError(INTERNAL_ERROR, new BrainNotFoundError(id).message);
 }
 
 /**

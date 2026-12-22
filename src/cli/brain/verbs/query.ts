@@ -17,24 +17,21 @@
  * ignored.
  */
 
-import {
-  queryByLogSince,
-  queryByPreference,
-  queryByRuleTopic,
-  BrainNotFoundError,
-  type QueryByTopicOptions,
-} from "../../../core/search/query.ts";
+import type { QueryByTopicOptions } from "../../../core/search/index.ts";
 import { parseIsoUtc } from "../../../core/text/index.ts";
 import {
   brainVerbContext,
   fail,
   parse,
   parseOptionalIsoDate,
+  recordReadOperations,
+  usageError,
+} from "../helpers.ts";
+import {
   renderQueryLogText,
   renderQueryPreferenceText,
   renderQueryRuleTopicText,
-  usageError,
-} from "../helpers.ts";
+} from "../query-render.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
 
 /** The two point-in-time flags, which only the expiry filter reads. */
@@ -95,9 +92,18 @@ export async function cmdBrainQuery(argv: string[]): Promise<number> {
     asOf = new Date(atMs);
   }
 
+  const { queryByPreference, queryByRuleTopic, queryByLogSince, BrainNotFoundError } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .records();
   try {
     if (flags["preference"]) {
-      const out = queryByPreference(vault, String(flags["preference"]));
+      const out = queryByPreference(
+        vault,
+        String(flags["preference"]),
+        await recordReadOperations(),
+      );
       if (flags["json"]) {
         process.stdout.write(JSON.stringify(out, null, 2) + "\n");
       } else {
@@ -115,7 +121,12 @@ export async function cmdBrainQuery(argv: string[]): Promise<number> {
         transportReach: CLI_TRANSPORT_REACH,
         ...(asOf !== null ? { now: asOf } : {}),
       };
-      const out = queryByRuleTopic(vault, String(flags["topic"]), topicOptions);
+      const out = queryByRuleTopic(
+        vault,
+        String(flags["topic"]),
+        await recordReadOperations(),
+        topicOptions,
+      );
       if (flags["json"]) {
         process.stdout.write(JSON.stringify(out, null, 2) + "\n");
       } else {

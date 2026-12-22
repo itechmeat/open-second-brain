@@ -73,7 +73,7 @@ import {
   DEFAULT_FACT_ROLLUP_THRESHOLD,
   DEFAULT_ROLLUP_IDENTITY_THRESHOLD,
 } from "../dream/rollup-ladder.ts";
-import { SCHEMA_VOCAB_CATEGORIES } from "../claims/schema-vocab.ts";
+import { SCHEMA_VOCAB_CATEGORIES } from "../paths/index.ts";
 import { CONTEXT_WINDOW_TOKENS_DEFAULT } from "./policy/config-exports.ts";
 
 /**

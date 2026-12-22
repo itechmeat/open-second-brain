@@ -18,14 +18,9 @@
 import { openReadOrSelfHeal } from "../pipeline/store-open.ts";
 import { recordsAfter } from "../store/brain-records.ts";
 import { SearchError, type ResolvedSearchConfig } from "../types.ts";
+import { CHANGES_DEFAULT_LIMIT, CHANGES_MAX_LIMIT } from "../vocabulary.ts";
 import { catchUpBrainStore, type CatchUpResult } from "./catch-up.ts";
 import { STORE_INDEX_GENERATION_KEY } from "./constants.ts";
-
-/** Records one probe returns by default. */
-export const CHANGES_DEFAULT_LIMIT = 500;
-
-/** The most records one probe returns. */
-export const CHANGES_MAX_LIMIT = 5000;
 
 /** New record ids that share a partition, stream, ledger, scope and topic. */
 export interface ChangeGroup {

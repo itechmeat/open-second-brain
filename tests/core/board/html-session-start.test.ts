@@ -30,6 +30,7 @@ import { buildLaneTasks } from "../../helpers/dream-assembly.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { handle, pagePaths, stampAt, writeAlways } from "./fixtures/html-publish.ts";
 import { card, writeSource } from "./fixtures/projection.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 const REPO = join(import.meta.dir, "..", "..", "..");
 
@@ -148,6 +149,7 @@ describe("the maintenance lane's board page step", () => {
       vault: e.vault,
       configPath: e.configPath,
       searchConfig: resolveSearchConfig({
+        searchOperations,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault: e.vault,

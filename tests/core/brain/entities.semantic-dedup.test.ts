@@ -24,11 +24,17 @@ import {
   entityEvolutionChain,
   deriveIdentityType,
   ENTITY_DEDUP_EMBEDDING_THRESHOLD,
+  type ResolveEntityDedupEmbedder,
 } from "../../../src/core/claims/entities/semantic-dedup.ts";
 import type { EmbeddingProvider } from "../../../src/core/search/embeddings/contract.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { resolveConfiguredEmbeddingProvider } from "../../../src/core/search/embeddings/configured-provider.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
+
+/** The configured provider of the search lane, bound as entry code binds it. */
+const resolveConfiguredProvider: ResolveEntityDedupEmbedder = (vault, opts) =>
+  resolveConfiguredEmbeddingProvider(vault, { ...opts, searchOperations });
 
 let vault: string;
 let configHome: string;
@@ -85,7 +91,7 @@ describe("detectEntityAliasCandidates - embedding layer", () => {
       "Google Inc": [0.999, 0.0447, 0],
     });
     const result = await detectEntityAliasCandidates(vault, {
-      resolveConfiguredProvider: resolveConfiguredEmbeddingProvider,
+      resolveConfiguredProvider,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       provider,
@@ -114,7 +120,7 @@ describe("detectEntityAliasCandidates - embedding layer", () => {
       "Amazon Inc": [0, 1, 0],
     });
     const result = await detectEntityAliasCandidates(vault, {
-      resolveConfiguredProvider: resolveConfiguredEmbeddingProvider,
+      resolveConfiguredProvider,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       provider,
@@ -131,7 +137,7 @@ describe("detectEntityAliasCandidates - embedding layer", () => {
       "Mercury Jones": [1, 0, 0],
     });
     const result = await detectEntityAliasCandidates(vault, {
-      resolveConfiguredProvider: resolveConfiguredEmbeddingProvider,
+      resolveConfiguredProvider,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       provider,
@@ -144,7 +150,7 @@ describe("detectEntityAliasCandidates - embedding layer", () => {
     seed("org", "Google Inc"); // resolves to the same entity via alias — one file only
     const provider = fixedVectorProvider({ "Google LLC": [1, 0, 0] });
     const result = await detectEntityAliasCandidates(vault, {
-      resolveConfiguredProvider: resolveConfiguredEmbeddingProvider,
+      resolveConfiguredProvider,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       provider,
@@ -162,13 +168,13 @@ describe("detectEntityAliasCandidates - embedding layer", () => {
       "Google Incorporated": [0.998, 0.0632, 0],
     });
     const a = await detectEntityAliasCandidates(vault, {
-      resolveConfiguredProvider: resolveConfiguredEmbeddingProvider,
+      resolveConfiguredProvider,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       provider,
     });
     const b = await detectEntityAliasCandidates(vault, {
-      resolveConfiguredProvider: resolveConfiguredEmbeddingProvider,
+      resolveConfiguredProvider,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       provider,
@@ -189,7 +195,7 @@ describe("detectEntityAliasCandidates - lexical fallback", () => {
     seed("org", "Google LLC");
     seed("org", "Google Inc");
     const result = await detectEntityAliasCandidates(vault, {
-      resolveConfiguredProvider: resolveConfiguredEmbeddingProvider,
+      resolveConfiguredProvider,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       provider: null,
@@ -211,7 +217,7 @@ describe("detectEntityAliasCandidates - lexical fallback", () => {
       ping: () => Promise.resolve({ ok: false as const, reason: "down" }),
     };
     const result = await detectEntityAliasCandidates(vault, {
-      resolveConfiguredProvider: resolveConfiguredEmbeddingProvider,
+      resolveConfiguredProvider,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       provider: boom,
@@ -226,7 +232,7 @@ describe("detectEntityAliasCandidates - lexical fallback", () => {
     // No embedding provider configured for this vault: real resolution
     // returns null and the pass degrades to the deterministic layer.
     const result = await detectEntityAliasCandidates(vault, {
-      resolveConfiguredProvider: resolveConfiguredEmbeddingProvider,
+      resolveConfiguredProvider,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       lexicalThreshold: 0.3,

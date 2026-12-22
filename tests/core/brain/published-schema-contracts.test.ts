@@ -53,6 +53,7 @@ import {
   type SchemaNode,
   validateAgainstSchema,
 } from "../../helpers/json-schema-subset.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 const SCHEMA_DIR = join(import.meta.dir, "..", "..", "..", "schemas", "brain");
 
@@ -415,7 +416,7 @@ describe("brain.search_query.v1 (t_50c81d5c E4)", () => {
     const onDisk: unknown = JSON.parse(
       readFileSync(join(SCHEMA_DIR, "search-query.schema.json"), "utf8"),
     );
-    expect(onDisk).toEqual(asJson(buildSearchQueryArtifact()));
+    expect(onDisk).toEqual(asJson(buildSearchQueryArtifact(searchMembers)));
   });
 
   test("the artifact is the mcp projection plus the query-document grammar", () => {

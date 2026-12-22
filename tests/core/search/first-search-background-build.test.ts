@@ -32,6 +32,7 @@ import { switchDevice } from "../brain/fixtures/memory-twins.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 // The build runs in a spawned o2b; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -51,6 +52,7 @@ test("the first search after the switch starts the background build and answers 
   mkdirSync(join(env.vault, "Notes"), { recursive: true });
   writeFileSync(join(env.vault, "Notes", "godwit.md"), "# Godwit\n\nBar-tailed godwit notes.\n");
   const config = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: env.vault,
@@ -108,6 +110,7 @@ test("a search whose own settings differ from the config file builds the index i
   mkdirSync(join(env.vault, "Notes"), { recursive: true });
   writeFileSync(join(env.vault, "Notes", "godwit.md"), "# Godwit\n\nBar-tailed godwit notes.\n");
   const resolved = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: env.vault,
@@ -134,6 +137,7 @@ test("a throwing child resolution gives no target and the search builds the inde
   mkdirSync(join(env.vault, "Notes"), { recursive: true });
   writeFileSync(join(env.vault, "Notes", "godwit.md"), "# Godwit\n\nBar-tailed godwit notes.\n");
   const resolved = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: env.vault,
@@ -162,6 +166,7 @@ test("concurrent searches of one shape start the background build once", async (
   mkdirSync(join(env.vault, "Notes"), { recursive: true });
   writeFileSync(join(env.vault, "Notes", "godwit.md"), "# Godwit\n\nBar-tailed godwit notes.\n");
   const config = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: env.vault,
@@ -215,6 +220,7 @@ test("a search waits for the staging file a running build announced instead of r
   mkdirSync(join(env.vault, "Notes"), { recursive: true });
   writeFileSync(join(env.vault, "Notes", "godwit.md"), "# Godwit\n\nBar-tailed godwit notes.\n");
   const config = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: env.vault,

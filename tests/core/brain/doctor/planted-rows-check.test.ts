@@ -10,7 +10,7 @@
  * report, never mutating and never throwing.
  */
 
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { testMarkerGrammar, testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -46,7 +46,8 @@ import type {
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
+import { searchOperations } from "../../../helpers/search-ports.ts";
 
 let vault: string;
 
@@ -70,6 +71,7 @@ function plantedWarning(v: string) {
   return runDoctor(
     v,
     {
+      searchOperations,
       policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -85,6 +87,7 @@ function plantedWarning(v: string) {
 /** A DoctorCheckContext over `v`, with an optional readability predicate. */
 function checkContext(v: string, readable?: (rel: string) => boolean): DoctorCheckContext {
   return {
+    searchOperations,
     policy: testRulePolicy,
     protectToOwner: restrictToOwner,
     readIndexStamp: attestationIndexStamp,
@@ -136,6 +139,7 @@ const PLANTED_BODY = "quotes [[planted-note]] and a\n\n## Planted Heading\n";
 describe("plantedRowsCheck (the counting check)", () => {
   test("silent when nothing is planted", () => {
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "a clean capture",
       provenance: prov(),
@@ -146,6 +150,7 @@ describe("plantedRowsCheck (the counting check)", () => {
   test("one warning counting planted pages, naming capped paths", () => {
     for (let i = 0; i < 7; i++) {
       writeCaptureNote(vault, {
+        ...testMarkerGrammar,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         body: `capture ${i} [[planted-${i}]]`,
         provenance: prov(),
@@ -170,11 +175,13 @@ describe("plantedRowsCheck (the counting check)", () => {
 
   test("a page the caller may not read is neither named nor counted", () => {
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "visible [[a]]",
       provenance: prov(),
     });
     const hidden = writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "hidden [[b]]",
       provenance: prov("other"),
@@ -187,6 +194,7 @@ describe("plantedRowsCheck (the counting check)", () => {
 
   test("a staged copy identical to its publish target is counted once", () => {
     const note = writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "once [[a]]",
       provenance: prov(),
@@ -209,6 +217,7 @@ describe("plantedRowsCheck (the counting check)", () => {
     // without the writer-section exclusion a CLEAN capture reported its
     // own writer as planted.
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "a clean capture",
       provenance: prov(),
@@ -222,6 +231,7 @@ describe("plantedRowsCheck (the counting check)", () => {
     // else: planted rows in the caller's body count, and the writer's
     // own heading does not.
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "note [[planted-link]]\n\n## Planted Heading\n",
       provenance: prov(),
@@ -241,7 +251,7 @@ describe("plantedRowsCheck (the counting check)", () => {
       "kind: brain-capture",
       "quoted material\n\n## Guidance\n\n[[planted-link]]",
     );
-    const page = planPlantedRows(vault).planted.find(
+    const page = planPlantedRows(vault, testMarkerGrammar).planted.find(
       (p) => p.path === "Brain/captures/cap-unmarked.md",
     );
     expect(page).toBeDefined();
@@ -275,7 +285,7 @@ describe("plantedRowsCheck (the counting check)", () => {
       "kind: brain-source\nsource_path: notes/a.md",
       `summary of the source\n\n${sections}`,
     );
-    expect(planPlantedRows(vault).planted).toEqual([]);
+    expect(planPlantedRows(vault, testMarkerGrammar).planted).toEqual([]);
     // Every provenance level is a writer-rendered heading spelling. The
     // writer renders Premises only AFTER its own ## Sources citation
     // (renderProvenanceSection emits Sources first), so the fixture carries
@@ -285,7 +295,7 @@ describe("plantedRowsCheck (the counting check)", () => {
       "kind: brain-source\nsource_path: notes/b.md",
       "summary\n\n## Sources\n\n- [[cap-2026-08-01-100000-ab12cd34]]\n\n## Premises (inferred)\n\n- [[fact-two]]",
     );
-    expect(planPlantedRows(vault).planted).toEqual([]);
+    expect(planPlantedRows(vault, testMarkerGrammar).planted).toEqual([]);
   });
 
   test("the derivation headings a summary writer renders are not planted either", () => {
@@ -321,7 +331,7 @@ describe("plantedRowsCheck (the counting check)", () => {
       "kind: brain-source\nsource_path: data/t.csv",
       `summary of the table\n\n## Sources\n\n- [[cap-2026-08-01-100000-ab12cd34]]\n\n${derivation}`,
     );
-    expect(planPlantedRows(vault).planted).toEqual([]);
+    expect(planPlantedRows(vault, testMarkerGrammar).planted).toEqual([]);
   });
 
   test("an extra planted row in the summary prose is still exactly that row", () => {
@@ -347,6 +357,7 @@ describe("plantedRowsCheck (the counting check)", () => {
       { entities: [{ category: "person", name: "Alice Example" }], relations: [] },
       SNAPSHOT_GATE,
       {
+        policy: testRulePolicy,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
@@ -354,7 +365,7 @@ describe("plantedRowsCheck (the counting check)", () => {
         platformDirsEnv: processDirsEnv(),
       },
     );
-    const plan = planPlantedRows(vault);
+    const plan = planPlantedRows(vault, testMarkerGrammar);
     expect(plan.planted.find((p) => p.path.startsWith("Brain/entities/"))).toBeUndefined();
   });
 
@@ -370,6 +381,7 @@ describe("plantedRowsCheck (the counting check)", () => {
       },
       SNAPSHOT_GATE,
       {
+        policy: testRulePolicy,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
@@ -377,7 +389,9 @@ describe("plantedRowsCheck (the counting check)", () => {
         platformDirsEnv: processDirsEnv(),
       },
     );
-    const page = planPlantedRows(vault).planted.find((p) => p.path.startsWith("Brain/entities/"));
+    const page = planPlantedRows(vault, testMarkerGrammar).planted.find((p) =>
+      p.path.startsWith("Brain/entities/"),
+    );
     expect(page).toBeDefined();
     expect(page!.kinds).toEqual(["wikilink"]);
     expect(page!.count).toBe(1);
@@ -396,12 +410,13 @@ describe("plantedRowsCheck (the counting check)", () => {
         excerpt: "The sky is blue today",
       },
       {
+        ...testMarkerGrammar,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
       },
     );
-    const plan = planPlantedRows(vault);
+    const plan = planPlantedRows(vault, testMarkerGrammar);
     expect(plan.planted.find((p) => p.path.startsWith("Brain/distillations/"))).toBeUndefined();
   });
 
@@ -416,12 +431,13 @@ describe("plantedRowsCheck (the counting check)", () => {
         claims: [{ text: "The [[planted]] claim", block: "abc" }],
       },
       {
+        ...testMarkerGrammar,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
       },
     );
-    const page = planPlantedRows(vault).planted.find((p) =>
+    const page = planPlantedRows(vault, testMarkerGrammar).planted.find((p) =>
       p.path.startsWith("Brain/distillations/"),
     );
     expect(page).toBeDefined();
@@ -458,7 +474,9 @@ describe("plantedRowsCheck (the counting check)", () => {
         platformDirsEnv: processDirsEnv(),
       },
     );
-    const page = planPlantedRows(vault).planted.find((p) => p.path === res.summaryPath);
+    const page = planPlantedRows(vault, testMarkerGrammar).planted.find(
+      (p) => p.path === res.summaryPath,
+    );
     expect(page).toBeDefined();
     expect(page!.kinds).toEqual(["atx-heading", "wikilink"]);
     expect(page!.count).toBe(3);
@@ -488,7 +506,9 @@ describe("plantedRowsCheck (the counting check)", () => {
         "- [[ent-real]]",
       ].join("\n"),
     );
-    const page = planPlantedRows(vault).planted.find((p) => p.path === "Brain/sources/q.md");
+    const page = planPlantedRows(vault, testMarkerGrammar).planted.find(
+      (p) => p.path === "Brain/sources/q.md",
+    );
     expect(page).toBeDefined();
     expect(page!.kinds).toEqual(["atx-heading", "wikilink"]);
     expect(page!.count).toBe(2);
@@ -503,7 +523,9 @@ describe("plantedRowsCheck (the counting check)", () => {
       "kind: brain-source\nsource_path: data/t.csv",
       "prose\n\n### Rows 0-9\n\n[[planted]]\n\n## Sources\n\n- [[cap-one]]",
     );
-    const page = planPlantedRows(vault).planted.find((p) => p.path === "Brain/sources/r.md");
+    const page = planPlantedRows(vault, testMarkerGrammar).planted.find(
+      (p) => p.path === "Brain/sources/r.md",
+    );
     expect(page).toBeDefined();
     expect(page!.kinds).toEqual(["atx-heading", "wikilink"]);
     expect(page!.count).toBe(2);
@@ -516,6 +538,7 @@ describe("plantedRowsCheck (the counting check)", () => {
     // still be reported - dropping the staged copy in favor of a twin
     // the check then filters out would make BOTH disappear.
     const note = writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "twin [[a]]",
       provenance: prov(),
@@ -544,7 +567,7 @@ describe("plantedRowsCheck (the counting check)", () => {
       "@o2b feedback negative topic=t principle=p\n",
     );
     writePlainPage("Notes/plain.md", "kind: note", "@o2b feedback negative topic=t principle=p\n");
-    const plan = planPlantedRows(vault);
+    const plan = planPlantedRows(vault, testMarkerGrammar);
     const paths = plan.planted.map((p) => p.path);
     expect(paths).toEqual(["Brain/notes/note-x.md"]);
     expect(paths).not.toContain("Notes/plain.md");
@@ -557,7 +580,7 @@ describe("plantedRowsCheck (the counting check)", () => {
     // [[Brain/log/...]] refs), so reporting them regardless of provenance
     // would report the vault's own structure as planted on every run.
     writePlainPage("Brain/notes/note-y.md", "kind: note", PLANTED_BODY);
-    const laneKeyed = planPlantedRows(vault);
+    const laneKeyed = planPlantedRows(vault, testMarkerGrammar);
     expect(laneKeyed.planted.map((p) => p.path)).toEqual(["Brain/notes/note-x.md"]);
     // On a third-party lane page the same body IS a finding.
     writePlainPage(
@@ -565,7 +588,7 @@ describe("plantedRowsCheck (the counting check)", () => {
       "kind: brain-source\nsource_path: x\nuntrusted_source: true",
       PLANTED_BODY,
     );
-    const after = planPlantedRows(vault);
+    const after = planPlantedRows(vault, testMarkerGrammar);
     const afterPaths = after.planted.map((p) => p.path);
     expect(afterPaths).toContain("Brain/sources/s.md");
     expect(after.planted.find((p) => p.path === "Brain/sources/s.md")!.thirdParty).toBe(true);
@@ -580,6 +603,7 @@ describe("plantedRowsCheck (the counting check)", () => {
 
   test("the finding names the population split and counts the third-party lanes", () => {
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "third [[a]]",
       provenance: prov(),
@@ -613,6 +637,7 @@ describe("plantedRowsCheck (the counting check)", () => {
       // must match nothing - two unreadable pages are not the same page -
       // so the readable staged copy stays in the report.
       const note = writeCaptureNote(vault, {
+        ...testMarkerGrammar,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         body: "once [[a]]",
         provenance: prov(),
@@ -639,20 +664,22 @@ describe("plantedRowsCheck (the counting check)", () => {
     // A wikilink inside a python fence is inert; an o2b block's fence
     // lines are live structure the marker scanners consume.
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "```python\nx = '[[inert]]'\n```\n\nlive [[live-one]]\n",
       provenance: prov(),
     });
-    const plan = planPlantedRows(vault);
+    const plan = planPlantedRows(vault, testMarkerGrammar);
     expect(plan.planted).toHaveLength(1);
     expect(plan.planted[0]!.count).toBe(1);
     expect(plan.planted[0]!.kinds).toEqual(["wikilink"]);
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "```o2b\nkind: set\nnote: n\nfield: a\nvalue: b\n```\n",
       provenance: prov(),
     });
-    const fencePlan = planPlantedRows(vault);
+    const fencePlan = planPlantedRows(vault, testMarkerGrammar);
     const fencePage = fencePlan.planted.find((p) => p.kinds.includes("o2b-fence"));
     expect(fencePage).toBeDefined();
     expect(fencePage!.kinds).toEqual(["o2b-fence"]);
@@ -660,6 +687,7 @@ describe("plantedRowsCheck (the counting check)", () => {
 
   test("the check never mutates and never throws over a NUL-byte page", () => {
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "planted [[a]]",
       provenance: prov(),
@@ -671,7 +699,7 @@ describe("plantedRowsCheck (the counting check)", () => {
     const before = snapshot(vault);
     expect(() => runCheck(vault)).not.toThrow();
     expect(runCheck(vault).issues.length).toBeGreaterThanOrEqual(1);
-    const nulPage = planPlantedRows(vault).planted.find(
+    const nulPage = planPlantedRows(vault, testMarkerGrammar).planted.find(
       (p) => p.path === "Brain/captures/corrupt.md",
     );
     expect(nulPage).toBeDefined();
@@ -685,6 +713,7 @@ describe("plantedRowsCheck (the counting check)", () => {
     try {
       process.env[MARKDOWN_NEUTRALIZE_MODE_ENV] = "shadow";
       writeCaptureNote(vault, {
+        ...testMarkerGrammar,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         body: "planted [[a]]",
         provenance: prov(),
@@ -695,6 +724,7 @@ describe("plantedRowsCheck (the counting check)", () => {
       rmSync(join(vault, "Brain", "captures"), { recursive: true, force: true });
       delete process.env[MARKDOWN_NEUTRALIZE_MODE_ENV];
       writeCaptureNote(vault, {
+        ...testMarkerGrammar,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         body: "planted [[b]]",
         provenance: prov(),

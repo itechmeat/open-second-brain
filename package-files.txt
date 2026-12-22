@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8970814 bytes
-# Maximum unpacked size: 30637782 bytes
+# Maximum packed size: 9020297 bytes
+# Maximum unpacked size: 30870859 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -749,7 +749,6 @@ src/core/brain/path-constants.ts
 src/core/brain/paths.ts
 src/core/brain/payload-json.ts
 src/core/brain/payload-registry.ts
-src/core/brain/pending.ts
 src/core/brain/planted-rows.ts
 src/core/brain/policy/blocks/active.ts
 src/core/brain/policy/blocks/context.ts
@@ -1048,6 +1047,7 @@ src/core/decision-model/index.ts
 src/core/decision-model/latency.ts
 src/core/decision-model/llm-emulation.ts
 src/core/decision-model/module.json
+src/core/decision-model/open.ts
 src/core/decision-model/pair-verdict.ts
 src/core/decision-model/presets.ts
 src/core/decision-model/provider-entries.ts
@@ -1673,6 +1673,7 @@ src/core/search/graph-prepass.ts
 src/core/search/index-estimate.ts
 src/core/search/index-repair.ts
 src/core/search/index-watch.ts
+src/core/search/index.ts
 src/core/search/indexer.ts
 src/core/search/line-numbering.ts
 src/core/search/link-constraints.ts
@@ -1680,8 +1681,10 @@ src/core/search/link-ratchet.ts
 src/core/search/links.ts
 src/core/search/maintenance-spend-receipt.ts
 src/core/search/mmr.ts
+src/core/search/module.json
 src/core/search/near-duplicate-vectors.ts
 src/core/search/negative-recall.ts
+src/core/search/open.ts
 src/core/search/pack-stamp.ts
 src/core/search/parked-index.ts
 src/core/search/parked-set-aside.ts
@@ -1799,6 +1802,7 @@ src/core/search/validity.ts
 src/core/search/vector-backfill.ts
 src/core/search/vector-guard.ts
 src/core/search/visibility-surface-registry.ts
+src/core/search/vocabulary.ts
 src/core/search/walker.ts
 src/core/search/watch-runner.ts
 src/core/search/with-timeout.ts

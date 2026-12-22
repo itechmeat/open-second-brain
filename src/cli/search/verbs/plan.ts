@@ -4,7 +4,6 @@
  * without reading them.
  */
 
-import { planRead } from "../../../core/search/search-config.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
 import {
   CliError,
@@ -32,7 +31,7 @@ export async function cmdSearchPlan(argv: ReadonlyArray<string>): Promise<number
   const query = positional.join(" ").trim();
   if (query === "")
     throw new CliError('usage: o2b search plan "<query>" [--index-only] [--hops N]');
-  const cfg = resolveConfig(flags);
+  const cfg = await resolveConfig(flags);
   const visibility = flags["visibility"] as string[] | undefined;
   const agentScope = flagString(flags, "agent-scope");
   const maxHops = Number(flags["hops"] ?? DEFAULT_MAX_HOPS);
@@ -43,6 +42,11 @@ export async function cmdSearchPlan(argv: ReadonlyArray<string>): Promise<number
   if (!isIntegerWithin(shortlistLimit, { min: 1 })) {
     throw new CliError(`--limit must be a positive integer, got '${flags["limit"]}'`);
   }
+  const { planRead } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .readPlan();
   const plan = await planRead(cfg, query, {
     indexOnly: flagBoolean(flags, "index-only"),
     maxHops,

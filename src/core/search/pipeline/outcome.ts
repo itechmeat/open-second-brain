@@ -11,7 +11,7 @@
 
 import type { NoteRootsPolicy } from "../../brain/notes/index.ts";
 import type { PolicyHandle } from "../../brain/policy/index.ts";
-import { requirePolicyOperations } from "../../paths/index.ts";
+import { requirePolicyOperations, MissingOperationError } from "../../paths/index.ts";
 import { ACCESS_EVENT_PATHS_CAP, recordAccessEvent } from "../activation/store.ts";
 import { toSearchCard } from "../cards.ts";
 import { DEFAULT_DISCLOSURE_MODE, DISCLOSURE_MODE } from "../disclosure-mode.ts";
@@ -25,12 +25,11 @@ import { buildEvidencePack, downrankTerminalEvidenceResults } from "../evidence-
 import {
   buildRetrievalTrail,
   corpusStatementFor,
-  INDEX_STALE_SECONDS,
-  RETRIEVAL_DEGRADATION,
   RETRIEVAL_RELATIONAL_PATH_CODE,
   type RelationalPathTrailEntry,
   type RetrievalDegradationDetail,
 } from "../retrieval-trail.ts";
+import { INDEX_STALE_SECONDS, RETRIEVAL_DEGRADATION } from "../vocabulary.ts";
 import {
   buildEvidenceVerification,
   coverageOverResults,
@@ -473,7 +472,6 @@ export async function probeRetrievalCorpus(
   let snapshot: CoverageIndexSnapshot | null = null;
   let scope: CoverageScope = UNRESOLVED_COVERAGE_SCOPE;
   let policyHandle: PolicyHandle | null = null;
-  let operations: object | null = null;
   try {
     const { indexRootCoverage, indexStatus } = await import("../indexer.ts");
     const { resolveNoteRoots } = await (
@@ -495,7 +493,7 @@ export async function probeRetrievalCorpus(
       loadVaultMap: rules.loadVaultMap,
       resolveTokens: rules.resolveTokens,
     };
-    operations = policy;
+    requirePolicyOperations(policy, NOTE_ROOTS_MEMBERS, "probeRetrievalCorpus");
     // No vault: no note roots to cover (design D14).
     const authorizedRoots =
       config.vault === null
@@ -510,15 +508,13 @@ export async function probeRetrievalCorpus(
         : [];
     snapshot = status;
     scope = { authorizedRoots, indexedRoots };
-  } catch {
+  } catch (e) {
+    // A value composed without an operation the walk reads is a fault of this
+    // function, not a read failure, so it is not reported as unknown coverage.
+    if (e instanceof MissingOperationError) throw e;
     // Deliberately empty: the unresolved defaults above ARE the report.
   } finally {
     policyHandle?.close();
-  }
-  // A value composed without an operation the walk reads is a fault of this
-  // function, not a read failure, so it is not reported as unknown coverage.
-  if (operations !== null) {
-    requirePolicyOperations(operations, NOTE_ROOTS_MEMBERS, "probeRetrievalCorpus");
   }
   return classifyNegativeRecall({ snapshot, scope });
 }

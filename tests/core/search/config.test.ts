@@ -13,6 +13,7 @@ import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { reindexStartInput as cliReindexStartInput } from "../../../src/cli/helpers.ts";
 import { reindexStartInput as mcpReindexStartInput } from "../../../src/mcp/tool-contract.ts";
 import { reindexStartInput as hookReindexStartInput } from "../../../hooks/lib/hook-vault.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 /** The host inputs entry code supplies: owner protection and the platform directories. */
 const host = () => ({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() });
@@ -83,7 +84,7 @@ afterEach(() => {
 
 test("defaults are returned when config and env are empty", () => {
   writeFileSync(configPath, `vault: "${tmp}"\n`);
-  const cfg = resolveSearchConfig({ ...host(), vault: tmp, configPath });
+  const cfg = resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath });
   expect(cfg.vault).toBe(tmp);
   expect(cfg.dbPath).toBe(join(tmp, ".open-second-brain", "brain.sqlite"));
   expect(cfg.chunkSize).toBe(800);
@@ -106,25 +107,34 @@ test("defaults are returned when config and env are empty", () => {
 
 test("embedding retry budget defaults to 6 and is overridable via env and config", () => {
   writeFileSync(configPath, `vault: "${tmp}"\n`);
-  expect(resolveSearchConfig({ ...host(), vault: tmp, configPath }).semantic.maxRetries).toBe(6);
+  expect(
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }).semantic
+      .maxRetries,
+  ).toBe(6);
 
   writeFileSync(configPath, `vault: "${tmp}"\nembedding_max_retries: "9"\n`);
-  expect(resolveSearchConfig({ ...host(), vault: tmp, configPath }).semantic.maxRetries).toBe(9);
+  expect(
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }).semantic
+      .maxRetries,
+  ).toBe(9);
 
   process.env["OPEN_SECOND_BRAIN_EMBEDDING_MAX_RETRIES"] = "2";
-  expect(resolveSearchConfig({ ...host(), vault: tmp, configPath }).semantic.maxRetries).toBe(2);
+  expect(
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }).semantic
+      .maxRetries,
+  ).toBe(2);
 });
 
 test("embedding retry budget below 1 is rejected", () => {
   writeFileSync(configPath, `vault: "${tmp}"\nembedding_max_retries: "0"\n`);
-  expect(() => resolveSearchConfig({ ...host(), vault: tmp, configPath })).toThrow(
-    /embedding_max_retries/,
-  );
+  expect(() =>
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }),
+  ).toThrow(/embedding_max_retries/);
 });
 
 test("recall recency defaults to the Weibull curve params", () => {
   writeFileSync(configPath, `vault: "${tmp}"\n`);
-  const cfg = resolveSearchConfig({ ...host(), vault: tmp, configPath });
+  const cfg = resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath });
   expect(cfg.recall.recencyShape).toBe(0.8);
   expect(cfg.recall.recencyScale).toBe(30);
   expect(cfg.recall.recencyAmplitude).toBe(0.05);
@@ -133,83 +143,85 @@ test("recall recency defaults to the Weibull curve params", () => {
 test("recency curve params are overridable via env and config", () => {
   writeFileSync(configPath, `vault: "${tmp}"\nsearch_recency_scale: "45"\n`);
   process.env["OPEN_SECOND_BRAIN_SEARCH_RECENCY_SHAPE"] = "1.2";
-  const cfg = resolveSearchConfig({ ...host(), vault: tmp, configPath });
+  const cfg = resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath });
   expect(cfg.recall.recencyShape).toBe(1.2);
   expect(cfg.recall.recencyScale).toBe(45);
 });
 
 test("query-intent classification defaults on and is toggleable", () => {
   writeFileSync(configPath, `vault: "${tmp}"\n`);
-  expect(resolveSearchConfig({ ...host(), vault: tmp, configPath }).recall.intentEnabled).toBe(
-    true,
-  );
+  expect(
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }).recall
+      .intentEnabled,
+  ).toBe(true);
   process.env["OPEN_SECOND_BRAIN_SEARCH_INTENT_ENABLED"] = "false";
-  expect(resolveSearchConfig({ ...host(), vault: tmp, configPath }).recall.intentEnabled).toBe(
-    false,
-  );
+  expect(
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }).recall
+      .intentEnabled,
+  ).toBe(false);
 });
 
 test("synonym expansion defaults off and is toggleable with a term cap", () => {
   writeFileSync(configPath, `vault: "${tmp}"\n`);
-  const def = resolveSearchConfig({ ...host(), vault: tmp, configPath }).recall;
+  const def = resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }).recall;
   expect(def.synonymEnabled).toBe(false);
   expect(def.synonymMaxTerms).toBe(3);
   process.env["OPEN_SECOND_BRAIN_SEARCH_SYNONYM_ENABLED"] = "true";
   process.env["OPEN_SECOND_BRAIN_SEARCH_SYNONYM_MAX_TERMS"] = "5";
-  const on = resolveSearchConfig({ ...host(), vault: tmp, configPath }).recall;
+  const on = resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }).recall;
   expect(on.synonymEnabled).toBe(true);
   expect(on.synonymMaxTerms).toBe(5);
 });
 
 test("query cache defaults off with a 300s TTL and is toggleable", () => {
   writeFileSync(configPath, `vault: "${tmp}"\n`);
-  const def = resolveSearchConfig({ ...host(), vault: tmp, configPath }).recall;
+  const def = resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }).recall;
   expect(def.cacheEnabled).toBe(false);
   expect(def.cacheTtlSeconds).toBe(300);
   process.env["OPEN_SECOND_BRAIN_SEARCH_CACHE_ENABLED"] = "true";
   process.env["OPEN_SECOND_BRAIN_SEARCH_CACHE_TTL"] = "60";
-  const on = resolveSearchConfig({ ...host(), vault: tmp, configPath }).recall;
+  const on = resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }).recall;
   expect(on.cacheEnabled).toBe(true);
   expect(on.cacheTtlSeconds).toBe(60);
 });
 
 test("cross-vault chain-stop defaults off at a 0.8 threshold and is toggleable", () => {
   writeFileSync(configPath, `vault: "${tmp}"\n`);
-  const def = resolveSearchConfig({ ...host(), vault: tmp, configPath }).recall;
+  const def = resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }).recall;
   expect(def.chainStopEnabled).toBe(false);
   expect(def.chainStopScore).toBe(0.8);
   process.env["OPEN_SECOND_BRAIN_SEARCH_CHAIN_STOP"] = "true";
   process.env["OPEN_SECOND_BRAIN_SEARCH_CHAIN_STOP_SCORE"] = "0.9";
-  const on = resolveSearchConfig({ ...host(), vault: tmp, configPath }).recall;
+  const on = resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }).recall;
   expect(on.chainStopEnabled).toBe(true);
   expect(on.chainStopScore).toBe(0.9);
 });
 
 test("chain-stop score outside [0,1] is rejected", () => {
   writeFileSync(configPath, `vault: "${tmp}"\nsearch_chain_stop_score: "1.5"\n`);
-  expect(() => resolveSearchConfig({ ...host(), vault: tmp, configPath })).toThrow(
-    /search_chain_stop_score/,
-  );
+  expect(() =>
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }),
+  ).toThrow(/search_chain_stop_score/);
 });
 
 test("non-positive recency scale is rejected", () => {
   writeFileSync(configPath, `vault: "${tmp}"\nsearch_recency_scale: "0"\n`);
-  expect(() => resolveSearchConfig({ ...host(), vault: tmp, configPath })).toThrow(
-    /search_recency_scale/,
-  );
+  expect(() =>
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }),
+  ).toThrow(/search_recency_scale/);
 });
 
 test("recency amplitude outside [0,1] is rejected", () => {
   writeFileSync(configPath, `vault: "${tmp}"\nsearch_recency_amplitude: "2"\n`);
-  expect(() => resolveSearchConfig({ ...host(), vault: tmp, configPath })).toThrow(
-    /search_recency_amplitude/,
-  );
+  expect(() =>
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }),
+  ).toThrow(/search_recency_amplitude/);
 });
 
 test("OPEN_SECOND_BRAIN_SEARCH_IGNORE has no effect (removed in v0.10.9)", () => {
   writeFileSync(configPath, `vault: "${tmp}"\n`);
   process.env["OPEN_SECOND_BRAIN_SEARCH_IGNORE"] = "from-env-1,from-env-2";
-  const cfg = resolveSearchConfig({ ...host(), vault: tmp, configPath });
+  const cfg = resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath });
   const raws = cfg.scopeRules.ignore.map((r) => r.raw);
   expect(raws).not.toContain("from-env-1");
   expect(raws).not.toContain("from-env-2");
@@ -220,7 +232,7 @@ test("search_ignore_paths in config.yaml has no effect (removed in v0.10.9)", ()
     configPath,
     `vault: "${tmp}"\nsearch_ignore_paths: "from-config-1,from-config-2"\n`,
   );
-  const cfg = resolveSearchConfig({ ...host(), vault: tmp, configPath });
+  const cfg = resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath });
   const raws = cfg.scopeRules.ignore.map((r) => r.raw);
   expect(raws).not.toContain("from-config-1");
   expect(raws).not.toContain("from-config-2");
@@ -238,7 +250,7 @@ vault:
 `,
   );
   writeFileSync(configPath, `vault: "${tmp}"\n`);
-  const cfg = resolveSearchConfig({ ...host(), vault: tmp, configPath });
+  const cfg = resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath });
   // The brain store's reserved folder is a floor no operator list drops (2.0.1).
   expect(cfg.scopeRules.ignore.map((r) => r.raw)).toEqual([
     "my-cache",
@@ -264,7 +276,7 @@ vault:
 `,
   );
   writeFileSync(configPath, `vault: "${tmp}"\n`);
-  const cfg = resolveSearchConfig({ ...host(), vault: tmp, configPath });
+  const cfg = resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath });
   expect(cfg.scopeRules.include?.map((r) => r.raw)).toEqual(["Brain", "Notes/Daily"]);
   expect(cfg.scopeRules.include?.map((r) => r.kind)).toEqual(["name", "path"]);
   // The built-in exclusions are still in force alongside it.
@@ -284,7 +296,7 @@ test("env overrides config which overrides defaults", () => {
     ].join("\n") + "\n",
   );
   process.env["OPEN_SECOND_BRAIN_EMBEDDING_MODEL"] = "env-model";
-  const cfg = resolveSearchConfig({ ...host(), vault: tmp, configPath });
+  const cfg = resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath });
   expect(cfg.chunkSize).toBe(500);
   expect(cfg.semantic.enabled).toBe(true);
   expect(cfg.semantic.baseUrl).toBe("https://config.example/v1");
@@ -304,11 +316,14 @@ test.each(ENTRY_REINDEX_START_INPUTS)(
     process.env["OPEN_SECOND_BRAIN_EMBEDDING_MODEL"] = "env-model";
     process.env["OPEN_SECOND_BRAIN_SEARCH_CHUNK_OVERLAP"] = "40";
     const child = await reindexStartInput().resolveChildConfig({
+      searchOperations,
       ...host(),
       vault: tmp,
       configPath,
     });
-    expect(child).toEqual(resolveSearchConfig({ ...host(), vault: tmp, configPath }));
+    expect(child).toEqual(
+      resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }),
+    );
     expect(child.chunkSize).toBe(500);
     expect(child.chunkOverlap).toBe(40);
     expect(child.semantic.model).toBe("env-model");
@@ -321,7 +336,7 @@ test.each(ENTRY_REINDEX_START_INPUTS)(
   async (_entry, reindexStartInput) => {
     writeFileSync(configPath, `vault: "${tmp}"\nsearch_chunk_size: "not-a-number"\n`);
     const failure = await reindexStartInput()
-      .resolveChildConfig({ ...host(), vault: tmp, configPath })
+      .resolveChildConfig({ searchOperations, ...host(), vault: tmp, configPath })
       .then(
         () => null,
         (e: unknown) => e,
@@ -335,6 +350,7 @@ test("overrides win over both env and config", () => {
   writeFileSync(configPath, `vault: "${tmp}"\nsearch_chunk_size: "500"\n`);
   process.env["OPEN_SECOND_BRAIN_SEARCH_SEMANTIC"] = "false";
   const cfg = resolveSearchConfig({
+    searchOperations,
     ...host(),
     vault: tmp,
     configPath,
@@ -350,6 +366,7 @@ test("overrides can repair invalid configured weight sums", () => {
     `vault: "${tmp}"\nsearch_keyword_weight: "0.7"\nsearch_semantic_weight: "0.5"\n`,
   );
   const cfg = resolveSearchConfig({
+    searchOperations,
     ...host(),
     vault: tmp,
     configPath,
@@ -363,7 +380,7 @@ test("invalid numeric value throws INVALID_INPUT", () => {
   writeFileSync(configPath, `vault: "${tmp}"\nsearch_chunk_size: "not-a-number"\n`);
   let err: SearchError | null = null;
   try {
-    resolveSearchConfig({ ...host(), vault: tmp, configPath });
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath });
   } catch (e) {
     err = e as SearchError;
   }
@@ -377,7 +394,9 @@ test("weights summing above 1 is rejected", () => {
     configPath,
     `vault: "${tmp}"\nsearch_keyword_weight: "0.7"\nsearch_semantic_weight: "0.5"\n`,
   );
-  expect(() => resolveSearchConfig({ ...host(), vault: tmp, configPath })).toThrow(/sum.*1/);
+  expect(() =>
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }),
+  ).toThrow(/sum.*1/);
 });
 
 test("non-positive integer knobs are rejected before provider construction", () => {
@@ -389,48 +408,59 @@ test("non-positive integer knobs are rejected before provider construction", () 
     "embedding_batch_size",
   ]) {
     writeFileSync(configPath, `vault: "${tmp}"\n${key}: "0"\n`);
-    expect(() => resolveSearchConfig({ ...host(), vault: tmp, configPath })).toThrow(key);
+    expect(() =>
+      resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }),
+    ).toThrow(key);
   }
 });
 
 test("chunk overlap must be non-negative and smaller than chunk size", () => {
   writeFileSync(configPath, `vault: "${tmp}"\nsearch_chunk_overlap: "-1"\n`);
-  expect(() => resolveSearchConfig({ ...host(), vault: tmp, configPath })).toThrow(
-    /search_chunk_overlap/,
-  );
+  expect(() =>
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }),
+  ).toThrow(/search_chunk_overlap/);
 
   writeFileSync(
     configPath,
     `vault: "${tmp}"\nsearch_chunk_size: "100"\nsearch_chunk_overlap: "100"\n`,
   );
-  expect(() => resolveSearchConfig({ ...host(), vault: tmp, configPath })).toThrow(/smaller than/);
+  expect(() =>
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }),
+  ).toThrow(/smaller than/);
 });
 
 test("chunk minimum size resolves from config and env overrides config", () => {
   writeFileSync(configPath, `vault: "${tmp}"\nsearch_chunk_min_size: "50"\n`);
-  expect(resolveSearchConfig({ ...host(), vault: tmp, configPath }).chunkMinSize).toBe(50);
+  expect(
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }).chunkMinSize,
+  ).toBe(50);
 
   process.env["OPEN_SECOND_BRAIN_SEARCH_CHUNK_MIN_SIZE"] = "75";
-  expect(resolveSearchConfig({ ...host(), vault: tmp, configPath }).chunkMinSize).toBe(75);
+  expect(
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }).chunkMinSize,
+  ).toBe(75);
 });
 
 test("chunk minimum size must be a positive integer not exceeding chunk size", () => {
   writeFileSync(configPath, `vault: "${tmp}"\nsearch_chunk_min_size: "0"\n`);
-  expect(() => resolveSearchConfig({ ...host(), vault: tmp, configPath })).toThrow(
-    /search_chunk_min_size/,
-  );
+  expect(() =>
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }),
+  ).toThrow(/search_chunk_min_size/);
 
   writeFileSync(
     configPath,
     `vault: "${tmp}"\nsearch_chunk_size: "300"\nsearch_chunk_min_size: "400"\n`,
   );
-  expect(() => resolveSearchConfig({ ...host(), vault: tmp, configPath })).toThrow(/exceed/);
+  expect(() =>
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }),
+  ).toThrow(/exceed/);
 });
 
 test("overrides are validated after merging", () => {
   writeFileSync(configPath, `vault: "${tmp}"\n`);
   expect(() =>
     resolveSearchConfig({
+      searchOperations,
       ...host(),
       vault: tmp,
       configPath,
@@ -439,6 +469,7 @@ test("overrides are validated after merging", () => {
   ).toThrow(/search_keyword_weight/);
   expect(() =>
     resolveSearchConfig({
+      searchOperations,
       ...host(),
       vault: tmp,
       configPath,
@@ -453,6 +484,7 @@ test("a NaN integer override is rejected instead of silently passing range check
   writeFileSync(configPath, `vault: "${tmp}"\n`);
   expect(() =>
     resolveSearchConfig({
+      searchOperations,
       ...host(),
       vault: tmp,
       configPath,
@@ -465,7 +497,7 @@ test("a NaN integer override is rejected instead of silently passing range check
 
 test("durability keys default to a 5s grace and no resume", () => {
   writeFileSync(configPath, `vault: "${tmp}"\n`);
-  const cfg = resolveSearchConfig({ ...host(), vault: tmp, configPath });
+  const cfg = resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath });
   expect(cfg.shutdownGraceMs).toBe(5_000);
   expect(cfg.resumeReindex).toBe(false);
 });
@@ -475,7 +507,7 @@ test("config keys override the durability defaults", () => {
     configPath,
     `vault: "${tmp}"\nsearch_shutdown_grace_seconds: 12\nsearch_resume_reindex: true\n`,
   );
-  const cfg = resolveSearchConfig({ ...host(), vault: tmp, configPath });
+  const cfg = resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath });
   expect(cfg.shutdownGraceMs).toBe(12_000);
   expect(cfg.resumeReindex).toBe(true);
 });
@@ -484,21 +516,21 @@ test("env mirrors override the durability config", () => {
   writeFileSync(configPath, `vault: "${tmp}"\nsearch_shutdown_grace_seconds: 12\n`);
   process.env["OPEN_SECOND_BRAIN_SEARCH_SHUTDOWN_GRACE"] = "3";
   process.env["OPEN_SECOND_BRAIN_SEARCH_RESUME_REINDEX"] = "true";
-  const cfg = resolveSearchConfig({ ...host(), vault: tmp, configPath });
+  const cfg = resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath });
   expect(cfg.shutdownGraceMs).toBe(3_000);
   expect(cfg.resumeReindex).toBe(true);
 });
 
 test("an invalid grace is rejected loudly (no silent fallback)", () => {
   writeFileSync(configPath, `vault: "${tmp}"\nsearch_shutdown_grace_seconds: soon\n`);
-  expect(() => resolveSearchConfig({ ...host(), vault: tmp, configPath })).toThrow(
-    /search_shutdown_grace_seconds/,
-  );
+  expect(() =>
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }),
+  ).toThrow(/search_shutdown_grace_seconds/);
 });
 
 test("grace of 0 disables the await window", () => {
   writeFileSync(configPath, `vault: "${tmp}"\nsearch_shutdown_grace_seconds: 0\n`);
-  const cfg = resolveSearchConfig({ ...host(), vault: tmp, configPath });
+  const cfg = resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath });
   expect(cfg.shutdownGraceMs).toBe(0);
 });
 
@@ -507,54 +539,55 @@ test("grace of 0 disables the await window", () => {
 test("the per-session pool cap defaults off and resolves from config and env", () => {
   writeFileSync(configPath, `vault: "${tmp}"\n`);
   expect(
-    resolveSearchConfig({ ...host(), vault: tmp, configPath }).recall.poolMaxPerSession,
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }).recall
+      .poolMaxPerSession,
   ).toBeUndefined();
 
   writeFileSync(configPath, `vault: "${tmp}"\nsearch_pool_max_per_session: "4"\n`);
-  expect(resolveSearchConfig({ ...host(), vault: tmp, configPath }).recall.poolMaxPerSession).toBe(
-    4,
-  );
+  expect(
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }).recall
+      .poolMaxPerSession,
+  ).toBe(4);
 
   process.env["OPEN_SECOND_BRAIN_SEARCH_POOL_MAX_PER_SESSION"] = "2";
-  expect(resolveSearchConfig({ ...host(), vault: tmp, configPath }).recall.poolMaxPerSession).toBe(
-    2,
-  );
+  expect(
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }).recall
+      .poolMaxPerSession,
+  ).toBe(2);
 });
 
 test("a negative per-session pool cap is refused by the resolved-config validation", () => {
   writeFileSync(configPath, `vault: "${tmp}"\nsearch_pool_max_per_session: "-1"\n`);
-  expect(() => resolveSearchConfig({ ...host(), vault: tmp, configPath })).toThrow(
-    /search_pool_max_per_session/,
-  );
+  expect(() =>
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }),
+  ).toThrow(/search_pool_max_per_session/);
 });
 
 test("a non-integer per-session pool cap is refused", () => {
   writeFileSync(configPath, `vault: "${tmp}"\nsearch_pool_max_per_session: "2.5"\n`);
-  expect(() => resolveSearchConfig({ ...host(), vault: tmp, configPath })).toThrow(
-    /search_pool_max_per_session/,
-  );
+  expect(() =>
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }),
+  ).toThrow(/search_pool_max_per_session/);
 });
 
 test("the resolved field is absent at the off default and present when positive", () => {
   writeFileSync(configPath, `vault: "${tmp}"\n`);
-  const off = resolveSearchConfig({ ...host(), vault: tmp, configPath }).recall;
+  const off = resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }).recall;
   // Spread-omitted at 0: exact-shape assertions on the resolved config
   // keep holding, exactly like the other opt-in recall fields.
   expect(Object.keys(off)).not.toContain("poolMaxPerSession");
 
   writeFileSync(configPath, `vault: "${tmp}"\nsearch_pool_max_per_session: "3"\n`);
-  const on = resolveSearchConfig({ ...host(), vault: tmp, configPath }).recall as unknown as Record<
-    string,
-    unknown
-  >;
+  const on = resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath })
+    .recall as unknown as Record<string, unknown>;
   expect(on["poolMaxPerSession"]).toBe(3);
 });
 
 test("a pool-cap change re-keys the config fingerprint and the per-query cache key", () => {
   writeFileSync(configPath, `vault: "${tmp}"\n`);
-  const off = resolveSearchConfig({ ...host(), vault: tmp, configPath });
+  const off = resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath });
   writeFileSync(configPath, `vault: "${tmp}"\nsearch_pool_max_per_session: "2"\n`);
-  const on = resolveSearchConfig({ ...host(), vault: tmp, configPath });
+  const on = resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath });
 
   // A results-affecting knob must invalidate cached rows: the fingerprint
   // string differs, so a cached row computed under the old knob value can
@@ -578,7 +611,7 @@ test("a pool-cap change re-keys the config fingerprint and the per-query cache k
   // from that pool), but the value still keys both caches, so a change
   // around that boundary can never serve a stale cached row.
   writeFileSync(configPath, `vault: "${tmp}"\nsearch_pool_max_per_session: "10000"\n`);
-  const huge = resolveSearchConfig({ ...host(), vault: tmp, configPath });
+  const huge = resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath });
   expect(configFingerprint(huge)).not.toBe(configFingerprint(off));
   expect(buildCacheKey({ ...base, poolMaxPerSession: 10_000 }, "p", "fp")).not.toBe(
     buildCacheKey(base, "p", "fp"),
@@ -610,9 +643,10 @@ test("the bench pin names the trust gate mode, and the dead legacy field is refu
 
 test("an override carrying an invalid trust gate mode is refused by the resolver", () => {
   writeFileSync(configPath, `vault: "${tmp}"\n`);
-  const base = resolveSearchConfig({ ...host(), vault: tmp, configPath });
+  const base = resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath });
   expect(() =>
     resolveSearchConfig({
+      searchOperations,
       ...host(),
       vault: tmp,
       configPath,
@@ -625,7 +659,12 @@ test("an override carrying an invalid trust gate mode is refused by the resolver
 
 test("the trust gate mode defaults off and stays absent from the resolved recall config", () => {
   writeFileSync(configPath, `vault: "${tmp}"\n`);
-  const recall = resolveSearchConfig({ ...host(), vault: tmp, configPath }).recall;
+  const recall = resolveSearchConfig({
+    searchOperations,
+    ...host(),
+    vault: tmp,
+    configPath,
+  }).recall;
   expect(recall.searchTrustGateMode).toBeUndefined();
   // Spread-omitted at off: exact-shape assertions on the resolved config
   // keep holding, exactly like the other opt-in recall fields.
@@ -635,29 +674,34 @@ test("the trust gate mode defaults off and stays absent from the resolved recall
 test("an explicit trust gate mode resolves from config, env winning", () => {
   writeFileSync(configPath, `vault: "${tmp}"\nsearch_trust_gate_mode: "shadow"\n`);
   expect(
-    resolveSearchConfig({ ...host(), vault: tmp, configPath }).recall.searchTrustGateMode,
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }).recall
+      .searchTrustGateMode,
   ).toBe("shadow");
 
   writeFileSync(configPath, `vault: "${tmp}"\nsearch_trust_gate_mode: "enforce"\n`);
   expect(
-    resolveSearchConfig({ ...host(), vault: tmp, configPath }).recall.searchTrustGateMode,
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }).recall
+      .searchTrustGateMode,
   ).toBe("enforce");
 
   process.env["OPEN_SECOND_BRAIN_SEARCH_TRUST_GATE_MODE"] = "shadow";
   expect(
-    resolveSearchConfig({ ...host(), vault: tmp, configPath }).recall.searchTrustGateMode,
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }).recall
+      .searchTrustGateMode,
   ).toBe("shadow");
 });
 
 test("the legacy boolean maps true to enforce and false to off", () => {
   writeFileSync(configPath, `vault: "${tmp}"\nsearch_trust_gate_enabled: true\n`);
   expect(
-    resolveSearchConfig({ ...host(), vault: tmp, configPath }).recall.searchTrustGateMode,
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }).recall
+      .searchTrustGateMode,
   ).toBe("enforce");
 
   writeFileSync(configPath, `vault: "${tmp}"\nsearch_trust_gate_enabled: false\n`);
   expect(
-    resolveSearchConfig({ ...host(), vault: tmp, configPath }).recall.searchTrustGateMode,
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }).recall
+      .searchTrustGateMode,
   ).toBeUndefined();
 });
 
@@ -667,7 +711,8 @@ test("an explicit mode wins over the legacy boolean, including explicit off", ()
     `vault: "${tmp}"\nsearch_trust_gate_enabled: true\nsearch_trust_gate_mode: "off"\n`,
   );
   expect(
-    resolveSearchConfig({ ...host(), vault: tmp, configPath }).recall.searchTrustGateMode,
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }).recall
+      .searchTrustGateMode,
   ).toBeUndefined();
 
   writeFileSync(
@@ -675,7 +720,8 @@ test("an explicit mode wins over the legacy boolean, including explicit off", ()
     `vault: "${tmp}"\nsearch_trust_gate_enabled: false\nsearch_trust_gate_mode: "enforce"\n`,
   );
   expect(
-    resolveSearchConfig({ ...host(), vault: tmp, configPath }).recall.searchTrustGateMode,
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }).recall
+      .searchTrustGateMode,
   ).toBe("enforce");
 });
 
@@ -683,7 +729,7 @@ test("an invalid trust gate mode is refused naming the key in force", () => {
   writeFileSync(configPath, `vault: "${tmp}"\nsearch_trust_gate_mode: "measure"\n`);
   let err: SearchError | null = null;
   try {
-    resolveSearchConfig({ ...host(), vault: tmp, configPath });
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath });
   } catch (e) {
     err = e as SearchError;
   }
@@ -696,7 +742,7 @@ test("an invalid trust gate mode is refused naming the key in force", () => {
   process.env["OPEN_SECOND_BRAIN_SEARCH_TRUST_GATE_MODE"] = "maybe";
   let envMessage = "";
   try {
-    resolveSearchConfig({ ...host(), vault: tmp, configPath });
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath });
   } catch (e) {
     envMessage = (e as Error).message;
   }
@@ -707,18 +753,18 @@ test("an invalid trust gate mode is refused naming the key in force", () => {
 test("an invalid legacy trust gate boolean from the env names the env var", () => {
   writeFileSync(configPath, `vault: "${tmp}"\n`);
   process.env["OPEN_SECOND_BRAIN_SEARCH_TRUST_GATE"] = "yes";
-  expect(() => resolveSearchConfig({ ...host(), vault: tmp, configPath })).toThrow(
-    "OPEN_SECOND_BRAIN_SEARCH_TRUST_GATE must be",
-  );
+  expect(() =>
+    resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath }),
+  ).toThrow("OPEN_SECOND_BRAIN_SEARCH_TRUST_GATE must be");
 });
 
 test("a trust gate mode change re-keys the config fingerprint", () => {
   writeFileSync(configPath, `vault: "${tmp}"\n`);
-  const off = resolveSearchConfig({ ...host(), vault: tmp, configPath });
+  const off = resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath });
   writeFileSync(configPath, `vault: "${tmp}"\nsearch_trust_gate_mode: "shadow"\n`);
-  const shadow = resolveSearchConfig({ ...host(), vault: tmp, configPath });
+  const shadow = resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath });
   writeFileSync(configPath, `vault: "${tmp}"\nsearch_trust_gate_mode: "enforce"\n`);
-  const enforce = resolveSearchConfig({ ...host(), vault: tmp, configPath });
+  const enforce = resolveSearchConfig({ searchOperations, ...host(), vault: tmp, configPath });
 
   // The mode decides whether the gate excludes, so a change must
   // invalidate cached rows; the legacy boolean entry already re-keyed,

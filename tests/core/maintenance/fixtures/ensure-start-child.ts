@@ -16,6 +16,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { ensureVaultCurrent } from "../../../helpers/ensure-current.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../../helpers/search-ports.ts";
 
 const [vault, configPath, barrier] = process.argv.slice(2) as [string, string, string];
 writeFileSync(`${barrier}.ready-${process.pid}`, "");
@@ -31,6 +32,7 @@ while (!existsSync(barrier)) {
   await Bun.sleep(5);
 }
 const result = await ensureVaultCurrent(vault, {
+  searchOperations,
   platformDirsEnv: processDirsEnv(),
   protectToOwner: restrictToOwner,
   background: true,

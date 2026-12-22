@@ -46,6 +46,7 @@ import { UNTRUSTED_SOURCE_FRONTMATTER_KEY } from "../../src/core/rules/trust/unt
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -115,6 +116,7 @@ describe("the quarantine is real, and it is opt-in", () => {
   test("the resolved default leaves the retrieval trust gate off", () => {
     expect(
       resolveSearchConfig({
+        searchOperations,
         configPath: defaultConfigPath(),
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -170,6 +172,7 @@ describe("no surface claims more than that", () => {
     // than shipping a description that has quietly become understated.
     expect(
       resolveSearchConfig({
+        searchOperations,
         configPath: defaultConfigPath(),
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),

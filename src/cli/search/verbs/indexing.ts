@@ -12,29 +12,17 @@ import { dirname } from "node:path";
 
 import { formatDegradationNotice } from "../../../core/integrity/index.ts";
 import {
-  recordFreshenOutcome,
-  releaseFreshen,
-  settleFreshenPending,
-} from "../../../core/search/freshen.ts";
+  SearchError,
+  type ChunkWindowCensus,
+  type IndexStats,
+  type IndexVaultOptions,
+  type SearchGroupsOf,
+} from "../../../core/search/index.ts";
 import {
   createSafeguard,
   resolveSafeguardTimeoutMs,
   SafeguardAbortError,
 } from "../../../core/brain/policy/index.ts";
-import {
-  chunkWindowDiagnosticCode,
-  indexVault,
-  reindexVault,
-  SearchError,
-  serializeChunkWindowCensus,
-} from "../../../core/search/search-config.ts";
-import type {
-  ChunkWindowCensus,
-  IndexStats,
-  IndexVaultOptions,
-} from "../../../core/search/search-config.ts";
-import { describeKeptParkedIndex } from "../../../core/search/parked-index.ts";
-import { healIndex } from "../../../core/search/self-heal.ts";
 import {
   recordSelfHealOutcome,
   SELF_HEAL_REINDEX_OUTCOME,
@@ -159,6 +147,14 @@ function reportIndexRun(
   cfg: ResolvedSearchConfig,
   argv: ReadonlyArray<string>,
   jsonRequested: boolean,
+  {
+    chunkWindowDiagnosticCode,
+    describeKeptParkedIndex,
+    serializeChunkWindowCensus,
+  }: Pick<
+    SearchGroupsOf<"render" | "index">,
+    "chunkWindowDiagnosticCode" | "describeKeptParkedIndex" | "serializeChunkWindowCensus"
+  >,
 ): void {
   const complete = indexIsComplete(stats);
   const exitCode = stats.eventAnchorsPending > 0 ? EVENT_ANCHORS_PENDING : INDEX_BUILT;
@@ -168,7 +164,10 @@ function reportIndexRun(
     // it. Absent whenever the run left the index incomplete.
     process.stdout.write(
       JSON.stringify({
-        ...(jsonForStats(stats, cfg) as Record<string, unknown>),
+        ...(jsonForStats(stats, cfg, {
+          serializeChunkWindowCensus,
+          chunkWindowDiagnosticCode,
+        }) as Record<string, unknown>),
         ...(complete ? nextCommandField(exitCode) : {}),
       }) + "\n",
     );
@@ -184,7 +183,7 @@ function reportIndexRun(
   if (stats.chunkWindow !== undefined) codes.push(chunkWindowDiagnosticCode(stats.chunkWindow));
   if (complete) codes.push(exitCode);
   emitNextSteps(codes, searchAdvisoryStream(argv, jsonRequested));
-  reportKeptParkedIndexes(stats);
+  reportKeptParkedIndexes(stats, { describeKeptParkedIndex });
 }
 
 /**
@@ -194,7 +193,10 @@ function reportIndexRun(
  * the run says - a file that stays beside the index is named, sized and
  * explained rather than left to be found by the next person who looks.
  */
-function reportKeptParkedIndexes(stats: IndexStats): void {
+function reportKeptParkedIndexes(
+  stats: IndexStats,
+  { describeKeptParkedIndex }: Pick<SearchGroupsOf<"index">, "describeKeptParkedIndex">,
+): void {
   for (const parked of stats.keptParkedIndexes ?? []) {
     process.stderr.write(`search index rebuilt: ${describeKeptParkedIndex(parked)}\n`);
   }
@@ -217,10 +219,18 @@ export async function cmdSearchIndex(argv: ReadonlyArray<string>): Promise<numbe
   if (freshenToken !== undefined) {
     return runFreshenChild(flags, freshenToken, flagString(flags, "freshen-state"));
   }
-  const cfg = resolveConfig(flags);
+  const cfg = await resolveConfig(flags);
 
   const verbose = flagBoolean(flags, "verbose");
   const observation = observeIndexRun(flags, "index");
+  // Loaded before the handle exists: a load that fails between
+  // `onInterrupt()` and the `try` would leave its listeners behind.
+  const {
+    indexVault,
+    chunkWindowDiagnosticCode,
+    describeKeptParkedIndex,
+    serializeChunkWindowCensus,
+  } = await (await import("../../../core/search/index.ts")).openSearch().groups("render", "index");
   const interrupt = onInterrupt(OPERATION.reindex);
   let stats: IndexStats;
   try {
@@ -250,7 +260,11 @@ export async function cmdSearchIndex(argv: ReadonlyArray<string>): Promise<numbe
     interrupt.release();
   }
 
-  reportIndexRun(stats, cfg, argv, flagBoolean(flags, "json"));
+  reportIndexRun(stats, cfg, argv, flagBoolean(flags, "json"), {
+    chunkWindowDiagnosticCode,
+    describeKeptParkedIndex,
+    serializeChunkWindowCensus,
+  });
   return 0;
 }
 
@@ -296,29 +310,35 @@ async function runFreshenChild(
   // (a config that never resolved, a lock it did not get, a pass that
   // threw) leaves the marker exactly as it stands for the next run.
   let mainPassCompleted = false;
-  const runIncrementalPass = async (): Promise<void> => {
-    if (cfg === undefined || stateDir === undefined) return;
-    const passStartedAt = Date.now();
-    const stats = await indexVault(cfg, {
-      embeddings: cfg.freshen?.embeddings === true,
-    });
-    recordFreshenOutcome(cfg.vault, stateDir, {
-      outcome: "completed",
-      durationMs: Date.now() - passStartedAt,
-      changed: stats.added + stats.updated + stats.deleted,
-    });
-  };
+  // The claim's own operations first; the indexer is loaded inside the
+  // `try`, so a load that fails is recorded and the claim still goes.
+  const { recordFreshenOutcome, settleFreshenPending, releaseFreshen } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .maintenance();
+  let runPass: ((passStartedAt: number) => Promise<void>) | undefined;
   try {
-    cfg = resolveConfig(flags);
-    stateDir ??= dirname(cfg.dbPath);
-    const stats = await indexVault(cfg, {
-      embeddings: cfg.freshen?.embeddings === true,
-    });
-    recordFreshenOutcome(cfg.vault, stateDir, {
-      outcome: "completed",
-      durationMs: Date.now() - startedAt,
-      changed: stats.added + stats.updated + stats.deleted,
-    });
+    const config = await resolveConfig(flags);
+    cfg = config;
+    const recordDir = stateDir ?? dirname(config.dbPath);
+    stateDir = recordDir;
+    const { indexVault } = await (
+      await import("../../../core/search/index.ts")
+    )
+      .openSearch()
+      .index();
+    runPass = async (passStartedAt) => {
+      const stats = await indexVault(config, {
+        embeddings: config.freshen?.embeddings === true,
+      });
+      recordFreshenOutcome(config.vault, recordDir, {
+        outcome: "completed",
+        durationMs: Date.now() - passStartedAt,
+        changed: stats.added + stats.updated + stats.deleted,
+      });
+    };
+    await runPass(startedAt);
     mainPassCompleted = true;
     return 0;
   } catch (e) {
@@ -335,10 +355,11 @@ async function runFreshenChild(
     return 1;
   } finally {
     if (stateDir !== undefined) {
-      if (mainPassCompleted) {
+      const extraPass = runPass;
+      if (mainPassCompleted && extraPass !== undefined) {
         const extraStartedAt = Date.now();
         try {
-          await settleFreshenPending(stateDir, startedAt, runIncrementalPass);
+          await settleFreshenPending(stateDir, startedAt, () => extraPass(Date.now()));
         } catch (e) {
           // The extra pass is best-effort: a failure in it is recorded
           // like any run failure, at its real duration, and an
@@ -421,12 +442,32 @@ export async function cmdSearchReindex(argv: ReadonlyArray<string>): Promise<num
   // `resolveConfig` used to run outside it, so a self-heal child that died
   // on an unresolvable `--config` left its parent's spawn row unpaired -
   // evidence a reader was told to interpret as a child that vanished.
-  const cfg = resolveSelfHealConfig(flags, selfHeal, startedAt);
+  const cfg = await resolveSelfHealConfig(flags, selfHeal, startedAt);
   const observation = observeIndexRun(flags, "reindex");
   const interrupt = onInterrupt(OPERATION.reindex);
   let stats: IndexStats | null;
   let migrated = false;
+  let report: (run: IndexStats) => void;
   try {
+    // Inside the `try`: a load that fails is a failed run like any other,
+    // so its listeners go and a self-heal run records it.
+    const {
+      reindexVault,
+      healIndex,
+      chunkWindowDiagnosticCode,
+      describeKeptParkedIndex,
+      serializeChunkWindowCensus,
+    } = await (
+      await import("../../../core/search/index.ts")
+    )
+      .openSearch()
+      .groups("maintenance", "render", "index");
+    report = (run) =>
+      reportIndexRun(run, cfg, argv, flagBoolean(flags, "json"), {
+        chunkWindowDiagnosticCode,
+        describeKeptParkedIndex,
+        serializeChunkWindowCensus,
+      });
     const reindexOpts: IndexVaultOptions = {
       safeguard: reindexSafeguard(flags),
       embeddings: flagBoolean(flags, "embeddings"),
@@ -434,7 +475,7 @@ export async function cmdSearchReindex(argv: ReadonlyArray<string>): Promise<num
       signal: interrupt.signal,
       // The release step the rebuild prints names the index this rebuild
       // acts on: the target the caller resolved, carried in.
-      target: resolveParkedTarget(cfg),
+      target: await resolveParkedTarget(cfg),
       onFile: flagBoolean(flags, "verbose")
         ? (e) => process.stderr.write(`${e.kind}\t${e.path}\n`)
         : undefined,
@@ -493,7 +534,7 @@ export async function cmdSearchReindex(argv: ReadonlyArray<string>): Promise<num
     );
     return 0;
   }
-  reportIndexRun(stats, cfg, argv, flagBoolean(flags, "json"));
+  report(stats);
   return 0;
 }
 
@@ -512,13 +553,13 @@ export async function cmdSearchReindex(argv: ReadonlyArray<string>): Promise<num
  * The error is always rethrown, unchanged: this adds a row, it does not
  * soften a failure.
  */
-function resolveSelfHealConfig(
+async function resolveSelfHealConfig(
   flags: SearchVerbFlags,
   selfHealRunId: string | undefined,
   startedAt: number,
-): ResolvedSearchConfig {
+): Promise<ResolvedSearchConfig> {
   try {
-    return resolveConfig(flags);
+    return await resolveConfig(flags);
   } catch (err) {
     const vault = flagString(flags, "vault");
     if (selfHealRunId !== undefined && vault !== undefined) {
@@ -553,7 +594,13 @@ function describeFailure(err: unknown): string {
  * the model cannot read whole, so this exit is not the run's terminal
  * state either.
  */
-function serializeChunkWindow(census: ChunkWindowCensus): Record<string, unknown> {
+function serializeChunkWindow(
+  census: ChunkWindowCensus,
+  {
+    serializeChunkWindowCensus,
+    chunkWindowDiagnosticCode,
+  }: Pick<SearchGroupsOf<"render">, "serializeChunkWindowCensus" | "chunkWindowDiagnosticCode">,
+): Record<string, unknown> {
   return {
     ...serializeChunkWindowCensus(census),
     ...nextCommandField(chunkWindowDiagnosticCode(census)),
@@ -585,7 +632,14 @@ function describeChunkWindow(census: ChunkWindowCensus): string {
   );
 }
 
-function jsonForStats(stats: IndexStats, cfg: ResolvedSearchConfig): unknown {
+function jsonForStats(
+  stats: IndexStats,
+  cfg: ResolvedSearchConfig,
+  {
+    serializeChunkWindowCensus,
+    chunkWindowDiagnosticCode,
+  }: Pick<SearchGroupsOf<"render">, "serializeChunkWindowCensus" | "chunkWindowDiagnosticCode">,
+): unknown {
   return {
     stats: {
       added: stats.added,
@@ -610,7 +664,12 @@ function jsonForStats(stats: IndexStats, cfg: ResolvedSearchConfig): unknown {
       // nothing was counted.
       ...(stats.chunkWindow === undefined
         ? {}
-        : { chunk_window: serializeChunkWindow(stats.chunkWindow) }),
+        : {
+            chunk_window: serializeChunkWindow(stats.chunkWindow, {
+              serializeChunkWindowCensus,
+              chunkWindowDiagnosticCode,
+            }),
+          }),
     },
     errors: stats.errors.map((e) => ({ path: e.path, message: e.message })),
     // Unit F. Conditional so a vault with no malformed frontmatter emits

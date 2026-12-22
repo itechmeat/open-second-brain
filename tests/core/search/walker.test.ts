@@ -10,6 +10,7 @@ import {
   writeSymlink,
   makeConfig,
 } from "../../helpers/search-fixtures.ts";
+import { walkScope } from "../../helpers/search-ports.ts";
 
 let vault: string;
 let cleanup: () => void;
@@ -26,7 +27,7 @@ afterEach(() => {
 
 function collect(cfg: ReturnType<typeof makeConfig>): string[] {
   const out: string[] = [];
-  for (const f of walkVault(cfg)) out.push(f.relPath);
+  for (const f of walkVault(cfg, walkScope)) out.push(f.relPath);
   return out.toSorted();
 }
 

@@ -47,8 +47,9 @@ import { partitionRecords, switchDevice } from "../store-only/fixtures.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
 import { createPermissionWarningWriter } from "../../../../src/core/runtime/permission-warnings.ts";
+import { searchOperations } from "../../../helpers/search-ports.ts";
 
 const DENY_ALL = "version: 1\ndefault_action: deny\n";
 const ALLOW_ALL = "version: 1\ndefault_action: allow\n";
@@ -366,6 +367,7 @@ describe("a switched machine whose store cannot be opened", () => {
 
 function doctorContext(e: StoreEnv): DoctorCheckContext {
   return {
+    searchOperations,
     policy: testRulePolicy,
     protectToOwner: restrictToOwner,
     readIndexStamp: attestationIndexStamp,

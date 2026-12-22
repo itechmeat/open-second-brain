@@ -28,6 +28,7 @@ import { SecretReferenceError } from "../../../src/core/brain/secrets/secret-ref
 import { fakeCredential } from "../../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 const NIM_KEY = fakeCredential("secret-", "123");
 
@@ -234,6 +235,7 @@ test("a store-held probe name answers ahead of the environment", () => {
   withEnvKey("embed_key", ENV_PROBE_KEY, () => {
     const expanded = expandRegisteredProvider("nvidia-nim", [probeProfile], process.env, {
       protectToOwner: restrictToOwner,
+      resolveMergedValue: searchOperations.resolveMergedValue,
       secretsVault: vault,
     });
     expect(expanded?.apiKey).toBe(STORED_PROBE_KEY);
@@ -247,7 +249,11 @@ test("a probe entry written as a reference resolves through the store", () => {
     "nvidia-nim",
     [{ ...nim, envKey: EMBED_KEY_REF }],
     {},
-    { protectToOwner: restrictToOwner, secretsVault: vault },
+    {
+      protectToOwner: restrictToOwner,
+      resolveMergedValue: searchOperations.resolveMergedValue,
+      secretsVault: vault,
+    },
   );
   expect(expanded?.apiKey).toBe(STORED_PROBE_KEY);
 });
@@ -259,6 +265,7 @@ test("plain env probing is byte-identical with and without a custody vault", () 
     });
     const routed = expandRegisteredProvider("nvidia-nim", [probeProfile], process.env, {
       protectToOwner: restrictToOwner,
+      resolveMergedValue: searchOperations.resolveMergedValue,
       secretsVault: vault,
     });
     expect(routed).toEqual(plain);
@@ -272,7 +279,11 @@ test("an unresolvable reference probe surfaces the named resolver error", () => 
       "nvidia-nim",
       [{ ...nim, envKey: ABSENT_EMBED_REF }],
       {},
-      { protectToOwner: restrictToOwner, secretsVault: vault },
+      {
+        protectToOwner: restrictToOwner,
+        resolveMergedValue: searchOperations.resolveMergedValue,
+        secretsVault: vault,
+      },
     ),
   ).toThrow(SecretReferenceError);
 });
@@ -283,6 +294,7 @@ test("resolution through the probe does not mutate the custody store", () => {
   const before = readFileSync(storePath, "utf8");
   expandRegisteredProvider("nvidia-nim", [probeProfile], process.env, {
     protectToOwner: restrictToOwner,
+    resolveMergedValue: searchOperations.resolveMergedValue,
     secretsVault: vault,
   });
   expect(readFileSync(storePath, "utf8")).toBe(before);
@@ -304,6 +316,7 @@ describe("resolveSearchConfig probes a registered provider through the store", (
     // environment through the full config resolution too.
     withEnvKey("embed_key", ENV_PROBE_KEY, () => {
       const cfg = resolveSearchConfig({
+        searchOperations,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault,
@@ -319,6 +332,7 @@ describe("resolveSearchConfig probes a registered provider through the store", (
     addProviderProfile(vault, { ...probeProfile, envKey: EMBED_KEY_REF });
     storeProbeKey();
     const cfg = resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -331,6 +345,7 @@ describe("resolveSearchConfig probes a registered provider through the store", (
     addProviderProfile(vault, probeProfile);
     withEnvKey("embed_key", ENV_PROBE_KEY, () => {
       const cfg = resolveSearchConfig({
+        searchOperations,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault,
@@ -353,6 +368,7 @@ describe("resolveSearchConfig probes a registered provider through the store", (
     try {
       expect(() =>
         resolveSearchConfig({
+          searchOperations,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           vault,
@@ -368,6 +384,7 @@ describe("resolveSearchConfig probes a registered provider through the store", (
     addProviderProfile(vault, { ...probeProfile, envKey: SPACED_EMBED_REF });
     expect(() =>
       resolveSearchConfig({
+        searchOperations,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault,
@@ -386,6 +403,7 @@ describe("resolveSearchConfig probes a registered provider through the store", (
     rmSync(join(secretsDir(vault, restrictToOwner), "keyfile"));
     expect(() =>
       resolveSearchConfig({
+        searchOperations,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault,
@@ -400,6 +418,7 @@ describe("resolveSearchConfig probes a registered provider through the store", (
     // probe beside it resolved.
     storeProbeKey();
     const cfg = resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -417,6 +436,7 @@ describe("resolveSearchConfig probes a registered provider through the store", (
     storeProbeKey();
     withEnvKey("rerank_key_var", EMBED_KEY_REF, () => {
       const cfg = resolveSearchConfig({
+        searchOperations,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault,
@@ -433,6 +453,7 @@ describe("resolveSearchConfig probes a registered provider through the store", (
   test("a plain explicit and rerank key pass through byte-identically", () => {
     withEnvKey("rerank_key_var", ENV_PROBE_KEY, () => {
       const cfg = resolveSearchConfig({
+        searchOperations,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault,

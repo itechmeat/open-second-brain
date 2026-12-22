@@ -19,7 +19,6 @@ import { setExpiration } from "../../../src/core/rules/expiration-set.ts";
 import { planAuthoredAtBackfill } from "../../../src/core/brain/authored-at-backfill.ts";
 import { mergeChainDanglingCheck } from "../../../src/core/brain/doctor/merge-chain-check.ts";
 import type { DoctorIssue } from "../../../src/core/brain/types.ts";
-import { retargetWikilinks } from "../../../src/core/upkeep/page-dedup.ts";
 import { lintConsolidate } from "../../../src/core/upkeep/lint-consolidate.ts";
 import { mergePreferences } from "../../../src/core/rules/merge.ts";
 import {
@@ -31,7 +30,7 @@ import {
   listPending,
   rejectPending,
   stagePendingSignal,
-} from "../../../src/core/brain/pending.ts";
+} from "../../helpers/pending-signals.ts";
 import { loadPreference, writePreference } from "../../../src/core/rules/preference.ts";
 import { writePreferencePageText } from "../../../src/core/rules/preference-page-write.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
@@ -55,6 +54,8 @@ import {
   partitionRecords,
   switchDevice,
 } from "./store-only/fixtures.ts";
+
+const { retargetWikilinks } = testRulePolicy;
 
 let env: StoreEnv | undefined;
 
@@ -336,7 +337,9 @@ describe("preference page writers once switched", () => {
     // The canonical lives in the fold, with no page file: not dangling.
     const issues: DoctorIssue[] = [];
     mergeChainDanglingCheck.run(
-      { vault: env.vault } as unknown as Parameters<typeof mergeChainDanglingCheck.run>[0],
+      { vault: env.vault, policy: testRulePolicy } as unknown as Parameters<
+        typeof mergeChainDanglingCheck.run
+      >[0],
       { issues, uncertain: [] },
     );
     expect(issues).toEqual([]);
@@ -344,6 +347,7 @@ describe("preference page writers once switched", () => {
     // (`lint-consolidate.ts`, `demote-stale-stable`) would otherwise add its
     // fixes to this count once the real clock passes the pages' age.
     const report = lintConsolidate(env.vault, {
+      policy: testRulePolicy,
       apply: true,
       now: new Date("2026-11-15T00:00:00Z"),
     });
@@ -389,7 +393,7 @@ describe("preference page writers once switched", () => {
     writeFileSync(explicit, `vault: ${env.vault}\ndevice_id: dev-a\n`);
     const issues: DoctorIssue[] = [];
     mergeChainDanglingCheck.run(
-      { vault: env.vault, configPath: explicit } as unknown as Parameters<
+      { vault: env.vault, configPath: explicit, policy: testRulePolicy } as unknown as Parameters<
         typeof mergeChainDanglingCheck.run
       >[0],
       { issues, uncertain: [] },
@@ -476,7 +480,7 @@ describe("lint consolidation once switched", () => {
       ].join("\n"),
     );
     setMergedInto(env.vault, "pref-b", "pref-c");
-    const report = lintConsolidate(env.vault, { apply: true });
+    const report = lintConsolidate(env.vault, { policy: testRulePolicy, apply: true });
     expect(report.fixes.map((f) => [f.from, f.to])).toContainEqual(["pref-b", "pref-c"]);
     const prose = readPreferences({ vault: env.vault }, preferencePageProse).find(
       (p) => p.id === "pref-prose",

@@ -16,7 +16,7 @@ import { defaultConfigPath } from "../../../core/config.ts";
  */
 
 import { isoSecond } from "../../../core/brain/time.ts";
-import { SearchError } from "../../../core/search/types.ts";
+import { SearchError } from "../../../core/search/index.ts";
 import { TRANSPORT_REACH } from "../../../core/graph/transport-reach.ts";
 import { gatedOwnerScopeView } from "../../../core/brain/owner-scope-view.ts";
 import { everyArtifactRefView } from "../../../core/brain/artifact-ref-view.ts";
@@ -24,7 +24,6 @@ import { reachView } from "../../../core/brain/reach-view.ts";
 import { resolveAgentName, resolveDeviceId } from "../../../core/config.ts";
 import { listContextPackEvidence } from "../../../core/delivery/context-pack-evidence.ts";
 import { listContextPackOutcomes } from "../../../core/delivery/context-pack-outcome.ts";
-import { parseTimeBounds } from "../../../core/search/time-range.ts";
 import {
   brainVerbContext,
   fail,
@@ -111,6 +110,11 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
   // Each operation loads the groups it reads.
   const claimsHandle = (await import("../../../core/claims/index.ts")).openClaims();
 
+  const { parseTimeBounds } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .timeRange();
   try {
     switch (op) {
       case "ingest": {
@@ -184,13 +188,18 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
         return 0;
       }
       case "slots": {
-        const { computeTruthStateWithConflicts, normalizeEntityName, readClaimEvents } =
-          await claimsHandle.groups("entityNames", "ledger", "truth");
+        const { computeTruthStateWithConflicts, readClaimEvents } = await claimsHandle.groups(
+          "ledger",
+          "truth",
+        );
         const state = computeTruthStateWithConflicts(readClaimEvents(vault).events);
         const entityFilter = flags["entity"] as string | undefined;
-        const slots = state.slots.filter(
-          (s) => entityFilter === undefined || s.entity === normalizeEntityName(entityFilter),
-        );
+        let slots = state.slots;
+        if (entityFilter !== undefined) {
+          const { normalizeEntityName } = await claimsHandle.entityNames();
+          const entity = normalizeEntityName(entityFilter);
+          slots = slots.filter((s) => s.entity === entity);
+        }
         if (asJson) {
           okJson({ events: state.events, slots });
         } else {

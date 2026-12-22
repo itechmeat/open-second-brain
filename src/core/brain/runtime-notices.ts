@@ -26,6 +26,7 @@
  */
 
 import { pathPresent } from "../vault-unexaminable.ts";
+import type { SearchConfigOperations, SearchGroupsOf } from "../search/index.ts";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
@@ -36,8 +37,6 @@ import { join } from "node:path";
 
 import lockfile from "proper-lockfile";
 
-import { resolveSearchConfig } from "../search/search-config.ts";
-import { indexBuildDetails, readIndexBuild } from "../search/build-progress.ts";
 import { checkVaultWriteable } from "../doctor.ts";
 import { NEXT_COMMAND_KEY, nextCommandField, type NextCommandField } from "./next-step.ts";
 import { BRAIN_ROOT_REL } from "./paths.ts";
@@ -62,7 +61,11 @@ import type { AutoMigrationFailure } from "../store-migration/auto-state.ts";
 import type { GateDecision } from "../store-migration/gate-decision.ts";
 import { gatherGate, stoppedGateOf } from "../store-migration/gate-state.ts";
 import type { OwnerProtection } from "./secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import {
+  requirePolicyOperations,
+  MissingOperationError,
+  type PlatformDirsEnv,
+} from "../paths/index.ts";
 
 export type RuntimeNoticeSeverity = "info" | "warning";
 
@@ -90,6 +93,8 @@ function notice(code: string, severity: RuntimeNoticeSeverity, message: string):
 
 export interface RuntimeNoticeOptions {
   readonly protectToOwner: OwnerProtection;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly env?: Record<string, string | undefined>;
   /**
@@ -115,19 +120,49 @@ export function collectRuntimeNotices(
   vault: string,
   opts: RuntimeNoticeOptions,
   configPath: string,
+  {
+    SEARCH_CONFIG_MEMBERS,
+    resolveSearchConfig,
+    readIndexBuild,
+    indexBuildDetails,
+  }: Pick<
+    SearchGroupsOf<"config" | "progress">,
+    "SEARCH_CONFIG_MEMBERS" | "resolveSearchConfig" | "readIndexBuild" | "indexBuildDetails"
+  >,
 ): RuntimeNotice[] {
   // The notices never query a process identity (see `withGateJudge`).
-  return withGateJudge("cheap", () => collectRuntimeNoticesJudged(vault, opts, configPath));
+  return withGateJudge("cheap", () =>
+    collectRuntimeNoticesJudged(vault, opts, configPath, {
+      SEARCH_CONFIG_MEMBERS,
+      resolveSearchConfig,
+      readIndexBuild,
+      indexBuildDetails,
+    }),
+  );
 }
 
 function collectRuntimeNoticesJudged(
   vault: string,
   opts: RuntimeNoticeOptions,
   configPath: string,
+  {
+    SEARCH_CONFIG_MEMBERS,
+    resolveSearchConfig,
+    readIndexBuild,
+    indexBuildDetails,
+  }: Pick<
+    SearchGroupsOf<"config" | "progress">,
+    "SEARCH_CONFIG_MEMBERS" | "resolveSearchConfig" | "readIndexBuild" | "indexBuildDetails"
+  >,
 ): RuntimeNotice[] {
   const env = opts.env ?? process.env;
   const optOut = env["OPEN_SECOND_BRAIN_RUNTIME_NOTICES"]?.trim().toLowerCase();
   if (optOut === "false" || optOut === "0") return [];
+  requirePolicyOperations(
+    opts.searchOperations,
+    SEARCH_CONFIG_MEMBERS.always,
+    "collectRuntimeNotices",
+  );
 
   const notices: RuntimeNotice[] = [];
 
@@ -276,6 +311,7 @@ function collectRuntimeNoticesJudged(
       vault,
       configPath,
       protectToOwner: opts.protectToOwner,
+      searchOperations: opts.searchOperations,
       platformDirsEnv: opts.platformDirsEnv,
     });
     const dbPath = config.dbPath;
@@ -342,7 +378,8 @@ function collectRuntimeNoticesJudged(
         ),
       );
     }
-  } catch {
+  } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     // best-effort
   }
 

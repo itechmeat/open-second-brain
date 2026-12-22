@@ -25,8 +25,8 @@
  * arrivals on the arm lane of the same receipts, reach-filtered to pages
  * the caller could read.
  *
- * The gate runs under a resolved tri-state mode
- * ({@link SEARCH_TRUST_GATE_MODE}, session-mining-economy t_05a0eaa4):
+ * The gate runs under a tri-state mode that search resolves
+ * (`src/core/search/trust-gate-mode.ts`, session-mining-economy t_05a0eaa4):
  * `enforce` excludes as described above, `shadow` runs the same
  * classification, excludes nothing and records every would-be refusal
  * with its structural reasons into the receipts, and `off` - the default
@@ -37,7 +37,6 @@
  */
 
 import type { FrontmatterMap } from "../../types.ts";
-import { envOrConfig, parseBool } from "../../validate.ts";
 import { excludeVerdict, keepVerdict, type RankAdjustVerdict } from "./rank-verdict.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../brain/types.ts";
 import { RETRIEVAL_TRUST_REFUSAL_LANE, type RetrievalTrustRefusal } from "./retrieval-receipts.ts";
@@ -57,63 +56,8 @@ export const RETRIEVAL_TRUST_EXCLUSION_REASON = Object.freeze({
   entityContamination: "entity_contamination",
 } as const);
 
-/**
- * The resolved posture of the gate (session-mining-economy, t_05a0eaa4):
- *   - `off`     - the gate does not run; ranking and the outcome shape
- *                 stay byte-identical,
- *   - `shadow`  - the classification runs, nothing is excluded, and every
- *                 would-be refusal is recorded with its structural reasons
- *                 into the receipts,
- *   - `enforce` - today's excluding behavior, made explicit.
- */
-export const SEARCH_TRUST_GATE_MODE = Object.freeze({
-  off: "off",
-  shadow: "shadow",
-  enforce: "enforce",
-} as const);
-
-export type SearchTrustGateMode =
-  (typeof SEARCH_TRUST_GATE_MODE)[keyof typeof SEARCH_TRUST_GATE_MODE];
-
-/** A mode under which the gate actually runs: shadow or enforce. */
-export type ActiveSearchTrustGateMode = Exclude<SearchTrustGateMode, "off">;
-
-/** True when `value` is one of the three mode tokens. */
-export function isSearchTrustGateMode(value: string): value is SearchTrustGateMode {
-  return (Object.values(SEARCH_TRUST_GATE_MODE) as string[]).includes(value);
-}
-
-/** Environment variable for the trust gate mode. */
-export const SEARCH_TRUST_GATE_MODE_ENV = "OPEN_SECOND_BRAIN_SEARCH_TRUST_GATE_MODE";
-/** Machine-config key for the trust gate mode. */
-export const SEARCH_TRUST_GATE_MODE_CONFIG = "search_trust_gate_mode";
-/** Environment variable of the legacy boolean enable flag. */
-export const SEARCH_TRUST_GATE_LEGACY_ENV = "OPEN_SECOND_BRAIN_SEARCH_TRUST_GATE";
-/** Machine-config key of the legacy boolean enable flag. */
-export const SEARCH_TRUST_GATE_LEGACY_CONFIG = "search_trust_gate_enabled";
-
-/**
- * The legacy boolean enable flag, env over machine config, default
- * false. An invalid value is refused naming the key actually in force,
- * so an operator who set the env var is not sent to a config key they
- * never wrote.
- */
-export function resolveSearchTrustGateLegacyEnabled(input: {
-  readonly env?: NodeJS.ProcessEnv;
-  readonly config?: Readonly<Record<string, string>>;
-}): boolean {
-  const env = input.env ?? {};
-  const legacy = envOrConfig(
-    env,
-    input.config ?? {},
-    SEARCH_TRUST_GATE_LEGACY_ENV,
-    SEARCH_TRUST_GATE_LEGACY_CONFIG,
-  );
-  const inForce = env[SEARCH_TRUST_GATE_LEGACY_ENV]
-    ? SEARCH_TRUST_GATE_LEGACY_ENV
-    : SEARCH_TRUST_GATE_LEGACY_CONFIG;
-  return parseBool(legacy, false, inForce);
-}
+/** A mode under which the gate runs; `off`, the third of search's modes, never reaches it. */
+export type ActiveSearchTrustGateMode = "shadow" | "enforce";
 
 export interface RetrievalTrustVerdict {
   readonly quarantined: boolean;

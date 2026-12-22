@@ -13,26 +13,19 @@
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { loadBenchFixture } from "../../../core/search/bench/fixture.ts";
-import { BenchRefusalError } from "../../../core/search/bench/guards.ts";
 import {
   LONGMEMEVAL_SUITE_NAME,
-  loadLongMemEvalFixture,
-} from "../../../core/search/bench/longmemeval.ts";
-import { loadLocomoFixture } from "../../../core/search/bench/locomo.ts";
-import { loadReplayBenchFixture } from "../../../core/search/bench/replay.ts";
-import { runMemoryBench } from "../../../core/search/bench/phases.ts";
-import type {
-  BenchPinnedKnobs,
-  BenchReport,
-  BenchSampleRequest,
-  BenchSuiteLoad,
-  BenchSuiteRegistration,
-} from "../../../core/search/bench/types.ts";
+  type BenchPinnedKnobs,
+  type BenchReport,
+  type BenchSampleRequest,
+  type BenchSuiteLoad,
+  type BenchSuiteLoadOptions,
+  type BenchSuiteRegistration,
+} from "../../../core/search/index.ts";
 import { defaultConfigPath, resolveBenchJudgeCmd } from "../../../core/config.ts";
 import { BENCH_RUNS_REL } from "../../../core/brain/path-constants.ts";
 import { CliError, fail, parse } from "../helpers.ts";
-import { reindexStartInput } from "../../helpers.ts";
+import { reindexStartInput, searchConfigOperations } from "../../helpers.ts";
 import { benchHost } from "../bench-host.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
@@ -91,7 +84,14 @@ function runAllPass(report: BenchReport): boolean {
  * preserve.
  */
 const DEFAULT_SUITE_REGISTRATION: BenchSuiteRegistration = Object.freeze({
-  loader: (fixturePath: string): BenchSuiteLoad => ({ fixture: loadBenchFixture(fixturePath) }),
+  loader: async (fixturePath: string): Promise<BenchSuiteLoad> => {
+    const { loadBenchFixture } = await (
+      await import("../../../core/search/index.ts")
+    )
+      .openSearch()
+      .memoryBench();
+    return { fixture: loadBenchFixture(fixturePath) };
+  },
   capabilities: Object.freeze({ embeddings: false }),
 });
 
@@ -105,25 +105,45 @@ const BENCH_SUITES = new Map<string, BenchSuiteRegistration>([
   [
     "locomo",
     Object.freeze({
-      loader: (fixturePath: string): BenchSuiteLoad => ({
-        fixture: loadLocomoFixture(fixturePath),
-      }),
+      loader: async (fixturePath: string): Promise<BenchSuiteLoad> => {
+        const { loadLocomoFixture } = await (
+          await import("../../../core/search/index.ts")
+        )
+          .openSearch()
+          .memoryBench();
+        return { fixture: loadLocomoFixture(fixturePath) };
+      },
       capabilities: Object.freeze({ embeddings: false }),
     }),
   ],
   [
     LONGMEMEVAL_SUITE_NAME,
     Object.freeze({
-      loader: loadLongMemEvalFixture,
+      loader: async (
+        fixturePath: string,
+        options?: BenchSuiteLoadOptions,
+      ): Promise<BenchSuiteLoad> => {
+        const { loadLongMemEvalFixture } = await (
+          await import("../../../core/search/index.ts")
+        )
+          .openSearch()
+          .memoryBench();
+        return loadLongMemEvalFixture(fixturePath, options);
+      },
       capabilities: Object.freeze({ embeddings: true, sampling: true }),
     }),
   ],
   [
     "surfacing-replay",
     Object.freeze({
-      loader: (fixturePath: string): BenchSuiteLoad => ({
-        fixture: loadReplayBenchFixture(fixturePath),
-      }),
+      loader: async (fixturePath: string): Promise<BenchSuiteLoad> => {
+        const { loadReplayBenchFixture } = await (
+          await import("../../../core/search/index.ts")
+        )
+          .openSearch()
+          .memoryBench();
+        return { fixture: loadReplayBenchFixture(fixturePath) };
+      },
       capabilities: Object.freeze({ embeddings: false }),
     }),
   ],
@@ -440,7 +460,7 @@ export async function cmdBrainBench(argv: string[]): Promise<number> {
   // One dispatch for every suite: the registry entry owns loading and
   // declares what the suite may do; the capabilities and the loader's
   // conversion receipt ride BenchRunOptions.
-  const loaded = registration.loader(fixturePath, sample === undefined ? {} : { sample });
+  const loaded = await registration.loader(fixturePath, sample === undefined ? {} : { sample });
   const fixture = loaded.fixture;
   const runsDir = resolve(
     typeof flags["runs-dir"] === "string" && flags["runs-dir"].trim() !== ""
@@ -463,13 +483,20 @@ export async function cmdBrainBench(argv: string[]): Promise<number> {
   // - and every detail names the repair (--resume, a fresh run, a
   // writable --runs-dir). Any other error keeps propagating to the
   // dispatcher untouched.
+  const searchOperations = await searchConfigOperations(defaultConfigPath());
   let report: BenchReport;
+  const { runMemoryBench, BenchRefusalError } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .memoryBench();
   try {
     report = await runMemoryBench({
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
+      searchOperations,
       backgroundBuild: reindexStartInput(),
-      host: benchHost(),
+      host: await benchHost(),
       fixture,
       runsDir,
       ...(suite !== "" ? { suite } : {}),

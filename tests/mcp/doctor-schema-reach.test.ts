@@ -23,6 +23,7 @@ import { indexVault } from "../../src/core/search/indexer.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 const PREF = "Brain/preferences/pref-secret.md";
 
@@ -69,6 +70,7 @@ async function fixture(withSecret: boolean): Promise<Fixture> {
   bootstrapBrain(vault, { configPath });
   mkdirSync(join(vault, "Brain/preferences"), { recursive: true });
   const config = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault,

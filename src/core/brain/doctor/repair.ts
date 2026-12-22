@@ -45,6 +45,7 @@
  */
 
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import type { SearchConfigOperations } from "../../search/index.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
 import { basename, join } from "node:path";
 
@@ -58,9 +59,8 @@ import type { FrontmatterMap } from "../../types.ts";
 
 import { UnclassifiedRepairCodeError, requireMechanicalRepair } from "../applier-capability.ts";
 
-import { collectAllBasenames, requireBasenameReads } from "../notes/record-reads.ts";
-import type { BasenameReadPolicy } from "../notes/index.ts";
-import { runDoctor } from "./run.ts";
+import type { KnownBasenamesPort } from "./check.ts";
+import { requireDoctorPolicy, runDoctor } from "./run.ts";
 import { MARKDOWN_NEUTRALIZE_MODE } from "../text/neutralize-markdown.ts";
 import { scanDanglingWorkruns, WORKRUN_PHASE } from "../../dream/dream-workrun.ts";
 import {
@@ -176,7 +176,7 @@ interface Fixer {
     vault: string,
     item: RepairItem,
     platformDirsEnv: PlatformDirsEnv,
-    policy: BasenameReadPolicy,
+    policy: KnownBasenamesPort,
   ): AppliedFix | null;
   /**
    * The consent preview (t_b6bcd984): what `apply` would write to the
@@ -189,7 +189,7 @@ interface Fixer {
   preview?(
     vault: string,
     item: RepairItem,
-    policy: BasenameReadPolicy,
+    policy: KnownBasenamesPort,
   ): { before: string; after: string } | null;
 }
 
@@ -290,7 +290,7 @@ function evidencePruneDerived(
   vault: string,
   path: string,
   dead: string,
-  policy: BasenameReadPolicy,
+  policy: KnownBasenamesPort,
 ): { meta: FrontmatterMap; body: string; next: FrontmatterMap; nextBody: string } | null {
   const [meta, body] = parseFrontmatter(path);
   return evidencePruneOf(vault, meta, body, dead, policy);
@@ -302,11 +302,11 @@ function evidencePruneOf(
   meta: FrontmatterMap,
   body: string,
   dead: string,
-  policy: BasenameReadPolicy,
+  policy: KnownBasenamesPort,
 ): { meta: FrontmatterMap; body: string; next: FrontmatterMap; nextBody: string } | null {
   const arr = meta[EVIDENCED_BY_KEY];
   if (!Array.isArray(arr)) return null;
-  const known = collectAllBasenames(vault, policy);
+  const known = policy.collectAllBasenames(vault, policy);
   const next = arr.filter((raw) => {
     if (typeof raw !== "string") return true;
     const broken = isBrokenBrainRef(raw, known);
@@ -346,7 +346,7 @@ const orphanedReferenceFixer: Fixer = {
   preview(
     vault: string,
     item: RepairItem,
-    policy: BasenameReadPolicy,
+    policy: KnownBasenamesPort,
   ): { before: string; after: string } | null {
     const [rel, field, dead] = item.target.split(TARGET_SEP);
     if (rel === undefined || field !== EVIDENCED_BY_KEY || dead === undefined) return null;
@@ -381,7 +381,7 @@ const orphanedReferenceFixer: Fixer = {
     vault: string,
     item: RepairItem,
     platformDirsEnv: PlatformDirsEnv,
-    policy: BasenameReadPolicy,
+    policy: KnownBasenamesPort,
   ): AppliedFix | null {
     const [rel, field, dead] = item.target.split(TARGET_SEP);
     if (rel === undefined || field !== EVIDENCED_BY_KEY || dead === undefined) return null;
@@ -428,7 +428,7 @@ function applyStoreEvidencePrune(
   rel: string,
   dead: string,
   platformDirsEnv: PlatformDirsEnv,
-  policy: BasenameReadPolicy,
+  policy: KnownBasenamesPort,
 ): AppliedFix | null {
   const name = basename(rel, ".md");
   const slug = name.replace(/^(?:pref|ret)-/, "");
@@ -569,6 +569,8 @@ export interface PlanRepairOptions {
   readonly configPath: string;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly readIndexStamp: (vault: string) => string | null;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   /**
    * The doctor findings to derive the plan from. Omitted, `planRepair`
    * runs the doctor itself, which is what every production caller does.
@@ -623,6 +625,7 @@ export function planRepair(vault: string, opts: PlanRepairOptions): RepairPlan {
       opts.protectToOwner,
       opts.platformDirsEnv,
       opts.readIndexStamp,
+      opts.searchOperations,
       opts.configPath,
       opts.policy,
     );
@@ -667,6 +670,7 @@ function collectDoctorIssues(
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
   readIndexStamp: (vault: string) => string | null,
+  searchOperations: SearchConfigOperations,
   configPath: string,
   policy: import("./check.ts").DoctorPolicy,
 ): ReadonlyArray<DoctorIssue> {
@@ -684,6 +688,7 @@ function collectDoctorIssues(
       protectToOwner,
       platformDirsEnv,
       readIndexStamp,
+      searchOperations,
       policy,
     },
     configPath,
@@ -732,6 +737,8 @@ export interface ApplyRepairOptions {
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly readIndexStamp: (vault: string) => string | null;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   /** True previews without writing; false performs the fixes. */
   readonly dryRun: boolean;
   /**
@@ -819,7 +826,7 @@ function repairRefs(item: RepairItem): ReadonlyArray<string> {
  * changed disk. Idempotent: a second non-dry-run call finds nothing to do.
  */
 export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutcome {
-  requireBasenameReads(opts?.policy, "applyRepair");
+  requireDoctorPolicy(opts?.policy, "applyRepair");
   // Vault-identity write guard (context-integrity-gates, Unit J), placed
   // per the one rule the three appliers now share: at the entry point,
   // before any other work, and only when the call will write. A dry run
@@ -842,6 +849,7 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
         protectToOwner: opts.protectToOwner,
         platformDirsEnv: opts.platformDirsEnv,
         readIndexStamp: opts.readIndexStamp,
+        searchOperations: opts.searchOperations,
         configPath: opts.configPath,
       })
     : planRepair(vault, {
@@ -850,6 +858,7 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
         protectToOwner: opts.protectToOwner,
         platformDirsEnv: opts.platformDirsEnv,
         readIndexStamp: opts.readIndexStamp,
+        searchOperations: opts.searchOperations,
         configPath: opts.configPath,
         issues: view.keep(
           collectDoctorIssues(
@@ -861,6 +870,7 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
             opts.protectToOwner,
             opts.platformDirsEnv,
             opts.readIndexStamp,
+            opts.searchOperations,
             opts.configPath,
             opts.policy,
           ),

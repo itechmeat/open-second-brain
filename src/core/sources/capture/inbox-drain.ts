@@ -57,6 +57,7 @@ import {
   requireDeclaredCaptureKind,
   type CaptureNote,
 } from "./capture-note.ts";
+import { requireIntakeReview, type IntakeReviewPort } from "../intake/intake-reach.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
 
 /** Explicit leading token that classifies a capture as an obligation. */
@@ -108,7 +109,7 @@ export interface DrainReport {
 
 export interface DrainOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../../brain/policy/index.ts").RulePolicyPort;
+  readonly policy: import("../../brain/policy/index.ts").RulePolicyPort & IntakeReviewPort;
   /** Platform directories of the host, forwarded to every source ingest. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The warning sink of the caller for the permissions document read. */
@@ -445,6 +446,7 @@ export function drainInbox(
   opts: DrainOptions,
 ): DrainReport {
   requireDrainOperations(opts);
+  requireIntakeReview(opts.policy, "drainInbox");
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
   const items: DrainItem[] = [];

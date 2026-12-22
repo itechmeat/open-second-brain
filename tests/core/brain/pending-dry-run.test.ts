@@ -28,7 +28,7 @@ import {
   applyPending,
   listPending,
   stagePendingSignal,
-} from "../../../src/core/brain/pending.ts";
+} from "../../helpers/pending-signals.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
 import { digestVaultTree } from "../../helpers/vault-digest.ts";

@@ -111,11 +111,11 @@ The composers for commands, tools and hooks SHALL be the only shipped places tha
 
 ### Requirement: Secret custody loads when a key needs it
 
-One predicate of the module SHALL decide whether a configuration needs custody: a value of the configuration or the environment is a secret reference, or a provider is configured whose name is not built in. The composer and the resolver SHALL both use it. Only when it holds SHALL the composer load the secrets door, by a dynamic import that is awaited, and the resolver require `resolveNamedSecret` and `resolveMergedValue`. No file SHALL gain a use of `require`.
+One predicate of the module SHALL decide whether a configuration needs custody: a value of the configuration or the environment is a secret reference, or an embedding provider is configured whose name is not built in. The composer and the resolver SHALL both use it. Only when it holds SHALL the composer load the secrets door, by a dynamic import that is awaited, and the resolver require `resolveNamedSecret` and `resolveMergedValue`. No file SHALL gain a use of `require`.
 
 #### Scenario: No reference is configured
 
-- **WHEN** the configuration holds no secret reference and no registered provider
+- **WHEN** the configuration holds no secret reference and no registered embedding provider, with or without a registered rerank provider
 - **THEN** the operations load no custody file and the resolver accepts them without the custody members
 
 #### Scenario: A reference without the operations
@@ -158,7 +158,7 @@ Exactly when the configured rerank kind is `decision-model`, the resolver SHALL 
 
 ### Requirement: The search door holds the opener, the types and the load-time values
 
-`src/core/search/index.ts` SHALL export the value `openSearch`, type names, and exactly the 10 load-time values the design lists. Its static value closure SHALL hold only the door, `open.ts` and the five dependency-free files that declare those values. Every other value other code takes SHALL be a member of a group, except a value only a recorded importer reads.
+`src/core/search/index.ts` SHALL export the value `openSearch`, type names, and exactly the 12 load-time values the design lists. Its static value closure SHALL hold only the door, `open.ts` and the two dependency-free files that declare those values. Every other value other code takes SHALL be a member of a group, except a value only a recorded importer reads.
 
 #### Scenario: The inventory is checked
 
@@ -172,7 +172,7 @@ Exactly when the configured rerank kind is `decision-model`, the resolver SHALL 
 
 ### Requirement: Every search operation is a member of one group
 
-`openSearch()` SHALL return a handle with the method `groups` and one method for each of the 26 groups of the design. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. A member SHALL be in one group. Opening the handle SHALL load no file and hold no state.
+`openSearch()` SHALL return a handle with the method `groups` and one method for each of the 44 groups of the design. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. A member SHALL be in one group. Opening the handle SHALL load no file and hold no state.
 
 #### Scenario: A group is loaded
 
@@ -183,6 +183,25 @@ Exactly when the configured rerank kind is `decision-model`, the resolver SHALL 
 
 - **WHEN** a helper below a command needs members of a group
 - **THEN** its parameter type names those members only, and no caller hands over a whole group
+
+### Requirement: A group that cannot be loaded leaves nothing held
+
+An entry SHALL NOT wait for a group outside its error boundary while it holds an interrupt handle, a process ceiling, a lock or a claim. A hook SHALL ask for a group only after its switch and its payload allow the run, and SHALL end with exit code zero and no output for the host when the load fails.
+
+#### Scenario: A hook that is switched off
+
+- **WHEN** a hook with a switch runs while the switch is off
+- **THEN** it asks for no group
+
+#### Scenario: A hook whose load fails
+
+- **WHEN** a group a hook asks for cannot be loaded
+- **THEN** the hook exits with code zero, writes nothing for the host, and its process ceiling is cancelled
+
+#### Scenario: A command whose load fails
+
+- **WHEN** a group cannot be loaded by a command that takes an interrupt handle
+- **THEN** the command fails with that error, no listener of the handle remains, and a self-heal run has recorded the failure under its run id
 
 ### Requirement: Only recorded edges reach inner files
 
@@ -210,16 +229,16 @@ Loads SHALL be measured in a fresh process under the resolve tracer against one 
 #### Scenario: A swap of equal size
 
 - **WHEN** an entry loses one file and loads another that the design does not name
-- **THEN** the load test fails and names the file, although the count is unchanged
+- **THEN** the comparison of the traced sets of that change names the file, although the count and the pin are unchanged, and the change is not accepted before the file is removed or the design names it
 
 #### Scenario: The decision rerank is configured
 
 - **WHEN** the hooks that resolve a search configuration run with the rerank kind `decision-model`
 - **THEN** none loads more files than it does on the base with that setting
 
-### Requirement: A route of search grows only by a named load
+### Requirement: A route of search does not grow
 
-A route of search SHALL load no more files than on the base, with one exception. `brain bench` MAY exceed its base by 3 files when the configuration needs custody, every arriving file being one of the custody files the design lists. Each route of search SHALL have a pinned figure.
+A route of search SHALL load no more files than on the base. Each arriving file SHALL be one the design names for that route, and each route of search SHALL have a pinned figure.
 
 #### Scenario: A search command
 

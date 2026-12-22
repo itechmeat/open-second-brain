@@ -14,6 +14,7 @@ import type { NoteContradictionFinding } from "../../../src/core/paths/index.ts"
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 let vault: string;
 
@@ -67,6 +68,7 @@ describe("packContext tension warnings", () => {
         maxTokens: 1000,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(report.warnings).toBeUndefined();
   });
@@ -84,6 +86,7 @@ describe("packContext tension warnings", () => {
         maxTokens: 1000,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(report.warnings).toBeDefined();
     expect(report.warnings!.length).toBeGreaterThanOrEqual(1);
@@ -104,6 +107,7 @@ describe("packContext tension warnings", () => {
         maxTokens: 1000,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(report.warnings).toBeUndefined();
   });
@@ -122,6 +126,7 @@ describe("packContext tension warnings", () => {
         maxTokens: 1000,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(report.warnings).toBeUndefined();
   });
@@ -139,6 +144,7 @@ describe("packContext tension warnings", () => {
         maxTokens: 1000,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(cp.warnings).toBeDefined();
     expect(record.status).toBe("open");

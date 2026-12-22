@@ -24,7 +24,7 @@ beforeEach(() => {
 afterEach(() => env.cleanup());
 
 describe("o2b://log/{date} on a switched machine", () => {
-  test("a private event is withheld from a remote caller, shown to a local one", () => {
+  test("a private event is withheld from a remote caller, shown to a local one", async () => {
     appendLogEvent(env.vault, {
       timestamp: "2026-06-01T09:00:00Z",
       eventType: "note",
@@ -38,21 +38,25 @@ describe("o2b://log/{date} on a switched machine", () => {
       });
     });
     const uri = "o2b://log/2026-06-01";
-    const remote = readResource(
-      { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.remote },
-      uri,
+    const remote = (
+      await readResource(
+        { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.remote },
+        uri,
+      )
     ).text;
     expect(remote).toContain("a shared note");
     expect(remote).not.toContain("a private note");
-    const local = readResource(
-      { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.local },
-      uri,
+    const local = (
+      await readResource(
+        { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.local },
+        uri,
+      )
     ).text;
     expect(local).toContain("a shared note");
     expect(local).toContain("a private note that names nothing");
   });
 
-  test("a day with only a private event reads as absent to a remote caller", () => {
+  test("a day with only a private event reads as absent to a remote caller", async () => {
     withOperationPrivacy(true, () => {
       appendLogEvent(env.vault, {
         timestamp: "2026-06-02T10:00:00Z",
@@ -60,12 +64,12 @@ describe("o2b://log/{date} on a switched machine", () => {
         body: { text: "only private" },
       });
     });
-    expect(() =>
+    await expect(
       readResource(
         { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.remote },
         "o2b://log/2026-06-02",
       ),
-    ).toThrow(/no log events for date/);
+    ).rejects.toThrow(/no log events for date/);
   });
 });
 
@@ -89,7 +93,7 @@ describe("the event trace on a switched machine", () => {
 });
 
 describe("o2b://digest/latest on a switched machine", () => {
-  test("a private event does not reach a remote caller's digest", () => {
+  test("a private event does not reach a remote caller's digest", async () => {
     withOperationPrivacy(true, () => {
       appendLogEvent(env.vault, {
         timestamp: new Date().toISOString(),
@@ -99,14 +103,18 @@ describe("o2b://digest/latest on a switched machine", () => {
       });
     });
     const uri = "o2b://digest/latest";
-    const remote = readResource(
-      { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.remote },
-      uri,
+    const remote = (
+      await readResource(
+        { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.remote },
+        uri,
+      )
     ).text;
     expect(remote).not.toContain("secret-agent");
-    const local = readResource(
-      { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.local },
-      uri,
+    const local = (
+      await readResource(
+        { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.local },
+        uri,
+      )
     ).text;
     expect(local).toContain("secret-agent");
   });

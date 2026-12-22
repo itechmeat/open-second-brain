@@ -32,13 +32,10 @@ import { join } from "node:path";
 import { brainGapTasksDir, BRAIN_GAP_TASKS_REL } from "../../brain/paths.ts";
 import { aggregateUnmetRecall } from "../query-demand.ts";
 import { summarizeRecallTelemetry } from "../recall-telemetry.ts";
-import {
-  fenceUntrustedContent,
-  neutralizeSingleLine,
-} from "../../brain/policy/untrusted-source.ts";
+import { fenceUntrustedContent, neutralizeSingleLine } from "../../text/index.ts";
 import { renderActivityTimeline, type ActivityItem } from "../activity-line.ts";
 import type { RecallResultSet } from "../recall-types.ts";
-import type { RetrievalDegradationCode } from "../retrieval-trail.ts";
+import type { RetrievalDegradationCode } from "../vocabulary.ts";
 import { isFileAlreadyExists } from "../../fs-atomic.ts";
 import { refusedByBusyLock } from "../../store/local-lock.ts";
 import { parseFrontmatterText } from "../../vault.ts";

@@ -49,7 +49,9 @@ import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeVaultFleet, type VaultFleet, type VaultMachine } from "./fixtures/vault-fleet.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 // Whole migrations run here; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -328,11 +330,13 @@ describe("a transport that drops hidden folders", () => {
     const first = collectRuntimeNotices(
       b.vault,
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         oneTime: true,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     const line = first.find((n) => n.code === "store_migration_waiting");
     expect(line?.message).toContain(STORE_VAULT_DIR);
@@ -342,25 +346,29 @@ describe("a transport that drops hidden folders", () => {
     const second = collectRuntimeNotices(
       b.vault,
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         oneTime: true,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(second.some((n) => n.code === "store_migration_waiting")).toBe(false);
     // The status block and the doctor say it every time.
     const status = JSON.stringify(
       buildStoreStatusBlock(
         { vault: b.vault, configPath: null },
-        { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+        { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
         defaultConfigPath(),
+        searchMembers,
       ),
     );
     expect(status).toContain("hidden folders");
     const report = await runDoctor(
       b.vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),

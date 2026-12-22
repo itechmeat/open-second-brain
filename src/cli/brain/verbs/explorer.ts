@@ -1,4 +1,5 @@
 import { defaultConfigPath } from "../../../core/config.ts";
+import { searchConfigOperations } from "../../helpers.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import { existsSync } from "node:fs";
@@ -32,7 +33,6 @@ import type { BacklinkIndexPort } from "../../../core/brain/link-graph/index.ts"
 import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../core/search/attestation-index-stamp.ts";
 
 /** How many unreadable files the refusal names before it stops listing. */
 const MAX_NAMED_PARSE_FAILURES = 10;
@@ -156,7 +156,13 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
   if (!/^\d+$/.test(portRaw) || !Number.isFinite(port) || port < 1 || port > 65535)
     return fail(`invalid --port value: ${portRaw}`);
 
+  const searchOperations = await searchConfigOperations(config ?? defaultConfigPath());
   let server: LiveServerHandle;
+  const { attestationIndexStampReader } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .stamp();
   try {
     server = buildLiveServer(vault, port, {
       policy,
@@ -175,10 +181,12 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
-            readIndexStamp: attestationIndexStamp,
+            readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+            searchOperations,
           },
           defaultConfigPath(),
         ),
+      searchOperations,
     });
   } catch (err) {
     const msg = (err as Error).message ?? String(err);

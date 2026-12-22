@@ -30,7 +30,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { buildSearchQueryArtifact } from "../../src/cli/search/verbs/schema-export.ts";
-import { SEARCH_QUERY_FLAGS } from "../../src/cli/search/verbs/query.ts";
+import { searchQueryFlags } from "../../src/cli/search/verbs/query.ts";
 import { parseStructuredRecallQueryDocument } from "../../src/core/search/structured-query.ts";
 import { SEARCH_OPTION_ROWS } from "../../src/core/search/search-options-descriptor.ts";
 import {
@@ -38,6 +38,9 @@ import {
   type SchemaNode,
   validateAgainstSchema,
 } from "../helpers/json-schema-subset.ts";
+import { searchMembers } from "../helpers/search-members.ts";
+
+const SEARCH_QUERY_FLAGS = searchQueryFlags(searchMembers);
 
 const REPO_ROOT = join(import.meta.dir, "..", "..");
 const CLI_REFERENCE = readFileSync(join(REPO_ROOT, "docs", "cli-reference.md"), "utf8");
@@ -47,7 +50,7 @@ const MCP_DOC = readFileSync(join(REPO_ROOT, "docs", "mcp.md"), "utf8");
 const DOC_FILES_READ: ReadonlyArray<string> = ["docs/cli-reference.md", "docs/mcp.md"];
 
 const ARTIFACT: SchemaNode = (() => {
-  const artifact = buildSearchQueryArtifact();
+  const artifact = buildSearchQueryArtifact(searchMembers);
   assertSupportedSchema(artifact);
   return JSON.parse(JSON.stringify(artifact)) as SchemaNode;
 })();

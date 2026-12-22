@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { admitToIndex } from "../../../src/core/brain/policy/vault-scope/index-admission.ts";
 import { walkVault } from "../../../src/core/search/walker.ts";
 import { createTempVault, writeMd, makeConfig } from "../../helpers/search-fixtures.ts";
+import { walkScope } from "../../helpers/search-ports.ts";
 
 test("defaults to admit for ordinary vault content", () => {
   expect(admitToIndex("notes/a.md").admit).toBe(true);
@@ -48,7 +49,7 @@ test("walker does not index Brain/pending but does index Brain/pendingfoo", () =
     writeMd(v.vault, "Brain/active.md", "digest");
     const cfg = makeConfig({ vault: v.vault, dbPath: join(v.vault, "x.sqlite") });
     const yielded: string[] = [];
-    for (const f of walkVault(cfg)) yielded.push(f.relPath);
+    for (const f of walkVault(cfg, walkScope)) yielded.push(f.relPath);
     expect(yielded.toSorted()).toEqual(["Brain/active.md", "Brain/pendingfoo/x.md"]);
   } finally {
     v.cleanup();

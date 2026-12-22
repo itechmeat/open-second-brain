@@ -25,7 +25,8 @@ import { writePreference } from "../../src/core/rules/preference.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
 import { LOCAL_EMBEDDING_MODEL } from "../../src/core/search/embeddings/signature.ts";
 import { EMBEDDING_PRICE_SOURCE } from "../../src/core/search/embeddings/pricing.ts";
-import { indexVault, resolveSearchConfig } from "../../src/core/search/search-config.ts";
+import { indexVault } from "../../src/core/search/indexer.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { EMBEDDING_DIMENSION_STATE_KEY, Store } from "../../src/core/search/store.ts";
 import { startFakeHttp } from "../helpers/fake-http.ts";
 import { sqliteVecLoadable } from "../helpers/sqlite-vec.ts";
@@ -33,6 +34,7 @@ import { readRpcErrorCode } from "../helpers/tool-error-envelope.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { resolveAgentName } from "../../src/core/config.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 let tmp: string;
 let vault: string;
@@ -799,6 +801,7 @@ function writeBelief(id: string, principle: string, extra = ""): void {
 async function indexBeliefs(embeddings: boolean): Promise<void> {
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -812,6 +815,7 @@ async function indexBeliefs(embeddings: boolean): Promise<void> {
 async function plantVectors(paths: ReadonlyArray<string>, model: string): Promise<void> {
   const store = await Store.open(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -1118,6 +1122,7 @@ describe("brain_context_pack tool — semantic query mode", () => {
       await indexBeliefs(true);
       const store = await Store.open(
         resolveSearchConfig({
+          searchOperations,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           vault,

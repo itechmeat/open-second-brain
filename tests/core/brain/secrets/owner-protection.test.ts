@@ -40,6 +40,7 @@ import * as search from "../../../../src/core/search/search-config.ts";
 import * as resolver from "../../../../src/core/brain/secrets/secret-resolver.ts";
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { IS_WINDOWS } from "../../../helpers/platform.ts";
+import { searchOperations } from "../../../helpers/search-ports.ts";
 
 const NOW = new Date("2026-06-05T10:00:00Z");
 const CTX = { agent: "tester", now: NOW };
@@ -100,13 +101,17 @@ describe("requireOwnerProtection", () => {
     expect(() => requireOwnerProtection(undefined)).toThrow(/owner protection is required/);
   });
 
-  test("a plain function without the brand neither type-checks nor passes", () => {
+  test("a plain function without the warning channel neither type-checks nor passes", () => {
     const plain: OwnerRestriction = () => true;
     // @ts-expect-error a plain function carries no brand
     expect(() => requireOwnerProtection(plain)).toThrow(/owner protection is required/);
+  });
+
+  test("a warning channel without the brand is refused by the types alone", () => {
     // @ts-expect-error a warning channel alone is no brand
     const unbranded: OwnerProtection = Object.assign(() => true, { warn: () => {} });
-    expect(typeof unbranded.warn).toBe("function");
+    // The brand has no run-time value, so the check sees the channel only.
+    expect(requireOwnerProtection(unbranded)).toBe(unbranded);
   });
 
   test("a supplied protection is returned as itself", () => {
@@ -235,6 +240,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
     "search.resolveSearchConfig",
     (v, c) =>
       search.resolveSearchConfig({
+        searchOperations,
         vault: v,
         configPath: c,
         protectToOwner: ABSENT,

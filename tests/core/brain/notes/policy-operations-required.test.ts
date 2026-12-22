@@ -47,9 +47,10 @@ import {
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { NOTE_REFRESH_OPERATIONS } from "../../../../src/core/search/post-write-refresh.ts";
+import { noteRefreshOperations } from "../../../../src/core/search/post-write-refresh.ts";
 import { NOTE_LIFECYCLE_EFFECTS } from "../../../helpers/destructive-effects.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { searchOperations } from "../../../helpers/search-ports.ts";
 
 const { scanInline } = await openNotes().markerScan();
 const { applyMarkerWritebacks } = await openNotes().markerWriteback();
@@ -295,7 +296,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
         vault,
         {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: policy as Parameters<typeof noteLifecycle>[1]["policy"],
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -314,7 +315,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
     invoke: (policy) =>
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: policy as Parameters<typeof folderLifecycle>[1]["policy"],
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -588,7 +589,7 @@ describe("the path check keeps a fault of the policy value a fault", () => {
     const err = await refusalOf(() =>
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: faulty,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,

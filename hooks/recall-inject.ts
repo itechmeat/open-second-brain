@@ -54,6 +54,7 @@ import {
   resolveRecallInjectEnabled,
   resolveTokenImpactLedgerEnabled,
 } from "../src/core/config.ts";
+import type { SearchConfigOperations, SearchGroupsOf } from "../src/core/search/index.ts";
 import {
   decisionModelModeFor,
   decisionThresholdsPathFor,
@@ -78,13 +79,12 @@ import {
   type RecallInjectFilter,
   type RecallRetriever,
 } from "../src/core/delivery/recall-inject.ts";
+import { RECALL_CHANNEL } from "../src/core/audit/gate-telemetry.ts";
 import {
-  emitRecallTelemetry,
-  RECALL_CHANNEL,
   RECALL_TELEMETRY_MODE,
   RECALL_TELEMETRY_STATUS,
   type RecallTelemetryStatus,
-} from "../src/core/search/recall-telemetry.ts";
+} from "../src/core/audit/continuity/telemetry-facts.ts";
 import {
   isRealSessionId,
   readActiveEmittedPaths,
@@ -95,7 +95,7 @@ import { armProcessCeiling, decisionWaitMs, resolveHookCeilingMs } from "./lib/p
 import { isHookStateCorrupt } from "./lib/session-state.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import { isContextEventName } from "./lib/context-events.ts";
-import { reindexStartInput, resolveHookTarget } from "./lib/hook-vault.ts";
+import { reindexStartInput, resolveHookTarget, searchConfigOperations } from "./lib/hook-vault.ts";
 import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
@@ -118,6 +118,7 @@ const { resolveNamedSecret: hookResolveSecret } =
 function recordDecision(
   vault: string,
   decision: RecallInjectDecision,
+  { emitRecallTelemetry }: Pick<SearchGroupsOf<"recallTelemetry">, "emitRecallTelemetry">,
   hookDetails: Readonly<Record<string, unknown>> = {},
 ): void {
   auditDecision(vault, decision, hookDetails);
@@ -328,6 +329,8 @@ function slicesFor(vault: string): {
 function sliceRetrieverFor(
   configPath: string,
   vault: string,
+  searchOperations: SearchConfigOperations,
+  { SEARCH_CONFIG_MEMBERS }: Pick<SearchGroupsOf<"config">, "SEARCH_CONFIG_MEMBERS">,
 ): (slice: RecallSliceSpec, limit: number) => RecallRetriever {
   return (slice, limit) =>
     defaultRecallRetriever(
@@ -335,7 +338,9 @@ function sliceRetrieverFor(
       vault,
       restrictToOwner,
       processDirsEnv(),
+      searchOperations,
       reindexStartInput(),
+      { SEARCH_CONFIG_MEMBERS },
       {
         limit,
         ...(slice.pathPrefix !== null ? { pathPrefix: slice.pathPrefix } : {}),
@@ -369,18 +374,10 @@ async function main(): Promise<void> {
 
   const startedAt = Date.now();
   const ceilingMs = resolveHookCeilingMs();
-  let auditVault: string | null = null;
-  const disarm = armProcessCeiling({
-    ceilingMs,
-    onExpire: () => {
-      if (auditVault !== null) {
-        recordDecision(auditVault, {
-          kind: "error",
-          fault: RECALL_INJECT_FAULT.hookCeilingExceeded,
-        });
-      }
-    },
-  });
+  // Records an expired ceiling: set once the vault is known and the telemetry
+  // is loaded, so the ceiling is armed before either is waited for.
+  let recordExpiry: (() => void) | null = null;
+  const disarm = armProcessCeiling({ ceilingMs, onExpire: () => recordExpiry?.() });
   try {
     let payload;
     try {
@@ -402,7 +399,17 @@ async function main(): Promise<void> {
     const target = resolveHookTarget();
     if (target === null) return;
     const vault = target.vault;
-    auditVault = vault;
+    const { emitRecallTelemetry, SEARCH_CONFIG_MEMBERS } = await (
+      await import("../src/core/search/index.ts")
+    )
+      .openSearch()
+      .groups("recallTelemetry", "config");
+    recordExpiry = () =>
+      recordDecision(
+        vault,
+        { kind: "error", fault: RECALL_INJECT_FAULT.hookCeilingExceeded },
+        { emitRecallTelemetry },
+      );
     const configPath = defaultConfigPath();
 
     const sessionId = isRealSessionId(payload.session_id) ? payload.session_id : null;
@@ -411,6 +418,7 @@ async function main(): Promise<void> {
     const sliceConfig = slicesFor(vault);
 
     const decisionFilter = await decisionFilterFor(configPath, vault);
+    const searchOperations = await searchConfigOperations(configPath);
     const decision = await decideRecallInject(
       prompt,
       defaultRecallRetriever(
@@ -418,7 +426,9 @@ async function main(): Promise<void> {
         vault,
         restrictToOwner,
         processDirsEnv(),
+        searchOperations,
         reindexStartInput(),
+        { SEARCH_CONFIG_MEMBERS },
         caps.maxNotes,
       ),
       {
@@ -435,7 +445,9 @@ async function main(): Promise<void> {
         ...(sliceConfig.slices.length > 0
           ? {
               slices: sliceConfig.slices,
-              sliceRetriever: sliceRetrieverFor(configPath, vault),
+              sliceRetriever: sliceRetrieverFor(configPath, vault, searchOperations, {
+                SEARCH_CONFIG_MEMBERS,
+              }),
             }
           : {}),
         ...delivered,
@@ -456,7 +468,7 @@ async function main(): Promise<void> {
     };
     recordTokenImpact(vault, configPath, decision);
     if (decision.kind !== "inject") {
-      recordDecision(vault, decision, hookDetails);
+      recordDecision(vault, decision, { emitRecallTelemetry }, hookDetails);
       return;
     }
 
@@ -474,6 +486,7 @@ async function main(): Promise<void> {
     recordDecision(
       vault,
       decision,
+      { emitRecallTelemetry },
       recorded ? hookDetails : { ...hookDetails, ledger_recorded: false },
     );
   } finally {

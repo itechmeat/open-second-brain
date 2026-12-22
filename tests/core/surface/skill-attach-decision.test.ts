@@ -46,6 +46,7 @@ import { activeDecisionConfig } from "../../helpers/fake-decision-provider.ts";
 import { REPORT_READS } from "../../helpers/report-reads.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 /** The decision-backed attachment with the host owner protection supplied. */
 const attachWithDecision = (
@@ -189,7 +190,7 @@ function preferring(favourite: string, applies: Record<string, number>, needsAny
 }
 
 function baseline(maxSkills = 3) {
-  return buildSkillAttachment({ query: QUERY, skills, maxSkills });
+  return buildSkillAttachment({ query: QUERY, skills, maxSkills }, searchMembers);
 }
 
 function skillRecords() {
@@ -281,9 +282,10 @@ test("enforce: a reorder of the shortlist, capped at max_skills, offer id over w
   expect(result.decisionModel).toEqual({ mode: "enforce", applied: true, model: "fake-model-1.2" });
   const names = result.items.map((i) => i.name);
   expect(names).toEqual(["release-notes", "changelog-writer"]);
-  const shortlist = buildSkillAttachment({ query: QUERY, skills, maxSkills: 40 }).items.map(
-    (i) => i.name,
-  );
+  const shortlist = buildSkillAttachment(
+    { query: QUERY, skills, maxSkills: 40 },
+    searchMembers,
+  ).items.map((i) => i.name);
   for (const n of names) expect(shortlist).toContain(n);
   expect(result.offerId).toBe(
     computeSkillOfferId(
@@ -485,7 +487,9 @@ test("stage 2 gets only the time that remains", async () => {
 
 test("a private skill is never sent and never offered", async () => {
   expect(
-    buildSkillAttachment({ query: "private release checklist", skills }).items.map((i) => i.name),
+    buildSkillAttachment({ query: "private release checklist", skills }, searchMembers).items.map(
+      (i) => i.name,
+    ),
   ).toContain("secret-release");
   const provider = new ScriptedProvider(preferring("release-notes", { "release-notes": 0.9 }));
   const result = await attachWithDecision({
@@ -504,7 +508,7 @@ test("a private skill is never sent and never offered", async () => {
 
 test("a record written before any request still masks a private skill", async () => {
   const query = "private release checklist";
-  expect(buildSkillAttachment({ query, skills }).items.map((i) => i.name)).toContain(
+  expect(buildSkillAttachment({ query, skills }, searchMembers).items.map((i) => i.name)).toContain(
     "secret-release",
   );
   const provider = new ScriptedProvider(preferring("release-notes", {}));
@@ -617,8 +621,8 @@ function pinnedUsageMap(): ReadonlyMap<string, number> {
 test("one usage map drives the baseline, the shadow record and the fallback", async () => {
   writeDailyUsageRecords();
   const usageWeight = pinnedUsageMap();
-  const plain = buildSkillAttachment({ query: QUERY, skills });
-  const deterministic = buildSkillAttachment({ query: QUERY, skills, usageWeight });
+  const plain = buildSkillAttachment({ query: QUERY, skills }, searchMembers);
+  const deterministic = buildSkillAttachment({ query: QUERY, skills, usageWeight }, searchMembers);
   // Daily use reorders the near-tie: the lexically cooler release-cut
   // (5.67 vs 8.06 here) overtakes the offer under its 1.5x ceiling.
   expect(deterministic.items.map((i) => i.name)).not.toEqual(plain.items.map((i) => i.name));

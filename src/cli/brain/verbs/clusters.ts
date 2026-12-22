@@ -11,6 +11,7 @@
  */
 
 import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
+import { searchConfigOperations } from "../../helpers.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { join } from "node:path";
 
@@ -34,9 +35,7 @@ import {
   type StalenessResult,
 } from "../../../core/upkeep/staleness.ts";
 import { isoSecond, MS_PER_DAY } from "../../../core/brain/time.ts";
-import { resolveSearchConfig } from "../../../core/search/search-config.ts";
-import { Store } from "../../../core/search/store.ts";
-import { SearchError } from "../../../core/search/types.ts";
+import { SearchError, type Store } from "../../../core/search/index.ts";
 import { listVaultPages } from "../../../core/vault.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
 import { attachProgress, reportProgressRefusal } from "../../progress-rail.ts";
@@ -152,6 +151,11 @@ export async function cmdBrainClusters(argv: string[]): Promise<number> {
 
   const { config, vault } = brainVerbContext(flags);
 
+  const { resolveSearchConfig, Store } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "store");
   try {
     if (action === "list") {
       const dir = join(vault, "Brain", "clusters");
@@ -245,6 +249,7 @@ export async function cmdBrainClusters(argv: string[]): Promise<number> {
       platformDirsEnv: processDirsEnv(),
       vault,
       configPath: config ?? defaultConfigPath(),
+      searchOperations: await searchConfigOperations(config ?? defaultConfigPath()),
     });
     let store: Store;
     try {
@@ -283,6 +288,13 @@ export async function cmdBrainClusters(argv: string[]): Promise<number> {
     // `interrupt.ts`). Leaving SIGINT alone keeps the keystroke lethal,
     // which is the only way this pass can actually be stopped.
     try {
+      const { COMMUNITY_DEFAULT_MIN_SIZE, detectCommunities, graphStats, materializeClusterNotes } =
+        await (
+          await import("../../../core/brain/link-graph/index.ts")
+        )
+          .openLinkGraph()
+          .groups("communities", "graphStats");
+      // Created after the load, so the budget covers the pass alone.
       const safeguard = createSafeguard({
         operation: OPERATION.clusters,
         timeoutMs: resolveSafeguardTimeoutMs(
@@ -291,12 +303,6 @@ export async function cmdBrainClusters(argv: string[]): Promise<number> {
           process.env,
         ),
       });
-      const { COMMUNITY_DEFAULT_MIN_SIZE, detectCommunities, graphStats, materializeClusterNotes } =
-        await (
-          await import("../../../core/brain/link-graph/index.ts")
-        )
-          .openLinkGraph()
-          .groups("communities", "graphStats");
       const communities = detectCommunities(store, {
         ...(minSize !== undefined ? { minSize } : {}),
         safeguard,

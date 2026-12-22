@@ -45,7 +45,12 @@ import {
   listSessionRawTurns,
 } from "../../../src/core/brain/session-recall.ts";
 import type { SessionTurn } from "../../../src/core/brain/sessions/types.ts";
-import type { ResolvedDecisionModelConfig } from "../../../src/core/decision-model/config.ts";
+import {
+  decisionModelModeFor,
+  resolveDecisionModelConfig,
+  type ResolvedDecisionModelConfig,
+} from "../../../src/core/decision-model/config.ts";
+import { decisionTokenImpactSource } from "../../../src/core/decision-model/contract.ts";
 import type { DecisionDegradeReason } from "../../../src/core/decision-model/contract.ts";
 import { EXTRACT_PREFILTER_DROP_BELOW } from "../../../src/core/decision-model/questions.ts";
 import {
@@ -206,6 +211,7 @@ describe("off", () => {
         {},
         decisionThresholdsPathFor({}, defaultConfigPath()),
         resolveNamedSecret,
+        { decisionModelModeFor, resolveDecisionModelConfig },
       ),
     ).toBeNull();
     const withKey = resolveExtractPrefilterConfig(
@@ -218,6 +224,7 @@ describe("off", () => {
       },
       decisionThresholdsPathFor({}, defaultConfigPath()),
       resolveNamedSecret,
+      { decisionModelModeFor, resolveDecisionModelConfig },
     );
     expect(withKey?.uses.extract_prefilter).toBe("enforce");
     expect(
@@ -229,9 +236,35 @@ describe("off", () => {
         {},
         decisionThresholdsPathFor({}, defaultConfigPath()),
         resolveNamedSecret,
+        { decisionModelModeFor, resolveDecisionModelConfig },
       ),
     ).toBeNull();
   });
+});
+
+test("the token source of the use is the one the decision model names", () => {
+  expect(EXTRACT_PREFILTER_TOKEN_SOURCE).toBe(decisionTokenImpactSource("extract_prefilter"));
+});
+
+test("a missing reader of the decision model is refused by name", () => {
+  const configPath = join(tmp, "missing.yaml");
+  const resolve = (operations: object) => () =>
+    resolveExtractPrefilterConfig(
+      vault,
+      configPath,
+      restrictToOwner,
+      processDirsEnv(),
+      {},
+      null,
+      resolveNamedSecret,
+      operations as Parameters<typeof resolveExtractPrefilterConfig>[7],
+    );
+  expect(resolve({ resolveDecisionModelConfig })).toThrow(
+    "resolveExtractPrefilterConfig requires decisionModelModeFor from the caller",
+  );
+  expect(resolve({ decisionModelModeFor })).toThrow(
+    "resolveExtractPrefilterConfig requires resolveDecisionModelConfig from the caller",
+  );
 });
 
 describe("shadow", () => {

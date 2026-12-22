@@ -64,13 +64,11 @@ import { isoSecond } from "./time.ts";
 import { markManifestRetired } from "../sources/ingest/content-manifest.ts";
 import { appendContinuitySourceInvalidation } from "../audit/continuity/store.ts";
 import { removeFile } from "../sources/source-cleanup.ts";
-import {
-  basenameCollides,
-  requireRetargetOperations,
-  retargetWikilinks,
-} from "../upkeep/page-dedup.ts";
-import type { WikilinkRetargetPolicy } from "./notes/index.ts";
-import type { WikilinkRetargetReport } from "../upkeep/page-dedup.ts";
+import type {
+  NotesRetargetGroup,
+  WikilinkRetargetPolicy,
+  WikilinkRetargetReport,
+} from "./notes/index.ts";
 import { BRAIN_SNAPSHOT_REASON, type DestructiveSnapshotGate } from "./types.ts";
 import { oneRecoveryPointGate } from "../snapshots/snapshot-gate.ts";
 import { REVIEW_LANE } from "./policy/write-gate.ts";
@@ -129,9 +127,31 @@ export interface RetireDocumentCopyInput {
   readonly canonical: string;
 }
 
+/** The operations a retirement reads from its caller. */
+export type DocumentRetirePolicy = WriteDispositionPolicy &
+  WikilinkRetargetPolicy &
+  Pick<NotesRetargetGroup, "basenameCollides" | "retargetWikilinks">;
+
+/**
+ * The members of {@link DocumentRetirePolicy}, asked for by name before any
+ * write. A caller that collects the failures of a batch asks first, so a
+ * missing operation is never one more collected failure.
+ */
+export const DOCUMENT_RETIRE_POLICY_MEMBERS = Object.freeze([
+  "basenameCollides",
+  "retargetWikilinks",
+  "resolveVaultScopeAt",
+  "matchScope",
+  "mayDescend",
+  "pathCovers",
+  "rewriteStorePreference",
+  "storePreferencePages",
+  ...WRITE_DISPOSITION_POLICY_MEMBERS,
+] as const satisfies ReadonlyArray<keyof DocumentRetirePolicy>);
+
 export interface RetireDocumentsOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: WriteDispositionPolicy & WikilinkRetargetPolicy;
+  readonly policy: DocumentRetirePolicy;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string /** Platform directories of the host, for the review-disposition read. */;
   readonly platformDirsEnv: PlatformDirsEnv;
@@ -249,8 +269,7 @@ export function retireDocumentCopies(
   opts: RetireDocumentsOptions,
 ): RetireDocumentsResult {
   // Each copy below fails on its own: a missing operation refuses the call instead.
-  requireRetargetOperations(opts?.policy, "retireDocumentCopies");
-  requirePolicyOperations(opts.policy, WRITE_DISPOSITION_POLICY_MEMBERS, "retireDocumentCopies");
+  requirePolicyOperations(opts?.policy, DOCUMENT_RETIRE_POLICY_MEMBERS, "retireDocumentCopies");
   // Write guard first - see the module header. This applier always
   // writes when called; the dry-run boundary lives in the hygiene plan.
   assertVaultIdentityForWrite(vault);
@@ -381,7 +400,15 @@ function retireOneCopy(
   // anyway would leave every leftover spelling resolving to the namesake
   // silently (review L5). The copy is refused BEFORE any write and stays
   // on disk - a refusal is one copy's collected failure.
-  if (basenameCollides(vault, opts.configPath, linkTarget(copy.path), copy.path, opts.policy)) {
+  if (
+    opts.policy.basenameCollides(
+      vault,
+      opts.configPath,
+      linkTarget(copy.path),
+      copy.path,
+      opts.policy,
+    )
+  ) {
     throw new Error(
       `retirement refused, the copy stays in place: ${RETIRE_BASENAME_COLLISION_REFUSAL}: ${copy.path}`,
     );
@@ -389,7 +416,7 @@ function retireOneCopy(
   // Failure to write a file is collected in the report, not thrown - the
   // pass has already rewritten the files before it (the retargetWikilinks
   // argument, verbatim).
-  const wikilinks = retargetWikilinks(
+  const wikilinks = opts.policy.retargetWikilinks(
     vault,
     opts.configPath,
     [{ from: linkTarget(copy.path), to: linkTarget(copy.canonical) }],

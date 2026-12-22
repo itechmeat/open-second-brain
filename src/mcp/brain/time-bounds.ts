@@ -13,8 +13,7 @@
  * `../../core/search/time-range.ts`.
  */
 
-import { parseTimeBounds, type TimeBounds } from "../../core/search/time-range.ts";
-import { SearchError } from "../../core/search/types.ts";
+import { SearchError, type TimeBounds } from "../../core/search/index.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { searchErrorData } from "../search-tools.ts";
@@ -24,10 +23,15 @@ import { searchErrorData } from "../search-tools.ts";
  * mapping `SearchError` to `MCPError(INVALID_PARAMS)`. Absent bounds
  * stay open.
  */
-export function resolveTimeBounds(
+export async function resolveTimeBounds(
   since: string | undefined,
   until: string | undefined,
-): TimeBounds {
+): Promise<TimeBounds> {
+  const { parseTimeBounds } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .timeRange();
   try {
     return parseTimeBounds(since, until);
   } catch (exc) {

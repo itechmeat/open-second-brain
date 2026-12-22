@@ -43,6 +43,7 @@ import { WRITEBACK_CONTRACT_RECOVERY } from "../../src/core/brain/notes/writebac
 import { OPEN_SECOND_BRAIN_VERSION } from "../../src/core/version.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 // The probes read the embedding config through `resolveSearchConfig`, which
 // consults `process.env` before the config file. Clear the embedding env keys
@@ -91,6 +92,7 @@ function writeConfig(body: string): void {
 /** The install-state probe's fixed inputs: this vault, this fake HOME. */
 function installedRuntimeOpts() {
   return {
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: tmp,
@@ -160,6 +162,7 @@ describe("probeLlmKey", () => {
   test("skipped when semantic search is disabled", async () => {
     writeConfig("");
     const v = await probeLlmKey({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: tmp,
@@ -173,6 +176,7 @@ describe("probeLlmKey", () => {
   test("skipped for a provider that needs no key", async () => {
     writeConfig("search_semantic_enabled: true\nembedding_provider: local\n");
     const v = await probeLlmKey({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: tmp,
@@ -192,6 +196,7 @@ describe("probeLlmKey", () => {
         'embedding_api_key: "sk-test-123"\n',
     );
     const v = await probeLlmKey({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: tmp,
@@ -209,6 +214,7 @@ describe("probeLlmKey", () => {
         "embedding_model: test-model\n",
     );
     const v = await probeLlmKey({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: tmp,
@@ -224,6 +230,7 @@ describe("probeEmbeddingProvider", () => {
   test("skipped when semantic search is disabled", async () => {
     writeConfig("");
     const v = await probeEmbeddingProvider({
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       vault: tmp,
@@ -236,6 +243,7 @@ describe("probeEmbeddingProvider", () => {
   test("pass for the offline local provider with model and dims", async () => {
     writeConfig("search_semantic_enabled: true\nembedding_provider: local\n");
     const v = await probeEmbeddingProvider({
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       vault: tmp,
@@ -277,6 +285,7 @@ describe("probeRuntimeAdapterWiring", () => {
   test("pass: the adapter registry is populated and the payload wires", async () => {
     writeConfig("");
     const v = await probeRuntimeAdapterWiring({
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       vault: tmp,
@@ -292,6 +301,7 @@ describe("probeRuntimeAdapterWiring", () => {
     // where nothing is installed, which reads as an install verdict.
     writeConfig("");
     const v = await probeRuntimeAdapterWiring({
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       vault: tmp,
@@ -398,6 +408,7 @@ describe("runReadinessProbes", () => {
     // it the run would read the checkout's real instruction files and the
     // fixture's "nothing failed" expectation would depend on the host.
     const report = await runReadinessProbes({
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       vault: tmp,
@@ -431,6 +442,7 @@ describe("runReadinessProbes", () => {
     };
     const report = await runReadinessProbes(
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         vault: tmp,
@@ -450,6 +462,7 @@ describe("runReadinessProbes", () => {
     };
     const report = await runReadinessProbes(
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         vault: tmp,
@@ -476,6 +489,7 @@ describe("runReadinessProbes", () => {
     };
     const report = await runReadinessProbes(
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         vault: tmp,
@@ -510,6 +524,7 @@ describe("runReadinessProbes", () => {
     };
     const report = await runReadinessProbes(
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         vault: tmp,
@@ -540,6 +555,7 @@ describe("runReadinessProbes", () => {
     };
     const report = await runReadinessProbes(
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         vault: tmp,
@@ -987,6 +1003,7 @@ describe("probeRegisteredCommands", () => {
   test("a default readiness run includes the probe verdict", async () => {
     writeConfig("");
     const report = await runReadinessProbes({
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       vault: tmp,
@@ -1184,6 +1201,7 @@ describe("probeWritebackContract", () => {
     writeFileSync(join(tmp, "AGENTS.md"), `# W\n\n${CONFORMING_BLOCK}\n`);
     writeFileSync(join(tmp, "CLAUDE.md"), "plain\n");
     const report = await runReadinessProbes({
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       vault: tmp,
@@ -1251,6 +1269,7 @@ describe("probeWritebackContract", () => {
   test("a default readiness run includes the probe verdict", async () => {
     writeConfig("");
     const report = await runReadinessProbes({
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       vault: tmp,

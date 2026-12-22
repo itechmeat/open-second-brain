@@ -33,6 +33,7 @@ import {
 import type { BrainSearchResult, SearchOutcome } from "../../../src/core/search/types.ts";
 import { ideographs } from "../../helpers/unicode-samples.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 /** Mirrors `CARD_SNIPPET_CHARS` in `src/core/search/cards.ts`. */
 const CARD_SNIPPET_CHARS = 240;
@@ -157,7 +158,7 @@ describe("match-anchored snippet windows", () => {
   });
 
   test("the CLI transcript shows a match that sits past the transcript cap", () => {
-    const rendered = renderOutcomeHuman(outcomeWith(CONTENT), false, ANCHOR_TERM);
+    const rendered = renderOutcomeHuman(outcomeWith(CONTENT), false, ANCHOR_TERM, searchMembers);
     expect(rendered).toContain(ANCHOR_TERM);
   });
 
@@ -170,7 +171,7 @@ describe("match-anchored snippet windows", () => {
   test("no query-term occurrence: the CLI transcript is the head of the chunk", () => {
     const collapsed = CONTENT.trim().replace(/\s+/g, " ");
     const expected = `    ${collapsed.slice(0, CLI_SNIPPET_MAX_CHARS)}…`;
-    const rendered = renderOutcomeHuman(outcomeWith(CONTENT), false, ABSENT_TERM);
+    const rendered = renderOutcomeHuman(outcomeWith(CONTENT), false, ABSENT_TERM, searchMembers);
     expect(rendered.split("\n")).toContain(expected);
   });
 });
@@ -217,7 +218,7 @@ test("the transcript marker asks about the collapsed text, not the raw chunk", (
   expect(padded.length).toBeGreaterThan(140);
   expect(padded.trim().replace(/\s+/g, " ").length).toBeLessThan(140);
 
-  const rendered = renderOutcomeHuman(outcomeWith(padded), false, "alpha");
+  const rendered = renderOutcomeHuman(outcomeWith(padded), false, "alpha", searchMembers);
   expect(rendered).toContain("alpha beta gamma delta");
   expect(rendered).not.toContain("…");
 });

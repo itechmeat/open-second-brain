@@ -45,10 +45,14 @@ Half of the leg's 30 minutes is 900 s.
   trace rederivation of the protocol was recorded at 22 s in
   `verification/rule-lifecycle/decisions.md`; both stay within 900 s.
 - On the failed run of the continuous integration run: the leg took
-  648 s as a whole with `mergeOnce` stopped at 180 s. With the check
-  using the whole new limit the leg takes at most 648 - 180 + 360 = 828
-  s, within 900 s. The limit is a ceiling; the run that passed on a
-  rerun did so with the check under 180 s.
+  648 s with `mergeOnce` stopped at 180 s, and the failed model checks
+  skipped the trace rederivation. With the other checks at the same
+  times and `mergeOnce` using the whole new limit, the leg reaches
+  648 - 180 + 360 = 828 s at the end of the model checks; the
+  rederivation, 22 s on the development machine and not measured on the
+  slow one, comes on top. That is an estimate of about 850 s against
+  900 s. The limit is a ceiling; the run that passed on a rerun did so
+  with the check under 180 s.
 
 The run of the pull request of this change records its own step times
 the same way.
@@ -56,8 +60,9 @@ the same way.
 ## The other places
 
 `tests/verification/rule-lifecycle/faults.ts` limits a child test
-process of the fault gate, `trace-tool.ts` names no limit, and the
-workflow holds the `timeout-minutes` of the legs, which stay at 30.
+process of the fault gate, `trace-tool.ts` limits one guided simulator
+run to 120 seconds (`EXPORT_TIMEOUT_MS`), and the workflow holds the
+`timeout-minutes` of the legs, which stay at 30.
 None of them follows the limit of one check, so none changes.
 
 ## Checks

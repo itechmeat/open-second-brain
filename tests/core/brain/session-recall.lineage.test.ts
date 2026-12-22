@@ -19,6 +19,7 @@ import {
   searchSessionRecall,
 } from "../../../src/core/brain/session-recall.ts";
 import type { SessionTurn } from "../../../src/core/brain/sessions/types.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 let vault: string;
 
@@ -69,7 +70,11 @@ function importSegments(): void {
 describe("lineage stamping on imported records", () => {
   test("non-flat lineage lands on turn and summary payloads", () => {
     importSegments();
-    const hits = searchSessionRecall(vault, { query: "beta question", sessionId: "child-seg" });
+    const hits = searchSessionRecall(
+      vault,
+      { query: "beta question", sessionId: "child-seg" },
+      searchMembers,
+    );
     expect(hits.hits.length).toBeGreaterThan(0);
     const described = describeSessionRecall(vault, { sessionId: "child-seg" });
     expect(described.lineage_root).toBe("root-seg");
@@ -79,13 +84,21 @@ describe("lineage stamping on imported records", () => {
 describe("stitched recall across the compression boundary", () => {
   test("search via the child id finds turns from the root segment", () => {
     importSegments();
-    const hits = searchSessionRecall(vault, { query: "alpha question", sessionId: "child-seg" });
+    const hits = searchSessionRecall(
+      vault,
+      { query: "alpha question", sessionId: "child-seg" },
+      searchMembers,
+    );
     expect(hits.hits.length).toBeGreaterThan(0);
   });
 
   test("search via the root id finds turns from the child segment", () => {
     importSegments();
-    const hits = searchSessionRecall(vault, { query: "beta answer", sessionId: "root-seg" });
+    const hits = searchSessionRecall(
+      vault,
+      { query: "beta answer", sessionId: "root-seg" },
+      searchMembers,
+    );
     expect(hits.hits.length).toBeGreaterThan(0);
   });
 
@@ -127,7 +140,11 @@ describe("deep chains stitch transitively", () => {
     const fromTip = describeSessionRecall(vault, { sessionId: "seg-c" });
     expect(fromTip.raw_turns).toBe(3);
     expect(fromTip.lineage_root).toBe("seg-a");
-    const hits = searchSessionRecall(vault, { query: "first segment", sessionId: "seg-c" });
+    const hits = searchSessionRecall(
+      vault,
+      { query: "first segment", sessionId: "seg-c" },
+      searchMembers,
+    );
     expect(hits.hits.length).toBeGreaterThan(0);
     const fromRoot = describeSessionRecall(vault, { sessionId: "seg-a" });
     expect(fromRoot.raw_turns).toBe(3);
@@ -150,7 +167,11 @@ describe("flat sessions regress nothing", () => {
     });
     expect("lineage_root" in described).toBe(false);
     expect("segments" in described).toBe(false);
-    const foreign = searchSessionRecall(vault, { query: "gamma", sessionId: "other" });
+    const foreign = searchSessionRecall(
+      vault,
+      { query: "gamma", sessionId: "other" },
+      searchMembers,
+    );
     expect(foreign.hits).toHaveLength(0);
   });
 });

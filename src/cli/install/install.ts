@@ -36,8 +36,9 @@
  */
 
 import { parseFlags } from "../argparse.ts";
+import { searchConfigOperations } from "../helpers.ts";
 import { ok } from "../output.ts";
-import { readSingleLine } from "../brain/helpers.ts";
+import { readSingleLine } from "../brain/rollback-prompt.ts";
 import type { LaneConsentVerdict } from "../../core/brain/policy/index.ts";
 import { defaultConfigPath, discoverConfig, resolveVault } from "../../core/config.ts";
 import { defaultRegistry } from "../../core/install/registry.ts";
@@ -270,14 +271,23 @@ function loadPayload(args: ParsedInstallArgs, env: InstallEnv) {
  * function. This verb supplies only what it alone owns: the resolved vault
  * and the live adapter registry.
  */
-function ownershipFor(env: InstallEnv, configPath: string): DataOwnership {
-  return measureDataOwnership({
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    vault: env.vault,
-    configPath,
-    adapterTargets: defaultRegistry.targets(),
-  });
+async function ownershipFor(env: InstallEnv, configPath: string): Promise<DataOwnership> {
+  const { resolveSearchConfig } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .config();
+  return measureDataOwnership(
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      vault: env.vault,
+      configPath,
+      adapterTargets: defaultRegistry.targets(),
+      searchOperations: await searchConfigOperations(configPath),
+    },
+    { resolveSearchConfig },
+  );
 }
 
 export async function cmdInstall(argv: string[]): Promise<number> {
@@ -616,7 +626,7 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
     // An apply that returned changed the machine, so the close fires
     // unconditionally here - unlike verify, where exit 0 also covers a
     // runtime nobody installed.
-    const ownership = ownershipFor(env, args.config);
+    const ownership = await ownershipFor(env, args.config);
     if (args.json) {
       // The instruction-block outcome rides the apply payload (the
       // uninstall payload has carried the same-named field since its step
@@ -690,7 +700,7 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
   }
 }
 
-function runCheck(args: ParsedInstallArgs): number {
+async function runCheck(args: ParsedInstallArgs): Promise<number> {
   const env = installEnvForArgs(args);
   // `verify()` reads the per-vault sidecar manifest. With an unset vault,
   // every adapter would silently report "not-installed" off a bogus path
@@ -717,7 +727,9 @@ function runCheck(args: ParsedInstallArgs): number {
   // the operator never asked for that runtime - so a close fired on the
   // code would be the entire output of a run where the install did
   // nothing, congratulating an operator on a brain nothing points at.
-  const ownership = results.some((r) => r.status === "ok") ? ownershipFor(env, args.config) : null;
+  const ownership = results.some((r) => r.status === "ok")
+    ? await ownershipFor(env, args.config)
+    : null;
   if (args.json) {
     process.stdout.write(renderVerifyJson(results, ownership));
   } else {

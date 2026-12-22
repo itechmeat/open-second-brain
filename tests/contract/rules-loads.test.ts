@@ -102,6 +102,16 @@ const GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
   ],
   mirror: ["./shared-namespace.ts"],
   prefilter: ["./extract-signals-prefilter.ts"],
+  retrieval: ["./trust/retrieval-gate.ts", "./trust/retrieval-receipts.ts"],
+  recordReads: [
+    "./memory-pages.ts",
+    "./preference.ts",
+    "./signal.ts",
+    "./preferences-collect.ts",
+    "./lifecycle/tombstone-read.ts",
+    "./expiration.ts",
+  ],
+  pinnedRead: ["./preference.ts"],
 };
 
 describe("the load shape of the rules door", () => {

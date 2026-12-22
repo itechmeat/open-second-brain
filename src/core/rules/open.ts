@@ -425,13 +425,8 @@ export interface RulesTrustGroup
     Pick<
       typeof import("./trust/retrieval-gate.ts"),
       | "RETRIEVAL_TRUST_EXCLUSION_REASON"
-      | "SEARCH_TRUST_GATE_MODE"
-      | "SEARCH_TRUST_GATE_MODE_CONFIG"
-      | "SEARCH_TRUST_GATE_MODE_ENV"
       | "classifyRetrievalTrust"
       | "collectTrustGateRefusals"
-      | "isSearchTrustGateMode"
-      | "resolveSearchTrustGateLegacyEnabled"
       | "trustGateAdjuster"
     >,
     Pick<
@@ -464,6 +459,37 @@ export interface RulesPrefilterGroup extends Pick<
   | "resolveExtractPrefilterConfig"
 > {}
 
+/** The retrieval read group: what a search reads of the trust gate and the receipts. */
+export interface RulesRetrievalGroup
+  extends
+    Pick<
+      typeof import("./trust/retrieval-gate.ts"),
+      | "RETRIEVAL_TRUST_EXCLUSION_REASON"
+      | "classifyRetrievalTrust"
+      | "collectTrustGateRefusals"
+      | "trustGateAdjuster"
+    >,
+    Pick<
+      typeof import("./trust/retrieval-receipts.ts"),
+      "RETRIEVAL_TRUST_REFUSAL_LANE" | "buildMemoryTrustAssessment" | "buildRetrievalDecisionTrace"
+    > {}
+
+/** The recordReads read group: the readers and filters of memory records. */
+export interface RulesRecordReadsGroup
+  extends
+    Pick<typeof import("./memory-pages.ts"), "memoryFolderPages" | "memoryPageNamed">,
+    Pick<typeof import("./preference.ts"), "parsePreferenceMeta" | "parseRetiredMeta">,
+    Pick<typeof import("./signal.ts"), "parseSignalPage">,
+    Pick<typeof import("./preferences-collect.ts"), "listPreferenceFiles">,
+    Pick<typeof import("./lifecycle/tombstone-read.ts"), "buildChainLookup">,
+    Pick<typeof import("./expiration.ts"), "filterExpired" | "isExpired"> {}
+
+/** The pinnedRead read group: the pinned mark of a page, for an index run. */
+export interface RulesPinnedReadGroup extends Pick<
+  typeof import("./preference.ts"),
+  "parsePinned"
+> {}
+
 /** Every group by name. */
 export interface RulesGroups {
   readonly facts: RulesFactsGroup;
@@ -486,6 +512,9 @@ export interface RulesGroups {
   readonly trust: RulesTrustGroup;
   readonly mirror: RulesMirrorGroup;
   readonly prefilter: RulesPrefilterGroup;
+  readonly retrieval: RulesRetrievalGroup;
+  readonly recordReads: RulesRecordReadsGroup;
+  readonly pinnedRead: RulesPinnedReadGroup;
 }
 
 /** The name of a group. */
@@ -520,6 +549,9 @@ export interface RulesHandle {
   trust(): Promise<RulesTrustGroup>;
   mirror(): Promise<RulesMirrorGroup>;
   prefilter(): Promise<RulesPrefilterGroup>;
+  retrieval(): Promise<RulesRetrievalGroup>;
+  recordReads(): Promise<RulesRecordReadsGroup>;
+  pinnedRead(): Promise<RulesPinnedReadGroup>;
   /** Load the named groups together and return their members in one object. */
   groups<K extends RulesGroupName>(...names: ReadonlyArray<K>): Promise<RulesGroupsOf<K>>;
 }
@@ -1023,13 +1055,8 @@ export function openRules(): RulesHandle {
       ]);
       return {
         RETRIEVAL_TRUST_EXCLUSION_REASON: trustRetrievalGate.RETRIEVAL_TRUST_EXCLUSION_REASON,
-        SEARCH_TRUST_GATE_MODE: trustRetrievalGate.SEARCH_TRUST_GATE_MODE,
-        SEARCH_TRUST_GATE_MODE_CONFIG: trustRetrievalGate.SEARCH_TRUST_GATE_MODE_CONFIG,
-        SEARCH_TRUST_GATE_MODE_ENV: trustRetrievalGate.SEARCH_TRUST_GATE_MODE_ENV,
         classifyRetrievalTrust: trustRetrievalGate.classifyRetrievalTrust,
         collectTrustGateRefusals: trustRetrievalGate.collectTrustGateRefusals,
-        isSearchTrustGateMode: trustRetrievalGate.isSearchTrustGateMode,
-        resolveSearchTrustGateLegacyEnabled: trustRetrievalGate.resolveSearchTrustGateLegacyEnabled,
         trustGateAdjuster: trustRetrievalGate.trustGateAdjuster,
         INTAKE_TRUST: trustUntrustedProvenance.INTAKE_TRUST,
         UNTRUSTED_SOURCE_FRONTMATTER_KEY: trustUntrustedProvenance.UNTRUSTED_SOURCE_FRONTMATTER_KEY,
@@ -1058,6 +1085,53 @@ export function openRules(): RulesHandle {
         recordExtractPrefilterCommit: extractSignalsPrefilter.recordExtractPrefilterCommit,
         resolveExtractPrefilterConfig: extractSignalsPrefilter.resolveExtractPrefilterConfig,
       };
+    },
+    async retrieval(): Promise<RulesRetrievalGroup> {
+      const [trustRetrievalGate, trustRetrievalReceipts] = await Promise.all([
+        import("./trust/retrieval-gate.ts"),
+        import("./trust/retrieval-receipts.ts"),
+      ]);
+      return {
+        RETRIEVAL_TRUST_EXCLUSION_REASON: trustRetrievalGate.RETRIEVAL_TRUST_EXCLUSION_REASON,
+        classifyRetrievalTrust: trustRetrievalGate.classifyRetrievalTrust,
+        collectTrustGateRefusals: trustRetrievalGate.collectTrustGateRefusals,
+        trustGateAdjuster: trustRetrievalGate.trustGateAdjuster,
+        RETRIEVAL_TRUST_REFUSAL_LANE: trustRetrievalReceipts.RETRIEVAL_TRUST_REFUSAL_LANE,
+        buildMemoryTrustAssessment: trustRetrievalReceipts.buildMemoryTrustAssessment,
+        buildRetrievalDecisionTrace: trustRetrievalReceipts.buildRetrievalDecisionTrace,
+      };
+    },
+    async recordReads(): Promise<RulesRecordReadsGroup> {
+      const [
+        memoryPages,
+        preference,
+        signal,
+        preferencesCollect,
+        lifecycleTombstoneRead,
+        expiration,
+      ] = await Promise.all([
+        import("./memory-pages.ts"),
+        import("./preference.ts"),
+        import("./signal.ts"),
+        import("./preferences-collect.ts"),
+        import("./lifecycle/tombstone-read.ts"),
+        import("./expiration.ts"),
+      ]);
+      return {
+        memoryFolderPages: memoryPages.memoryFolderPages,
+        memoryPageNamed: memoryPages.memoryPageNamed,
+        parsePreferenceMeta: preference.parsePreferenceMeta,
+        parseRetiredMeta: preference.parseRetiredMeta,
+        parseSignalPage: signal.parseSignalPage,
+        listPreferenceFiles: preferencesCollect.listPreferenceFiles,
+        buildChainLookup: lifecycleTombstoneRead.buildChainLookup,
+        filterExpired: expiration.filterExpired,
+        isExpired: expiration.isExpired,
+      };
+    },
+    async pinnedRead(): Promise<RulesPinnedReadGroup> {
+      const preference = await import("./preference.ts");
+      return { parsePinned: preference.parsePinned };
     },
     async groups<K extends RulesGroupName>(...names: ReadonlyArray<K>): Promise<RulesGroupsOf<K>> {
       const loaded = await Promise.all(names.map((name) => handle[name]()));

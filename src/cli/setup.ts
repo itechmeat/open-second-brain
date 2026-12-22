@@ -1,4 +1,5 @@
 import { createInterface } from "node:readline/promises";
+import { searchConfigOperations } from "./helpers.ts";
 import { posix, resolve, win32 } from "node:path";
 
 import { configuredVaultKey, defaultConfigPath, discoverConfig } from "../core/config.ts";
@@ -540,6 +541,7 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
     const selftest = await runDoctorSelftest({
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
+      searchOperations: await searchConfigOperations(defaultConfigPath()),
     });
     const failedStages = selftest.stages
       .filter((stage) => !stage.ok)

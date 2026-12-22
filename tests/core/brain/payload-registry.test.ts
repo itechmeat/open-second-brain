@@ -51,8 +51,10 @@ import { listSnapshotArchive } from "../../helpers/snapshot-archive.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { testPortabilityPolicy } from "../../helpers/portability-policy.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 let vault: string;
 
@@ -144,10 +146,12 @@ describe("session import externalizes before the row is written", () => {
     expect(ledger).not.toContain(BLOB);
     expect(ledger).toContain("[payload: osb-payload://");
 
-    const hits = searchSessionRecall(vault, { query: "screenshot follows" }).hits;
+    const hits = searchSessionRecall(vault, { query: "screenshot follows" }, searchMembers).hits;
     expect(hits.length).toBeGreaterThan(0);
     for (const hit of hits) expect(hit.snippet).not.toContain(BLOB.slice(0, 200));
-    expect(searchSessionRecall(vault, { query: BLOB.slice(0, 120) }).hits).toHaveLength(0);
+    expect(
+      searchSessionRecall(vault, { query: BLOB.slice(0, 120) }, searchMembers).hits,
+    ).toHaveLength(0);
 
     const [ref] = refsIn(ledger);
     expect(readAll(ref!, 333)).toBe(BLOB);
@@ -390,6 +394,7 @@ describe("inventory, gc and doctor", () => {
     const issues = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),

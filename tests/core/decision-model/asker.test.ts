@@ -8,13 +8,12 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  openDecisionAsker,
-  PRIMARY_THRESHOLD_NAME,
-  type DecisionAskReply,
-  type DecisionAskRequest,
-  type DecisionModelContext,
-  type DecisionModelUse,
+import { openDecisionModel } from "../../../src/core/decision-model/index.ts";
+import type {
+  DecisionAskReply,
+  DecisionAskRequest,
+  DecisionModelContext,
+  DecisionModelUse,
 } from "../../../src/core/decision-model/index.ts";
 import { listDecisionModelCalls } from "../../../src/core/decision-model/record.ts";
 import {
@@ -31,6 +30,11 @@ import {
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
+
+const { openDecisionAsker, PRIMARY_THRESHOLD_NAME } = await openDecisionModel().groups(
+  "asker",
+  "questions",
+);
 
 const KEY_VAR = "O2B_TEST_ASKER_KEY";
 const ENV = { [KEY_VAR]: FAKE_DECISION_KEY } as NodeJS.ProcessEnv;

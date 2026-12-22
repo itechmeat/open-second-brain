@@ -1,4 +1,5 @@
 import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
+import { searchConfigOperations } from "../rule-claims-operations.ts";
 import { contextVault, openRulePolicy } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
@@ -30,7 +31,6 @@ import { defaultConfigPath } from "../../core/config.ts";
 
 import { absoluteVaultRoot } from "../../core/runtime/connection-context.ts";
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
-import { NOTE_REFRESH_OPERATIONS } from "../../core/search/post-write-refresh.ts";
 import {
   NoteLifecycleError,
   NOTE_LIFECYCLE_ACTIONS,
@@ -45,10 +45,6 @@ import type {
   NoteReferenceReport,
   FolderLifecycleResult,
 } from "../../core/brain/notes/index.ts";
-import {
-  DANGLING_SCAN_DEFAULT_LIMIT,
-  listDanglingTargets,
-} from "../../core/search/dangling-targets.ts";
 import { CountGuardError } from "../../core/brain/count-guard.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { pageSlice } from "../../core/brain/offset-cursor.ts";
@@ -198,6 +194,11 @@ async function toolBrainNoteLifecycle(
   const deleteLinked = coerceBoolOptional(args, "delete_linked");
   const { expect, strict } = readCountGuardArgs(args);
 
+  const { noteRefreshOperations } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .freshness();
   try {
     // What the note and folder targets and the link retarget read, loaded
     // here, where the tool runs.
@@ -227,7 +228,9 @@ async function toolBrainNoteLifecycle(
       }
       const res = await folderLifecycle(ctx.vault, {
         configPath: ctx.configPath ?? defaultConfigPath(),
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(
+          await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
+        ),
         policy,
         refreshSpawn: hostFreshenSpawn,
         platformDirsEnv: processDirsEnv(),
@@ -251,7 +254,9 @@ async function toolBrainNoteLifecycle(
       ctx.vault,
       {
         configPath: ctx.configPath ?? defaultConfigPath(),
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(
+          await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
+        ),
         policy,
         refreshSpawn: hostFreshenSpawn,
         platformDirsEnv: processDirsEnv(),
@@ -421,6 +426,11 @@ async function toolBrainScaffoldStub(
 
   assertArgumentsMatchAction(args, action);
 
+  const { listDanglingTargets, DANGLING_SCAN_DEFAULT_LIMIT } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .links();
   if (action === STUB_SCAFFOLD_ACTION.list) {
     const limit = coerceNonNegativeInteger(STUB_TOOL, "limit", args["limit"]);
     const offset = cursorOffsetArg(STUB_TOOL, args);
@@ -438,6 +448,7 @@ async function toolBrainScaffoldStub(
       {
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
+        searchOperations: await searchConfigOperations(defaultConfigPath()),
         limit: Number.MAX_SAFE_INTEGER,
         ownerScope: gatedOwnerScopeView(
           ctx.vault,

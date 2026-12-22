@@ -16,6 +16,7 @@
  */
 
 import { beginsWithDreamSessionLine, insideDreamSession } from "../dream/queue/dream-session.ts";
+import type { PackStampReads, SearchConfigOperations } from "../search/index.ts";
 import { isDreamSessionTranscript } from "./sessions/dream-transcript.ts";
 import { existsSync } from "node:fs";
 import { recordOriginOf } from "./record-origin.ts";
@@ -34,16 +35,12 @@ import { emitIngestDedupReport } from "../audit/dedup-telemetry.ts";
 import { computeDedupHash, type DedupIndexEntry } from "./dedup-hash.ts";
 import { buildDedupIndex, loadDedupIndex } from "../audit/dedup-telemetry.ts";
 import type { Safeguard } from "./policy/index.ts";
-import { discoverMarkersDetailed, isFeedbackMarker } from "./notes/inline.ts";
+import type { NotesMarkersGroup } from "./notes/index.ts";
 import { FACT_ROUTE_HOST, writeSignal } from "../rules/signal.ts";
 import { isoDate, isoSecond } from "./time.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_SIGNAL_SOURCE_TYPE } from "./types.ts";
-import { isToolResponseError } from "./tool-outcome.ts";
-import { validateBrainFeedbackInput } from "./sessions/validate-feedback.ts";
-import { resolveSearchConfig } from "../search/search-config.ts";
-import { clearSessionFocus, sessionFocusPath } from "../search/session-focus.ts";
 import { discoverConfig, resolveSessionHandoff, VIEW_TARGET_HOST } from "../config.ts";
-import { writeHandoffNote, type HandoffNoteResult } from "../delivery/handoff.ts";
+import type { HandoffNoteResult } from "../delivery/handoff.ts";
 import { detectAdapterFromHead } from "./sessions/registry.ts";
 import { readSessionDetectHead } from "./sessions/head.ts";
 import type { SessionTurn } from "./sessions/types.ts";
@@ -63,11 +60,25 @@ import { type DegradationNotice, formatDegradationNotice } from "../integrity/in
 import { isCompressionEvidenceEvent, type SessionLineage } from "../audit/lineage/types.ts";
 import { refreshAnticipatoryCache } from "../delivery/anticipatory-cache.ts";
 import type { OwnerProtection } from "./secrets/owner-protection.ts";
-import { requirePolicyOperations, type PlatformDirsEnv } from "../paths/index.ts";
+import {
+  requirePolicyOperations,
+  type PlatformDirsEnv,
+  MissingOperationError,
+} from "../paths/index.ts";
+
+/** The marker operations of the notes module a capture reads from its caller. */
+export type CaptureMarkersPort = Pick<
+  NotesMarkersGroup,
+  "discoverMarkersDetailed" | "isFeedbackMarker"
+>;
+
+/** The policy and marker operations a capture reads from its caller. */
+export type SessionCapturePolicy = import("../brain/policy/index.ts").RulePolicyPort &
+  CaptureMarkersPort;
 
 export interface CaptureSessionLifecycleOptions {
-  /** The policy operations the module reads from its caller. */
-  readonly policy: import("../brain/policy/index.ts").RulePolicyPort;
+  /** The operations the module reads from its caller. */
+  readonly policy: SessionCapturePolicy;
   readonly agent: string;
   /**
    * Config file and environment the write-approval toggle resolves
@@ -76,7 +87,11 @@ export interface CaptureSessionLifecycleOptions {
    */
   readonly configPath: string;
   readonly env: Readonly<Record<string, string | undefined>>;
+  /** The setting and rule page reads the anticipatory cache stamps its bundle with. */
+  readonly stampReads: PackStampReads;
   readonly protectToOwner: OwnerProtection;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The warning sink of the caller for the permissions document read. */
   readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
@@ -268,23 +283,31 @@ async function ambientGuardrails(
  * later; deferring an event that turns out to write nothing costs only
  * a background process.
  */
-export function lifecycleEventNeedsDedup(payload: unknown): boolean {
+export function lifecycleEventNeedsDedup(payload: unknown, markers: CaptureMarkersPort): boolean {
+  requirePolicyOperations(markers, CAPTURE_MARKER_MEMBERS, "lifecycleEventNeedsDedup");
   const normalized = normalizePayload(payload);
   if (isBrainFeedbackToolName(normalized.toolName)) return true;
   if (normalized.event === "SessionEnd" && normalized.interrupted === true) return true;
   const text = normalized.promptText;
   if (text === undefined) return false;
-  if (discoverMarkersDetailed(text).markers.some(isFeedbackMarker)) return true;
+  if (markers.discoverMarkersDetailed(text).markers.some(markers.isFeedbackMarker)) return true;
   return extractFacts(text).length > 0;
 }
 
-/** The policy members a capture reads in its boundary and through the signal writer. */
+/** The members the marker scan of an event reads. */
+const CAPTURE_MARKER_MEMBERS = Object.freeze([
+  "discoverMarkersDetailed",
+  "isFeedbackMarker",
+] as const satisfies ReadonlyArray<keyof CaptureMarkersPort>);
+
+/** The members a capture reads in its boundary, through the signal writer and for its markers. */
 const CAPTURE_POLICY_MEMBERS = Object.freeze([
+  ...CAPTURE_MARKER_MEMBERS,
   "loadBrainConfigDetailedAt",
   "loadPermissionsDocumentFor",
   "resolveWriteApprovalLane",
   "appendDecisionLedger",
-] as const satisfies ReadonlyArray<keyof import("./policy/index.ts").RulePolicyPort>);
+] as const satisfies ReadonlyArray<keyof SessionCapturePolicy>);
 
 export async function captureSessionLifecycleEvent(
   vault: string,
@@ -293,6 +316,23 @@ export async function captureSessionLifecycleEvent(
 ): Promise<CaptureSessionLifecycleResult> {
   // The capture steps below are fail-soft: a missing operation refuses the call instead.
   requirePolicyOperations(opts?.policy, CAPTURE_POLICY_MEMBERS, "captureSessionLifecycleEvent");
+  const {
+    PACK_STAMP_READ_MEMBERS,
+    SEARCH_CONFIG_MEMBERS,
+    resolveSearchConfig,
+    sessionFocusPath,
+    clearSessionFocus,
+  } = await (
+    await import("../search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "focus", "packStamp");
+  requirePolicyOperations(opts.stampReads, PACK_STAMP_READ_MEMBERS, "captureSessionLifecycleEvent");
+  requirePolicyOperations(
+    opts.searchOperations,
+    SEARCH_CONFIG_MEMBERS.always,
+    "captureSessionLifecycleEvent",
+  );
   const now = opts.now ?? new Date();
   const normalized = normalizePayload(payload);
   // The dedup index is a walk of every `Brain/inbox/sig-*.md` (a read and
@@ -368,7 +408,7 @@ export async function captureSessionLifecycleEvent(
   );
   const decision = boundary.sessionDecision(normalized.sessionId, normalized.transcriptPath);
   const mayWrite = decision === "capture";
-  if ((mayWrite || opts.dryRun === true) && lifecycleEventNeedsDedup(payload)) {
+  if ((mayWrite || opts.dryRun === true) && lifecycleEventNeedsDedup(payload, opts.policy)) {
     dedup = await loadDedupIndex(vault, dedupOpts);
   }
 
@@ -528,6 +568,8 @@ export async function captureSessionLifecycleEvent(
   // swallowed, so a run that dropped something says so.
   let toolCallsFailed = 0;
   if (mayWrite && isBrainFeedbackToolName(normalized.toolName)) {
+    // Only a replayed call reads its response, so no other event loads the reader.
+    const { isToolResponseError } = await import("./tool-outcome.ts");
     if (isToolResponseError(normalized.toolResponse)) {
       toolCallsFailed++;
     } else {
@@ -548,6 +590,7 @@ export async function captureSessionLifecycleEvent(
         configPath: opts.configPath,
         vault,
         protectToOwner: opts.protectToOwner,
+        searchOperations: opts.searchOperations,
         platformDirsEnv: opts.platformDirsEnv,
       });
       // Clear by file presence, not by activity: an already-expired
@@ -556,7 +599,8 @@ export async function captureSessionLifecycleEvent(
         clearSessionFocus(searchConfig, normalized.sessionId);
         focusCleared = true;
       }
-    } catch {
+    } catch (e) {
+      if (e instanceof MissingOperationError) throw e;
       // ignore - lifecycle capture must survive a broken search config
     }
   }
@@ -663,17 +707,20 @@ export async function captureSessionLifecycleEvent(
         now,
       };
       if (opts.deferAnticipatoryRefresh === undefined || !opts.deferAnticipatoryRefresh(request)) {
-        refreshAnticipatoryCache(
+        await refreshAnticipatoryCache(
           vault,
           {
             ...request,
+            stampReads: opts.stampReads,
+            searchOperations: opts.searchOperations,
             protectToOwner: opts.protectToOwner,
             platformDirsEnv: opts.platformDirsEnv,
           },
           opts.configPath,
         );
       }
-    } catch {
+    } catch (e) {
+      if (e instanceof MissingOperationError) throw e;
       // The cache is an enhancement, never a capture blocker.
     }
   }
@@ -851,6 +898,7 @@ async function writeHandoffNoteFromTranscript(
   const path = normalized.transcriptPath!;
   const turns = await readTranscriptTurns(path);
   if (turns.length === 0) return null;
+  const { writeHandoffNote } = await import("../delivery/handoff.ts");
   return writeHandoffNote(vault, {
     turns,
     sessionId: normalized.sessionId ?? basename(path),
@@ -949,12 +997,12 @@ function captureMarkers(
   dedup: DedupSource,
   counters: MutableCounters,
 ): void {
-  const discovery = discoverMarkersDetailed(text);
+  const discovery = opts.policy.discoverMarkersDetailed(text);
   counters.malformed += discovery.malformed;
   for (const marker of discovery.markers) {
     // Feedback markers only: loop / set markers are never turned into
     // signals here (loops live-derive, set markers apply via write-back).
-    if (!isFeedbackMarker(marker)) continue;
+    if (!opts.policy.isFeedbackMarker(marker)) continue;
     const dedupHash = computeDedupHash({
       topic: marker.topic,
       signal: marker.signal,
@@ -981,6 +1029,7 @@ async function captureToolFeedback(
   dedup: DedupSource,
   counters: MutableCounters,
 ): Promise<void> {
+  const { validateBrainFeedbackInput } = await import("./sessions/validate-feedback.ts");
   const validated = await validateBrainFeedbackInput(payload.toolInput);
   if (!validated.ok) {
     counters.malformed++;

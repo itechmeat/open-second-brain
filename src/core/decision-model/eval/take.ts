@@ -30,6 +30,9 @@ import { DECISION_EVAL_DEV_FRACTION, type DecisionEvalSpec } from "../eval-spec.
 /** Repo root, for resolving the spec's repo-relative fixture references. */
 const PACKAGE_ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
 
+/** The folder of the committed fixtures, as the specs spell it. */
+const FIXTURE_FOLDER = "tests/fixtures/decision-model/";
+
 // ----- fixture documents ------------------------------------------------------
 
 export interface EvalRerankItem {
@@ -188,15 +191,20 @@ export function parseDecisionEvalFixture(
 
 /**
  * Resolve the spec's fixture reference: absolute paths as is, everything
- * else against the package root - the only relative spelling the
- * registry uses, and the one the installed package ships. There is no
+ * else below the fixture folder of the package - the only relative
+ * spelling the registry uses. A relative reference outside that folder is
+ * refused, so the read reaches no other file of the package. There is no
  * working-directory fallback: a look-alike file at ./tests/fixtures/...
  * must never be hashed into a preregistration claim, and a fixture the
  * package does not carry is a named read error.
  */
 export function resolveEvalFixturePath(ref: string): string {
   if (isAbsolute(ref)) return ref;
-  return join(PACKAGE_ROOT, ref);
+  const name = ref.startsWith(FIXTURE_FOLDER) ? ref.slice(FIXTURE_FOLDER.length) : "";
+  if (name === "" || name.split(/[\\/]/).includes("..")) {
+    throw new Error(`a relative fixture reference names a file below ${FIXTURE_FOLDER}`);
+  }
+  return join(PACKAGE_ROOT, "tests", "fixtures", "decision-model", name);
 }
 
 /** Load the spec's fixture file and hash its canonical document. */

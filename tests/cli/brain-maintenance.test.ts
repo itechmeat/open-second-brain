@@ -57,6 +57,7 @@ import { homeEnv } from "../helpers/platform.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { useUnshardedLegacyLog } from "../helpers/device-id.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { searchMembers } from "../helpers/search-members.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -517,7 +518,7 @@ describe("maintenanceExitCode", () => {
 
 describe("renderTaskLine", () => {
   test("a timed-out pass is TIMED OUT, not FAILED: the safeguard killed it mid-run", () => {
-    const line = renderTaskLine(timedOutRow(LANE_TASK.bridges));
+    const line = renderTaskLine(timedOutRow(LANE_TASK.bridges), searchMembers);
     expect(line).toContain("bridges: TIMED OUT");
     expect(line).not.toContain("FAILED");
     // The error names the safeguard and its budget; the line carries it.
@@ -526,9 +527,11 @@ describe("renderTaskLine", () => {
   });
 
   test("a refusal, a deterministic failure and a pass keep their existing renderings", () => {
-    expect(renderTaskLine(refusedRow(LANE_TASK.dream))).toContain("dream: REFUSED");
-    expect(renderTaskLine(errorRow(LANE_TASK.reindex))).toContain("reindex: FAILED");
-    expect(renderTaskLine(okRow(LANE_TASK.clusters))).toContain("clusters: ok in 1ms");
+    expect(renderTaskLine(refusedRow(LANE_TASK.dream), searchMembers)).toContain("dream: REFUSED");
+    expect(renderTaskLine(errorRow(LANE_TASK.reindex), searchMembers)).toContain("reindex: FAILED");
+    expect(renderTaskLine(okRow(LANE_TASK.clusters), searchMembers)).toContain(
+      "clusters: ok in 1ms",
+    );
   });
 
   test("a receipt rides the line as a parenthetical", () => {
@@ -538,7 +541,7 @@ describe("renderTaskLine", () => {
       estimatedUsd: 0.0076,
       forced: false,
     };
-    const line = renderTaskLine({ ...okRow(LANE_TASK.reindex), receipt });
+    const line = renderTaskLine({ ...okRow(LANE_TASK.reindex), receipt }, searchMembers);
     expect(line).toContain("reindex: ok in 1ms");
     expect(line).toContain("(tokens=38110, estimatedUsd=0.0076, model=text-embedding-3-small)");
   });
@@ -551,7 +554,7 @@ describe("renderTaskLine", () => {
       forced: true,
       priceSource: "unknown",
     };
-    const line = renderTaskLine({ ...okRow(LANE_TASK.reindex), receipt });
+    const line = renderTaskLine({ ...okRow(LANE_TASK.reindex), receipt }, searchMembers);
     expect(line).toContain("(tokens=120, price unknown, model=zembed-1)");
     expect(line).not.toContain("$0");
   });
@@ -677,6 +680,7 @@ describe("formatSpendBanner", () => {
           reason: null,
         },
         0,
+        searchMembers,
       ),
     ).toBe(
       "embedding spend: model text-embedding-3-small, 214 chunks pending, " +
@@ -694,6 +698,7 @@ describe("formatSpendBanner", () => {
           reason: null,
         },
         0.5,
+        searchMembers,
       ),
     ).toBe("embedding spend: model unknown, 1 chunks pending, estimated $0.0000 (gate: $0.5000)");
   });
@@ -711,6 +716,7 @@ describe("formatSpendBanner", () => {
           reason: "unpriced",
         },
         0.5,
+        searchMembers,
       ),
     ).toBe("embedding spend: model zembed-1, 3 chunks pending, price unknown (gate: $0.5000)");
   });

@@ -30,10 +30,10 @@
  */
 
 import { readFileSync } from "node:fs";
+import type { SearchConfigOperations } from "../search/index.ts";
 import { basename, dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { requirePolicyOperations } from "../paths/index.ts";
 import type { BacklinkIndex, BacklinkIndexPort } from "./link-graph/index.ts";
 import {
   deniedReservationKey,
@@ -53,7 +53,7 @@ import { buildOperatorSnapshot, type SnapshotDoctorPass } from "./temporal/opera
 import { redactRawOutput } from "../redactor.ts";
 import { sortedDistinctLiterals } from "./secrets/secret-ref.ts";
 import type { OwnerProtection } from "./secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import { requirePolicyOperations, type PlatformDirsEnv } from "../paths/index.ts";
 
 export const EXPLORER_SCHEMA_VERSION = 1 as const;
 
@@ -453,6 +453,8 @@ export interface LiveServerOptions {
   /** The policy operations the module reads from its caller. */
   readonly policy: import("../rules/index.ts").RuleCallerPort & BacklinkIndexPort;
   readonly protectToOwner: OwnerProtection;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The warning sink of the caller for the permissions document read. */
   readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
@@ -495,6 +497,7 @@ export function buildLiveServer(
     doctorPass: options.doctorPass,
     protectToOwner: options.protectToOwner,
     platformDirsEnv: options.platformDirsEnv,
+    searchOperations: options.searchOperations,
     warn: options.warn,
     configPath,
   };
@@ -553,7 +556,16 @@ export function buildLiveServer(
       }
       if (url.pathname === "/counts.json") {
         try {
-          const counts = collectExplorerConsole(vault, snapshotOptions);
+          const { summarizeRecallTelemetry } = await (
+            await import("../search/index.ts")
+          )
+            .openSearch()
+            .recallTelemetry();
+          const counts = collectExplorerConsole(
+            vault,
+            { summarizeRecallTelemetry },
+            snapshotOptions,
+          );
           return jsonResponse(JSON.stringify(counts));
         } catch (err) {
           return errorResponse("/counts.json", err);

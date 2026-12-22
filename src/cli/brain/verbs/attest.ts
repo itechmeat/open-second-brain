@@ -45,7 +45,6 @@ import {
 } from "../../../core/audit/attestation/signing.ts";
 import { verifyAttestation } from "../../../core/audit/attestation/verify.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { attestationIndexStamp } from "../../../core/search/attestation-index-stamp.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import {
   ATTESTATION_STORE_DAMAGED_CODE,
@@ -230,11 +229,18 @@ async function cmdBrainAttestSign(argv: string[]): Promise<number> {
   const { vault } = brainVerbContext(flags);
   const ingested = await ingestPassphrase("sign", flags);
   if (ingested !== null && "exitCode" in ingested) return ingested.exitCode;
+  const { attestationIndexStampReader } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .stamp();
   return await withPassphraseBridge(ingested, async () => {
     let record: AttestationRecord;
     try {
       assertAttestationMeasurable(vault);
-      const manifest = collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp });
+      const manifest = collectAttestationManifest(vault, {
+        readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+      });
       const sealed = buildAttestationRecord(vault, manifest);
       record = signAttestationRecord(
         sealed,
@@ -379,13 +385,20 @@ async function cmdBrainAttestVerify(argv: string[]): Promise<number> {
     return failAttestation("verify", exc);
   }
 
+  const { attestationIndexStampReader } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .stamp();
   const result =
     publicKeyPath !== undefined
       ? verifyAttestation(vault, record, {
           publicPath: publicKeyPath,
-          readIndexStamp: attestationIndexStamp,
+          readIndexStamp: attestationIndexStampReader(processDirsEnv()),
         })
-      : verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
+      : verifyAttestation(vault, record, {
+          readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+        });
   const damaged = result.shards.some(
     (shard) => shard.state === "diverged" || shard.state === "missing",
   );

@@ -1,14 +1,17 @@
 /**
- * The door of `core/decision-model`: its exact value and type names, the
- * file each name is forwarded from, whole-statement type exports and the
- * private helpers it keeps out, checked against a pinned inventory.
+ * The door of `core/decision-model`: its one value, the opener, its exact
+ * type names, the groups of the handle with the file and binding of each
+ * member, the files the door loads and the private helpers it keeps out,
+ * checked against a pinned inventory.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import ts from "typescript";
 
-import { openDecisionAsker } from "../../src/core/decision-model/index.ts";
+import { openDecisionModel } from "../../src/core/decision-model/index.ts";
+import { measureTree } from "../../scripts/boundaries/measure-save.ts";
+import { openerFacts } from "../helpers/opener-facts.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 setDefaultTimeout(60_000);
@@ -170,13 +173,55 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./use-thresholds.ts": { values: ["appliedThreshold"], types: [] },
 };
 
+/** The files of each group, whose values are its members: every value is a member of one of them. */
+const GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
+  config: ["./config.ts"],
+  contract: ["./contract.ts"],
+  run: ["./request-floor.ts", "./run.ts", "./state.ts"],
+  provider: ["./provider.ts"],
+  questions: ["./questions.ts"],
+  topicQuestions: ["./questions-topics.ts"],
+  operations: ["./topic-operation-vocabulary.ts"],
+  skillQuestions: ["./questions-skills.ts"],
+  advisory: ["./advisory.ts", "./answers.ts"],
+  verdicts: ["./pair-verdict.ts"],
+  answerable: ["./answerable.ts"],
+  asker: ["./asker.ts"],
+  egress: ["./egress-guard.ts"],
+  records: ["./record.ts"],
+  reports: ["./reports/labels.ts", "./reports/recall-inject.ts"],
+  diagnostics: ["./diagnostics.ts"],
+  evaluation: ["./eval-spec.ts", "./eval/grade.ts"],
+  thresholds: ["./thresholds.ts", "./use-thresholds.ts"],
+  thresholdFit: ["./thresholds-fit.ts"],
+};
+/** The read group that repeats the members the rerank of a search reads, by their file. */
+const RERANK_GROUP: Readonly<Record<string, ReadonlyArray<string>>> = {
+  "./contract.ts": ["DecisionProviderError"],
+  "./questions.ts": ["RERANK_QUESTIONS"],
+  "./run.ts": ["runDecision"],
+  "./state.ts": ["buildCandidateState", "clip", "mayLeaveMachine"],
+};
+/** The types the opener adds to the door, each forwarded from `./open.ts`. */
+const OPENER_TYPES: ReadonlyArray<string> = [
+  "DecisionModelGroupName",
+  "DecisionModelGroups",
+  "DecisionModelGroupsOf",
+  "DecisionModelHandle",
+  ...[...Object.keys(GROUP_FILES), "rerank"].map(
+    (group) => `DecisionModel${group[0]!.toUpperCase()}${group.slice(1)}Group`,
+  ),
+];
+
 const VALUE_COUNT = 90;
 const TYPE_COUNT = 33;
 const PRIVATE_NAME = "resetThresholdsStoreCache";
 
 const sorted = (names: ReadonlyArray<string>): string[] => names.toSorted();
-const expectedValues = sorted(Object.values(INVENTORY).flatMap((f) => f.values));
-const expectedTypes = sorted(Object.values(INVENTORY).flatMap((f) => f.types));
+const memberValues = sorted(Object.values(INVENTORY).flatMap((f) => f.values));
+const inventoryTypes = sorted(Object.values(INVENTORY).flatMap((f) => f.types));
+const expectedValues = ["openDecisionModel"];
+const expectedTypes = sorted([...inventoryTypes, ...OPENER_TYPES]);
 
 interface DoorStatements extends Forwarded {
   readonly origin: ReadonlyMap<string, string>;
@@ -230,25 +275,98 @@ function compileCase(source: string): number[] {
 
 describe("the door of core/decision-model", () => {
   test("the inventory holds values and types", () => {
-    expect([expectedValues.length, expectedTypes.length]).toEqual([VALUE_COUNT, TYPE_COUNT]);
+    expect([memberValues.length, inventoryTypes.length]).toEqual([VALUE_COUNT, TYPE_COUNT]);
   });
 
-  test("it exports exactly its values and whole-statement types", async () => {
+  test("it exports exactly its opener and whole-statement types", async () => {
     const statements = doorStatements(DOOR);
     expect(sorted(statements.values)).toEqual(expectedValues);
     expect(sorted(statements.types)).toEqual(expectedTypes);
     const loaded = await import(DOOR);
     expect(sorted(Object.keys(loaded))).toEqual(expectedValues);
-    expect(typeof openDecisionAsker).toBe("function");
   });
 
-  test("each name is forwarded from the file that declares it", () => {
+  test("each type name is forwarded from the file that declares it", () => {
     const { origin } = doorStatements(DOOR);
+    expect(origin.get("openDecisionModel")).toBe("./open.ts");
+    for (const name of OPENER_TYPES) {
+      expect([name, origin.get(name)]).toEqual([name, "./open.ts"]);
+    }
     for (const [specifier, forwarded] of Object.entries(INVENTORY)) {
-      for (const name of [...forwarded.values, ...forwarded.types]) {
+      for (const name of forwarded.types) {
         expect([name, origin.get(name)]).toEqual([name, specifier]);
       }
     }
+  });
+
+  test("the groups hold every value once, each the value its file declares", async () => {
+    const handle = openDecisionModel() as unknown as Record<
+      string,
+      () => Promise<Record<string, unknown>>
+    >;
+    const declared = async (file: string): Promise<Record<string, unknown>> =>
+      (await import(join(REPO, "src", "core", "decision-model", file))) as Record<string, unknown>;
+    const wanted: ReadonlyArray<
+      readonly [string, Readonly<Record<string, ReadonlyArray<string>>>]
+    > = [
+      ...Object.entries(GROUP_FILES).map(
+        ([group, files]) =>
+          [
+            group,
+            Object.fromEntries(files.map((file) => [file, INVENTORY[file]!.values])),
+          ] as const,
+      ),
+      ["rerank", RERANK_GROUP],
+    ];
+    expect(sorted(Object.keys(handle))).toEqual(
+      sorted([...wanted.map(([group]) => group), "groups"]),
+    );
+    await Promise.all(
+      wanted.map(async ([group, byFile]) => {
+        const members = await handle[group]!();
+        expect([group, sorted(Object.keys(members))]).toEqual([
+          group,
+          sorted(Object.values(byFile).flat()),
+        ]);
+        await Promise.all(
+          Object.entries(byFile).map(async ([file, names]) => {
+            const module = await declared(file);
+            for (const name of names) {
+              expect([group, name, members[name] === module[name]]).toEqual([group, name, true]);
+            }
+          }),
+        );
+      }),
+    );
+    expect(
+      sorted(Object.values(GROUP_FILES).flatMap((fs) => fs.flatMap((f) => INVENTORY[f]!.values))),
+    ).toEqual(memberValues);
+    const [merged, config, run] = await Promise.all([
+      openDecisionModel().groups("config", "run"),
+      openDecisionModel().config(),
+      openDecisionModel().run(),
+    ]);
+    expect(merged).toEqual({ ...config, ...run });
+  });
+
+  test("each group method imports exactly its files, literally, and the opener nothing else", () => {
+    const { importsByMethod, staticValueImports } = openerFacts(
+      join(REPO, "src", "core", "decision-model", "open.ts"),
+    );
+    expect(staticValueImports).toEqual([]);
+    expect(
+      Object.fromEntries([...importsByMethod].map(([group, files]) => [group, sorted([...files])])),
+    ).toEqual({ ...GROUP_FILES, rerank: Object.keys(RERANK_GROUP) });
+  });
+
+  test("the static closure of the door is the door and its opener", () => {
+    const measured = measureTree(REPO);
+    if ("errors" in measured) throw new Error(measured.errors.join("\n"));
+    const door = measured.measurement.loads.get("src/core/decision-model/index.ts");
+    expect(door?.files.toSorted()).toEqual([
+      "src/core/decision-model/index.ts",
+      "src/core/decision-model/open.ts",
+    ]);
   });
 
   test("the surface rejects an extra export, an inline type modifier and a local statement", () => {
@@ -269,7 +387,7 @@ describe("the door of core/decision-model", () => {
   test("a consumer of a private name fails to type-check, its neighbour passes", () => {
     expect(
       compileCase(
-        `import { openDecisionAsker } from ${doorSpecifier}; export const use = openDecisionAsker;`,
+        `import { openDecisionModel } from ${doorSpecifier}; export const use = openDecisionModel;`,
       ),
     ).toEqual([]);
     expect(

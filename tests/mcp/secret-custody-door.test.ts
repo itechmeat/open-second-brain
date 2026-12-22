@@ -346,11 +346,14 @@ console.log(JSON.stringify(out));
 const signing = await import(S + "/core/audit/attestation/signing.ts");
 const { buildAttestationRecord } = await import(S + "/core/audit/attestation/record.ts");
 const { collectAttestationManifest } = await import(S + "/core/audit/attestation/digest.ts");
-const { attestationIndexStamp } = await import(S + "/core/search/attestation-index-stamp.ts");
+const { attestationIndexStampReader } = await import(
+  S + "/core/search/attestation-index-stamp.ts"
+);
+const { processDirsEnv } = await import(S + "/core/runtime/platform-dirs.ts");
 process.env["CUSTODY_CHILD_PASS"] = PASSPHRASE;
 signing.generateAttestationKeypair(vault, { protectToOwner: restrictToOwner, passphraseFromEnv: "CUSTODY_CHILD_PASS" });
 delete process.env["CUSTODY_CHILD_PASS"];
-const record = buildAttestationRecord(vault, collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp }), { deviceId: "test-device", now: NOW });
+const record = buildAttestationRecord(vault, collectAttestationManifest(vault, { readIndexStamp: attestationIndexStampReader(processDirsEnv()) }), { deviceId: "test-device", now: NOW });
 const signed = [1, 2].map(() => signing.signAttestationRecord(record, vault, { protectToOwner: restrictToOwner }));
 out.bothVerify = signed.every((s) => signing.verifyAttestationSignature(s, vault));
 out.offerConsumed = process.env[${JSON.stringify(OFFER_ENV)}] === undefined;

@@ -16,12 +16,7 @@ import {
   type ExpandedRawTurn,
 } from "../../audit/continuity/session-turns.ts";
 import { sessionIdOf, type ContinuityRecord } from "../../audit/continuity/types.ts";
-import { charSpanToLineSpan } from "../../search/line-numbering.ts";
-import {
-  caseInsensitiveIndex,
-  NO_MATCH_OFFSET,
-  snippetAround,
-} from "../../search/snippet-window.ts";
+import type { SearchGroupsOf } from "../../search/index.ts";
 
 export interface SessionRecallSearchInput {
   readonly query: string;
@@ -113,6 +108,15 @@ const DEFAULT_SNIPPET_CHARS = 160;
 export function searchSessionRecall(
   vault: string,
   input: SessionRecallSearchInput,
+  {
+    caseInsensitiveIndex,
+    NO_MATCH_OFFSET,
+    charSpanToLineSpan,
+    snippetAround,
+  }: Pick<
+    SearchGroupsOf<"lines">,
+    "caseInsensitiveIndex" | "NO_MATCH_OFFSET" | "charSpanToLineSpan" | "snippetAround"
+  >,
 ): SessionRecallSearchResult {
   const needle = input.query.trim().toLowerCase();
   if (needle.length === 0) return Object.freeze({ hits: Object.freeze([]) });
@@ -121,7 +125,14 @@ export function searchSessionRecall(
   const records = sessionRecallRecords(vault, input.sessionId, input.withholdPrivate);
   const hits = records
     .filter((record) => recordInTimeRange(record, input.sinceMs, input.untilMs))
-    .map((record) => hitFor(record, needle, snippetChars))
+    .map((record) =>
+      hitFor(record, needle, snippetChars, {
+        caseInsensitiveIndex,
+        NO_MATCH_OFFSET,
+        charSpanToLineSpan,
+        snippetAround,
+      }),
+    )
     .filter((hit): hit is SessionRecallHit => hit !== null)
     .sort((left, right) => right.score - left.score || left.id.localeCompare(right.id))
     .slice(0, limit);
@@ -265,6 +276,15 @@ export function hitFor(
   record: ContinuityRecord,
   needle: string,
   snippetChars: number,
+  {
+    caseInsensitiveIndex,
+    NO_MATCH_OFFSET,
+    charSpanToLineSpan,
+    snippetAround,
+  }: Pick<
+    SearchGroupsOf<"lines">,
+    "caseInsensitiveIndex" | "NO_MATCH_OFFSET" | "charSpanToLineSpan" | "snippetAround"
+  >,
 ): SessionRecallHit | null {
   const text = recordText(record);
   const haystack = text.toLowerCase();

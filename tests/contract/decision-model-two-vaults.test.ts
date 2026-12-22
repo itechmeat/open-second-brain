@@ -8,11 +8,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  openDecisionAsker,
-  type DecisionAskRequest,
-  type DecisionModelContext,
-  type DecisionModelUse,
+import { openDecisionModel } from "../../src/core/decision-model/index.ts";
+import type {
+  DecisionAskRequest,
+  DecisionModelContext,
+  DecisionModelUse,
 } from "../../src/core/decision-model/index.ts";
 import { PRIMARY_THRESHOLD_NAME } from "../../src/core/decision-model/questions.ts";
 import {
@@ -30,6 +30,8 @@ import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { FAKE_DECISION_KEY } from "../helpers/fake-credentials.ts";
 import { FakeDecisionProvider, activeDecisionConfig } from "../helpers/fake-decision-provider.ts";
+
+const { openDecisionAsker } = await openDecisionModel().asker();
 
 const KEY_VAR = "O2B_TEST_TWO_VAULTS_KEY";
 const ENV = { [KEY_VAR]: FAKE_DECISION_KEY } as NodeJS.ProcessEnv;

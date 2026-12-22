@@ -1,9 +1,10 @@
 import { decisionThresholdsPathFor } from "../../../core/decision-model/config.ts";
+import { searchConfigOperations } from "../../helpers.ts";
+import type { SearchConfigOperations, SearchGroupsOf } from "../../../core/search/index.ts";
 import { defaultConfigPath, resolveConfiguredSecret } from "../../../core/config.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import { join } from "node:path";
 
-import { resolveSearchConfig } from "../../../core/search/search-config.ts";
 import { VaultUnexaminableError } from "../../../core/vault-unexaminable.ts";
 import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { reportSweptFailure, SWEEP_ORIGIN, type SweptPath } from "../../../core/integrity/index.ts";
@@ -40,16 +41,15 @@ import {
   info,
   ok,
   parse,
-  readSingleLine,
   resolveBrainAgent,
   usageError,
   requireBrainVaultFor,
   openRulePolicy,
   doctorReadOperations,
 } from "../helpers.ts";
+import { readSingleLine } from "../rollback-prompt.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../core/search/attestation-index-stamp.ts";
 
 /**
  * One reported issue, machine-readable: the record the doctor produced
@@ -150,13 +150,19 @@ const EMPTY_ARCHIVE_SECTION: ArchiveSection = Object.freeze({
  * cannot be examined: where the index lives depends on the layout, and the
  * doctor reports the unexaminable vault as its own finding.
  */
-function doctorDbPath(vault: string | null, config: string | null): string | undefined {
+function doctorDbPath(
+  vault: string | null,
+  config: string | null,
+  searchOperations: SearchConfigOperations,
+  { resolveSearchConfig }: Pick<SearchGroupsOf<"config">, "resolveSearchConfig">,
+): string | undefined {
   try {
     return resolveSearchConfig({
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
       configPath: config ?? defaultConfigPath(),
+      searchOperations,
     }).dbPath;
   } catch (err) {
     if (err instanceof VaultUnexaminableError) return undefined;
@@ -197,6 +203,14 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
     return usageError("--apply requires --repair");
   }
 
+  // One value for the whole run: the repair, its preview and the plain pass.
+  const searchOperations = await searchConfigOperations(config ?? defaultConfigPath());
+
+  const { attestationIndexStampReader, resolveSearchConfig } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "stamp");
   // Guarded repair mode (O2). Opt-in and dry-run by default; `--apply`
   // performs the fixes. `--strict` stays read-only, so it can never be
   // combined with an applying repair. Plain / `--strict` doctor below is
@@ -254,7 +268,7 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
             policy: { ...(await openRulePolicy()), ...(await doctorReadOperations()) },
             platformDirsEnv: processDirsEnv(),
             protectToOwner: restrictToOwner,
-            readIndexStamp: attestationIndexStamp,
+            readIndexStamp: attestationIndexStampReader(processDirsEnv()),
             env: process.env,
             dryRun: true,
             agent: resolveBrainAgent(flags, config),
@@ -264,7 +278,9 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
               platformDirsEnv: processDirsEnv(),
               vault,
               configPath: config ?? defaultConfigPath(),
+              searchOperations,
             }).dbPath,
+            searchOperations,
           });
           // M6: nothing to fix, nothing to approve - a prompt over an
           // empty preview asks consent for a no-op. Skip straight to the
@@ -289,7 +305,8 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
         policy: { ...(await openRulePolicy()), ...(await doctorReadOperations()) },
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
-        readIndexStamp: attestationIndexStamp,
+        readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+        searchOperations,
         env: process.env,
         dryRun,
         agent: resolveBrainAgent(flags, config),
@@ -299,6 +316,7 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
           platformDirsEnv: processDirsEnv(),
           vault,
           configPath: config ?? defaultConfigPath(),
+          searchOperations,
         }).dbPath,
         ...(consent === undefined ? {} : { consent }),
         ...(approvedTargets === undefined ? {} : { approvedTargets }),
@@ -320,8 +338,9 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        dbPath: doctorDbPath(vault, config),
+        readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+        dbPath: doctorDbPath(vault, config, searchOperations, { resolveSearchConfig }),
+        searchOperations,
         // Checks that read a config gate (the recall-channel coverage check reads
         // whether prompt-side recall injection is enabled) must read the SAME
         // config this invocation was pointed at. Letting them fall through to

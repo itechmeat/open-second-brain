@@ -362,6 +362,8 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "describeBaseDir",
       "isWindows",
       "noVaultRootFrom",
+      "MissingOperationError",
+      "requireOperationFacts",
       "requireOwnerProtection",
       "requirePlatformDirsEnv",
       "requirePolicyOperations",

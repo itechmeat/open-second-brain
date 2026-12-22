@@ -9,7 +9,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { SEARCH_TOOLS } from "../../src/mcp/search-tools.ts";
-import { indexVault, resolveSearchConfig } from "../../src/core/search/search-config.ts";
+import { indexVault } from "../../src/core/search/indexer.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { expandHit } from "../../src/core/search/cards.ts";
 import { Store } from "../../src/core/search/store.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
@@ -18,6 +19,7 @@ import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 let vault: string;
 let configHome: string;
@@ -43,6 +45,7 @@ beforeEach(async () => {
   ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
   localCtx = { ...ctx, reach: TRANSPORT_REACH.local };
   const config = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault,
@@ -113,6 +116,7 @@ describe("brain_search visibility scope", () => {
       "---\nvisibility: [team]\n---\n\nteam lattice notes about widgets",
     );
     const config = resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -161,6 +165,7 @@ describe("a public page written over a private page's indexed path", () => {
 
   test("the remote chunk drill-down refuses the stale private chunk", async () => {
     const config = resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,

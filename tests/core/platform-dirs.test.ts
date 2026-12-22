@@ -6,6 +6,11 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import {
+  MissingOperationError,
+  requireOperationFacts,
+  requirePolicyOperations,
+} from "../../src/core/paths/index.ts";
 import { join, posix as posixPath, win32 } from "node:path";
 
 import {
@@ -105,5 +110,41 @@ describe("describeBaseDir prints the rule for the reading platform", () => {
     expect(describeBaseDir("config", "win32")).toBe(
       "%XDG_CONFIG_HOME% if set, else %LOCALAPPDATA%",
     );
+  });
+});
+
+describe("a missing operation is refused by name", () => {
+  const raised = (run: () => void): unknown => {
+    try {
+      run();
+    } catch (error) {
+      return error;
+    }
+    return undefined;
+  };
+
+  test("a missing value and a missing member raise one class with the settled messages", () => {
+    const noValue = raised(() => requirePolicyOperations(undefined, ["read"], "consume"));
+    const noMember = raised(() => requirePolicyOperations({ read: 1 }, ["read"], "consume"));
+    for (const error of [noValue, noMember]) {
+      expect(error).toBeInstanceOf(MissingOperationError);
+      expect(error).toBeInstanceOf(TypeError);
+    }
+    expect((noValue as Error).message).toBe(
+      "consume requires its policy operations from the caller; missing the policy value",
+    );
+    expect((noMember as Error).message).toBe(
+      "consume requires the policy operation read from the caller",
+    );
+  });
+
+  test("a missing constant is refused, and a falsy one is a value", () => {
+    const message = "consume requires the policy fact LIMIT from the caller";
+    for (const facts of [undefined, null, {}, { LIMIT: undefined }]) {
+      const error = raised(() => requireOperationFacts(facts, ["LIMIT"], "consume"));
+      expect(error).toBeInstanceOf(MissingOperationError);
+      expect((error as Error).message).toBe(message);
+    }
+    expect(raised(() => requireOperationFacts({ LIMIT: 0 }, ["LIMIT"], "consume"))).toBeUndefined();
   });
 });

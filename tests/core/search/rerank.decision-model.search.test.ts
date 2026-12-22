@@ -31,10 +31,12 @@ import {
 } from "../../helpers/fake-decision-provider.ts";
 import { createTempVault, writeMd } from "../../helpers/search-fixtures.ts";
 import { parseStructuredRecallQueryDocument } from "../../../src/core/search/structured-query.ts";
-import { RETRIEVAL_DEGRADATION } from "../../../src/core/search/retrieval-trail.ts";
+import { RETRIEVAL_DEGRADATION } from "../../../src/core/search/vocabulary.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 const KEY_VAR = "O2B_TEST_DECISION_RERANK_KEY";
 
@@ -92,6 +94,7 @@ function configFile(entries: Record<string, string>): string {
 
 function resolve(entries: Record<string, string>): ResolvedSearchConfig {
   return resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault,
@@ -369,7 +372,9 @@ describe("decision-model rerank: privacy, cache and hook surfaces", () => {
       vault,
       restrictToOwner,
       processDirsEnv(),
+      searchOperations,
       hostReindexStartInput(),
+      searchMembers,
     )("fox");
     expect(Date.now() - started).toBeLessThan(2500);
     expect(found.candidates.length).toBeGreaterThan(0);

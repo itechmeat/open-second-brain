@@ -52,14 +52,15 @@
  * read-only peek at the index file.
  */
 
+import { MissingOperationError } from "../../paths/index.ts";
 import { resolveSearchConfig } from "../../search/search-config.ts";
 import { chunkHoldExclusion } from "../../search/embedding-spend.ts";
 import { readPendingVectorCensus } from "../../search/indexer.ts";
 import { staleBaseline } from "../../search/store/counts.ts";
 import { LAST_INDEXED_AT_STATE_KEY, withReadonlyIndex } from "../../search/store/state.ts";
 import { staleEmbeddings } from "../../search/store/vectors.ts";
-import type { ChunkHoldExclusion } from "../../search/store/chunks.ts";
-import type { PendingVectorCensus, ResolvedEmbeddingConfig } from "../../search/types.ts";
+import type { ChunkHoldExclusion } from "../../search/index.ts";
+import type { PendingVectorCensus, ResolvedEmbeddingConfig } from "../../search/index.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 import { pushUncertain } from "../../integrity/index.ts";
@@ -214,9 +215,11 @@ export function makeEmbeddingsHealthCheck(probe: EmbeddingsHealthProbe = indexPr
           vault: ctx.vault,
           configPath: ctx.configPath,
           protectToOwner: ctx.protectToOwner,
+          searchOperations: ctx.searchOperations,
           platformDirsEnv: ctx.platformDirsEnv,
         });
       } catch (err) {
+        if (err instanceof MissingOperationError) throw err;
         pushUncertain(out.uncertain, {
           code: EMBEDDINGS_HEALTH_UNMEASURED_CODE,
           path: ctx.configPath ?? ctx.vault,

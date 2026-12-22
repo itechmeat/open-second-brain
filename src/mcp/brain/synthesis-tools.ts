@@ -27,12 +27,7 @@ import { IdempotencyPayloadMismatchError } from "../../core/brain/idempotency-le
 import { resolveAgentName } from "../../core/config.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";
 import type { BrainSignalSign } from "../../core/brain/types.ts";
-import {
-  traceIdeaLineage,
-  IdeaLineageError,
-  type IdeaLineageResult,
-} from "../../core/brain/idea-lineage.ts";
-import { decomposeNoteHistory } from "../../core/project-history/note-history.ts";
+import type { IdeaLineageResult } from "../../core/brain/idea-lineage.ts";
 import { coerceStringOptional, unknownOperationError } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
@@ -335,7 +330,10 @@ async function toolBrainSessionCheckpoint(
     const result = saveSessionCheckpoint(
       ctx.vault,
       {
-        policy: await openRulePolicy(),
+        policy: {
+          ...(await openRulePolicy()),
+          ...(await (await import("../rule-claims-operations.ts")).logNoteOperation()),
+        },
         platformDirsEnv: processDirsEnv(),
         ...(local ? { boardStep: checkpointBoardStep(ctx, sessionIdRaw.trim(), agent) } : {}),
         sessionId: sessionIdRaw.trim(),
@@ -375,10 +373,10 @@ function serializeLineage(result: IdeaLineageResult): Record<string, unknown> {
   };
 }
 
-function toolBrainIdeaLineage(
+async function toolBrainIdeaLineage(
   ctx: ServerContext,
   args: Record<string, unknown>,
-): Record<string, unknown> {
+): Promise<Record<string, unknown>> {
   const idRaw = args["id"];
   if (typeof idRaw !== "string" || idRaw.trim().length === 0) {
     throw new MCPError(INVALID_PARAMS, `${LINEAGE_TOOL}: id is required`);
@@ -391,6 +389,7 @@ function toolBrainIdeaLineage(
     }
     maxDepth = maxDepthRaw;
   }
+  const { traceIdeaLineage, IdeaLineageError } = await import("../../core/brain/idea-lineage.ts");
   try {
     return serializeLineage(
       traceIdeaLineage(
@@ -414,16 +413,17 @@ function toolBrainIdeaLineage(
 
 const HISTORY_TOOL = "brain_note_history";
 
-function toolBrainNoteHistory(
+async function toolBrainNoteHistory(
   ctx: ServerContext,
   args: Record<string, unknown>,
-): Record<string, unknown> {
+): Promise<Record<string, unknown>> {
   const pathRaw = args["path"];
   if (typeof pathRaw !== "string" || pathRaw.trim().length === 0) {
     throw new MCPError(INVALID_PARAMS, `${HISTORY_TOOL}: path is required`);
   }
   const gapHours = positiveIntArg(args, "gap_hours");
   const maxCount = positiveIntArg(args, "max_count");
+  const { decomposeNoteHistory } = await import("../../core/project-history/note-history.ts");
   const result = decomposeNoteHistory(ctx.vault, pathRaw.trim(), {
     ...(gapHours !== undefined ? { gapHours } : {}),
     ...(maxCount !== undefined ? { maxCount } : {}),

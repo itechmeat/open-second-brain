@@ -43,9 +43,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { retargetWikilinks } from "../../../src/core/upkeep/page-dedup.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
+
+const { retargetWikilinks } = testRulePolicy;
 
 let vault: string;
 let outside: string;

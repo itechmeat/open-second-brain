@@ -28,15 +28,10 @@ import {
 } from "../src/core/config.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
-import {
-  GAP_RECALL_MAX_ROWS,
-  gapScopedRecallRetriever,
-} from "../src/core/search/gaps/gap-recall.ts";
-import { autoCloseRecalledGaps, promoteGapsToTasks } from "../src/core/search/gaps/gap-loop.ts";
 import { defaultConfigSnapshotGate } from "../src/core/snapshots/snapshot-gate.ts";
 import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
-import { reindexStartInput, resolveHookTarget } from "./lib/hook-vault.ts";
+import { reindexStartInput, resolveHookTarget, searchConfigOperations } from "./lib/hook-vault.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../src/core/runtime/platform-dirs.ts";
@@ -126,10 +121,17 @@ async function main(): Promise<void> {
     const now = new Date();
     const threshold = resolveGapLoopThreshold(configPath);
 
+    const {
+      promoteGapsToTasks,
+      autoCloseRecalledGaps,
+      gapScopedRecallRetriever,
+      GAP_RECALL_MAX_ROWS,
+    } = await (await import("../src/core/search/index.ts")).openSearch().gaps();
     const promotion = promoteGapsToTasks(vault, defaultConfigSnapshotGate(), {
       now,
       ...(threshold !== undefined ? { threshold } : {}),
     });
+    const searchOperations = await searchConfigOperations(configPath);
     const closure = await autoCloseRecalledGaps(
       vault,
       // NOT `defaultRecallRetriever`: that one takes only the query, and a
@@ -141,6 +143,7 @@ async function main(): Promise<void> {
         vault,
         restrictToOwner,
         processDirsEnv(),
+        searchOperations,
         reindexStartInput(),
         GAP_RECALL_MAX_ROWS,
       ),

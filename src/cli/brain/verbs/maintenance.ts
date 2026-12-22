@@ -27,6 +27,7 @@
  */
 
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
+import { searchConfigOperations } from "../../helpers.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
 import {
   createSafeguard,
@@ -69,13 +70,7 @@ import {
   parseWindowBounds,
   renderMaintenanceCronTemplate,
 } from "../../maintenance-cron.ts";
-import {
-  formatEstimatedUsd,
-  PRICE_UNKNOWN_LABEL,
-  USD_DECIMALS,
-} from "../../../core/search/embedding-spend.ts";
-import type { EmbeddingSpendPreview } from "../../../core/search/indexer.ts";
-import { resolveSearchConfig } from "../../../core/search/search-config.ts";
+import type { EmbeddingSpendPreview, SearchGroupsOf } from "../../../core/search/index.ts";
 import { onInterrupt } from "../../interrupt.ts";
 import { attachProgress, reportProgressRefusal } from "../../progress-rail.ts";
 import {
@@ -240,6 +235,21 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
   const { config, vault } = brainVerbContext(flags);
   const now = new Date();
 
+  const { resolveSearchConfig, formatEstimatedUsd, PRICE_UNKNOWN_LABEL, USD_DECIMALS } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "providers");
+  const { isEmbeddingPriceSource } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .providers();
+  const { semanticCapabilityIsBlocked, resolveSemanticCapability } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .capability();
   try {
     if (op === "status") {
       // Bounded on the journal's own ring size, which is also the bound
@@ -271,7 +281,7 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
           // attempt that did not happen.
           const outcome = e.ok === undefined ? "" : ` ${e.ok ? "ok" : "FAILED"}`;
           ok(
-            `  ${e.ts}  ${e.verdict}${e.task ? `  ${e.task}${outcome}` : ""}${journalReceiptSuffix(e.receipt)}`,
+            `  ${e.ts}  ${e.verdict}${e.task ? `  ${e.task}${outcome}` : ""}${journalReceiptSuffix(e.receipt, { USD_DECIMALS, PRICE_UNKNOWN_LABEL, isEmbeddingPriceSource })}`,
           );
         }
       }
@@ -356,6 +366,7 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
       platformDirsEnv: processDirsEnv(),
       vault,
       configPath: config ?? defaultConfigPath(),
+      searchOperations: await searchConfigOperations(config ?? defaultConfigPath()),
     });
     // Ctrl-C reaches the lane between tasks: `runMaintenance` awaits each
     // one, so a signal delivered during a task is dispatched before the
@@ -393,31 +404,39 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
       // inside the task and receipts what the phase priced. `--force-cost`
       // bypasses a positive gate for this run and is recorded on the
       // receipt when it did override one.
-      const lane = buildLaneTasks({
-        policy: await openRulePolicy(),
-        env: process.env,
-        o2bCommand,
-        boardHost: BOARD_HOST,
-        dreamHost: dreamPassHostAtStart(BOARD_HOST, PULSE_VIEW_OPERATIONS, config),
-        vault,
-        configPath: config,
-        warn: permissionWarningSinkFor(vault, config),
-        searchConfig,
-        protectToOwner: searchConfig.ownerProtection,
-        platformDirsEnv: searchConfig.platformDirsEnv,
-        now,
-        forceCost: flags["force-cost"] === true,
-        relinkApply: flags["relink-apply"] === true,
-        safeguardFor: laneSafeguard,
-        signal: interrupt.signal,
-        ...laneProgress,
-        ...(asJson
-          ? {}
-          : {
-              onBanner: (preview: EmbeddingSpendPreview) =>
-                ok(formatSpendBanner(preview, searchConfig.semantic.costGateUsd)),
-            }),
-      });
+      const lane = buildLaneTasks(
+        {
+          policy: await openRulePolicy(),
+          env: process.env,
+          o2bCommand,
+          boardHost: BOARD_HOST,
+          dreamHost: dreamPassHostAtStart(BOARD_HOST, PULSE_VIEW_OPERATIONS, config),
+          vault,
+          configPath: config,
+          warn: permissionWarningSinkFor(vault, config),
+          searchConfig,
+          protectToOwner: searchConfig.ownerProtection,
+          platformDirsEnv: searchConfig.platformDirsEnv,
+          now,
+          forceCost: flags["force-cost"] === true,
+          relinkApply: flags["relink-apply"] === true,
+          safeguardFor: laneSafeguard,
+          signal: interrupt.signal,
+          ...laneProgress,
+          ...(asJson
+            ? {}
+            : {
+                onBanner: (preview: EmbeddingSpendPreview) =>
+                  ok(
+                    formatSpendBanner(preview, searchConfig.semantic.costGateUsd, {
+                      formatEstimatedUsd,
+                      PRICE_UNKNOWN_LABEL,
+                    }),
+                  ),
+              }),
+        },
+        { semanticCapabilityIsBlocked, resolveSemanticCapability },
+      );
       // Named, never dropped: a refused declaration journals nothing, and
       // the valid tasks still run.
       for (const reason of lane.custom.errors) {
@@ -475,7 +494,8 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
         if (result.capacity !== undefined) {
           ok(`  capacity: ${result.capacity.tier} - ${result.capacity.remedy}`);
         }
-        for (const t of result.tasks) ok(`  ${renderTaskLine(t)}`);
+        for (const t of result.tasks)
+          ok(`  ${renderTaskLine(t, { USD_DECIMALS, PRICE_UNKNOWN_LABEL })}`);
         if (relink !== undefined) {
           ok(`  relink: ${renderRelinkLine(relink)}`);
         }
@@ -554,7 +574,13 @@ function printMaintenanceRecipe(
  * parenthetical, because the row that did the spending is the row an
  * operator reads first.
  */
-export function renderTaskLine(t: MaintenanceTaskResult): string {
+export function renderTaskLine(
+  t: MaintenanceTaskResult,
+  {
+    USD_DECIMALS,
+    PRICE_UNKNOWN_LABEL,
+  }: Pick<SearchGroupsOf<"providers">, "USD_DECIMALS" | "PRICE_UNKNOWN_LABEL">,
+): string {
   if (t.refused === true) return `${t.name}: REFUSED (${t.error})`;
   const outcome =
     t.timed_out === true
@@ -566,11 +592,17 @@ export function renderTaskLine(t: MaintenanceTaskResult): string {
           : `FAILED (${t.error})`;
   const line = `${t.name}: ${outcome} in ${t.duration_ms}ms`;
   if (t.receipt === undefined) return line;
-  return `${line} (${receiptFields(t.receipt)})`;
+  return `${line} (${receiptFields(t.receipt, { USD_DECIMALS, PRICE_UNKNOWN_LABEL })})`;
 }
 
 /** A spend receipt's tokens, estimate and model, as the task line prints them. */
-function receiptFields(receipt: MaintenanceSpendReceipt): string {
+function receiptFields(
+  receipt: MaintenanceSpendReceipt,
+  {
+    USD_DECIMALS,
+    PRICE_UNKNOWN_LABEL,
+  }: Pick<SearchGroupsOf<"providers">, "USD_DECIMALS" | "PRICE_UNKNOWN_LABEL">,
+): string {
   // The journal read casts its rows unvalidated, so a row from another
   // build or a hand edit may carry no estimate or a non-number one; that
   // reads as an unknown price instead of breaking the whole listing.
@@ -586,9 +618,19 @@ function receiptFields(receipt: MaintenanceSpendReceipt): string {
  * the recorded price source, so a row written before sources existed
  * reads as unrecorded instead of as a known price.
  */
-function journalReceiptSuffix(receipt: MaintenanceSpendReceipt | undefined): string {
+function journalReceiptSuffix(
+  receipt: MaintenanceSpendReceipt | undefined,
+  {
+    USD_DECIMALS,
+    PRICE_UNKNOWN_LABEL,
+    isEmbeddingPriceSource,
+  }: Pick<
+    SearchGroupsOf<"providers">,
+    "USD_DECIMALS" | "PRICE_UNKNOWN_LABEL" | "isEmbeddingPriceSource"
+  >,
+): string {
   if (receipt === undefined) return "";
-  return `  (${receiptFields(receipt)}, price_source=${recordedPriceSource(receipt)})`;
+  return `  (${receiptFields(receipt, { USD_DECIMALS, PRICE_UNKNOWN_LABEL })}, price_source=${recordedPriceSource(receipt, { isEmbeddingPriceSource })})`;
 }
 
 /**
@@ -599,7 +641,14 @@ function journalReceiptSuffix(receipt: MaintenanceSpendReceipt | undefined): str
  * gate's own refusal message - four fixed decimals - so the banner and
  * the refusal that can follow it print one spelling.
  */
-export function formatSpendBanner(preview: EmbeddingSpendPreview, gateUsd: number): string {
+export function formatSpendBanner(
+  preview: EmbeddingSpendPreview,
+  gateUsd: number,
+  {
+    formatEstimatedUsd,
+    PRICE_UNKNOWN_LABEL,
+  }: Pick<SearchGroupsOf<"providers">, "formatEstimatedUsd" | "PRICE_UNKNOWN_LABEL">,
+): string {
   const gate = gateUsd > 0 ? formatEstimatedUsd(gateUsd) : "off";
   const estimate =
     preview.estimatedUsd === null

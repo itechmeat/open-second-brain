@@ -58,6 +58,8 @@ import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { wordsOutsideLatin } from "../helpers/unicode-samples.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
+import { searchMembers } from "../helpers/search-members.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -493,11 +495,9 @@ describe("subagent-inject hook", () => {
     const noticesBlock = renderRuntimeNotices(
       collectRuntimeNotices(
         vault,
-        {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-        },
+        { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
         defaultConfigPath(),
+        searchMembers,
       ),
     );
     expect(noticesBlock).not.toBe("");

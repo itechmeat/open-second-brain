@@ -9,6 +9,7 @@ import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { captureSessionLifecycleEvent } from "../../../src/core/brain/session-lifecycle.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { stampReads, searchOperations } from "../../helpers/search-ports.ts";
 
 let vault: string;
 
@@ -81,6 +82,8 @@ describe("captureSessionLifecycleEvent interrupted close", () => {
         interrupted: true,
       },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -125,6 +128,8 @@ describe("captureSessionLifecycleEvent interrupted close", () => {
         interrupted: true,
       },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -147,6 +152,8 @@ describe("captureSessionLifecycleEvent interrupted close", () => {
         interrupted: true,
       },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -174,6 +181,8 @@ describe("captureSessionLifecycleEvent interrupted close", () => {
         interrupted: true,
       },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -198,6 +207,8 @@ describe("captureSessionLifecycleEvent interrupted close", () => {
       vault,
       { hook_event_name: "SessionEnd", session_id: "session-clean" },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,

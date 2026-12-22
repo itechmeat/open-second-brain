@@ -107,7 +107,9 @@ import {
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 const KILL_CHILD = join(import.meta.dir, "fixtures", "kill-child.ts");
 
@@ -708,8 +710,9 @@ describe("a machine the operator rolled back", () => {
     expect(report.manualCommand).toContain("o2b brain migrate-store");
     const block = buildStoreStatusBlock(
       { vault: bench.vault, configPath: null },
-      { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+      { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
+      searchMembers,
     );
     const automatic = (block["migration"] as { automatic: Record<string, unknown> }).automatic;
     expect(automatic["state"]).toBe("rolled_back");
@@ -724,6 +727,7 @@ describe("a machine the operator rolled back", () => {
       const result = runDoctor(
         bench.vault,
         {
+          searchOperations,
           policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
@@ -857,6 +861,7 @@ describe("a rollback that failed after it cleared the switch", () => {
     const result = runDoctor(
       bench.vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -977,6 +982,7 @@ describe("a rollback that failed before it cleared the switch", () => {
     const doctorBefore = runDoctor(
       bench.vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -997,11 +1003,9 @@ describe("a rollback that failed before it cleared the switch", () => {
       renderRuntimeNotices(
         collectRuntimeNotices(
           bench.vault,
-          {
-            protectToOwner: restrictToOwner,
-            platformDirsEnv: processDirsEnv(),
-          },
+          { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
           defaultConfigPath(),
+          searchMembers,
         ),
       ),
     ).not.toContain("rollback");
@@ -1023,6 +1027,7 @@ describe("a rollback that failed before it cleared the switch", () => {
     const doctor = runDoctor(
       bench.vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -1042,11 +1047,9 @@ describe("a rollback that failed before it cleared the switch", () => {
       renderRuntimeNotices(
         collectRuntimeNotices(
           bench.vault,
-          {
-            protectToOwner: restrictToOwner,
-            platformDirsEnv: processDirsEnv(),
-          },
+          { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
           defaultConfigPath(),
+          searchMembers,
         ),
       ),
     ).not.toContain("rollback");

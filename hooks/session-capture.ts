@@ -56,6 +56,7 @@ import { join } from "node:path";
 import { defaultConfigPath, resolveAgentName } from "../src/core/config.ts";
 import { selfCommand, spawnSelfDetached } from "../src/core/maintenance/o2b-command.ts";
 import {
+  type CaptureMarkersPort,
   captureSessionLifecycleEvent,
   lifecycleEventNeedsDedup,
 } from "../src/core/brain/session-lifecycle.ts";
@@ -83,7 +84,11 @@ import {
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
 import { recordSkippedWrite } from "../src/core/store/store-write.ts";
 import { normalizeHookPayload, readHookInput } from "./lib/stdin.ts";
-import { resolveHookTarget } from "./lib/hook-vault.ts";
+import {
+  packStampOperations,
+  resolveHookTarget,
+  searchConfigOperations,
+} from "./lib/hook-vault.ts";
 import { armHookLockWait, hookLockClassOf } from "./lib/lock-wait.ts";
 import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../src/core/runtime/platform-dirs.ts";
@@ -156,18 +161,24 @@ function handOff(payload: unknown): boolean {
  * than the inline order would have left it (never debounced, never moved
  * back in event time).
  */
-const queuedRefresh: AnticipatoryRefresh = (vault, request) => {
-  refreshAnticipatoryCache(
-    vault,
-    {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      ...request,
-      queued: true,
-    },
-    defaultConfigPath(),
-  );
-};
+async function queuedRefresh(): Promise<AnticipatoryRefresh> {
+  const stampReads = await packStampOperations();
+  const searchOperations = await searchConfigOperations(defaultConfigPath());
+  return async (vault, request) => {
+    await refreshAnticipatoryCache(
+      vault,
+      {
+        stampReads,
+        searchOperations,
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        ...request,
+        queued: true,
+      },
+      defaultConfigPath(),
+    );
+  };
+}
 
 function lockPath(vault: string): string {
   const key = createHash("sha256").update(vault).digest("hex").slice(0, 16);
@@ -231,6 +242,19 @@ async function acquireWorkerLock(vault: string): Promise<(() => void) | null> {
  */
 type AnticipatoryRefreshHandoff = (request: AnticipatoryRefreshRequest) => boolean;
 
+/** The marker operations the hand-off decision and the capture read, through the notes door. */
+async function markerOperations(): Promise<CaptureMarkersPort> {
+  const notes = await (
+    await import("../src/core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("markers");
+  return {
+    discoverMarkersDetailed: notes.discoverMarkersDetailed,
+    isFeedbackMarker: notes.isFeedbackMarker,
+  };
+}
+
 /**
  * Capture one event. With `deferRefresh`, the anticipatory cache refresh
  * is handed to it instead of running inline: it receives the request and
@@ -249,9 +273,10 @@ async function capture(
   const { openPolicy } = await import("../src/core/brain/policy/index.ts");
   const policyHandle = openPolicy({ vault, configPath: defaultConfigPath() });
   try {
-    const policy = await policyHandle.rulePolicy();
+    const policy = { ...(await policyHandle.rulePolicy()), ...(await markerOperations()) };
     await captureSessionLifecycleEvent(vault, normalizeHookPayload(payload), {
       policy,
+      stampReads: await packStampOperations(),
       platformDirsEnv: processDirsEnv(),
       warn: permissionWarningSinkFor(vault),
       protectToOwner: restrictToOwner,
@@ -264,6 +289,7 @@ async function capture(
       // store failure) is counted where every skipped hook write is, and
       // the capture goes on to the lifecycle log and the audit.
       onWriteRefused: recordSkippedWrite,
+      searchOperations: await searchConfigOperations(defaultConfigPath()),
     });
   } catch (err) {
     // The cooperative deadline tripped inside synchronous work (the dedup
@@ -335,7 +361,7 @@ async function runHook(): Promise<void> {
   // still leaves it set.
   let enqueued = false;
   let workerVault: string | undefined;
-  const startWorker = (): void => {
+  const startWorker = async (): Promise<void> => {
     if (!enqueued || workerVault === undefined || !anticipatoryWorkerWanted(workerVault)) return;
     try {
       // This hook's own file, under the runtime that runs it
@@ -345,7 +371,7 @@ async function runHook(): Promise<void> {
       // The worker could not start: drain the queue here, under this
       // hook's own deadline, so the request is not left for a worker
       // that never comes and the hook still ends before the ceiling.
-      drainAnticipatoryQueue(workerVault, queuedRefresh, {
+      await drainAnticipatoryQueue(workerVault, await queuedRefresh(), {
         deadline: ceilingAt - FALLBACK_DRAIN_MARGIN_MS,
       });
     }
@@ -368,7 +394,13 @@ async function runHook(): Promise<void> {
     armHookLockWait(
       hookLockClassOf((normalized as { hook_event_name?: unknown } | null)?.hook_event_name),
     );
-    if (deferEnabled() && lifecycleEventNeedsDedup(normalized) && handOff(normalized)) return;
+    if (
+      deferEnabled() &&
+      lifecycleEventNeedsDedup(normalized, await markerOperations()) &&
+      handOff(normalized)
+    ) {
+      return;
+    }
     workerVault = vault;
     // Enqueue BEFORE looking at the worker lock (the queue's ordering
     // guarantee): a worker about to exit finds the request in its last look.
@@ -382,11 +414,14 @@ async function runHook(): Promise<void> {
   } finally {
     // The request is on disk from the moment it was enqueued: a worker
     // is started for it also when the capture failed on a later line.
-    startWorker();
-    // What this run verified is kept now, not at exit: a hook killed
-    // at the host's time limit keeps it.
-    flushVerifiedPrefixes();
-    disarm();
+    try {
+      await startWorker();
+    } finally {
+      // What this run verified is kept now, not at exit: a hook killed
+      // at the host's time limit keeps it.
+      flushVerifiedPrefixes();
+      disarm();
+    }
   }
 }
 
@@ -405,7 +440,7 @@ async function runRefreshWorker(): Promise<void> {
     onExpire: () => audit(vault, "hook_ceiling_exceeded", { mode: "anticipate" }),
   });
   try {
-    drainAnticipatoryQueue(vault, queuedRefresh);
+    await drainAnticipatoryQueue(vault, await queuedRefresh());
   } finally {
     // What this run verified is kept now, not at exit: a worker killed
     // at its ceiling keeps it.

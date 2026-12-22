@@ -15,13 +15,11 @@
 import { describe, expect, test } from "bun:test";
 
 import { jsonForOutcome, renderOutcomeHuman } from "../../src/cli/search/outcome-render.ts";
-import {
-  RETRIEVAL_DEGRADATION,
-  RETRIEVAL_TRAIL_KEY,
-  describeRetrievalDegradation,
-} from "../../src/core/search/retrieval-trail.ts";
+import { describeRetrievalDegradation } from "../../src/core/search/retrieval-trail.ts";
+import { RETRIEVAL_DEGRADATION, RETRIEVAL_TRAIL_KEY } from "../../src/core/search/vocabulary.ts";
 import type { RetrievalTrail } from "../../src/core/search/retrieval-trail.ts";
 import type { BrainSearchResult, SearchOutcome } from "../../src/core/search/types.ts";
+import { searchMembers } from "../helpers/search-members.ts";
 
 const QUERY = "widget calibration";
 
@@ -109,7 +107,7 @@ function emptyOutcomeWith(trail?: RetrievalTrail): SearchOutcome {
 
 describe("the non-empty path is byte-identical to before", () => {
   test("json: a healthy outcome carries no trail key", () => {
-    const payload = JSON.stringify(jsonForOutcome(outcome()));
+    const payload = JSON.stringify(jsonForOutcome(outcome(), searchMembers));
     expect(payload).not.toContain(RETRIEVAL_TRAIL_KEY);
   });
 
@@ -117,16 +115,19 @@ describe("the non-empty path is byte-identical to before", () => {
     // A degradation is reported on the machine surface only: the human
     // transcript already carries the lane's warning sentence, and adding a
     // second line for the same fact is what would change these bytes.
-    expect(renderOutcomeHuman(outcome(DEGRADED_TRAIL), false, QUERY)).toBe(
-      renderOutcomeHuman(outcome(), false, QUERY),
+    expect(renderOutcomeHuman(outcome(DEGRADED_TRAIL), false, QUERY, searchMembers)).toBe(
+      renderOutcomeHuman(outcome(), false, QUERY, searchMembers),
     );
-    expect(renderOutcomeHuman(outcome(DEGRADED_TRAIL), true, QUERY)).toBe(
-      renderOutcomeHuman(outcome(), true, QUERY),
+    expect(renderOutcomeHuman(outcome(DEGRADED_TRAIL), true, QUERY, searchMembers)).toBe(
+      renderOutcomeHuman(outcome(), true, QUERY, searchMembers),
     );
   });
 
   test("json: a degraded outcome appends the trail and touches nothing else", () => {
-    const payload = jsonForOutcome(outcome(DEGRADED_TRAIL)) as Record<string, unknown>;
+    const payload = jsonForOutcome(outcome(DEGRADED_TRAIL), searchMembers) as Record<
+      string,
+      unknown
+    >;
     expect(payload[RETRIEVAL_TRAIL_KEY]).toEqual({
       retrieved: 1,
       pool: 2,
@@ -137,7 +138,7 @@ describe("the non-empty path is byte-identical to before", () => {
         },
       ],
     });
-    const healthy = JSON.stringify(jsonForOutcome(outcome()));
+    const healthy = JSON.stringify(jsonForOutcome(outcome(), searchMembers));
     delete payload[RETRIEVAL_TRAIL_KEY];
     expect(JSON.stringify(payload)).toBe(healthy);
   });
@@ -145,29 +146,46 @@ describe("the non-empty path is byte-identical to before", () => {
 
 describe("an empty result names its cause", () => {
   test("a degradation renders the first code's sentence", () => {
-    const rendered = renderOutcomeHuman(emptyOutcomeWith(EMPTY_DEGRADED_TRAIL), false, QUERY);
+    const rendered = renderOutcomeHuman(
+      emptyOutcomeWith(EMPTY_DEGRADED_TRAIL),
+      false,
+      QUERY,
+      searchMembers,
+    );
     expect(rendered).toContain(describeRetrievalDegradation(RETRIEVAL_DEGRADATION.hybridDegraded));
-    expect(rendered).not.toBe(renderOutcomeHuman(emptyOutcomeWith(), false, QUERY));
+    expect(rendered).not.toBe(renderOutcomeHuman(emptyOutcomeWith(), false, QUERY, searchMembers));
   });
 
   test("a healthy index states not_found with a reason", () => {
-    const rendered = renderOutcomeHuman(emptyOutcomeWith(EMPTY_CORPUS_TRAIL), false, QUERY);
+    const rendered = renderOutcomeHuman(
+      emptyOutcomeWith(EMPTY_CORPUS_TRAIL),
+      false,
+      QUERY,
+      searchMembers,
+    );
     expect(rendered).toContain("not_found");
     expect(rendered).toContain("no match across 12 document(s)");
   });
 
   test("an unreadable corpus states unknown and names the reason", () => {
-    const rendered = renderOutcomeHuman(emptyOutcomeWith(EMPTY_UNKNOWN_TRAIL), false, QUERY);
+    const rendered = renderOutcomeHuman(
+      emptyOutcomeWith(EMPTY_UNKNOWN_TRAIL),
+      false,
+      QUERY,
+      searchMembers,
+    );
     expect(rendered).toContain("unknown");
     expect(rendered).toContain("index-absent");
   });
 
   test("with no trail at all the bare line is unchanged", () => {
-    expect(renderOutcomeHuman(emptyOutcomeWith(), false, QUERY)).toContain("(no results)");
+    expect(renderOutcomeHuman(emptyOutcomeWith(), false, QUERY, searchMembers)).toContain(
+      "(no results)",
+    );
   });
 
   test("json: the corpus statement crosses in snake_case", () => {
-    const payload = jsonForOutcome(emptyOutcomeWith(EMPTY_UNKNOWN_TRAIL)) as Record<
+    const payload = jsonForOutcome(emptyOutcomeWith(EMPTY_UNKNOWN_TRAIL), searchMembers) as Record<
       string,
       Record<string, unknown>
     >;

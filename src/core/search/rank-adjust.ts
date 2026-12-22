@@ -27,15 +27,26 @@
 
 import { clamp01 } from "../math.ts";
 import type { BrainSearchResult } from "./search-result.ts";
-import type { RankAdjustExclusion, RankAdjustVerdict } from "../rules/trust/rank-verdict.ts";
+import type { RankAdjustExclusion, RankAdjustVerdict } from "../rules/index.ts";
 
-export {
-  excludeVerdict,
-  keepVerdict,
-  multiplyVerdict,
-  type RankAdjustExclusion,
-  type RankAdjustVerdict,
-} from "../rules/trust/rank-verdict.ts";
+export type { RankAdjustExclusion, RankAdjustVerdict };
+
+const KEEP: RankAdjustVerdict = Object.freeze({ kind: "keep" });
+
+/** Keep the candidate unchanged. */
+export function keepVerdict(): RankAdjustVerdict {
+  return KEEP;
+}
+
+/** Scale the candidate's score by `factor`, tagging it with `reason`. */
+export function multiplyVerdict(factor: number, reason: string): RankAdjustVerdict {
+  return Object.freeze({ kind: "multiply", factor, reason });
+}
+
+/** Drop the candidate from the pool, recording `reason`. */
+export function excludeVerdict(reason: string): RankAdjustVerdict {
+  return Object.freeze({ kind: "exclude", reason });
+}
 
 /**
  * One registered adjuster. `name` namespaces the reasons it emits so a

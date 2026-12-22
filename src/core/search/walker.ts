@@ -23,9 +23,19 @@ import { join, relative, sep } from "node:path";
 import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
 import { canonicalNotePath } from "../path-safety.ts";
 import { storeOnlyMode } from "../store/store-only.ts";
-import { admitToIndex } from "../brain/policy/vault-scope/index-admission.ts";
-import { matchScope, mayDescend } from "../brain/policy/vault-scope/index.ts";
+import type { PolicyScopeGroup } from "../brain/policy/index.ts";
+import { requirePolicyOperations } from "../paths/index.ts";
 import type { ResolvedSearchConfig } from "./types.ts";
+
+/** The scope decisions a walk takes from its caller (policy group `scope`). */
+export type WalkScope = Pick<PolicyScopeGroup, "admitToIndex" | "matchScope" | "mayDescend">;
+
+/** The members of {@link WalkScope} a walk requires before the first folder read. */
+export const WALK_SCOPE_MEMBERS: ReadonlyArray<keyof WalkScope> = Object.freeze([
+  "admitToIndex",
+  "matchScope",
+  "mayDescend",
+]);
 
 export interface WalkedFile {
   /** Absolute path on disk. */
@@ -78,12 +88,18 @@ export function legacyTreeArchived(config: ResolvedSearchConfig): boolean {
 }
 
 /**
- * Synchronous generator yielding every `.md` file under `config.vault`
- * (respecting `config.scopeRules`). The caller drives the iteration so
- * the indexer can pipeline reads + writes without buffering the whole
- * tree.
+ * Every `.md` file under `config.vault` (respecting `config.scopeRules`),
+ * as a synchronous generator. The caller drives the iteration so the
+ * indexer can pipeline reads + writes without buffering the whole tree.
+ * The scope decisions are checked by this call, not by the first step of
+ * the iteration.
  */
-export function* walkVault(config: ResolvedSearchConfig): Generator<WalkedFile> {
+export function walkVault(config: ResolvedSearchConfig, scope: WalkScope): Generator<WalkedFile> {
+  requirePolicyOperations(scope, WALK_SCOPE_MEMBERS, "walkVault");
+  return walkedFiles(config, scope);
+}
+
+function* walkedFiles(config: ResolvedSearchConfig, scope: WalkScope): Generator<WalkedFile> {
   // No vault (design D14): there are no notes to walk; the index holds the
   // brain store's records only.
   const vault = config.vault;
@@ -153,11 +169,11 @@ export function* walkVault(config: ResolvedSearchConfig): Generator<WalkedFile> 
       if (stat.isDirectory()) {
         // Descent, not membership: an allowlist root may live below a
         // directory that holds no included file of its own.
-        if (!mayDescend(relPath, rules)) continue;
+        if (!scope.mayDescend(relPath, rules)) continue;
         if (skipBrainRoot && relPath === BRAIN_ROOT_REL) continue;
         // Index-admission predicate (seam 2): skip descending into an
         // excluded lane directory (e.g. the exact-state lane) entirely.
-        if (!admitToIndex(relPath).admit) continue;
+        if (!scope.admitToIndex(relPath).admit) continue;
         let dirReal: string;
         try {
           dirReal = realpathSync(absPath);
@@ -187,11 +203,11 @@ export function* walkVault(config: ResolvedSearchConfig): Generator<WalkedFile> 
       // File-level rule too: a `path/to/file.md` entry in
       // `vault.ignore_paths` excludes that exact file, and a declared
       // `vault.include_paths` admits only what it names.
-      if (!matchScope(relPath, rules).inScope) continue;
+      if (!scope.matchScope(relPath, rules).inScope) continue;
       // Index-admission predicate (seam 2): the exact-state lane and any
       // other lane-owned artifact never enters the index. Defaults to
       // admit, so all existing non-lane content is yielded unchanged.
-      if (!admitToIndex(relPath).admit) continue;
+      if (!scope.admitToIndex(relPath).admit) continue;
 
       yield { absPath, relPath, stat, observedAtMs };
     }

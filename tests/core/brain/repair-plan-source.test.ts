@@ -30,7 +30,8 @@ import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 let tmp: string;
 
@@ -91,6 +92,7 @@ function doctorIssues(): ReadonlyArray<DoctorIssue> {
   const report = runDoctor(
     tmp,
     {
+      searchOperations,
       policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -111,6 +113,7 @@ describe("planRepair derives its plan from the findings it is given", () => {
 
     expect(
       planRepair(tmp, {
+        searchOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -121,6 +124,7 @@ describe("planRepair derives its plan from the findings it is given", () => {
       }),
     ).toEqual(
       planRepair(tmp, {
+        searchOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -137,6 +141,7 @@ describe("planRepair derives its plan from the findings it is given", () => {
 
     const withoutWalGap = doctorIssues().filter((issue) => issue.code !== "dangling-workrun");
     const plan = planRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -161,6 +166,7 @@ describe("planRepair derives its plan from the findings it is given", () => {
     // A fresh scan now finds nothing; the captured finding still names it.
     expect(
       planRepair(tmp, {
+        searchOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -170,6 +176,7 @@ describe("planRepair derives its plan from the findings it is given", () => {
       }).fixes,
     ).toEqual([]);
     const fromCaptured = planRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -189,6 +196,7 @@ describe("planRepair derives its plan from the findings it is given", () => {
       { severity: "error", code: "duplicate-id", path: join(tmp, "b.md"), message: "seeded" },
     ];
     const plan = planRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -211,6 +219,7 @@ describe("a finding that cannot carry a fixer's input is named, not skipped", ()
     ];
     expect(() =>
       planRepair(tmp, {
+        searchOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -234,6 +243,7 @@ describe("a finding that cannot carry a fixer's input is named, not skipped", ()
     ];
     expect(() =>
       planRepair(tmp, {
+        searchOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -268,6 +278,7 @@ describe("plans for the existing fixable classes are unchanged", () => {
     );
 
     const fixes = planRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -309,6 +320,7 @@ describe("plans for the existing fixable classes are unchanged", () => {
     );
     expect(
       planRepair(tmp, {
+        searchOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,

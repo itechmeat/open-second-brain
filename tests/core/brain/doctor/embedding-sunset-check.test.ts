@@ -14,9 +14,10 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * vendor would be inferring it from a URL.
  */
 
+import { searchOperations } from "../../../helpers/search-ports.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -91,6 +92,7 @@ function run(survey: EmbeddingSunsetSurvey, now: Date = NOW): RunResult {
     {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
+      searchOperations,
       readIndexStamp: attestationIndexStamp,
       vault,
       now,
@@ -159,6 +161,7 @@ describe("the SHIPPED survey reaches the warning, with no fixture", () => {
       {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
+        searchOperations,
         readIndexStamp: attestationIndexStamp,
         vault,
         now: NOW,
@@ -266,6 +269,7 @@ describe("an operator declaration layers over the survey, end to end", () => {
       {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
+        searchOperations,
         readIndexStamp: attestationIndexStamp,
         vault,
         now,
