@@ -60,6 +60,7 @@ import {
   VIEW_INTENT_DIR,
   VIEW_PASS_INTERVAL_MS,
   VIEW_PASS_KIND,
+  VIEW_RECOVER_DAYS,
   VIEW_FIXED_WORDS,
   VIEW_RENDER_KIND,
   VIEW_REPLACED_KIND,
@@ -135,17 +136,23 @@ export function ingestedSinceLastRender(
 /** How long the same bytes met again after one render count as the version already kept. */
 const SAME_VERSION_MS = DAY_MS;
 
+/** Whether recover still lists `version` at `nowMs`. */
+export function recoverable(version: PlacedRecord, nowMs: number): boolean {
+  return parseHlc(version.record.hlc)!.physical >= nowMs - VIEW_RECOVER_DAYS * DAY_MS;
+}
+
 /**
  * Whether the bytes of checksum `sum`, met on `page` now, are the version
- * of it already kept: no render stood since, or one did, no other version
- * came after it and it is less than a day old (a second delivery around
- * one render). The same bytes met later are the owner's again: they are
- * kept again, so recover lists them for its full time.
+ * of it already kept: recover still lists it, and no render stood since, or
+ * one did, no other version came after it and it is less than a day old (a
+ * second delivery around one render). The same bytes met later are the
+ * owner's again: they are kept again, so recover lists them for its full
+ * time.
  */
 export function keptAlready(read: ViewCatchUp, page: string, sum: string, nowMs: number): boolean {
   const versions = replacedVersions(read, page);
   const newest = versions.findLast((v) => v.record.body["sum"] === sum);
-  if (newest === undefined) return false;
+  if (newest === undefined || !recoverable(newest, nowMs)) return false;
   const renders = rendersOf(read, page).filter(
     (r) => compareRecords(r.record, newest.record) > 0,
   ).length;

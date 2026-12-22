@@ -145,6 +145,23 @@ describe("15.5a plain edits and conflict copies", () => {
     expect(listReplacedVersions(b.a, "board.md", b.now)[0]!.text).toBe(edited);
   });
 
+  test("a text kept from a conflict copy is kept again when typed after recover dropped it", () => {
+    const b = rendered("o2b-board-restore-copied-");
+    const edited = `${b.read("board.md")}\n- [ ] typed\n`;
+    const copy = join(b.view(), "board.sync-conflict-20260619-120000-ABCDEFG.md");
+    const listed = () =>
+      listReplacedVersions(b.a, "board.md", b.now).filter((v) => v.text === edited).length;
+    // The copy goes and the board is rendered no more: no render after it.
+    writeFileSync(copy, edited);
+    b.pass();
+    expect(listed()).toBe(1);
+    b.tick(40 * DAY_MS);
+    expect(listed()).toBe(0);
+    writeFileSync(pageOf(b), edited);
+    b.pass();
+    expect(listed()).toBe(1);
+  });
+
   test("an edited project page is written again, nothing derived from it", () => {
     const b = rendered("o2b-board-restore-agent-");
     const page = b.files().find((rel) => rel.startsWith("board-projects/"))!;

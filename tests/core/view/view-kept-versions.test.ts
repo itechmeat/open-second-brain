@@ -26,6 +26,7 @@ import { VIEW_RENDER_KIND, VIEW_REPLACED_KIND } from "../../../src/core/view/con
 import { pageLines } from "../../../src/core/view/corrections.ts";
 import { VIEW_STRINGS } from "../../../src/core/view/i18n.ts";
 import { isViewInput } from "../../../src/core/view/pages.ts";
+import { openView } from "../../../src/core/view/index.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
 import { topicPages } from "../../../src/core/view/topic-pages.ts";
 import {
@@ -40,6 +41,8 @@ import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedTopicRecord } from "./fixtures/seed.ts";
 import { as26 } from "./fixtures/topic-page-2-6.ts";
 import { VIEW_RULES } from "../../helpers/view-ports.ts";
+
+const { listReplacedVersions } = await openView().recover();
 
 const T0 = Date.UTC(2026, 10, 2, 9, 0, 0);
 let clock = T0;
@@ -246,6 +249,25 @@ describe("every version kept for recovery only", () => {
       expect(read(kept.page)).toContain("Second later note");
     });
   }
+
+  test.each([
+    ["on the page", (page: string) => pathOf(page)],
+    ["as a conflict copy", (page: string) => copyOf(page)],
+  ] as const)("met again %s once recover dropped it, it is kept again and not read", (_n, at) => {
+    seedMain();
+    const bytes = read(MAIN).replace("Status: Active", "Status: copied");
+    const kept = () => listReplacedVersions(a, MAIN, now).filter((v) => v.text === bytes).length;
+    writeFileSync(copyOf(MAIN), bytes);
+    pass();
+    expect(kept()).toBe(1);
+    clock += 40 * 86_400_000;
+    expect(kept()).toBe(0);
+    writeFileSync(at(MAIN), bytes);
+    pass();
+    expect(kept()).toBe(1);
+    expect(editRecords()).toEqual([]);
+    expect(read(MAIN)).toContain("Status: Active");
+  });
 
   test("the function itself: a version kept is marked, a version read is not", () => {
     seedMain();

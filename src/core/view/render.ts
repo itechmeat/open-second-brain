@@ -103,7 +103,9 @@ import {
   clearIntent,
   heartbeat,
   ingestedSinceLastRender,
+  recoverable,
   recoveryOnlyVersions,
+  replacedVersions,
   ingestVersion,
   keptAlready,
   lastRender,
@@ -390,6 +392,13 @@ function unchangedByStat(ctx: PageContext, page: string, path: string): boolean 
   return model !== undefined && bytesSum(textOf(model.lines.map((l) => l.text))) === cached.sum;
 }
 
+/** Whether recover still lists a version of `page` with the checksum `sum`. */
+function stillListed(ctx: PageContext, page: string, sum: string): boolean {
+  return replacedVersions(ctx.read, page).some(
+    (v) => v.record.body["sum"] === sum && recoverable(v, nowOf(ctx)),
+  );
+}
+
 /** Store a version that is not the writer's own render; returns the records written. */
 function ingest(
   ctx: PageContext,
@@ -405,13 +414,14 @@ function ingest(
   // whatever renders came since: they are never read as an edit again.
   // On the page itself, later, they are the owner's once more and are kept
   // once more, so the newest kept version is the one the owner made last;
-  // a conflict copy of them is an old delivery.
+  // a conflict copy of them is an old delivery while recover lists them.
   assertVersionAdmitted(ctx.store, text, ctx.options);
   const sum = bytesSum(text);
   const kept = recoveryOnlyVersions(ctx.read, page).get(sum);
   if (
     kept !== undefined &&
-    (reason === "conflict-copy" || keptAlready(ctx.read, page, sum, nowOf(ctx)))
+    (keptAlready(ctx.read, page, sum, nowOf(ctx)) ||
+      (reason === "conflict-copy" && stillListed(ctx, page, sum)))
   ) {
     return {
       records: 0,
@@ -420,7 +430,7 @@ function ingest(
       ...(kept.refused !== null ? { detail: kept.refused } : {}),
     };
   }
-  const seen = ingestedSinceLastRender(ctx.read, page).get(sum);
+  const seen = kept === undefined ? ingestedSinceLastRender(ctx.read, page).get(sum) : undefined;
   if (seen !== undefined) return { records: 0, isPrivate: seen === "private", refused: false };
   // An edit that cannot be trusted line by line (`reviewedEdits`) is kept
   // as bytes only (`view-replaced`, recoverable), never as human records;
