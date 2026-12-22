@@ -11,13 +11,16 @@
  * raises the saved clock.
  *
  * The file is `<device-state-dir>/clock/<device>.json`, holding
- * `{ "hlc": "<physical_ms>.<counter>" }`. A missing file, or one whose
- * content does not parse, starts from zero: the send rule still takes the
- * wall clock, so the only loss is protection against a backwards wall
- * clock across that one restart. A file that exists but cannot be read
- * right now (EBUSY, EPERM, EACCES from an antivirus or indexer handle on
- * Windows) is an error instead: the write fails rather than the saved
- * clock, and the remote stamps it absorbed, being reset.
+ * `{ "hlc": "<physical_ms>.<counter>" }`. Only a missing file starts from
+ * zero. A file whose content is no clock is refused by name
+ * (`StoreClockDamagedError`) and keeps its bytes: starting it from zero
+ * would stamp by the wall clock alone, and with a wall clock behind the
+ * last record a later write would order before an earlier one. The way out
+ * is `o2b store clock restore` (`clock-restore.ts`). A file that exists but
+ * cannot be read right now (EBUSY, EPERM, EACCES from an antivirus or
+ * indexer handle on Windows) is an error for the same reason: the write
+ * fails rather than the saved clock, and the remote stamps it absorbed,
+ * being reset.
  *
  * Reading is receiving. Every shard read raises an in-process floor for
  * its store (`clock-floor.ts`, called by `reader.ts`), and the next tick
@@ -29,7 +32,15 @@
  * the receive rule.
  */
 
-import { closeSync, fsyncSync, openSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  constants,
+  copyFileSync,
+  fsyncSync,
+  openSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 import { renameWithRetry } from "../fs-atomic.ts";
@@ -38,9 +49,11 @@ import {
   compareHlc,
   formatHlc,
   HLC_ZERO,
-  parseHlc,
+  maxHlc,
+  readSavedClock,
   receiveHlc,
   receiveRaises,
+  StoreClockDamagedError,
   type Hlc,
 } from "../store-engine/index.ts";
 import { withLocalLock } from "./local-lock.ts";
@@ -56,24 +69,10 @@ export function clockFilePath(deviceStateDir: string, device: string): string {
 }
 
 /**
- * The persisted clock of `device`, or `null` when none was stored or its
- * content does not parse. Any read error but a missing file propagates.
+ * The persisted clock of `device`: the store engine's read, so both write
+ * paths judge a clock file alike. `null` only when none was stored.
  */
-export function readClock(deviceStateDir: string, device: string): Hlc | null {
-  let text: string;
-  try {
-    text = readFileSync(clockFilePath(deviceStateDir, device), "utf8");
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
-    throw err;
-  }
-  try {
-    const parsed = JSON.parse(text) as { hlc?: unknown };
-    return typeof parsed.hlc === "string" ? parseHlc(parsed.hlc) : null;
-  } catch {
-    return null;
-  }
-}
+export { readSavedClock as readClock };
 
 /**
  * Replace the clock file with `text`: a temporary file, written and
@@ -81,8 +80,7 @@ export function readClock(deviceStateDir: string, device: string): Hlc | null {
  * lock. The flush comes before the rename, so every file that is ever
  * renamed to the clock's name is already on disk: a directory entry made
  * durable later, by any process, points at a flushed file and never at an
- * empty or half-written one, which `readClock` would read as no clock at
- * all and the next tick would restart from zero.
+ * empty or half-written one, which every later write would refuse.
  */
 function replaceClock(path: string, text: string): void {
   const tmp = join(
@@ -171,7 +169,7 @@ function update(
   const path = clockFilePath(deviceStateDir, device);
   let entry: Hlc = HLC_ZERO;
   const next = withLocalLock(path, () => {
-    const local = readClock(deviceStateDir, device) ?? HLC_ZERO;
+    const local = readSavedClock(deviceStateDir, device) ?? HLC_ZERO;
     const out = step(local);
     entry = local;
     if (keep(local)) {
@@ -211,4 +209,38 @@ export function observeClock(
     },
     (local) => receiveRaises(local, remote, wall),
   );
+}
+
+/** What {@link raiseLostClock} did. */
+export interface RaisedClock {
+  /** The clock the file holds now. */
+  readonly clock: Hlc;
+  /** Where the bytes of the damaged file are kept, or `null` when there was none. */
+  readonly kept: string | null;
+}
+
+/**
+ * Set the clock of `device` to `floor`, or leave a higher one. The one
+ * write that replaces a damaged clock file, for `clock-restore.ts`, which
+ * derives the floor. The damaged bytes are copied beside the file first,
+ * never moved: a stop in between leaves the refusal, not a missing clock.
+ */
+export function raiseLostClock(deviceStateDir: string, device: string, floor: Hlc): RaisedClock {
+  const path = clockFilePath(deviceStateDir, device);
+  let kept: string | null = null;
+  const clock = withLocalLock(path, () => {
+    let local: Hlc | null = null;
+    try {
+      local = readSavedClock(deviceStateDir, device);
+    } catch (err) {
+      if (!(err instanceof StoreClockDamagedError)) throw err;
+      kept = `${path}.damaged-${Date.now()}`;
+      copyFileSync(path, kept, constants.COPYFILE_EXCL);
+    }
+    const next = local === null ? floor : maxHlc(local, floor);
+    replaceClock(path, `${JSON.stringify({ hlc: formatHlc(next) })}\n`);
+    return next;
+  });
+  if (persistClockEntry(path)) durableClocks.set(path, clock);
+  return { clock, kept };
 }

@@ -49,6 +49,7 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/caller-reach.ts | domain | * | core/store-engine | file-gone | Ambient caller reach scope of the access verdict |
 | src/core/store/catch-up.ts | portable | * | core/store-engine | file-gone | Shared catch-up reads of the held partitions moved below the view, topic and board |
 | src/core/store/clock-floor.ts | compatibility | * | core/store-engine | file-gone | Legacy receive floor over the default resource object |
+| src/core/store/clock-restore.ts | portable | * | core/store-engine | file-gone | Sets a damaged saved clock again from the records of this device, for the store clock command |
 | src/core/store/clock-store.ts | compatibility | * | core/store-engine | file-gone | Legacy clock reservation; caches durability hints and uses the process id |
 | src/core/store/compare.ts | portable | * | core/text | file-gone | Code unit comparison; its move to text is a separate relocation |
 | src/core/store/constants.ts | domain | LEDGER_ROW_KIND, LOG_EVENT_KIND | core/audit | symbols-gone | Log event and ledger row record kinds |

@@ -264,6 +264,13 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
       "partition must first be added on one; the finding names which of the two applies",
   },
   {
+    code: "store-clock-unreadable",
+    reason:
+      "the file that holds this device's saved clock is there and could not be read (permissions, " +
+      "a disk error, a folder in its place); the cause is named in the finding, and what removes " +
+      "it differs per machine",
+  },
+  {
     code: "store-device-state-foreign",
     reason:
       "another machine's clock and locks reached this machine's device-local state because a " +

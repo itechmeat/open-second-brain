@@ -33,6 +33,7 @@ const VALUES = [
   "PartitionUnavailableError",
   "RecordTooLargeError",
   "RelocatedStoreUnavailableError",
+  "StoreClockDamagedError",
   "StoreClosedError",
   "StoreFormatError",
   "StoreIdentityError",
@@ -70,6 +71,7 @@ const VALUES = [
   "observedClockFloor",
   "parseHlc",
   "prepareRecords",
+  "readSavedClock",
   "readShard",
   "readShardFile",
   "readStreamRecords",
@@ -164,6 +166,7 @@ const SIGNATURES: Record<string, string> = {
   ownAppendCount: "(resources: StoreResources) => number",
   parseHlc: "(text: string) => Hlc | null",
   prepareRecords: "(input: Iterable<StoreRecord>) => PreparedRecords",
+  readSavedClock: "(deviceStateDir: string, device: string) => Hlc | null",
   readShard:
     '(handle: StoreHandle | ReadOnlyStoreHandle, partition: "shared" | "private", rel: string, options?: ReadShardOptions | undefined) => ShardRead',
   readShardFile: "(path: string, options?: ShardFileOptions | undefined) => ShardRead",

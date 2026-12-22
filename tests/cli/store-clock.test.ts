@@ -1,0 +1,145 @@
+/**
+ * `o2b store clock restore` as a person runs it: the damaged clock that
+ * refuses a write, the command the refusal names, its refusals under
+ * `--json`, and its usage errors.
+ */
+import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+
+import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { runCli } from "../helpers/run-cli.ts";
+import { line } from "../contract/store-door/fixtures.ts";
+
+// Every test here runs the CLI, most of them several times.
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
+
+const AHEAD = Date.UTC(2126, 0, 15, 12, 0, 0);
+const SHARD = "events/dev-a/2126-01.jsonl";
+
+let parent: string;
+let root: string;
+
+beforeEach(() => {
+  parent = mkdtempSync(join(tmpdir(), "o2b-store-clock-"));
+  root = join(parent, "store");
+});
+afterEach(() => rmSync(parent, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
+
+function env(): Record<string, string> {
+  return {
+    [STORE_ROOT_ENV]: root,
+    HOME: join(parent, "home"),
+    XDG_STATE_HOME: join(parent, "state"),
+    LOCALAPPDATA: join(parent, "state"),
+    OPEN_SECOND_BRAIN_CONFIG: join(parent, "config.yaml"),
+    O2B_DEVICE_ID: "dev-a",
+  };
+}
+
+const cli = (args: ReadonlyArray<string>, extra: Record<string, string> = {}) =>
+  runCli(["store", ...args], { env: { ...env(), ...extra }, stdin: "" });
+
+function put(rel: string, text: string): void {
+  const path = join(root, "shared", ...rel.split("/"));
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, text);
+}
+
+/** Create the store and damage this device's saved clock; returns the clock's path. */
+async function damagedStore(): Promise<string> {
+  const init = await cli(["init", "--json"]);
+  expect(init.returncode).toBe(0);
+  const { store_id: id } = JSON.parse(readFileSync(join(root, "shared", "store.json"), "utf8"));
+  const clock = join(parent, "state", "open-second-brain", "stores", id, "clock", "dev-a.json");
+  mkdirSync(dirname(clock), { recursive: true });
+  writeFileSync(clock, "half a clo");
+  return clock;
+}
+
+test("a command that raises the clock names the way out in one line, not a stack trace", async () => {
+  await damagedStore();
+  put(SHARD.replace("events", "settings"), line({ device: "dev-a", physical: AHEAD, id: 1 }));
+  const r = await runCli(["dream", "owner"], { env: env(), stdin: "" });
+  expect(r.returncode).toBe(1);
+  expect(r.stderr).toContain("o2b store clock restore");
+  expect(r.stderr.trimEnd().split("\n")).toHaveLength(1);
+});
+
+describe("store clock restore", () => {
+  test("sets a damaged clock past the newest record, keeps the old file, and then leaves it alone", async () => {
+    const clock = await damagedStore();
+    put(SHARD, line({ device: "dev-a", physical: AHEAD, id: 1 }));
+    const first = await cli(["clock", "restore", "--json"]);
+    expect(first.returncode).toBe(0);
+    const answer = JSON.parse(first.stdout);
+    expect(answer).toMatchObject({
+      ok: true,
+      status: "restored",
+      path: clock,
+      clock: `${AHEAD}.0`,
+      uncounted: [],
+    });
+    expect(answer.limits).toContain("a partition this machine does not hold");
+    expect(readFileSync(answer.kept, "utf8")).toBe("half a clo");
+    expect(JSON.parse(readFileSync(clock, "utf8"))).toEqual({ hlc: `${AHEAD}.0` });
+
+    const second = await cli(["clock", "restore"]);
+    expect(second.returncode).toBe(0);
+    expect(second.stdout).toContain("nothing was changed");
+    expect(JSON.parse(readFileSync(clock, "utf8"))).toEqual({ hlc: `${AHEAD}.0` });
+  });
+
+  test("refuses while a shard does not read whole, and goes on with --force", async () => {
+    const clock = await damagedStore();
+    const good = line({ device: "dev-a", physical: AHEAD, id: 1 });
+    put(SHARD, `${good}not a record\n${good}`);
+    const refused = await cli(["clock", "restore", "--json"]);
+    expect(refused.returncode).toBe(1);
+    expect(JSON.parse(refused.stdout)).toMatchObject({ ok: false, reason: "incomplete-store" });
+    expect(refused.stderr).toContain(`shared/${SHARD}`);
+    expect(readFileSync(clock, "utf8")).toBe("half a clo");
+
+    const forced = await cli(["clock", "restore", "--force"]);
+    expect(forced.returncode).toBe(0);
+    expect(forced.stdout).toContain("Not counted");
+    expect(forced.stdout).toContain(`shared/${SHARD}`);
+    expect(forced.stdout).toContain("Not covered");
+    expect(JSON.parse(readFileSync(clock, "utf8"))).toEqual({ hlc: `${AHEAD}.0` });
+  });
+
+  test("says what to do about a clock that cannot be read, and changes nothing", async () => {
+    const clock = await damagedStore();
+    rmSync(clock);
+    mkdirSync(clock);
+    const r = await cli(["clock", "restore", "--json"]);
+    expect(r.returncode).toBe(1);
+    expect(JSON.parse(r.stdout)).toMatchObject({ ok: false, reason: "clock-unreadable" });
+    expect(r.stderr).toContain("put it aside");
+  });
+
+  test("refuses with no store and with no device id, each with its reason", async () => {
+    const none = await cli(["clock", "restore", "--json"]);
+    expect(none.returncode).toBe(1);
+    expect(JSON.parse(none.stdout)).toMatchObject({ ok: false, reason: "no-store" });
+    await damagedStore();
+    writeFileSync(join(parent, "bare.yaml"), "");
+    const bare = await cli(["clock", "restore", "--json"], {
+      OPEN_SECOND_BRAIN_CONFIG: join(parent, "bare.yaml"),
+      O2B_DEVICE_ID: "",
+    });
+    expect(bare.returncode).toBe(1);
+    expect(JSON.parse(bare.stdout)).toMatchObject({ ok: false, reason: "no-device" });
+  });
+
+  test("a broken command line exits 2 with the usage", async () => {
+    for (const args of [["clock"], ["clock", "reset"], ["clock", "restore", "extra"]]) {
+      const r = await cli([...args, "--json"]);
+      expect(r.returncode).toBe(2);
+      expect(r.stderr).toContain("usage: o2b store clock restore");
+      expect(JSON.parse(r.stdout)).toMatchObject({ ok: false, reason: "usage" });
+    }
+  });
+});

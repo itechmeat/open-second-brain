@@ -10,7 +10,7 @@
       "status": "stable",
       "capabilities": [
         "Appends JSON-line records to per-device monthly shards, so two machines never write the same file",
-        "Stamps each record with a hybrid logical clock and a sha256 of its body",
+        "Stamps records with a hybrid logical clock and a body sha256; `store clock restore` repairs a damaged clock",
         "Folds records by authority first, human over agent, then by clock",
         "Spills bodies over the 16 KiB line cap into sha256-named blobs; a blob not yet synced reads as pending",
         "Sends records of private or unjudgeable pages to the private partition; a machine without it refuses the write",
@@ -36,6 +36,7 @@
           "store shard quarantine",
           "store shard list",
           "store shard release",
+          "store clock restore",
           "brain changes"
         ],
         "mcp": ["brain_changes"]
@@ -43,6 +44,7 @@
       "docs": [
         "docs/brain-store.md#the-pieces",
         "docs/brain-store.md#syncing",
+        "docs/brain-store.md#a-damaged-clock",
         "src/core/store/FORMAT.md",
         "docs/modules/core/store-engine.md"
       ],

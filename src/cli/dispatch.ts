@@ -107,6 +107,7 @@ import {
 } from "../core/migration-gate.ts";
 import { ViewPageWriteError } from "../core/fs-atomic.ts";
 import { VaultFrozenError } from "../core/store/freeze-gate.ts";
+import { StoreClockDamagedError } from "../core/store-engine/index.ts";
 
 // Wire the named-secret resolver port (see the import above).
 installNamedSecretResolver({ resolveNamedSecret });
@@ -1972,6 +1973,7 @@ export async function dispatchCommand(command: string, rest: string[]): Promise<
       return reportMigrationRefusal(exc, command, rest);
     }
     if (exc instanceof VaultFrozenError) return reportFrozenRefusal(exc, rest);
+    if (exc instanceof StoreClockDamagedError) return reportDamagedClock(exc, rest);
     if (exc instanceof ViewPageWriteError) {
       // A write whose target turned out to be a page of the human view: the
       // page stands as it was, and the message names it.
@@ -2065,6 +2067,21 @@ function reportFrozenRefusal(exc: VaultFrozenError, rest: string[]): number {
         2,
       ) + "\n",
     );
+  }
+  return 1;
+}
+
+/**
+ * A damaged saved clock a verb met and did not report (a read raises the
+ * clock too): exit 1 and one error line, which names the file and the way
+ * out, and for a --json caller an object that names the refusal.
+ */
+function reportDamagedClock(exc: StoreClockDamagedError, rest: string[]): number {
+  process.stderr.write(`error: ${exc.message}\n`);
+  if (wantsJsonFlag(rest)) {
+    const next = "o2b store clock restore";
+    const body = { ok: false, code: "store_clock_damaged", error: exc.message, next_command: next };
+    process.stdout.write(`${JSON.stringify(body, sortedReplacer, 2)}\n`);
   }
   return 1;
 }

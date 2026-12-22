@@ -1,5 +1,6 @@
 export { appendRecord, appendRecords, appendedBeforeFailure } from "./append.ts";
 export { createFileOnce, writeBlob } from "./blob-write.ts";
+export { readSavedClock } from "./clock.ts";
 export {
   compareRecords,
   ENVELOPE_RULES_VERSION,
@@ -14,6 +15,7 @@ export {
   PartitionUnavailableError,
   RecordTooLargeError,
   RelocatedStoreUnavailableError,
+  StoreClockDamagedError,
   StoreClosedError,
   StoreFormatError,
   StoreIdentityError,
