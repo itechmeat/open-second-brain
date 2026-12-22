@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import type { ConfigPathEnv } from "../../../src/core/config.ts";
+import { withConfigFile } from "../../../src/core/paths/index.ts";
 import {
   buildPayload,
   launcherCommand,
@@ -24,6 +25,11 @@ describe("buildPayload", () => {
       shouldIncludeConfigPath("/host/home/.config/open-second-brain/config.yaml", source),
     ).toBe(false);
     expect(shouldIncludeConfigPath("/setup/xdg/open-second-brain/config.yaml", source)).toBe(true);
+    // Also inside an operation that was given that file, as an MCP server's
+    // tools are: the launched server is another process.
+    withConfigFile("/setup/config.yaml", () => {
+      expect(shouldIncludeConfigPath("/setup/config.yaml", source)).toBe(true);
+    });
   });
 
   test("returns full + writer entries with vault arg", () => {

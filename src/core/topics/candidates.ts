@@ -32,7 +32,11 @@
  *    fallback and the candidate's `at`, so a migrated history keeps its
  *    days, its order and its age. The record itself is not changed.
  *
- * A signal a `signal-removed` record forgot is left out. The text is
+ * A signal the owner took out of the brain is left out: one a
+ * `signal-removed` record forgot, one whose lifecycle ends `rejected` and
+ * one marked as a tombstone. A signal any record of its history makes
+ * private counts as private, whichever partition its capture is in
+ * ({@link signalStanding}). The text is
  * taken with every `<private>` region removed, tags and placeholder
  * included: a word that exists only inside a region never groups,
  * routes, titles or describes a topic, and never reaches a derived
@@ -47,7 +51,9 @@ import { BRAIN_SIGNAL_SOURCE_TYPE } from "../brain/types.ts";
 import { CONTENT_QUARANTINE_KIND, REPAIR_UNDO_KIND } from "../store/repair-records.ts";
 import { LOG_EVENT_KIND, SIGNAL_KIND, type StoreStream } from "../store/constants.ts";
 import type { StoreRecord } from "../store/envelope.ts";
-import { SIGNAL_REMOVED_KIND } from "../store/fold-signals.ts";
+import { foldSignals, SIGNAL_REMOVED_KIND, SIGNAL_STATE_KIND } from "../store/fold-signals.ts";
+import { isPrivateFrontmatter } from "../store/private-page.ts";
+import { isTombstoned } from "../paths/index.ts";
 import { parseHlc } from "../store-engine/index.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
 import { LEGACY_DEVICE_FIELD, migratedMark } from "../store-migration/migration-records.ts";
@@ -116,6 +122,13 @@ function decisionEventText(
   if (title === null || choice === null) return choice ?? title;
   return /[?:!.]$/u.test(title) ? `${title} ${choice}` : `${title}: ${choice}`;
 }
+
+/** The records a signal's lifecycle is folded from. */
+const SIGNAL_RECORDS: ReadonlySet<string> = new Set([
+  SIGNAL_KIND,
+  SIGNAL_STATE_KIND,
+  SIGNAL_REMOVED_KIND,
+]);
 
 /** What a candidate record is: a note, a signal or a decision event. */
 export type { TopicCandidateKind } from "../dream/topic-plan-types.ts";
@@ -254,8 +267,8 @@ export function withoutPrivateRegions(text: string): string {
  * Whether topic planning needs `record` (read from `stream`) at all: every
  * topic and settings record (the fold, the writer, the thresholds, the
  * stored history verdicts) and every record {@link topicCandidates} could
- * make a candidate of or forget one by (signals, their removals, readable
- * log events), and the content quarantine with the undos that void it
+ * make a candidate of or forget one by (signals, their lifecycle records
+ * and removals, readable log events), and the content quarantine with the undos that void it
  * (`repairs/records.ts`), so what a repair holds counts toward no topic.
  * The planning read keeps only these, so a store that holds a long
  * migrated log is not held whole while topics are planned.
@@ -264,7 +277,7 @@ export function isTopicPlanningInput(record: StoreRecord, stream: StoreStream): 
   if (stream === "topics" || stream === "settings") return true;
   if (record.kind === CONTENT_QUARANTINE_KIND || record.kind === REPAIR_UNDO_KIND) return true;
   if (record.kind === HISTORY_VERDICT_KIND) return true;
-  if (record.kind === SIGNAL_KIND || record.kind === SIGNAL_REMOVED_KIND) return true;
+  if (SIGNAL_RECORDS.has(record.kind)) return true;
   // A decision page names an older decision event's decision (its title).
   if (isDecisionPageRecord(record)) return true;
   if (record.kind !== LOG_EVENT_KIND) return false;
@@ -286,21 +299,67 @@ export function isHoldableRecord(record: StoreRecord): boolean {
   );
 }
 
+/** How the signal captures of a read stand after every lifecycle record in it. */
+export interface SignalStanding {
+  /** Every signal capture of the read, whatever became of it. */
+  readonly captures: ReadonlySet<string>;
+  /** Captures of a signal that was removed, rejected or marked as a tombstone. */
+  readonly forgotten: ReadonlySet<string>;
+  /** Captures of a signal any record of its history makes private. */
+  readonly private: ReadonlySet<string>;
+}
+
+/**
+ * Fold the signals among `records` (`foldSignals`, the fold every reader of
+ * signals uses) into the standing of their captures, by record id. The
+ * caller hands over the lifecycle records of every partition it read: a
+ * signal is private when one record of its history lies in `private`
+ * (`privateIds`), carries a `<private>` region or private frontmatter, or
+ * when its frontmatter reserves it after the changes.
+ */
+export function signalStanding(
+  records: ReadonlyArray<StoreRecord>,
+  privateIds: ReadonlySet<string>,
+): SignalStanding {
+  const own = records.filter((r) => SIGNAL_RECORDS.has(r.kind));
+  const fold = foldSignals(own);
+  const captures = new Set(own.filter((r) => r.kind === SIGNAL_KIND).map((r) => r.id));
+  const forgotten = new Set([...fold.voided].filter((id) => captures.has(id)));
+  const isPrivate = new Set<string>();
+  for (const signal of fold.signals.values()) {
+    const held = signal.history.filter((r) => r.kind === SIGNAL_KIND);
+    if (signal.state === "rejected" || isTombstoned(signal.frontmatter)) {
+      for (const capture of held) forgotten.add(capture.id);
+    } else if (
+      isPrivateFrontmatter(signal.frontmatter) ||
+      signal.history.some(
+        (r) =>
+          privateIds.has(r.id) ||
+          valueCarriesPrivateRegion(r.body) ||
+          isPrivateFrontmatter(obj(r.body["frontmatter"])),
+      )
+    ) {
+      for (const capture of held) isPrivate.add(capture.id);
+    }
+  }
+  return { captures, forgotten, private: isPrivate };
+}
+
 /**
  * The candidates among `records`; `privateIds` names those of the
  * `private` partition. `titles` are the decision page titles a decision
  * event without its own title is named by (`decision-titles.ts`, from the
  * caller's read with its completeness); by default none, so a caller that
- * states no read names a decision by what its event says.
+ * states no read names a decision by what its event says. `standing` is
+ * the {@link signalStanding} of the same read, for a caller that needs it
+ * too.
  */
 export function topicCandidates(
   records: ReadonlyArray<StoreRecord>,
   privateIds: ReadonlySet<string>,
   titles: DecisionTitles = NO_DECISION_TITLES,
+  standing: SignalStanding = signalStanding(records, privateIds),
 ): TopicCandidate[] {
-  const removed = new Set(
-    records.filter((r) => r.kind === SIGNAL_REMOVED_KIND).map((r) => String(r.body["signal"])),
-  );
   const hidden = new Set(
     records
       .filter((r) => r.kind === HISTORY_VERDICT_KIND && r.body["keep"] === false)
@@ -308,10 +367,13 @@ export function topicCandidates(
   );
   const out: TopicCandidate[] = [];
   for (const record of records) {
-    if (record.kind === SIGNAL_KIND && removed.has(String(record.body["id"]))) continue;
+    if (standing.forgotten.has(record.id)) continue;
     // A shared record that carries a `<private>` region (a legacy or
     // foreign writer) counts as private: its text must not seed a shared topic.
-    const isPrivate = privateIds.has(record.id) || valueCarriesPrivateRegion(record.body);
+    const isPrivate =
+      privateIds.has(record.id) ||
+      standing.private.has(record.id) ||
+      valueCarriesPrivateRegion(record.body);
     const candidate = candidateOf(record, isPrivate, titles);
     if (candidate === null) continue;
     out.push(hidden.has(record.id) ? { ...candidate, hidden: true } : candidate);

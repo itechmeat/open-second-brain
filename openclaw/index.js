@@ -994,8 +994,12 @@ var init_platform_dirs = __esm(() => {
 });
 
 // src/core/paths/config-file.ts
+import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
 import { readFileSync as readFileSync3, statSync as statSync3 } from "node:fs";
 import { join as join3 } from "node:path";
+function operationConfigPath() {
+  return operationConfig.getStore();
+}
 function expandTilde(p, platform, home) {
   if (p === "~")
     return home;
@@ -1006,6 +1010,9 @@ function expandTilde(p, platform, home) {
   return p;
 }
 function resolveDefaultConfigPath(source) {
+  return operationConfigPath() ?? configPathFromEnv(source);
+}
+function configPathFromEnv(source) {
   const override = source.env["OPEN_SECOND_BRAIN_CONFIG"];
   if (override)
     return expandTilde(override, source.platform, source.home);
@@ -1067,7 +1074,7 @@ function readConfigText(resolved) {
     throw new ConfigReadError(resolved, `not valid UTF-8: ${err.message ?? String(err)}`);
   }
 }
-var UNSUPPORTED_CONFIG_PLATFORMS, UnsupportedPlatformError, ConfigReadError;
+var UNSUPPORTED_CONFIG_PLATFORMS, UnsupportedPlatformError, ConfigReadError, operationConfig;
 var init_config_file = __esm(() => {
   init_platform_dirs();
   UNSUPPORTED_CONFIG_PLATFORMS = Object.freeze([]);
@@ -1087,6 +1094,7 @@ var init_config_file = __esm(() => {
       this.path = path;
     }
   };
+  operationConfig = new AsyncLocalStorage2;
 });
 
 // src/core/paths/config-values.ts
@@ -10656,11 +10664,12 @@ function writeMarker(root, device, strict = false) {
     return true;
   }, strict);
 }
+function namedVault(context) {
+  return context.vault !== undefined ? context.vault : resolveVault(context.configPath);
+}
 function vaultOf(context) {
-  if (context.vault !== undefined)
-    return context.vault;
   try {
-    return resolveVault(context.configPath);
+    return namedVault(context);
   } catch {
     return null;
   }
@@ -11421,7 +11430,7 @@ function gateHolderLiveness(gate, judge, probes) {
 var QUERY_TIMEOUT_MS2 = 15000;
 
 // src/core/migration-gate.ts
-import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage3 } from "node:async_hooks";
 import { mkdirSync as mkdirSync17, readFileSync as readFileSync23, realpathSync as realpathSync5, statSync as statSync15, unlinkSync as unlinkSync10 } from "node:fs";
 import { basename as basename13, dirname as dirname24, isAbsolute as isAbsolute7, join as join33, relative as relative10, resolve as resolve19, sep as sep7 } from "node:path";
 function gateRunKind(gate) {
@@ -11595,7 +11604,7 @@ function refusalHolder(gate) {
   HOLDERS.set(key, { at: now, holder });
   return holder;
 }
-var HOLDER_PROBES, GATE_FILE = "migration-gate.json", PROGRESS_FILE = "migration-gate-progress.json", MIGRATION_GATE_NEXT_COMMAND = "o2b brain migrate-store --resume", ROLLBACK_GATE_NEXT_COMMAND = "o2b brain migrate-store --rollback", REMOVAL_GATE_NEXT_COMMAND = "o2b brain migrate-store --remove-legacy", GATE_RUN_KIND, RUN_NAME, RUN_COMMAND, GATE_RETRY, GATE_HOLDER, FORCE_RELEASE_GATE_COMMAND = "o2b brain migrate-store --force-release-gate", MigrationInProgressError, resolveCount = 0, statCount = 0, READ_ATTEMPTS = 3, READ_RETRY_MS = 25, UNREADABLE_GATE, holderScope = null, NAMES, NAMES_LIMIT = 64, HOLDER_TTL_MS = 5000, HOLDERS, JUDGE, REFUSALS;
+var HOLDER_PROBES, GATE_FILE = "migration-gate.json", PROGRESS_FILE = "migration-gate-progress.json", MIGRATION_GATE_NEXT_COMMAND = "o2b brain migrate-store --resume", ROLLBACK_GATE_NEXT_COMMAND = "o2b brain migrate-store --rollback", REMOVAL_GATE_NEXT_COMMAND = "o2b brain migrate-store --remove-legacy", GATE_RUN_KIND, RUN_NAME, RUN_COMMAND, GATE_RETRY, GATE_HOLDER, FORCE_RELEASE_GATE_COMMAND = "o2b brain migrate-store --force-release-gate", NOTHING_WRITTEN = "the write was refused and nothing was written", MigrationInProgressError, resolveCount = 0, statCount = 0, READ_ATTEMPTS = 3, READ_RETRY_MS = 25, UNREADABLE_GATE, holderScope = null, NAMES, NAMES_LIMIT = 64, HOLDER_TTL_MS = 5000, HOLDERS, JUDGE, REFUSALS;
 var init_migration_gate = __esm(() => {
   init_fs_atomic();
   init_platform_dirs2();
@@ -11675,7 +11684,7 @@ var init_migration_gate = __esm(() => {
         remedy = "Try again when it has finished";
         next = null;
       }
-      super(`${what}; the write was refused and nothing was written. ${remedy}`);
+      super(`${what}; ${NOTHING_WRITTEN}. ${remedy}`);
       this.gate = gate;
       this.kind = kind;
       this.holder = holder;
@@ -11693,8 +11702,8 @@ var init_migration_gate = __esm(() => {
   });
   NAMES = new Map;
   HOLDERS = new Map;
-  JUDGE = new AsyncLocalStorage2;
-  REFUSALS = new AsyncLocalStorage2;
+  JUDGE = new AsyncLocalStorage3;
+  REFUSALS = new AsyncLocalStorage3;
 });
 
 // src/core/brain/vault-identity.ts
@@ -12792,10 +12801,10 @@ var init_fold_signals = __esm(() => {
 });
 
 // src/core/store/caller-reach.ts
-import { AsyncLocalStorage as AsyncLocalStorage3 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage4 } from "node:async_hooks";
 var storage2;
 var init_caller_reach = __esm(() => {
-  storage2 = new AsyncLocalStorage3;
+  storage2 = new AsyncLocalStorage4;
 });
 
 // src/core/store/read/read-view.ts
@@ -13628,8 +13637,12 @@ function assertStoreTargetNotFrozen(storeStateDir, storeId) {
   throw new VaultFrozenError(vaultFrozenNotice(noVaultRoot(), marker), marker);
 }
 var init_content_write_gates = __esm(() => {
+  init_path_constants();
+  init_migration_gate();
   init_freeze_gate();
   init_platform_dirs2();
+  init_layout2();
+  init_store_only();
 });
 
 // src/core/store/relocation-marker.ts
@@ -14846,13 +14859,13 @@ var init_origin_channel = __esm(() => {
 });
 
 // src/core/store/operation-scope.ts
-import { AsyncLocalStorage as AsyncLocalStorage4 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage5 } from "node:async_hooks";
 function activeOperationPrivate() {
   return storage3.getStore()?.() ?? false;
 }
 var storage3;
 var init_operation_scope = __esm(() => {
-  storage3 = new AsyncLocalStorage4;
+  storage3 = new AsyncLocalStorage5;
 });
 
 // src/core/store/dual-write.ts

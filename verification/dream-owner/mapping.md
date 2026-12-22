@@ -53,6 +53,42 @@ that names the request pass at once. A release names the last covered window
 and its admission; the next owner waits for that coverage, that admission and
 the shard offset the admission records.
 
+The models read coverage as a number that is always known: `gate` and `look`
+of the owner's device release a pending request whenever no pass lock is held,
+`relinquish` is always enabled for the owner, and `release` always writes
+`releaseCovered = coverage0`. The code differs in two places that are no action
+of the models:
+
+- While a line that may hold a coverage record cannot be read, the owner's
+  device appends no release and the request stays pending. Unlike a held pass
+  lock, this blocks no pass: the gate of the owner's device and the start of a
+  pass both let it through with the request pending, where `gate` would have
+  released and refused. The device is still the owner in every fold, so the
+  safety properties of the gate rows are not touched. Quiescence holds under the
+  condition that the coverage can be read, which the next window the device
+  covers restores.
+- While the vault is frozen or a store migration holds the machine, neither the
+  gate nor the look appends a release or notes a claim, and a pass is refused.
+  This is a look that did not take place.
+
+A release to nobody is `relinquish` in the quiescence rows, which state who
+owns the role after it and nothing about coverage. `handoverContinuity` has the
+release to a successor only. After a release to nobody the code runs the same
+wait on the same window: the device that takes the role is in the place of
+device 1 of that row, with a claim or a request in the place of L2. This is
+held by `tests/core/brain/dream-replay/transfer.test.ts`, not by a row.
+
+A forced claim by the device that already is the owner changes nothing in the
+models' folds, and the code keeps the owner, its period and its claim as well.
+It ends the wait of that device, as the forced take of `handoverContinuity`
+starts from the newest coverage held.
+
+A release never names less than the release before it named, unless the role was
+taken by force in between; the handover rows have one release and do not state
+it. The reads and refusals are held by
+`tests/core/brain/dream-owner/release-coverage.test.ts` and
+`tests/core/brain/dream-owner/stopped-brain.test.ts`.
+
 ## Reproduction
 
 ```sh

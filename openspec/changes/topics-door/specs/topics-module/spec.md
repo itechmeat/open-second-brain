@@ -43,6 +43,11 @@ While the vault of the caller is frozen, every change of a topic SHALL be refuse
 - **WHEN** a topic is created on a frozen vault whose machine has not switched to the store
 - **THEN** the command is refused as frozen, and no file of the store or the vault changes
 
+#### Scenario: A store migration holds the vault
+
+- **WHEN** a topic is changed while a store migration holds a vault that keeps its pages
+- **THEN** the change is refused with the message of the migration, and nothing is written
+
 #### Scenario: A note that names a topic
 
 - **WHEN** a note names an open topic on such a vault and its log event is accepted
@@ -255,7 +260,7 @@ No command, tool, resource or hook SHALL load more files than on the base of the
 
 ### Requirement: Results do not change beyond the corrections
 
-Apart from the freeze, the state of a signal, the mark of an incomplete read, the unavailable question and the partition of a change to a merged topic, every answer, exit code, record, prompt and undo command SHALL equal that of the base, and each record SHALL name the same writer.
+Apart from the freeze and a held migration, the state of a signal, the mark of an incomplete read, the unavailable question and the partition of a change to a merged topic, every answer, exit code, record, prompt and undo command SHALL equal that of the base, and each record SHALL name the same writer.
 
 #### Scenario: The writer of a record
 

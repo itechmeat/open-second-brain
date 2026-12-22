@@ -18,20 +18,77 @@
  * door admission is handed: both move no file while a migration or device
  * switch may be in flight, and still refuse wherever the settling check
  * above the door would.
+ *
+ * A writer whose records live in the store on every machine (topics, the
+ * board, the pulse board, the subjects of rules, repairs) passes no vault
+ * guard on a machine that keeps its pages, and the door looks at the
+ * store's own marker only. It calls {@link assertStoreNativeWrite}.
  */
 
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+import { BRAIN_INTERNAL_STATE_REL, BRAIN_ROOT_REL } from "../brain/path-constants.ts";
+import { assertNoMigrationInProgress, migrationGateRefuses } from "../migration-gate.ts";
 import {
   assertVaultNotFrozen,
   assertVaultNotFrozenPeeked,
+  FROZEN_MARKER_FILE,
   readStoreFreezeMarkerPeeked,
   vaultFrozenNotice,
   VaultFrozenError,
 } from "./freeze-gate.ts";
 import { noVaultRoot } from "../runtime/platform-dirs.ts";
+import { configuredStoreId, deviceStateDir, freshVaultRel } from "../state/layout.ts";
+import { namedVault, storeOnlyMode } from "./store-only.ts";
 
 /** Refuse a store-only content write while this machine is frozen (`VaultFrozenError`). */
 export function assertStoreContentWrite(vault: string | null): void {
   assertVaultNotFrozen(vault ?? noVaultRoot());
+}
+
+/**
+ * Refuse a content write of a writer whose records live in the store on
+ * every machine, before its first write, while the brain is stopped: a
+ * migration of its vault holds this machine's gate
+ * (`MigrationInProgressError`), or the vault is frozen
+ * (`VaultFrozenError`), in the order and the words the vault guard
+ * refuses a page write with. `vault` absent is the configured one; with no
+ * vault the door's own check stands alone.
+ *
+ * On a machine that keeps its pages it costs one failed open of the gate
+ * file and one look each for the `Brain/` folder and the marker in it. Only
+ * when a gate or a marker is there does it ask more. A gate left naming the
+ * vault of a switched machine is a leftover of its migration and refuses
+ * nothing. The marker of a vault with no pages yet lives in this machine's
+ * state for that vault, which the door does not read; the marker of a
+ * switched machine lives in its device-local state, which the door reads.
+ */
+export function assertStoreNativeWrite(
+  context: { readonly vault?: string | null; readonly configPath?: string } = {},
+): void {
+  const vault = namedVault(context);
+  if (vault === null || vault.trim() === "") return;
+  const root = resolve(vault);
+  if (
+    migrationGateRefuses(root) &&
+    storeOnlyMode({ ...context, vault: root }).reason !== "device-switched"
+  ) {
+    assertNoMigrationInProgress(root);
+  }
+  if (existsSync(join(root, BRAIN_ROOT_REL))) {
+    if (existsSync(markerIn(root))) assertStoreContentWrite(root);
+    return;
+  }
+  // The state of a vault with no pages, kept before its store existed or since.
+  const fresh = freshVaultRel(root);
+  const kept = [deviceStateDir(configuredStoreId(context.configPath)), deviceStateDir(null)];
+  if (kept.some((dir) => existsSync(markerIn(join(dir, fresh))))) assertStoreContentWrite(root);
+}
+
+/** Where the freeze marker lies below a state root (`freeze-gate.ts`). */
+function markerIn(root: string): string {
+  return join(root, BRAIN_INTERNAL_STATE_REL, FROZEN_MARKER_FILE);
 }
 
 /**

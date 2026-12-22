@@ -9,6 +9,7 @@
 import { join } from "node:path";
 
 import { observeClock } from "../store/clock-store.ts";
+import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import { parseHlc } from "../store-engine/index.ts";
 import { LockBusyError, withLocalLock } from "../store/local-lock.ts";
 import type { StoreHandle } from "../store/store-open.ts";
@@ -54,6 +55,7 @@ export function movePulseItem(
   ctx: PulseMoveContext,
 ): PulseMoveWrite {
   requirePulseViewOperations(ctx.view, "movePulseItem");
+  assertStoreNativeWrite(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {});
   let locked: PulseMoveWrite;
   try {
     locked = withLocalLock(join(store.deviceStateDir, PULSE_STATE_DIR, PULSE_WRITE_LOCK), () =>
