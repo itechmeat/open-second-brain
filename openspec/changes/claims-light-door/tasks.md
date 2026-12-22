@@ -14,14 +14,14 @@
 
 - [x] 3.1 Every command, tool, hook entry, script and module file that loads the door takes the groups it reads.
 - [x] 3.2 Synchronous readers take a `Pick` of a group interface from their caller, and the ports of other modules name group members.
-- [x] 3.3 Each handler loads a group where the operation reads it, once its command line or its operation is accepted.
+- [x] 3.3 Each handler loads a group where the operation reads it, at the point the design names (Decision 5).
 - [x] 3.4 The route tests of the claims commands and tools pin their measured figures, each operation of the truth command and tool on its own row.
 
 ## 4. The schema pack edge of notes
 
 - [x] 4.1 `write-session/engine.ts` reads `loadSchemaPack` from its caller, asserted before any read or write.
 - [x] 4.2 The required-members test holds a case per member for `submitToSession` and `dispatchSubmit`.
-- [x] 4.3 The two files the submit gains are compensated at the same point.
+- [x] 4.3 The two files the submit gains are compensated, in the command and in the server.
 
 ## 5. Censuses
 

@@ -89,12 +89,17 @@ A handler that loads the claims door SHALL load only the groups whose members it
 #### Scenario: A bridge accept
 
 - **WHEN** `brain bridges accept` runs under the resolve tracer
-- **THEN** it loads no more than 637 source files, against 686 on the base
+- **THEN** it loads no more than 636 source files, against 686 on the base
+
+#### Scenario: A submit through the server
+
+- **WHEN** `brain_write_session` runs with `submit`
+- **THEN** it loads no more than 1656 source files, the figure on the base
 
 #### Scenario: A memory hook
 
 - **WHEN** `active-inject`, or `subagent-inject` at a sub-agent start, reads the dead ends
-- **THEN** it loads the group `deadEnds` alone and no more than 943 or 678 source files, against 975 and 714 on the base
+- **THEN** it loads the group `deadEnds` alone and no more than 942 or 677 source files, against 975 and 714 on the base
 
 ### Requirement: The submit of a write session takes the schema pack from its caller
 

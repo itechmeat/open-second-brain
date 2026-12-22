@@ -53,7 +53,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { operation: "list" },
     answer: DONE,
     readsRules: false,
-    pin: 1655,
+    pin: 1653,
     base: 1684,
   },
   {
@@ -62,7 +62,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { operation: "history" },
     answer: DONE,
     readsRules: false,
-    pin: 1655,
+    pin: 1653,
     base: 1684,
   },
   {
@@ -72,7 +72,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { operation: "dismiss", id: "trg-absent" },
     answer: { isError: true, code: "trigger_transition_refused" },
     readsRules: false,
-    pin: 1655,
+    pin: 1653,
     base: 1684,
   },
   {
@@ -81,7 +81,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { operation: "scan" },
     answer: DONE,
     readsRules: true,
-    pin: 1665,
+    pin: 1663,
     base: 1684,
   },
   {
@@ -90,7 +90,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { mode: "archive_get", hash: HASH },
     answer: DONE,
     readsRules: false,
-    pin: 1655,
+    pin: 1653,
     base: 1684,
   },
   {
@@ -99,7 +99,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { mode: "scan" },
     answer: DONE,
     readsRules: false,
-    pin: 1655,
+    pin: 1653,
     base: 1684,
   },
   {
@@ -108,7 +108,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { mode: "refresh", dry_run: true },
     answer: DONE,
     readsRules: false,
-    pin: 1663,
+    pin: 1661,
     base: 1684,
   },
   {
@@ -117,7 +117,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { mode: "apply", ids: ["absent"], dry_run: true },
     answer: DONE,
     readsRules: true,
-    pin: 1665,
+    pin: 1663,
     base: 1684,
   },
   {
@@ -126,7 +126,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { action: "list" },
     answer: DONE,
     readsRules: false,
-    pin: 1655,
+    pin: 1653,
     base: 1660,
   },
   {
@@ -135,7 +135,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { action: "write", target: "Ghost", apply: true },
     answer: DONE,
     readsRules: true,
-    pin: 1666,
+    pin: 1664,
     base: 1684,
   },
   {
@@ -149,7 +149,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     answer: DONE,
     readsRules: false,
-    pin: 1663,
+    pin: 1661,
     base: 1684,
   },
   {
@@ -158,8 +158,18 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { file_path: "source.md" },
     answer: DONE,
     readsRules: true,
-    pin: 1675,
+    pin: 1673,
     base: 1677,
+  },
+  {
+    // The submit composes the schema pack read and the write binding before it looks the session up.
+    label: "brain_write_session submit",
+    name: "brain_write_session",
+    args: { op: "submit", session_id: "ws-absent", text: "Body." },
+    answer: { isError: true, code: "write_session_unknown" },
+    readsRules: false,
+    pin: 1656,
+    base: 1656,
   },
 ];
 

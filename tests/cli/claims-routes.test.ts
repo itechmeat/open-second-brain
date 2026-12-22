@@ -60,7 +60,7 @@ const COMMANDS: ReadonlyArray<{
     pin: 413,
     base: 476,
   },
-  { args: ["schema", "report", "--json"], pin: 657, base: 695 },
+  { args: ["schema", "report", "--json"], pin: 656, base: 695 },
   { args: ["label", "alpha.md", "--show", "--json"], opens: false, pin: 334, base: 426 },
   { args: ["label", "alpha.md", "priority=high", "--json"], exitCode: 2, pin: 418, base: 475 },
   {

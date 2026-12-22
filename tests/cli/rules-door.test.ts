@@ -49,7 +49,7 @@ const HEAD_PINS: Readonly<Record<string, number>> = {
   "standing-rules": 408,
   "extract-signals": 491,
   signal: 396,
-  lessons: 465,
+  lessons: 464,
 };
 
 /** The resolved files each command loaded on the base, before the door. */

@@ -18,7 +18,7 @@ The table has one row per path, sorted by path. The columns are:
 | --- | --- | --- | --- | --- | --- | --- |
 | `src/core/brain/content-hash.ts` | shim | open-change | 0 | #456 | 2026-12-18 | That pull request merges or drops the import, and the next sweep removes the path. |
 | `src/core/brain/health/edit-history.ts` | shim | open-change | 0 | #456 | 2026-12-18 | That pull request merges or drops the import, and the next sweep removes the path. |
-| `src/core/brain/note-path.ts` | shim | load 5 | 5 | none | 2026-12-18 | The door stops adding the file or external target, or the file loses the top-level effect. |
+| `src/core/brain/note-path.ts` | shim | load 2 | 2 | none | 2026-12-18 | The door stops adding the file or external target, or the file loses the top-level effect. |
 | `src/core/brain/text/normalize.ts` | shim | open-change | 0 | #456 | 2026-12-18 | That pull request merges or drops the import, and the next sweep removes the path. |
 | `src/core/brain/time.ts` | shim | load 9, withheld 101 | 110 | withheld: compactRunStamp, isoDate, isoSecond, relativeAge | 2026-12-18 | The door stops adding the file or external target, or the file loses the top-level effect. Each importer counted under withheld stops requesting the withheld names, for example once the change that claims its file supplies the explicit instant or root through the door. |
 | `src/core/fs-identity.ts` | shim | open-change | 0 | #456 | 2026-12-18 | That pull request merges or drops the import, and the next sweep removes the path. |
