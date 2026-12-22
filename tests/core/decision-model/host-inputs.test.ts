@@ -37,6 +37,7 @@ import {
   startFakeSystemOne,
 } from "../../helpers/fake-decision-provider.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 const {
   advisoryDecisionConfig,
@@ -446,6 +447,7 @@ describe("host inputs", () => {
       process.env["OPEN_SECOND_BRAIN_CONFIG"] = configPath;
       process.env[KEY_VAR] = FAKE_DECISION_KEY;
       const search = resolveSearchConfig({
+        searchOperations,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault,

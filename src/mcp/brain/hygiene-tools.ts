@@ -1,4 +1,5 @@
 import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
+import { MissingOperationError } from "../../core/paths/index.ts";
 import { decisionThresholdsPathFor } from "../../core/decision-model/config.ts";
 import { resolveConfiguredSecret } from "../../core/config.ts";
 import { defaultConfigSnapshotGate } from "../../core/snapshots/snapshot-gate.ts";
@@ -64,11 +65,9 @@ import {
   readSourceArchiveEntry,
   sourceArchiveCitingPages,
 } from "../../core/sources/provenance/source-archive.ts";
-import {
-  DANGLING_LINK_DEFINITION,
-  measureFromIndex,
-  type LinkRatchetMeasurement,
-  type LinkRatchetUnmeasurableReason,
+import type {
+  LinkRatchetMeasurement,
+  LinkRatchetUnmeasurableReason,
 } from "../../core/search/link-ratchet.ts";
 import { coerceBool, coerceStr } from "../coerce.ts";
 import { redactErrorForCaller } from "../error-redaction.ts";
@@ -81,6 +80,7 @@ import { toolPath } from "./device-path.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { searchConfigOperations } from "../rule-claims-operations.ts";
 
 /**
  * The prose of one error row in a scan, refresh or apply payload, stated
@@ -202,6 +202,8 @@ async function linkIntegrityView(ctx: ServerContext): Promise<Record<string, unk
   // included, so its counts would move when a page the caller may not
   // read appears or goes. Below local reach the number is not taken at
   // all, which is the same answer whether such a page exists or not.
+  const { DANGLING_LINK_DEFINITION, measureFromIndex } =
+    await import("../../core/search/link-ratchet.ts");
   if (contextReach(ctx) !== TRANSPORT_REACH.local) {
     return {
       definition: DANGLING_LINK_DEFINITION,
@@ -218,9 +220,11 @@ async function linkIntegrityView(ctx: ServerContext): Promise<Record<string, unk
         platformDirsEnv: processDirsEnv(),
         vault: ctx.vault,
         configPath: ctx.configPath ?? defaultConfigPath(),
+        searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
       }),
     );
   } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     // A read-only scan is never failed by the reporting layer.
     return {
       definition: DANGLING_LINK_DEFINITION,

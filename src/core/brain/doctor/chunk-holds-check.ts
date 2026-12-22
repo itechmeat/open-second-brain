@@ -38,6 +38,7 @@
  * file, no provider contact.
  */
 
+import { MissingOperationError } from "../../paths/index.ts";
 import { resolveSearchConfig } from "../../search/search-config.ts";
 import { chunkHoldExclusion } from "../../search/embedding-spend.ts";
 import {
@@ -96,9 +97,11 @@ export function makeChunkHoldsCheck(probe: ChunkHoldsProbe = indexProbe): Doctor
           vault: ctx.vault,
           configPath: ctx.configPath,
           protectToOwner: ctx.protectToOwner,
+          searchOperations: ctx.searchOperations,
           platformDirsEnv: ctx.platformDirsEnv,
         });
-      } catch {
+      } catch (e) {
+        if (e instanceof MissingOperationError) throw e;
         // The embeddings-health check resolves the same configuration
         // from the same context and reports its failure there, by name.
         // Naming the one condition twice would be two findings for it.

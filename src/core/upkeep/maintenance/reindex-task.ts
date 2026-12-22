@@ -24,7 +24,7 @@ import {
   resolveSemanticCapability,
   semanticCapabilityIsBlocked,
 } from "../../search/capability-tier.ts";
-import { indexVault } from "../../search/search-config.ts";
+import { indexVault } from "../../search/indexer.ts";
 import {
   embeddingSpendOf,
   estimatePendingEmbeddingSpend,

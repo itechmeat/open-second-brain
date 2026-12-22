@@ -18,6 +18,7 @@ import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -45,6 +46,7 @@ function writePref(id: string, body: string): void {
 
 async function seedDrift(): Promise<void> {
   const config = resolveSearchConfig({
+    searchOperations,
     configPath: defaultConfigPath(),
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
@@ -127,6 +129,7 @@ test("accept adopts the hand-edit; later reindexes stay quiet", async () => {
   writePref("pref-tabs", "Use spaces everywhere, with feeling.\n");
   const stats = await indexVault(
     resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -175,6 +178,7 @@ test("restore without drift is an operational failure", async () => {
   writePref("pref-spaces", "Use spaces.\n");
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),

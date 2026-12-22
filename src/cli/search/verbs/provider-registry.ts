@@ -9,14 +9,16 @@
 
 import {
   addProviderProfile,
-  addRerankProviderProfile,
   getProviderProfile,
-  getRerankProviderProfile,
   loadProviderRegistry,
-  loadRerankRegistry,
   removeProviderProfile,
+} from "../../../core/search/embeddings/registry.ts";
+import {
+  addRerankProviderProfile,
+  getRerankProviderProfile,
+  loadRerankRegistry,
   removeRerankProviderProfile,
-} from "../../../core/search/search-config.ts";
+} from "../../../core/search/rerank/registry.ts";
 import {
   EMBEDDING_MODEL_PRESETS,
   RECOMMENDED_EMBEDDING_MODEL,
@@ -128,7 +130,7 @@ async function runProviderRegistryCommand<T extends CliRegistryProfile>(
   }
 
   // The registry belongs to a vault's machine state.
-  const vault = requireSearchVault(resolveConfig(flags), `search ${verb}`);
+  const vault = requireSearchVault(await resolveConfig(flags), `search ${verb}`);
   const name = typeof positional[0] === "string" ? positional[0] : undefined;
 
   if (action === "list") {

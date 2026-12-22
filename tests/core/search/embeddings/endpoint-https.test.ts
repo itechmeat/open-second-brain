@@ -22,6 +22,7 @@ import { CrossEncoderRerankProvider } from "../../../../src/core/search/rerank/c
 import { SearchError } from "../../../../src/core/search/types.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../../helpers/search-ports.ts";
 
 /**
  * The operator's per-endpoint plain-http opt-out.
@@ -72,6 +73,7 @@ describe("the plain-http opt-out, end to end through config resolution", () => {
   function config(lines: ReadonlyArray<string>) {
     writeFileSync(configPath, [`vault: "${tmp}"`, ...lines].join("\n") + "\n");
     return resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: tmp,

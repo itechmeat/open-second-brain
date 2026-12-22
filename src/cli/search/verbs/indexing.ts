@@ -21,18 +21,14 @@ import {
   resolveSafeguardTimeoutMs,
   SafeguardAbortError,
 } from "../../../core/brain/policy/index.ts";
+import { indexVault, reindexVault, type IndexVaultOptions } from "../../../core/search/indexer.ts";
+import { SearchError } from "../../../core/search/search-error.ts";
+import { serializeChunkWindowCensus } from "../../../core/search/serialize.ts";
 import {
   chunkWindowDiagnosticCode,
-  indexVault,
-  reindexVault,
-  SearchError,
-  serializeChunkWindowCensus,
-} from "../../../core/search/search-config.ts";
-import type {
-  ChunkWindowCensus,
-  IndexStats,
-  IndexVaultOptions,
-} from "../../../core/search/search-config.ts";
+  type ChunkWindowCensus,
+  type IndexStats,
+} from "../../../core/search/types.ts";
 import { describeKeptParkedIndex } from "../../../core/search/parked-index.ts";
 import { healIndex } from "../../../core/search/self-heal.ts";
 import {
@@ -217,7 +213,7 @@ export async function cmdSearchIndex(argv: ReadonlyArray<string>): Promise<numbe
   if (freshenToken !== undefined) {
     return runFreshenChild(flags, freshenToken, flagString(flags, "freshen-state"));
   }
-  const cfg = resolveConfig(flags);
+  const cfg = await resolveConfig(flags);
 
   const verbose = flagBoolean(flags, "verbose");
   const observation = observeIndexRun(flags, "index");
@@ -309,7 +305,7 @@ async function runFreshenChild(
     });
   };
   try {
-    cfg = resolveConfig(flags);
+    cfg = await resolveConfig(flags);
     stateDir ??= dirname(cfg.dbPath);
     const stats = await indexVault(cfg, {
       embeddings: cfg.freshen?.embeddings === true,
@@ -421,7 +417,7 @@ export async function cmdSearchReindex(argv: ReadonlyArray<string>): Promise<num
   // `resolveConfig` used to run outside it, so a self-heal child that died
   // on an unresolvable `--config` left its parent's spawn row unpaired -
   // evidence a reader was told to interpret as a child that vanished.
-  const cfg = resolveSelfHealConfig(flags, selfHeal, startedAt);
+  const cfg = await resolveSelfHealConfig(flags, selfHeal, startedAt);
   const observation = observeIndexRun(flags, "reindex");
   const interrupt = onInterrupt(OPERATION.reindex);
   let stats: IndexStats | null;
@@ -434,7 +430,7 @@ export async function cmdSearchReindex(argv: ReadonlyArray<string>): Promise<num
       signal: interrupt.signal,
       // The release step the rebuild prints names the index this rebuild
       // acts on: the target the caller resolved, carried in.
-      target: resolveParkedTarget(cfg),
+      target: await resolveParkedTarget(cfg),
       onFile: flagBoolean(flags, "verbose")
         ? (e) => process.stderr.write(`${e.kind}\t${e.path}\n`)
         : undefined,
@@ -512,13 +508,13 @@ export async function cmdSearchReindex(argv: ReadonlyArray<string>): Promise<num
  * The error is always rethrown, unchanged: this adds a row, it does not
  * soften a failure.
  */
-function resolveSelfHealConfig(
+async function resolveSelfHealConfig(
   flags: SearchVerbFlags,
   selfHealRunId: string | undefined,
   startedAt: number,
-): ResolvedSearchConfig {
+): Promise<ResolvedSearchConfig> {
   try {
-    return resolveConfig(flags);
+    return await resolveConfig(flags);
   } catch (err) {
     const vault = flagString(flags, "vault");
     if (selfHealRunId !== undefined && vault !== undefined) {

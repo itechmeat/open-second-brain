@@ -76,14 +76,14 @@ import {
 } from "../../../core/brain/policy/signals/codes.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
 import { formatStampMismatch } from "../../../core/integrity/index.ts";
+import { indexCheck } from "../../../core/search/indexer.ts";
+import { resolveCredentialContext } from "../../../core/search/search-config.ts";
 import {
-  indexCheck,
-  resolveCredentialContext,
   serializeEmbedderRecordCensus,
   serializePendingVectorCensus,
   serializeStampMismatches,
   serializeVisibilityHonestyFinding,
-} from "../../../core/search/search-config.ts";
+} from "../../../core/search/serialize.ts";
 import type {
   CredentialSourceReport,
   EmbedderRecordCensus,
@@ -91,7 +91,7 @@ import type {
   PendingVectorCensus,
   ResolvedSearchConfig,
   VisibilityHonestyFinding,
-} from "../../../core/search/search-config.ts";
+} from "../../../core/search/types.ts";
 import { PROVIDER_PROBE } from "../../../core/search/provider-probe.ts";
 import { acquireWriterLock } from "../../../core/search/store.ts";
 import {
@@ -623,7 +623,7 @@ export async function cmdSearchCheck(argv: ReadonlyArray<string>): Promise<numbe
     "no-probe": { type: "boolean" },
     json: { type: "boolean" },
   });
-  const cfg = resolveConfig(flags);
+  const cfg = await resolveConfig(flags);
   const jsonRequested = flagBoolean(flags, "json");
   // The one outbound call this verb makes. It is opt-OUT rather than
   // opt-in: every release so far has made it whenever a key resolved, and

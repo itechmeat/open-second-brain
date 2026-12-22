@@ -1,4 +1,5 @@
 import { defaultConfigPath } from "../core/config.ts";
+import type { SearchConfigOperations } from "../core/search/types.ts";
 /**
  * Shared CLI utilities used across subcommand modules.
  */
@@ -180,6 +181,7 @@ export function reindexStartInput(): ReindexStartInput {
         configPath: request.configPath,
         protectToOwner: request.protectToOwner,
         platformDirsEnv: request.platformDirsEnv,
+        searchOperations: request.searchOperations,
       });
     },
     spawnFreshen: async (args) => {
@@ -187,4 +189,44 @@ export function reindexStartInput(): ReindexStartInput {
       spawnFreshenChild(args);
     },
   };
+}
+
+/**
+ * What a resolution of the search configuration at `configPath` takes from
+ * its caller. The custody and the decision model are loaded only when that
+ * configuration asks for them. The policy handle stays open: the resolved
+ * configuration carries its members.
+ */
+export async function searchConfigOperations(configPath: string): Promise<SearchConfigOperations> {
+  const { searchConfigNeeds } = await import("../core/search/search-config.ts");
+  const { readDeviceId } = await import("../core/config.ts");
+  const { openPolicy } = await import("../core/brain/policy/index.ts");
+  const policy = await openPolicy({ vault: null, configPath: "unused" }).groups("scope");
+  const needs = searchConfigNeeds(configPath);
+  let operations: SearchConfigOperations = {
+    readDeviceId,
+    resolveVaultScope: policy.resolveVaultScopeAt,
+  };
+  if (needs.custody) {
+    const secrets = await import("../core/brain/secrets/index.ts");
+    operations = {
+      ...operations,
+      resolveMergedValue: secrets.resolveMergedValue,
+      resolveNamedSecret: secrets.resolveNamedSecret,
+    };
+  }
+  if (needs.decision) {
+    const decision = await (
+      await import("../core/decision-model/index.ts")
+    )
+      .openDecisionModel()
+      .groups("config");
+    operations = {
+      ...operations,
+      decisionModelModeFor: decision.decisionModelModeFor,
+      decisionThresholdsPathFor: decision.decisionThresholdsPathFor,
+      resolveDecisionModelConfig: decision.resolveDecisionModelConfig,
+    };
+  }
+  return operations;
 }

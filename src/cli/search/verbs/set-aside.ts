@@ -26,13 +26,13 @@ export async function cmdSearchSetAside(argv: ReadonlyArray<string>): Promise<nu
   if ((kind !== "bak" && kind !== "old") || positional.length !== 1) {
     throw new CliError("search set-aside takes one parked name: bak or old");
   }
-  const cfg = resolveConfig(flags);
+  const cfg = await resolveConfig(flags);
   const r = await setAsideParkedIndex(
     cfg.dbPath,
     kind,
     flagBoolean(flags, "apply"),
     new Date(),
-    resolveParkedTarget(cfg),
+    await resolveParkedTarget(cfg),
   );
   if (flagBoolean(flags, "json")) {
     process.stdout.write(

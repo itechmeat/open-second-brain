@@ -18,7 +18,7 @@ import { isoSecond } from "../../../core/brain/time.ts";
 import { resolveSearchConfig } from "../../../core/search/search-config.ts";
 import { SearchError } from "../../../core/search/types.ts";
 import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
-import { reindexStartInput } from "../../helpers.ts";
+import { reindexStartInput, searchConfigOperations } from "../../helpers.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
@@ -64,6 +64,7 @@ export async function cmdBrainBenchmark(argv: string[]): Promise<number> {
       platformDirsEnv: processDirsEnv(),
       vault,
       configPath: config ?? defaultConfigPath(),
+      searchOperations: await searchConfigOperations(config ?? defaultConfigPath()),
     });
     const now = new Date();
     const report = await runRecallBenchmark(searchConfig, dataset, {

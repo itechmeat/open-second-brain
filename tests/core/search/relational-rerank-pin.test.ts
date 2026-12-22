@@ -35,6 +35,7 @@ import {
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Pure protect rule
@@ -134,6 +135,7 @@ afterEach(() => {
 test("search_relational_rerank_pin resolves, default off", () => {
   writeFileSync(configPath, `vault: ${tmp}\n`);
   const cfg = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: tmp,
@@ -148,6 +150,7 @@ test("search_relational_rerank_pin resolves, default off", () => {
 test("search_relational_rerank_pin: true resolves onto the rerank config", () => {
   writeFileSync(configPath, `vault: ${tmp}\nsearch_relational_rerank_pin: true\n`);
   const cfg = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: tmp,

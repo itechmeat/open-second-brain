@@ -44,8 +44,9 @@ import { computeTrustVerdict } from "../../core/rules/trust/compute-trust-verdic
 import { callerEnv } from "../../core/runtime/connection-context.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../core/search/attestation-index-stamp.ts";
+import { attestationIndexStampReader } from "../../core/search/attestation-index-stamp.ts";
 import { storePagesIn } from "../../core/rules/memory-pages.ts";
+import { searchConfigOperations } from "../rule-claims-operations.ts";
 
 /**
  * One reported issue, as an MCP caller sees it.
@@ -119,7 +120,7 @@ async function toolBrainDoctor(
       policy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      readIndexStamp: attestationIndexStamp,
+      readIndexStamp: attestationIndexStampReader(processDirsEnv()),
       env: callerEnv(),
       dryRun: !apply,
       // t_b6bcd984: `apply: true` IS the machine consent - the explicit
@@ -142,6 +143,7 @@ async function toolBrainDoctor(
         platformDirsEnv: processDirsEnv(),
         vault: ctx.vault,
         configPath: ctx.configPath ?? defaultConfigPath(),
+        searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
       }).dbPath,
       // The repair branch returns HERE, before the diagnostic streams
       // below are filtered - so until this argument existed a scoped
@@ -158,6 +160,7 @@ async function toolBrainDoctor(
       // neither planned nor written, and counts toward nothing.
       reach: contextReach(ctx),
       ...(readable !== undefined ? { readable } : {}),
+      searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
     });
     return { format, repair: outcome };
   }
@@ -171,12 +174,13 @@ async function toolBrainDoctor(
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
+      readIndexStamp: attestationIndexStampReader(processDirsEnv()),
       dbPath: resolveSearchConfig({
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault: vault,
         configPath: ctx.configPath ?? defaultConfigPath(),
+        searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
       }).dbPath,
       // Same reason as the CLI verb: a check that reads a config gate must read
       // the config this server was started against, not whatever default
@@ -188,6 +192,7 @@ async function toolBrainDoctor(
       // Resolved fail-closed: a context that proved nothing is remote.
       reach: contextReach(ctx),
       withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
+      searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
     },
     defaultConfigPath(),
   );
@@ -388,7 +393,8 @@ async function toolBrainHealth(
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
+      readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+      searchOperations: await searchConfigOperations(defaultConfigPath()),
     },
     defaultConfigPath(),
   );
@@ -482,6 +488,7 @@ async function toolBrainStatus(
     gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
     reachView(ctx.vault, contextReach(ctx)),
   );
+  const doctorOperations = await searchConfigOperations(defaultConfigPath());
   const snapshot = await buildOperatorSnapshot(ctx.vault, {
     policy,
     platformDirsEnv: processDirsEnv(),
@@ -498,7 +505,8 @@ async function toolBrainStatus(
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
+          readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+          searchOperations: doctorOperations,
         },
         defaultConfigPath(),
       ),
@@ -509,6 +517,7 @@ async function toolBrainStatus(
     ...(findingView.filtersNothing
       ? {}
       : { keepFinding: (finding) => findingView.row(...findingRefs(ctx.vault, finding)) }),
+    searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
   });
   // Below local reach the lock PATH is withheld while every state field
   // stays: the path is a resolved host path (the index may live outside

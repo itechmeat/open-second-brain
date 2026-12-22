@@ -11,6 +11,7 @@
  */
 
 import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
+import { searchConfigOperations } from "../../helpers.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { join } from "node:path";
 
@@ -245,6 +246,7 @@ export async function cmdBrainClusters(argv: string[]): Promise<number> {
       platformDirsEnv: processDirsEnv(),
       vault,
       configPath: config ?? defaultConfigPath(),
+      searchOperations: await searchConfigOperations(config ?? defaultConfigPath()),
     });
     let store: Store;
     try {

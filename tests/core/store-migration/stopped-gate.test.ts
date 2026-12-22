@@ -51,6 +51,7 @@ import {
 } from "./fixtures/migration-env.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 setDefaultTimeout(60_000);
 
@@ -248,6 +249,7 @@ function failureNotice(): string {
     collectRuntimeNotices(
       bench.vault,
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         env: {},

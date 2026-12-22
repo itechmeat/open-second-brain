@@ -45,6 +45,7 @@
  */
 
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import type { SearchConfigOperations } from "../../search/types.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
 import { basename, join } from "node:path";
 
@@ -569,6 +570,8 @@ export interface PlanRepairOptions {
   readonly configPath: string;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly readIndexStamp: (vault: string) => string | null;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   /**
    * The doctor findings to derive the plan from. Omitted, `planRepair`
    * runs the doctor itself, which is what every production caller does.
@@ -623,6 +626,7 @@ export function planRepair(vault: string, opts: PlanRepairOptions): RepairPlan {
       opts.protectToOwner,
       opts.platformDirsEnv,
       opts.readIndexStamp,
+      opts.searchOperations,
       opts.configPath,
       opts.policy,
     );
@@ -667,6 +671,7 @@ function collectDoctorIssues(
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
   readIndexStamp: (vault: string) => string | null,
+  searchOperations: SearchConfigOperations,
   configPath: string,
   policy: import("./check.ts").DoctorPolicy,
 ): ReadonlyArray<DoctorIssue> {
@@ -684,6 +689,7 @@ function collectDoctorIssues(
       protectToOwner,
       platformDirsEnv,
       readIndexStamp,
+      searchOperations,
       policy,
     },
     configPath,
@@ -732,6 +738,8 @@ export interface ApplyRepairOptions {
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly readIndexStamp: (vault: string) => string | null;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   /** True previews without writing; false performs the fixes. */
   readonly dryRun: boolean;
   /**
@@ -842,6 +850,7 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
         protectToOwner: opts.protectToOwner,
         platformDirsEnv: opts.platformDirsEnv,
         readIndexStamp: opts.readIndexStamp,
+        searchOperations: opts.searchOperations,
         configPath: opts.configPath,
       })
     : planRepair(vault, {
@@ -850,6 +859,7 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
         protectToOwner: opts.protectToOwner,
         platformDirsEnv: opts.platformDirsEnv,
         readIndexStamp: opts.readIndexStamp,
+        searchOperations: opts.searchOperations,
         configPath: opts.configPath,
         issues: view.keep(
           collectDoctorIssues(
@@ -861,6 +871,7 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
             opts.protectToOwner,
             opts.platformDirsEnv,
             opts.readIndexStamp,
+            opts.searchOperations,
             opts.configPath,
             opts.policy,
           ),

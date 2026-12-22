@@ -37,11 +37,18 @@ import {
 } from "../provider-consent.ts";
 
 export function makeProvider(
+  config: ResolvedEmbeddingConfig,
+  consent: ProviderConsent,
+): EmbeddingProvider;
+export function makeProvider(
+  config: ResolvedEmbeddingConfig & { readonly configPath: string | null },
+): EmbeddingProvider;
+export function makeProvider(
   config: ResolvedEmbeddingConfig & { readonly configPath?: string | null },
   /**
    * The provider consent, already resolved by the caller. Absent means
-   * "resolve it here", which reads the record from the configuration this
-   * process is pointed at.
+   * "resolve it here", which reads the record from the configuration file
+   * the caller names in `config.configPath`.
    */
   consent?: ProviderConsent,
 ): EmbeddingProvider {
@@ -51,7 +58,7 @@ export function makeProvider(
   const resolved =
     consent ??
     resolveProviderConsent({
-      ...(config.configPath !== undefined ? { configPath: config.configPath } : {}),
+      configPath: config.configPath as string | null,
       semantic: config,
     });
   if (providerConsentIsDeclined(resolved)) {

@@ -1,4 +1,5 @@
 import { defaultConfigPath } from "../core/config.ts";
+import { searchConfigOperations } from "./helpers.ts";
 /**
  * Guided first-run onboarding checklist (t_84500f39).
  *
@@ -106,13 +107,14 @@ function countMarkdown(dir: string): number {
  * "build the index" and "[x] Build the search index" two lines apart.
  * One predicate, one answer.
  */
-export function searchIndexExists(vault: string, configPath?: string): boolean {
+export async function searchIndexExists(vault: string, configPath?: string): Promise<boolean> {
   return existsSync(
     resolveSearchConfig({
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
       configPath: configPath ?? defaultConfigPath(),
+      searchOperations: await searchConfigOperations(configPath ?? defaultConfigPath()),
     }).dbPath,
   );
 }
@@ -121,13 +123,15 @@ export function searchIndexExists(vault: string, configPath?: string): boolean {
  * Compute the onboarding checklist from the vault's real on-disk + config
  * state. Pure read: never writes, never calls the network or an LLM.
  */
-export function buildOnboardingChecklist(
+export async function buildOnboardingChecklist(
   vault: string | null,
   opts: OnboardingOptions = {},
-): OnboardingChecklist {
+): Promise<OnboardingChecklist> {
   if (vault === null) return buildStoreOnlyChecklist(opts);
   const config = discoverConfig(opts.configPath).data;
+  const searchOperations = await searchConfigOperations(opts.configPath ?? defaultConfigPath());
   const search = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault,
@@ -153,7 +157,7 @@ export function buildOnboardingChecklist(
     mode.reason === "device-switched" ||
     existsSync(join(vault, "Brain")) ||
     (freshStore !== null && freshStore.store !== null);
-  const indexBuilt = searchIndexExists(vault, opts.configPath);
+  const indexBuilt = existsSync(search.dbPath);
   const agentNamed = hasAgentName(config);
   // A local (or disabled) provider needs no embedding key, so semantic search
   // is "ready" without one - mirroring the runtime-notice `networked` logic.
@@ -238,6 +242,7 @@ export function buildOnboardingChecklist(
     {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
+      searchOperations,
       ...(opts.env !== undefined ? { env: opts.env } : {}),
     },
     opts.configPath ?? defaultConfigPath(),
@@ -248,6 +253,7 @@ export function buildOnboardingChecklist(
   // landed or which outbound integrations are configured. This checklist
   // supplies only the vault and the live adapter registry.
   const data_ownership = measureDataOwnership({
+    searchOperations,
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
     vault,

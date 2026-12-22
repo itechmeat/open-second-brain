@@ -23,7 +23,7 @@ import {
 } from "../../core/audit/attestation/record.ts";
 import { attestationKeyPaths } from "../../core/audit/attestation/signing.ts";
 import { verifyAttestation } from "../../core/audit/attestation/verify.ts";
-import { attestationIndexStamp } from "../../core/search/attestation-index-stamp.ts";
+import { attestationIndexStampReader } from "../../core/search/attestation-index-stamp.ts";
 import { unknownOperationError } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
 import { INTERNAL_ERROR } from "../../core/serving/index.ts";
@@ -31,6 +31,7 @@ import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { toolPath } from "./device-path.ts";
 import { redactErrorForCaller } from "../error-redaction.ts";
 import { contextReach } from "../tool-contract.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 
 async function toolBrainAttestations(
   ctx: ServerContext,
@@ -96,7 +97,7 @@ async function toolBrainAttestations(
     return {
       ...verifyAttestation(ctx.vault, readAttestationEntry(newest), {
         publicPath: attestationKeyPaths(ctx.vault).publicPath,
-        readIndexStamp: attestationIndexStamp,
+        readIndexStamp: attestationIndexStampReader(processDirsEnv()),
       }),
     };
   } catch (exc) {

@@ -37,6 +37,7 @@ import { hygieneFindingId } from "../../../src/core/upkeep/hygiene/detectors/id.
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 let vault: string;
 
@@ -434,6 +435,7 @@ describe("detectSemanticDocumentDedup", () => {
     const result = await detectSemanticDocumentDedup(
       vault,
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         provider,
@@ -463,6 +465,7 @@ describe("detectSemanticDocumentDedup", () => {
     const result = await detectSemanticDocumentDedup(
       vault,
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         provider: broken,
@@ -494,6 +497,7 @@ describe("detectSemanticDocumentDedup", () => {
     const result = await detectSemanticDocumentDedup(
       vault,
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         provider: broken,
@@ -511,6 +515,7 @@ describe("detectSemanticDocumentDedup", () => {
     const result = await detectSemanticDocumentDedup(
       vault,
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         provider: null,
@@ -536,6 +541,7 @@ describe("detectSemanticDocumentDedup", () => {
     const result = await detectSemanticDocumentDedup(
       vault,
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         provider,
@@ -568,6 +574,7 @@ describe("detectSemanticDocumentDedup", () => {
     const result = await detectSemanticDocumentDedup(
       vault,
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         provider,
@@ -596,6 +603,7 @@ describe("detectSemanticDocumentDedup", () => {
     const result = await detectSemanticDocumentDedup(
       vault,
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         provider: ragged,

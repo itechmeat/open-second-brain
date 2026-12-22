@@ -81,6 +81,8 @@ import {
   resolveOptionalVault,
   vaultRequiredMessage,
 } from "../helpers.ts";
+import type { RecordReads } from "../../core/search/query.ts";
+import type { PackStampReads } from "../../core/search/pack-stamp.ts";
 
 // ── Vault resolution ────────────────────────────────────────────────────────
 
@@ -721,4 +723,26 @@ export async function captureMarkerOperations(): Promise<
 /** What a bank bundle import reads: the vault map and the restore of its preferences. */
 export async function bankImportOperations(): Promise<BankImportPolicy> {
   return { ...(await packInstallOperations()), ...(await graphImportOperations()) };
+}
+
+/** The reads of memory records a query by preference or topic runs. */
+export async function recordReadOperations(): Promise<RecordReads> {
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("recordReads");
+  return {
+    buildChainLookup: rules.buildChainLookup,
+    filterExpired: rules.filterExpired,
+    isExpired: rules.isExpired,
+    memoryFolderPages: rules.memoryFolderPages,
+    memoryPageNamed: rules.memoryPageNamed,
+    parsePreferenceMeta: rules.parsePreferenceMeta,
+    parseRetiredMeta: rules.parseRetiredMeta,
+    parseSignalPage: rules.parseSignalPage,
+  };
+}
+
+/** The setting and rule page reads the provenance stamp of a context pack runs. */
+export async function packStampOperations(): Promise<PackStampReads> {
+  const policy = await policyGroups("settingReads");
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("recordReads");
+  return { ...policy, listPreferenceFiles: rules.listPreferenceFiles };
 }

@@ -12,6 +12,7 @@
  */
 
 import { defaultConfigPath } from "../../../core/config.ts";
+import { searchConfigOperations } from "../../helpers.ts";
 import { join } from "node:path";
 
 import { appendMetric } from "../../../core/audit/metrics.ts";
@@ -150,6 +151,7 @@ export async function cmdBrainBridges(argv: string[]): Promise<number> {
       platformDirsEnv: processDirsEnv(),
       vault,
       configPath: config ?? defaultConfigPath(),
+      searchOperations: await searchConfigOperations(config ?? defaultConfigPath()),
     });
     let store: Store;
     try {

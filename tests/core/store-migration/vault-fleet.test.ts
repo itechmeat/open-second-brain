@@ -49,7 +49,8 @@ import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeVaultFleet, type VaultFleet, type VaultMachine } from "./fixtures/vault-fleet.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 // Whole migrations run here; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -328,6 +329,7 @@ describe("a transport that drops hidden folders", () => {
     const first = collectRuntimeNotices(
       b.vault,
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         oneTime: true,
@@ -342,6 +344,7 @@ describe("a transport that drops hidden folders", () => {
     const second = collectRuntimeNotices(
       b.vault,
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         oneTime: true,
@@ -353,7 +356,7 @@ describe("a transport that drops hidden folders", () => {
     const status = JSON.stringify(
       buildStoreStatusBlock(
         { vault: b.vault, configPath: null },
-        { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+        { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
         defaultConfigPath(),
       ),
     );
@@ -361,6 +364,7 @@ describe("a transport that drops hidden folders", () => {
     const report = await runDoctor(
       b.vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),

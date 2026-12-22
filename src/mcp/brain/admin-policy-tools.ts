@@ -36,6 +36,7 @@ import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { searchConfigOperations } from "../rule-claims-operations.ts";
 
 /**
  * `brain_labels suggest`: advisory decision-model suggestions (use
@@ -211,6 +212,7 @@ export async function toolBrainTiers(
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? defaultConfigPath(),
+    searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
   });
   if (op === "check") {
     // Fail-soft: a vault that was never indexed has no snapshots and

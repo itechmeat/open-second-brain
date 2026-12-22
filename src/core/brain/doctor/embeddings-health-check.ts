@@ -52,6 +52,7 @@
  * read-only peek at the index file.
  */
 
+import { MissingOperationError } from "../../paths/index.ts";
 import { resolveSearchConfig } from "../../search/search-config.ts";
 import { chunkHoldExclusion } from "../../search/embedding-spend.ts";
 import { readPendingVectorCensus } from "../../search/indexer.ts";
@@ -214,9 +215,11 @@ export function makeEmbeddingsHealthCheck(probe: EmbeddingsHealthProbe = indexPr
           vault: ctx.vault,
           configPath: ctx.configPath,
           protectToOwner: ctx.protectToOwner,
+          searchOperations: ctx.searchOperations,
           platformDirsEnv: ctx.platformDirsEnv,
         });
       } catch (err) {
+        if (err instanceof MissingOperationError) throw err;
         pushUncertain(out.uncertain, {
           code: EMBEDDINGS_HEALTH_UNMEASURED_CODE,
           path: ctx.configPath ?? ctx.vault,

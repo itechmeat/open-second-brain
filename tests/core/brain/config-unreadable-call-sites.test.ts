@@ -39,6 +39,7 @@ import { writePreference } from "../../../src/core/rules/preference.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { stampReads, searchOperations } from "../../helpers/search-ports.ts";
 
 /**
  * Parses as YAML and fails validation. The exact shape the reviewer
@@ -221,6 +222,8 @@ describe("packContext: the raise is the contract, and every caller must name it"
       readAnticipatoryContext(
         vault,
         {
+          searchOperations,
+          stampReads,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           sessionId: "s1",

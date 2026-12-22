@@ -58,6 +58,7 @@ import { attachTrustMetadata } from "../../../../src/core/search/result-filters.
 import type { BrainSearchResult } from "../../../../src/core/search/types.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
+import { recordReads } from "../../../helpers/search-ports.ts";
 
 let root: string;
 let src: string;
@@ -372,7 +373,7 @@ describe("install", () => {
 
     // Provenance where it is already surfaced: the preference query and
     // search trust metadata.
-    const queried = queryByPreference(dest, "pref-writing-rule").preference;
+    const queried = queryByPreference(dest, "pref-writing-rule", recordReads).preference;
     expect("knowledge_pack" in queried ? queried.knowledge_pack : null).toBe(result.stamp);
     const [hit, local] = attachTrustMetadata(dest, [
       searchHit(`${OKF_REVIEW_REL}/Notes/runbook.md`),

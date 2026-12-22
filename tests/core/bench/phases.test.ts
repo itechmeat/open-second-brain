@@ -37,6 +37,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 import { benchHost } from "../../../src/cli/brain/bench-host.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 let runsDir: string;
 
@@ -148,6 +149,7 @@ describe("runMemoryBench", () => {
       DEFAULT_BENCH_KNOB_PIN,
       restrictToOwner,
       processDirsEnv(),
+      searchOperations,
     );
     expect(config.semantic.enabled).toBe(false);
   });
@@ -166,6 +168,7 @@ describe("runMemoryBench", () => {
         DEFAULT_BENCH_KNOB_PIN,
         restrictToOwner,
         processDirsEnv(),
+        searchOperations,
       );
       expect(config.configPath).toBe(benchMachineConfigPath(vault));
       expect(existsSync(benchMachineConfigPath(vault))).toBe(false);
@@ -178,6 +181,7 @@ describe("runMemoryBench", () => {
 
   test("full pipeline produces a diffable report with separate metric families", async () => {
     const report = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -236,6 +240,7 @@ describe("runMemoryBench", () => {
       ],
     });
     const report = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -251,6 +256,7 @@ describe("runMemoryBench", () => {
 
   test("resume by run id skips completed phases and reuses stored results", async () => {
     const first = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -262,6 +268,7 @@ describe("runMemoryBench", () => {
     // re-ingest or re-search - evaluation reuses stored results.
     rmSync(join(runsDir, first.run_id, "vault"), { recursive: true, force: true });
     const resumed = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -277,6 +284,7 @@ describe("runMemoryBench", () => {
 
   test("resume with a changed fixture is refused as a named fixture mismatch", async () => {
     const first = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -294,6 +302,7 @@ describe("runMemoryBench", () => {
     const changed = parseBenchFixture(raw);
     await expect(
       runMemoryBench({
+        searchOperations,
         host: benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
@@ -332,6 +341,7 @@ describe("runMemoryBench", () => {
       seedB.fixture.questions.map((q) => q.id),
     );
     const first = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -341,6 +351,7 @@ describe("runMemoryBench", () => {
     });
     await expect(
       runMemoryBench({
+        searchOperations,
         host: benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
@@ -361,7 +372,13 @@ describe("runMemoryBench", () => {
       keywordWeight: 0.6,
       semantic: { enabled: false, provider: "local" },
     };
-    const config = benchSearchConfig(runsDir, pin, restrictToOwner, processDirsEnv());
+    const config = benchSearchConfig(
+      runsDir,
+      pin,
+      restrictToOwner,
+      processDirsEnv(),
+      searchOperations,
+    );
     expect(config.keywordWeight).toBe(0.6);
     expect(config.semantic.enabled).toBe(false);
     expect(config.semantic.provider).toBe("local");
@@ -369,6 +386,7 @@ describe("runMemoryBench", () => {
 
   test("two runs with different knob pins get different run ids", async () => {
     const first = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -378,6 +396,7 @@ describe("runMemoryBench", () => {
       pinnedKnobs: { semantic: { enabled: false }, keywordWeight: 0.6 },
     });
     const second = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -391,6 +410,7 @@ describe("runMemoryBench", () => {
 
   test("resume with a changed knob pin fails fast on the identity guard", async () => {
     const first = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -400,6 +420,7 @@ describe("runMemoryBench", () => {
     });
     await expect(
       runMemoryBench({
+        searchOperations,
         host: benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
@@ -415,6 +436,7 @@ describe("runMemoryBench", () => {
   test("resume with the same explicit pin reuses the run", async () => {
     const pin: BenchPinnedKnobs = { semantic: { enabled: false }, keywordWeight: 0.6 };
     const first = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -424,6 +446,7 @@ describe("runMemoryBench", () => {
       pinnedKnobs: pin,
     });
     const resumed = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -446,6 +469,7 @@ describe("runMemoryBench", () => {
     for (const floor of [-1, 1.5, Number.POSITIVE_INFINITY, Number.NaN]) {
       await expect(
         runMemoryBench({
+          searchOperations,
           host: benchHost(),
           backgroundBuild: hostReindexStartInput(),
           platformDirsEnv: processDirsEnv(),
@@ -462,6 +486,7 @@ describe("runMemoryBench", () => {
     // maximally permissive sweep arm, one admits only a perfect match.
     await expect(
       runMemoryBench({
+        searchOperations,
         host: benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
@@ -486,6 +511,7 @@ describe("runMemoryBench", () => {
     ]) {
       await expect(
         runMemoryBench({
+          searchOperations,
           host: benchHost(),
           backgroundBuild: hostReindexStartInput(),
           platformDirsEnv: processDirsEnv(),
@@ -504,6 +530,7 @@ describe("runMemoryBench", () => {
     // runs would materialize the identical fixture - the OPTIONS alone
     // must split the run ids.
     const first = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -513,6 +540,7 @@ describe("runMemoryBench", () => {
       sample: { seed: "seed-1", cap: 5 },
     });
     const second = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -524,6 +552,7 @@ describe("runMemoryBench", () => {
     expect(first.run_id).not.toBe(second.run_id);
     // Resuming with the same sampling options reuses the run.
     const resumed = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -539,6 +568,7 @@ describe("runMemoryBench", () => {
 
   test("resume with changed sampling options fails fast on the identity guard", async () => {
     const first = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -549,6 +579,7 @@ describe("runMemoryBench", () => {
     });
     await expect(
       runMemoryBench({
+        searchOperations,
         host: benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
@@ -562,6 +593,7 @@ describe("runMemoryBench", () => {
     // And so does resuming a sampled run with no sampling options.
     await expect(
       runMemoryBench({
+        searchOperations,
         host: benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
@@ -575,6 +607,7 @@ describe("runMemoryBench", () => {
 
   test("a passing run publishes exactly the report shape it always had", async () => {
     const report = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -618,6 +651,7 @@ describe("runMemoryBench", () => {
     }) as typeof process.stdout.write;
     try {
       await runMemoryBench({
+        searchOperations,
         host: benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
@@ -647,6 +681,7 @@ describe("the integrity guards wired in", () => {
     // exist when it is.
     await expect(
       runMemoryBench({
+        searchOperations,
         host: benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
@@ -665,6 +700,7 @@ describe("the integrity guards wired in", () => {
     try {
       await expect(
         runMemoryBench({
+          searchOperations,
           host: benchHost(),
           backgroundBuild: hostReindexStartInput(),
           platformDirsEnv: processDirsEnv(),
@@ -682,6 +718,7 @@ describe("the integrity guards wired in", () => {
   test("a capability-gate refusal leaves no run dir behind", async () => {
     await expect(
       runMemoryBench({
+        searchOperations,
         host: benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
@@ -703,6 +740,7 @@ describe("the integrity guards wired in", () => {
     // wall clock.
     const now = new Date("2026-06-03T12:00:00Z");
     const first = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -714,6 +752,7 @@ describe("the integrity guards wired in", () => {
     const checkpointBefore = readFileSync(join(runsDir, first.run_id, "checkpoint.json"), "utf8");
     await expect(
       runMemoryBench({
+        searchOperations,
         host: benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
@@ -730,6 +769,7 @@ describe("the integrity guards wired in", () => {
     expect(readdirSync(runsDir)).toEqual([first.run_id]);
     // And resuming the very same run keeps working.
     const resumed = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -751,6 +791,7 @@ describe("the integrity guards wired in", () => {
     rmSync(join(run.runDir, "vault"), { recursive: true, force: true });
     await expect(
       runMemoryBench({
+        searchOperations,
         host: benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
@@ -767,6 +808,7 @@ describe("the integrity guards wired in", () => {
 
   test("retrieve-done with a result file deleted is refused naming the file", async () => {
     const first = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -777,6 +819,7 @@ describe("the integrity guards wired in", () => {
     rmSync(join(runsDir, first.run_id, "results", "q-multi.json"));
     await expect(
       runMemoryBench({
+        searchOperations,
         host: benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
@@ -905,6 +948,7 @@ describe("the embeddings capability path", () => {
   test("a semantic pin without the embeddings capability is a named error", async () => {
     await expect(
       runMemoryBench({
+        searchOperations,
         host: benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
@@ -931,6 +975,7 @@ describe("the embeddings capability path", () => {
     // provider contact: the run fails loudly instead of embedding anyway.
     await expect(
       runMemoryBench({
+        searchOperations,
         host: benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
@@ -945,6 +990,7 @@ describe("the embeddings capability path", () => {
 
   test("the capability builds the index through the apply gate and surfaces the spend plan", async () => {
     const report = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -1000,6 +1046,7 @@ describe("the embeddings capability path", () => {
   test("a second arm reuses the shared cache and stores byte-identical vectors", async () => {
     const t0 = new Date("2026-06-01T00:00:00.000Z");
     const first = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -1012,6 +1059,7 @@ describe("the embeddings capability path", () => {
     });
     const cacheAfterFirst = readFileSync(join(runsDir, "embedding-cache.json"), "utf8");
     const second = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -1039,6 +1087,7 @@ describe("the embeddings capability path", () => {
     const run = () => {
       const now = new Date(Date.UTC(2026, 5, 1, 0, attempt++, 0));
       return runMemoryBench({
+        searchOperations,
         host: benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
@@ -1066,6 +1115,7 @@ describe("the embeddings capability path", () => {
 
   test("the latency family reports overlapped_ms when questions attempted the semantic lane", async () => {
     const report = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -1087,6 +1137,7 @@ describe("the embeddings capability path", () => {
 
   test("a keyword-only run adds no overlapped_ms keys to the report", async () => {
     const report = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),

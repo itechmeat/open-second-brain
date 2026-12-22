@@ -231,7 +231,7 @@ export async function cmdSearchRerankEval(argv: ReadonlyArray<string>): Promise<
     throw new CliError(`--dataset could not be read as JSON: ${(e as Error).message}`);
   }
   const dataset = parseRecallBenchmarkDataset(raw);
-  const cfg = resolveConfig(flags);
+  const cfg = await resolveConfig(flags);
   // The decision-model arm reports from the vault's call records: refused
   // before any query is sent to the model, not after.
   const reportVault =

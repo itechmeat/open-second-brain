@@ -124,6 +124,12 @@ export interface LinkGraphUnlinkedGroup extends Pick<
   "findUnlinkedMentions"
 > {}
 
+/** The snapshot operation group. */
+export interface LinkGraphSnapshotGroup extends Pick<
+  typeof import("./graph-index.ts"),
+  "degreeForPath" | "getGraphSnapshot"
+> {}
+
 /** The groups of the handle by name. */
 export interface LinkGraphGroups {
   readonly backlinks: LinkGraphBacklinksGroup;
@@ -141,6 +147,7 @@ export interface LinkGraphGroups {
   readonly sessionMining: LinkGraphSessionMiningGroup;
   readonly sessionRefs: LinkGraphSessionRefsGroup;
   readonly unlinked: LinkGraphUnlinkedGroup;
+  readonly snapshot: LinkGraphSnapshotGroup;
 }
 
 /** The name of a group of the handle. */
@@ -170,6 +177,7 @@ export interface LinkGraphHandle {
   sessionMining(): Promise<LinkGraphSessionMiningGroup>;
   sessionRefs(): Promise<LinkGraphSessionRefsGroup>;
   unlinked(): Promise<LinkGraphUnlinkedGroup>;
+  snapshot(): Promise<LinkGraphSnapshotGroup>;
   /** Load the named groups together and return their members in one object. */
   groups<K extends LinkGraphGroupName>(...names: ReadonlyArray<K>): Promise<LinkGraphGroupsOf<K>>;
 }
@@ -298,6 +306,13 @@ export function openLinkGraph(): LinkGraphHandle {
       const unlinkedMentions = await import("./unlinked-mentions.ts");
       return {
         findUnlinkedMentions: unlinkedMentions.findUnlinkedMentions,
+      };
+    },
+    async snapshot(): Promise<LinkGraphSnapshotGroup> {
+      const graphIndex = await import("./graph-index.ts");
+      return {
+        degreeForPath: graphIndex.degreeForPath,
+        getGraphSnapshot: graphIndex.getGraphSnapshot,
       };
     },
     async groups<K extends LinkGraphGroupName>(

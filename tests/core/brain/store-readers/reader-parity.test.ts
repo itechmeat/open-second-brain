@@ -67,6 +67,7 @@ import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { VAULT_PROVIDER_DEPS } from "../../../helpers/report-reads.ts";
 import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
+import { recordReads, searchOperations } from "../../../helpers/search-ports.ts";
 
 let twins: MemoryTwins;
 beforeAll(() => {
@@ -211,17 +212,17 @@ const READERS: ReadonlyArray<Reader> = [
   },
   {
     name: "query by preference",
-    read: (env) => queryByPreference(env.vault, FIXTURE.confirmed),
+    read: (env) => queryByPreference(env.vault, FIXTURE.confirmed, recordReads),
     holdsData: mentions(FIXTURE.confirmed),
   },
   {
     name: "query by retired preference",
-    read: (env) => queryByPreference(env.vault, FIXTURE.retired),
+    read: (env) => queryByPreference(env.vault, FIXTURE.retired, recordReads),
     holdsData: mentions("ret-oldrule"),
   },
   {
     name: "query by topic",
-    read: (env) => queryByRuleTopic(env.vault, "tabs", { now: FIXTURE_NOW }),
+    read: (env) => queryByRuleTopic(env.vault, "tabs", recordReads, { now: FIXTURE_NOW }),
     holdsData: mentions(FIXTURE.confirmed, FIXTURE.activeSignals[0]!),
   },
   {
@@ -308,6 +309,7 @@ const READERS: ReadonlyArray<Reader> = [
     name: "hook injected context",
     read: (env) =>
       assembleActiveContext(env.vault, 20_000, createInjectionMeter(20_000), {
+        searchOperations,
         listDeadEnds: testRulePolicy.listDeadEnds,
       }),
     holdsData: mentions(FIXTURE.confirmed),
@@ -367,7 +369,9 @@ describe("compiled digests on a switched machine", () => {
     const assemble = (env: StoreEnv): unknown => {
       useEnv(env);
       try {
-        assembleActiveContext(env.vault, 20_000, createInjectionMeter(20_000));
+        assembleActiveContext(env.vault, 20_000, createInjectionMeter(20_000), {
+          searchOperations,
+        });
         return null;
       } catch (err) {
         return err;

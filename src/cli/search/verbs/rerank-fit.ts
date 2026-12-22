@@ -22,7 +22,7 @@ export async function cmdSearchRerankFit(argv: ReadonlyArray<string>): Promise<n
     "top-k": { type: "string" },
     json: { type: "boolean" },
   });
-  const cfg = resolveConfig(flags);
+  const cfg = await resolveConfig(flags);
   const maxQueriesFlag = flagString(flags, "max-queries");
   const topKFlag = flagString(flags, "top-k");
   const maxQueries = maxQueriesFlag !== undefined ? Number(maxQueriesFlag) : undefined;

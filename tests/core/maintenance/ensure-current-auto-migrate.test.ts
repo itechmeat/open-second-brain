@@ -63,6 +63,7 @@ import {
 } from "../store-migration/fixtures/auto-worker.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { doctorHost, host } from "../../helpers/host-inputs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 /** A claim token no worker holds. */
 const FOREIGN_CLAIM = "not-the-claim";
@@ -205,7 +206,12 @@ afterEach(async () => {
 
 describe("the migration step of ensureVaultCurrent", () => {
   test("a legacy vault whose migration is available starts a detached worker", async () => {
-    const r = await ensureVaultCurrent(vault, { ...host(), background: true, configPath });
+    const r = await ensureVaultCurrent(vault, {
+      searchOperations,
+      ...host(),
+      background: true,
+      configPath,
+    });
 
     expect(r.migrationSpawn).toBe(AUTO_MIGRATION_SPAWN.spawned);
     // The claim is held until the worker ends; the afterEach wait covers it.
@@ -228,7 +234,12 @@ describe("the migration step of ensureVaultCurrent", () => {
     expect(token).not.toBeNull();
     const before = listMetrics(vault, { surface: AUTO_MIGRATION_SURFACE }).length;
 
-    return ensureVaultCurrent(vault, { ...host(), background: true, configPath }).then((r) => {
+    return ensureVaultCurrent(vault, {
+      searchOperations,
+      ...host(),
+      background: true,
+      configPath,
+    }).then((r) => {
       expect(r.migrationSpawn).toBe(AUTO_MIGRATION_SPAWN.skippedRunning);
       expect(listMetrics(vault, { surface: AUTO_MIGRATION_SURFACE })).toHaveLength(before);
       // The claim is left exactly as it was: the start waited on nothing.
@@ -241,7 +252,12 @@ describe("the migration step of ensureVaultCurrent", () => {
     // This process holds the gate, as a manual run would.
     holdMigrationGate(vault, "manual-run");
     try {
-      const r = await ensureVaultCurrent(vault, { ...host(), background: true, configPath });
+      const r = await ensureVaultCurrent(vault, {
+        searchOperations,
+        ...host(),
+        background: true,
+        configPath,
+      });
       expect(r.migrationSpawn).toBe(AUTO_MIGRATION_SPAWN.skippedRunning);
       expect(existsSync(autoMigrationLockPath(vault))).toBe(false);
     } finally {
@@ -255,7 +271,12 @@ describe("the migration step of ensureVaultCurrent", () => {
       now: new Date(),
     });
 
-    const r = await ensureVaultCurrent(vault, { ...host(), background: true, configPath });
+    const r = await ensureVaultCurrent(vault, {
+      searchOperations,
+      ...host(),
+      background: true,
+      configPath,
+    });
 
     expect(r.migrationSpawn).toBe(AUTO_MIGRATION_SPAWN.skippedBackoff);
     expect(existsSync(autoMigrationLockPath(vault))).toBe(false);
@@ -264,7 +285,12 @@ describe("the migration step of ensureVaultCurrent", () => {
   test("the opt-out starts nothing", async () => {
     process.env["OPEN_SECOND_BRAIN_AUTO_STORE_MIGRATION"] = "false";
 
-    const r = await ensureVaultCurrent(vault, { ...host(), background: true, configPath });
+    const r = await ensureVaultCurrent(vault, {
+      searchOperations,
+      ...host(),
+      background: true,
+      configPath,
+    });
 
     expect(r.migrationSpawn).toBe(AUTO_MIGRATION_SPAWN.disabled);
     expect(existsSync(autoMigrationLockPath(vault))).toBe(false);
@@ -278,7 +304,12 @@ describe("the migration step of ensureVaultCurrent", () => {
     mkdirSync(vault, { recursive: true });
     bootstrapBrain(vault, { configPath });
 
-    const r = await ensureVaultCurrent(vault, { ...host(), background: true, configPath });
+    const r = await ensureVaultCurrent(vault, {
+      searchOperations,
+      ...host(),
+      background: true,
+      configPath,
+    });
 
     expect(r.migrationSpawn).toBe(AUTO_MIGRATION_SPAWN.notAvailable);
     expect(existsSync(storeRoot)).toBe(false);
@@ -295,14 +326,24 @@ describe("the migration step of ensureVaultCurrent", () => {
     recordFreshInstallSwitch({ vault, configPath });
     forgetMachineStateCache();
 
-    const r = await ensureVaultCurrent(vault, { ...host(), background: true, configPath });
+    const r = await ensureVaultCurrent(vault, {
+      searchOperations,
+      ...host(),
+      background: true,
+      configPath,
+    });
 
     expect(r.migrationSpawn).toBeNull();
     expect(existsSync(autoMigrationStatePath(vault))).toBe(false);
   });
 
   test("the foreground mode runs the worker in the process", async () => {
-    const r = await ensureVaultCurrent(vault, { ...host(), background: false, configPath });
+    const r = await ensureVaultCurrent(vault, {
+      searchOperations,
+      ...host(),
+      background: false,
+      configPath,
+    });
 
     expect(r.migrationSpawn).toBe(AUTO_MIGRATION_SPAWN.foreground);
     expect(listMetrics(vault, { surface: AUTO_MIGRATION_SURFACE })[0]?.payload["outcome"]).toBe(
@@ -313,7 +354,12 @@ describe("the migration step of ensureVaultCurrent", () => {
 
   test("an uninitialised vault is skipped before any probe", async () => {
     rmSync(brainConfigPath(vault));
-    const r = await ensureVaultCurrent(vault, { ...host(), background: true, configPath });
+    const r = await ensureVaultCurrent(vault, {
+      searchOperations,
+      ...host(),
+      background: true,
+      configPath,
+    });
     expect(r.skipped).toBe("not-initialized");
     expect(r.migrationSpawn).toBeNull();
   });
@@ -461,7 +507,12 @@ describe("a worker that exited before it started", () => {
     handedClaim(pid, "2026-11-19T08:00:00.000Z");
     writeFileSync(autoMigrationWorkerLogPath(vault), "error: 'bun' is not on PATH.\n");
 
-    const r = await ensureVaultCurrent(vault, { ...host(), background: true, configPath });
+    const r = await ensureVaultCurrent(vault, {
+      searchOperations,
+      ...host(),
+      background: true,
+      configPath,
+    });
 
     expect(r.migrationSpawn).toBe(AUTO_MIGRATION_SPAWN.workerLost);
     const failure = readAutoMigrationFailure(vault);
@@ -473,7 +524,12 @@ describe("a worker that exited before it started", () => {
     expect(failure!.consecutiveFailures).toBe(1);
     expect(existsSync(lockPath)).toBe(false);
 
-    const again = await ensureVaultCurrent(vault, { ...host(), background: true, configPath });
+    const again = await ensureVaultCurrent(vault, {
+      searchOperations,
+      ...host(),
+      background: true,
+      configPath,
+    });
     expect(again.migrationSpawn).toBe(AUTO_MIGRATION_SPAWN.skippedBackoff);
     const report = autoMigrationReport({ vault, configPath });
     expect(report.state).toBe("failed");
@@ -489,7 +545,9 @@ describe("a worker that exited before it started", () => {
     expect(report.state).toBe("failed");
     expect(report.message).toContain("exited before it started");
     expect(report.manualCommand).toBe("o2b brain migrate-store");
-    const notices = renderRuntimeNotices(collectRuntimeNotices(vault, { ...host() }, configPath));
+    const notices = renderRuntimeNotices(
+      collectRuntimeNotices(vault, { searchOperations, ...host() }, configPath),
+    );
     expect(notices).toContain("exited before it started");
     expect(notices).toContain("o2b brain migrate-store");
     rmSync(lockPath, { force: true });
@@ -510,7 +568,12 @@ describe("a worker that exited before it started", () => {
   });
 
   test("a start that spawns a worker names a log for its error output", async () => {
-    const r = await ensureVaultCurrent(vault, { ...host(), background: true, configPath });
+    const r = await ensureVaultCurrent(vault, {
+      searchOperations,
+      ...host(),
+      background: true,
+      configPath,
+    });
 
     expect(r.migrationSpawn).toBe(AUTO_MIGRATION_SPAWN.spawned);
     expect(existsSync(autoMigrationWorkerLogPath(vault))).toBe(true);
@@ -521,7 +584,12 @@ describe("a worker that exited before it started", () => {
     mkdirSync(dirname(log), { recursive: true });
     writeFileSync(log, "2026-11-20T07:25:40.000Z the killed run's last step\n");
 
-    const r = await ensureVaultCurrent(vault, { ...host(), background: true, configPath });
+    const r = await ensureVaultCurrent(vault, {
+      searchOperations,
+      ...host(),
+      background: true,
+      configPath,
+    });
 
     expect(r.migrationSpawn).toBe(AUTO_MIGRATION_SPAWN.spawned);
     const text = readFileSync(log, "utf8");
@@ -532,7 +600,12 @@ describe("a worker that exited before it started", () => {
 
 describe("the managed-file upgrade and the migration", () => {
   test("a start that spawns the migration worker leaves the upgrade to it", async () => {
-    const r = await ensureVaultCurrent(vault, { ...host(), background: true, configPath });
+    const r = await ensureVaultCurrent(vault, {
+      searchOperations,
+      ...host(),
+      background: true,
+      configPath,
+    });
 
     expect(r.migrationSpawn).toBe(AUTO_MIGRATION_SPAWN.spawned);
     // The migration worker runs the upgrade first; a second worker in the
@@ -544,7 +617,12 @@ describe("the managed-file upgrade and the migration", () => {
     const token = claimAutoMigrationLock(vault, new Date());
     expect(token).not.toBeNull();
     try {
-      const r = await ensureVaultCurrent(vault, { ...host(), background: true, configPath });
+      const r = await ensureVaultCurrent(vault, {
+        searchOperations,
+        ...host(),
+        background: true,
+        configPath,
+      });
 
       expect(r.migrationSpawn).toBe(AUTO_MIGRATION_SPAWN.skippedRunning);
       expect(r.brainUpgradeSpawn).toBeNull();
@@ -557,7 +635,12 @@ describe("the managed-file upgrade and the migration", () => {
   test("an opted-out machine still gets its upgrade worker", async () => {
     process.env["OPEN_SECOND_BRAIN_AUTO_STORE_MIGRATION"] = "false";
 
-    const r = await ensureVaultCurrent(vault, { ...host(), background: true, configPath });
+    const r = await ensureVaultCurrent(vault, {
+      searchOperations,
+      ...host(),
+      background: true,
+      configPath,
+    });
 
     expect(r.migrationSpawn).toBe(AUTO_MIGRATION_SPAWN.disabled);
     expect(r.brainUpgradeSpawn).toBe("spawned");
@@ -629,6 +712,7 @@ describe("the managed-file upgrade and the migration", () => {
         runDoctor(
           vault,
           {
+            searchOperations,
             policy: testRulePolicy,
             ...doctorHost(),
             env: process.env,
@@ -662,7 +746,12 @@ describe("the managed-file upgrade and the migration", () => {
   });
 
   test("a start that spawns the migration worker builds no search index into the vault", async () => {
-    const r = await ensureVaultCurrent(vault, { ...host(), background: true, configPath });
+    const r = await ensureVaultCurrent(vault, {
+      searchOperations,
+      ...host(),
+      background: true,
+      configPath,
+    });
 
     expect(r.migrationSpawn).toBe(AUTO_MIGRATION_SPAWN.spawned);
     // The switch moves the index to device-local state, where it is built

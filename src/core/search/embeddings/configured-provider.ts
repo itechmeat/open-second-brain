@@ -8,13 +8,17 @@
  * config barrel (`index.ts`); this module is the one that carries it.
  */
 
-import { discoverConfig } from "../../config.ts";
 import { resolveSearchConfig } from "../search-config.ts";
+import type { SearchConfigOperations } from "../types.ts";
 import { makeProvider } from "./provider.ts";
 import { providerProducesVectors } from "./contract.ts";
 import type { EmbeddingProvider } from "./contract.ts";
-import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import {
+  type PlatformDirsEnv,
+  type OwnerProtection,
+  resolveDefaultConfigPath,
+  MissingOperationError,
+} from "../../paths/index.ts";
 
 /**
  * Resolve the vault's configured embedding provider. Returns `null` when
@@ -32,24 +36,27 @@ export function resolveConfiguredEmbeddingProvider(
   opts: {
     readonly configPath?: string;
     readonly protectToOwner: OwnerProtection;
+    readonly searchOperations: SearchConfigOperations;
     readonly platformDirsEnv: PlatformDirsEnv;
   },
 ): EmbeddingProvider | null {
   try {
-    const configPath = opts.configPath ?? discoverConfig().path;
+    const configPath = opts.configPath ?? resolveDefaultConfigPath(opts.platformDirsEnv);
     const config = resolveSearchConfig({
       vault,
       configPath,
       protectToOwner: opts.protectToOwner,
+      searchOperations: opts.searchOperations,
       platformDirsEnv: opts.platformDirsEnv,
     });
     // The consent is read from the file the semantic configuration was
     // resolved FROM, not from whatever file the process happens to
     // default to: a decline is a decision about a configuration, and a
     // caller that named another file did not have this one in force.
-    const provider = makeProvider({ ...config.semantic, configPath: config.configPath });
+    const provider = makeProvider({ ...config.semantic, configPath: config.configPath ?? null });
     return providerProducesVectors(provider) ? provider : null;
-  } catch {
+  } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     return null;
   }
 }

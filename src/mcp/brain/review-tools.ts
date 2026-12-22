@@ -1,4 +1,5 @@
 import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
+import { MissingOperationError } from "../../core/paths/index.ts";
 import { contextVault, openRulePolicy } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
@@ -30,6 +31,7 @@ import { coerceIsoDate } from "../coerce.ts";
 import { toolSafeguard } from "./shared.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { searchConfigOperations } from "../rule-claims-operations.ts";
 
 /**
  * What this caller may see over the ids and paths a review row names:
@@ -119,8 +121,10 @@ async function toolBrainReviewCandidates(
       platformDirsEnv: processDirsEnv(),
       vault: ctx.vault,
       configPath: ctx.configPath ?? defaultConfigPath(),
+      searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
     });
-  } catch {
+  } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     searchConfig = undefined;
   }
   // Below local reach the dry run plans over the records the caller may

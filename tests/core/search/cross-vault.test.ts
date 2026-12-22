@@ -24,6 +24,7 @@ import { writeMd } from "../../helpers/search-fixtures.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 let tmp: string;
 let active: string;
@@ -58,6 +59,7 @@ beforeEach(async () => {
   );
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: active,
@@ -66,6 +68,7 @@ beforeEach(async () => {
   );
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: external,
@@ -92,6 +95,7 @@ test("listSearchOrigins enumerates active, profiles, and sources, deduped by pat
 test("union search labels results with their origin and merges by score", async () => {
   addRecallSource(configPath, active, "team", external);
   const outcome = await searchAcrossVaults(configPath, active, {
+    searchOperations,
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
@@ -112,6 +116,7 @@ test("an origin without an index degrades to a warning and writes nothing", asyn
   mkdirSync(join(bare, "Brain"), { recursive: true });
   addRecallSource(configPath, active, "bare", bare);
   const outcome = await searchAcrossVaults(configPath, active, {
+    searchOperations,
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
@@ -139,6 +144,7 @@ test("an origin without an index degrades to a warning and writes nothing", asyn
 test("limit applies to the merged result set", async () => {
   addRecallSource(configPath, active, "team", external);
   const outcome = await searchAcrossVaults(configPath, active, {
+    searchOperations,
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
@@ -151,6 +157,7 @@ test("limit applies to the merged result set", async () => {
 
 test("single-origin union (no profiles, no sources) matches plain search shape", async () => {
   const outcome = await searchAcrossVaults(configPath, active, {
+    searchOperations,
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
@@ -167,6 +174,7 @@ test("single-origin union (no profiles, no sources) matches plain search shape",
 test("cards mode: cards from every origin merge, labelled, with results empty", async () => {
   addRecallSource(configPath, active, "team", external);
   const outcome = await searchAcrossVaults(configPath, active, {
+    searchOperations,
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
@@ -188,6 +196,7 @@ test("cards mode: cards from every origin merge, labelled, with results empty", 
 test("cards mode: limit caps the merged card set", async () => {
   addRecallSource(configPath, active, "team", external);
   const outcome = await searchAcrossVaults(configPath, active, {
+    searchOperations,
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
@@ -209,6 +218,7 @@ test("cards mode: chain-stop gates on the top CARD score and skips remaining ori
     `vault: "${active}"\nsearch_chain_stop_enabled: true\nsearch_chain_stop_score: 0\n`,
   );
   const outcome = await searchAcrossVaults(configPath, active, {
+    searchOperations,
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
@@ -244,6 +254,7 @@ test("chain-stop on: a confident active origin skips the remaining origins", asy
   // alone answers and the external origin is never searched.
   withChainStop(0);
   const outcome = await searchAcrossVaults(configPath, active, {
+    searchOperations,
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
@@ -292,6 +303,7 @@ test("chain-stop gates on coverage: an origin that half-answers does not stop th
   // green when the gate was reverted to the score.
   withChainStop(0.6);
   const outcome = await searchAcrossVaults(configPath, active, {
+    searchOperations,
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
@@ -317,6 +329,7 @@ test("chain-stop fires when the first origin covers the question", async () => {
   // did.
   withChainStop(0.9);
   const outcome = await searchAcrossVaults(configPath, active, {
+    searchOperations,
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
@@ -341,6 +354,7 @@ test("cross-vault detail values are identifiers under the trail's shared rule", 
   writeMd(other, "Brain/notes/other-note.md", "# Other\n\nThe aviary keeper feeds the griffin.");
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: other,
@@ -359,6 +373,7 @@ test("cross-vault detail values are identifiers under the trail's shared rule", 
   // source/team is deliberately skipped - one origin-failed entry and one
   // chain-stopped entry, each keyed by a namespaced origin label.
   const outcome = await searchAcrossVaults(configPath, active, {
+    searchOperations,
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
@@ -385,6 +400,7 @@ test("cross-vault detail values are identifiers under the trail's shared rule", 
 test("chain-stop off (default) runs every origin bit-identically and records no chainStop", async () => {
   addRecallSource(configPath, active, "team", external);
   const outcome = await searchAcrossVaults(configPath, active, {
+    searchOperations,
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,

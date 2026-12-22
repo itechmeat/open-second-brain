@@ -1,4 +1,5 @@
 import { defaultConfigPath } from "../../../core/config.ts";
+import { searchConfigOperations } from "../../helpers.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import {
@@ -9,7 +10,7 @@ import { brainVerbContext, fail, parse, openRulePolicy, doctorReadOperations } f
 import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../core/search/attestation-index-stamp.ts";
+import { attestationIndexStampReader } from "../../../core/search/attestation-index-stamp.ts";
 
 /**
  * `o2b brain status` - unified operator status snapshot (O3). Composes
@@ -29,12 +30,14 @@ export async function cmdBrainStatus(argv: string[]): Promise<number> {
   let snapshot;
   try {
     const policy = { ...(await openRulePolicy()), ...(await doctorReadOperations()) };
+    const searchOperations = await searchConfigOperations(config);
     snapshot = await buildOperatorSnapshot(vault, {
       policy,
       platformDirsEnv: processDirsEnv(),
       warn: permissionWarningSinkFor(vault, config),
       protectToOwner: restrictToOwner,
       configPath: config,
+      searchOperations,
       doctorPass: (target, options) =>
         runDoctor(
           target,
@@ -46,7 +49,8 @@ export async function cmdBrainStatus(argv: string[]): Promise<number> {
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
-            readIndexStamp: attestationIndexStamp,
+            readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+            searchOperations,
           },
           config,
         ),

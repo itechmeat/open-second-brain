@@ -8,9 +8,9 @@
  * natural-language word list.
  */
 
-import { loadSchemaPack } from "../../claims/schema-pack.ts";
+import type { ClaimsSchemaPackGroup } from "../../claims/index.ts";
 import { buildQueryPlan } from "../query-plan.ts";
-import { expandQuery } from "../query-expansion.ts";
+import { expandQuery, type ExpansionReads } from "../query-expansion.ts";
 import { structuredKeywordQuery, structuredSemanticQuery } from "../structured-lanes.ts";
 import { tokenizeForExpansion } from "../synonyms.ts";
 import type { Store } from "../store.ts";
@@ -63,7 +63,10 @@ function highFrequencyTokens(store: Store, query: string): ReadonlySet<string> {
  * unreadable pack yields an empty set, so the router falls back to the
  * vocabulary-independent source signal only.
  */
-function summarySurfaceVocabulary(vault: string | null): ReadonlySet<string> {
+function summarySurfaceVocabulary(
+  vault: string | null,
+  loadSchemaPack: ClaimsSchemaPackGroup["loadSchemaPack"],
+): ReadonlySet<string> {
   try {
     return new Set(loadSchemaPack(vault).vocabulary.page_types.map((t) => t.toLowerCase()));
   } catch {
@@ -72,6 +75,8 @@ function summarySurfaceVocabulary(vault: string | null): ReadonlySet<string> {
 }
 
 export interface QueryShapeInput {
+  /** The schema pack and entity page reads of the search. */
+  readonly operations: ExpansionReads & Pick<ClaimsSchemaPackGroup, "loadSchemaPack">;
   readonly store: Store;
   readonly vault: string | null;
   /** Residual query text (time directives already stripped). */
@@ -93,7 +98,8 @@ export interface QueryShape {
 }
 
 export function resolveQueryShape(input: QueryShapeInput): QueryShape {
-  const { store, vault, query, structuredQuery, expandActive, nowMs, temporalIntent } = input;
+  const { store, vault, query, structuredQuery, expandActive, nowMs, temporalIntent, operations } =
+    input;
   // Opt-in local expansion (t_2fa95db1): an explicit structured
   // document always wins; expansion only fills the gap. The lex lane's
   // corpus-common tokens are derived from document frequency here
@@ -109,13 +115,13 @@ export function resolveQueryShape(input: QueryShapeInput): QueryShape {
       : new Set<string>();
   const structured =
     structuredQuery ??
-    (expandActive === true ? expandQuery(vault, query, { commonTokens }) : undefined);
+    (expandActive === true ? expandQuery(vault, query, operations, { commonTokens }) : undefined);
   const keywordQuery = structuredKeywordQuery(query, structured);
   const semanticLaneQuery = structuredSemanticQuery(structured);
   // Query plan (v0.20.0): one structural pass yields the intent weight
   // profile and the cache key. Expanded terms (if any) are folded in
   // once they have been derived from the store by the keyword lane.
-  const surfaceVocabulary = summarySurfaceVocabulary(vault);
+  const surfaceVocabulary = summarySurfaceVocabulary(vault, operations.loadSchemaPack);
   const basePlan = buildQueryPlan(
     keywordQuery,
     [],

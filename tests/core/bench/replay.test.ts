@@ -40,6 +40,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 import { benchHost } from "../../../src/cli/brain/bench-host.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 function sessionTurn(overrides: Partial<ContinuityRecord> & { id: string }): ContinuityRecord {
   return {
@@ -194,6 +195,7 @@ test("a notes-less fixture runs end to end: an empty vault can only miss or abst
     ],
   });
   const report = await runMemoryBench({
+    searchOperations,
     host: benchHost(),
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
@@ -238,6 +240,7 @@ test("a replayed duplicate of the previous prompt structurally abstains", async 
     ],
   });
   const report = await runMemoryBench({
+    searchOperations,
     host: benchHost(),
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
@@ -282,6 +285,7 @@ test("a replayed slash command with a recorded previous prompt structurally abst
     ],
   });
   const report = await runMemoryBench({
+    searchOperations,
     host: benchHost(),
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
@@ -305,6 +309,7 @@ test("the calibrated gate posts zero false fires; a permissive zero floor false-
   const fixture = loadReplayBenchFixture(SAMPLE);
   // The shipped calibration (the hook floor, via the calculator).
   const calibrated = await runMemoryBench({
+    searchOperations,
     host: benchHost(),
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
@@ -318,6 +323,7 @@ test("the calibrated gate posts zero false fires; a permissive zero floor false-
   // the weak-match turn becomes a false fire. Separate runs dir: a fresh
   // run, not a resume of the calibrated one.
   const permissive = await runMemoryBench({
+    searchOperations,
     host: benchHost(),
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
@@ -334,6 +340,7 @@ test("the calibrated gate posts zero false fires; a permissive zero floor false-
 test("per-turn injected_tokens: an abstain injects nothing and costs zero", async () => {
   const fixture = loadReplayBenchFixture(SAMPLE);
   const calibrated = await runMemoryBench({
+    searchOperations,
     host: benchHost(),
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
@@ -356,6 +363,7 @@ test("per-turn injected_tokens: an abstain injects nothing and costs zero", asyn
 test("checkpoint and resume: a resumed run reports the same persisted decisions", async () => {
   const fixture = loadReplayBenchFixture(SAMPLE);
   const first = await runMemoryBench({
+    searchOperations,
     host: benchHost(),
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
@@ -364,6 +372,7 @@ test("checkpoint and resume: a resumed run reports the same persisted decisions"
     runsDir,
   });
   const resumed = await runMemoryBench({
+    searchOperations,
     host: benchHost(),
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),

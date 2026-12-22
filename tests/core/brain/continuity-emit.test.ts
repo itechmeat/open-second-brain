@@ -23,6 +23,7 @@ import { captureSessionLifecycleEvent } from "../../../src/core/brain/session-li
 import { RECALL_CHANNEL } from "../../../src/core/search/recall-telemetry.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { stampReads, searchOperations } from "../../helpers/search-ports.ts";
 
 let vault: string;
 
@@ -109,6 +110,8 @@ describe("no-consumer regression: gated surfaces stay silent with gates off", ()
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "s-1", prompt: "hello world" },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,

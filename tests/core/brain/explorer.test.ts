@@ -42,7 +42,8 @@ import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 const { buildBacklinkIndex } = await openLinkGraph().backlinks();
 
@@ -517,6 +518,7 @@ describe("buildLiveServer JSON routes", () => {
       topArtifacts: [{ id: "pref-seed" }],
     });
     const server = buildLiveServer(vault, 0, {
+      searchOperations,
       policy: testRulePolicy,
       ...hostInputs(),
       configPath: defaultConfigPath(),
@@ -524,6 +526,7 @@ describe("buildLiveServer JSON routes", () => {
         runDoctor(
           target,
           {
+            searchOperations,
             policy: testRulePolicy,
             ...hostInputs(),
             readIndexStamp: attestationIndexStamp,
@@ -581,12 +584,14 @@ describe("buildLiveServer JSON routes", () => {
       JSON.stringify({ active: "work", profiles: { work: { vault } } }),
     );
     const server = buildLiveServer(vault, 0, {
+      searchOperations,
       policy: testRulePolicy,
       ...hostInputs(),
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            searchOperations,
             policy: testRulePolicy,
             ...hostInputs(),
             readIndexStamp: attestationIndexStamp,
@@ -616,6 +621,7 @@ describe("buildLiveServer JSON routes", () => {
     // The default machine config names no profile, so the profile lookup
     // reads as none.
     const bare = buildLiveServer(vault, 0, {
+      searchOperations,
       policy: testRulePolicy,
       ...hostInputs(),
       configPath: defaultConfigPath(),
@@ -623,6 +629,7 @@ describe("buildLiveServer JSON routes", () => {
         runDoctor(
           target,
           {
+            searchOperations,
             policy: testRulePolicy,
             ...hostInputs(),
             readIndexStamp: attestationIndexStamp,
@@ -645,6 +652,7 @@ describe("buildLiveServer JSON routes", () => {
 
   test("unknown routes still answer 404", async () => {
     const server = buildLiveServer(vault, 0, {
+      searchOperations,
       policy: testRulePolicy,
       ...hostInputs(),
       configPath: defaultConfigPath(),
@@ -652,6 +660,7 @@ describe("buildLiveServer JSON routes", () => {
         runDoctor(
           target,
           {
+            searchOperations,
             policy: testRulePolicy,
             ...hostInputs(),
             readIndexStamp: attestationIndexStamp,
@@ -679,6 +688,7 @@ describe("buildLiveServer JSON routes", () => {
     mkdirSync(join(vault, "Brain"), { recursive: true });
     writeFileSync(join(vault, "Brain", "reports"), "not a directory");
     const server = buildLiveServer(vault, 0, {
+      searchOperations,
       policy: testRulePolicy,
       ...hostInputs(),
       configPath: defaultConfigPath(),
@@ -686,6 +696,7 @@ describe("buildLiveServer JSON routes", () => {
         runDoctor(
           target,
           {
+            searchOperations,
             policy: testRulePolicy,
             ...hostInputs(),
             readIndexStamp: attestationIndexStamp,
@@ -714,6 +725,7 @@ describe("buildLiveServer JSON routes", () => {
     // carrying that hostname. The server itself must refuse it, on the
     // graph route and the new JSON routes alike.
     const server = buildLiveServer(vault, 0, {
+      searchOperations,
       policy: testRulePolicy,
       ...hostInputs(),
       configPath: defaultConfigPath(),
@@ -721,6 +733,7 @@ describe("buildLiveServer JSON routes", () => {
         runDoctor(
           target,
           {
+            searchOperations,
             policy: testRulePolicy,
             ...hostInputs(),
             readIndexStamp: attestationIndexStamp,
@@ -762,6 +775,7 @@ describe("buildLiveServer JSON routes", () => {
     // own site in Sec-Fetch-Site and Origin; it must not make the server
     // build the operator snapshot.
     const server = buildLiveServer(vault, 0, {
+      searchOperations,
       policy: testRulePolicy,
       ...hostInputs(),
       configPath: defaultConfigPath(),
@@ -769,6 +783,7 @@ describe("buildLiveServer JSON routes", () => {
         runDoctor(
           target,
           {
+            searchOperations,
             policy: testRulePolicy,
             ...hostInputs(),
             readIndexStamp: attestationIndexStamp,
@@ -807,6 +822,7 @@ describe("buildLiveServer JSON routes", () => {
       configPath: defaultConfigPath(),
     });
     const server = buildLiveServer(vault, 0, {
+      searchOperations,
       policy: testRulePolicy,
       ...hostInputs(),
       configPath: defaultConfigPath(),
@@ -814,6 +830,7 @@ describe("buildLiveServer JSON routes", () => {
         runDoctor(
           target,
           {
+            searchOperations,
             policy: testRulePolicy,
             ...hostInputs(),
             readIndexStamp: attestationIndexStamp,

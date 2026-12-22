@@ -25,6 +25,7 @@ import {
   search,
 } from "../../../src/core/search/search.ts";
 import { LAST_INDEXED_AT_STATE_KEY } from "../../../src/core/search/store/state.ts";
+import type { WalkScope } from "../../../src/core/search/walker.ts";
 import type { SearchOutcome, ResolvedSearchConfig } from "../../../src/core/search/types.ts";
 import * as walkerModule from "../../../src/core/search/walker.ts";
 import { withIndexStale } from "../../../src/core/search/pipeline/outcome.ts";
@@ -32,6 +33,7 @@ import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtu
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+import { walkScope, searchOperations } from "../../helpers/search-ports.ts";
 
 let vault: string;
 let dbPath: string;
@@ -46,10 +48,10 @@ const realWalkVault = walkerModule.walkVault;
 // observed rather than inferred.
 mock.module("../../../src/core/search/walker.ts", () => ({
   ...walkerModule,
-  walkVault: (config: ResolvedSearchConfig) => {
+  walkVault: (config: ResolvedSearchConfig, scope: WalkScope) => {
     if (failWalk) throw new Error("walk refused");
     walks++;
-    return realWalkVault(config);
+    return realWalkVault(config, scope);
   },
 }));
 
@@ -357,6 +359,7 @@ test("an in-process note write invalidates the served behind count inside the wi
     vault,
     restrictToOwner,
     processDirsEnv(),
+    searchOperations,
     () => {},
     defaultConfigPath(),
   );
@@ -372,6 +375,7 @@ test("an in-process note write invalidates the served behind count inside the wi
     vault,
     restrictToOwner,
     processDirsEnv(),
+    searchOperations,
     () => {},
     defaultConfigPath(),
   );
@@ -387,6 +391,7 @@ test("an in-process note write invalidates the served behind count inside the wi
     vault,
     restrictToOwner,
     processDirsEnv(),
+    searchOperations,
     () => {},
     defaultConfigPath(),
   );
@@ -401,7 +406,7 @@ test("an in-process note write invalidates the served behind count inside the wi
     freshenSpawn: spawn,
     backgroundBuild: hostReindexStartInput(),
   });
-  const live = await indexBehindCount(cfg);
+  const live = await indexBehindCount(cfg, walkScope);
   expect(live).not.toBeNull();
   expect(live!.behind).toBeGreaterThanOrEqual(3);
   expect(staleCodes(served)[0]!.detail?.["behindCount"]).toBe(live!.behind);

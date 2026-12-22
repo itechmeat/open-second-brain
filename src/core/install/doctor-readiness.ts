@@ -84,6 +84,7 @@
  */
 
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import type { SearchConfigOperations } from "../search/types.ts";
 import { delimiter, join } from "node:path";
 
 import { defaultConfigPath, discoverConfig, resolveConfiguredSecret } from "../config.ts";
@@ -134,6 +135,7 @@ import {
   resolveDefaultConfigPath,
   type PlatformDirsEnv,
   AGENT_INSTRUCTION_FILES,
+  MissingOperationError,
 } from "../paths/index.ts";
 
 // ----- Constants ------------------------------------------------------------
@@ -371,6 +373,8 @@ export interface ReadinessOptions {
   readonly configPath: string;
   readonly vault: string;
   readonly protectToOwner: OwnerProtection;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly config?: string | null;
   readonly cwd?: string;
@@ -443,6 +447,7 @@ export async function probeLlmKey(opts: ReadinessOptions): Promise<ReadinessVerd
     vault: opts.vault,
     configPath,
     protectToOwner: opts.protectToOwner,
+    searchOperations: opts.searchOperations,
     platformDirsEnv: opts.platformDirsEnv,
   });
   if (!semantic.enabled || semantic.provider === "disabled") {
@@ -566,9 +571,11 @@ export async function probeEmbeddingProvider(opts: ReadinessOptions): Promise<Re
       vault: opts.vault,
       configPath,
       protectToOwner: opts.protectToOwner,
+      searchOperations: opts.searchOperations,
       platformDirsEnv: opts.platformDirsEnv,
     }).semantic;
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return {
       status: READINESS_STATUS.fail,
       detail: `config failed to resolve: ${(err as Error).message}`,

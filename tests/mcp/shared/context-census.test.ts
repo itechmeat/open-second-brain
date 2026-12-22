@@ -89,7 +89,7 @@ const RAW_ENV_READS: Readonly<Record<string, number>> = {
   "src/core/reliability/command-bridge.ts": 1,
   "src/core/search/brain-store/catch-up.ts": 1,
   "src/core/search/embeddings/provider-resolve.ts": 1,
-  "src/core/search/search-config.ts": 2,
+  "src/core/search/search-config.ts": 1,
   "src/core/search/indexer.ts": 2,
   "src/core/search/paths.ts": 1,
   "src/core/search/pipeline/relational-arm.ts": 3,

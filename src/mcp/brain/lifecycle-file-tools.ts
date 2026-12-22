@@ -1,4 +1,5 @@
 import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
+import { searchConfigOperations } from "../rule-claims-operations.ts";
 import { contextVault, openRulePolicy } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
@@ -30,7 +31,7 @@ import { defaultConfigPath } from "../../core/config.ts";
 
 import { absoluteVaultRoot } from "../../core/runtime/connection-context.ts";
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
-import { NOTE_REFRESH_OPERATIONS } from "../../core/search/post-write-refresh.ts";
+import { noteRefreshOperations } from "../../core/search/post-write-refresh.ts";
 import {
   NoteLifecycleError,
   NOTE_LIFECYCLE_ACTIONS,
@@ -227,7 +228,9 @@ async function toolBrainNoteLifecycle(
       }
       const res = await folderLifecycle(ctx.vault, {
         configPath: ctx.configPath ?? defaultConfigPath(),
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(
+          await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
+        ),
         policy,
         refreshSpawn: hostFreshenSpawn,
         platformDirsEnv: processDirsEnv(),
@@ -251,7 +254,9 @@ async function toolBrainNoteLifecycle(
       ctx.vault,
       {
         configPath: ctx.configPath ?? defaultConfigPath(),
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(
+          await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
+        ),
         policy,
         refreshSpawn: hostFreshenSpawn,
         platformDirsEnv: processDirsEnv(),
@@ -438,6 +443,7 @@ async function toolBrainScaffoldStub(
       {
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
+        searchOperations: await searchConfigOperations(defaultConfigPath()),
         limit: Number.MAX_SAFE_INTEGER,
         ownerScope: gatedOwnerScopeView(
           ctx.vault,

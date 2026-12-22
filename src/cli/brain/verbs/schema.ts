@@ -5,6 +5,7 @@ import type {
   SchemaReportFinding,
   SchemaReportReads,
 } from "../../../core/claims/index.ts";
+import { searchConfigOperations } from "../../helpers.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { resolveSearchConfig } from "../../../core/search/search-config.ts";
@@ -185,6 +186,7 @@ async function runBrainSchema(
                 platformDirsEnv: processDirsEnv(),
                 vault,
                 configPath: config ?? defaultConfigPath(),
+                searchOperations: await searchConfigOperations(config ?? defaultConfigPath()),
               }).dbPath,
             },
             defaultConfigPath(),

@@ -15,6 +15,7 @@ import { acquireWriterLease } from "../../../src/core/search/store/writer-lock.t
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 let vault: string;
 let configPath: string;
@@ -51,6 +52,7 @@ test("a healthy, indexed, lexical-only vault yields no notices", () => {
     collectRuntimeNotices(
       vault,
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         env: {},
@@ -74,6 +76,7 @@ test("semantic enabled without a resolvable key yields a degraded notice", () =>
   const notices = collectRuntimeNotices(
     vault,
     {
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       env: {},
@@ -92,6 +95,7 @@ test("a missing search index yields an index notice", () => {
   const notices = collectRuntimeNotices(
     vault,
     {
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       env: {},
@@ -109,6 +113,7 @@ test.skipIf(CHMOD_CANNOT_DENY)("a read-only vault yields a read-only notice", ()
   const notices = collectRuntimeNotices(
     vault,
     {
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       env: {},
@@ -124,6 +129,7 @@ test("the opt-out env suppresses all notices", () => {
   const notices = collectRuntimeNotices(
     vault,
     {
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       env: { OPEN_SECOND_BRAIN_RUNTIME_NOTICES: "false" },
@@ -151,6 +157,7 @@ test("an initialized vault with no identity marker yields a marker notice", () =
   const codes = collectRuntimeNotices(
     vault,
     {
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       env: {},
@@ -168,6 +175,7 @@ test("a vault with no Brain tree yields no marker notice", () => {
   const codes = collectRuntimeNotices(
     vault,
     {
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       env: {},
@@ -185,6 +193,7 @@ test("a marked vault yields no marker notice", () => {
   const codes = collectRuntimeNotices(
     vault,
     {
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       env: {},
@@ -203,6 +212,7 @@ test("an unreadable _brain.yaml is named rather than silently defaulted", () => 
   const codes = collectRuntimeNotices(
     vault,
     {
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       env: {},
@@ -240,6 +250,7 @@ test("a registered notice code carries its command as a structured field", () =>
   const notices = collectRuntimeNotices(
     vault,
     {
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       env: {},
@@ -262,6 +273,7 @@ test("a notice code with no registered exit carries no command and invents none"
   const notices = collectRuntimeNotices(
     vault,
     {
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       env: {},
@@ -283,6 +295,7 @@ test("no notice embeds its command in prose", () => {
   const notices = collectRuntimeNotices(
     vault,
     {
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       env: {},
@@ -306,6 +319,7 @@ test("the rendered block still names the command, byte-identically", () => {
   const notices = collectRuntimeNotices(
     vault,
     {
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       env: {},
@@ -329,6 +343,7 @@ test("the index notice describes the self-healing read path, not a dead end", ()
   const notices = collectRuntimeNotices(
     vault,
     {
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       env: {},
@@ -355,6 +370,7 @@ test("a readable _brain.yaml yields no config notice", () => {
   const codes = collectRuntimeNotices(
     vault,
     {
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       env: {},
@@ -377,6 +393,7 @@ test("an index the first build is still building names the build and how far it 
     const notices = collectRuntimeNotices(
       vault,
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         env: {},
@@ -401,6 +418,7 @@ test("an index the first build is still building names the build and how far it 
     collectRuntimeNotices(
       vault,
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         env: {},

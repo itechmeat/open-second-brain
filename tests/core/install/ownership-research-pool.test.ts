@@ -33,6 +33,7 @@ import { measureDataOwnership } from "../../../src/core/install/ownership-measur
 import { OUTBOUND_SERVICE, OUTBOUND_STATE } from "../../../src/core/install/ownership.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 /** The env keys this test touches, saved and restored around each test. */
 const TOUCHED_ENV_KEYS = ["TAVILY_API_KEY", "BRAVE_API_KEY", "research-key"];
@@ -69,6 +70,7 @@ afterEach(() => {
 
 function measured() {
   return measureDataOwnership({
+    searchOperations,
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
     vault: tempVault,

@@ -40,13 +40,6 @@ import {
   isTombstoned,
   resolveChainTip,
 } from "../rules/lifecycle/tombstone-read.ts";
-import {
-  chainVerdict,
-  PAGE_TIER,
-  readTier,
-  requirePolicyOperations,
-  type PageTier,
-} from "../paths/index.ts";
 import { preferChainTips } from "./inject-governor.ts";
 import { tensionWarningsForContextItems } from "../claims/tensions.ts";
 import { readCommitmentTier } from "../rules/commitment.ts";
@@ -66,7 +59,7 @@ import {
   type PackingPolicy,
   type RecallBudgetAllocation,
   type RecallBudgetLaneName,
-} from "../search/recall-budget.ts";
+} from "../audit/receipts/char-budget.ts";
 import { emitContextReceipt, type ContextReceiptOptions } from "../audit/context-receipts.ts";
 import type { RecallAdequacyVerdict } from "../search/recall-adequacy.ts";
 import { emitGatedTelemetry } from "../audit/continuity/emit.ts";
@@ -89,17 +82,24 @@ import {
   type ContextLanesReport,
 } from "./context-lanes.ts";
 import { buildAttentionContextBlock } from "./attention-flows.ts";
-import { buildPackStamp } from "../search/pack-stamp.ts";
+import { buildPackStamp, type PackStampReads } from "../search/pack-stamp.ts";
 import type { ContextPackStamp } from "../brain/pack-stamp.ts";
 import { scoreSessionFocusTarget, sessionFocusIsActive } from "../search/session-focus.ts";
-import type { SearchSessionFocus } from "../search/types.ts";
+import type { SearchSessionFocus, SearchConfigOperations } from "../search/types.ts";
 import { anchorEntityForms } from "../claims/atomic-facts.ts";
 import { buildEntityIndex } from "../claims/entities/index-builder.ts";
 import type { BrainEntity } from "../claims/entities/types.ts";
 import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "../claims/entities/status-scope.ts";
 import { resolveEntityLexicon } from "../claims/entities/lexicon.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import {
+  chainVerdict,
+  PAGE_TIER,
+  readTier,
+  requirePolicyOperations,
+  type PageTier,
+  type PlatformDirsEnv,
+} from "../paths/index.ts";
 
 const TIER_ORDER: ReadonlyArray<PageTier> = [
   PAGE_TIER.core,
@@ -445,7 +445,11 @@ export interface ContextPackReport {
  * reading taken microseconds later.
  */
 export interface PackStampOptions {
+  /** The setting and rule page reads the stamp takes from its caller. */
+  readonly reads: PackStampReads;
   readonly protectToOwner: OwnerProtection;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly now: Date;
   /**
@@ -1816,9 +1820,11 @@ function finalizeContextPackReport(
   // no future exit can forget it. Absent option → absent key.
   if (opts.stamp !== undefined) {
     const stampSource = {
+      reads: opts.stamp.reads,
       ...(opts.stamp.configPath !== undefined ? { configPath: opts.stamp.configPath } : {}),
       protectToOwner: opts.stamp.protectToOwner,
       platformDirsEnv: opts.stamp.platformDirsEnv,
+      searchOperations: opts.stamp.searchOperations,
     };
     enriched = { ...enriched, stamp: buildPackStamp(vault, opts.stamp.now, stampSource) };
   }

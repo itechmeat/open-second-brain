@@ -51,6 +51,7 @@ import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { pinHome } from "../../helpers/temp-dir.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 // The doctor's `cli_launcher` check reads the bin folder of the home HOME names.
 pinHome("o2b-self-heal-home-");
@@ -248,6 +249,7 @@ describe("a gate closed between the upgrade's own check and its lock claim", () 
     );
     try {
       const r = await ensureVaultCurrent(vault, {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         background: true,
@@ -354,6 +356,7 @@ describe("ensureVaultCurrent in the background", () => {
     makeManualStale();
 
     const r = await ensureVaultCurrent(vault, {
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       background: true,
@@ -377,6 +380,7 @@ describe("ensureVaultCurrent in the background", () => {
     runSelfHealUpgrade(vault, { now: new Date() });
 
     const r = await ensureVaultCurrent(vault, {
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       background: true,

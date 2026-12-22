@@ -17,6 +17,7 @@
  * migrations and downgrades correctly.
  */
 import { maintainDreamOwner } from "../dream/owner/gate.ts";
+import type { SearchConfigOperations } from "../search/types.ts";
 import { repairsAtStart } from "../repairs/start.ts";
 import { isPathInsideResolved } from "../store/store-paths.ts";
 import { existsSync, mkdirSync } from "node:fs";
@@ -37,7 +38,7 @@ import {
   spawnSelfDetachedChild,
 } from "./o2b-command.ts";
 import { brainConfigPath } from "../brain/paths.ts";
-import { resolveSearchConfig } from "../search/search-config.ts";
+import { resolveSearchConfig, SEARCH_CONFIG_MEMBERS } from "../search/search-config.ts";
 import { healIndex, owesRepairBeyondUpgrade, planIndexRepair } from "../search/self-heal.ts";
 import { LAST_INDEXED_AT_STATE_KEY } from "../search/store/state.ts";
 import { maybeFreshenIndex, type FreshenDecision } from "../search/freshen.ts";
@@ -84,7 +85,11 @@ import { hostDetachedLauncher } from "./detached-launcher.ts";
 import type { StoreMigrationHost } from "../store-migration/migration-host.ts";
 import { startAutoLegacyRemoval } from "../store-migration/auto-removal.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import {
+  requirePolicyOperations,
+  MissingOperationError,
+  type PlatformDirsEnv,
+} from "../paths/index.ts";
 
 /**
  * The flag that tells the child to record its own terminal outcome. It
@@ -239,6 +244,8 @@ export interface EnsureCurrentOptions {
   /** Test seam: replaces the detached spawn of a freshen-on-read run. */
   readonly freshenSpawn?: (argv: string[]) => void;
   readonly protectToOwner: OwnerProtection;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   readonly platformDirsEnv: PlatformDirsEnv;
 }
 
@@ -721,6 +728,11 @@ async function ensureVaultCurrentJudged(
   opts: EnsureCurrentOptions,
 ): Promise<EnsureCurrentResult> {
   const background = opts.background ?? true;
+  requirePolicyOperations(
+    opts.searchOperations,
+    SEARCH_CONFIG_MEMBERS.always,
+    "ensureVaultCurrent",
+  );
   if (background) {
     // Yield first: callers start this and go straight on to serving
     // (`void ensureVaultCurrent(...)`), and everything below up to the
@@ -865,6 +877,7 @@ async function ensureVaultCurrentJudged(
       vault,
       configPath,
       protectToOwner: opts.protectToOwner,
+      searchOperations: opts.searchOperations,
       platformDirsEnv: opts.platformDirsEnv,
     });
     // 3. A current index that has gone stale: catch it up in the
@@ -923,6 +936,7 @@ async function ensureVaultCurrentJudged(
       await freshenIfStale();
     }
   } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     errors.push(`search-reindex: ${message(e)}`);
   }
 

@@ -119,9 +119,14 @@ import { readScopedRules } from "../src/core/rules/scoped-rules.ts";
 import { projectKeyOf } from "../src/core/brain/project-identity.ts";
 import { resolveHostScope, type HostDeviceInput } from "../src/core/brain/scope-identity.ts";
 import { readStandingRules } from "../src/core/rules/standing-rules.ts";
-import { ConfigReadError, readDeviceId, resolveDeviceId } from "../src/core/config.ts";
+import {
+  ConfigReadError,
+  defaultConfigPath,
+  readDeviceId,
+  resolveDeviceId,
+} from "../src/core/config.ts";
 import { configuredStore } from "../src/core/store/read/store-entities.ts";
-import { resolveHookTarget } from "./lib/hook-vault.ts";
+import { resolveHookTarget, searchConfigOperations } from "./lib/hook-vault.ts";
 import { detectHookRuntime } from "./lib/detect.ts";
 import {
   fitHostContextCut,
@@ -291,6 +296,7 @@ function composeCarrierPayload(
   measure: HostMeasure,
   pulseLine: string,
   listDeadEnds: NonNullable<AssembleOptions["listDeadEnds"]>,
+  searchOperations: AssembleOptions["searchOperations"],
 ): CarrierPayload {
   const limits = resolveInjectionLimits(vault);
   const meter = createInjectionMeter(limits.injectBudgetChars);
@@ -325,6 +331,7 @@ function composeCarrierPayload(
       roomChars,
       measure,
       listDeadEnds,
+      searchOperations,
     });
   } catch {
     memoryContext = "";
@@ -465,6 +472,7 @@ async function main(): Promise<void> {
     hostMeasureFor(detectHookRuntime(payload)),
     pulseLine,
     listDeadEnds,
+    await searchConfigOperations(defaultConfigPath()),
   );
   // Silent only when the ENTIRE payload is empty: an absent rules file is
   // no longer silence on a vault whose operator has learned preferences.

@@ -61,6 +61,8 @@ const POOL_CAP_OFF = 0;
 const CAP_PROBE_ROW = 1;
 
 export interface AssemblyInput {
+  /** The graph snapshot reads of the search, for a degree predicate. */
+  readonly operations: FilterContext["snapshot"];
   readonly store: Store;
   readonly config: ResolvedSearchConfig;
   readonly opts: SearchOptionsBase;
@@ -222,6 +224,7 @@ export function assembleRankedResults(input: AssemblyInput): ReadonlyArray<Brain
     vault: config.vault,
     store: input.store,
     frontmatterCache: input.frontmatterCache,
+    snapshot: input.operations,
   };
 
   // MMR and traversal both need a candidate pool wider than `limit`:

@@ -163,7 +163,7 @@ export async function cmdSearchRestamp(argv: ReadonlyArray<string>): Promise<num
     apply: { type: "boolean" },
     json: { type: "boolean" },
   });
-  const cfg = resolveConfig(flags);
+  const cfg = await resolveConfig(flags);
   if (!cfg.semantic.enabled) {
     throw new SearchError(
       "EMBEDDING_DISABLED",

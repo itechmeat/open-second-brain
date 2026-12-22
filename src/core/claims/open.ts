@@ -274,6 +274,20 @@ export interface ClaimsBeliefsGroup extends Pick<
   "BELIEF_VECTORS_BACKFILL_COMMAND" | "isBeliefPath" | "scoreBeliefsByVector"
 > {}
 
+/** The entityReads read group: what a search reads of the entity pages. */
+export interface ClaimsEntityReadsGroup
+  extends
+    Pick<typeof import("./entities/registry.ts"), "listEntities" | "resolvePersonDerivedIndex">,
+    Pick<
+      typeof import("./entities/status-scope.ts"),
+      "ENTITY_STATUS_SCOPE" | "entityStatusInScope"
+    >,
+    Pick<typeof import("./entities/canonical.ts"), "normalizeEntityName">,
+    Pick<
+      typeof import("./entities/person-variants.ts"),
+      "derivePersonNameVariants" | "isPersonCategory" | "personNameComparisonForm"
+    > {}
+
 /** Every group by name. */
 export interface ClaimsGroups {
   readonly schemaPack: ClaimsSchemaPackGroup;
@@ -299,6 +313,7 @@ export interface ClaimsGroups {
   readonly extraction: ClaimsExtractionGroup;
   readonly decomposition: ClaimsDecompositionGroup;
   readonly beliefs: ClaimsBeliefsGroup;
+  readonly entityReads: ClaimsEntityReadsGroup;
 }
 
 /** The name of a group. */
@@ -336,6 +351,7 @@ export interface ClaimsHandle {
   extraction(): Promise<ClaimsExtractionGroup>;
   decomposition(): Promise<ClaimsDecompositionGroup>;
   beliefs(): Promise<ClaimsBeliefsGroup>;
+  entityReads(): Promise<ClaimsEntityReadsGroup>;
   /** Load the named groups together and return their members in one object. */
   groups<K extends ClaimsGroupName>(...names: ReadonlyArray<K>): Promise<ClaimsGroupsOf<K>>;
 }
@@ -644,6 +660,25 @@ export function openClaims(): ClaimsHandle {
         BELIEF_VECTORS_BACKFILL_COMMAND: beliefSemantic.BELIEF_VECTORS_BACKFILL_COMMAND,
         isBeliefPath: beliefSemantic.isBeliefPath,
         scoreBeliefsByVector: beliefSemantic.scoreBeliefsByVector,
+      };
+    },
+    async entityReads(): Promise<ClaimsEntityReadsGroup> {
+      const [entitiesRegistry, entitiesStatusScope, entitiesCanonical, entitiesPersonVariants] =
+        await Promise.all([
+          import("./entities/registry.ts"),
+          import("./entities/status-scope.ts"),
+          import("./entities/canonical.ts"),
+          import("./entities/person-variants.ts"),
+        ]);
+      return {
+        listEntities: entitiesRegistry.listEntities,
+        resolvePersonDerivedIndex: entitiesRegistry.resolvePersonDerivedIndex,
+        ENTITY_STATUS_SCOPE: entitiesStatusScope.ENTITY_STATUS_SCOPE,
+        entityStatusInScope: entitiesStatusScope.entityStatusInScope,
+        normalizeEntityName: entitiesCanonical.normalizeEntityName,
+        derivePersonNameVariants: entitiesPersonVariants.derivePersonNameVariants,
+        isPersonCategory: entitiesPersonVariants.isPersonCategory,
+        personNameComparisonForm: entitiesPersonVariants.personNameComparisonForm,
       };
     },
     async groups<K extends ClaimsGroupName>(

@@ -4,16 +4,16 @@
  * rendered outcome.
  */
 
+import { MissingOperationError } from "../../../core/paths/index.ts";
+import { indexVault } from "../../../core/search/indexer.ts";
 import {
-  indexVault,
   parseStructuredRecallQueryDocument,
-  search,
   structuredRecallQueryText,
-  SEARCH_LIMIT_MIN,
-  SEARCH_LIMIT_MAX,
-} from "../../../core/search/search-config.ts";
+} from "../../../core/search/structured-query.ts";
+import { search } from "../../../core/search/search.ts";
+import { SEARCH_LIMIT_MIN, SEARCH_LIMIT_MAX } from "../../../core/search/pipeline/request.ts";
 import { searchAcrossVaults } from "../../../core/search/cross-vault.ts";
-import type { SearchLaneTiming } from "../../../core/search/search-config.ts";
+import type { SearchLaneTiming } from "../../../core/search/types.ts";
 import { SEARCH_OPTION_ROWS } from "../../../core/search/search-options-descriptor.ts";
 import {
   parseDegreePredicate,
@@ -139,7 +139,7 @@ export async function cmdSearchQuery(argv: ReadonlyArray<string>): Promise<numbe
   }
   const source = sourceRaw;
 
-  const cfg = resolveConfig(flags);
+  const cfg = await resolveConfig(flags);
   // `--global` needs the vault: refused before the refresh or any search.
   const globalVault = flagBoolean(flags, "global")
     ? requireSearchVault(cfg, "search query --global")
@@ -149,6 +149,7 @@ export async function cmdSearchQuery(argv: ReadonlyArray<string>): Promise<numbe
     try {
       await indexVault(cfg);
     } catch (e) {
+      if (e instanceof MissingOperationError) throw e;
       const msg = e instanceof Error ? e.message : String(e);
       process.stderr.write(`auto-refresh failed: ${msg}\n`);
     }
@@ -213,6 +214,7 @@ export async function cmdSearchQuery(argv: ReadonlyArray<string>): Promise<numbe
     // Access recording (Time-Aware Recall & Activation Suite): the CLI
     // surface opts in by default; --no-record-access suppresses it, and
     // cross-vault union never records (results span foreign vaults).
+    searchOperations: cfg.searchOperations,
     ...(!isGlobal && !flagBoolean(flags, "no-record-access") ? { recordAccess: true } : {}),
     ...(captureTiming
       ? { laneTiming: (timing: SearchLaneTiming) => void (laneTiming = timing) }

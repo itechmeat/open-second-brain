@@ -27,6 +27,7 @@
  */
 
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
+import { searchConfigOperations } from "../../helpers.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
 import {
   createSafeguard,
@@ -356,6 +357,7 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
       platformDirsEnv: processDirsEnv(),
       vault,
       configPath: config ?? defaultConfigPath(),
+      searchOperations: await searchConfigOperations(config ?? defaultConfigPath()),
     });
     // Ctrl-C reaches the lane between tasks: `runMaintenance` awaits each
     // one, so a signal delivered during a task is dispatched before the

@@ -19,7 +19,14 @@ import {
   validateSlug,
   BRAIN_PREFERENCES_REL,
 } from "../core/brain/paths.ts";
-import { BrainNotFoundError, queryByPreference, queryByRuleTopic } from "../core/search/query.ts";
+import {
+  BrainNotFoundError,
+  queryByPreference,
+  queryByRuleTopic,
+  RECORD_READ_MEMBERS,
+  type RecordReads,
+} from "../core/search/query.ts";
+import { requirePolicyOperations } from "../core/paths/index.ts";
 import { type ArtifactRefView } from "../core/brain/artifact-ref-view.ts";
 import { logEntriesAtReach, recordRefs } from "../core/brain/log-events-at-reach.ts";
 import {
@@ -34,6 +41,15 @@ import { MCPError } from "./protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../core/serving/index.ts";
 import type { RequestView, ResourceContent, ResourceContext } from "./resources-shared.ts";
 import { MIME_MARKDOWN, deliveryFor, notFound, readMarkdown } from "./resources-shared.ts";
+
+/**
+ * The record reads of the context, refused by name when the caller of the
+ * read did not add them.
+ */
+function requireRecordReads(ctx: ResourceContext, consumer: string): RecordReads {
+  requirePolicyOperations(ctx.policy, RECORD_READ_MEMBERS, consumer);
+  return ctx.policy as ResourceContext["policy"] & RecordReads;
+}
 
 export function readPreference(
   ctx: ResourceContext,
@@ -68,7 +84,7 @@ export function readPreference(
   if (!view.refs.row(...recordRefs(normalized))) throw notFound(normalized);
   let result;
   try {
-    result = queryByPreference(ctx.vault, normalized);
+    result = queryByPreference(ctx.vault, normalized, requireRecordReads(ctx, "readPreference"));
   } catch (err) {
     if (err instanceof BrainNotFoundError) {
       throw new MCPError(INTERNAL_ERROR, err.message);
@@ -134,7 +150,7 @@ export function readRuleTopic(
     // to one preference and several may carry it, so filtering afterwards
     // would report the topic as having no rule whenever another owner's
     // preference happened to sort first.
-    result = queryByRuleTopic(ctx.vault, rawSlug, {
+    result = queryByRuleTopic(ctx.vault, rawSlug, requireRecordReads(ctx, "readRuleTopic"), {
       ownerScope: view.ownerScope,
       transportReach: view.reach,
     });

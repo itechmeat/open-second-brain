@@ -18,4 +18,11 @@ export const LINK_GRAPH_GROUP_FILES: Readonly<Record<string, ReadonlyArray<strin
   sessionMining: ["./session-mining.ts"],
   sessionRefs: ["./session-refs.ts"],
   unlinked: ["./unlinked-mentions.ts"],
+  snapshot: ["./graph-index.ts"],
+};
+
+/** The values each group takes of a file that two groups share; every other group takes all of its files. */
+export const LINK_GRAPH_SHARED_FILE_MEMBERS: Readonly<Record<string, ReadonlyArray<string>>> = {
+  graphStats: ["graphStats"],
+  snapshot: ["degreeForPath", "getGraphSnapshot"],
 };

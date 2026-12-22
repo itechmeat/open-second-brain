@@ -8,6 +8,7 @@ import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { SearchError } from "../../../src/core/search/types.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 // The test preload pins the interval to 0 so the suite never spawns a
 // background indexer; these tests own the variable while they run.
@@ -40,6 +41,7 @@ afterEach(() => {
 function resolve(extra = ""): ReturnType<typeof resolveSearchConfig> {
   writeFileSync(configPath, `vault: "${tmp}"\n${extra}`);
   return resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: tmp,
@@ -77,6 +79,7 @@ test("background embeddings are opt-in", () => {
 test("a config resolved without an existing file still carries the config path", () => {
   expect(
     resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),

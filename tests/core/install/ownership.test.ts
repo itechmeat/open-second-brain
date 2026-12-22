@@ -64,6 +64,7 @@ import {
 import { lexSource } from "../../helpers/source-lexer.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 const REPO_ROOT = resolve(import.meta.dir, "..", "..", "..");
 const VAULT = "/tmp/some-vault";
@@ -442,6 +443,7 @@ describe("the measurements the statement is composed from", () => {
 
   function measured() {
     return measureDataOwnership({
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       vault: tempVault,

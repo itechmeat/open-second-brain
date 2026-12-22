@@ -6,6 +6,7 @@
  */
 
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
+import { searchConfigOperations } from "../../helpers.ts";
 import { defaultConfigPath, resolveTriggerCooldownDays } from "../../../core/config.ts";
 import { scanTriggers } from "../../../core/commitments/triggers/scan.ts";
 import {
@@ -34,7 +35,7 @@ import {
 import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../core/search/attestation-index-stamp.ts";
+import { attestationIndexStampReader } from "../../../core/search/attestation-index-stamp.ts";
 
 /**
  * Verb to lifecycle action, stated exhaustively.
@@ -127,6 +128,7 @@ export async function cmdBrainTrigger(argv: string[]): Promise<number> {
     if (action === "scan") {
       const cooldownDays = resolveTriggerCooldownDays(config);
       const policy = { ...(await openRulePolicy()), ...(await doctorReadOperations()) };
+      const searchOperations = await searchConfigOperations(defaultConfigPath());
       const result = scanTriggers(vault, {
         now,
         cooldownDays,
@@ -141,7 +143,8 @@ export async function cmdBrainTrigger(argv: string[]): Promise<number> {
               readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
-              readIndexStamp: attestationIndexStamp,
+              readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+              searchOperations,
             },
             defaultConfigPath(),
           ),

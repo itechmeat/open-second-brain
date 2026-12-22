@@ -27,6 +27,7 @@ import { indexVault } from "../../../src/core/search/indexer.ts";
 import { makeConfig } from "../../helpers/search-fixtures.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { stampReads, searchOperations } from "../../helpers/search-ports.ts";
 
 let vault: string;
 
@@ -68,6 +69,8 @@ describe("packStampTokens", () => {
   test("records both tokens, and an absent search index is unrecorded rather than matched", () => {
     writePref("a", "alpha body", 1_700_000_000);
     const tokens = packStampTokens(vault, {
+      searchOperations,
+      reads: stampReads,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
     });
@@ -85,11 +88,15 @@ describe("packStampTokens", () => {
   test("the Brain-tree token carries invalidation on a vault with no search index", () => {
     writePref("a", "alpha body", 1_700_000_000);
     const before = packStampTokens(vault, {
+      searchOperations,
+      reads: stampReads,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
     });
     writePref("a", "alpha body rewritten with different length", 1_700_000_500);
     const after = packStampTokens(vault, {
+      searchOperations,
+      reads: stampReads,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
     });
@@ -100,11 +107,15 @@ describe("packStampTokens", () => {
   test("adding a memory changes the Brain-tree token", () => {
     writePref("a", "alpha body", 1_700_000_000);
     const before = packStampTokens(vault, {
+      searchOperations,
+      reads: stampReads,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
     });
     writePref("b", "beta body", 1_700_000_000);
     const after = packStampTokens(vault, {
+      searchOperations,
+      reads: stampReads,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
     });
@@ -116,6 +127,8 @@ describe("packStampTokens", () => {
     expect(
       JSON.stringify(
         packStampTokens(vault, {
+          searchOperations,
+          reads: stampReads,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
         }),
@@ -123,6 +136,8 @@ describe("packStampTokens", () => {
     ).toBe(
       JSON.stringify(
         packStampTokens(vault, {
+          searchOperations,
+          reads: stampReads,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
         }),
@@ -133,6 +148,8 @@ describe("packStampTokens", () => {
   test("a search index appearing is a named corpus_generation drift, not a silent match", async () => {
     writePref("a", "alpha body", 1_700_000_000);
     const before = packStampTokens(vault, {
+      searchOperations,
+      reads: stampReads,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
     });
@@ -144,6 +161,8 @@ describe("packStampTokens", () => {
     );
 
     const after = packStampTokens(vault, {
+      searchOperations,
+      reads: stampReads,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
     });
@@ -160,6 +179,8 @@ describe("packStampTokens", () => {
 describe("buildPackStamp", () => {
   test("derives the validity window from integrity.pack_validity_seconds", () => {
     const stamp = buildPackStamp(vault, T0, {
+      searchOperations,
+      reads: stampReads,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
     });
@@ -175,6 +196,8 @@ describe("buildPackStamp", () => {
       ["schema_version: 1", "integrity:", "  pack_validity_seconds: 60", ""].join("\n"),
     );
     const stamp = buildPackStamp(vault, T0, {
+      searchOperations,
+      reads: stampReads,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
     });
@@ -186,12 +209,16 @@ describe("packStampRefusal", () => {
   test("returns null for an unexpired stamp whose tokens still match", () => {
     writePref("a", "alpha body", 1_700_000_000);
     const stamp = buildPackStamp(vault, T0, {
+      searchOperations,
+      reads: stampReads,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
     });
     const reason = packStampRefusal(
       stamp,
       packStampTokens(vault, {
+        searchOperations,
+        reads: stampReads,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
       }),
@@ -203,6 +230,8 @@ describe("packStampRefusal", () => {
   test("names the drifted field when the Brain tree changed", () => {
     writePref("a", "alpha body", 1_700_000_000);
     const stamp = buildPackStamp(vault, T0, {
+      searchOperations,
+      reads: stampReads,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
     });
@@ -210,6 +239,8 @@ describe("packStampRefusal", () => {
     const reason = packStampRefusal(
       stamp,
       packStampTokens(vault, {
+        searchOperations,
+        reads: stampReads,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
       }),
@@ -222,6 +253,8 @@ describe("packStampRefusal", () => {
   test("refuses an expired window even when every token still matches", () => {
     writePref("a", "alpha body", 1_700_000_000);
     const stamp = buildPackStamp(vault, T0, {
+      searchOperations,
+      reads: stampReads,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
     });
@@ -229,6 +262,8 @@ describe("packStampRefusal", () => {
     const reason = packStampRefusal(
       stamp,
       packStampTokens(vault, {
+        searchOperations,
+        reads: stampReads,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
       }),
@@ -241,12 +276,16 @@ describe("packStampRefusal", () => {
   test("a stamp whose recorded tokens are unreadable is refused, never accepted", () => {
     writePref("a", "alpha body", 1_700_000_000);
     const stamp = buildPackStamp(vault, T0, {
+      searchOperations,
+      reads: stampReads,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
     });
     const reason = packStampRefusal(
       { ...stamp, tokens: {} },
       packStampTokens(vault, {
+        searchOperations,
+        reads: stampReads,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
       }),
@@ -279,7 +318,13 @@ describe("packContext stamp option", () => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         maxTokens: 1_000,
-        stamp: { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv(), now: T0 },
+        stamp: {
+          searchOperations,
+          reads: stampReads,
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          now: T0,
+        },
       },
       defaultConfigPath(),
     );
@@ -287,6 +332,8 @@ describe("packContext stamp option", () => {
     expect(report.stamp!.generatedAt).toBe(T0.toISOString());
     expect(report.stamp!.tokens[PACK_STAMP_FIELD.brainTree]).toBe(
       packStampTokens(vault, {
+        searchOperations,
+        reads: stampReads,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
       })[PACK_STAMP_FIELD.brainTree],
@@ -300,7 +347,13 @@ describe("packContext stamp option", () => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         maxTokens: 0,
-        stamp: { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv(), now: T0 },
+        stamp: {
+          searchOperations,
+          reads: stampReads,
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          now: T0,
+        },
       },
       defaultConfigPath(),
     );
@@ -327,6 +380,8 @@ describe("packStampTokens observes the index search() would read", () => {
     try {
       await indexVault(makeConfig({ vault, dbPath }), {});
       const generation = packStampTokens(vault, {
+        searchOperations,
+        reads: stampReads,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath,
@@ -336,6 +391,8 @@ describe("packStampTokens observes the index search() would read", () => {
       // resolution this replaces still reads as unrecorded.
       expect(
         packStampTokens(vault, {
+          searchOperations,
+          reads: stampReads,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           configPath: join(home, "absent.yaml"),
@@ -354,6 +411,8 @@ describe("packStampTokens observes the index search() would read", () => {
     writeFileSync(dbPath, "this is not a sqlite database", "utf8");
     try {
       const generation = packStampTokens(vault, {
+        searchOperations,
+        reads: stampReads,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath,
@@ -382,6 +441,8 @@ describe("brain_tree covers every input packContext reads", () => {
     const configFile = join(vault, "Brain", "_brain.yaml");
     writeFileSync(configFile, "schema_version: 1\n", "utf8");
     const before = packStampTokens(vault, {
+      searchOperations,
+      reads: stampReads,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       configPath: ABSENT_CONFIG,
@@ -392,6 +453,8 @@ describe("brain_tree covers every input packContext reads", () => {
       "utf8",
     );
     const after = packStampTokens(vault, {
+      searchOperations,
+      reads: stampReads,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       configPath: ABSENT_CONFIG,
@@ -401,12 +464,16 @@ describe("brain_tree covers every input packContext reads", () => {
 
   test("creating the config where there was none moves the digest", () => {
     const before = packStampTokens(vault, {
+      searchOperations,
+      reads: stampReads,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       configPath: ABSENT_CONFIG,
     })[PACK_STAMP_FIELD.brainTree];
     writeFileSync(join(vault, "Brain", "_brain.yaml"), "schema_version: 1\n", "utf8");
     const after = packStampTokens(vault, {
+      searchOperations,
+      reads: stampReads,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       configPath: ABSENT_CONFIG,

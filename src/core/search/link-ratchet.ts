@@ -65,10 +65,14 @@ import { join } from "node:path";
 import { resolveSearchConfig } from "./search-config.ts";
 import { indexVault } from "./indexer.ts";
 import { LAST_FULL_INDEX_AT_STATE_KEY, LAST_INDEXED_AT_STATE_KEY, Store } from "./store.ts";
-import { SearchError, type ResolvedSearchConfig } from "./types.ts";
-import { walkVault } from "./walker.ts";
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import { type SearchConfigOperations, SearchError, type ResolvedSearchConfig } from "./types.ts";
+import { walkVault, WALK_SCOPE_MEMBERS, type WalkScope } from "./walker.ts";
+import {
+  MissingOperationError,
+  requirePolicyOperations,
+  type OwnerProtection,
+  type PlatformDirsEnv,
+} from "../paths/index.ts";
 
 /**
  * The counting rule that produced a number, recorded beside it. Bump
@@ -197,9 +201,16 @@ export function ratchetSearchConfig(
   dbPath: string,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
+  searchOperations: SearchConfigOperations,
   configPath: string,
 ): ResolvedSearchConfig {
-  const base = resolveSearchConfig({ vault, configPath, protectToOwner, platformDirsEnv });
+  const base = resolveSearchConfig({
+    vault,
+    configPath,
+    protectToOwner,
+    searchOperations,
+    platformDirsEnv,
+  });
   return Object.freeze({
     ...base,
     dbPath,
@@ -223,6 +234,7 @@ export async function measureFromIndex(
   try {
     store = await Store.open(config, { mode: "read" });
   } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     if (e instanceof SearchError && e.code === "INDEX_MISSING") {
       return unmeasurable("index-missing", `no search index at ${config.dbPath}`);
     }
@@ -260,8 +272,8 @@ export async function measureFromIndex(
  * admission predicate, so this is exactly the population the indexer
  * saw.
  */
-function countWalkedFiles(config: ResolvedSearchConfig): number {
-  return [...walkVault(config)].length;
+function countWalkedFiles(config: ResolvedSearchConfig, scope: WalkScope): number {
+  return [...walkVault(config, scope)].length;
 }
 
 /**
@@ -278,8 +290,11 @@ export async function measureVault(
   vaultDir: string,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
+  searchOperations: SearchConfigOperations,
   configPath: string,
+  scope: WalkScope,
 ): Promise<LinkRatchetMeasurement> {
+  requirePolicyOperations(scope, WALK_SCOPE_MEMBERS, "measureVault");
   try {
     if (!statSync(vaultDir).isDirectory()) {
       return unmeasurable("subject-missing", `not a directory: ${vaultDir}`);
@@ -297,6 +312,7 @@ export async function measureVault(
       join(work, "index.sqlite"),
       protectToOwner,
       platformDirsEnv,
+      searchOperations,
       configPath,
     );
     const stats = await indexVault(config, { force: true });
@@ -306,7 +322,7 @@ export async function measureVault(
         `forced run reported ${stats.unchanged} unchanged and ${stats.deleted} deleted file(s)`,
       );
     }
-    const walked = countWalkedFiles(config);
+    const walked = countWalkedFiles(config, scope);
     if (walked === 0) {
       return unmeasurable(
         "subject-empty",
@@ -323,6 +339,7 @@ export async function measureVault(
     }
     return measurement;
   } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     return unmeasurable("index-unreadable", errorMessage(e));
   } finally {
     rmSync(work, { recursive: true, force: true });

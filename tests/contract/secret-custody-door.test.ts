@@ -79,7 +79,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     types: [],
   },
   "./device-token-path.ts": { values: ["DEVICE_TOKEN_FILE", "deviceTokenStorePath"], types: [] },
-  "./secret-resolver.ts": { values: ["resolveNamedSecret"], types: [] },
+  "./secret-resolver.ts": { values: ["resolveMergedValue", "resolveNamedSecret"], types: [] },
   "./token-store.ts": {
     values: [
       "mintAgentToken",
@@ -102,7 +102,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./context.ts": { values: [], types: ["SecretContext", "SecretInvocation"] },
 };
 
-const VALUE_COUNT = 45;
+const VALUE_COUNT = 46;
 const TYPE_COUNT = 3;
 
 /** Names the door keeps private: the raw store read, the exec resolver, a reference name nobody moved for. */
@@ -308,7 +308,7 @@ function compileCases(): Map<string, number[]> {
 }
 
 describe("the door of core/brain/secrets", () => {
-  test("the inventory holds 44 values and 2 types", () => {
+  test("the inventory holds 46 values and 3 types", () => {
     expect([expectedValues.length, expectedTypes.length]).toEqual([VALUE_COUNT, TYPE_COUNT]);
   });
 

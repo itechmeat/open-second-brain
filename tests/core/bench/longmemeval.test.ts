@@ -36,6 +36,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 import { benchHost } from "../../../src/cli/brain/bench-host.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 const SAMPLE = join("tests", "fixtures", "bench", "longmemeval-sample.json");
 const OFFICIAL_SAMPLE = join("tests", "fixtures", "bench", "longmemeval-official-sample.json");
@@ -550,6 +551,7 @@ describe("the longmemeval suite", () => {
     const runsDir = mkdtempSync(join(tmpdir(), "o2b-longmemeval-runs-"));
     dirs.push(runsDir);
     const report = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -574,6 +576,7 @@ describe("the longmemeval suite", () => {
     const runsDir = mkdtempSync(join(tmpdir(), "o2b-longmemeval-runs-"));
     dirs.push(runsDir);
     const report = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -596,6 +599,7 @@ describe("the longmemeval suite", () => {
     const runsDir = mkdtempSync(join(tmpdir(), "o2b-longmemeval-runs-"));
     dirs.push(runsDir);
     const report = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -617,6 +621,7 @@ describe("the longmemeval suite", () => {
     const runsDir = mkdtempSync(join(tmpdir(), "o2b-longmemeval-runs-"));
     dirs.push(runsDir);
     const report = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -648,13 +653,13 @@ describe("the longmemeval suite", () => {
     materializeBenchVault(fixture, vaultB);
     const pin: BenchPinnedKnobs = { semantic: { enabled: true, provider: "local" } };
     const first = await embedBenchVaultIndex({
-      config: benchSearchConfig(vaultA, pin, restrictToOwner, processDirsEnv()),
+      config: benchSearchConfig(vaultA, pin, restrictToOwner, processDirsEnv(), searchOperations),
       runsDir,
     });
     expect(first.cache_hits).toBe(0);
     expect(first.cache_misses).toBeGreaterThan(0);
     const second = await embedBenchVaultIndex({
-      config: benchSearchConfig(vaultB, pin, restrictToOwner, processDirsEnv()),
+      config: benchSearchConfig(vaultB, pin, restrictToOwner, processDirsEnv(), searchOperations),
       runsDir,
     });
     expect(second.cache_hits).toBe(first.cache_misses);
@@ -666,6 +671,7 @@ describe("the longmemeval suite", () => {
     const runsDir = mkdtempSync(join(tmpdir(), "o2b-longmemeval-runs-"));
     dirs.push(runsDir);
     const report = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -685,6 +691,7 @@ describe("the longmemeval suite", () => {
     const runsDir = mkdtempSync(join(tmpdir(), "o2b-longmemeval-runs-"));
     dirs.push(runsDir);
     const report = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -704,6 +711,7 @@ describe("the longmemeval suite", () => {
     const runsDir = mkdtempSync(join(tmpdir(), "o2b-longmemeval-runs-"));
     dirs.push(runsDir);
     const report = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -748,6 +756,7 @@ describe("the longmemeval suite", () => {
     // echo a true verdict for every question id it received.
     const judgeCmd = `bun ${shellSafe(writeFakeJudgeScript(runsDir))} ${shellSafe(stdinCapture)}`;
     const report = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -799,6 +808,7 @@ describe("the longmemeval suite", () => {
     const stdinCapture = join(runsDir, "judge-stdin.json");
     const judgeCmd = `bun ${shellSafe(writeFakeJudgeScript(runsDir))} ${shellSafe(stdinCapture)}`;
     const report = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -891,6 +901,7 @@ describe("seeded sampling", () => {
     const runsDir = mkdtempSync(join(tmpdir(), "o2b-longmemeval-runs-"));
     dirs.push(runsDir);
     const report = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
@@ -944,6 +955,7 @@ describe("seeded sampling", () => {
     const runsDir = mkdtempSync(join(tmpdir(), "o2b-longmemeval-runs-"));
     dirs.push(runsDir);
     const report = await runMemoryBench({
+      searchOperations,
       host: benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),

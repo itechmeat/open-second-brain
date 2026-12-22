@@ -25,6 +25,7 @@ import {
 import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 let vault: string;
 const repoRoot = process.cwd();
@@ -89,6 +90,7 @@ test("get_skill serves the real repository skill content", async () => {
 
 test("session lifecycle trio: scoped focus, intention chain, handoff note", () => {
   const cfg = resolveSearchConfig({
+    searchOperations,
     configPath: defaultConfigPath(),
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),

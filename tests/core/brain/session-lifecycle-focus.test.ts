@@ -14,6 +14,7 @@ import {
 import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { stampReads, searchOperations } from "../../helpers/search-ports.ts";
 
 const NOW = 1_750_000_000_000;
 
@@ -30,6 +31,7 @@ afterEach(() => {
 
 test("SessionEnd auto-clears that session's scoped focus only", async () => {
   const cfg = resolveSearchConfig({
+    searchOperations,
     configPath: defaultConfigPath(),
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
@@ -43,6 +45,8 @@ test("SessionEnd auto-clears that session's scoped focus only", async () => {
     vault,
     { hook_event_name: "SessionEnd", session_id: "sess-end-1" },
     {
+      searchOperations,
+      stampReads,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -60,6 +64,7 @@ test("SessionEnd auto-clears that session's scoped focus only", async () => {
 
 test("non-SessionEnd events never clear focus", async () => {
   const cfg = resolveSearchConfig({
+    searchOperations,
     configPath: defaultConfigPath(),
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
@@ -70,6 +75,8 @@ test("non-SessionEnd events never clear focus", async () => {
     vault,
     { hook_event_name: "UserPromptSubmit", session_id: "sess-live", prompt: "hello" },
     {
+      searchOperations,
+      stampReads,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,

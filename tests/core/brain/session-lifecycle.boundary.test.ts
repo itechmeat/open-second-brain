@@ -24,6 +24,7 @@ import { upsertEntity } from "../../../src/core/claims/entities/registry.ts";
 import { parseSignal } from "../../../src/core/rules/signal.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { stampReads, searchOperations } from "../../helpers/search-ports.ts";
 
 let vault: string;
 
@@ -59,6 +60,8 @@ describe("ignored sessions", () => {
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "cron-nightly", prompt: MARKER_PROMPT },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -84,6 +87,8 @@ describe("stateless sessions", () => {
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "probe-7", prompt: MARKER_PROMPT },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -107,6 +112,8 @@ describe("message suppression", () => {
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "real-session", prompt: MARKER_PROMPT },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -132,6 +139,8 @@ describe("unconfigured vault", () => {
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "s1", prompt: MARKER_PROMPT },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -155,6 +164,8 @@ describe("fact extraction at the live seam", () => {
       prompt: "By the way, reach me at ada@example.com and the repo is https://techmeat.dev.",
     };
     const first = await captureSessionLifecycleEvent(vault, payload, {
+      searchOperations,
+      stampReads,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -170,6 +181,8 @@ describe("fact extraction at the live seam", () => {
     expect(names.some((n) => n.includes("fact-url"))).toBe(true);
 
     const second = await captureSessionLifecycleEvent(vault, payload, {
+      searchOperations,
+      stampReads,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -191,6 +204,8 @@ describe("fact extraction at the live seam", () => {
         prompt: "reach me at ada@example.com",
       },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -224,6 +239,8 @@ describe("fact extraction at the live seam", () => {
         prompt: "the project site is https://techmeat.dev/blog",
       },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -243,6 +260,8 @@ describe("fact extraction at the live seam", () => {
       vault,
       { hook_event_name: "Stop", session_id: "s1" },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,

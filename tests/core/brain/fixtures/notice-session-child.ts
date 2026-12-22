@@ -18,6 +18,7 @@ import {
   assembleActiveContext,
   createInjectionMeter,
 } from "../../../../hooks/lib/active-context.ts";
+import { searchOperations } from "../../../helpers/search-ports.ts";
 
 const [vault, out, go] = process.argv.slice(2) as [string, string, string];
 const render = notices.collectRuntimeNotices;
@@ -29,6 +30,7 @@ spyOn(notices, "collectRuntimeNotices").mockImplementation((...args) => {
   return rendered;
 });
 const text = assembleActiveContext(vault, 10_000, createInjectionMeter(10_000), {
+  searchOperations,
   startsSession: true,
 });
 writeFileSync(out, text.includes("o2b brain migrate-store --rollback") ? "shown" : "hidden");

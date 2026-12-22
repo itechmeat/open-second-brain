@@ -18,12 +18,10 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { statSync } from "node:fs";
 
-import {
-  expandHit,
-  indexVault,
-  search,
-  SearchError,
-} from "../../../src/core/search/search-config.ts";
+import { expandHit } from "../../../src/core/search/cards.ts";
+import { indexVault } from "../../../src/core/search/indexer.ts";
+import { search } from "../../../src/core/search/search.ts";
+import { SearchError } from "../../../src/core/search/search-error.ts";
 import { makeConfig, createTempVault, writeMd } from "../../helpers/search-fixtures.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 

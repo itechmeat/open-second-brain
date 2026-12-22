@@ -1,4 +1,5 @@
 import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
+import { MissingOperationError } from "../../core/paths/index.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * `brain_context_pack` (task 3.19): the composed context the agent
@@ -32,7 +33,7 @@ import {
   isPackingPolicy,
   PACKING_POLICIES,
   type PackingPolicy,
-} from "../../core/search/recall-budget.ts";
+} from "../../core/audit/receipts/char-budget.ts";
 import { assessRecallAdequacy } from "../../core/search/recall-adequacy.ts";
 import { recordRecallAdequacyDemand } from "../../core/search/query-demand.ts";
 import { emitGatedTelemetry } from "../../core/audit/continuity/emit.ts";
@@ -75,6 +76,7 @@ import {
 } from "./pack-shared.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { searchConfigOperations } from "../rule-claims-operations.ts";
 
 export async function toolBrainContextPack(
   ctx: ServerContext,
@@ -225,7 +227,7 @@ export async function toolBrainContextPack(
   // verdict and its receipt, never the level, the action or the pack.
   const answerable =
     adequacy !== undefined && answerableArg !== undefined
-      ? decisionAnswerableFor(ctx, adequacy.level, answerableArg)
+      ? await decisionAnswerableFor(ctx, adequacy.level, answerableArg)
       : undefined;
   const answerableVerdict = answerable?.kind === "annotated" ? answerable.verdict : undefined;
   // signals-that-survive, unit 6: an unmet verdict is stamped onto the
@@ -264,9 +266,11 @@ export async function toolBrainContextPack(
         platformDirsEnv: processDirsEnv(),
         vault: ctx.vault,
         configPath: ctx.configPath ?? defaultConfigPath(),
+        searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
       });
       sessionFocus = readActiveSessionFocus(searchConfig, focusSession);
-    } catch {
+    } catch (e) {
+      if (e instanceof MissingOperationError) throw e;
       sessionFocus = null;
     }
   }
@@ -306,7 +310,7 @@ export async function toolBrainContextPack(
   // answers for a withheld belief differently than for an absent one.
   const semantic =
     queryMode === "semantic" && query !== undefined
-      ? await withSearchErrorsOnWire(() => {
+      ? await withSearchErrorsOnWire(async () => {
           const owners = ownerScopeView(
             ctx.vault,
             resolveOwnerScopeDelivery(
@@ -322,6 +326,7 @@ export async function toolBrainContextPack(
               platformDirsEnv: processDirsEnv(),
               vault: ctx.vault,
               configPath: ctx.configPath ?? defaultConfigPath(),
+              searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
             }),
             query,
             { reach: view.reach, inView: (rel) => view.visible(rel) && owners.visible(rel) },

@@ -35,9 +35,9 @@ import {
 import { emitGatedTelemetry } from "../../core/audit/continuity/emit.ts";
 import {
   emitRecallTelemetry,
-  RECALL_CHANNEL,
   recallTelemetryEnvelope,
 } from "../../core/search/recall-telemetry.ts";
+import { RECALL_CHANNEL } from "../../core/audit/gate-telemetry.ts";
 import { loadGuardrailsConfigSafe } from "../../core/brain/policy/config-exports.ts";
 import { normalizeAgentScope } from "../../core/graph/agent-scope.ts";
 import { isPreferenceVisible, preferenceOwner, NOTE_WRITE_OPS } from "../../core/paths/index.ts";
@@ -228,7 +228,8 @@ async function toolBrainQuery(
         if (!queryView.row(...recordRefs(preference))) {
           throw new BrainNotFoundError(preference);
         }
-        const res = queryByPreference(vault, preference);
+        const { recordReadOperations } = await import("../rule-claims-operations.ts");
+        const res = queryByPreference(vault, preference, await recordReadOperations());
         // Fail closed: an owner-private fact outside the requested scope is
         // indistinguishable from absent, so it cannot leak across owners.
         // Retirement KEEPS ownership (context-integrity-gates, A7), so a
@@ -269,7 +270,8 @@ async function toolBrainQuery(
       // expiration_date; show_expired re-includes them for audit, and
       // `at` moves the clock that filter compares against.
       const showExpired = coerceBoolOptional(args, "show_expired") ?? false;
-      const res = queryByRuleTopic(vault, topic, {
+      const { recordReadOperations } = await import("../rule-claims-operations.ts");
+      const res = queryByRuleTopic(vault, topic, await recordReadOperations(), {
         showExpired,
         transportReach: contextReach(ctx),
         ...(asOf !== null ? { now: asOf } : {}),

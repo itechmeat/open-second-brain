@@ -1,4 +1,5 @@
 import { defaultConfigPath } from "../../../core/config.ts";
+import { searchConfigOperations } from "../../helpers.ts";
 /**
  * `o2b brain tiers <check|restore|accept>` (t_3f92d3f1): the staged
  * repair surface for identity-tier frontmatter hand-edits the index
@@ -54,6 +55,7 @@ export async function cmdBrainTiers(argv: string[]): Promise<number> {
     platformDirsEnv: processDirsEnv(),
     vault,
     configPath: config ?? defaultConfigPath(),
+    searchOperations: await searchConfigOperations(config ?? defaultConfigPath()),
   });
   const field = (flags["field"] as string | undefined)?.trim();
 

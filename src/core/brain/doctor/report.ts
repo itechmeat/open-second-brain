@@ -7,6 +7,7 @@
  */
 
 import type { TransportReach } from "../../graph/transport-reach.ts";
+import type { SearchConfigOperations } from "../../search/types.ts";
 import type { UncertainEntry } from "../../integrity/index.ts";
 import type { SemanticHealthReport } from "./health/reconcile.ts";
 import type { MarkdownNeutralizeMode } from "../text/neutralize-markdown.ts";
@@ -103,6 +104,8 @@ export interface RunDoctorOptions {
    * {@link DoctorCheckContext.protectToOwner}.
    */
   readonly protectToOwner: OwnerProtection;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   /** Platform directories of the host, passed through to the context. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The search index stamp read, passed through to the context. */

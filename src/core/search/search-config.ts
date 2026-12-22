@@ -1,9 +1,9 @@
 /**
- * Public surface for `src/core/search/*`: config resolution plus the
- * index/search/status/check entry points used by CLI and MCP layers.
+ * The resolution of a search configuration: the settings of the machine
+ * configuration and the environment over the shipped defaults, with the
+ * vault scope, the index path and the embedding and rerank providers.
  */
 
-import { discoverConfig } from "../config.ts";
 import {
   envOrConfig,
   parseBool as parseBoolShared,
@@ -11,7 +11,6 @@ import {
   parseInteger as parseIntegerShared,
   normalizeReservedName,
 } from "../validate.ts";
-import { resolveVaultScope } from "../brain/policy/vault-scope/index.ts";
 import { DEFAULT_HYBRID_DEADLINE_MS } from "./pipeline/request.ts";
 import { resolveIndexPathForProbe, SEARCH_DB_CONFIG_KEY, SEARCH_DB_ENV } from "./paths.ts";
 import { resolveIndexedStoreProbe } from "./brain-store/location.ts";
@@ -31,16 +30,11 @@ import {
 } from "./embeddings/credential-report.ts";
 import { loadRerankRegistry, expandRegisteredRerankProvider } from "./rerank/registry.ts";
 import {
-  decisionModelModeFor,
-  decisionThresholdsPathFor,
-  resolveDecisionModelConfig,
-} from "../decision-model/config.ts";
-import {
   isSearchTrustGateMode,
   resolveSearchTrustGateLegacyEnabled,
+  resolveSearchTrustGateMode,
   SEARCH_TRUST_GATE_MODE,
-} from "../rules/trust/retrieval-gate.ts";
-import { resolveSearchTrustGateMode } from "./trust-gate-mode.ts";
+} from "./trust-gate-mode.ts";
 import { INPUT_WINDOW_TOKENS_KEY, resolveEmbeddingPrefixes } from "./embeddings/presets.ts";
 import {
   EMBEDDING_PRICE_MODEL_ENV,
@@ -49,24 +43,30 @@ import {
   EMBEDDING_PRICE_RATE_KEY,
   type EmbeddingPriceOverride,
 } from "./embeddings/pricing.ts";
-import { SearchError } from "./types.ts";
-import { isSecretReferenceValue, resolveNamedSecret } from "../brain/secrets/secret-resolver.ts";
-import { requireOwnerProtection, type OwnerProtection } from "../brain/secrets/owner-protection.ts";
-import { resolveDefaultConfigPath, type PlatformDirsEnv } from "../paths/index.ts";
-import { SecretReferenceError } from "../brain/secrets/secret-ref.ts";
 import {
-  SecretStoreKeyfileMissingError,
-  SecretStoreLockedError,
-} from "../brain/secrets/envelope.ts";
-import type {
-  ResolvedEmbeddingConfig,
-  ResolvedFreshenConfig,
-  ResolvedRecallConfig,
-  ResolvedRerankConfig,
-  ResolvedSearchConfig,
-  VaultScopeRules,
+  resolveDefaultConfigPath,
+  type PlatformDirsEnv,
+  isSecretReferenceValue,
+  requireOwnerProtection,
+  type OwnerProtection,
+  SecretReferenceError,
+  discoverConfigAt,
+  MissingOperationError,
+  requirePlatformDirsEnv,
+  requirePolicyOperations,
+} from "../paths/index.ts";
+import {
+  SearchError,
+  type ResolvedEmbeddingConfig,
+  type ResolvedFreshenConfig,
+  type ResolvedRecallConfig,
+  type ResolvedRerankConfig,
+  type ResolvedSearchConfig,
+  type SearchConfigOperations,
+  type VaultScopeRules,
+  ITERATIVE_RECALL_MAX_ROUNDS_CAP,
+  ITERATIVE_RECALL_MAX_ROUNDS_DEFAULT,
 } from "./types.ts";
-import { ITERATIVE_RECALL_MAX_ROUNDS_CAP, ITERATIVE_RECALL_MAX_ROUNDS_DEFAULT } from "./types.ts";
 
 type SearchConfigOverrides = Partial<
   Omit<ResolvedSearchConfig, "scopeRules" | "semantic" | "rerank">
@@ -75,161 +75,6 @@ type SearchConfigOverrides = Partial<
   readonly semantic?: Partial<ResolvedEmbeddingConfig>;
   readonly rerank?: Partial<ResolvedRerankConfig>;
 };
-
-export type {
-  BrainSearchResult,
-  ChunkWindowCensus,
-  DisclosureMode,
-  EvidencePack,
-  ExpandedNote,
-  ExpandedRawChunk,
-  ExpandHitInput,
-  ExpandHitResult,
-  IndexCheckReport,
-  CredentialSourceReport,
-  EmbedderRecordCensus,
-  IndexStats,
-  IndexStatusSnapshot,
-  PendingVectorCensus,
-  ResolvedEmbeddingConfig,
-  ResolvedFreshenConfig,
-  ResolvedRecallConfig,
-  ResolvedRerankConfig,
-  ResolvedSearchConfig,
-  SearchCard,
-  SearchErrorCode,
-  SearchLaneTiming,
-  SearchOptions,
-  SearchOutcome,
-  SearchSessionFocus,
-  StructuredRecallQueryDocument,
-  VaultPathRule,
-  VaultScopeRules,
-  VisibilityHonestyFinding,
-} from "./types.ts";
-export {
-  chunkWindowDiagnosticCode,
-  CHUNK_WINDOW_CODE,
-  EMBEDDING_QUOTA_MESSAGE,
-  SearchError,
-  SEARCH_ERROR_CODES,
-} from "./types.ts";
-export {
-  resolveTraversalBudgets,
-  TRAVERSAL_MAX_SEEDS,
-  TRAVERSAL_MAX_EXPANSION_PER_NODE,
-  TRAVERSAL_MAX_TOTAL_NODES,
-  TRAVERSAL_HUB_DEGREE_THRESHOLD,
-  TRAVERSAL_MAX_SEEDS_ENV,
-  TRAVERSAL_MAX_EXPANSION_PER_NODE_ENV,
-  TRAVERSAL_MAX_TOTAL_NODES_ENV,
-  TRAVERSAL_HUB_DEGREE_THRESHOLD_ENV,
-  TRAVERSAL_MAX_SEEDS_CONFIG,
-  TRAVERSAL_MAX_EXPANSION_PER_NODE_CONFIG,
-  TRAVERSAL_MAX_TOTAL_NODES_CONFIG,
-  TRAVERSAL_HUB_DEGREE_THRESHOLD_CONFIG,
-  type TraversalBudgets,
-} from "./relational-fanout.ts";
-export {
-  parseStructuredRecallQueryDocument,
-  structuredRecallQueryText,
-} from "./structured-query.ts";
-export {
-  clearSessionFocus,
-  normalizeSessionFocus,
-  readSessionFocus,
-  sessionFocusIsActive,
-  writeSessionFocus,
-} from "./session-focus.ts";
-export { evaluateSurfacingGate, type SurfacingGateDecision } from "./surfacing-gate.ts";
-export { buildEvidencePack, serializeEvidencePack } from "./evidence-pack.ts";
-export {
-  serializeChunkWindowCensus,
-  serializeEmbedderRecordCensus,
-  serializePendingVectorCensus,
-  serializeSearchCard,
-  serializeIndexStatus,
-  serializeStampMismatches,
-  serializeVisibilityHonestyFinding,
-} from "./serialize.ts";
-export {
-  callableVisibilitySurfaces,
-  excludedCallableVisibilitySurfaces,
-  excludedVisibilitySurfaces,
-  VISIBILITY_SURFACE_CATEGORY,
-  VISIBILITY_SURFACE_KIND,
-  VISIBILITY_SURFACE_REGISTRY,
-  type VisibilitySurfaceCategory,
-  type VisibilitySurfaceEntry,
-  type VisibilitySurfaceKind,
-} from "./visibility-surface-registry.ts";
-export {
-  loadProviderRegistry,
-  addProviderProfile,
-  removeProviderProfile,
-  getProviderProfile,
-  providerRegistryPath,
-  RESERVED_PROVIDER_NAMES,
-  type ProviderProfile,
-} from "./embeddings/registry.ts";
-export {
-  loadRerankRegistry,
-  addRerankProviderProfile,
-  removeRerankProviderProfile,
-  getRerankProviderProfile,
-  rerankRegistryPath,
-  type RerankProviderProfile,
-} from "./rerank/registry.ts";
-export {
-  applyCrossEncoderRerank,
-  type ApplyCrossEncoderRerankOptions,
-  type RerankTelemetryEvent,
-} from "./rerank/index.ts";
-export { LocalRerankProvider, scoreLocalRerank } from "./rerank/local.ts";
-export {
-  runRerankEvalGate,
-  type RerankEvalGateOptions,
-  type RerankEvalGateResult,
-} from "./rerank-eval-gate.ts";
-
-export { resolveConfiguredIndexPath, resolveIndexPath } from "./paths.ts";
-export {
-  indexVault,
-  reindexVault,
-  indexStatus,
-  indexCheck,
-  indexRootCoverage,
-  indexBehindCount,
-  type IndexBehind,
-  type IndexRootCoverage,
-  type IndexVaultOptions,
-  type IndexProgressEvent,
-} from "./indexer.ts";
-export {
-  EVENT_TIME_RECENT_WINDOW_DAYS,
-  eventTimeStatus,
-  renderEventTimeStatus,
-  serializeEventTimeStatus,
-  type EventTimeStatus,
-} from "./event-time-status.ts";
-export { search, SEARCH_LIMIT_MIN, SEARCH_LIMIT_MAX } from "./search.ts";
-export { DEFAULT_HYBRID_DEADLINE_MS } from "./pipeline/request.ts";
-export { expandHit } from "./cards.ts";
-export { planReadShortlist, planRead } from "./graph-prepass.ts";
-export type { GraphPrepassOptions, GraphPrepassResult, ShouldReadEntry } from "./graph-prepass.ts";
-export { captureRecallFeedback } from "./feedback-capture.ts";
-export {
-  computeLearnedWeights,
-  feedbackDir,
-  learnedWeightsPath,
-  loadFeedbackEvents,
-  readLearnedWeights,
-  resetLearnedWeights,
-  LEARNED_WEIGHT_MIN,
-  LEARNED_WEIGHT_MAX,
-  type LearnedWeights,
-  type RecallFeedbackEvent,
-} from "./feedback.ts";
 
 /**
  * Shipped keyword-lane weight.
@@ -778,6 +623,7 @@ function resolveRegistryProvider(
   vault: string | null,
   env: NodeJS.ProcessEnv,
   protectToOwner: OwnerProtection,
+  resolveMergedValue: SearchConfigOperations["resolveMergedValue"],
 ): ExpandedProvider | null {
   if (rawProvider === null || BUILTIN_PROVIDERS.has(rawProvider)) return null;
   try {
@@ -788,7 +634,13 @@ function resolveRegistryProvider(
       rawProvider,
       loadProviderRegistry(vault),
       env,
-      vault === null ? { protectToOwner } : { secretsVault: vault, protectToOwner },
+      vault === null
+        ? { protectToOwner }
+        : {
+            secretsVault: vault,
+            protectToOwner,
+            ...(resolveMergedValue === undefined ? {} : { resolveMergedValue }),
+          },
     );
   } catch (err) {
     // The resolver's named refusals are ANSWERS, not expansion misses: a
@@ -797,15 +649,23 @@ function resolveRegistryProvider(
     // made `parseProvider` claim "not a registered provider" for a name that
     // IS registered - with the implied remedy (fix the name) wrong. Only
     // a genuinely broken registry file stays fail-soft.
-    if (
-      err instanceof SecretStoreLockedError ||
-      err instanceof SecretStoreKeyfileMissingError ||
-      err instanceof SecretReferenceError
-    ) {
-      throw err;
-    }
+    // An operation the caller left out is a fault of the caller, not a miss.
+    if (err instanceof MissingOperationError) throw err;
+    if (err instanceof SecretReferenceError || isCustodyNamedError(err)) throw err;
     return null;
   }
+}
+
+/**
+ * The store's two named read refusals, matched by name because custody
+ * arrives as an operation and the error class is the owner's. They are
+ * answers, not misses: a locked store or a missing keyfile surfaces.
+ */
+function isCustodyNamedError(err: unknown): boolean {
+  return (
+    err instanceof Error &&
+    (err.name === "SecretStoreLockedError" || err.name === "SecretStoreKeyfileMissingError")
+  );
 }
 
 /**
@@ -822,6 +682,7 @@ function resolveCredentialValue(
   vault: string | null,
   value: string | null,
   protectToOwner: OwnerProtection,
+  resolveNamedSecret: ResolvedSearchConfig["resolveSecret"],
 ): string | null {
   if (value === null || !isSecretReferenceValue(value)) return value;
   return resolveNamedSecret(vault, value.trim(), protectToOwner);
@@ -841,9 +702,9 @@ export function resolveCredentialContext(opts: {
   configPath?: string;
   env?: NodeJS.ProcessEnv;
 }): CredentialSourceContext {
-  const env = opts.env ?? process.env;
+  const env = opts.env ?? processEnv();
   const config: Readonly<Record<string, string>> = opts.configPath
-    ? discoverConfig(opts.configPath).data
+    ? discoverConfigAt(opts.configPath).data
     : {};
   const rawProvider = envOrConfig(
     env,
@@ -861,6 +722,87 @@ export function resolveCredentialContext(opts: {
   return Object.freeze({ activeProfile, registry, env });
 }
 
+/** The environment every resolution in this file reads, and the needs with it. */
+function processEnv(): NodeJS.ProcessEnv {
+  return process.env;
+}
+
+/** What a search configuration needs beside the operations every resolution reads. */
+export interface SearchConfigNeeds {
+  /** A value is a secret reference, or a provider that is not built in is configured. */
+  readonly custody: boolean;
+  /** The rerank kind is `decision-model`. */
+  readonly decision: boolean;
+}
+
+/** The members a resolution requires always, and beside them when a need holds. */
+export const SEARCH_CONFIG_MEMBERS = Object.freeze({
+  always: Object.freeze(["readDeviceId", "resolveVaultScope"] as const),
+  custody: Object.freeze(["resolveMergedValue", "resolveNamedSecret"] as const),
+  decision: Object.freeze([
+    "decisionModelModeFor",
+    "decisionThresholdsPathFor",
+    "resolveDecisionModelConfig",
+  ] as const),
+}) satisfies Readonly<
+  Record<"always" | keyof SearchConfigNeeds, ReadonlyArray<keyof SearchConfigOperations>>
+>;
+
+/** The needs of the settings `env` and `config` hold. */
+function settingsNeeds(
+  env: NodeJS.ProcessEnv,
+  config: Readonly<Record<string, string>>,
+): SearchConfigNeeds {
+  const provider = envOrConfig(
+    env,
+    config,
+    "OPEN_SECOND_BRAIN_EMBEDDING_PROVIDER",
+    "embedding_provider",
+  );
+  const rerankProvider = envOrConfig(
+    env,
+    config,
+    "OPEN_SECOND_BRAIN_SEARCH_RERANK_PROVIDER",
+    "search_rerank_provider",
+  );
+  const rerankKind = envOrConfig(
+    env,
+    config,
+    "OPEN_SECOND_BRAIN_SEARCH_RERANK_KIND",
+    "search_rerank_kind",
+  );
+  return Object.freeze({
+    custody:
+      (provider !== null && !BUILTIN_PROVIDERS.has(provider)) ||
+      rerankProvider !== null ||
+      Object.values(config).some(isSecretReferenceValue) ||
+      Object.values(env).some(isSecretReferenceValue),
+    decision: rerankKind === "decision-model",
+  });
+}
+
+/**
+ * What {@link resolveSearchConfig} will need for the configuration at
+ * `configPath` under the environment of the process, so that the caller loads the custody and the decision
+ * model only when a value asks for them. The resolver answers by the same
+ * rule. A configuration that cannot be read needs neither: the resolver
+ * then raises its read error.
+ */
+export function searchConfigNeeds(configPath: string): SearchConfigNeeds {
+  try {
+    return settingsNeeds(processEnv(), configPath ? discoverConfigAt(configPath).data : {});
+  } catch {
+    return Object.freeze({ custody: false, decision: false });
+  }
+}
+
+/** The secret resolve of a configuration that holds no reference, so nothing may call it. */
+function refuseSecretResolve(): never {
+  throw new MissingOperationError(
+    "resolveSearchConfig requires the policy operation resolveNamedSecret from the caller",
+  );
+}
+
 export function resolveSearchConfig(opts: {
   /** The vault, or `null` with no vault: the index then holds the brain store only (D14). */
   vault: string | null;
@@ -875,12 +817,25 @@ export function resolveSearchConfig(opts: {
   protectToOwner: OwnerProtection;
   /** Platform directories of the host, for the decision-model mark reader. */
   platformDirsEnv: PlatformDirsEnv;
+  /** The operations of the modules below, composed by entry code; see {@link searchConfigNeeds}. */
+  searchOperations: SearchConfigOperations;
 }): ResolvedSearchConfig {
   requireOwnerProtection(opts.protectToOwner);
-  const env = process.env;
+  requirePlatformDirsEnv(opts.platformDirsEnv, "resolveSearchConfig");
+  const operations = opts.searchOperations;
+  requirePolicyOperations(operations, SEARCH_CONFIG_MEMBERS.always, "resolveSearchConfig");
+  const env = processEnv();
   const config: Readonly<Record<string, string>> = opts.configPath
-    ? discoverConfig(opts.configPath).data
+    ? discoverConfigAt(opts.configPath).data
     : {};
+  const needs = settingsNeeds(env, config);
+  if (needs.custody) {
+    requirePolicyOperations(operations, SEARCH_CONFIG_MEMBERS.custody, "resolveSearchConfig");
+  }
+  if (needs.decision) {
+    requirePolicyOperations(operations, SEARCH_CONFIG_MEMBERS.decision, "resolveSearchConfig");
+  }
+  const resolveSecret = operations.resolveNamedSecret ?? refuseSecretResolve;
 
   // The brain store the index catches up from, when one is in use; the
   // index then lives in the store's device-local state (design D5).
@@ -888,6 +843,7 @@ export function resolveSearchConfig(opts: {
     vault: opts.vault,
     config,
     configPath: opts.configPath,
+    dirs: opts.platformDirsEnv,
   });
   const brainStore = storeProbe.kind === "store" ? storeProbe.store : null;
   // An `unknown` probe keeps the store index this machine last wrote.
@@ -895,6 +851,7 @@ export function resolveSearchConfig(opts: {
     opts.vault,
     envOrConfig(env, config, SEARCH_DB_ENV, SEARCH_DB_CONFIG_KEY),
     storeProbe,
+    opts.platformDirsEnv,
   );
 
   const chunkSize = parseInteger(
@@ -938,7 +895,7 @@ export function resolveSearchConfig(opts: {
   // v0.10.9: single source of truth lives in Brain/_brain.yaml under
   // `vault.ignore_paths`. The legacy `search_ignore_paths` config key
   // and `OPEN_SECOND_BRAIN_SEARCH_IGNORE` env variable were removed.
-  const scope = resolveVaultScope(opts.vault, opts.configPath);
+  const scope = operations.resolveVaultScope(opts.vault, opts.configPath);
   const scopeRules = scope.rules;
 
   const semanticEnabled = parseBool(
@@ -961,6 +918,7 @@ export function resolveSearchConfig(opts: {
     opts.vault,
     env,
     opts.protectToOwner,
+    operations.resolveMergedValue,
   );
   const provider = registryExpansion ? "openai-compat" : parseProvider(rawProvider);
   const explicitBaseUrl = envOrConfig(
@@ -979,6 +937,7 @@ export function resolveSearchConfig(opts: {
     opts.vault,
     envOrConfig(env, config, EMBEDDING_KEY_ENV, EMBEDDING_KEY_CONFIG),
     opts.protectToOwner,
+    resolveSecret,
   );
   // Explicit config/env always wins over the registry profile's fields.
   const baseUrl = explicitBaseUrl ?? registryExpansion?.baseUrl ?? null;
@@ -1177,6 +1136,7 @@ export function resolveSearchConfig(opts: {
     opts.vault,
     rerankEnvKey !== null ? (env[rerankEnvKey] ?? null) : null,
     opts.protectToOwner,
+    resolveSecret,
   );
   const rerankTopK = parseInteger(
     envOrConfig(env, config, "OPEN_SECOND_BRAIN_SEARCH_RERANK_TOP_K", "search_rerank_top_k"),
@@ -1236,18 +1196,18 @@ export function resolveSearchConfig(opts: {
   // byte-identical to rerank off (no request, no record, no warning).
   const rerankDecisionModel =
     rerankKind === "decision-model"
-      ? resolveDecisionModelConfig(
+      ? operations.resolveDecisionModelConfig!(
           {
             env,
             config,
             vault: opts.vault,
             protectToOwner: opts.protectToOwner,
             markSource: opts.platformDirsEnv,
-            thresholdsPath: decisionThresholdsPathFor(
+            thresholdsPath: operations.decisionThresholdsPathFor!(
               env,
               resolveDefaultConfigPath(opts.platformDirsEnv),
             ),
-            resolveSecret: resolveNamedSecret,
+            resolveSecret,
           },
           opts.configPath,
         )
@@ -1255,7 +1215,7 @@ export function resolveSearchConfig(opts: {
   const rerankEffectiveEnabled =
     rerankDecisionModel === null
       ? rerankEnabled
-      : rerankEnabled && decisionModelModeFor(rerankDecisionModel, "rerank") !== "off";
+      : rerankEnabled && operations.decisionModelModeFor!(rerankDecisionModel, "rerank") !== "off";
   const rerank: ResolvedRerankConfig = Object.freeze({
     enabled: rerankEffectiveEnabled,
     kind: rerankKind,
@@ -1615,9 +1575,10 @@ export function resolveSearchConfig(opts: {
   const base: ResolvedSearchConfig = Object.freeze({
     vault: opts.vault,
     ownerProtection: opts.protectToOwner,
+    searchOperations: operations,
     platformDirsEnv: opts.platformDirsEnv,
     env,
-    resolveSecret: resolveNamedSecret,
+    resolveSecret,
     dbPath,
     brainStore,
     ...(storeProbe.kind === "unknown" ? { brainStoreUnknown: true } : {}),

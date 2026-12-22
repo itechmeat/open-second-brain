@@ -5,7 +5,8 @@
  * index.
  */
 
-import { expandHit, SearchError } from "../../../core/search/search-config.ts";
+import { expandHit } from "../../../core/search/cards.ts";
+import { SearchError } from "../../../core/search/search-error.ts";
 import {
   CliError,
   flagBoolean,
@@ -41,7 +42,7 @@ export async function cmdSearchExpand(argv: ReadonlyArray<string>): Promise<numb
       throw new CliError("--raw-limit must be a positive integer");
     }
   }
-  const cfg = resolveConfig(flags);
+  const cfg = await resolveConfig(flags);
   const cursor = flagString(flags, "cursor");
   const agentScope = flagString(flags, "agent-scope");
   const visibility = flags["visibility"] as string[] | undefined;

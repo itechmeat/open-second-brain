@@ -1,4 +1,5 @@
 import { defaultConfigPath } from "../../../core/config.ts";
+import { searchConfigOperations } from "../../helpers.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import {
@@ -11,7 +12,7 @@ import {
 } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../core/search/attestation-index-stamp.ts";
+import { attestationIndexStampReader } from "../../../core/search/attestation-index-stamp.ts";
 
 /**
  * `o2b brain health` - print the semantic-health report (contradictory
@@ -36,7 +37,8 @@ export async function cmdBrainHealth(argv: string[]): Promise<number> {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
+        readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+        searchOperations: await searchConfigOperations(defaultConfigPath()),
       },
       defaultConfigPath(),
     );

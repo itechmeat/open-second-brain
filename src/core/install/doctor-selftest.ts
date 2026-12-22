@@ -56,7 +56,7 @@ import { SearchError } from "../search/search-error.ts";
 import { isWriterLockHeld } from "../search/store/writer-lock.ts";
 import { Store, type DocumentInput, type KeywordHit } from "../search/store.ts";
 import { planTrigramPrefilter } from "../search/trigram-prefilter.ts";
-import type { ResolvedSearchConfig } from "../search/types.ts";
+import type { ResolvedSearchConfig, SearchConfigOperations } from "../search/types.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 
@@ -235,6 +235,8 @@ export interface SelftestContext {
   heldStore: Store | null;
   /** Owner protection handed to the run, for the store-open stage's resolution. */
   protectToOwner: OwnerProtection;
+  /** What a resolution of the search configuration takes from its caller. */
+  searchOperations: SearchConfigOperations;
   /** Platform directories handed to the run, likewise. */
   platformDirsEnv: PlatformDirsEnv;
 }
@@ -288,6 +290,8 @@ export interface SelftestReport {
 
 export interface SelftestRunOptions {
   readonly protectToOwner: OwnerProtection;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   readonly platformDirsEnv: PlatformDirsEnv;
   /**
    * Stage list override. The default list is {@link SELFTEST_STAGES}; the
@@ -423,6 +427,7 @@ const storeOpenStage: SelftestStageSpec = {
       vault: ctx.vault,
       configPath: ctx.configPath,
       protectToOwner: ctx.protectToOwner,
+      searchOperations: ctx.searchOperations,
       platformDirsEnv: ctx.platformDirsEnv,
       overrides: {
         dbPath: ctx.dbPath,
@@ -786,6 +791,7 @@ export async function runDoctorSelftest(opts: SelftestRunOptions): Promise<Selft
     heldStore: null,
     protectToOwner: opts.protectToOwner,
     platformDirsEnv: opts.platformDirsEnv,
+    searchOperations: opts.searchOperations,
   };
   const results: SelftestStage[] = [];
   let harnessRan = false;

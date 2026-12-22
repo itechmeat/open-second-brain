@@ -29,6 +29,7 @@ import {
   SOURCE_LESSONS_BODY,
 } from "../../hooks/lib/active-context.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -308,7 +309,7 @@ describe("active-inject injection meter", () => {
     writeLessons(LESSONS_BODY);
     withRuntimeNoticesOff(() => {
       const meter = createInjectionMeter(8000);
-      const assembled = assembleActiveContext(vault, 0, meter);
+      const assembled = assembleActiveContext(vault, 0, meter, { searchOperations });
       expect(assembled).toBe("");
       expect(meter.sources.map((s) => s.name)).toEqual([]);
       expect(meter.budgetChars).toBeNull();
@@ -325,7 +326,7 @@ describe("active-inject injection meter", () => {
     withRuntimeNoticesOff(() => {
       const overhead = untrustedBindingFramingHeader(SOURCE_ACTIVE_BODY).length + 1;
       const meter = createInjectionMeter(8000);
-      const assembled = assembleActiveContext(vault, overhead, meter);
+      const assembled = assembleActiveContext(vault, overhead, meter, { searchOperations });
       expect(assembled).toBe("");
       expect(meter.sources.map((s) => s.name)).toEqual([]);
       expect(meter.budgetChars).toBeNull();
@@ -344,7 +345,7 @@ describe("active-inject injection meter", () => {
     withRuntimeNoticesOff(() => {
       const budget = untrustedBindingFramingHeader(SOURCE_ACTIVE_BODY).length + 1 + 8;
       const meter = createInjectionMeter(8000);
-      const assembled = assembleActiveContext(vault, budget, meter);
+      const assembled = assembleActiveContext(vault, budget, meter, { searchOperations });
       expect(assembled).toBe("");
       // Nothing was emitted, so nothing was measured under the ceiling:
       // the receipt's budget block stays out, like the siblings above.
@@ -376,7 +377,7 @@ describe("active-inject injection meter", () => {
       const budget = lessonsOverhead + lessonsTrimmed.length + 16;
       expect(lessonsTrimmed.length + 16).toBeLessThan(activeTrimmed.length);
       const meter = createInjectionMeter(8000);
-      const assembled = assembleActiveContext(vault, budget, meter);
+      const assembled = assembleActiveContext(vault, budget, meter, { searchOperations });
       expect(meter.sources.map((s) => s.name)).toEqual([SOURCE_LESSONS_BODY]);
       expect(assembled).toBe(
         `${untrustedBindingFramingHeader(SOURCE_LESSONS_BODY)}\n${lessonsTrimmed}`,

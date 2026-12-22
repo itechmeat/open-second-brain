@@ -1,4 +1,6 @@
 import { defaultConfigPath } from "../core/config.ts";
+import { MissingOperationError } from "../core/paths/index.ts";
+import { searchConfigOperations } from "./rule-claims-operations.ts";
 /**
  * Shared handling of the optional `decision_answerable` argument of
  * `brain_recall_gate` and `brain_context_pack` (issue #213, Part 8).
@@ -28,21 +30,25 @@ export type DecisionAnswerableOutcome =
  * or ignore it with a warning when the `answerable` use is off (or the
  * search config cannot be resolved, which is off too).
  */
-export function decisionAnswerableFor(
+export async function decisionAnswerableFor(
   ctx: ServerContext,
   level: RecallAdequacyLevel,
   probability: number,
-): DecisionAnswerableOutcome {
+): Promise<DecisionAnswerableOutcome> {
   let mode: ReturnType<typeof answerableModeFor> = "off";
+  const configPath = ctx.configPath ?? defaultConfigPath();
+  const searchOperations = await searchConfigOperations(configPath);
   try {
     const config = resolveSearchConfig({
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: ctx.vault,
-      configPath: ctx.configPath ?? defaultConfigPath(),
+      configPath,
+      searchOperations,
     });
     mode = answerableModeFor(config.rerank);
-  } catch {
+  } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     mode = "off";
   }
   if (mode === "off") return { kind: "ignored", warning: DECISION_ANSWERABLE_OFF_WARNING };

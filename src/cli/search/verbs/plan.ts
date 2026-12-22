@@ -4,7 +4,7 @@
  * without reading them.
  */
 
-import { planRead } from "../../../core/search/search-config.ts";
+import { planRead } from "../../../core/search/graph-prepass.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
 import {
   CliError,
@@ -32,7 +32,7 @@ export async function cmdSearchPlan(argv: ReadonlyArray<string>): Promise<number
   const query = positional.join(" ").trim();
   if (query === "")
     throw new CliError('usage: o2b search plan "<query>" [--index-only] [--hops N]');
-  const cfg = resolveConfig(flags);
+  const cfg = await resolveConfig(flags);
   const visibility = flags["visibility"] as string[] | undefined;
   const agentScope = flagString(flags, "agent-scope");
   const maxHops = Number(flags["hops"] ?? DEFAULT_MAX_HOPS);

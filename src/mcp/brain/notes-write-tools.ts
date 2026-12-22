@@ -7,6 +7,7 @@ import {
   PENDING_STAGED_DIAGNOSTIC_CODE,
   PendingStageConflictError,
   WRITE_PATH_ADVISORY_KEY,
+  MissingOperationError,
 } from "../../core/paths/index.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
@@ -62,6 +63,7 @@ import {
 } from "./notes-shared.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { searchConfigOperations } from "../rule-claims-operations.ts";
 
 /** Starts the detached stale-index refresh through the host launch module. */
 async function spawnFreshen(args: string[]): Promise<void> {
@@ -110,6 +112,7 @@ export async function toolBrainCreateNote(
   )
     .openNotes()
     .create();
+  const searchOperations = await searchConfigOperations(ctx.configPath ?? defaultConfigPath());
 
   try {
     const res = createNote(ctx.vault, {
@@ -167,6 +170,7 @@ export async function toolBrainCreateNote(
           ctx.vault,
           ctx.protectToOwner,
           processDirsEnv(),
+          searchOperations,
           spawnFreshen,
           ctx.configPath ?? defaultConfigPath(),
         )
@@ -280,6 +284,7 @@ export async function toolBrainUpdateNote(
     ...(content !== undefined ? { body: content } : {}),
     ...(allowEmpty !== undefined ? { allowEmpty } : {}),
   };
+  const searchOperations = await searchConfigOperations(ctx.configPath ?? defaultConfigPath());
   const result = await runSingleWrite(ctx, op, "brain_update_note");
   // The flag comes off the kernel result rather than being restated here:
   // one fact, one source. A skipped update wrote no bytes, so it names no
@@ -297,6 +302,7 @@ export async function toolBrainUpdateNote(
         ctx.vault,
         ctx.protectToOwner,
         processDirsEnv(),
+        searchOperations,
         spawnFreshen,
         ctx.configPath ?? defaultConfigPath(),
       )
@@ -321,6 +327,7 @@ export async function toolBrainAppendNote(
   const path = coerceStr(args, "path", true)!;
   const content = coerceStr(args, "content", true)!;
   const op: AppendNoteOperation = { kind: "append_note", path, content };
+  const searchOperations = await searchConfigOperations(ctx.configPath ?? defaultConfigPath());
   const result = await runSingleWrite(ctx, op, "brain_append_note");
   // Skipped-append receipts follow the skipped-update shape: no bytes
   // landed, so no page to lint and no audit half to mistake.
@@ -336,6 +343,7 @@ export async function toolBrainAppendNote(
         ctx.vault,
         ctx.protectToOwner,
         processDirsEnv(),
+        searchOperations,
         spawnFreshen,
         ctx.configPath ?? defaultConfigPath(),
       )
@@ -533,8 +541,10 @@ export async function widenNearDuplicates(
       platformDirsEnv: processDirsEnv(),
       vault: ctx.vault,
       configPath,
+      searchOperations: await searchConfigOperations(configPath),
     });
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return wideningUnavailable(err);
   }
   return collectWideningCandidates(config, ctx.vault, pages, readable);

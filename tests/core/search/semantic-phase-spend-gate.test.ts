@@ -54,6 +54,7 @@ import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 const MODEL = "fake-model";
 const GATE_USD = 1;
@@ -438,6 +439,7 @@ async function mcpVault(): Promise<string> {
   atomicWriteFileSync(configPath, lines(0));
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,

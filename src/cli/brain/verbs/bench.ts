@@ -32,7 +32,7 @@ import type {
 import { defaultConfigPath, resolveBenchJudgeCmd } from "../../../core/config.ts";
 import { BENCH_RUNS_REL } from "../../../core/brain/path-constants.ts";
 import { CliError, fail, parse } from "../helpers.ts";
-import { reindexStartInput } from "../../helpers.ts";
+import { reindexStartInput, searchConfigOperations } from "../../helpers.ts";
 import { benchHost } from "../bench-host.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
@@ -463,11 +463,13 @@ export async function cmdBrainBench(argv: string[]): Promise<number> {
   // - and every detail names the repair (--resume, a fresh run, a
   // writable --runs-dir). Any other error keeps propagating to the
   // dispatcher untouched.
+  const searchOperations = await searchConfigOperations(defaultConfigPath());
   let report: BenchReport;
   try {
     report = await runMemoryBench({
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
+      searchOperations,
       backgroundBuild: reindexStartInput(),
       host: benchHost(),
       fixture,

@@ -52,6 +52,7 @@ import { makeStoreEnv, type StoreEnv } from "../../core/store/fixtures/store-env
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { stampReads, searchOperations } from "../../helpers/search-ports.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -138,6 +139,8 @@ const queuedRefresh: AnticipatoryRefresh = (vault, request) => {
   refreshAnticipatoryCache(
     vault,
     {
+      searchOperations,
+      stampReads,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       ...request,
@@ -378,6 +381,8 @@ describe("drainAnticipatoryQueue", () => {
       refreshAnticipatoryCache(
         twin.vault,
         {
+          searchOperations,
+          stampReads,
           ...request,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
@@ -443,6 +448,8 @@ describe("drainAnticipatoryQueue", () => {
         refreshAnticipatoryCache(
           vault,
           {
+            searchOperations,
+            stampReads,
             platformDirsEnv: processDirsEnv(),
             protectToOwner: restrictToOwner,
             sessionId: SESSION,
@@ -817,6 +824,8 @@ describe("captureSessionLifecycleEvent with deferAnticipatoryRefresh", () => {
       vault,
       { ...prompt, cwd: vault },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -841,6 +850,8 @@ describe("captureSessionLifecycleEvent with deferAnticipatoryRefresh", () => {
       vault,
       { ...prompt, cwd: vault },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,

@@ -54,6 +54,7 @@ import { toolBrainLabels, toolBrainSecrets, toolBrainTiers } from "./admin-polic
 import { callerEnv } from "../../core/runtime/connection-context.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { searchConfigOperations } from "../rule-claims-operations.ts";
 
 // ----- brain_maintenance (t_166d1226) ------------------------------------------
 
@@ -196,6 +197,7 @@ async function toolBrainMaintenance(
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? defaultConfigPath(),
+    searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
   });
   // Same per-task deadlines as the CLI lane (t_06784b8d): one fresh
   // cooperative safeguard per task, budget resolved per-op -> global

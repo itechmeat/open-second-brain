@@ -38,6 +38,7 @@ import {
 import { assembleActiveContext, createInjectionMeter } from "../../../hooks/lib/active-context.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 /** A fixed clock: nothing here advances it. */
 const NOW = new Date("2026-11-18T12:00:00.000Z");
@@ -72,6 +73,7 @@ const migrationNotices = (oneTime = false) =>
   collectRuntimeNotices(
     vault,
     {
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       env: {},
@@ -107,6 +109,7 @@ describe("one line of the update a day at session start", () => {
     const first = collectRuntimeNotices(
       vault,
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         env: {},
@@ -220,12 +223,14 @@ describe("the session start", () => {
     recordAutoMigrationNotice(vault, { snapshot: "store-migration-run" }, NOW);
 
     const first = assembleActiveContext(vault, 10_000, createInjectionMeter(10_000), {
+      searchOperations,
       startsSession: true,
     });
     expect(first).toContain("o2b brain migrate-store --rollback");
     expect(readAutoMigrationNotice(vault)).toBeNull();
 
     const second = assembleActiveContext(vault, 10_000, createInjectionMeter(10_000), {
+      searchOperations,
       startsSession: true,
     });
     expect(second).not.toContain("o2b brain migrate-store --rollback");
@@ -240,14 +245,19 @@ describe("the session start", () => {
     mkdirSync(active, { recursive: true });
 
     expect(() =>
-      assembleActiveContext(vault, 10_000, createInjectionMeter(10_000), { startsSession: true }),
+      assembleActiveContext(vault, 10_000, createInjectionMeter(10_000), {
+        searchOperations,
+        startsSession: true,
+      }),
     ).toThrow();
     expect(readAutoMigrationNotice(vault)).not.toBeNull();
   });
 
   test("a subagent's context neither shows nor clears it", () => {
     recordAutoMigrationNotice(vault, { snapshot: "store-migration-run" }, NOW);
-    const text = assembleActiveContext(vault, 10_000, createInjectionMeter(10_000));
+    const text = assembleActiveContext(vault, 10_000, createInjectionMeter(10_000), {
+      searchOperations,
+    });
     expect(text).not.toContain("o2b brain migrate-store --rollback");
     expect(readAutoMigrationNotice(vault)).not.toBeNull();
   });
@@ -318,6 +328,7 @@ describe("a session killed while it consumes the notice", () => {
     recordAutoMigrationNotice(vault, { snapshot: "store-migration-run" }, NOW);
     const claimed = killedAfterRename();
     const text = assembleActiveContext(vault, 10_000, createInjectionMeter(10_000), {
+      searchOperations,
       startsSession: true,
     });
     expect(text).toContain("o2b brain migrate-store --rollback");
@@ -332,6 +343,7 @@ describe("a session killed while it consumes the notice", () => {
     // The killed session wrote the mark of the run before it died.
     writeFileSync(autoMigrationNoticePath(vault), JSON.stringify({ consumed_run: "run-1" }));
     const text = assembleActiveContext(vault, 10_000, createInjectionMeter(10_000), {
+      searchOperations,
       startsSession: true,
     });
     expect(text).toContain("o2b brain migrate-store --rollback");

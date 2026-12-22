@@ -24,9 +24,9 @@ import {
   type RecallInjectDecision,
   type RecallResultSet,
 } from "../recall-types.ts";
-import { resolveSearchConfig, search } from "../search-config.ts";
-import type { ReindexStartInput } from "../types.ts";
-import type { SearchLaneTiming } from "../search-config.ts";
+import { resolveSearchConfig } from "../search-config.ts";
+import { search } from "../search.ts";
+import type { ReindexStartInput, SearchLaneTiming, SearchConfigOperations } from "../types.ts";
 import { evaluateSurfacingGate } from "../surfacing-gate.ts";
 import {
   BENCH_EMBEDDING_RECEIPT_FILENAME,
@@ -72,8 +72,7 @@ import {
   type BenchSuiteCapabilities,
   type BenchSuiteReceipt,
 } from "./types.ts";
-import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import type { PlatformDirsEnv, OwnerProtection } from "../../paths/index.ts";
 
 /**
  * The reach the benchmark harness runs its queries at.
@@ -139,6 +138,8 @@ export interface BenchHost {
 export interface BenchRunOptions {
   readonly fixture: BenchFixture;
   readonly protectToOwner: OwnerProtection;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly runsDir: string;
   /** Registered suite name, when the run goes through a named suite. */
@@ -266,12 +267,14 @@ export function benchSearchConfig(
   pinnedKnobs: BenchPinnedKnobs = DEFAULT_BENCH_KNOB_PIN,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
+  searchOperations: SearchConfigOperations,
 ): ReturnType<typeof resolveSearchConfig> {
   return resolveSearchConfig({
     vault,
     configPath: benchMachineConfigPath(vault),
     overrides: pinnedKnobs,
     protectToOwner,
+    searchOperations,
     platformDirsEnv,
   });
 }
@@ -353,7 +356,13 @@ export async function runMemoryBench(opts: BenchRunOptions): Promise<BenchReport
   // will run under.
   const runDir = benchRunDirPath(opts.runsDir, opts.resume ?? freshRunId!);
   const vault = benchVaultDir(runDir);
-  const config = benchSearchConfig(vault, pinnedKnobs, opts.protectToOwner, opts.platformDirsEnv);
+  const config = benchSearchConfig(
+    vault,
+    pinnedKnobs,
+    opts.protectToOwner,
+    opts.platformDirsEnv,
+    opts.searchOperations,
+  );
   // The capability gate: the semantic lane is reachable only when the
   // run's suite declared the embeddings capability, so a pin can never
   // silently arm a lane the suite never asked for. Same ordering rule:

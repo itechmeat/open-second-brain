@@ -20,6 +20,8 @@
  *     or malformed cadence stamp is treated as "due" (absent), never a throw.
  */
 
+import { SEARCH_CONFIG_MEMBERS } from "../src/core/search/search-config.ts";
+import { MissingOperationError, requirePolicyOperations } from "../src/core/paths/index.ts";
 import {
   defaultConfigPath,
   resolveNavTierCadenceMinutes,
@@ -38,7 +40,7 @@ import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.t
 import { readHookStamp, writeHookStamp } from "./lib/session-state.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import { isContextEventName } from "./lib/context-events.ts";
-import { resolveHookVault } from "./lib/hook-vault.ts";
+import { resolveHookVault, searchConfigOperations } from "./lib/hook-vault.ts";
 import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
@@ -101,13 +103,17 @@ async function main(): Promise<void> {
     // Only pay for the navmap build when cadence is actually due.
     let block = "";
     if (!cadenceActive) {
+      const searchOperations = await searchConfigOperations(defaultConfigPath());
+      requirePolicyOperations(searchOperations, SEARCH_CONFIG_MEMBERS.always, "nav-inject");
       try {
         const navmap = await buildNavmap(vault, defaultConfigPath(), {
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
+          searchOperations,
         });
         block = navmap === null ? "" : renderNavmap(navmap);
-      } catch {
+      } catch (e) {
+        if (e instanceof MissingOperationError) throw e;
         block = "";
       }
     }

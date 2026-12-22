@@ -11,26 +11,19 @@
  * Anchored in docs/plans/2026-05-16-brain-search-design.md §9.
  */
 
-import {
-  captureRecallFeedback,
-  EMBEDDING_QUOTA_MESSAGE,
-  evaluateSurfacingGate,
-  expandHit,
-  indexStatus,
-  resolveSearchConfig,
-  search,
-  SearchError,
-  serializeEvidencePack,
-  serializeSearchCard,
-  serializeIndexStatus,
-} from "../core/search/search-config.ts";
-import { evaluateGradedSurfacing } from "../core/search/surfacing-gate.ts";
-import { SURFACING_TIERS } from "../core/search/surfacing-key.ts";
-import {
-  normalizeSessionFocus,
-  parseStructuredRecallQueryDocument,
-} from "../core/search/search-config.ts";
-import type { BrainSearchResult, SearchOutcome } from "../core/search/search-config.ts";
+import { captureRecallFeedback } from "../core/search/feedback-capture.ts";
+import { EMBEDDING_QUOTA_MESSAGE, SearchError } from "../core/search/search-error.ts";
+import { evaluateGradedSurfacing, evaluateSurfacingGate } from "../core/search/surfacing-gate.ts";
+import { expandHit } from "../core/search/cards.ts";
+import { indexStatus } from "../core/search/indexer.ts";
+import { resolveSearchConfig } from "../core/search/search-config.ts";
+import { search } from "../core/search/search.ts";
+import { serializeEvidencePack } from "../core/search/evidence-pack.ts";
+import { serializeSearchCard, serializeIndexStatus } from "../core/search/serialize.ts";
+import { normalizeSessionFocus } from "../core/search/session-focus.ts";
+import { parseStructuredRecallQueryDocument } from "../core/search/structured-query.ts";
+import type { BrainSearchResult } from "../core/search/search-result.ts";
+import type { SearchOutcome } from "../core/search/types.ts";
 import { parseDegreePredicate, type DegreePredicate } from "../core/search/property-filter.ts";
 import { SEARCH_KINDS, isSearchKind } from "../core/search/property-pushdown.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN, normToken } from "../core/graph/visibility.ts";
@@ -50,19 +43,13 @@ import {
 } from "../core/config.ts";
 import { assessRecallAdequacy } from "../core/search/recall-adequacy.ts";
 import {
-  NEGATIVE_RECALL_STATE,
-  NEGATIVE_RECALL_UNKNOWN_REASONS,
-  type NegativeRecallState,
-  type NegativeRecallVerdict,
-} from "../core/search/negative-recall.ts";
-import {
   RETRIEVAL_DEGRADATION_CODES,
   RETRIEVAL_TRAIL_KEY,
   retrievalTrailEnvelope,
 } from "../core/search/retrieval-trail.ts";
 import { corpusVerdictAtReach, probeRetrievalCorpus } from "../core/search/pipeline/outcome.ts";
 import { deliveryView, UNPROBED_DELIVERY_REL } from "./brain/reach-events.ts";
-import { LOCAL_ORIGIN } from "../core/paths/index.ts";
+import { LOCAL_ORIGIN, MissingOperationError } from "../core/paths/index.ts";
 import { MCPError } from "./protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../core/serving/index.ts";
 import type { ToolErrorCode } from "./tool-error-codes.ts";
@@ -114,17 +101,26 @@ import {
 import {
   deriveRecallSignals,
   emitRecallTelemetry,
-  RECALL_CHANNEL,
   RECALL_SIGNALS_UNMEASURED_CARDS,
   recallTelemetryEnvelope,
   type RecallQualitySignals,
   type RecallSignalsUnmeasured,
 } from "../core/search/recall-telemetry.ts";
-import { emitGateTelemetry, emitNegativeRecallTelemetry } from "../core/audit/gate-telemetry.ts";
+import {
+  emitGateTelemetry,
+  emitNegativeRecallTelemetry,
+  SURFACING_TIERS,
+  NEGATIVE_RECALL_STATE,
+  NEGATIVE_RECALL_UNKNOWN_REASONS,
+  type NegativeRecallState,
+  type NegativeRecallVerdict,
+  RECALL_CHANNEL,
+} from "../core/audit/gate-telemetry.ts";
 import { emitGatedTelemetry } from "../core/audit/continuity/emit.ts";
 import { recordQueryDemand, recordRecallAdequacyDemand } from "../core/search/query-demand.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
+import { searchConfigOperations } from "./rule-claims-operations.ts";
 
 /**
  * The longest `query` a recall tool accepts, advertised and enforced from
@@ -1020,6 +1016,7 @@ async function toolBrainSearch(
     platformDirsEnv: processDirsEnv(),
     vault: vault,
     configPath: ctx.configPath ?? defaultConfigPath(),
+    searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
   });
 
   // Self-tuning reinforce (Search & Recall Quality Suite): the ledger
@@ -1041,6 +1038,7 @@ async function toolBrainSearch(
     query,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
+    searchOperations: config.searchOperations,
     backgroundBuild: reindexStartInput(),
     limit,
     semantic: semantic ?? null,
@@ -1357,7 +1355,7 @@ async function toolBrainRecallGate(
       // Advisory decision-model signal (issue #213, Part 8): annotates the
       // verdict, never changes its level or action. Resolved only when passed.
       if (answerableArg !== undefined) {
-        answerable = decisionAnswerableFor(ctx, verdict.level, answerableArg);
+        answerable = await decisionAnswerableFor(ctx, verdict.level, answerableArg);
       }
     }
   } catch (err) {
@@ -1494,13 +1492,16 @@ async function toolBrainRecallGate(
  */
 async function assessNegativeRecall(ctx: ServerContext): Promise<NegativeRecallVerdict> {
   const reach = contextReach(ctx);
+  const configPath = ctx.configPath ?? defaultConfigPath();
+  const searchOperations = await searchConfigOperations(configPath);
   const verdict = await probeRetrievalCorpus(
     () =>
       resolveSearchConfig({
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault: ctx.vault,
-        configPath: ctx.configPath ?? defaultConfigPath(),
+        configPath,
+        searchOperations,
       }),
     reach,
   );
@@ -1569,6 +1570,7 @@ async function toolBrainRecallFeedback(
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? defaultConfigPath(),
+    searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
   });
   const outcome = await captureRecallFeedback(
     config,
@@ -1737,6 +1739,7 @@ async function toolBrainEval(
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? defaultConfigPath(),
+    searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
   });
   let report;
   try {
@@ -1856,6 +1859,7 @@ async function toolBrainFileContext(
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? defaultConfigPath(),
+    searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
   });
 
   try {
@@ -2018,6 +2022,7 @@ async function toolBrainSearchExpand(
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? defaultConfigPath(),
+    searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
   });
   let result;
   try {
@@ -2163,6 +2168,7 @@ export async function buildSearchStatusBlock(ctx: ServerContext): Promise<Record
       platformDirsEnv: processDirsEnv(),
       vault: ctx.vault,
       configPath: ctx.configPath ?? defaultConfigPath(),
+      searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
     });
     const snap = await indexStatus(config);
     if (!snap.exists) {
@@ -2200,6 +2206,7 @@ export async function buildSearchStatusBlock(ctx: ServerContext): Promise<Record
     const reportable = Array.isArray(warnings) ? warnings : [];
     return reportable.length > 0 ? { ...trimmed, warnings: reportable } : trimmed;
   } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     return { exists: false, error: e instanceof Error ? e.message : String(e) };
   }
 }

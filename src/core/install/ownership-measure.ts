@@ -36,7 +36,7 @@ import {
   storeSecretName,
 } from "../brain/secrets/secret-ref.ts";
 import { resolveSearchConfig } from "../search/search-config.ts";
-import type { ResolvedSearchConfig } from "../search/types.ts";
+import type { ResolvedSearchConfig, SearchConfigOperations } from "../search/types.ts";
 import {
   buildDataOwnership,
   OUTBOUND_SERVICE,
@@ -48,10 +48,12 @@ import {
   type SearchIndexVerdict,
 } from "./ownership.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import { MissingOperationError, type PlatformDirsEnv } from "../paths/index.ts";
 
 export interface MeasureDataOwnershipOptions {
   readonly protectToOwner: OwnerProtection;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The vault as the canonical resolver answered it. */
   readonly vault: string;
@@ -229,9 +231,11 @@ export function measureDataOwnership(opts: MeasureDataOwnershipOptions): DataOwn
       vault: opts.vault,
       configPath: opts.configPath,
       protectToOwner: opts.protectToOwner,
+      searchOperations: opts.searchOperations,
       platformDirsEnv: opts.platformDirsEnv,
     });
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     searchFailure = `the search config would not resolve: ${(err as Error).message}`;
   }
 

@@ -37,6 +37,7 @@ import { PACK_STAMP_FIELD } from "../../../src/core/brain/pack-stamp.ts";
 import { withLocalLock } from "../../../src/core/store/local-lock.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { stampReads, searchOperations } from "../../helpers/search-ports.ts";
 
 /** The host inputs entry code supplies: owner protection and the platform directories. */
 const host = () => ({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() });
@@ -65,6 +66,8 @@ describe("refreshAnticipatoryCache", () => {
     const result = refreshAnticipatoryCache(
       vault,
       {
+        searchOperations,
+        stampReads,
         ...host(),
         sessionId: "child-1",
         signalText: "debugging the indexer",
@@ -90,13 +93,15 @@ describe("refreshAnticipatoryCache", () => {
   test("debounces by TTL with the injected clock", () => {
     const first = refreshAnticipatoryCache(
       vault,
-      { ...host(), sessionId: "s-1", now: T0 },
+      { searchOperations, stampReads, ...host(), sessionId: "s-1", now: T0 },
       defaultConfigPath(),
     );
     expect(first.refreshed).toBe(true);
     const second = refreshAnticipatoryCache(
       vault,
       {
+        searchOperations,
+        stampReads,
         ...host(),
         sessionId: "s-1",
         now: new Date(T0.getTime() + 30_000),
@@ -108,6 +113,8 @@ describe("refreshAnticipatoryCache", () => {
     const third = refreshAnticipatoryCache(
       vault,
       {
+        searchOperations,
+        stampReads,
         ...host(),
         sessionId: "s-1",
         now: new Date(T0.getTime() + 121_000),
@@ -130,12 +137,14 @@ describe("refreshAnticipatoryCache", () => {
   test("a token-budget change bypasses the TTL debounce and is never served warm", () => {
     refreshAnticipatoryCache(
       vault,
-      { ...host(), sessionId: "s-budget", now: T0, maxTokens: 2000 },
+      { searchOperations, stampReads, ...host(), sessionId: "s-budget", now: T0, maxTokens: 2000 },
       defaultConfigPath(),
     );
     const rebuilt = refreshAnticipatoryCache(
       vault,
       {
+        searchOperations,
+        stampReads,
         ...host(),
         sessionId: "s-budget",
         now: new Date(T0.getTime() + 5_000),
@@ -147,6 +156,8 @@ describe("refreshAnticipatoryCache", () => {
     const read = readAnticipatoryContext(
       vault,
       {
+        searchOperations,
+        stampReads,
         ...host(),
         sessionId: "s-budget",
         now: new Date(T0.getTime() + 10_000),
@@ -160,11 +171,7 @@ describe("refreshAnticipatoryCache", () => {
   test("sanitizes hostile session ids into safe cache filenames", () => {
     const result = refreshAnticipatoryCache(
       vault,
-      {
-        ...host(),
-        sessionId: "../../etc/passwd",
-        now: T0,
-      },
+      { searchOperations, stampReads, ...host(), sessionId: "../../etc/passwd", now: T0 },
       defaultConfigPath(),
     );
     expect(result.refreshed).toBe(true);
@@ -182,6 +189,8 @@ describe("refreshAnticipatoryCache with the queued flag (the refresh worker's)",
       refreshAnticipatoryCache(
         vault,
         {
+          searchOperations,
+          stampReads,
           ...host(),
           sessionId: SESSION,
           signalText: "first",
@@ -193,6 +202,8 @@ describe("refreshAnticipatoryCache with the queued flag (the refresh worker's)",
     const second = refreshAnticipatoryCache(
       vault,
       {
+        searchOperations,
+        stampReads,
         ...host(),
         sessionId: SESSION,
         signalText: "second",
@@ -214,14 +225,14 @@ describe("refreshAnticipatoryCache with the queued flag (the refresh worker's)",
     expect(
       refreshAnticipatoryCache(
         vault,
-        { ...host(), sessionId: SESSION, now: T0, queued: true },
+        { searchOperations, stampReads, ...host(), sessionId: SESSION, now: T0, queued: true },
         defaultConfigPath(),
       ).refreshed,
     ).toBe(true);
     expect(
       refreshAnticipatoryCache(
         vault,
-        { ...host(), sessionId: SESSION, now: T0, queued: true },
+        { searchOperations, stampReads, ...host(), sessionId: SESSION, now: T0, queued: true },
         defaultConfigPath(),
       ).refreshed,
     ).toBe(true);
@@ -232,7 +243,7 @@ describe("refreshAnticipatoryCache with the queued flag (the refresh worker's)",
     expect(
       refreshAnticipatoryCache(
         vault,
-        { ...host(), sessionId: SESSION, now: later },
+        { searchOperations, stampReads, ...host(), sessionId: SESSION, now: later },
         defaultConfigPath(),
       ).refreshed,
     ).toBe(true);
@@ -241,6 +252,8 @@ describe("refreshAnticipatoryCache with the queued flag (the refresh worker's)",
     const skipped = refreshAnticipatoryCache(
       vault,
       {
+        searchOperations,
+        stampReads,
         ...host(),
         sessionId: SESSION,
         signalText: "earlier",
@@ -257,7 +270,7 @@ describe("refreshAnticipatoryCache with the queued flag (the refresh worker's)",
     expect(
       refreshAnticipatoryCache(
         vault,
-        { ...host(), sessionId: SESSION, now: T0 },
+        { searchOperations, stampReads, ...host(), sessionId: SESSION, now: T0 },
         defaultConfigPath(),
       ).refreshed,
     ).toBe(true);
@@ -265,6 +278,8 @@ describe("refreshAnticipatoryCache with the queued flag (the refresh worker's)",
       refreshAnticipatoryCache(
         vault,
         {
+          searchOperations,
+          stampReads,
           ...host(),
           sessionId: SESSION,
           now: new Date(T0.getTime() + 30_000),
@@ -307,12 +322,7 @@ describe("the write of one cache file is under one short lock", () => {
         const started = Date.now();
         const result = refreshAnticipatoryCache(
           vault,
-          {
-            ...host(),
-            sessionId: SESSION,
-            now: T0,
-            ...flag,
-          },
+          { searchOperations, stampReads, ...host(), sessionId: SESSION, now: T0, ...flag },
           defaultConfigPath(),
         );
         expect(result.refreshed).toBe(false);
@@ -327,7 +337,7 @@ describe("the write of one cache file is under one short lock", () => {
     expect(
       refreshAnticipatoryCache(
         vault,
-        { ...host(), sessionId: SESSION, now: T0, queued: true },
+        { searchOperations, stampReads, ...host(), sessionId: SESSION, now: T0, queued: true },
         defaultConfigPath(),
       ).refreshed,
     ).toBe(true);
@@ -341,6 +351,8 @@ describe("readAnticipatoryContext", () => {
     refreshAnticipatoryCache(
       vault,
       {
+        searchOperations,
+        stampReads,
         ...host(),
         sessionId: "s-2",
         signalText: "warm topic",
@@ -351,6 +363,8 @@ describe("readAnticipatoryContext", () => {
     const read = readAnticipatoryContext(
       vault,
       {
+        searchOperations,
+        stampReads,
         ...host(),
         sessionId: "s-2",
         now: new Date(T0.getTime() + 10_000),
@@ -366,7 +380,7 @@ describe("readAnticipatoryContext", () => {
   test("falls back to a live pack on miss", () => {
     const read = readAnticipatoryContext(
       vault,
-      { ...host(), sessionId: "never-cached", now: T0 },
+      { searchOperations, stampReads, ...host(), sessionId: "never-cached", now: T0 },
       defaultConfigPath(),
     );
     expect(read.cache_state).toBe("miss");
@@ -374,10 +388,16 @@ describe("readAnticipatoryContext", () => {
   });
 
   test("falls back to a live pack when the cache is stale", () => {
-    refreshAnticipatoryCache(vault, { ...host(), sessionId: "s-3", now: T0 }, defaultConfigPath());
+    refreshAnticipatoryCache(
+      vault,
+      { searchOperations, stampReads, ...host(), sessionId: "s-3", now: T0 },
+      defaultConfigPath(),
+    );
     const read = readAnticipatoryContext(
       vault,
       {
+        searchOperations,
+        stampReads,
         ...host(),
         sessionId: "s-3",
         now: new Date(T0.getTime() + 10 * 60_000),
@@ -394,7 +414,7 @@ describe("readAnticipatoryContext", () => {
     writeFileSync(path, "not-json", "utf8");
     const read = readAnticipatoryContext(
       vault,
-      { ...host(), sessionId: "s-4", now: T0 },
+      { searchOperations, stampReads, ...host(), sessionId: "s-4", now: T0 },
       defaultConfigPath(),
     );
     expect(read.cache_state).toBe("miss");
@@ -425,7 +445,7 @@ describe("provenance stamp and validity window", () => {
     writePref("stamped", "a body", 1_700_000_000);
     refreshAnticipatoryCache(
       vault,
-      { ...host(), sessionId: "s-stamp", now: T0 },
+      { searchOperations, stampReads, ...host(), sessionId: "s-stamp", now: T0 },
       defaultConfigPath(),
     );
     const raw = JSON.parse(
@@ -440,13 +460,15 @@ describe("provenance stamp and validity window", () => {
     writePref("edited", "original body", 1_700_000_000);
     refreshAnticipatoryCache(
       vault,
-      { ...host(), sessionId: "s-edit", now: T0 },
+      { searchOperations, stampReads, ...host(), sessionId: "s-edit", now: T0 },
       defaultConfigPath(),
     );
     expect(
       readAnticipatoryContext(
         vault,
         {
+          searchOperations,
+          stampReads,
           ...host(),
           sessionId: "s-edit",
           now: new Date(T0.getTime() + 5_000),
@@ -459,6 +481,8 @@ describe("provenance stamp and validity window", () => {
     const read = readAnticipatoryContext(
       vault,
       {
+        searchOperations,
+        stampReads,
         ...host(),
         sessionId: "s-edit",
         now: new Date(T0.getTime() + 6_000),
@@ -474,13 +498,15 @@ describe("provenance stamp and validity window", () => {
     writePref("rebuilt", "original body", 1_700_000_000);
     refreshAnticipatoryCache(
       vault,
-      { ...host(), sessionId: "s-rebuild", now: T0 },
+      { searchOperations, stampReads, ...host(), sessionId: "s-rebuild", now: T0 },
       defaultConfigPath(),
     );
     writePref("rebuilt", "a rewritten body of a different length", 1_700_000_500);
     const refused = readAnticipatoryContext(
       vault,
       {
+        searchOperations,
+        stampReads,
         ...host(),
         sessionId: "s-rebuild",
         now: new Date(T0.getTime() + 6_000),
@@ -495,6 +521,8 @@ describe("provenance stamp and validity window", () => {
     const refreshed = refreshAnticipatoryCache(
       vault,
       {
+        searchOperations,
+        stampReads,
         ...host(),
         sessionId: "s-rebuild",
         now: new Date(T0.getTime() + 7_000),
@@ -505,6 +533,8 @@ describe("provenance stamp and validity window", () => {
     const read = readAnticipatoryContext(
       vault,
       {
+        searchOperations,
+        stampReads,
         ...host(),
         sessionId: "s-rebuild",
         now: new Date(T0.getTime() + 8_000),
@@ -525,6 +555,8 @@ describe("provenance stamp and validity window", () => {
     refreshAnticipatoryCache(
       vault,
       {
+        searchOperations,
+        stampReads,
         ...host(),
         sessionId: "s-expire",
         now: T0,
@@ -535,6 +567,8 @@ describe("provenance stamp and validity window", () => {
     const read = readAnticipatoryContext(
       vault,
       {
+        searchOperations,
+        stampReads,
         ...host(),
         sessionId: "s-expire",
         now: new Date(T0.getTime() + 61_000),
@@ -568,7 +602,7 @@ describe("provenance stamp and validity window", () => {
     );
     const read = readAnticipatoryContext(
       vault,
-      { ...host(), sessionId: "s-legacy", now: T0 },
+      { searchOperations, stampReads, ...host(), sessionId: "s-legacy", now: T0 },
       defaultConfigPath(),
     );
     expect(read.cache_state).toBe("miss");
@@ -595,7 +629,7 @@ describe("provenance stamp and validity window", () => {
     );
     const read = readAnticipatoryContext(
       vault,
-      { ...host(), sessionId: "s-unstamped", now: T0 },
+      { searchOperations, stampReads, ...host(), sessionId: "s-unstamped", now: T0 },
       defaultConfigPath(),
     );
     expect(read.cache_state).toBe("miss");
@@ -613,6 +647,8 @@ describe("hook integration", () => {
         prompt: "plain prompt with no markers",
       },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         ...host(),
         configPath: defaultConfigPath(),
@@ -623,7 +659,7 @@ describe("hook integration", () => {
     );
     const read = readAnticipatoryContext(
       vault,
-      { ...host(), sessionId: "hook-1", now: T0 },
+      { searchOperations, stampReads, ...host(), sessionId: "hook-1", now: T0 },
       defaultConfigPath(),
     );
     expect(read.cache_state).toBe("warm");
@@ -639,6 +675,8 @@ describe("hook integration", () => {
         prompt: "plain prompt",
       },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         ...host(),
         configPath: defaultConfigPath(),
@@ -650,7 +688,7 @@ describe("hook integration", () => {
     );
     const read = readAnticipatoryContext(
       vault,
-      { ...host(), sessionId: "hook-2", now: T0 },
+      { searchOperations, stampReads, ...host(), sessionId: "hook-2", now: T0 },
       defaultConfigPath(),
     );
     expect(read.cache_state).toBe("miss");
@@ -672,7 +710,7 @@ describe("owner scope in the cache key", () => {
   test("a hook-warmed cache is warm for a scoped MCP read under the default gate", () => {
     const warmed = refreshAnticipatoryCache(
       vault,
-      { ...host(), sessionId: "s-scope", now: T0 },
+      { searchOperations, stampReads, ...host(), sessionId: "s-scope", now: T0 },
       defaultConfigPath(),
     );
     expect(warmed.refreshed).toBe(true);
@@ -680,6 +718,8 @@ describe("owner scope in the cache key", () => {
     const read = readAnticipatoryContext(
       vault,
       {
+        searchOperations,
+        stampReads,
         ...host(),
         sessionId: "s-scope",
         now: T0,
@@ -699,7 +739,7 @@ describe("owner scope in the cache key", () => {
   test("a second scoped read does not rebuild what the first one already had", () => {
     refreshAnticipatoryCache(
       vault,
-      { ...host(), sessionId: "s-twice", now: T0 },
+      { searchOperations, stampReads, ...host(), sessionId: "s-twice", now: T0 },
       defaultConfigPath(),
     );
     for (const scope of ["agent-a", "agent-b"]) {
@@ -707,6 +747,8 @@ describe("owner scope in the cache key", () => {
         readAnticipatoryContext(
           vault,
           {
+            searchOperations,
+            stampReads,
             ...host(),
             sessionId: "s-twice",
             now: T0,
@@ -747,7 +789,7 @@ describe("window-derived default budget", () => {
     writeContextWindow("schema_version: 1\ncontext:\n  window_tokens: 1000000\n");
     const result = refreshAnticipatoryCache(
       vault,
-      { ...host(), sessionId: "s-win", now: T0 },
+      { searchOperations, stampReads, ...host(), sessionId: "s-win", now: T0 },
       defaultConfigPath(),
     );
     expect(result.refreshed).toBe(true);
@@ -762,7 +804,7 @@ describe("window-derived default budget", () => {
     writeContextWindow("schema_version: 1\ncontext:\n  window_tokens: 100000\n");
     const result = refreshAnticipatoryCache(
       vault,
-      { ...host(), sessionId: "s-floor", now: T0 },
+      { searchOperations, stampReads, ...host(), sessionId: "s-floor", now: T0 },
       defaultConfigPath(),
     );
     // At the floor the derivation answered with the historical constant,
@@ -781,7 +823,7 @@ describe("window-derived default budget", () => {
     try {
       const result = refreshAnticipatoryCache(
         vault,
-        { ...host(), sessionId: "s-env", now: T0 },
+        { searchOperations, stampReads, ...host(), sessionId: "s-env", now: T0 },
         defaultConfigPath(),
       );
       expect(result.derivedMaxTokens).toBe(5_000);
@@ -794,12 +836,7 @@ describe("window-derived default budget", () => {
     writeContextWindow("schema_version: 1\ncontext:\n  window_tokens: 1000000\n");
     const result = refreshAnticipatoryCache(
       vault,
-      {
-        ...host(),
-        sessionId: "s-explicit",
-        now: T0,
-        maxTokens: 500,
-      },
+      { searchOperations, stampReads, ...host(), sessionId: "s-explicit", now: T0, maxTokens: 500 },
       defaultConfigPath(),
     );
     expect(result.derivedMaxTokens).toBeUndefined();
@@ -812,7 +849,7 @@ describe("window-derived default budget", () => {
   test("nothing resolvable keeps the 2_000 default byte-identically", () => {
     const result = refreshAnticipatoryCache(
       vault,
-      { ...host(), sessionId: "s-default", now: T0 },
+      { searchOperations, stampReads, ...host(), sessionId: "s-default", now: T0 },
       defaultConfigPath(),
     );
     expect(result.derivedMaxTokens).toBeUndefined();
@@ -826,7 +863,7 @@ describe("window-derived default budget", () => {
     writeContextWindow("schema_version: 1\ncontext:\n  window_tokens: not-a-number\n");
     const result = refreshAnticipatoryCache(
       vault,
-      { ...host(), sessionId: "s-broken", now: T0 },
+      { searchOperations, stampReads, ...host(), sessionId: "s-broken", now: T0 },
       defaultConfigPath(),
     );
     // The derivation channel never answers for an unreadable config - no
@@ -842,12 +879,14 @@ describe("window-derived default budget", () => {
     writeContextWindow("schema_version: 1\ncontext:\n  window_tokens: 1000000\n");
     refreshAnticipatoryCache(
       vault,
-      { ...host(), sessionId: "s-read", now: T0 },
+      { searchOperations, stampReads, ...host(), sessionId: "s-read", now: T0 },
       defaultConfigPath(),
     );
     const read = readAnticipatoryContext(
       vault,
       {
+        searchOperations,
+        stampReads,
         ...host(),
         sessionId: "s-read",
         now: new Date(T0.getTime() + 10_000),

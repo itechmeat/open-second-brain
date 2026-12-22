@@ -92,7 +92,8 @@ import {
 } from "../../src/core/brain/types.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
-import { indexVault, resolveSearchConfig } from "../../src/core/search/search-config.ts";
+import { indexVault } from "../../src/core/search/indexer.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { PROGRESS_META_KEY } from "../../src/mcp/progress.ts";
@@ -120,6 +121,7 @@ import {
 } from "../helpers/tool-probe-catalogue.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 const PROBE_PROGRESS = "probe-token";
 
@@ -306,6 +308,7 @@ async function seedReservedFixture(): Promise<void> {
 
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -407,6 +410,7 @@ function reservedChunkId(vaultDir: string): number {
   // Resolved synchronously off the index the fixture just built: the
   // reserved note is the only one carrying the marker in its path.
   const config = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: vaultDir,
@@ -637,6 +641,7 @@ test("a federated caller is bound by the same rule on every origin", async () =>
   );
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: external,

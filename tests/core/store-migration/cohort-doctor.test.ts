@@ -30,7 +30,8 @@ import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 // Tests here run full migrations and the doctor, seconds each on a loaded
 // machine; see tests/helpers/cli-timeout.ts.
@@ -65,6 +66,7 @@ describe("doctor on the migration cohort", () => {
     const result = runDoctor(
       a.vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -94,6 +96,7 @@ describe("doctor on the migration cohort", () => {
     const result = runDoctor(
       a.vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -123,6 +126,7 @@ describe("doctor on the migration cohort", () => {
       runDoctor(
         a.vault,
         {
+          searchOperations,
           policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
@@ -146,6 +150,7 @@ describe("doctor on the migration cohort", () => {
       runDoctor(
         a.vault,
         {
+          searchOperations,
           policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
@@ -170,7 +175,7 @@ describe("the store status block on the migration cohort", () => {
     setSilenceDays(a, 10);
     const block = buildStoreStatusBlock(
       { vault: a.vault, configPath: null },
-      { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+      { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     const migration = block["migration"] as Record<string, unknown>;
@@ -192,7 +197,7 @@ describe("the store status block on the migration cohort", () => {
     a.use();
     const block = buildStoreStatusBlock(
       { vault: a.vault, configPath: null },
-      { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+      { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect((block["migration"] as Record<string, unknown>)["cohort"]).toBeNull();

@@ -1,16 +1,19 @@
+import { summarizeRecallTelemetry } from "../../../core/search/recall-telemetry.ts";
 import {
-  isRecallChannel,
   isRecallTelemetryMode,
   isRecallTelemetryStatus,
   listRecallTelemetry,
-  RECALL_CHANNELS,
   RECALL_TELEMETRY_MODES,
   RECALL_TELEMETRY_STATUSES,
-  summarizeRecallTelemetry,
   type RecallTelemetryFilter,
-} from "../../../core/search/recall-telemetry.ts";
+} from "../../../core/audit/continuity/telemetry-facts.ts";
 import { computeDeadWeight, DEAD_WEIGHT_MAX_LIMIT } from "../../../core/upkeep/dead-weight.ts";
-import { listGateTelemetry, summarizeGateTelemetry } from "../../../core/audit/gate-telemetry.ts";
+import {
+  listGateTelemetry,
+  summarizeGateTelemetry,
+  isRecallChannel,
+  RECALL_CHANNELS,
+} from "../../../core/audit/gate-telemetry.ts";
 import { computeMemoryCostMeter } from "../../../core/audit/memory-cost-meter.ts";
 import { CliError, brainVerbContext, parse } from "../helpers.ts";
 

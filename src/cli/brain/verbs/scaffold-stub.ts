@@ -14,6 +14,7 @@
  */
 
 import { absoluteVaultRoot } from "../../../core/runtime/connection-context.ts";
+import { searchConfigOperations } from "../../helpers.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import type { ScaffoldStubResult } from "../../../core/brain/notes/index.ts";
@@ -113,9 +114,12 @@ export async function cmdBrainScaffoldStub(argv: string[]): Promise<number> {
       }
       const scan = await listDanglingTargets(
         vault,
-        limit === null
-          ? { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() }
-          : { limit, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+        {
+          ...(limit === null ? {} : { limit }),
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          searchOperations: await searchConfigOperations(config),
+        },
         config,
       );
       if (wantsJson) okJson(renderScanJson(scan));

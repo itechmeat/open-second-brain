@@ -5,6 +5,7 @@
  */
 
 import { readFileSync } from "node:fs";
+import { searchConfigOperations } from "../../helpers.ts";
 import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../../../core/fs-atomic.ts";
@@ -17,7 +18,15 @@ import {
 import { resolveSearchConfig } from "../../../core/search/search-config.ts";
 import { walkVault } from "../../../core/search/walker.ts";
 import { assertVaultIdentityForWrite } from "../../../core/brain/vault-identity.ts";
-import { fail, normalizeFlagString, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
+import {
+  fail,
+  normalizeFlagString,
+  ok,
+  okJson,
+  parse,
+  policyGroups,
+  resolveBrainVault,
+} from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
@@ -69,12 +78,13 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
       platformDirsEnv: processDirsEnv(),
       vault,
       configPath: config,
+      searchOperations: await searchConfigOperations(config),
     });
 
     // Known pages: every .md in the vault (ignore-rule aware), as
     // vault-relative paths without the extension.
     const files: Array<{ absPath: string; relPath: string }> = [];
-    for (const file of walkVault(searchConfig)) {
+    for (const file of walkVault(searchConfig, await policyGroups("scope"))) {
       files.push({ absPath: file.absPath, relPath: file.relPath });
     }
     const knownPaths = files.map((f) =>

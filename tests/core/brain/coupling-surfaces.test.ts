@@ -32,6 +32,7 @@ import { scanBrain } from "../../../src/core/dream/dream-scan.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { recordReads } from "../../helpers/search-ports.ts";
 
 let vault: string;
 let configHome: string;
@@ -110,21 +111,21 @@ describe("recall by topic", () => {
     writePreferencePage("pref-new", "alpha-v2");
     writeRetired("ret-old", { topic: "alpha", supersededBy: "pref-new" });
 
-    const out = queryByRuleTopic(vault, "alpha");
+    const out = queryByRuleTopic(vault, "alpha", recordReads);
     expect(out.preference?.id).toBe("ret-old");
   });
 
   test("a retired record whose correction is unresolved is dropped fail-closed", () => {
     writeRetired("ret-dangling", { topic: "beta", supersededBy: "pref-ghost" });
 
-    const out = queryByRuleTopic(vault, "beta");
+    const out = queryByRuleTopic(vault, "beta", recordReads);
     expect(out.preference).toBeNull();
   });
 
   test("a retired record with no successor pointer keeps today's behavior", () => {
     writeRetired("ret-plain", { topic: "gamma" });
 
-    const out = queryByRuleTopic(vault, "gamma");
+    const out = queryByRuleTopic(vault, "gamma", recordReads);
     expect(out.preference?.id).toBe("ret-plain");
   });
 
@@ -132,7 +133,7 @@ describe("recall by topic", () => {
     writePreferencePage("pref-new", "delta-v2");
     writeRetired("ret-dead", { topic: "delta", supersededBy: "pref-new", tombstoned: true });
 
-    const out = queryByRuleTopic(vault, "delta");
+    const out = queryByRuleTopic(vault, "delta", recordReads);
     expect(out.preference).toBeNull();
   });
 
@@ -140,7 +141,7 @@ describe("recall by topic", () => {
     writePreferencePage("pref-new", "alpha-v2");
     writeRetired("ret-old", { topic: "alpha", supersededBy: "pref-new" });
 
-    const out = queryByRuleTopic(vault, "alpha-v2");
+    const out = queryByRuleTopic(vault, "alpha-v2", recordReads);
     expect(out.preference?.id).toBe("pref-new");
   });
 });

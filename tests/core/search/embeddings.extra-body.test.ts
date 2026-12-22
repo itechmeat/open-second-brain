@@ -25,6 +25,7 @@ import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 let server: FakeHttp;
 let tmp: string;
@@ -81,6 +82,7 @@ function resolveWith(lines: string[], envValue?: string): ResolvedSearchConfig {
   writeFileSync(configPath, [`vault: "${tmp}"`, ...lines, ""].join("\n"));
   if (envValue !== undefined) process.env[EXTRA_BODY_ENV] = envValue;
   return resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: tmp,
@@ -260,6 +262,7 @@ function overrideRefusal(semantic: Partial<ResolvedEmbeddingConfig>): SearchErro
   writeFileSync(configPath, [`vault: "${tmp}"`, ""].join("\n"));
   try {
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: tmp,
@@ -327,7 +330,7 @@ test("a disabled provider accepts an extra body and builds a provider that sends
     `${EXTRA_BODY_KEY}: {"user": "x"}`,
   ]);
   expect(resolved.semantic.provider).toBe("disabled");
-  const provider = makeProvider(resolved.semantic);
+  const provider = makeProvider({ ...resolved.semantic, configPath: null });
   expect(provider.producesVectors).toBe(false);
   await expect(provider.embed(["hello"])).rejects.toMatchObject({ code: "EMBEDDING_DISABLED" });
 });

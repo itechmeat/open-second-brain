@@ -18,6 +18,8 @@
  */
 
 import { createHash } from "node:crypto";
+import type { SearchConfigOperations } from "../search/types.ts";
+import { SEARCH_CONFIG_MEMBERS } from "../search/search-config.ts";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 
@@ -29,7 +31,11 @@ import { packContext, type ContextPackItem } from "./context-pack.ts";
 import { resolveModelContextWindowTokens } from "../brain/model-window.ts";
 import { readLineageLedger } from "../audit/lineage/ledger.ts";
 import { packStampRefusal, type ContextPackStamp } from "../brain/pack-stamp.ts";
-import { packStampTokens } from "../search/pack-stamp.ts";
+import {
+  packStampTokens,
+  PACK_STAMP_READ_MEMBERS,
+  type PackStampReads,
+} from "../search/pack-stamp.ts";
 import { resolveOwnerScopeDelivery } from "../rules/preferences-collect.ts";
 import { resolveSessionLineage } from "../audit/lineage/resolve.ts";
 import { BRAIN_ANTICIPATORY_REL } from "../brain/path-constants.ts";
@@ -42,7 +48,11 @@ import { loadBrainConfig, loadIntegrityConfigSafe } from "../brain/policy/config
 import { machineStatePath } from "../state/machine-state.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import {
+  MissingOperationError,
+  requirePolicyOperations,
+  type PlatformDirsEnv,
+} from "../paths/index.ts";
 
 /**
  * Cache-file schema token. Bumped to `v2` by context-integrity-gates
@@ -88,6 +98,10 @@ export interface AnticipatoryContext {
 }
 
 export interface RefreshAnticipatoryCacheInput {
+  /** The setting and rule page reads the provenance stamp takes from its caller. */
+  readonly stampReads: PackStampReads;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly sessionId: string;
@@ -143,6 +157,10 @@ export interface RefreshAnticipatoryCacheResult {
 export type AnticipatoryCacheState = "warm" | "stale" | "miss";
 
 export interface ReadAnticipatoryContextInput {
+  /** The setting and rule page reads the provenance stamp takes from its caller. */
+  readonly stampReads: PackStampReads;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly sessionId: string;
@@ -313,6 +331,10 @@ function isCacheStamp(value: unknown): value is CacheStamp {
 }
 
 interface BuildBundleInput {
+  /** The setting and rule page reads the provenance stamp takes from its caller. */
+  readonly stampReads: PackStampReads;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly sessionId: string;
@@ -342,6 +364,8 @@ function buildBundle(vault: string, input: BuildBundleInput): BuiltBundle {
       ...(input.agentScope !== undefined ? { agentScope: input.agentScope } : {}),
       ...(input.visible !== undefined ? { visible: input.visible } : {}),
       stamp: {
+        reads: input.stampReads,
+        searchOperations: input.searchOperations,
         now: input.now,
         protectToOwner: input.protectToOwner,
         platformDirsEnv: input.platformDirsEnv,
@@ -374,14 +398,20 @@ function buildBundle(vault: string, input: BuildBundleInput): BuiltBundle {
 function cacheRefusal(
   vault: string,
   cached: CacheFile,
-  now: Date,
-  protectToOwner: OwnerProtection,
-  platformDirsEnv: PlatformDirsEnv,
+  input: Pick<
+    ReadAnticipatoryContextInput,
+    "now" | "platformDirsEnv" | "protectToOwner" | "searchOperations" | "stampReads"
+  >,
 ): string | null {
   return packStampRefusal(
     fromCacheStamp(cached.stamp),
-    packStampTokens(vault, { protectToOwner, platformDirsEnv }),
-    now,
+    packStampTokens(vault, {
+      reads: input.stampReads,
+      searchOperations: input.searchOperations,
+      protectToOwner: input.protectToOwner,
+      platformDirsEnv: input.platformDirsEnv,
+    }),
+    input.now,
   );
 }
 
@@ -463,6 +493,12 @@ export function refreshAnticipatoryCache(
   input: RefreshAnticipatoryCacheInput,
   configPath: string,
 ): RefreshAnticipatoryCacheResult {
+  requirePolicyOperations(input?.stampReads, PACK_STAMP_READ_MEMBERS, "refreshAnticipatoryCache");
+  requirePolicyOperations(
+    input.searchOperations,
+    SEARCH_CONFIG_MEMBERS.always,
+    "refreshAnticipatoryCache",
+  );
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
   const rootId = resolveRootId(vault, input.sessionId);
@@ -500,14 +536,15 @@ export function refreshAnticipatoryCache(
         Number.isFinite(age) &&
         age >= 0 &&
         age < ttlMs &&
-        cacheRefusal(vault, existing, input.now, input.protectToOwner, input.platformDirsEnv) ===
-          null
+        cacheRefusal(vault, existing, input) === null
       ) {
         return notRefreshed();
       }
     }
     const bundle = buildBundle(vault, {
       configPath: configPath,
+      stampReads: input.stampReads,
+      searchOperations: input.searchOperations,
       protectToOwner: input.protectToOwner,
       platformDirsEnv: input.platformDirsEnv,
       sessionId: input.sessionId,
@@ -562,7 +599,8 @@ export function refreshAnticipatoryCache(
       path,
       ...disclosure,
     });
-  } catch {
+  } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     return notRefreshed();
   }
 }
@@ -585,6 +623,12 @@ export function readAnticipatoryContext(
   input: ReadAnticipatoryContextInput,
   configPath: string,
 ): ReadAnticipatoryContextResult {
+  requirePolicyOperations(input?.stampReads, PACK_STAMP_READ_MEMBERS, "readAnticipatoryContext");
+  requirePolicyOperations(
+    input.searchOperations,
+    SEARCH_CONFIG_MEMBERS.always,
+    "readAnticipatoryContext",
+  );
   const rootId = resolveRootId(vault, input.sessionId);
   const path = anticipatoryCachePath(vault, configPath, rootId, input.agentScope);
   const ttlMs = (input.ttlSeconds ?? DEFAULT_ANTICIPATORY_TTL_SECONDS) * 1_000;
@@ -600,13 +644,7 @@ export function readAnticipatoryContext(
       // whether the persisted bundle still describes this vault, and an
       // expired window decides when a bundle stops being servable even
       // if nothing observable drifted.
-      const refusal = cacheRefusal(
-        vault,
-        cached,
-        input.now,
-        input.protectToOwner,
-        input.platformDirsEnv,
-      );
+      const refusal = cacheRefusal(vault, cached, input);
       if (refusal === null) {
         return Object.freeze({
           cache_state: "warm" as const,
@@ -622,6 +660,8 @@ export function readAnticipatoryContext(
         cache_refusal: refusal,
         context: buildBundle(vault, {
           configPath: configPath,
+          stampReads: input.stampReads,
+          searchOperations: input.searchOperations,
           protectToOwner: input.protectToOwner,
           platformDirsEnv: input.platformDirsEnv,
           sessionId: input.sessionId,
@@ -638,6 +678,8 @@ export function readAnticipatoryContext(
       root_session_id: rootId,
       context: buildBundle(vault, {
         configPath: configPath,
+        stampReads: input.stampReads,
+        searchOperations: input.searchOperations,
         protectToOwner: input.protectToOwner,
         platformDirsEnv: input.platformDirsEnv,
         sessionId: input.sessionId,
@@ -654,6 +696,8 @@ export function readAnticipatoryContext(
     root_session_id: rootId,
     context: buildBundle(vault, {
       configPath: configPath,
+      stampReads: input.stampReads,
+      searchOperations: input.searchOperations,
       protectToOwner: input.protectToOwner,
       platformDirsEnv: input.platformDirsEnv,
       sessionId: input.sessionId,
@@ -689,6 +733,16 @@ export function buildReaderAnticipatoryContext(
   input: BuildReaderAnticipatoryContextInput,
   configPath: string,
 ): ReadAnticipatoryContextResult {
+  requirePolicyOperations(
+    input?.stampReads,
+    PACK_STAMP_READ_MEMBERS,
+    "buildReaderAnticipatoryContext",
+  );
+  requirePolicyOperations(
+    input.searchOperations,
+    SEARCH_CONFIG_MEMBERS.always,
+    "buildReaderAnticipatoryContext",
+  );
   const rootId = resolveRootId(vault, input.sessionId);
   const signal = input.signalText?.trim();
   const derived = input.maxTokens === undefined ? deriveWindowBudget(vault, configPath) : undefined;
@@ -697,6 +751,8 @@ export function buildReaderAnticipatoryContext(
     root_session_id: rootId,
     context: buildBundle(vault, {
       configPath: configPath,
+      stampReads: input.stampReads,
+      searchOperations: input.searchOperations,
       protectToOwner: input.protectToOwner,
       platformDirsEnv: input.platformDirsEnv,
       sessionId: input.sessionId,

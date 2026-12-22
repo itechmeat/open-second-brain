@@ -39,6 +39,7 @@ import { startFakeHttp, type FakeHttp } from "../helpers/fake-http.ts";
 import { sqliteVecLoadable } from "../helpers/sqlite-vec.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 const QUERY = "lattice widgets";
 
@@ -133,6 +134,7 @@ async function indexOneEmbeddedNote(): Promise<void> {
   writeMd("notes/a.md", `# A\n\n${QUERY} in a note with vectors.\n`);
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -150,6 +152,7 @@ async function indexOneEmbeddedNote(): Promise<void> {
 async function tamper(edit: (store: Store) => void): Promise<void> {
   const store = await Store.open(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,

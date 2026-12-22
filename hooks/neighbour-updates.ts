@@ -79,7 +79,7 @@ import { readTopicsOf } from "../src/core/topics/read.ts";
 import { armProcessCeiling, decisionWaitMs, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { readHookStamp, updateHookState } from "./lib/session-state.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
-import { resolveHookTarget } from "./lib/hook-vault.ts";
+import { resolveHookTarget, searchConfigOperations } from "./lib/hook-vault.ts";
 import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
@@ -128,6 +128,7 @@ async function main(): Promise<void> {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: target.hasVault ? target.vault : null,
+      searchOperations: await searchConfigOperations(defaultConfigPath()),
     });
     const device = readDeviceId();
     if (device === null || device === "") return;
@@ -458,7 +459,7 @@ function readIndexView(
   ownLimit: number,
 ): { readonly watermark: string | undefined; readonly own: NeighbourRecordRow[] } | null {
   try {
-    const storePath = probeIndexedStore(resolveConfiguredStoreRoot().root);
+    const storePath = probeIndexedStore(resolveConfiguredStoreRoot().root, processDirsEnv());
     if (storePath === null) return null;
     const dbPath = storeIndexPath(storePath, config.vault ?? null);
     if (!existsSync(dbPath)) return null;
@@ -493,7 +494,7 @@ function indexRows(
   if (ids.length === 0) return [];
   try {
     const storeRootPath = resolveConfiguredStoreRoot().root;
-    const storePath = probeIndexedStore(storeRootPath);
+    const storePath = probeIndexedStore(storeRootPath, processDirsEnv());
     if (storePath === null) return null;
     const dbPath = storeIndexPath(storePath, config.vault ?? null);
     const db = new Database(dbPath, { readonly: true });

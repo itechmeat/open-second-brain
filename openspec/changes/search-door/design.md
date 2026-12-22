@@ -54,7 +54,8 @@ A search must not load the wide groups that hold the members it reads, such as t
 | Handle | Group | Members | Files |
 | --- | --- | --- | --- |
 | rules | `retrieval` | `RETRIEVAL_TRUST_EXCLUSION_REASON`, `classifyRetrievalTrust`, `collectTrustGateRefusals`, `trustGateAdjuster`, `RETRIEVAL_TRUST_REFUSAL_LANE`, `buildMemoryTrustAssessment`, `buildRetrievalDecisionTrace` | `trust/retrieval-gate.ts`, `trust/retrieval-receipts.ts` |
-| rules | `recordReads` | `memoryFolderPages`, `memoryPageNamed`, `parsePreferenceMeta`, `parseRetiredMeta`, `parsePinned`, `parseSignalPage`, `listPreferenceFiles`, `buildChainLookup`, `filterExpired`, `isExpired` | `memory-pages.ts`, `preference.ts`, `signal.ts`, `preferences-collect.ts`, `lifecycle/tombstone-read.ts`, `expiration.ts` |
+| rules | `recordReads` | `memoryFolderPages`, `memoryPageNamed`, `parsePreferenceMeta`, `parseRetiredMeta`, `parseSignalPage`, `listPreferenceFiles`, `buildChainLookup`, `filterExpired`, `isExpired` | `memory-pages.ts`, `preference.ts`, `signal.ts`, `preferences-collect.ts`, `lifecycle/tombstone-read.ts`, `expiration.ts` |
+| rules | `pinnedRead` | `parsePinned`, for an index run, which loads no other reader of `recordReads` | `preference.ts` |
 | claims | `entityReads` | `listEntities`, `resolvePersonDerivedIndex`, `ENTITY_STATUS_SCOPE`, `entityStatusInScope`, `normalizeEntityName`, `derivePersonNameVariants`, `isPersonCategory`, `personNameComparisonForm` | `entities/registry.ts`, `entities/status-scope.ts`, `entities/canonical.ts`, `entities/person-variants.ts` |
 | policy | `settingReads` | `loadIntegrityConfigSafe`, `readBrainSettingsFromStore`, `readSettingsInStore` (the function `brainSettingsFromStore` of `load.ts`, which takes its vault and configuration path; the handle's member of that name is bound to the handle) | `load.ts`, `settings-source.ts` |
 | policy | `checkpoint` | `throwIfAborted` | `safeguard.ts`, which the door already loads |
@@ -65,9 +66,9 @@ The pack stamp takes `listPreferenceFiles` from `recordReads`. The two hooks tha
 
 The policy handle wraps each member of a group in the check that refuses a closed handle. A composer therefore never closes the handle while a configuration or an operations value that carries its members is in use.
 
-**The decision model door becomes light.** It exports values eagerly today. Its closure of 254 files would land at every hook that resolves a search configuration with `search_rerank_kind` set to `decision-model`. It takes the shape of the other light doors: `openDecisionModel`, types, and groups that follow its callers, among them `config` (`resolveDecisionModelConfig`, `decisionThresholdsPathFor`, `decisionModelModeFor`) and `rerank` (what `rerank/decision-model.ts` reads). Six shipped files import its values now and take their groups at their demand points: `src/cli/decision-model.ts`, `src/cli/brain/verbs/extract-signals.ts`, `src/core/claims/label-suggest.ts`, `src/core/claims/tension-verdicts.ts`, `src/core/rules/extract-signals-prefilter.ts` and `src/mcp/brain/extract-tools.ts`. The three files of claims and rules take the members they read as parameters where the reader is synchronous. `extract-signals-prefilter.ts` also calls `decisionTokenImpactSource` while its file loads; `EXTRACT_PREFILTER_TOKEN_SOURCE` becomes the literal `decision_model:extract_prefilter`, and a test holds it equal to the result of that function.
+**The decision model door becomes light.** It exported values eagerly on the base. Its closure of 254 files would land at every hook that resolves a search configuration with `search_rerank_kind` set to `decision-model`. It takes the shape of the other light doors: `openDecisionModel`, types, and groups that follow its callers, among them `config` (`resolveDecisionModelConfig`, `decisionThresholdsPathFor`, `decisionModelModeFor`) and `rerank` (what `rerank/decision-model.ts` reads). Six shipped files import its values now and take their groups at their demand points: `src/cli/decision-model.ts`, `src/cli/brain/verbs/extract-signals.ts`, `src/core/claims/label-suggest.ts`, `src/core/claims/tension-verdicts.ts`, `src/core/rules/extract-signals-prefilter.ts` and `src/mcp/brain/extract-tools.ts`. The three files of claims and rules take the members they read as parameters where the reader is synchronous. `extract-signals-prefilter.ts` also calls `decisionTokenImpactSource` while its file loads; `EXTRACT_PREFILTER_TOKEN_SOURCE` becomes the literal `decision_model:extract_prefilter`, and a test holds it equal to the result of that function.
 
-**The secrets door stays eager** and is loaded only where a value needs it. No synchronous forwarder is used: rule L1 admits no new `require` under `src`. Search exports one synchronous predicate, `searchConfigNeeds`, beside the resolver. It discovers the configuration the resolver would read and answers two questions:
+**The secrets door stays eager** and is loaded only where a value needs it. No synchronous forwarder is used: rule L1 admits no new `require` under `src`. Search exports one synchronous predicate, `searchConfigNeeds(configPath)`, beside the resolver. It discovers the configuration the resolver would read, reads the environment through the one function of the file the resolver reads it through, and answers two questions:
 
 - `custody`: some value of that configuration or of the environment is a secret reference, or an embedding or rerank provider is configured whose name is not built in;
 - `decision`: the rerank kind is `decision-model`.
@@ -89,9 +90,9 @@ Every port is a `Pick` over the group types of the owner's door, with `readDevic
 | P5 `SearchReadOperations` | The rules group `retrieval`; the claims group `entityReads` and `loadSchemaPack`; the link graph group `snapshot` | The synchronous stages: `post-rank.ts`, `relational-arm.ts`, `query-shape.ts`, `query-expansion.ts`, `entity-alias.ts`, `graph-prepass.ts`, `result-filters.ts` | `search`, which composes it for its inner run |
 | P6 `IndexRunOperations` | P2, `pathCovers`, `throwIfAborted`, `loadSchemaPack`, `parsePinned` | The passes of `indexer.ts` | `indexVault`, `reindexVault` and `indexRootCoverage`, which compose it for their inner runs |
 
-1. **Why P5 and P6 are composed inside.** `search` and `indexVault` are asynchronous and are the points where the operations run. `probeRetrievalCorpus` of `pipeline/outcome.ts` already opens doors in that way. Passing the values from every caller would change 20 shipped and 648 test calls of `search` and would load the groups before a request is known to be valid. Each public function therefore has two steps. `search` validates the request, composes P5 with one function of `pipeline/request.ts`, and calls the inner function `runSearch(config, options, operations)`, whose operations parameter is required and checked before the index opens. `indexVault`, `reindexVault` and `indexRootCoverage` call inner functions of the same form. The inner functions are production code on every path; a test that removes a member calls them, and no parameter exists for tests only. The link graph group is loaded only for a request that needs the snapshot.
+1. **Why P5 and P6 are composed inside.** `search` and `indexVault` are asynchronous and are the points where the operations run. `probeRetrievalCorpus` of `pipeline/outcome.ts` already opens doors in that way. Passing the values from every caller would change 20 shipped and 648 test calls of `search` and would load the groups before a request is known to be valid. Each public function therefore has two steps. `search` validates the request, composes P5 with one function of `pipeline/request.ts`, and calls the inner function `runSearch(request, opts, operations)`, whose operations parameter is required and checked before the index opens. `indexVault`, `reindexVault` and `indexRootCoverage` call inner functions of the same form. The inner functions are production code on every path; a test that removes a member calls them, and no parameter exists for tests only. The link graph group is loaded only for a request that needs the snapshot.
 2. **Operations with one demand point load there.** `Store.open` awaits the policy group `settingReads` only when the semantic lane is on and the stored stamps differ from the running ones; `applyDecisionModelRerank` awaits the group `rerank`; `loadBeliefSemanticRelevance` the claims group `beliefs`; `planRead` the group `snapshot`. `buildRetrievalPlan` is synchronous and takes `loadSchemaPack` from its callers.
-3. **Who composes P1.** Three functions build the value: one in `src/cli/brain/helpers.ts` for commands, one in `src/mcp/rule-claims-operations.ts` for tools, one in `hooks/lib/hook-vault.ts` for hooks. The background reindex child builds it for itself through the first. The direct callers, among them `src/cli/search/helpers.ts`, the query and rerank evaluation verbs, `src/cli/onboarding.ts`, `src/mcp/search-tools.ts`, the doctor verb and `hooks/hygiene-digest.ts`, await a composer and pass its value on; none builds one. Outside those three functions no shipped file writes an object of this type. The prompt hook passes `skipDecisionModelRerank`, so it never loads the group `rerank`.
+3. **Who composes P1.** Three functions build the value: one in `src/cli/helpers.ts` for commands, which every command loads already, one in `src/mcp/rule-claims-operations.ts` for tools, one in `hooks/lib/hook-vault.ts` for hooks. The background reindex child builds it for itself through the first. The direct callers, among them `src/cli/search/helpers.ts`, the query and rerank evaluation verbs, `src/cli/onboarding.ts`, `src/mcp/search-tools.ts`, the doctor verb and `hooks/hygiene-digest.ts`, await a composer and pass its value on; none builds one. Outside those three functions no shipped file writes an object of this type. The prompt hook passes `skipDecisionModelRerank`, so it never loads the group `rerank`.
 4. **The resolved configuration carries P1** as it carries `ownerProtection`, `platformDirsEnv` and `resolveSecret` now, so the child check of a background build resolves again without a new parameter. A linked vault is resolved with the configuration file and environment of the request, on which alone both answers depend, so the carried value holds what it needs. When `custody` does not hold, the carried `resolveSecret` raises `MissingOperationError` naming `resolveNamedSecret`; a value that is no reference never reaches it.
 5. **Synchronous callers.** Each takes P1 from its caller beside `protectToOwner`; the asynchronous entry composes it.
 
@@ -101,12 +102,13 @@ Every port is a `Pick` over the group types of the owner's door, with `readDevic
 | `collectRuntimeNoticesJudged` | `hooks/active-inject.ts` and `hooks/subagent-inject.ts` before they call `assembleActiveContext`, the onboarding verb, and the server for `src/mcp/tools.ts` |
 | `indexBlock` of `store-status.ts`, `measureDataOwnership`, `buildOnboardingChecklist`, `searchIndexExists` | the status, install, bootstrap, init and onboarding commands |
 | `resolveConfig` and `resolveParkedTarget` of `src/cli/search/helpers.ts` | the search verbs |
-| The two duplicate detectors, through `runHygieneScan` | the hygiene verb and tool, the operator snapshot, `hooks/hygiene-digest.ts` |
+| The two semantic duplicate detectors | their callers; `runHygieneScan` runs the lexical ones, which resolve no configuration, so it takes no port, and `hooks/hygiene-digest.ts` composes P1 for its link measurement |
 | `packIndexPath` of `pack-stamp.ts`, through `packContext` and `refreshAnticipatoryCache` | the context pack and anticipate commands and tools, `hooks/session-capture.ts`, the session lifecycle |
 | `decisionAnswerableFor` | the context pack and recall gate tools |
 | The `lint` report of `src/mcp/schema-tools.ts` | the handler itself, whose type already admits a promise |
 
-6. **Which binding a composer passes.** A presence check cannot tell a permissive function from the real one, and visibility and custody depend on both. For each of the three composers a test asserts that `resolveNamedSecret` and `resolveMergedValue` are the bindings of the secrets door. The policy handle wraps its members for each handle, so identity cannot be observed there; for `resolveVaultScope` and P2 the test resolves and walks a vault with an excluded folder and requires the result of the policy door itself. A census in the door test allows the names of P1 and P2 to be taken only from those doors.
+6. **Which binding a composer passes.** A presence check cannot tell a permissive function from the real one, and visibility and custody depend on both. For each of the three composers a test asserts that `resolveNamedSecret` and `resolveMergedValue` are the bindings of the secrets door. The policy handle wraps its members for each handle, so identity cannot be observed there; for `resolveVaultScope` and P2 the test resolves and walks a vault with an excluded folder and requires the result of the policy door itself. A census in the same test allows the names of P1 and P2 to be taken only from those doors.
+7. **A bundle for the write routes.** `noteRefreshOperations(searchOperations)` of `post-write-refresh.ts` replaces the constant the note commands and tools passed, and checks the members it closes over.
 
 ## Decision 5. How a missing operation surfaces (part 1)
 
@@ -141,11 +143,11 @@ First rule: check before the `try`. Second rule, where the operation is obtained
 Outside search the same rule holds for the catch around a call that takes a port:
 
 - **Commands, tools and libraries rethrow:** the retrieval plan and corpus probes of the tools, `src/core/delivery/store-status.ts`, `src/core/upkeep/hygiene/detectors/dedup.ts` and `document-dedup.ts`, `src/core/maintenance/ensure-current.ts` and the reindex task, the legacy claim and scan files of the store migration, the dream scan, and the context pack.
-- **The doctor** composes P1 once before it runs a check. `chunk-holds-check.ts`, `embeddings-health-check.ts`, `embedding-sunset-check.ts`, `rerank-health-check.ts`, `recall-channel-coverage.ts` and `store-integrity.ts` rethrow, so that a finding never stands for a missing operation.
+- **The doctor** composes P1 once before it runs a check. `chunk-holds-check.ts`, `embeddings-health-check.ts`, `embedding-sunset-check.ts` and `rerank-health-check.ts` rethrow, and so do the three loops that run a check marked fail-soft, so that a finding never stands for a missing operation. `recall-channel-coverage.ts` and `store-integrity.ts` hold no port call.
 - **Runtime notices** (`src/core/brain/runtime-notices.ts`) and the session lifecycle check P1 at their entry, before their blocks of best effort. Status and doctor callers show the refusal.
 - **Hooks** stay fail-open. `hooks/recall-inject.ts`, `hooks/neighbour-updates.ts` and `hooks/gap-promote.ts` compose and check outside their inner catches. `hooks/hygiene-digest.ts` composes P1 in `computeDigest` after its gates and before the scan, outside the catch that leaves the dangling count unmeasured. In all of them the outer catch ends the hook as it does for any failure, and where the hook writes a decision record it records an error rather than an empty result. A test composes the operations of each hook and requires every member, so a missing one fails there.
 
-Task 3.1 lists every catch around a port call again, one evidence row per place.
+`evidence.md` lists every catch around a port call again, one row per place.
 
 ## Decision 6. The door (part 2)
 
@@ -213,58 +215,62 @@ The first 14 rows serve hooks and were checked against the hook traces. If a tra
 
 The reason is the same for each: the point runs an operation of that module, and the door with its opener is the smallest way to it. Files a part creates by itself, such as a port type file without a value, are not loaded.
 
-**Hooks.** Base measured; the other columns are projected. The arrivals of part 1 stand in brackets; D and K arrive only under their condition. Part 2 adds the files of S that the entry does not load yet.
+**Hooks.** Base and part 1 measured. The arrivals of part 1 stand in brackets; D and K arrive only under their condition. Part 2 adds the files of S that the entry does not load yet.
 
 | Hook entry | Base | Part 1 | with D | with K | Files of S in part 2 |
 | --- | --- | --- | --- | --- | --- |
-| `session-capture` | 647 | 512 (R) | 525 | 526 | 4 |
-| `recall-inject`, gated off | 543 | 486 | 488 | 486 | 3 |
-| `recall-inject`, with a search run | 567 | 562 (C, G) | 564 | 562 | 3 |
-| `nav-inject`, gated off | 525 | 333 | 346 | 349 | 4 |
+| `session-capture` | 645 | 509 (R) | 522 | 523 | 4 |
+| `recall-inject`, gated off | 543 | 482 | 482 | 482 | 3 |
+| `recall-inject`, with a search run | 567 | 542 (C) | 544 | 542 | 3 |
+| `nav-inject`, gated off | 525 | 292 | 292 | 292 | 4 |
 | `nav-inject`, enabled | 527 | 336 | 349 | 352 | 4 |
-| `neighbour-updates` | 558 | 401 | 403 | 401 | 4 |
-| `subagent-inject` | 666 | 529 | 542 | 537 | 4 |
-| `subagent-inject`, sub-agent delivery | 669 | 546 | 559 | 554 | 4 |
-| `active-inject` | 930 | 864 (R) | 866 | 864 | 4 |
-| `gap-promote` | 536 | 500 (R, C, G) | 513 | 515 | 4 |
-| `hygiene-digest`, past its gates | 593 | 509 | 522 | 523 | 4 |
+| `neighbour-updates` | 558 | 369 | 371 | 369 | 4 |
+| `subagent-inject` | 666 | 500 | 500 | 500 | 4 |
+| `subagent-inject`, sub-agent delivery | 669 | 509 | 522 | 517 | 4 |
+| `active-inject` | 930 | 853 | 855 | 853 | 4 |
+| `gap-promote`, enabled | 536 | 472 | 485 | 487 | 4 |
+| `hygiene-digest`, past its gates | 590 | 504 | 517 | 518 | 4 |
 
-`recall-inject` with a search run and the decision rerank has no room: 564 files after part 1 and 567 after part 2, equal to the base. If the measurement is higher, `hooks/recall-inject.ts` and `src/core/delivery/recall-inject.ts` keep their recorded edges and the door is not loaded there. The base with the decision rerank set equals the base without it at every hook. `hygiene-digest` stops at its gates in the present load test, with 160 files, none of them of search; the test gains a row for the full run.
+`recall-inject` with a search run and the decision rerank keeps 23 files of room for part 2. `hygiene-digest` stops at its gates with the default settings, with 160 files, none of them of search; the load test has a row for the full run.
 
 Of the other entries, ten load no search file with the default settings, `hygiene-digest` among them. `log-catchup` loads one and `gap-agenda` six, `pulse-reply`, `view-render`, `stop-log-guardrail` and `pulse-session-end` 21 each through `src/core/snapshots/snapshot.ts` and the store migration. Part 1 removes nothing there and adds nothing, so these entries cannot pay for the door and keep their recorded edges.
 
-**Routes of other modules.** Every traced command that resolves a configuration loses files in part 1, projected: `brain doctor` 1067 to 1004, `brain status` 1117 to 1056, `brain hygiene` 736 to 626, `brain context-pack` 674 to 538 (R), `brain deep-synthesis` 617 to 583 (R, C, G), `brain clusters` 631 to 462, `brain bridges` 623 to 454, `status` 712 to 570, `onboarding` 752 to 613. `brain note`, `brain attest`, `brain snapshot` and `doctor` stay equal. The tools lose less, because the server loads every tool file at its start.
+**Routes of other modules.** Every traced command that resolves a configuration loses files in part 1, measured: `brain doctor` 1065 to 999, `brain status` 1107 to 1043, `brain hygiene` 726 to 586, `brain context-pack` 670 to 525, `brain deep-synthesis` 613 to 574 (R, C), `brain clusters` 627 to 455, `brain bridges` 619 to 410, `status` 712 to 547, `onboarding` 752 to 590. `brain note`, `brain attest` and `brain snapshot` lose one file. The tools lose less, because the server loads every tool file at its start.
 
 **Compensation inside part 1.** Two changes pay for D and K at the points where the removal of the re-exports does not:
 
 - `src/cli/search.ts` imports the files of all its verbs when it loads. Its handler is asynchronous and awaits each verb, so it imports the file of the verb it runs. The rerank evaluation alone is 56 files of every search command now.
 - `changes-tools.ts`, `recall-bench-tools.ts`, `hygiene-tools.ts` and `recall-coerce-tools.ts` under `src/mcp/brain/` are the only tool files that import `brain-store/changes-probe.ts`, `tuning.ts`, `link-ratchet.ts` and `retrieval-plan.ts`. Their asynchronous handlers import them when they run. Each removes one file from every tool.
 
-| Tools of the server | Base | Part 1, projected | with D | with K | with both |
+| Tools of the server | Base | Part 1 | with D | with K | with both |
 | --- | --- | --- | --- | --- | --- |
-| Tools that load no opener of their own today, the 13 traced search tools and `brain_deep_synthesis` among them | 1597 | 1592 (R, C, G) | 1594 | 1595 | 1597 |
-| `brain_context` | 1605 | 1598 (R, G) | 1600 | 1601 | 1603 |
-| `brain_status` | 1615 | 1604 | 1606 | 1607 | 1609 |
-| `brain_doctor`, `brain_health`, `brain_trigger` | 1612 | 1601 | 1603 | 1604 | 1606 |
-| `brain_create_note` | 1613 | 1604 (G) | 1606 | 1607 | 1609 |
+| Tools that run no search operation, `brain_hygiene`, `brain_tune` and `brain_maintenance` among them | 1582 | 1572 | 1572 | 1572 | 1572 |
+| `brain_search`, `brain_deep_synthesis` | 1582 | 1576 (R, C) | 1578 | 1579 | 1581 |
+| `brain_changes` | 1582 | 1573 | 1575 | 1576 | 1578 |
+| `brain_context` | 1590 | 1579 | 1579 | 1579 | 1579 |
+| `brain_status` | 1605 | 1594 | 1596 | 1597 | 1599 |
+| `brain_doctor`, `brain_health`, `brain_trigger` | 1602 | 1591 | 1593 | 1594 | 1596 |
+| `brain_create_note` | 1603 | 1592 | 1594 | 1595 | 1597 |
+
+The composer file `src/mcp/rule-claims-operations.ts` arrives at the tools that did not load it.
 
 In part 2 the tool files take search at their demand points, which removes far more than the files of S. The conversion of the tool files therefore comes before any tool loads the door.
 
-| Routes of search | Base | Part 1, projected | with D | with K |
-| --- | --- | --- | --- | --- |
-| `search query` and the bare search, with an index | 669 | 575 (R, C, G) | 577 | 588 |
-| `search query` that builds the missing index | 866 | 817 (R, C, G) | 819 | 823 |
-| `search rerank-eval` | 669 | 631 (R, C, G) | 633 | 644 |
-| `search index`, `search reindex` | 669 | 503 (R, C, G) | 505 | 516 |
-| `search status` | 669 | 426 | 428 | below base |
-| `search providers`, `search rerank-providers` | 687 | 433 | 435 | below base |
-| `brain sgrep` | 612 | 431 | 444 | 446 |
-| `brain changes` | 614 | 486 | 499 | 501 |
-| `brain file-context` | 631 | 612 (C, G) | 625 | 626 |
-| `brain benchmark` | 612 | 579 (R, C, G) | 592 | 594 |
-| `brain bench` | 696 | 686 (R, C, G) | 694 | 699 |
+| Routes of search | Base | Part 1 | with D | with K | with both |
+| --- | --- | --- | --- | --- | --- |
+| `search query` and the bare search, with an index | 669 | 578 | 580 | 593 | 595 |
+| `search query` that builds the missing index | 866 | 813 | 815 | 819 | 821 |
+| `search rerank-eval` | 669 | 555 | 555 | 555 | 555 |
+| `search index`, `search reindex` | 669 | 510 | 523 | 524 | 537 |
+| `search status` | 669 | 473 | 486 | 489 | 502 |
+| `search providers`, `search rerank-providers` | 669 | 347 | 360 | 390 | 403 |
+| `brain sgrep` | 608 | 569 | 582 | 584 | 597 |
+| `brain changes` | 610 | 444 | 457 | 459 | 472 |
+| `brain file-context` | 627 | 586 | 599 | 601 | 614 |
+| `brain benchmark` | 608 | 497 | 497 | 497 | 497 |
+| `brain bench` | 692 | 657 | 657 | 657 | 657 |
 
-The other search verbs load 669 files on the base and follow the same way. One growth is accepted: `brain bench`, a rare command of search, may load 3 files more than its base when `custody` holds, the files being those of K. No other growth of any route is accepted. Every figure is stated in the evidence and pinned.
+With a secret reference the base of the routes that resolve one is 673 instead of 669, and four files above the others of the table. No route of the trace rises above its base in any of the four configurations, `brain bench` included, so no growth is accepted. Every figure is pinned or stated in the evidence.
 
 **Why two traces did not finish.** `search query` and the bare search finish in under a second when the vault has an index, and also when they build it. They hang when a background build is started that brings no index: `awaitStartedBuild` of `pipeline/store-open.ts` waits until a time measured by `Date.now()`, and the tracer freezes that clock. With a held writer lock the same command ends after ten seconds with the ordinary clock and never with the frozen one. The product is not at fault and does not change. A traced route builds the index of its fixture first, as `buildSearchIndex` of `tests/hooks/hook-load-pins.test.ts` does.
 
@@ -295,18 +301,17 @@ State, one S1 line per value on the contract page, its end being the search hand
 1. **Behaviour.** The capture of the full ordered results of the committed corpora with a fixed clock, on the base and the head of each part, with the two controls of the specification. The outputs and exit codes of the owned routes are captured the same way.
 2. **Required members.** One table per port, one case per member and one without the value: the refusal names the member, and a vault, an index and a store path that fail on any access stay untouched. The cases of P5 and P6 call the inner run functions. The self-heal has its own case: an open that fails after a failed rebuild because a member is missing raises `MissingOperationError`, and one that fails for another reason raises the `SearchError` of today. Each row of Decision 5 that names a port has two cases: the missing operation is refused, and the failure absorbed today is absorbed.
 3. **Doors.** `tests/contract/search-door.test.ts` pins values, types, groups, files per group, binding identity, the closure of 7 files and the recorded list. The door tests of rules, claims, policy, the link graph, the decision model and the kernel follow their inventories.
-4. **Loads.** `tests/hooks/hook-load-pins.test.ts` with equal or lower pins, rows for the enabled prompt recall, the enabled navigation map and the full hygiene digest, and a second run of the entries of the table with the decision rerank set. Each row also compares its set with the files Decision 7 admits. New are `tests/cli/search-routes.test.ts` and `tests/mcp/search-routes.test.ts` with one pinned figure per owned route; the route tests of the other modules unchanged or lower.
-5. **Censuses.** `tests/helpers/opener-forms.ts` learns `openSearch` and `openDecisionModel`. Populations and registries stay equal; a composer test per shipped composer holds the bindings of Decision 4, item 6; a write reached only through a port member keeps its handlers.
+4. **Loads.** `tests/hooks/hook-load-pins.test.ts` with equal or lower pins, rows for the enabled prompt recall, the enabled navigation map and the full hygiene digest, and a second run of the entries of the table with the decision rerank set. The evidence compares the sets with the files Decision 7 admits. New are `tests/cli/search-routes.test.ts` and `tests/mcp/search-routes.test.ts` with one pinned figure per owned route; the route tests of the other modules unchanged or lower.
+5. **Censuses.** `tests/helpers/opener-forms.ts` learns `openSearch` and `openDecisionModel`. Populations and registries stay equal but for `brain_changes`, which the file-level sweep of the visibility census now sees through the composer file and which is classified excluded; a composer test per shipped composer holds the bindings of Decision 4, item 6; a write reached only through a port member keeps its handlers.
 6. **Promises.** `tests/contract/search-promises.test.ts`: deterministic ranking, an unchanged vault, visibility, the missing semantic lane, one writer, and last two vaults. Each has a recorded disabled-behaviour run.
 
 ## Risks
 
-- **An absorbed refusal in a new place.** Decision 5 is a list, and the base moves. The cases per member run through the public functions, so a catch that hides the refusal fails them.
+- **An absorbed refusal in a new place.** Decision 5 is a list, and the base moves. `tests/contract/search-refusals.test.ts` raises a missing operation and an ordinary failure behind each catch it can reach from outside, and pins the number of rethrowing catches per file for the rest.
 - **The composer and the resolver disagree about a need.** Both call `searchConfigNeeds`, and the cases of P1 cover a reference in the configuration, a reference in the environment, a registered provider and each rerank kind.
 - **Large test churn.** 107 test files call the resolver. The search fixture helper supplies P1; a test that calls the resolver itself takes the helper's value.
 - **Drift of the neighbours.** Counts in the deltas for rules, claims, policy and the link graph were read from the present base. Small fixes to those modules can still change one, so task 0.1 compares them again.
 
 ## Open questions
 
-1. The load of the tools in part 2 (task 7.3). With both conditions they have no room after part 1, so the order of the conversion matters.
-2. Whether `recall-inject` with the decision rerank stays at its base with the door (task 7.3); Decision 7 names the fallback.
+1. The load of the tools in part 2 (task 7.3). With both conditions the search tools have one file of room after part 1, so the order of the conversion matters.

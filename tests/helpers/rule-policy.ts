@@ -38,6 +38,8 @@ import type {
 import type { NotesGroupsOf } from "../../src/core/brain/notes/index.ts";
 import type { MarkerGrammarPort } from "../../src/core/brain/text/neutralize-markdown.ts";
 import type { RulesSignalsGroup } from "../../src/core/rules/index.ts";
+import type { RecordReads } from "../../src/core/search/query.ts";
+import { recordReads } from "./search-ports.ts";
 import { refuseDocumentDeny } from "../../src/core/rules/write-disposition.ts";
 
 /** The disposition resolver and its sources, for the tests that pin their verdicts. */
@@ -143,9 +145,11 @@ export const testRulePolicy: RuleCallerPort &
   NotesCallerOperations &
   NotesPortOperations &
   MarkerGrammarPort &
-  LinkGraphCallerOperations = {
+  LinkGraphCallerOperations &
+  RecordReads = {
   ...(await policy.rulePolicy()),
   ...(await policy.groups("scope", "binding")),
+  ...recordReads,
   loadSchemaPack: claims.loadSchemaPack,
   listDeadEnds: claims.listDeadEnds,
   buildEntityIndex: claims.buildEntityIndex,

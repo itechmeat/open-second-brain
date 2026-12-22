@@ -36,11 +36,13 @@ import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
-import { indexVault, resolveSearchConfig } from "../../src/core/search/search-config.ts";
+import { indexVault } from "../../src/core/search/indexer.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { isPathReadableAtReach } from "../../src/core/search/result-filters.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 const MARKER = "zzderiveddigestprobezz";
 const PRIVATE_PATH = "Brain/preferences/pref-withheld.md";
@@ -109,6 +111,7 @@ async function fixture(reserved = true): Promise<Fixture> {
   regenerateActive(vault, { policy: testRulePolicy, configPath: defaultConfigPath() });
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -213,6 +216,7 @@ async function rootFixture(withReservedPage: boolean): Promise<Fixture> {
   }
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,

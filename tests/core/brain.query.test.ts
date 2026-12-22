@@ -28,6 +28,7 @@ import {
   queryByPreference,
   queryByRuleTopic,
 } from "../../src/core/search/query.ts";
+import { recordReads } from "../helpers/search-ports.ts";
 
 let tmp: string;
 
@@ -106,7 +107,7 @@ describe("queryByPreference", () => {
       },
     });
 
-    const res = queryByPreference(tmp, "pref-alpha");
+    const res = queryByPreference(tmp, "pref-alpha", recordReads);
     expect(res.preference.id).toBe("pref-alpha");
     expect(res.evidence).toHaveLength(3);
     expect(res.evidence.map((e) => e.timestamp)).toEqual([
@@ -138,21 +139,23 @@ describe("queryByPreference", () => {
     });
 
     // Pref-id fallback to ret-: returns the retired entry.
-    const viaPref = queryByPreference(tmp, "pref-beta");
+    const viaPref = queryByPreference(tmp, "pref-beta", recordReads);
     expect(viaPref.preference.id).toBe("ret-beta");
     expect("retired_at" in viaPref.preference).toBe(true);
     expect(viaPref.evidence).toHaveLength(1);
 
     // Direct ret-id lookup also resolves.
-    const viaRet = queryByPreference(tmp, "ret-beta");
+    const viaRet = queryByPreference(tmp, "ret-beta", recordReads);
     expect(viaRet.preference.id).toBe("ret-beta");
     expect(viaRet.evidence).toHaveLength(1);
   });
 
   test("throws BrainNotFoundError when no preference matches", () => {
-    expect(() => queryByPreference(tmp, "pref-nonexistent")).toThrow(BrainNotFoundError);
-    expect(() => queryByPreference(tmp, "garbage")).toThrow(BrainNotFoundError);
-    expect(() => queryByPreference(tmp, "")).toThrow(BrainNotFoundError);
+    expect(() => queryByPreference(tmp, "pref-nonexistent", recordReads)).toThrow(
+      BrainNotFoundError,
+    );
+    expect(() => queryByPreference(tmp, "garbage", recordReads)).toThrow(BrainNotFoundError);
+    expect(() => queryByPreference(tmp, "", recordReads)).toThrow(BrainNotFoundError);
   });
 
   test("rejects path-traversal style ids before forming a filesystem path", () => {
@@ -161,10 +164,12 @@ describe("queryByPreference", () => {
     // could resolve outside the vault on a permissive filesystem. We
     // surface this as `BrainNotFoundError` so the caller sees the same
     // shape as any other unknown id.
-    expect(() => queryByPreference(tmp, "pref-../escape")).toThrow(BrainNotFoundError);
-    expect(() => queryByPreference(tmp, "pref-..")).toThrow(BrainNotFoundError);
-    expect(() => queryByPreference(tmp, "pref-with/slash")).toThrow(BrainNotFoundError);
-    expect(() => queryByPreference(tmp, "ret-../escape")).toThrow(BrainNotFoundError);
+    expect(() => queryByPreference(tmp, "pref-../escape", recordReads)).toThrow(BrainNotFoundError);
+    expect(() => queryByPreference(tmp, "pref-..", recordReads)).toThrow(BrainNotFoundError);
+    expect(() => queryByPreference(tmp, "pref-with/slash", recordReads)).toThrow(
+      BrainNotFoundError,
+    );
+    expect(() => queryByPreference(tmp, "ret-../escape", recordReads)).toThrow(BrainNotFoundError);
   });
 
   test("preference without any applied evidence still resolves with empty `evidence` array", () => {
@@ -173,7 +178,7 @@ describe("queryByPreference", () => {
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
-    const res = queryByPreference(tmp, "pref-gamma");
+    const res = queryByPreference(tmp, "pref-gamma", recordReads);
     expect(res.preference.id).toBe("pref-gamma");
     expect(res.evidence).toEqual([]);
   });
@@ -238,7 +243,7 @@ describe("queryByRuleTopic", () => {
       },
     });
 
-    const res = queryByRuleTopic(tmp, "no-internal-abbrev");
+    const res = queryByRuleTopic(tmp, "no-internal-abbrev", recordReads);
     expect(res.signals).toHaveLength(2);
     expect(res.signals.map((s) => s.id)).toEqual([
       "sig-2026-05-13-no-internal-abbrev",
@@ -259,7 +264,7 @@ describe("queryByRuleTopic", () => {
       now: new Date("2026-08-12T05:00:00Z"),
       retired_by: "[[Brain/log/2026-08-12]]",
     });
-    const res = queryByRuleTopic(tmp, "orphan");
+    const res = queryByRuleTopic(tmp, "orphan", recordReads);
     expect(res.preference?.id).toBe("ret-orphan");
     expect(res.signals).toEqual([]);
   });
@@ -298,16 +303,16 @@ describe("queryByRuleTopic", () => {
       },
     );
 
-    const r1 = queryByRuleTopic(tmp, "shared-topic");
-    const r2 = queryByRuleTopic(tmp, "shared-topic");
-    const r3 = queryByRuleTopic(tmp, "shared-topic");
+    const r1 = queryByRuleTopic(tmp, "shared-topic", recordReads);
+    const r2 = queryByRuleTopic(tmp, "shared-topic", recordReads);
+    const r3 = queryByRuleTopic(tmp, "shared-topic", recordReads);
     expect(r1.preference?.id).toBe("pref-alpha");
     expect(r2.preference?.id).toBe("pref-alpha");
     expect(r3.preference?.id).toBe("pref-alpha");
   });
 
   test("unknown topic returns null preference and empty signals/events", () => {
-    const res = queryByRuleTopic(tmp, "never-existed");
+    const res = queryByRuleTopic(tmp, "never-existed", recordReads);
     expect(res.signals).toEqual([]);
     expect(res.preference).toBeNull();
     expect(res.all_log_events).toEqual([]);

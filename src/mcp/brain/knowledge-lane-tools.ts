@@ -52,6 +52,7 @@ import { withPrivateShown } from "../../core/store/caller-reach.ts";
 import { assertLaneWriteAtReach } from "../../core/store/lane-reach-guard.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { searchConfigOperations } from "../rule-claims-operations.ts";
 
 /**
  * Who may see a lane page by its vault-relative path: the reach view of
@@ -315,6 +316,7 @@ export async function toolBrainBridges(
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? defaultConfigPath(),
+    searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
   });
   if (!existsSync(searchConfig.dbPath)) {
     return { vec_available: false, proposals: [], reason: "index not built" };
@@ -440,6 +442,7 @@ export async function toolBrainClusters(
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? defaultConfigPath(),
+    searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
   });
   if (!existsSync(searchConfig.dbPath)) {
     return { communities: [], reason: "index not built" };
@@ -642,9 +645,12 @@ export async function toolBrainDeepSynthesis(
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? defaultConfigPath(),
+    searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
   });
   const agentScope = coerceAgentScope(ctx, args, false);
+  const { policyGroups } = await import("../rule-claims-operations.ts");
   const report = await deepSynthesis(searchConfig, topic, {
+    walkScope: await policyGroups("scope"),
     now,
     limit,
     ...(agentScope !== undefined ? { agentScope } : {}),

@@ -766,8 +766,13 @@ function reasonProblems(entries: ReadonlyArray<VisibilitySurfaceEntry>): {
  */
 /** 88 -> 89: `brain_skill_rewrite_status` (agent-presence, Lane A) joins as a
  * read-only, excluded-class status surface - it names no note content.
+ *
+ * 89 -> 90: `brain_changes` takes the operations of its search
+ * configuration from the composer file that also binds page readers for
+ * other tools, so the file-level sweep now sees it. It answers record ids
+ * and counts at local reach only and is classified excluded.
  */
-const MCP_TOOL_POPULATION_SIZE = 89;
+const MCP_TOOL_POPULATION_SIZE = 90;
 /** Measured: MCP resources + templates. */
 const MCP_RESOURCE_POPULATION_SIZE = 9;
 /**

@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 import { defaultConfigPath } from "../src/core/config.ts";
+import { searchConfigOperations } from "../src/cli/helpers.ts";
 /**
  * Vault-wide broken-link ratchet gate (context-integrity-gates, unit G).
  *
@@ -50,6 +51,7 @@ import {
   type LinkRatchetCeiling,
   type LinkRatchetVerdict,
 } from "../src/core/search/link-ratchet.ts";
+import { openPolicy } from "../src/core/brain/policy/index.ts";
 import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../src/core/runtime/platform-dirs.ts";
 
@@ -128,6 +130,8 @@ export async function runLinkRatchet(opts: LinkRatchetRunOptions): Promise<LinkR
   // Each subject is measured in its own temporary workspace, so the
   // order of resolution cannot affect any result; reporting is in
   // committed-file order regardless.
+  const scope = await openPolicy({ vault: null, configPath: "unused" }).groups("scope");
+  const searchOperations = await searchConfigOperations(defaultConfigPath());
   const verdicts: ReadonlyArray<LinkRatchetVerdict> = await Promise.all(
     ceiling.subjects.map(async (subject) =>
       judgeSubject(
@@ -137,7 +141,9 @@ export async function runLinkRatchet(opts: LinkRatchetRunOptions): Promise<LinkR
           join(opts.root, subject.path),
           restrictToOwner,
           processDirsEnv(),
+          searchOperations,
           defaultConfigPath(),
+          scope,
         ),
         { comparable },
       ),

@@ -13,7 +13,6 @@ import { defaultConfigPath } from "../../core/config.ts";
  */
 
 import { CHANGES_DEFAULT_LIMIT, CHANGES_MAX_LIMIT } from "../../core/search/brain-store/changes.ts";
-import { buildBrainChanges } from "../../core/search/brain-store/changes-probe.ts";
 import { SearchError } from "../../core/search/types.ts";
 import { coerceInt, coerceStr } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
@@ -26,6 +25,7 @@ import {
 } from "../tool-contract.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { searchConfigOperations } from "../rule-claims-operations.ts";
 
 async function toolBrainChanges(
   ctx: ServerContext,
@@ -34,6 +34,7 @@ async function toolBrainChanges(
   const since = coerceStr(args, "since", false) ?? undefined;
   const limit = coerceInt(args, "limit", CHANGES_DEFAULT_LIMIT, 1, CHANGES_MAX_LIMIT);
   try {
+    const { buildBrainChanges } = await import("../../core/search/brain-store/changes-probe.ts");
     const view = await buildBrainChanges({
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -42,6 +43,7 @@ async function toolBrainChanges(
       configPath: ctx.configPath ?? defaultConfigPath(),
       ...(since !== undefined ? { since } : {}),
       limit,
+      searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
     });
     return { ...view };
   } catch (e) {

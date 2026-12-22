@@ -22,6 +22,7 @@ import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { stampReads, searchOperations } from "../../helpers/search-ports.ts";
 
 let env: StoreEnv | undefined;
 const undo: Array<() => void> = [];
@@ -60,6 +61,8 @@ describe("a refused signal write during the session capture", () => {
           "see https://example.com/some/page\n@o2b feedback positive topic=held principle=refused-marker-write",
       },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,

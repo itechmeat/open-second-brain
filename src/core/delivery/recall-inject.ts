@@ -19,24 +19,24 @@
  */
 
 import { deriveRecallHint, type RecallHintInput } from "../search/recall-hint.ts";
+import { SEARCH_CONFIG_MEMBERS } from "../search/search-config.ts";
 import { searchAcrossVaults } from "../search/cross-vault.ts";
-import type { ReindexStartInput } from "../search/types.ts";
+import type { ReindexStartInput, SearchConfigOperations } from "../search/types.ts";
 import {
   computeSurfacingKey,
   SURFACING_ADMISSION_FLOORS,
   type SurfacingKeyDecision,
 } from "../search/surfacing-key.ts";
-import { RECALL_CHANNEL } from "../search/recall-telemetry.ts";
+import { RECALL_CHANNEL } from "../audit/gate-telemetry.ts";
 import { RETRIEVAL_DEGRADATION, type RetrievalDegradationCode } from "../search/retrieval-trail.ts";
 import type { RecallSource } from "../brain/portability/index.ts";
-import { LOCAL_ORIGIN } from "../paths/index.ts";
 import { fenceUntrustedContent, neutralizeSingleLine } from "../brain/policy/untrusted-source.ts";
 import { budgetCutLine } from "./agent-context/budget-line.ts";
 import { RECALL_INJECT_ANY_MIN, RECALL_INJECT_NOTE_MIN } from "../decision-model/questions.ts";
 import { estimateTokens } from "../brain/text/tokenizer.ts";
 import type { RecallSliceSpec } from "../brain/types.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import { requirePolicyOperations, LOCAL_ORIGIN, type PlatformDirsEnv } from "../paths/index.ts";
 
 import {
   RECALL_INJECT_FAULT,
@@ -1084,9 +1084,11 @@ export function defaultRecallRetriever(
   vault: string,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
+  searchOperations: SearchConfigOperations,
   backgroundBuild: ReindexStartInput,
   limitOrFilter: number | RecallRetrieverFilter = RECALL_INJECT_MAX_NOTES,
 ): RecallRetriever {
+  requirePolicyOperations(searchOperations, SEARCH_CONFIG_MEMBERS.always, "defaultRecallRetriever");
   const filter: RecallRetrieverFilter =
     typeof limitOrFilter === "number" ? { limit: limitOrFilter } : limitOrFilter;
   const limit = filter.limit ?? RECALL_INJECT_MAX_NOTES;
@@ -1100,6 +1102,7 @@ export function defaultRecallRetriever(
       limit,
       protectToOwner,
       platformDirsEnv,
+      searchOperations,
       skipDecisionModelRerank: true,
       backgroundBuild,
       ...(filter.pathPrefix !== undefined ? { pathPrefix: filter.pathPrefix } : {}),

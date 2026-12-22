@@ -37,7 +37,7 @@ import {
   EMBEDDING_VEC_VERSION_STATE_KEY,
   setState,
 } from "../../../../src/core/search/store/state.ts";
-import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
 
 const DATE = "2026-06-03";
 

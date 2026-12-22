@@ -38,6 +38,7 @@ import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 let tmp: string;
 let active: string;
@@ -61,6 +62,7 @@ beforeEach(async () => {
   );
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: active,
@@ -69,6 +71,7 @@ beforeEach(async () => {
   );
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: external,
@@ -95,6 +98,7 @@ test("a union across three origins with one unreachable warns by name", async ()
   const gone = registerVanishedSource("gone");
 
   const outcome = await searchAcrossVaults(configPath, active, {
+    searchOperations,
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
@@ -157,6 +161,7 @@ test.skipIf(CHMOD_CANNOT_DENY)(
       expect(unknown?.reason).toBe(ORIGIN_REACH_REASON.vaultUnreadable);
 
       const outcome = await searchAcrossVaults(configPath, active, {
+        searchOperations,
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,

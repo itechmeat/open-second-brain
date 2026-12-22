@@ -2,8 +2,9 @@
  * The verdict vocabulary of the retrieval rank-adjustment sink
  * (`src/core/search/rank-adjust.ts`): what an adjuster returns per
  * candidate and how the sink records a candidate it removed. The sink
- * and its adjuster contract stay in the search module, which re-exports
- * these by name; the trust gate, an adjuster, builds its verdicts here.
+ * and its adjuster contract stay in the search module, which takes these
+ * types and builds its own verdicts; the trust gate, an adjuster, builds
+ * its verdicts here.
  */
 
 /** A per-candidate verdict returned by a {@link RankAdjuster}. */
@@ -17,11 +18,6 @@ export function keepVerdict(): RankAdjustVerdict {
   return KEEP;
 }
 const KEEP: RankAdjustVerdict = Object.freeze({ kind: "keep" });
-
-/** Scale the candidate's score by `factor`, tagging it with `reason`. */
-export function multiplyVerdict(factor: number, reason: string): RankAdjustVerdict {
-  return Object.freeze({ kind: "multiply", factor, reason });
-}
 
 /** Drop the candidate from the pool, recording `reason`. */
 export function excludeVerdict(reason: string): RankAdjustVerdict {

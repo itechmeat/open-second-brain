@@ -22,7 +22,8 @@ import { configuredStore } from "../../src/core/store/read/store-entities.ts";
 import type { UnreachableVault } from "../../src/core/store/store-only.ts";
 import type { ConfigDiscovery } from "../../src/core/types.ts";
 import { lookAtDirectory } from "../../src/core/vault-unexaminable.ts";
-import type { ReindexStartInput } from "../../src/core/search/types.ts";
+import type { ReindexStartInput, SearchConfigOperations } from "../../src/core/search/types.ts";
+import type { PackStampReads } from "../../src/core/search/pack-stamp.ts";
 
 type StoreOnlyModule = typeof import("../../src/core/store/store-only.ts");
 
@@ -193,6 +194,7 @@ export function reindexStartInput(): ReindexStartInput {
         configPath: request.configPath,
         protectToOwner: request.protectToOwner,
         platformDirsEnv: request.platformDirsEnv,
+        searchOperations: request.searchOperations,
       });
     },
     spawnFreshen: async (args) => {
@@ -200,4 +202,56 @@ export function reindexStartInput(): ReindexStartInput {
       spawnFreshenChild(args);
     },
   };
+}
+
+/** The setting and rule page reads the provenance stamp of a context pack runs. */
+export async function packStampOperations(): Promise<PackStampReads> {
+  const { openPolicy } = await import("../../src/core/brain/policy/index.ts");
+  const policy = await openPolicy({ vault: null, configPath: "unused" }).groups("settingReads");
+  const rules = await (
+    await import("../../src/core/rules/index.ts")
+  )
+    .openRules()
+    .groups("recordReads");
+  return { ...policy, listPreferenceFiles: rules.listPreferenceFiles };
+}
+
+/**
+ * What a resolution of the search configuration at `configPath` takes from
+ * its caller. The custody and the decision model are loaded only when that
+ * configuration asks for them. The policy handle stays open: the resolved
+ * configuration carries its members.
+ */
+export async function searchConfigOperations(configPath: string): Promise<SearchConfigOperations> {
+  const { searchConfigNeeds } = await import("../../src/core/search/search-config.ts");
+  const { readDeviceId } = await import("../../src/core/config.ts");
+  const { openPolicy } = await import("../../src/core/brain/policy/index.ts");
+  const policy = await openPolicy({ vault: null, configPath: "unused" }).groups("scope");
+  const needs = searchConfigNeeds(configPath);
+  let operations: SearchConfigOperations = {
+    readDeviceId,
+    resolveVaultScope: policy.resolveVaultScopeAt,
+  };
+  if (needs.custody) {
+    const secrets = await import("../../src/core/brain/secrets/index.ts");
+    operations = {
+      ...operations,
+      resolveMergedValue: secrets.resolveMergedValue,
+      resolveNamedSecret: secrets.resolveNamedSecret,
+    };
+  }
+  if (needs.decision) {
+    const decision = await (
+      await import("../../src/core/decision-model/index.ts")
+    )
+      .openDecisionModel()
+      .groups("config");
+    operations = {
+      ...operations,
+      decisionModelModeFor: decision.decisionModelModeFor,
+      decisionThresholdsPathFor: decision.decisionThresholdsPathFor,
+      resolveDecisionModelConfig: decision.resolveDecisionModelConfig,
+    };
+  }
+  return operations;
 }

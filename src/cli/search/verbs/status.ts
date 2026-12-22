@@ -12,13 +12,13 @@ import {
 } from "../../../core/search/freshen.ts";
 import {
   eventTimeStatus,
-  indexBehindCount,
-  indexStatus,
   renderEventTimeStatus,
   serializeEventTimeStatus,
-  serializeIndexStatus,
-} from "../../../core/search/search-config.ts";
-import type { EventTimeStatus, IndexStatusSnapshot } from "../../../core/search/search-config.ts";
+} from "../../../core/search/event-time-status.ts";
+import { indexBehindCount, indexStatus } from "../../../core/search/indexer.ts";
+import { serializeIndexStatus } from "../../../core/search/serialize.ts";
+import type { EventTimeStatus } from "../../../core/search/event-time-status.ts";
+import type { IndexStatusSnapshot } from "../../../core/search/types.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
 import {
   describeIndexEstimate,
@@ -46,14 +46,16 @@ export async function cmdSearchStatus(argv: ReadonlyArray<string>): Promise<numb
     ...VAULT_FLAGS,
     json: { type: "boolean" },
   });
-  const cfg = resolveConfig(flags);
+  const cfg = await resolveConfig(flags);
   const status = await indexStatus(cfg);
   // The event-time summary reads the index, so it exists only with one.
   const eventTime = status.exists ? await eventTimeStatus(cfg) : null;
   // The live behind walk (t_e4438152): only with an index to diff
   // against, best-effort null on failure - the freshen block then reads
   // "(not measured)", never a fabricated zero.
-  const behind = status.exists ? await indexBehindCount(cfg) : null;
+  const { openPolicy } = await import("../../../core/brain/policy/index.ts");
+  const scope = await openPolicy({ vault: null, configPath: "unused" }).groups("scope");
+  const behind = status.exists ? await indexBehindCount(cfg, scope) : null;
   const freshen = status.exists
     ? freshenStatus(cfg, status.lastIndexedAt, undefined, behind?.behind ?? null)
     : null;
@@ -67,7 +69,7 @@ export async function cmdSearchStatus(argv: ReadonlyArray<string>): Promise<numb
   const parked = parkedIndexStatus(
     cfg.dbPath,
     status.exists ? { present: true, vectors: status.embeddings } : { present: false },
-    resolveParkedTarget(cfg),
+    await resolveParkedTarget(cfg),
   );
   if (flagBoolean(flags, "json")) {
     process.stdout.write(

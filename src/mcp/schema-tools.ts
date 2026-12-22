@@ -5,6 +5,7 @@ import type {
   SchemaReportFinding,
   SchemaReportReads,
 } from "../core/claims/index.ts";
+import { searchConfigOperations } from "./rule-claims-operations.ts";
 import { defaultConfigPath } from "../core/config.ts";
 import { permissionWarningSinkFor } from "../core/runtime/permission-warnings.ts";
 import { WriteRefusedError } from "../core/rules/write-disposition.ts";
@@ -122,7 +123,7 @@ const SCHEMA_INSPECT_VIEWS: Readonly<
   >
 > = {
   graph: (ctx, _args, schema) => schema.buildSchemaGraph(ctx.vault),
-  lint: (ctx, _args, schema, reads) => {
+  lint: async (ctx, _args, schema, reads) => {
     const lint = schema.buildSchemaLint(
       ctx.vault,
       {
@@ -133,6 +134,7 @@ const SCHEMA_INSPECT_VIEWS: Readonly<
           platformDirsEnv: processDirsEnv(),
           vault: ctx.vault,
           configPath: ctx.configPath ?? defaultConfigPath(),
+          searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
         }).dbPath,
       },
       defaultConfigPath(),

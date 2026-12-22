@@ -1,4 +1,5 @@
 import { defaultConfigPath } from "../../core/config.ts";
+import { searchConfigOperations } from "../rule-claims-operations.ts";
 /**
  * The preset and anticipatory tools of the pack family (task 3.19):
  * `brain_context_presets`, `brain_pre_compress_pack`,
@@ -256,6 +257,9 @@ export async function toolBrainAnticipatoryContext(
   }
   const anticipatoryScope = coerceAgentScope(ctx, args, true);
   const now = new Date();
+  const { packStampOperations } = await import("../rule-claims-operations.ts");
+  const stampReads = await packStampOperations();
+  const searchOperations = await searchConfigOperations(defaultConfigPath());
   // Below local reach the bundle is built for this caller with the same
   // candidate filter `brain_context_pack` applies, and the shared cache is
   // neither read nor written: a cached bundle may hold pages this caller
@@ -269,6 +273,8 @@ export async function toolBrainAnticipatoryContext(
     const result = buildReaderAnticipatoryContext(
       ctx.vault,
       {
+        stampReads,
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         sessionId,
@@ -287,6 +293,8 @@ export async function toolBrainAnticipatoryContext(
     refreshAnticipatoryCache(
       ctx.vault,
       {
+        stampReads,
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         sessionId,
@@ -302,6 +310,8 @@ export async function toolBrainAnticipatoryContext(
   const result = readAnticipatoryContext(
     ctx.vault,
     {
+      stampReads,
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       sessionId,

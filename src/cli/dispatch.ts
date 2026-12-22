@@ -20,6 +20,7 @@
  * command. A type-only import costs nothing and stays static.
  */
 
+import { MissingOperationError } from "../core/paths/index.ts";
 import {
   type HttpTransport,
   isToolScope,
@@ -83,6 +84,7 @@ import {
   resolveOptionalVault,
   resolveSemanticConfigState,
   sortedReplacer,
+  searchConfigOperations,
 } from "./helpers.ts";
 import { VaultUnexaminableError } from "../core/vault-unexaminable.ts";
 import type { AdvisoryStream } from "./advisory-rail.ts";
@@ -159,10 +161,17 @@ async function cmdStatus(argv: string[]): Promise<number> {
         ),
         configPath: (flags["config"] as string | undefined) ?? null,
       },
-      { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        searchOperations: await searchConfigOperations(
+          (flags["config"] as string | undefined) ?? defaultConfigPath(),
+        ),
+      },
       (flags["config"] as string | undefined) ?? defaultConfigPath(),
     );
   } catch (exc) {
+    if (exc instanceof MissingOperationError) throw exc;
     store = { error: exc instanceof Error ? exc.message : String(exc) };
   }
   if (flags["json"]) {
@@ -299,7 +308,7 @@ async function initWithoutVault(
     const onboarding = await import("./onboarding.ts");
     process.stdout.write(
       onboarding.renderOnboardingChecklist(
-        onboarding.buildOnboardingChecklist(null, { configPath }),
+        await onboarding.buildOnboardingChecklist(null, { configPath }),
       ),
     );
   } catch {
@@ -443,7 +452,7 @@ export async function cmdInit(
   // the init that already persisted config.
   try {
     const onboarding = await import("./onboarding.ts");
-    const checklist = onboarding.buildOnboardingChecklist(resolvedVault, { configPath });
+    const checklist = await onboarding.buildOnboardingChecklist(resolvedVault, { configPath });
     process.stdout.write(onboarding.renderOnboardingChecklist(checklist));
   } catch {
     // onboarding is advisory; never break init
@@ -461,7 +470,7 @@ async function cmdOnboarding(argv: string[]): Promise<number> {
   const config = (flags["config"] as string | undefined) ?? defaultConfigPath();
   // With no vault the checklist walks the store (design D14).
   const vault = resolveOptionalVault(flags["vault"] as string | undefined, config);
-  const checklist = buildOnboardingChecklist(vault, { configPath: config });
+  const checklist = await buildOnboardingChecklist(vault, { configPath: config });
   if (flags["json"]) {
     process.stdout.write(JSON.stringify(checklist, sortedReplacer, 2) + "\n");
     return 0;
@@ -500,7 +509,7 @@ async function writeSearchInitBlock(
   // checklist reporting that same step as done. One command, two
   // contradictory answers. The predicate is shared with the checklist so
   // they cannot disagree again.
-  if (!searchIndexExists(vault, configPath)) emitNextStep("search-index-missing", stream);
+  if (!(await searchIndexExists(vault, configPath))) emitNextStep("search-index-missing", stream);
 
   const data = discoverConfig(configPath).data;
   // v0.10.10 — share the truthy / key-present logic with `o2b status`
@@ -669,6 +678,7 @@ async function cmdDoctor(argv: string[]): Promise<number> {
         vault,
         config,
         cwd: process.cwd(),
+        searchOperations: await searchConfigOperations(defaultConfigPath()),
       });
     } catch (exc) {
       process.stderr.write(`error: doctor readiness failed: ${(exc as Error).message ?? exc}\n`);
@@ -813,6 +823,7 @@ async function cmdDoctorSelftest(json: boolean): Promise<number> {
     report = await runDoctorSelftest({
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
+      searchOperations: await searchConfigOperations(defaultConfigPath()),
     });
   } catch (exc) {
     // Stage faults are caught inside the harness; a throw here means the
@@ -1437,12 +1448,14 @@ async function cmdMcp(argv: string[]): Promise<number> {
       vaultRefresh = Promise.all([
         import("../core/maintenance/ensure-current.ts"),
         import("./store-migration-host.ts"),
+        searchConfigOperations(config),
       ])
-        .then(([maintenance, host]) =>
+        .then(([maintenance, host, searchOperations]) =>
           maintenance.ensureVaultCurrent(vault, {
             storeMigrationHost: host.storeMigrationHost(),
             platformDirsEnv: processDirsEnv(),
             protectToOwner: restrictToOwner,
+            searchOperations,
             background: true,
             configPath: config,
           }),

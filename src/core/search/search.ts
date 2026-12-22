@@ -41,8 +41,14 @@ import {
   noRelationalArm,
   runRelationalArm,
 } from "./pipeline/relational-arm.ts";
-import { resolveSearchRequest } from "./pipeline/request.ts";
-import { SEARCH_TRUST_GATE_MODE } from "../rules/trust/retrieval-gate.ts";
+import {
+  requireSearchReads,
+  resolveSearchRequest,
+  searchReadOperations,
+  type ResolvedSearchRequest,
+  type SearchReadOperations,
+} from "./pipeline/request.ts";
+import { SEARCH_TRUST_GATE_MODE } from "./trust-gate-mode.ts";
 import {
   resolveIterativeRequest,
   runDeciderRound,
@@ -71,6 +77,7 @@ import { isPathReadableAtReach, type FrontmatterCache } from "./result-filters.t
 import { Store } from "./store.ts";
 import { SearchError } from "./types.ts";
 import { sha256Hex } from "../integrity/index.ts";
+import { MissingOperationError } from "../paths/index.ts";
 import type { BrainSearchResult } from "./search-result.ts";
 import type {
   IterativeStopReason,
@@ -404,6 +411,16 @@ export async function search(
   opts: SearchRequestOptions,
 ): Promise<SearchOutcome> {
   const request = resolveSearchRequest(config, opts);
+  return await runSearch(request, opts, await searchReadOperations(opts));
+}
+
+/** The run of {@link search} over a resolved request and its composed operations. */
+export async function runSearch(
+  request: ResolvedSearchRequest,
+  opts: SearchRequestOptions,
+  operations: SearchReadOperations,
+): Promise<SearchOutcome> {
+  requireSearchReads(operations, opts);
   // The resolved knob tuple (recall profile / self-tuning) replaces the
   // caller's config for the rest of the pipeline; `query` is the RESIDUAL
   // text, with any time directive already stripped into `temporalIntent`.
@@ -530,6 +547,7 @@ export async function search(
     });
 
     const shape = resolveQueryShape({
+      operations,
       store,
       vault: effectiveConfig.vault,
       query,
@@ -759,7 +777,7 @@ export async function search(
     // resolved config's path, threaded through). With the arm off this
     // whole expression is `noRelationalArm()` exactly as before.
     const relational = isRelationalArmActive(effectiveConfig, opts)
-      ? runRelationalArm(store, effectiveConfig.vault, query, {
+      ? runRelationalArm(store, effectiveConfig.vault, query, operations, {
           configPath: effectiveConfig.configPath,
           // One posture for the edge gate and the page gate: the mode the
           // effective config resolved, overrides included.
@@ -1088,6 +1106,7 @@ export async function search(
     }
 
     const signals = collectCandidateSignals({
+      operations,
       store,
       config: effectiveConfig,
       ids: idsList,
@@ -1099,6 +1118,7 @@ export async function search(
     });
 
     const pool = assembleRankedResults({
+      operations,
       store,
       config: effectiveConfig,
       opts,
@@ -1133,6 +1153,7 @@ export async function search(
     // exclusions, reach filter, trust gate, supersede fade, relation
     // polarity and reinforce still run on it.
     const postRank = await applyPostRankPhases({
+      operations,
       store,
       config: effectiveConfig,
       opts,
@@ -1276,7 +1297,8 @@ const BEHIND_MEMO_SWEEP_AT = 32;
  * import: `indexer.ts` sits above this module in the graph, and the
  * sanctioned cure for that in this tree is an import evaluated at call
  * time - reached only under the stale gate, so a fresh index never pays
- * it. Never throws: a diagnostic must not fail the answer it annotates.
+ * it. A failed measurement never throws, since a diagnostic must not fail
+ * the answer it annotates; an operation the walk is missing does.
  */
 export async function measureIndexBehind(
   config: ResolvedSearchConfig,
@@ -1294,7 +1316,9 @@ export async function measureIndexBehind(
   }
   try {
     const { indexBehindCount } = await import("./indexer.ts");
-    const behind = (await indexBehindCount(config))?.behind ?? null;
+    const { openPolicy } = await import("../brain/policy/index.ts");
+    const scope = await openPolicy({ vault: null, configPath: "unused" }).groups("scope");
+    const behind = (await indexBehindCount(config, scope))?.behind ?? null;
     if (behind !== null) {
       if (behindMemo.size >= BEHIND_MEMO_SWEEP_AT) {
         for (const [sweptKey, entry] of behindMemo) {
@@ -1304,7 +1328,8 @@ export async function measureIndexBehind(
       behindMemo.set(key, { behind, measuredAtMs: nowMs, lastIndexedAt });
     }
     return behind;
-  } catch {
+  } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     return null;
   }
 }

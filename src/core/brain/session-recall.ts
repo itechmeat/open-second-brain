@@ -11,7 +11,7 @@ import {
 } from "../audit/continuity/types.ts";
 import type { SessionLineage } from "../audit/lineage/types.ts";
 import { PayloadRegistry, withPayloadStoreLock } from "./payload-registry.ts";
-import { applyCharBudget } from "../search/recall-budget.ts";
+import { applyCharBudget } from "../audit/receipts/char-budget.ts";
 import {
   TOPIC_BUDGET_FLOOR,
   detectThreadFacets,

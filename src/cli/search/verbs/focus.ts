@@ -9,8 +9,8 @@ import {
   normalizeSessionFocus,
   readSessionFocus,
   writeSessionFocus,
-} from "../../../core/search/search-config.ts";
-import type { SearchSessionFocus } from "../../../core/search/search-config.ts";
+} from "../../../core/search/session-focus.ts";
+import type { SearchSessionFocus } from "../../../core/search/types.ts";
 import {
   CliError,
   flagBoolean,
@@ -40,7 +40,7 @@ export async function cmdSearchFocus(argv: ReadonlyArray<string>): Promise<numbe
     "ttl-minutes": { type: "string", default: DEFAULT_TTL_MINUTES },
     json: { type: "boolean" },
   });
-  const cfg = resolveConfig(flags);
+  const cfg = await resolveConfig(flags);
   // Session-scoped focus (t_5b478e47): --session binds the focus to
   // one session's file under search-focus/ instead of the global file.
   const session = flagString(flags, "session");

@@ -33,6 +33,7 @@ import {
 } from "./fixtures/brain-store-index.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 let fx: StoreIndexFixture;
 beforeEach(() => {
@@ -137,6 +138,7 @@ describe("resolveSearchConfig", () => {
     process.env["XDG_STATE_HOME"] = env["XDG_STATE_HOME"];
     process.env["LOCALAPPDATA"] = env["LOCALAPPDATA"];
     const config = resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -149,6 +151,7 @@ describe("resolveSearchConfig", () => {
   test("without a store the config carries none and the index stays in the vault", () => {
     process.env[STORE_ROOT_ENV] = fx.root;
     const config = resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -166,6 +169,7 @@ describe("resolveSearchConfig", () => {
     process.env["XDG_STATE_HOME"] = env["XDG_STATE_HOME"];
     process.env["LOCALAPPDATA"] = env["LOCALAPPDATA"];
     const known = resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -176,6 +180,7 @@ describe("resolveSearchConfig", () => {
     // A sync tool mid-rewrite of store.json.
     writeFileSync(join(fx.root, "shared", STORE_IDENTITY_FILE), "{");
     const config = resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -184,7 +189,9 @@ describe("resolveSearchConfig", () => {
     expect(config.brainStore).toBeNull();
     expect(config.brainStoreUnknown).toBe(true);
     expect(config.dbPath).toBe(known);
-    expect(resolveConfiguredIndexPath(fx.vault, join(fx.parent, "no-config.yaml"))).toBe(known);
+    expect(
+      resolveConfiguredIndexPath(fx.vault, processDirsEnv(), join(fx.parent, "no-config.yaml")),
+    ).toBe(known);
   });
 
   test("a store that reads as unknown never picks the index of a store at another root", () => {
@@ -194,6 +201,7 @@ describe("resolveSearchConfig", () => {
     process.env["XDG_STATE_HOME"] = env["XDG_STATE_HOME"];
     process.env["LOCALAPPDATA"] = env["LOCALAPPDATA"];
     const retired = resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -207,6 +215,7 @@ describe("resolveSearchConfig", () => {
     writeFileSync(join(moved, "shared", STORE_IDENTITY_FILE), "{");
     process.env[STORE_ROOT_ENV] = moved;
     const config = resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -225,6 +234,7 @@ describe("resolveSearchConfig", () => {
     writeFileSync(join(fx.root, "shared", STORE_IDENTITY_FILE), "{");
     expect(
       resolveSearchConfig({
+        searchOperations,
         configPath: defaultConfigPath(),
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -238,6 +248,7 @@ describe("resolveSearchConfig", () => {
     fx.open(LOCAL_DEVICE); // initialised on this machine: both partitions listed
     expect(
       resolveSearchConfig({
+        searchOperations,
         configPath: defaultConfigPath(),
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -246,6 +257,7 @@ describe("resolveSearchConfig", () => {
     ).toEqual(["shared", "private"]);
     rmSync(join(fx.root, "private", STORE_IDENTITY_FILE));
     const config = resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -260,6 +272,7 @@ describe("resolveSearchConfig", () => {
     writeFileSync(join(fx.root, "shared", STORE_IDENTITY_FILE), "{");
     process.env[STORE_ROOT_ENV] = fx.root;
     const config = resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),

@@ -15,23 +15,20 @@ import { join } from "node:path";
 
 import { emitGatedTelemetry } from "../../audit/continuity/emit.ts";
 import { privateRegionTexts } from "../../redactor.ts";
-import {
-  MAX_CHAIN_DEPTH,
-  SUPERSEDED_BY_KEY,
-  isTombstoned,
-} from "../../rules/lifecycle/tombstone-read.ts";
-import {
-  buildMemoryTrustAssessment,
-  buildRetrievalDecisionTrace,
-} from "../../rules/trust/retrieval-receipts.ts";
-import type { RetrievalTrustRefusal } from "../../rules/trust/retrieval-receipts.ts";
-import { collectTrustGateRefusals, trustGateAdjuster } from "../../rules/trust/retrieval-gate.ts";
+import type { RetrievalTrustRefusal } from "../../rules/index.ts";
+import type { SearchReadOperations } from "./request.ts";
 import { applyRelationPolarityPhase } from "../graph-phases.ts";
 import { clamp01 } from "../../math.ts";
 import { isVisible, pageVisibility } from "../../graph/visibility.ts";
 import { remoteDenyVisibilityTokens } from "../../graph/privacy-markers.ts";
 import { SUPERSEDED_BY_RELATION } from "../../graph/relation-vocab.ts";
-import { couplingVerdict, type CouplingVerdict } from "../../paths/index.ts";
+import {
+  couplingVerdict,
+  type CouplingVerdict,
+  MAX_CHAIN_DEPTH,
+  SUPERSEDED_BY_KEY,
+  isTombstoned,
+} from "../../paths/index.ts";
 import { SUCCESSOR_CARRY } from "../relation-polarity.ts";
 import {
   applyPoolFilters,
@@ -44,7 +41,6 @@ import { applyReinforceBoost, loadReinforceStrengths } from "../reinforce.ts";
 import { applyCrossEncoderRerank } from "../rerank/index.ts";
 import { applyRelationalRerankPin } from "./relational-arm.ts";
 import type { DecisionRerankExtras } from "../rerank/decision-model.ts";
-import { RERANK_QUESTIONS } from "../../decision-model/questions.ts";
 import type { FrontmatterMap } from "../../types.ts";
 import {
   applyReachFilter,
@@ -71,7 +67,20 @@ import type {
   StructuredRecallQueryDocument,
 } from "../types.ts";
 
+/** What the phases after the ranking read of the operations of the search. */
+export type PostRankReads = Pick<
+  SearchReadOperations,
+  | "buildMemoryTrustAssessment"
+  | "buildRetrievalDecisionTrace"
+  | "collectTrustGateRefusals"
+  | "degreeForPath"
+  | "getGraphSnapshot"
+  | "trustGateAdjuster"
+>;
+
 export interface PostRankInput {
+  /** The trust gate, its receipts and the graph snapshot reads of the search. */
+  readonly operations: PostRankReads;
   readonly store: Store;
   readonly config: ResolvedSearchConfig;
   readonly opts: SearchOptions;
@@ -111,8 +120,8 @@ export type RerankRace = (
 ) => Promise<ReadonlyArray<BrainSearchResult>>;
 
 export interface TrustReceipts {
-  readonly retrievalDecisionTrace: ReturnType<typeof buildRetrievalDecisionTrace>;
-  readonly memoryTrustAssessment: ReturnType<typeof buildMemoryTrustAssessment>;
+  readonly retrievalDecisionTrace: ReturnType<SearchReadOperations["buildRetrievalDecisionTrace"]>;
+  readonly memoryTrustAssessment: ReturnType<SearchReadOperations["buildMemoryTrustAssessment"]>;
 }
 
 export interface PostRankOutcome {
@@ -145,12 +154,15 @@ export interface PostRankOutcome {
 
 /**
  * The frontmatter values a decision-model rerank sends beside a passage:
- * only the fields `questions.ts` names, only scalar values, as strings.
+ * only the fields the rerank names, only scalar values, as strings.
  * Null when the page declares none of them.
  */
-function decisionMetaFields(meta: FrontmatterMap): Readonly<Record<string, string>> | null {
+function decisionMetaFields(
+  meta: FrontmatterMap,
+  names: ReadonlyArray<string>,
+): Readonly<Record<string, string>> | null {
   const out: Record<string, string> = {};
-  for (const key of RERANK_QUESTIONS.metaFields) {
+  for (const key of names) {
     const value = meta[key];
     if (typeof value === "string" || typeof value === "number") out[key] = String(value);
   }
@@ -456,7 +468,7 @@ function applyCorrectionCoupling(
 }
 
 export async function applyPostRankPhases(input: PostRankInput): Promise<PostRankOutcome> {
-  const { store, config, opts, frontmatterCache } = input;
+  const { store, config, opts, frontmatterCache, operations } = input;
   const warnings: string[] = [];
   const degraded: RetrievalDegradationSink = [];
 
@@ -513,6 +525,7 @@ export async function applyPostRankPhases(input: PostRankInput): Promise<PostRan
           vault: config.vault,
           store,
           frontmatterCache,
+          snapshot: operations,
         }).visible
       : applyReachFilter(coupled.pool, poolFilters.reach, config.vault, frontmatterCache, store);
   // Self-tuning reinforce (Search & Recall Quality Suite): opt-in. When
@@ -587,9 +600,9 @@ export async function applyPostRankPhases(input: PostRankInput): Promise<PostRan
       // Decision-model kind only: the declared `status` and `updated` of a
       // result's page travel beside its passage, so an archived or older
       // copy can be told from the current one. Nothing else is read.
-      resolveMeta: (path) => {
+      resolveMeta: (path, fields) => {
         const entry = readCachedFrontmatterEntry(frontmatterCache, config.vault, path);
-        return entry.unreadable ? null : decisionMetaFields(entry.meta);
+        return entry.unreadable ? null : decisionMetaFields(entry.meta, fields);
       },
       skipDecisionModel: opts.skipDecisionModelRerank === true,
       onDecisionFallback: () => {
@@ -635,13 +648,13 @@ export async function applyPostRankPhases(input: PostRankInput): Promise<PostRan
   let shadowRefusals: ReadonlyArray<RetrievalTrustRefusal> = [];
   let enforcedArmRefusals: ReadonlyArray<RetrievalTrustRefusal> = [];
   if (trustGateMode !== "off") {
-    rankAdjusters.push(trustGateAdjuster(readGateFrontmatter, trustGateMode));
+    rankAdjusters.push(operations.trustGateAdjuster(readGateFrontmatter, trustGateMode));
     if (trustGateMode === "shadow") {
       // The pool lane first, then the arm lane appended after it: the
       // arm's own eligibility refusals arrive lane-tagged from the arm
       // outcome and are reported beside the pool's, never folded into it.
       shadowRefusals = [
-        ...collectTrustGateRefusals(pinnedReranked, readGateFrontmatter),
+        ...operations.collectTrustGateRefusals(pinnedReranked, readGateFrontmatter),
         ...(input.armRefusals ?? []),
       ];
     } else {
@@ -670,7 +683,7 @@ export async function applyPostRankPhases(input: PostRankInput): Promise<PostRan
     trustGateMode === "off"
       ? null
       : {
-          retrievalDecisionTrace: buildRetrievalDecisionTrace({
+          retrievalDecisionTrace: operations.buildRetrievalDecisionTrace({
             surfaced: adjusted.results.length,
             excluded: adjusted.excluded,
             ...(trustGateMode === "shadow" ? { shadow: { refusals: shadowRefusals } } : {}),
@@ -678,7 +691,7 @@ export async function applyPostRankPhases(input: PostRankInput): Promise<PostRan
               ? { enforce: { refusals: enforcedArmRefusals } }
               : {}),
           }),
-          memoryTrustAssessment: buildMemoryTrustAssessment({
+          memoryTrustAssessment: operations.buildMemoryTrustAssessment({
             surfaced: adjusted.results.length,
             excluded: adjusted.excluded,
             ...(trustGateMode === "shadow" ? { shadow: { refusals: shadowRefusals } } : {}),

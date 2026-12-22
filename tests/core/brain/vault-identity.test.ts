@@ -123,12 +123,13 @@ import type { DegradationNotice } from "../../../src/core/integrity/degradation.
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 import { refuseDocumentDeny } from "../../../src/core/rules/write-disposition.ts";
 import { governWritePath, writeSharedSettingEntries } from "../../helpers/policy-capabilities.ts";
 import { testPortabilityPolicy } from "../../helpers/portability-policy.ts";
+import { stampReads, searchOperations } from "../../helpers/search-ports.ts";
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {
@@ -1069,6 +1070,8 @@ describe("the guard fires on Brain write paths", () => {
         void refreshAnticipatoryCache(
           v,
           {
+            searchOperations,
+            stampReads,
             platformDirsEnv: processDirsEnv(),
             protectToOwner: restrictToOwner,
             sessionId: "guard-child",
@@ -1160,6 +1163,7 @@ describe("the guard stays off read paths", () => {
         void runDoctor(
           v,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),

@@ -45,7 +45,7 @@ import {
 } from "../../../core/audit/attestation/signing.ts";
 import { verifyAttestation } from "../../../core/audit/attestation/verify.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { attestationIndexStamp } from "../../../core/search/attestation-index-stamp.ts";
+import { attestationIndexStampReader } from "../../../core/search/attestation-index-stamp.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import {
   ATTESTATION_STORE_DAMAGED_CODE,
@@ -234,7 +234,9 @@ async function cmdBrainAttestSign(argv: string[]): Promise<number> {
     let record: AttestationRecord;
     try {
       assertAttestationMeasurable(vault);
-      const manifest = collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp });
+      const manifest = collectAttestationManifest(vault, {
+        readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+      });
       const sealed = buildAttestationRecord(vault, manifest);
       record = signAttestationRecord(
         sealed,
@@ -383,9 +385,11 @@ async function cmdBrainAttestVerify(argv: string[]): Promise<number> {
     publicKeyPath !== undefined
       ? verifyAttestation(vault, record, {
           publicPath: publicKeyPath,
-          readIndexStamp: attestationIndexStamp,
+          readIndexStamp: attestationIndexStampReader(processDirsEnv()),
         })
-      : verifyAttestation(vault, record, { readIndexStamp: attestationIndexStamp });
+      : verifyAttestation(vault, record, {
+          readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+        });
   const damaged = result.shards.some(
     (shard) => shard.state === "diverged" || shard.state === "missing",
   );

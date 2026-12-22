@@ -20,6 +20,7 @@ import { captureSessionLifecycleEvent } from "../../../src/core/brain/session-li
 import { importSession } from "../../../src/core/brain/sessions/import.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { stampReads, searchOperations } from "../../helpers/search-ports.ts";
 
 const NOW = new Date("2026-06-02T10:00:00Z");
 const LINE = dreamSessionLine("0b0c3a2e-1111-4222-8333-444455556666");
@@ -73,6 +74,8 @@ describe("the live seam", () => {
         vault,
         { hook_event_name: "UserPromptSubmit", session_id: "s-dream", prompt: MARKER_PROMPT },
         {
+          searchOperations,
+          stampReads,
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -102,6 +105,8 @@ describe("the live seam", () => {
         prompt: `${LINE}\n${MARKER_PROMPT}`,
       },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -126,6 +131,8 @@ describe("the live seam", () => {
         prompt: MARKER_PROMPT,
       },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -150,6 +157,8 @@ describe("the live seam", () => {
         prompt: MARKER_PROMPT,
       },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,

@@ -9,6 +9,7 @@
  * changes which signals the dream pass processes.
  */
 
+import { MissingOperationError } from "../paths/index.ts";
 import { Store } from "../search/store.ts";
 import type { ResolvedSearchConfig } from "../search/types.ts";
 
@@ -44,7 +45,8 @@ export async function scoreSignalNovelty(
   let store: Store;
   try {
     store = await Store.open(config, { mode: "read" });
-  } catch {
+  } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     return allNull();
   }
   try {

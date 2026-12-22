@@ -384,6 +384,7 @@ export function reindexStartInput(): ReindexStartInput {
         configPath: request.configPath,
         protectToOwner: request.protectToOwner,
         platformDirsEnv: request.platformDirsEnv,
+        searchOperations: request.searchOperations,
       });
     },
     spawnFreshen: async (args) => {

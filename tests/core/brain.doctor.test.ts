@@ -35,7 +35,8 @@ import { writeCaptureNote } from "../../src/core/sources/capture/capture-note.ts
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../helpers/host-inputs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 let tmp: string;
 
@@ -71,6 +72,7 @@ describe("clean vault", () => {
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -98,6 +100,7 @@ describe("clean vault", () => {
       const res = runDoctor(
         fresh,
         {
+          searchOperations,
           policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
@@ -150,6 +153,7 @@ describe("status-vs-folder mismatch", () => {
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -187,6 +191,7 @@ describe("broken wikilinks", () => {
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -240,6 +245,7 @@ describe("broken wikilinks", () => {
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -304,6 +310,7 @@ describe("duplicate id", () => {
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -348,6 +355,7 @@ describe("invalid ISO", () => {
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -390,6 +398,7 @@ describe("malformed log header", () => {
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -432,6 +441,7 @@ describe("schema_version", () => {
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -477,6 +487,7 @@ describe("required fields per kind", () => {
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -547,6 +558,7 @@ describe("retired entries", () => {
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -569,6 +581,7 @@ describe("missing config", () => {
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -628,6 +641,7 @@ describe("duplicate-preferences lint", () => {
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -686,6 +700,7 @@ describe("duplicate-preferences lint", () => {
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -726,6 +741,7 @@ describe("low-evidence-confirmed lint", () => {
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -766,6 +782,7 @@ describe("low-evidence-confirmed lint", () => {
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -807,6 +824,7 @@ describe("pinned-without-recent-evidence lint", () => {
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -849,6 +867,7 @@ describe("pinned-without-recent-evidence lint", () => {
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -889,6 +908,7 @@ describe("pinned-without-recent-evidence lint", () => {
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -930,6 +950,7 @@ tags: [brain, brain/log]
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -975,6 +996,7 @@ tags: [brain, brain/log]
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -1013,6 +1035,7 @@ tags: [brain, brain/log]
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -1053,6 +1076,7 @@ describe("broken backlinks", () => {
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -1104,6 +1128,7 @@ describe("broken backlinks", () => {
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -1142,6 +1167,7 @@ describe("broken backlinks", () => {
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -1170,6 +1196,7 @@ vault:
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -1206,6 +1233,7 @@ vault:
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -1224,6 +1252,7 @@ vault:
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -1253,6 +1282,7 @@ vault:
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -1290,6 +1320,7 @@ vault:
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -1320,6 +1351,7 @@ vault:
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -1349,6 +1381,7 @@ vault:
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -1374,6 +1407,7 @@ vault:
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -1421,6 +1455,7 @@ describe("corrupted principle frontmatter", () => {
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -1458,6 +1493,7 @@ describe("corrupted principle frontmatter", () => {
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -1496,6 +1532,7 @@ describe("doctor registry order: planted-structure-rows after privacy-marker-uns
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -1533,6 +1570,7 @@ describe("doctor registry order: planted-structure-rows after privacy-marker-uns
     const res = runDoctor(
       tmp,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),

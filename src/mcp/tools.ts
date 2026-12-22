@@ -1,4 +1,5 @@
 import { defaultConfigPath } from "../core/config.ts";
+import { searchConfigOperations } from "./rule-claims-operations.ts";
 /**
  * MCP tool registry. Each planned module registers the tools it owns in
  * its own file under `./registrations/`, by name, with the original
@@ -235,7 +236,11 @@ async function toolStatus(ctx: ServerContext): Promise<Record<string, unknown>> 
       ctx,
       buildStoreStatusBlock(
         { vault: vaultExists ? served : null, configPath: ctx.configPath },
-        { protectToOwner: ctx.protectToOwner, platformDirsEnv: processDirsEnv() },
+        {
+          protectToOwner: ctx.protectToOwner,
+          platformDirsEnv: processDirsEnv(),
+          searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
+        },
         ctx.configPath ?? defaultConfigPath(),
       ),
     ),
@@ -347,6 +352,7 @@ async function toolVaultHealth(
     {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
+      searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
     },
     ctx.configPath ?? defaultConfigPath(),
   ).map((n) => ({

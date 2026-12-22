@@ -22,10 +22,9 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, statSync } from "no
 import { join, resolve } from "node:path";
 
 import { DERIVED_STORE_FILE } from "../../brain/path-constants.ts";
-import { defaultConfigPath } from "../../config.ts";
 import { sha256Hex } from "../../integrity/index.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
-import { processDirsEnv, type PlatformDirsEnv } from "../../runtime/platform-dirs.ts";
+import { resolveDefaultConfigPath, type PlatformDirsEnv } from "../../paths/index.ts";
 import { STORE_PARTITIONS, type StorePartition } from "../../store/constants.ts";
 import { lostHeldPartitions } from "../../store/held-ledger.ts";
 import { readStoreId } from "../../store/store-open.ts";
@@ -68,7 +67,7 @@ export type StoreProbe =
   | { readonly kind: "unknown"; readonly root: string | null };
 
 /** Read-only probe of the store at `root`; see {@link StoreProbe}. */
-export function probeStoreRoot(root: string, dirs: PlatformDirsEnv = processDirsEnv()): StoreProbe {
+export function probeStoreRoot(root: string, dirs: PlatformDirsEnv): StoreProbe {
   const held: StorePartition[] = [];
   const ids = new Set<string>();
   for (const partition of STORE_PARTITIONS) {
@@ -95,10 +94,7 @@ export function probeStoreRoot(root: string, dirs: PlatformDirsEnv = processDirs
 }
 
 /** The held store at `root`, or `null` when there is none or it cannot be read. */
-export function probeIndexedStore(
-  root: string,
-  dirs: PlatformDirsEnv = processDirsEnv(),
-): IndexedStore | null {
+export function probeIndexedStore(root: string, dirs: PlatformDirsEnv): IndexedStore | null {
   const probe = probeStoreRoot(root, dirs);
   return probe.kind === "store" ? probe.store : null;
 }
@@ -110,7 +106,8 @@ export interface ResolveIndexedStoreOptions {
   readonly config: Readonly<Record<string, string>>;
   /** Path of the machine config file; relative `store_root` values anchor to its directory. */
   readonly configPath?: string | null;
-  readonly dirs?: PlatformDirsEnv;
+  /** The platform directories, from host or entry code. */
+  readonly dirs: PlatformDirsEnv;
 }
 
 /**
@@ -120,13 +117,13 @@ export interface ResolveIndexedStoreOptions {
  * search over it. A root that cannot be resolved at all is `unknown`.
  */
 export function resolveIndexedStoreProbe(opts: ResolveIndexedStoreOptions): StoreProbe {
-  const dirs = opts.dirs ?? processDirsEnv();
+  const { dirs } = opts;
   let root: string;
   try {
     root = resolveStoreRoot({
       ...dirs,
       config: opts.config,
-      configPath: opts.configPath ?? defaultConfigPath(),
+      configPath: opts.configPath ?? resolveDefaultConfigPath(dirs),
       vault: opts.vault,
     }).root;
   } catch (err) {
@@ -218,7 +215,7 @@ export function rememberStoreRoot(store: IndexedStore): void {
 export function lastStoreIndexPath(
   vault: string | null,
   root: string | null,
-  dirs: PlatformDirsEnv = processDirsEnv(),
+  dirs: PlatformDirsEnv,
 ): string | null {
   if (root === null) return null;
   let ids: string[];

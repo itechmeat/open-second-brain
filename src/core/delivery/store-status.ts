@@ -24,6 +24,7 @@
  */
 
 import { readStoreIndexSummary } from "../search/brain-store/index-summary.ts";
+import type { SearchConfigOperations } from "../search/types.ts";
 import { resolveSearchConfig } from "../search/search-config.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { isDualWriteEnabled } from "../store/dual-write.ts";
@@ -35,7 +36,7 @@ import { relocationSurface } from "../store-migration/move-into-vault.ts";
 import { readTopicPlanOutcome, topicPlanOutcomeAtReach } from "../topics/plan-outcome.ts";
 import { describeViewTarget } from "./store-location.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import { MissingOperationError, type PlatformDirsEnv } from "../paths/index.ts";
 
 export type { StoreStatusSource };
 
@@ -54,6 +55,7 @@ function indexBlock(
       vault: source.vault,
       configPath,
       protectToOwner: opts.protectToOwner,
+      searchOperations: opts.searchOperations,
       platformDirsEnv: opts.platformDirsEnv,
     });
     const summary = readStoreIndexSummary(config.dbPath);
@@ -65,6 +67,7 @@ function indexBlock(
       ...(summary.error !== undefined ? { error: summary.error } : {}),
     };
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return errorOf(err);
   }
 }
@@ -150,6 +153,8 @@ function topicsBlock(source: StoreStatusSource): Record<string, unknown> | null 
 /** Build the snake_case `store` status block. */
 export interface StoreStatusOptions {
   readonly protectToOwner: OwnerProtection;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   readonly platformDirsEnv: PlatformDirsEnv;
 }
 

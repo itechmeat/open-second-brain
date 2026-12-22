@@ -11,7 +11,6 @@ import { defaultConfigPath } from "../../core/config.ts";
 import { resolveSearchConfig } from "../../core/search/search-config.ts";
 import { appendMetric } from "../../core/audit/metrics.ts";
 import { parseRecallBenchmarkDataset, runRecallBenchmark } from "../../core/search/benchmark.ts";
-import { tuneRecall } from "../../core/search/tuning.ts";
 import { loadTunedParameters, resetTuning } from "../../core/search/tuning-store.ts";
 import {
   listGateTelemetry,
@@ -25,7 +24,7 @@ import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import {
   listRecallTelemetry,
   summarizeRecallTelemetryRecords,
-} from "../../core/search/recall-telemetry.ts";
+} from "../../core/audit/continuity/telemetry-facts.ts";
 import { isoSecond } from "../../core/brain/time.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { MCPError } from "../protocol.ts";
@@ -41,6 +40,7 @@ import { coerceNonNegativeNumber, recallTelemetryFilter } from "./recall-coerce-
 import type { ContinuityRecord } from "../../core/audit/continuity/types.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { searchConfigOperations } from "../rule-claims-operations.ts";
 
 /**
  * The telemetry records this caller may see. A LOCAL caller keeps every
@@ -131,6 +131,7 @@ export async function toolBrainBenchmark(
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? defaultConfigPath(),
+    searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
   });
   const now = new Date();
   const report = await runRecallBenchmark(searchConfig, dataset, {
@@ -186,6 +187,7 @@ export async function toolBrainTune(
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? defaultConfigPath(),
+    searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
   });
   if (op === "status") {
     return {
@@ -209,6 +211,7 @@ export async function toolBrainTune(
     throw new MCPError(INVALID_PARAMS, `brain_tune run: ${(exc as Error).message}`);
   }
   const now = new Date();
+  const { tuneRecall } = await import("../../core/search/tuning.ts");
   const report = await tuneRecall(searchConfig, dataset, {
     ...(k !== undefined ? { k: k as number } : {}),
     now,

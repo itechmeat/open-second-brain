@@ -7,6 +7,7 @@
  */
 
 import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
+import { searchConfigOperations } from "../rule-claims-operations.ts";
 import { defaultConfigSnapshotGate } from "../../core/snapshots/snapshot-gate.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
 import {
@@ -59,7 +60,7 @@ import { runDoctor } from "../../core/brain/doctor/run.ts";
 import { callerEnv } from "../../core/runtime/connection-context.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../core/search/attestation-index-stamp.ts";
+import { attestationIndexStampReader } from "../../core/search/attestation-index-stamp.ts";
 
 function toolBrainIntention(
   ctx: ServerContext,
@@ -239,6 +240,7 @@ async function toolBrainTrigger(
     // `candidates` total counts none it may not, and a scan from a remote
     // caller writes no trigger about a withheld record.
     const readable = readableAtContextReachOrUndefined(ctx);
+    const searchOperations = await searchConfigOperations(defaultConfigPath());
     const result = scanTriggers(vault, {
       now,
       cooldownDays,
@@ -253,7 +255,8 @@ async function toolBrainTrigger(
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
-            readIndexStamp: attestationIndexStamp,
+            readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+            searchOperations,
           },
           defaultConfigPath(),
         ),

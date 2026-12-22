@@ -262,7 +262,7 @@ export async function cmdSearchVectorBackfill(argv: ReadonlyArray<string>): Prom
     progress: { type: "boolean" },
     json: { type: "boolean" },
   });
-  const cfg = resolveConfig(flags);
+  const cfg = await resolveConfig(flags);
   const apply = flagBoolean(flags, "apply");
   const jsonRequested = flagBoolean(flags, "json");
 

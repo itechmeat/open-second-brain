@@ -33,6 +33,7 @@ import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { BRAIN_ANTICIPATORY_REL } from "../../../src/core/brain/path-constants.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { stampReads, searchOperations } from "../../helpers/search-ports.ts";
 
 let vault: string;
 let cacheDir: string;
@@ -70,6 +71,8 @@ describe("anticipatory cache pruning", () => {
     const result = refreshAnticipatoryCache(
       vault,
       {
+        searchOperations,
+        stampReads,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         sessionId: "s-1",
@@ -94,6 +97,8 @@ describe("anticipatory cache pruning", () => {
     const result = refreshAnticipatoryCache(
       vault,
       {
+        searchOperations,
+        stampReads,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         sessionId: "s-cap",
@@ -116,6 +121,8 @@ describe("anticipatory cache pruning", () => {
     refreshAnticipatoryCache(
       vault,
       {
+        searchOperations,
+        stampReads,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         sessionId: "s-1",
@@ -128,6 +135,8 @@ describe("anticipatory cache pruning", () => {
     refreshAnticipatoryCache(
       vault,
       {
+        searchOperations,
+        stampReads,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         sessionId: "s-2",
@@ -144,6 +153,8 @@ describe("anticipatory cache pruning", () => {
     refreshAnticipatoryCache(
       vault,
       {
+        searchOperations,
+        stampReads,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         sessionId: "s-3",

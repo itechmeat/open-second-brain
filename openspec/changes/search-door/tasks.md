@@ -28,7 +28,7 @@ The follow-up of the notes module is open while part 1 starts. These slices shar
 | 4.3 | P2 and its callers, which take the group `scope` from a policy handle they open, so that no composer file is edited | 2.2, 2.5 |
 | 5.1 to 5.3 | the pipeline, the indexer and the single demand points | 2.1 to 2.5, 4.3 |
 
-These slices wait for the follow-up, because they edit files it edits: 4.1 (the composers in `src/cli/brain/helpers.ts` and `src/mcp/rule-claims-operations.ts`), 4.2 (among others `src/cli/brain/verbs/doctor.ts`, `src/mcp/brain/health-tools.ts` and `notes-write-tools.ts`) and 4.4 (`src/cli/brain/verbs/query.ts`, `src/mcp/resources-shared.ts` and `resources-digest-readers.ts`). `probeRetrievalCorpus` keeps its signature. A slice that has to rewrite the baseline file of a unit the follow-up also rewrites regenerates it after the merge.
+These slices wait for the follow-up, because they edit files it edits: 4.1 (the composers in `src/cli/helpers.ts` and `src/mcp/rule-claims-operations.ts`), 4.2 (among others `src/cli/brain/verbs/doctor.ts`, `src/mcp/brain/health-tools.ts` and `notes-write-tools.ts`) and 4.4 (`src/cli/brain/verbs/query.ts`, `src/mcp/resources-shared.ts` and `resources-digest-readers.ts`). `probeRetrievalCorpus` keeps its signature. A slice that has to rewrite the baseline file of a unit the follow-up also rewrites regenerates it after the merge.
 
 ## 0. Measurement on the merged base
 
@@ -47,38 +47,38 @@ These slices wait for the follow-up, because they edit files it edits: 4.1 (the 
 
 ## 2. Facts and read groups (design Decisions 2, 3 and 5)
 
-- [ ] 2.1 Point the names of Decision 2 items 1 and 2 at the kernel doors, make the platform directories of `brain-store/location.ts` required, and apply items 3, 4, 6, 7, 8 and 9.
-- [ ] 2.2 Add the read groups of rules, claims, policy and the link graph, with their door tests. Measure the files each adds at every hook against Decision 7.
-- [ ] 2.3 Move the trust gate mode vocabulary into `trust-gate-mode.ts` and remove the five members and the type from the rules door. `ActiveSearchTrustGateMode` becomes a literal union.
-- [ ] 2.4 Remove the re-exports of `search-config.ts` and point every importer, tests included, at the declaring file.
-- [ ] 2.5 Add `MissingOperationError` and `requireOperationFacts` to the paths door. The messages of the existing helper are unchanged.
-- [ ] 2.6 Import each verb file of `src/cli/search.ts` where its verb runs, and the four search files of Decision 7 where their tool handlers run. The surface snapshots stay equal.
+- [x] 2.1 Point the names of Decision 2 items 1 and 2 at the kernel doors, make the platform directories of `brain-store/location.ts` required, and apply items 3, 4, 6, 7, 8 and 9.
+- [x] 2.2 Add the read groups of rules, claims, policy and the link graph, with their door tests. Measure the files each adds at every hook against Decision 7.
+- [x] 2.3 Move the trust gate mode vocabulary into `trust-gate-mode.ts` and remove the five members and the type from the rules door. `ActiveSearchTrustGateMode` becomes a literal union.
+- [x] 2.4 Remove the re-exports of `search-config.ts` and point every importer, tests included, at the declaring file.
+- [x] 2.5 Add `MissingOperationError` and `requireOperationFacts` to the paths door. The messages of the existing helper are unchanged.
+- [x] 2.6 Import each verb file of `src/cli/search.ts` where its verb runs, and the four search files of Decision 7 where their tool handlers run. The surface snapshots stay equal.
 
 ## 3. Refusals (design Decision 5)
 
-- [ ] 3.1 List every catch around a call that will take a port, inside search and outside. Give each one row: the answer it gives today, how a missing operation surfaces, what stays absorbed.
-- [ ] 3.2 Write the two cases per row as failing tests before the port of that row.
+- [x] 3.1 List every catch around a call that will take a port, inside search and outside. Give each one row: the answer it gives today, how a missing operation surfaces, what stays absorbed.
+- [x] 3.2 Write the two cases per row as failing tests before the port of that row.
 
 ## 4. Ports P1 to P4 (design Decision 4)
 
-- [ ] 4.1 `searchConfigNeeds` and P1 on `resolveSearchConfig`, carried by the resolved configuration, with the check at its entry. The three composers await the secrets door and the decision group only on demand. Write the composer tests of Decision 4, item 6.
-- [ ] 4.2 Pass P1 from every caller: commands, tools, hooks (`hooks/hygiene-digest.ts` among them), doctor context, runtime notices, session lifecycle, store status, ownership measure, the duplicate detectors, onboarding, schema lint and the reindex child. The search fixture helper supplies it to the tests.
-- [ ] 4.3 P2 on `walkVault`, `indexBehindCount` and `measureVault`, checked at their entry, each with its callers.
-- [ ] 4.4 P3 on the two queries and P4 on the pack stamp, each with its callers.
+- [x] 4.1 `searchConfigNeeds` and P1 on `resolveSearchConfig`, carried by the resolved configuration, with the check at its entry. The three composers await the secrets door and the decision group only on demand. Write the composer tests of Decision 4, item 6.
+- [x] 4.2 Pass P1 from every caller: commands, tools, hooks (`hooks/hygiene-digest.ts` among them), doctor context, runtime notices, session lifecycle, store status, ownership measure, the duplicate detectors, onboarding, schema lint and the reindex child. The search fixture helper supplies it to the tests.
+- [x] 4.3 P2 on `walkVault`, `indexBehindCount` and `measureVault`, checked at their entry, each with its callers.
+- [x] 4.4 P3 on the two queries and P4 on the pack stamp, each with its callers.
 
 ## 5. Ports P5 and P6 and the single demand points (design Decision 4)
 
-- [ ] 5.1 Split `search` into validation with composition and the inner `runSearch`, whose operations are required. P5 is composed in `pipeline/request.ts`, checked before the index opens, with narrow parameters for the synchronous stages.
-- [ ] 5.2 The same split for `indexVault`, `reindexVault` and `indexRootCoverage` with P6, checked before the write lock.
-- [ ] 5.3 `Store.open`, `applyDecisionModelRerank`, `loadBeliefSemanticRelevance`, `planRead` and `buildRetrievalPlan`. The three catches of `openReadOrSelfHeal` rethrow `MissingOperationError`.
+- [x] 5.1 Split `search` into validation with composition and the inner `runSearch`, whose operations are required. P5 is composed in `pipeline/request.ts`, checked before the index opens, with narrow parameters for the synchronous stages.
+- [x] 5.2 The same split for `indexVault`, `reindexVault` and `indexRootCoverage` with P6, checked before the write lock.
+- [x] 5.3 `Store.open`, `applyDecisionModelRerank`, `loadBeliefSemanticRelevance`, `planRead` and `buildRetrievalPlan`. The three catches of `openReadOrSelfHeal` rethrow `MissingOperationError`.
 
 ## 6. Acceptance of part 1
 
-- [ ] 6.1 The measurement prints no `inner`, `shim`, `host` or `later` line for search; `bun run boundaries:check -- --base origin/main` passes with a baseline that only lost entries.
-- [ ] 6.2 Repeat the traces of 0.2, 0.3 and 0.6 and state base, head, files left, files arrived and time per entry. Lower the pins that gained slack.
-- [ ] 6.3 The capture is byte-identical and both controls behave as specified. The tests of 0.5 pass with the recorded counts and the added cases.
-- [ ] 6.4 Run type check, lint, `fmt:check`, `check:paths:strict`, contract and architecture tests, the route tests, the census tests, the surface snapshots, `catalog:check`, the plugin mirror check, the pack manifest and the bundle check.
-- [ ] 6.5 Correct figures and counts in this folder and run `openspec validate search-door --strict`. It passes while the changes that add the modified capabilities are open; only the archive of task 10.3 needs them archived.
+- [x] 6.1 The measurement prints no `inner`, `shim`, `host` or `later` line for search; `bun run boundaries:check -- --base origin/main` passes with a baseline that only lost entries.
+- [x] 6.2 Repeat the traces of 0.2, 0.3 and 0.6 and state base, head, files left, files arrived and time per entry. Lower the pins that gained slack.
+- [x] 6.3 The capture is byte-identical and both controls behave as specified. The tests of 0.5 pass with the recorded counts and the added cases.
+- [x] 6.4 Run type check, lint, `fmt:check`, `check:paths:strict`, contract and architecture tests, the route tests, the census tests, the surface snapshots, `catalog:check`, the plugin mirror check, the pack manifest and the bundle check.
+- [x] 6.5 Correct figures and counts in this folder and run `openspec validate search-door --strict`. It passes while the changes that add the modified capabilities are open; only the archive of task 10.3 needs them archived.
 
 ## 7. The door and its consumers (design Decisions 6, 7 and 8)
 
@@ -94,7 +94,7 @@ These slices wait for the follow-up, because they edit files it edits: 4.1 (the 
 
 ## 9. Contract and tests (design Decision 10)
 
-- [ ] 9.1 Add both route tests with a pinned figure for each owned route. Only `brain bench` may exceed its base, by the files Decision 7 names.
+- [ ] 9.1 Add both route tests with a pinned figure for each owned route. No route may exceed its base.
 - [ ] 9.2 Read every module-level binding again and write `docs/modules/core/search.md` with its state, promises and exceptions.
 - [ ] 9.3 Write the six promise tests and record one disabled-behaviour run for each promise and guard.
 

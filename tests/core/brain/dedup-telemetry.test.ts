@@ -36,6 +36,7 @@ import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { DECLARED_SKILL_PROPOSALS } from "../../../src/core/surface/skill-proposals.ts";
+import { stampReads, searchOperations } from "../../helpers/search-ports.ts";
 
 let vault: string;
 
@@ -357,6 +358,8 @@ describe("captureSessionLifecycleEvent dedup telemetry", () => {
 
   test("a repeated prompt records the session that is being re-ingested", async () => {
     const first = await captureSessionLifecycleEvent(vault, payload, {
+      searchOperations,
+      stampReads,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -369,6 +372,8 @@ describe("captureSessionLifecycleEvent dedup telemetry", () => {
     expect(storedRecords()).toHaveLength(0);
 
     const second = await captureSessionLifecycleEvent(vault, payload, {
+      searchOperations,
+      stampReads,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -388,6 +393,8 @@ describe("captureSessionLifecycleEvent dedup telemetry", () => {
 
   test("the lifecycle result keeps its existing counter fields unchanged", async () => {
     await captureSessionLifecycleEvent(vault, payload, {
+      searchOperations,
+      stampReads,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -397,6 +404,8 @@ describe("captureSessionLifecycleEvent dedup telemetry", () => {
       now: new Date("2026-07-01T10:00:00Z"),
     });
     const second = await captureSessionLifecycleEvent(vault, payload, {
+      searchOperations,
+      stampReads,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -413,6 +422,8 @@ describe("captureSessionLifecycleEvent dedup telemetry", () => {
 
   test("a dry run never writes a record", async () => {
     await captureSessionLifecycleEvent(vault, payload, {
+      searchOperations,
+      stampReads,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -422,6 +433,8 @@ describe("captureSessionLifecycleEvent dedup telemetry", () => {
       now: new Date("2026-07-01T10:00:00Z"),
     });
     const dry = await captureSessionLifecycleEvent(vault, payload, {
+      searchOperations,
+      stampReads,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,

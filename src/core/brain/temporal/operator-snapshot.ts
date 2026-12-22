@@ -16,6 +16,7 @@
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import type { SearchConfigOperations } from "../../search/types.ts";
 import { join } from "node:path";
 
 import { resolveSearchConfig } from "../../search/search-config.ts";
@@ -39,7 +40,7 @@ import { describeManualRevisionAhead, manualRevisionAhead } from "../manifest.ts
 import { buildTimelineIndex } from "./build-index.ts";
 import { findStaleEntries } from "./stale-watch.ts";
 import type { OwnerProtection } from "../secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { MissingOperationError, type PlatformDirsEnv } from "../../paths/index.ts";
 
 /** One problem line: an issue class, its summary, and the next command. */
 export interface SnapshotProblem {
@@ -212,6 +213,8 @@ export interface BuildOperatorSnapshotOptions {
   /** The doctor pass, bound by entry composition. */
   readonly doctorPass: SnapshotDoctorPass;
   readonly protectToOwner: OwnerProtection;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The warning sink of the caller for the permissions document read. */
   readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
@@ -292,9 +295,11 @@ async function buildOperatorSnapshotBody(
       vault,
       configPath,
       protectToOwner: opts.protectToOwner,
+      searchOperations: opts.searchOperations,
       platformDirsEnv: opts.platformDirsEnv,
     }).dbPath;
-  } catch {
+  } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     searchDbPath = null;
   }
   const searchIndexPresent = searchDbPath !== null && existsSync(searchDbPath);

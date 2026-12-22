@@ -7,10 +7,12 @@
  */
 
 import { defaultConfigPath } from "../../../core/config.ts";
-import { resolveSearchConfig, search, SearchError } from "../../../core/search/search-config.ts";
+import { resolveSearchConfig } from "../../../core/search/search-config.ts";
+import { search } from "../../../core/search/search.ts";
+import { SearchError } from "../../../core/search/search-error.ts";
 import { fail, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
-import { reindexStartInput } from "../../helpers.ts";
+import { reindexStartInput, searchConfigOperations } from "../../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
@@ -46,6 +48,7 @@ export async function cmdBrainSgrep(argv: string[]): Promise<number> {
       platformDirsEnv: processDirsEnv(),
       vault,
       configPath: config,
+      searchOperations: await searchConfigOperations(config),
     });
     const outcome = await search(searchConfig, {
       query,

@@ -29,7 +29,8 @@ import {
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 const AUTO_ENV = "OPEN_SECOND_BRAIN_AUTO_STORE_MIGRATION";
 const ENV_KEYS = [
@@ -81,6 +82,7 @@ function codes(now: Date = NOW) {
   const result = runDoctor(
     vault,
     {
+      searchOperations,
       policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -145,7 +147,7 @@ describe("the store status block", () => {
   test("carries the automatic migration's report", () => {
     const block = buildStoreStatusBlock(
       { vault, configPath: null },
-      { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+      { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     const migration = block["migration"] as { automatic: { state: string; next_start: string } };
@@ -157,7 +159,7 @@ describe("the store status block", () => {
     process.env[AUTO_ENV] = "nope";
     const block = buildStoreStatusBlock(
       { vault, configPath: null },
-      { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+      { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     const migration = block["migration"] as {

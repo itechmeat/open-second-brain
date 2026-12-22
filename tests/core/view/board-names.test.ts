@@ -14,7 +14,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * `VIEW_DEFAULT_DIR`, never a literal.
  */
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
-import { NOTE_REFRESH_OPERATIONS } from "../../../src/core/search/post-write-refresh.ts";
+import { noteRefreshOperations } from "../../../src/core/search/post-write-refresh.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -43,6 +43,7 @@ import {
 import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 const REPO = join(import.meta.dir, "..", "..", "..");
 const KEY = "a".repeat(12);
@@ -367,7 +368,7 @@ describe("the note tools refuse the family's names inside the view folder", () =
     await expect(
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,

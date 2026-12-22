@@ -36,7 +36,8 @@ import {
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -102,6 +103,7 @@ describe("a moved root whose relocation marker cannot be read", () => {
     const line = collectRuntimeNotices(
       a.vault,
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         oneTime: true,
@@ -113,7 +115,7 @@ describe("a moved root whose relocation marker cannot be read", () => {
       JSON.stringify(
         buildStoreStatusBlock(
           { vault: a.vault, configPath: null },
-          { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+          { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
           defaultConfigPath(),
         ),
       ),
@@ -123,6 +125,7 @@ describe("a moved root whose relocation marker cannot be read", () => {
         await runDoctor(
           a.vault,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),

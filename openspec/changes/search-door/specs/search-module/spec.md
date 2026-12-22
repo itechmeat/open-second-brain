@@ -217,9 +217,9 @@ Loads SHALL be measured in a fresh process under the resolve tracer against one 
 - **WHEN** the hooks that resolve a search configuration run with the rerank kind `decision-model`
 - **THEN** none loads more files than it does on the base with that setting
 
-### Requirement: A route of search grows only by a named load
+### Requirement: A route of search does not grow
 
-A route of search SHALL load no more files than on the base, with one exception. `brain bench` MAY exceed its base by 3 files when the configuration needs custody, every arriving file being one of the custody files the design lists. Each route of search SHALL have a pinned figure.
+A route of search SHALL load no more files than on the base. Each arriving file SHALL be one the design names for that route, and each route of search SHALL have a pinned figure.
 
 #### Scenario: A search command
 

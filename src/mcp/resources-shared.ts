@@ -32,7 +32,11 @@ const RESOURCE_SCHEMES: ReadonlyArray<string> = spellingsOf("resourceScheme");
 export interface ResourceContext {
   /** The policy operations the resource readers take from their caller. */
   readonly policy: import("../core/rules/index.ts").RuleCallerPort &
-    Partial<BacklinkIndexPort & import("../core/upkeep/lint-consolidate.ts").MergedLinkPolicy>;
+    Partial<
+      BacklinkIndexPort &
+        import("../core/upkeep/lint-consolidate.ts").MergedLinkPolicy &
+        import("../core/search/query.ts").RecordReads
+    >;
   readonly vault: string;
   /**
    * The identity this server resolved for the caller, threaded from

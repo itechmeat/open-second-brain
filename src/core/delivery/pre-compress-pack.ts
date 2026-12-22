@@ -37,7 +37,7 @@ import {
   resolveOwnerScopeDelivery,
   type OwnerScopeDelivery,
 } from "../rules/preferences-collect.ts";
-import { applyCharBudget, type CharBudgetDegradationMode } from "../search/recall-budget.ts";
+import { applyCharBudget, type CharBudgetDegradationMode } from "../audit/receipts/char-budget.ts";
 import { emitContextReceipt, type ContextReceiptOptions } from "../audit/context-receipts.ts";
 import { emitGatedTelemetry } from "../audit/continuity/emit.ts";
 import {

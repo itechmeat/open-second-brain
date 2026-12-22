@@ -14,6 +14,7 @@ import {
   CHANGES_DEFAULT_LIMIT,
   CHANGES_MAX_LIMIT,
 } from "../../../core/search/brain-store/changes.ts";
+import { searchConfigOperations } from "../../helpers.ts";
 import { TRANSPORT_REACH } from "../../../core/graph/transport-reach.ts";
 import {
   buildBrainChanges,
@@ -50,6 +51,7 @@ export async function cmdBrainChanges(argv: string[]): Promise<number> {
       configPath: config,
       ...(since !== undefined ? { since } : {}),
       limit,
+      searchOperations: await searchConfigOperations(config),
     });
   } catch (exc) {
     return failWith("read the brain store changes", exc);

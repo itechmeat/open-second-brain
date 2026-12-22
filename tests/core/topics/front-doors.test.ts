@@ -51,6 +51,7 @@ import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 // The real clock, not a fixed date: the CLI dream verb and the MCP dream
 // tool take no clock and read the real one, and the decide pass asks only
@@ -381,6 +382,7 @@ describe("the dream front doors ask before a live pass", () => {
       vault,
       configPath,
       searchConfig: resolveSearchConfig({
+        searchOperations,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault,
@@ -416,6 +418,7 @@ describe("the dream front doors ask before a live pass", () => {
       vault,
       configPath,
       searchConfig: resolveSearchConfig({
+        searchOperations,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault,

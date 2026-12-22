@@ -178,6 +178,15 @@ export function resourceReadsBacklinks(uri: string): boolean {
   return kind === "backlinks" || kind === "digestLatest";
 }
 
+/**
+ * Whether the reader behind `uri` answers one rule or one rule topic, so
+ * its caller adds the reads of memory records to the policy of the context.
+ */
+export function resourceReadsRecords(uri: string): boolean {
+  const { kind } = parseUri(uri);
+  return kind === "preference" || kind === "ruleTopic" || kind === "topic";
+}
+
 export function readResource(ctx: ResourceContext, uri: string): ResourceContent {
   const parsed = parseUri(uri);
   switch (parsed.kind) {
