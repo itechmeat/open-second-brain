@@ -658,7 +658,7 @@ function readLessonsBody(
 }
 
 /** The dead-ends reader of the claims door. */
-type DeadEndsReader = typeof import("../../src/core/claims/index.ts").listDeadEnds;
+type DeadEndsReader = import("../../src/core/claims/index.ts").ClaimsDeadEndsGroup["listDeadEnds"];
 
 /** A lessons digest rendered on demand without the dead-ends reader. */
 class MissingDeadEndsReaderError extends TypeError {

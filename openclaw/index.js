@@ -14363,11 +14363,6 @@ var init_artifact_ref_resolve = __esm(() => {
   BRAIN_PREFIX = `${BRAIN_ROOT_REL}/`;
 });
 
-// src/core/brain/note-path.ts
-var init_note_path2 = __esm(() => {
-  init_note_path();
-});
-
 // src/core/store/private-region.ts
 function textCarriesPrivateRegion(text) {
   return text.includes(PRIVATE_REGION_PLACEHOLDER) || privateRegionTexts(text).length > 0;
@@ -14524,7 +14519,7 @@ function refsNamePrivatePage(vault, refs, guessed, fromStore, scope, configPath)
 var PAGE_EXTENSION = ".md", PREFERENCE_DIRS, batch = null, judgingOff = false;
 var init_reference_privacy = __esm(() => {
   init_artifact_ref_resolve();
-  init_note_path2();
+  init_paths();
   init_path_constants();
   init_paths2();
   init_wikilink();

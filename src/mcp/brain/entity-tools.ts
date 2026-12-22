@@ -39,13 +39,6 @@ async function toolBrainEntity(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const {
-    EntityAmbiguityError,
-    getEntity,
-    isBrainEntityStatus,
-    listEntities,
-    validateEntityCategory,
-  } = await import("../../core/claims/index.ts");
   // Argument validation happens at the boundary so INVALID_PARAMS is
   // reserved for genuine client-input errors; unexpected registry
   // failures (malformed entity file, I/O) surface as INTERNAL_ERROR.
@@ -57,22 +50,41 @@ async function toolBrainEntity(
   }
   const category = coerceStr(args, "category", false);
   if (category !== null) {
+    const { validateEntityCategory } = await (
+      await import("../../core/claims/index.ts")
+    )
+      .openClaims()
+      .groups("entityNames");
     try {
       validateEntityCategory(category);
     } catch (err) {
       throw new MCPError(INVALID_PARAMS, `brain_entity: ${(err as Error).message}`);
     }
   }
-  const status = coerceStr(args, "status", false);
+  const statusArg = coerceStr(args, "status", false);
   // Validated against the vocabulary itself, so the enum below and this
   // check cannot drift and a new status is reachable the day it exists.
-  if (status !== null && !isBrainEntityStatus(status)) {
-    throw new MCPError(
-      INVALID_PARAMS,
-      `brain_entity: status must be one of: ${BRAIN_ENTITY_STATUS_VALUES.join(", ")}`,
-    );
+  let status: BrainEntity["status"] | null = null;
+  if (statusArg !== null) {
+    const { isBrainEntityStatus } = await (
+      await import("../../core/claims/index.ts")
+    )
+      .openClaims()
+      .groups("entityScope");
+    if (!isBrainEntityStatus(statusArg)) {
+      throw new MCPError(
+        INVALID_PARAMS,
+        `brain_entity: status must be one of: ${BRAIN_ENTITY_STATUS_VALUES.join(", ")}`,
+      );
+    }
+    status = statusArg;
   }
   const query = view === "get" ? coerceStr(args, "query", true)! : null;
+  const { EntityAmbiguityError, getEntity, listEntities } = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("entities");
 
   try {
     if (view === "get") {

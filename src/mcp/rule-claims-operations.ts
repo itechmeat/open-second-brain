@@ -14,11 +14,16 @@ import type {
   RetiredReadPolicy,
   WikilinkRetargetPolicy,
 } from "../core/brain/notes/note-walk.ts";
+import type { SessionSubmitPolicy } from "../core/brain/notes/write-session/engine.ts";
 import type { RuleClaimsPort } from "../core/rules/index.ts";
 
 /** The claims door's operations, as the rule writers read them from their caller. */
 export async function ruleClaimsOperations(): Promise<RuleClaimsPort> {
-  const claims = await import("../core/claims/index.ts");
+  const claims = await (
+    await import("../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("claimGraph", "deadEnds", "entityIndex", "guards", "ledger", "schemaPack");
   return {
     loadSchemaPack: claims.loadSchemaPack,
     listDeadEnds: claims.listDeadEnds,
@@ -46,6 +51,13 @@ export async function policyGroups<K extends PolicyGroupName>(
 ): Promise<PolicyGroupsOf<K>> {
   const { openPolicy } = await import("../core/brain/policy/index.ts");
   return openPolicy({ vault: null, configPath: "unused" }).groups(...names);
+}
+
+/** The schema pack read and the write binding check the submit of a write session reads. */
+export async function sessionSubmitOperations(): Promise<SessionSubmitPolicy> {
+  const { checkWriteBinding } = await policyGroups("binding");
+  const claims = await (await import("../core/claims/index.ts")).openClaims().groups("schemaPack");
+  return { checkWriteBinding, loadSchemaPack: claims.loadSchemaPack };
 }
 
 /** The view folder guard, the owner gate and the review disposition of a note write. */

@@ -53,7 +53,7 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-graduatio
 - [x] 2.23 Required members (Decision 12 item 7): `tests/core/brain/notes/rules-operations-required.test.ts` and the widened `policy-operations-required.test.ts`, a case per entry and member, each showing nothing is written.
 - [x] 2.24 The reach census follows the members of the notes ports, with a fixture case that fails without the rule.
 - [x] 2.25 Records, pins and gates of this pull request as in 2.14 and 2.15, with the figures in `evidence.md`.
-- [ ] 2.26 The schema pack read of `write-session/engine.ts` (Decision 12 item 9), after the claims door loads its operations on demand.
+- [x] 2.26 The schema pack read of `write-session/engine.ts` (Decision 12 item 9), carried by the change `claims-light-door`, whose claims door loads its operations on demand.
 - [x] 2.27 Owner protection branded in its type and its check, and the members a writer reads behind a fail-soft catch asked for at the entry (Decision 12 items 1 and 7), a case per entry and member.
 - [x] 2.28 Values composed in the branch that reads them (Decision 12 item 8): `brain_trigger`, `brain_hygiene`, `brain pending apply` and `reject`; `tests/mcp/notes-caller-routes.test.ts` and the pending cases of `tests/cli/notes-routes.test.ts`.
 - [x] 2.29 `WriteRefusedError` and `OWNER_SCOPE_WRITES_KEY` out of the group `gates`, with the door test, the delta and the page.

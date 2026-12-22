@@ -21,14 +21,6 @@ const USAGE =
   "[--ingest --entity E] [--agent N] [--vault <path>] [--json]";
 
 export async function cmdBrainFacts(argv: string[]): Promise<number> {
-  const {
-    appendClaimEvent,
-    buildEntityIndex,
-    claimsFromAssertion,
-    decomposeAtomicFacts,
-    resolveEntityLexicon,
-  } = await import("../../../core/claims/index.ts");
-
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     file: { type: "string" },
@@ -58,6 +50,12 @@ export async function cmdBrainFacts(argv: string[]): Promise<number> {
   const { config, vault } = brainVerbContext(flags);
   // The claims door takes an absolute vault root.
   const noteRoot = absoluteVaultRoot(vault);
+  const { buildEntityIndex, claimsFromAssertion, decomposeAtomicFacts, resolveEntityLexicon } =
+    await (
+      await import("../../../core/claims/index.ts")
+    )
+      .openClaims()
+      .groups("decomposition", "entityIndex", "entityLexicon");
 
   try {
     let text: string;
@@ -88,6 +86,11 @@ export async function cmdBrainFacts(argv: string[]): Promise<number> {
 
     let ingested = 0;
     if (ingest) {
+      const { appendClaimEvent } = await (
+        await import("../../../core/claims/index.ts")
+      )
+        .openClaims()
+        .groups("ledger");
       const agent = resolveBrainAgent(flags, config);
       const ts = isoSecond(new Date());
       for (const assertion of assertions) {

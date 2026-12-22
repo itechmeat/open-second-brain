@@ -33,7 +33,7 @@
 ## 5. Censuses
 - [x] 5.1 The census of durable writes follows rules handle members; its table is unchanged.
 - [x] 5.2 The visibility census follows rules handle members; its population is unchanged.
-- [x] 5.3 Both censuses read the opener forms through `tests/helpers/rules-opener-forms.ts`: every form is
+- [x] 5.3 Both censuses read the opener forms through `tests/helpers/opener-forms.ts`: every form is
   followed or refused with the file and the line, each form has fixture cases in both census tests, and
   removing any one rule fails at least one case.
 

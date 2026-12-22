@@ -36,6 +36,7 @@ import type { UpgradePlan } from "../../core/maintenance/upgrade.ts";
 import { noVaultRoot } from "../../core/runtime/platform-dirs.ts";
 import { servedVault, configuredVaultMissing } from "../../core/store/store-only.ts";
 import type { PolicyGroupName, PolicyGroupsOf } from "../../core/brain/policy/index.ts";
+import type { SessionSubmitPolicy } from "../../core/brain/notes/write-session/engine.ts";
 import type { RuleCallerPort } from "../../core/rules/index.ts";
 import type {
   BasenameReadPolicy,
@@ -288,6 +289,17 @@ export async function policyGroups<K extends PolicyGroupName>(
   return openPolicy({ vault: null, configPath: "unused" }).groups(...names);
 }
 
+/** The schema pack read and the write binding check the submit of a write session reads. */
+export async function sessionSubmitOperations(): Promise<SessionSubmitPolicy> {
+  const { checkWriteBinding } = await policyGroups("binding");
+  const claims = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("schemaPack");
+  return { checkWriteBinding, loadSchemaPack: claims.loadSchemaPack };
+}
+
 /** The view folder guard, the owner gate and the review disposition of a note write. */
 async function noteGateOperations() {
   const rules = await (await import("../../core/rules/index.ts")).openRules().groups("gates");
@@ -395,7 +407,11 @@ export async function pendingResolutionOperations(): Promise<PendingResolutionPo
 
 /** The attribute operations of the claims door a marker write-back reads. */
 export async function noteAttributeOperations(): Promise<NoteAttributePolicy> {
-  const claims = await import("../../core/claims/index.ts");
+  const claims = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("attributes");
   return {
     assignNoteAttribute: claims.assignNoteAttribute,
     AttributeVocabularyError: claims.AttributeVocabularyError,
@@ -406,7 +422,11 @@ export async function noteAttributeOperations(): Promise<NoteAttributePolicy> {
 
 /** What an inline scan writes through: the signal writer and the routes of a fact marker. */
 export async function markerScanOperations(): Promise<MarkerScanPolicy> {
-  const claims = await import("../../core/claims/index.ts");
+  const claims = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("derivedFacts");
   const rules = await (
     await import("../../core/rules/index.ts")
   )
@@ -436,7 +456,11 @@ export async function markerScanOperations(): Promise<MarkerScanPolicy> {
  */
 export async function openRulePolicy(): Promise<RuleCallerPort> {
   const { openPolicy } = await import("../../core/brain/policy/index.ts");
-  const claims = await import("../../core/claims/index.ts");
+  const claims = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("claimGraph", "deadEnds", "entityIndex", "guards", "ledger", "schemaPack");
   const handle = openPolicy({ vault: null, configPath: "unused" });
   return {
     ...(await handle.rulePolicy()),

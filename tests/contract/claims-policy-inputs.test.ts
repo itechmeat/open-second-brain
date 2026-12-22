@@ -9,7 +9,13 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import {
+import { openClaims } from "../../src/core/claims/index.ts";
+import { defaultConfigPath } from "../../src/core/config.ts";
+import { FACT_ROUTE_HOST } from "../../src/core/rules/signal.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { tempDirs } from "../helpers/temp-dir.ts";
+
+const {
   assignNoteAttribute,
   assignNoteLabel,
   deriveFact,
@@ -17,11 +23,7 @@ import {
   removeNoteAttribute,
   removeNoteLabel,
   routeExtractedFacts,
-} from "../../src/core/claims/index.ts";
-import { defaultConfigPath } from "../../src/core/config.ts";
-import { FACT_ROUTE_HOST } from "../../src/core/rules/signal.ts";
-import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
-import { tempDirs } from "../helpers/temp-dir.ts";
+} = await openClaims().groups("attributes", "derivedFacts", "extraction", "labels", "schemaPack");
 
 const mkTemp = tempDirs();
 
