@@ -34,7 +34,7 @@ import {
   unlinkSync,
   writeSync,
 } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 
 export interface AtomicWriteOptions {
   /**
@@ -125,17 +125,42 @@ function linkedFile(path: string): string {
   let file = path;
   for (let depth = 0; isSymbolicLink(file); depth += 1) {
     if (depth >= LINK_CHAIN_LIMIT) throw new Error(`too many symbolic links at ${path}`);
-    // A relative link counts from the real folder it lies in.
-    file = resolve(realpathSync(dirname(file)), readlinkSync(file));
-    if (!existsSync(dirname(file))) {
+    // A relative link counts from the real folder it lies in, and the
+    // system resolves the folder part: `..` after a linked folder leads out
+    // of the folder that link names, not back to where the link lies.
+    const to = readlinkSync(file);
+    const named = isAbsolute(to) ? to : `${realpathSync.native(dirname(file))}/${to}`;
+    const folder = dirname(named);
+    if (!existsSync(folder)) {
       throw new Error(
-        `${path} is a symbolic link to ${file}, whose folder does not exist; nothing was ` +
+        `${path} is a symbolic link to ${named}, whose folder does not exist; nothing was ` +
           "written. Restore the folder or remove the link, then retry.",
       );
     }
+    file = join(realpathSync.native(folder), basename(named));
   }
-  if (existsSync(file)) accessSync(file, constants.R_OK);
+  const stat = statSync(file, { throwIfNoEntry: false });
+  if (stat !== undefined) {
+    // A device behind the link (`/dev/null`) must not become a file.
+    if (!stat.isFile()) throw new Error(`${file} is not a regular file; nothing was written.`);
+    accessSync(file, constants.R_OK);
+  }
   return file;
+}
+
+/**
+ * The text of a host's configuration that is about to be changed; empty
+ * when there is none. One that exists and cannot be read is an error:
+ * taken for an empty one, an uninstall would report entries as removed
+ * that are still there.
+ */
+export function readHostFile(path: string): string {
+  try {
+    return readFileSync(path, "utf8");
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return "";
+    throw err;
+  }
 }
 
 function isSymbolicLink(path: string): boolean {
@@ -161,8 +186,11 @@ function accessOf(target: string): Stats | null {
  * Give the open, still private file `fd` the access of the file it
  * replaces. The group's bits are kept only with the group itself: under
  * another group they would open the file to people the original was closed
- * to. Never past the original: where a step is refused the file stays
- * narrower.
+ * to. Members of a group that is lost count as "others" from then on, so
+ * others keep no right that group did not have. Never past the mode of the
+ * original: where a step is refused the file stays narrower. An access list
+ * is not visible here; where a file has one, the group bits read are the
+ * list's mask, and the group receives them.
  */
 function keepAccess(fd: number, original: Stats): void {
   let mode = original.mode & 0o777;
@@ -173,7 +201,7 @@ function keepAccess(fd: number, original: Stats): void {
     !tryChown(fd, original.uid, original.gid) &&
     !tryChown(fd, own.uid, original.gid)
   ) {
-    mode &= ~0o070;
+    mode &= 0o700 | ((mode >> 3) & 0o007);
   }
   if ((own.mode & 0o777) === mode) return;
   try {

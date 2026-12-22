@@ -7,11 +7,13 @@
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
   chmodSync,
+  existsSync,
   lstatSync,
   mkdirSync,
   readFileSync,
   readdirSync,
   renameSync,
+  rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
@@ -115,8 +117,7 @@ describe.skipIf(IS_WINDOWS)("files closed to others stay closed", () => {
   test("an upgrade keeps the mode and the link of a managed file, and its snapshot is private", () => {
     const manual = brainManualPath(env.vault);
     writeFileSync(manual, readFileSync(manual, "utf8").replace(/^# .*$/m, "# Old title"));
-    // A managed file may be a link inside the vault; one that leads out is refused by the plan.
-    const real = linkAway(manual, join(env.vault, "manual.md"));
+    const real = linkAway(manual, join(env.vault, "Brain", "manual-kept.md"));
     chmodSync(real, 0o600);
     const result = applyUpgrade(env.vault, { configPath: env.configPath });
     expect(result.files_updated).toContain("Brain/_BRAIN.md");
@@ -124,5 +125,26 @@ describe.skipIf(IS_WINDOWS)("files closed to others stay closed", () => {
     expect(readFileSync(real, "utf8")).not.toContain("# Old title");
     expect(modeOf(real)).toBe(0o600);
     expect(modeOf(result.snapshot_path)).toBe(0o600);
+  });
+
+  test("an upgrade replaces a link of a managed file that its snapshot could not restore", () => {
+    const manual = brainManualPath(env.vault);
+    const old = readFileSync(manual, "utf8").replace(/^# .*$/m, "# Old title");
+    writeFileSync(manual, old);
+    const real = linkAway(manual, join(env.vault, "manual.md"));
+    applyUpgrade(env.vault, { configPath: env.configPath });
+    expect(lstatSync(manual).isSymbolicLink()).toBe(false);
+    expect(readFileSync(manual, "utf8")).not.toContain("# Old title");
+    expect(readFileSync(real, "utf8")).toBe(old);
+  });
+
+  test("an upgrade creates no file outside the vault behind a link that leads nowhere", () => {
+    const manual = brainManualPath(env.vault);
+    const outside = join(env.parent, "manual.md");
+    rmSync(manual);
+    symlinkSync(outside, manual);
+    applyUpgrade(env.vault, { configPath: env.configPath });
+    expect(existsSync(outside)).toBe(false);
+    expect(lstatSync(manual).isSymbolicLink()).toBe(false);
   });
 });

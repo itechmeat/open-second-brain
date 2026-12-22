@@ -21,7 +21,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { HOST_FILE_WRITE, atomicWriteFileSync } from "../../fs-atomic.ts";
+import { HOST_FILE_WRITE, atomicWriteFileSync, readHostFile } from "../../fs-atomic.ts";
 import { UnsupportedPlatformError } from "../../config.ts";
 import type { InstallTargetId } from "../../runtime/host-facts.ts";
 import { GROK_HOOKS_FILENAME, grokHooksJson, grokMcpServers } from "../grok-asset.ts";
@@ -201,7 +201,8 @@ export const grokAdapter = {
     if (state.hooksContent !== state.currentHooks) {
       const hp = hooksPath(env);
       if (!existsSync(dirname(hp))) mkdirSync(dirname(hp), { recursive: true });
-      atomicWriteFileSync(hp, state.hooksContent, HOST_FILE_WRITE);
+      // The product's own file, not the host's: uninstall deletes it whole.
+      atomicWriteFileSync(hp, state.hooksContent);
       steps += 1;
     }
     recordEntry(env, entry);
@@ -230,7 +231,7 @@ export const grokAdapter = {
     const skipped: Array<readonly [string, string]> = [];
 
     const cfg = configPath(env);
-    const currentToml = readFileOrEmpty(cfg);
+    const currentToml = readHostFile(cfg);
     if (SERVER_NAMES.some((n) => currentToml.includes(`[mcp_servers.${n}]`))) {
       const next = removeMcpServers(currentToml, [...SERVER_NAMES]).replace(/\s*$/, "") + "\n";
       if (!opts.dryRun) atomicWriteFileSync(cfg, next === "\n" ? "" : next, HOST_FILE_WRITE);

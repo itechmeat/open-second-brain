@@ -54,7 +54,7 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { HOST_FILE_WRITE, atomicWriteFileSync } from "../../fs-atomic.ts";
+import { HOST_FILE_WRITE, atomicWriteFileSync, readHostFile } from "../../fs-atomic.ts";
 import { codexHome as resolveCodexHome, INSTALL_TARGET_ID } from "../../runtime/host-facts.ts";
 import { hasMcpServers, removeMcpServers, upsertMcpServers } from "../grok-config.ts";
 import type { GrokMcpEntry } from "../grok-config.ts";
@@ -316,7 +316,7 @@ function applyViaFile(
  */
 function stripOurTables(env: InstallEnv, dryRun: boolean): boolean {
   const path = configPath(env);
-  const current = readFileOrEmpty(path);
+  const current = readHostFile(path);
   if (declaredServers(current).length === 0) return false;
   const next = removeMcpServers(current, SERVER_NAMES).replace(/\s*$/, "");
   if (!dryRun) atomicWriteFileSync(path, next.length > 0 ? `${next}\n` : "", HOST_FILE_WRITE);

@@ -4,7 +4,8 @@
  * write that follows links ends in the file they name.
  */
 
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import {
   chmodSync,
   chownSync,
@@ -94,6 +95,37 @@ describe.skipIf(IS_WINDOWS)("the mode of a file that is replaced", () => {
     expect(statSync(target).gid).toBe(other!);
     expect(modeOf(target)).toBe(0o640);
   });
+
+  // A file whose group this process cannot give: the old group's members
+  // are "others" of the new file, so others get no right that group lacked.
+  for (const [mode, kept] of [
+    [0o604, 0o600],
+    [0o644, 0o604],
+    [0o660, 0o600],
+    [0o755, 0o705],
+  ] as const) {
+    test(`0${mode.toString(8)} becomes 0${kept.toString(8)} when the group is lost`, () => {
+      const target = join(tmp, "f");
+      writeFileSync(target, "before");
+      chmodSync(target, mode);
+      const stat = fs.statSync;
+      const stats = spyOn(fs, "statSync").mockImplementation(((path: string, options) => {
+        const found = stat(path, options as never) as fs.Stats;
+        if (path === target) found.gid += 1;
+        return found;
+      }) as typeof fs.statSync);
+      const refused = spyOn(fs, "fchownSync").mockImplementation(() => {
+        throw Object.assign(new Error("not permitted"), { code: "EPERM" });
+      });
+      try {
+        atomicWriteFileSync(target, "after");
+      } finally {
+        stats.mockRestore();
+        refused.mockRestore();
+      }
+      expect(modeOf(target)).toBe(kept);
+    });
+  }
 });
 
 // Creating a symbolic link needs a privilege on Windows that a test run may lack.
@@ -121,6 +153,26 @@ describe.skipIf(IS_WINDOWS)("a write that follows links", () => {
     symlinkSync(join(tmp, "a", "b"), join(tmp, "short"));
     atomicWriteFileSync(join(tmp, "short", "link"), "after", HOST_FILE_WRITE);
     expect(readFileSync(join(tmp, "a", "real"), "utf8")).toBe("after");
+  });
+
+  test("leaves a linked folder by `..` where the system does", () => {
+    // conf -> sub/../real, and sub is a link to away/inner: the file is away/real.
+    mkdirSync(join(tmp, "away", "inner"), { recursive: true });
+    writeFileSync(join(tmp, "away", "real"), "before");
+    symlinkSync(join(tmp, "away", "inner"), join(tmp, "sub"));
+    symlinkSync("sub/../real", join(tmp, "conf"));
+    atomicWriteFileSync(join(tmp, "conf"), "after", HOST_FILE_WRITE);
+    expect(readFileSync(join(tmp, "away", "real"), "utf8")).toBe("after");
+    expect(existsSync(join(tmp, "real"))).toBe(false);
+  });
+
+  test("refuses a link to something that is no regular file", () => {
+    symlinkSync("/dev/null", join(tmp, "link"));
+    expect(() => atomicWriteFileSync(join(tmp, "link"), "new", HOST_FILE_WRITE)).toThrow(
+      /not a regular file; nothing was written/,
+    );
+    expect(lstatSync("/dev/null").isCharacterDevice()).toBe(true);
+    expect(lstatSync(join(tmp, "link")).isSymbolicLink()).toBe(true);
   });
 
   test("creates the absent file a link names, private", () => {

@@ -30,6 +30,7 @@ import {
   resetCopilotRunner,
   setCopilotRunner,
 } from "../../../../src/core/install/adapters/copilot-cli.ts";
+import { GROK_HOOKS_FILENAME } from "../../../../src/core/install/grok-asset.ts";
 import { buildPayload } from "../../../../src/core/install/payload.ts";
 import type { ApplyOpts, InstallEnv } from "../../../../src/core/install/types.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
@@ -176,9 +177,8 @@ describe.skipIf(IS_WINDOWS)("the configuration file of a host", () => {
         expect(modeOf(real)).toBe(0o600);
       });
 
-      test("is created private when it did not exist", () => {
-        // The adapter names the file it creates; the commented form is never created.
-        if (rel.endsWith(".jsonc")) return;
+      // The adapter names the file it creates; the commented form is never created.
+      test.skipIf(rel.endsWith(".jsonc"))("is created private when it did not exist", () => {
         install(target);
         expect(modeOf(join(env.home, rel))).toBe(0o600);
       });
@@ -192,8 +192,34 @@ describe.skipIf(IS_WINDOWS)("the configuration file of a host", () => {
         chmodSync(file, 0o600);
         expect(readFileSync(file, "utf8")).toBe(body);
       });
+
+      test.skipIf(CHMOD_CANNOT_DENY)("stays installed when it cannot be read", () => {
+        const file = join(env.home, rel);
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, body);
+        install(target);
+        const installed = readFileSync(file, "utf8");
+        chmodSync(file, 0o000);
+        expect(() => uninstall(target)).toThrow();
+        chmodSync(file, 0o600);
+        expect(readFileSync(file, "utf8")).toBe(installed);
+        // The manifest still knows the install, so the next uninstall works.
+        uninstall(target);
+        expect(readFileSync(file, "utf8")).not.toBe(installed);
+      });
     });
   }
+
+  test("the hooks file of grok is the product's own: a link there is replaced, not followed", () => {
+    const hooks = join(env.home, ".grok", "hooks", GROK_HOOKS_FILENAME);
+    const real = join(root, "elsewhere", "hooks.json");
+    mkdirSync(dirname(hooks), { recursive: true });
+    writeFileSync(real, "{}");
+    symlinkSync(real, hooks);
+    install("grok");
+    expect(lstatSync(hooks).isSymbolicLink()).toBe(false);
+    expect(readFileSync(real, "utf8")).toBe("{}");
+  });
 
   test("the configuration opencode no longer reads keeps its mode when our keys leave it", () => {
     const file = join(env.home, ".config/opencode/mcp.json");
