@@ -1307,7 +1307,7 @@ var init_slug = __esm(() => {
 });
 
 // src/core/text/plain-text.ts
-var WIKI_LINK_FORMATS, PLACEHOLDER_SEGMENTS;
+var WIKI_LINK_FORMATS, PLACEHOLDER_SEGMENTS, CODEC_ESC = "", CODEC_ESC_LITERAL, MARKER_RE;
 var init_plain_text = __esm(() => {
   WIKI_LINK_FORMATS = Object.freeze([
     "preserve",
@@ -1338,6 +1338,8 @@ var init_plain_text = __esm(() => {
     "baz",
     "qux"
   ]);
+  CODEC_ESC_LITERAL = `${CODEC_ESC}x`;
+  MARKER_RE = new RegExp(`${CODEC_ESC}([sn])(\\d+)${CODEC_ESC}`, "g");
 });
 
 // src/core/text/session-stamp.ts
@@ -4006,7 +4008,6 @@ function resolvePointerVault(startDir) {
 var init_pointer = __esm(() => {
   init_fs_atomic();
   init_fs_utils();
-  init_paths();
   init_paths();
 });
 // src/core/brain/policy/errors.ts

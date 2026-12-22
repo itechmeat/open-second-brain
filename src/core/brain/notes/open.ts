@@ -27,7 +27,7 @@ export interface NotesBatchGroup extends Pick<
 /** The scaffold operation group. */
 export interface NotesScaffoldGroup extends Pick<
   typeof import("./scaffold-stub.ts"),
-  "scaffoldStub"
+  "requireScaffoldPolicy" | "scaffoldStub"
 > {}
 
 /** The lifecycle operation group. */
@@ -237,6 +237,7 @@ export function openNotes(): NotesHandle {
     async scaffold(): Promise<NotesScaffoldGroup> {
       const scaffoldStub = await import("./scaffold-stub.ts");
       return {
+        requireScaffoldPolicy: scaffoldStub.requireScaffoldPolicy,
         scaffoldStub: scaffoldStub.scaffoldStub,
       };
     },

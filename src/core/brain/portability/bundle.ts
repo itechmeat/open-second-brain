@@ -46,14 +46,13 @@
  * nodes through `graph.rejected[]`.
  */
 
-import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../../paths/index.ts";
+import { isoSecondAt, requirePlatformDirsEnv, type PlatformDirsEnv } from "../../paths/index.ts";
 import {
   collectExportRowsWithDenials,
   collectSharedExportRows,
   type ExportedPreferenceRow,
   type PreferenceDenial,
 } from "./export.ts";
-import { isoSecond } from "../time.ts";
 import { vaultDisplayName } from "../manifest.ts";
 import {
   exportVaultGraph,
@@ -149,7 +148,7 @@ export function exportBankBundleDetailed(
   return {
     bundle: {
       schema: BANK_BUNDLE_SCHEMA_VERSION,
-      generated_at: isoSecond(),
+      generated_at: isoSecondAt({ nowMs: Date.now() }),
       vault_basename: vaultDisplayName(vault),
       preferences: rows,
       // Absent-when-empty keeps a reservation-free vault's bytes exactly

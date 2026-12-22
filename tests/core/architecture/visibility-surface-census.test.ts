@@ -1080,6 +1080,10 @@ const HANDLE_FORMS: ReadonlyArray<{
     form: "a member passed on as a value",
     body: (id, d) => `const rules = ${d.load}.${d.one}();\nreturn run(rules.${id});`,
   },
+  {
+    form: "a member compared with another value",
+    body: (id, d) => `const rules = ${d.load}.${d.one}();\nreturn rules.${id} !== undefined;`,
+  },
 ];
 
 /** Uses of an opener the census cannot follow: each fails it, naming the line. */
@@ -1175,6 +1179,36 @@ const HANDLE_REFUSALS: ReadonlyArray<{
     form: "a member of a bound group read on another line",
     body: (d) =>
       `const rules = ${d.load}.${d.one}();\nreturn rules\n  .x(vault)\n  .filter(Boolean);`,
+    line: 3,
+  },
+  {
+    form: "a member chain on a bound group",
+    body: (d) => `const rules = ${d.load}.${d.one}();\nreturn rules.x.call(undefined, vault);`,
+    line: 3,
+  },
+  {
+    form: "a computed member chain on a bound group",
+    body: (d) => `const rules = ${d.load}.${d.one}();\nreturn rules.x["call"](undefined, vault);`,
+    line: 3,
+  },
+  {
+    form: "a member invocation parenthesis on the next line",
+    body: (d) => `const rules = ${d.load}.${d.one}();\nrules.writeSignal\n  (vault);`,
+    line: 3,
+  },
+  {
+    form: "a loaded group destructured into a rest element",
+    body: (d) => `const { ...copy } = ${d.load}.${d.one}();\ncopy.writeSignal(vault);`,
+    line: 2,
+  },
+  {
+    form: "a loaded group destructured with a default",
+    body: (d) => `const { writeSignal = fallback } = ${d.load}.${d.one}();\nwriteSignal(vault);`,
+    line: 2,
+  },
+  {
+    form: "a member alias handed to call",
+    body: (d) => `const { x: read } = ${d.load}.${d.one}();\nreturn read.call(undefined, vault);`,
     line: 3,
   },
 ];
@@ -1380,6 +1414,11 @@ describe("the census can fail", () => {
         `const { openRules: ops } = await import(${rules.spec});`,
         `const { openClaims: ops } = await import(${claims.spec});`,
       ],
+      [
+        "a door",
+        `const ops = await import(${rules.spec});`,
+        `const ops = await import(${claims.spec});`,
+      ],
     ];
     for (const [form, first, second] of shared) {
       expect([form, failureOf(`{\n  ${first}\n}\n${second}`)]).toEqual([
@@ -1388,6 +1427,34 @@ describe("the census can fail", () => {
           "synthetic-handle.ts:3: the rules opener is used in a form the census does not follow: `ops` is bound through the claims opener too",
         ),
       ]);
+    }
+  });
+
+  test("an opener call written inside a string or comment is not a use", () => {
+    const names = new Set(["brain_synthetic_handle"]);
+    for (const d of HANDLES) {
+      const identifier = [...d.door.identifiers][0]!;
+      const bodies: ReadonlyArray<{ readonly form: string; readonly body: string }> = [
+        {
+          form: "a string holding an opener call",
+          body: `const example = "${d.open}()";\nreturn example;`,
+        },
+        {
+          form: "a string holding a group member call",
+          body: `const rules = ${d.load}.${d.one}();\nconst example = "rules.x(vault)";\nreturn example;`,
+        },
+        { form: "a comment holding an opener call", body: `// ${d.open}()\nreturn vault;` },
+        {
+          form: "a comment holding a member of an unbound name",
+          body: `// ops.${identifier}(vault)\nreturn vault;`,
+        },
+      ];
+      for (const { form, body } of bodies) {
+        expect([d.open, form, ...discoverMcpToolPopulation([handleFile(body)], names)]).toEqual([
+          d.open,
+          form,
+        ]);
+      }
     }
   });
 });

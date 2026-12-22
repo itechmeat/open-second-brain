@@ -106,6 +106,24 @@ Measured with Bun 1.5.0 by the same scripts, against the tree that holds the pol
 
 `brain pending apply` of a `sig-` id is the one traced route that grew. The operations of `brain_trigger` and `brain_hygiene`, a stub write, a source ingest and a file context are traced with arguments they accept, each to a completed answer, except `dismiss`, which names an absent trigger. Each route also answers with the same standard output and exit code on both trees, apart from the times, record ids and index paths two runs differ by. The pins of the notes, rules and link graph routes and of every hook are set to the head figures.
 
+## On the portability seams
+
+The seams part of `portability-module` lowers the session codec and the knowledge pack stamp read into `core/text` and deletes five files. Measured again on the tree that holds both, against the tree with that part and without this one; the pins are set to these figures, and the tables above stay as the figures of the earlier base.
+
+| Route or hook | Base | Head |
+| --- | --- | --- |
+| CLI rules commands, in the order of `specs/rules-light-door/spec.md` | 536, 369, 398, 537, 527, 369, 538, 518, 339, 414, 548, 400, 532 | 531, 364, 394, 532, 515, 364, 522, 513, 336, 410, 543, 397, 515 |
+| MCP rules tools, in the same order | 1664, 1663, 1686, 1662, 1662, 1705, 1668, 1662 | 1659, 1658, 1681, 1657, 1657, 1700, 1663, 1657 |
+| CLI `brain note`; MCP `brain_note` | 461, 1660 | 458, 1655 |
+| CLI `note-lifecycle move`, `session submit`, `scan-inline`, `apply-markers`, `page-dedup --apply` | 704, 434, 535, 512, 402 | 696, 427, 535, 485, 402 |
+| CLI `pending list`, `pending list --lane notes`, `pending apply` of a page, of a `sig-` id, as a preview | 430, 430, 430, 430, 430 | 427, 403, 408, 432, 403 |
+| CLI `bridges accept`, `moc-audit`, `inbox-drain` | 701, 451, 624 | 686, 448, 607 |
+| MCP `brain_trigger` `list` and `scan`, `brain_hygiene` `scan` and `apply` | 1684, 1684, 1684, 1684 | 1655, 1681, 1655, 1681 |
+| MCP `brain_scaffold_stub` `write`, `brain_ingest_source`, `brain_file_context` | 1684, 1684, 1677 | 1682, 1679, 1675 |
+| Hooks `active-inject`, `session-capture`, `subagent-inject` (after a tool, at a sub-agent start) | 982, 663, 680, 727 | 975, 659, 676, 714 |
+
+`brain pending apply` of a `sig-` id stays the one traced route that grows, by 2 files. The opener names 77 files and its 20 groups hold 305 members: the 322 the rule lifecycle door exported or gained, without the ten and the two names lowered by the notes changes and without the five codec names.
+
 ## Times of this part
 
 Complete operation, interleaved runs of both trees against fresh copies of the fixture, median of 20 after 2 warm-up runs, two batches, in milliseconds.
@@ -135,7 +153,7 @@ Measured with Bun 1.5.0 on the head of this part against its base, the tree that
 
 ## Static load sets of this part
 
-`bun run boundaries:measure -- --compare <base> --module core/brain/notes --declared 1` prints `figure declared 11 12` and `load points 455 added 28 removed 0 findings 0`, without an accept file. Of the points both trees hold, 0 gain a file and 204 shrink; the entry of the tools goes from 1663 files to 1626. The door loads 2 files. The new points are the door, the files the opener names and `src/core/topics/note-topic.ts`, which `brain note` loads only for a note that names a topic.
+`bun run boundaries:measure -- --compare <base> --module core/brain/notes --declared 1` prints `figure declared 11 12` and `load points 454 added 28 removed 0 findings 0`, without an accept file. Of the points both trees hold, 0 gain a file and 211 shrink; the entry of the tools goes from 1658 files to 1621. The door loads 2 files. The new points are the door, the files the opener names and `src/core/topics/note-topic.ts`, which `brain note` loads only for a note that names a topic.
 
 `--module core/brain/notes` prints eight `allow` lines, 52 `exception` lines and no `shim`, `inner`, `host`, `later` or `carried` line; the level is `declared` with 52 exceptions, 29 recorded edges of shipped files and no exception on the page.
 
@@ -145,24 +163,24 @@ The routes marked owned belong to the module. Every route of both tables answers
 
 | Route | Base | Head |
 | --- | --- | --- |
-| CLI `brain note`, without `--topic` (owned) | 459 | 425 |
-| MCP `brain_note` (owned) | 1660 | 1625 |
+| CLI `brain note`, without `--topic` (owned) | 457 | 423 |
+| MCP `brain_note` (owned) | 1655 | 1620 |
 | CLI `writes list`, `destinations`, `revert`, `prune-images` (owned) | 401 each | 401 each |
 | CLI `session list`, `session open`, `panel personas` (owned) | 409 each | 409 each |
 | CLI `session submit`, `session approve`, `panel submit` (owned) | 427, 423, 423 | 427, 423, 423 |
-| CLI `pending list`, `--lane notes`, `apply` of a page, `apply` of a `sig-` id (owned) | 426, 401, 406, 431 | 425, 401, 406, 430 |
-| CLI `note-lifecycle move`, `scan-inline`, `apply-markers` (owned) | 698, 485, 430 | 696, 484, 429 |
-| CLI `scaffold-stub list`, `write` (owned) | 653, 448 | 633, 445 |
-| MCP `brain_writes`, `brain_write_destinations`, `brain_write_session` (owned) | 1660 each | 1630, 1630, 1632 |
-| MCP `brain_create_note`, `brain_update_note`, `brain_append_note` (owned) | 1670 each | 1639, 1643, 1643 |
-| MCP `brain_note_lifecycle`, `brain_scaffold_stub` list (owned) | 1663, 1660 | 1637, 1623 |
-| CLI `feedback`, `tension detect`, `tension list` | 481, 440, 364 | 480, 440, 361 |
-| CLI `import-session --propose-backlog`, `lessons`, `today` | 493, 334, 465 | 491, 324, 464 |
-| CLI `search` with no result, `doctor --readiness`, `status` | 899, 688, 1132 | 895, 686, 1125 |
-| CLI `upgrade`, `export`, `digest`, `context-pack` | 730, 372, 592, 690 | 724, 369, 588, 684 |
-| MCP `brain_feedback`, `brain_search`, `brain_context` | 1672, 1680, 1668 | 1638, 1645, 1631 |
-| Hooks `session-capture`, `gap-promote` at three events | 651, 551 | 647, 549 |
-| Hooks `active-inject`, `subagent-inject` after a tool and at a sub-agent start, `recall-inject`, `nav-inject`, `neighbour-updates` | 948, 680, 683, 558, 537, 570 | 942, 678, 681, 556, 535, 568 |
+| CLI `pending list`, `--lane notes`, `apply` of a page, `apply` of a `sig-` id (owned) | 425, 401, 406, 430 | 424, 401, 406, 429 |
+| CLI `note-lifecycle move`, `scan-inline`, `apply-markers` (owned) | 695, 482, 429 | 693, 481, 428 |
+| CLI `scaffold-stub list`, `write` (owned) | 650, 447 | 630, 444 |
+| MCP `brain_writes`, `brain_write_destinations`, `brain_write_session` (owned) | 1655 each | 1625, 1625, 1627 |
+| MCP `brain_create_note`, `brain_update_note`, `brain_append_note` (owned) | 1665 each | 1634, 1638, 1638 |
+| MCP `brain_note_lifecycle`, `brain_scaffold_stub` list (owned) | 1658, 1655 | 1632, 1618 |
+| CLI `feedback`, `tension detect`, `tension list` | 478, 438, 363 | 477, 438, 360 |
+| CLI `import-session --propose-backlog`, `lessons`, `today` | 491, 334, 463 | 489, 324, 462 |
+| CLI `search` with no result, `doctor --readiness`, `status` | 894, 685, 721 | 890, 683, 719 |
+| CLI `upgrade`, `export`, `digest`, `context-pack` | 727, 370, 588, 687 | 721, 367, 584, 681 |
+| MCP `brain_feedback`, `brain_search`, `brain_context` | 1659, 1675, 1663 | 1622, 1640, 1626 |
+| Hooks `session-capture`, `gap-promote` | 658, 548 | 654, 546 |
+| Hooks `active-inject`, `subagent-inject` after a tool and at a sub-agent start, `recall-inject`, `nav-inject`, `neighbour-updates` | 943, 675, 678, 555, 534, 567 | 937, 673, 676, 553, 532, 565 |
 
 No route and no hook loads more files than on the base. A route that opens the door gains `index.ts` and `open.ts` and loses at least two files: the template code and, at a command, `src/core/graph/transport-reach.ts`, or `src/core/rules/scoped-rule-key.ts` where the first stays. `tests/cli/notes-door.test.ts` and `tests/mcp/notes-door.test.ts` hold each owned route and four routes of other modules to these figures; the pins of the rules, claims and link graph routes and of the hooks are not raised. The cases of `brain note` and `brain_note` moved from the rules route tests.
 

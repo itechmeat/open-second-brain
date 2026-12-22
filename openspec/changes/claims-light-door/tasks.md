@@ -6,7 +6,7 @@
 
 ## 2. Door and opener
 
-- [x] 2.1 `src/core/claims/open.ts` with the 21 groups, `groups(...)` and the types.
+- [x] 2.1 `src/core/claims/open.ts` with the 23 groups, `groups(...)` and the types.
 - [x] 2.2 `src/core/claims/index.ts` holds the opener and the types only; the facts a kernel door declares are gone.
 - [x] 2.3 The door test states the removals and additions, and holds each group to its files and each member to the binding of its file; the load test pins the eager closure and the literal group imports.
 
@@ -14,7 +14,8 @@
 
 - [x] 3.1 Every command, tool, hook entry, script and module file that loads the door takes the groups it reads.
 - [x] 3.2 Synchronous readers take a `Pick` of a group interface from their caller, and the ports of other modules name group members.
-- [x] 3.3 The route tests of the claims commands and tools pin their measured figures.
+- [x] 3.3 Each handler loads a group where the operation reads it, after its arguments are accepted.
+- [x] 3.4 The route tests of the claims commands and tools pin their measured figures, each operation of the truth command and tool on its own row.
 
 ## 4. The schema pack edge of notes
 

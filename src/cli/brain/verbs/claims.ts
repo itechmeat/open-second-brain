@@ -57,19 +57,6 @@ export const claimGraphStorePages: ClaimGraphStorePages = (vault) =>
   storeRecordPages(vault, { signalStates: "all" });
 
 export async function cmdBrainClaims(argv: string[]): Promise<number> {
-  const {
-    allClaims,
-    buildClaimGraph,
-    currentTruth,
-    loadClaimGraph,
-    rebuildClaimGraph,
-    truthAt,
-    whatContests,
-    whatReplaced,
-  } = await (await import("../../../core/claims/index.ts")).openClaims().groups("claimGraph");
-  // Load the persisted projection, or build a fresh in-memory one.
-  const resolveGraph = (vault: string): ClaimGraph =>
-    loadClaimGraph(vault) ?? buildClaimGraph(vault, { storePages: claimGraphStorePages });
   const { flags } = parse(argv, {
     vault: { type: "string" },
     config: { type: "string" },
@@ -88,6 +75,19 @@ export async function cmdBrainClaims(argv: string[]): Promise<number> {
     "store",
   );
   const wantsJson = flags["json"] === true;
+  const {
+    allClaims,
+    buildClaimGraph,
+    currentTruth,
+    loadClaimGraph,
+    rebuildClaimGraph,
+    truthAt,
+    whatContests,
+    whatReplaced,
+  } = await (await import("../../../core/claims/index.ts")).openClaims().groups("claimGraph");
+  // Load the persisted projection, or build a fresh in-memory one.
+  const resolveGraph = (vault: string): ClaimGraph =>
+    loadClaimGraph(vault) ?? buildClaimGraph(vault, { storePages: claimGraphStorePages });
 
   try {
     if (flags["rebuild"]) {

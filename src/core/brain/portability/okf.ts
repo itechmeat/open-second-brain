@@ -74,11 +74,12 @@ import {
   isInBrainLane,
   isUnderBrainRoot,
 } from "../paths.ts";
-import { isoSecond } from "../time.ts";
+import { isoSecondAt } from "../../paths/index.ts";
 import { vaultDisplayName } from "../manifest.ts";
 import { ORIGIN_CHANNEL_FIELD, isOriginChannelStamp } from "../../origin-channel.ts";
 import { contentClassCreationStamp } from "../../sources/provenance/content-class.ts";
-import { KNOWLEDGE_PACK_FIELD, KNOWLEDGE_PACK_SHA_FIELD } from "./pack-stamp.ts";
+import { KNOWLEDGE_PACK_SHA_FIELD } from "./pack-stamp.ts";
+import { KNOWLEDGE_PACK_FIELD } from "../../text/index.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../version.ts";
 import {
   assertLaneWrite,
@@ -407,7 +408,7 @@ function freshnessOf(vault: string, meta: FrontmatterMap, absPath: string): stri
   }
   // A file's mtime, or a lane record's clock on a store-only machine.
   const ms = laneEntryClockMs(vault, absPath);
-  return ms === null ? null : isoSecond(new Date(ms));
+  return ms === null ? null : isoSecondAt({ nowMs: ms });
 }
 
 function producerMeta(meta: FrontmatterMap): Record<string, string> {
@@ -1044,7 +1045,7 @@ function assembleOkfBundle(
   // ONE instant for the whole bundle: the manifest's `generated_at` and
   // every page's `generated.at` share it, so whole-bundle byte equality
   // modulo that single value stays the determinism contract.
-  const generatedAt = isoSecond();
+  const generatedAt = isoSecondAt({ nowMs: Date.now() });
   const resolveSource = sourceResolver(pages);
   const derived = pages.map((p) => ({ page: p, sources: translateSources(p, resolveSource) }));
   const manifest: OkfManifest = {
@@ -1698,7 +1699,7 @@ export function importOkfBundle(
   assertLaneWrite(vault);
   if (lanePagesInStore(vault)) assertNoteVaultForWrite(vault, "okf import");
   const trusted = opts.trusted === true;
-  const nowIso = isoSecond(opts.now ?? new Date());
+  const nowIso = isoSecondAt({ nowMs: (opts.now ?? new Date()).getTime() });
   const written: string[] = [];
   const skipped: string[] = [];
   const errors: { path: string; message: string }[] = [];

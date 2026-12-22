@@ -24,22 +24,30 @@ export {
   titleSlug,
 } from "./slug.ts";
 export {
+  CODEC_ESC,
+  CODEC_ESC_LITERAL,
+  CODEC_VERSION,
   HYGIENE_ALLOW_MARKER,
+  WIKI_LINK_FORMATS,
+  compress,
+  expand,
+  isWikiLinkFormat,
   plainText,
   scanHardcodedPaths,
-  WIKI_LINK_FORMATS,
-  isWikiLinkFormat,
 } from "./plain-text.ts";
 export type { HardcodedPathDetector, HardcodedPathFinding, WikiLinkFormat } from "./plain-text.ts";
 export {
   CLAUDE_CODE_SESSION_ENV,
+  KNOWLEDGE_PACK_FIELD,
   SESSION_ENV,
   SESSION_FIELD,
+  parseKnowledgePackStamp,
   recordSessionOf,
   sessionKey,
   sessionStamp,
   writerSessionKey,
 } from "./session-stamp.ts";
+export type { KnowledgePackStamp } from "./session-stamp.ts";
 export {
   SESSION_SCOPE_MAX_LENGTH,
   SessionScopeError,

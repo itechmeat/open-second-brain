@@ -13,19 +13,21 @@ import { join, relative } from "node:path";
 
 import {
   CreateNoteError,
-  NOTE_TARGET_POLICY_MEMBERS,
-  NOTE_WRITE_POLICY_MEMBERS,
   createNote,
   resolveNoteTarget,
 } from "../../../../src/core/brain/notes/create-note.ts";
+import {
+  IDENTITY_STRENGTH,
+  REPAIR_CONFIRM_PHRASE,
+  runRepairLane,
+} from "../../../../src/core/brain/link-graph/repair-lane.ts";
+import { openPolicy } from "../../../../src/core/brain/policy/index.ts";
 import { folderLifecycle } from "../../../../src/core/brain/notes/folder-lifecycle.ts";
 import {
   NOTE_LIFECYCLE_ACTION,
   noteLifecycle,
 } from "../../../../src/core/brain/notes/lifecycle.ts";
 import { scaffoldStub } from "../../../../src/core/brain/notes/scaffold-stub.ts";
-import { NOTE_WALK_POLICY_MEMBERS } from "../../../../src/core/brain/notes/note-walk.ts";
-import { WIKILINK_RETARGET_POLICY_MEMBERS } from "../../../../src/core/brain/notes/wikilink-retarget.ts";
 import { applyWriteBatch } from "../../../../src/core/brain/notes/write-batch.ts";
 import { writeBatchPrivacy } from "../../../../src/core/brain/notes/write-batch-privacy.ts";
 import {
@@ -47,6 +49,51 @@ import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 
 const NOW = "2026-06-04T10:00:00.000Z";
 const GOOD = ["---", "kind: note", "---", "", "# Decision record", "", "We adopt it."].join("\n");
+
+// The members each envelope reads, written out here rather than imported,
+// so a list in the source that omits one fails.
+const TARGET_MEMBERS = [
+  "resolveVaultScopeAt",
+  "inspectPathAt",
+  "checkWriteBinding",
+  "viewFolderRefusalWith",
+];
+const LIFECYCLE_MEMBERS = [
+  ...TARGET_MEMBERS,
+  "matchScope",
+  "mayDescend",
+  "pathCovers",
+  "rewriteStorePreference",
+  "storePreferencePages",
+];
+const WRITE_MEMBERS = [
+  ...TARGET_MEMBERS,
+  "loadIntegrityConfigSafe",
+  "loadPermissionsDocumentFor",
+  "appendDecisionLedger",
+  "refuseCrossOwnerWrite",
+  "resolveWriteApprovalLane",
+  "decideWriteDisposition",
+  "loadSchemaPack",
+];
+const BATCH_MEMBERS = [
+  ...WRITE_MEMBERS,
+  "applyEvidencePrivacy",
+  "appendApplyEvidence",
+  "isApplyEvidenceTargetPresent",
+  "refuseDocumentDeny",
+];
+const SCAFFOLD_MEMBERS = [
+  ...WRITE_MEMBERS,
+  "getBrainSettingAt",
+  "carryOverBrainSetting",
+  "loadNotesConfigSafe",
+  "loadVaultMap",
+  "resolveTokens",
+  "matchScope",
+  "mayDescend",
+  "pathCovers",
+];
 
 let tmp: string;
 let vault: string;
@@ -102,7 +149,7 @@ interface Envelope {
 const ENVELOPES: ReadonlyArray<Envelope> = [
   {
     name: "resolveNoteTarget",
-    members: NOTE_TARGET_POLICY_MEMBERS,
+    members: TARGET_MEMBERS,
     invoke: (policy) =>
       resolveNoteTarget(
         vault,
@@ -114,7 +161,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
   },
   {
     name: "createNote",
-    members: NOTE_WRITE_POLICY_MEMBERS,
+    members: WRITE_MEMBERS,
     invoke: (policy) =>
       createNote(vault, {
         policy: policy as Parameters<typeof createNote>[1]["policy"],
@@ -126,13 +173,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
   },
   {
     name: "applyWriteBatch",
-    members: [
-      ...NOTE_WRITE_POLICY_MEMBERS,
-      "applyEvidencePrivacy",
-      "appendApplyEvidence",
-      "isApplyEvidenceTargetPresent",
-      "refuseDocumentDeny",
-    ],
+    members: BATCH_MEMBERS,
     invoke: (policy) =>
       applyWriteBatch(vault, [{ kind: "create_note", path: "Notes/New.md", content: "x" }], {
         policy: policy as Parameters<typeof applyWriteBatch>[2]["policy"],
@@ -142,7 +183,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
   },
   {
     name: "writeBatchPrivacy",
-    members: [...NOTE_TARGET_POLICY_MEMBERS, "applyEvidencePrivacy"],
+    members: [...TARGET_MEMBERS, "applyEvidencePrivacy"],
     invoke: (policy) =>
       writeBatchPrivacy(
         vault,
@@ -156,7 +197,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
   },
   {
     name: "noteLifecycle",
-    members: [...NOTE_TARGET_POLICY_MEMBERS, ...WIKILINK_RETARGET_POLICY_MEMBERS],
+    members: LIFECYCLE_MEMBERS,
     invoke: (policy) =>
       noteLifecycle(
         vault,
@@ -177,7 +218,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
   },
   {
     name: "folderLifecycle",
-    members: [...NOTE_TARGET_POLICY_MEMBERS, ...WIKILINK_RETARGET_POLICY_MEMBERS],
+    members: LIFECYCLE_MEMBERS,
     invoke: (policy) =>
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
@@ -194,7 +235,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
   },
   {
     name: "scaffoldStub",
-    members: [...NOTE_WRITE_POLICY_MEMBERS, ...NOTE_WALK_POLICY_MEMBERS],
+    members: SCAFFOLD_MEMBERS,
     invoke: (policy) =>
       scaffoldStub(vault, {
         policy: policy as Parameters<typeof scaffoldStub>[1]["policy"],
@@ -203,6 +244,31 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
         apply: true,
         configPath: defaultConfigPath(),
       }),
+  },
+  {
+    name: "runRepairLane",
+    members: SCAFFOLD_MEMBERS,
+    invoke: (policy) =>
+      runRepairLane(
+        vault,
+        [
+          {
+            source: "Notes/Old.md",
+            target: "Notes/Ghost.md",
+            strength: IDENTITY_STRENGTH.explicitReference,
+            confidence: 0.9,
+            reason: "test",
+          },
+        ],
+        {
+          policy: policy as Parameters<typeof runRepairLane>[2]["policy"],
+          platformDirsEnv: processDirsEnv(),
+          apply: true,
+          confirm: REPAIR_CONFIRM_PHRASE,
+          scaffoldMissingTargets: true,
+          configPath: defaultConfigPath(),
+        },
+      ),
   },
   {
     name: "submitToSession",
@@ -329,6 +395,24 @@ for (const envelope of ENVELOPES) {
     }
   });
 }
+
+test("runRepairLane names a missing policy operation before the vault guard answers", async () => {
+  const operator = openPolicy({
+    vault,
+    configPath: defaultConfigPath(),
+    deviceProvider: () => "device-a",
+  });
+  (await operator.freeze()).freezeVault({ agent: "operator" });
+  operator.close();
+  const lane = ENVELOPES.find((envelope) => envelope.name === "runRepairLane")!;
+  const complete = await refusalOf(() => lane.invoke(testRulePolicy, ""));
+  expect((complete as Error).message).toContain("frozen");
+  const partial = await refusalOf(() => lane.invoke(without("mayDescend"), ""));
+  expect(partial).toBeInstanceOf(TypeError);
+  expect((partial as Error).message).toBe(
+    "runRepairLane requires the policy operation mayDescend from the caller",
+  );
+});
 
 describe("the path check keeps a fault of the policy value a fault", () => {
   const faulty = {

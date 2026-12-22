@@ -38,7 +38,7 @@
  * writes it; the CLI verb is `knowledge-pack` so the two never share a name.
  */
 
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { isoSecondAt, type PlatformDirsEnv } from "../../paths/index.ts";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readdirSync, readFileSync, rmSync, type Dirent } from "node:fs";
 import { join, posix, relative } from "node:path";
@@ -68,7 +68,7 @@ import {
 import { removeFile } from "../../sources/source-cleanup.ts";
 import { memoryEntities, memoryFoldGap } from "../../store/read/memory-ids.ts";
 import { VaultUnexaminableError } from "../../vault-unexaminable.ts";
-import { topicKey } from "../../text/index.ts";
+import { KNOWLEDGE_PACK_FIELD, parseKnowledgePackStamp, topicKey } from "../../text/index.ts";
 import {
   collectExportRowsWithDenials,
   collectPreferenceRows,
@@ -86,7 +86,6 @@ import {
 } from "../paths.ts";
 import { guardBrainContextSnippet } from "../policy/safety/context-guard.ts";
 import type { DestructiveSnapshotGate } from "../types.ts";
-import { isoSecond } from "../time.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../types.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import {
@@ -108,9 +107,7 @@ import {
 import {
   formatKnowledgePackStamp,
   isKnowledgePackName,
-  KNOWLEDGE_PACK_FIELD,
   KNOWLEDGE_PACK_SHA_FIELD,
-  parseKnowledgePackStamp,
 } from "./pack-stamp.ts";
 import {
   restorePreferences,
@@ -574,7 +571,7 @@ export function sealKnowledgePack(input: SealKnowledgePackInput): SealedKnowledg
     name: input.name,
     version: input.version,
     producer: OKF_PRODUCER,
-    generated_at: isoSecond(input.now ?? new Date()),
+    generated_at: isoSecondAt({ nowMs: (input.now ?? new Date()).getTime() }),
     selection: [...input.selection],
     integrity: {
       algorithm: "sha256",
@@ -1455,7 +1452,7 @@ export function uninstallKnowledgePack(
   );
   const agent = opts.agent?.trim() ? opts.agent.trim() : KNOWLEDGE_PACK_DEFAULT_AGENT;
   const record = appendContinuitySourceInvalidation(vault, {
-    createdAt: isoSecond(opts.now ?? new Date()),
+    createdAt: isoSecondAt({ nowMs: (opts.now ?? new Date()).getTime() }),
     source: { id: `pack:${name}`, path: `pack:${name}`, kind: "knowledge-pack" },
     reason: `${agent}: uninstalled ${deleted.length} knowledge-pack entr${deleted.length === 1 ? "y" : "ies"}`,
   });

@@ -54,9 +54,7 @@
 {"rule":"D1","file":"tests/core/brain/notes/policy-operations-required.test.ts","target":"src/core/brain/notes/create-note.ts"}
 {"rule":"D1","file":"tests/core/brain/notes/policy-operations-required.test.ts","target":"src/core/brain/notes/folder-lifecycle.ts"}
 {"rule":"D1","file":"tests/core/brain/notes/policy-operations-required.test.ts","target":"src/core/brain/notes/lifecycle.ts"}
-{"rule":"D1","file":"tests/core/brain/notes/policy-operations-required.test.ts","target":"src/core/brain/notes/note-walk.ts"}
 {"rule":"D1","file":"tests/core/brain/notes/policy-operations-required.test.ts","target":"src/core/brain/notes/scaffold-stub.ts"}
-{"rule":"D1","file":"tests/core/brain/notes/policy-operations-required.test.ts","target":"src/core/brain/notes/wikilink-retarget.ts"}
 {"rule":"D1","file":"tests/core/brain/notes/policy-operations-required.test.ts","target":"src/core/brain/notes/write-batch-privacy.ts"}
 {"rule":"D1","file":"tests/core/brain/notes/policy-operations-required.test.ts","target":"src/core/brain/notes/write-batch.ts"}
 {"rule":"D1","file":"tests/core/brain/notes/policy-operations-required.test.ts","target":"src/core/brain/notes/write-session/engine.ts"}

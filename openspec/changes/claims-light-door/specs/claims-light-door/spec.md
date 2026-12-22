@@ -8,7 +8,7 @@ Define the shape of the door of `core/claims` in Open Second Brain: an opener an
 
 ### Requirement: The claims door holds the opener and the types
 
-`src/core/claims/index.ts` SHALL export the value `openClaims` and type names only: `ClaimsHandle`, `ClaimsGroups`, `ClaimsGroupName`, `ClaimsGroupsOf`, the 21 group interfaces and the 37 type names of the pinned inventory, each forwarded from the file that declares it. Loading the door SHALL load the door and `src/core/claims/open.ts` and no other source file.
+`src/core/claims/index.ts` SHALL export the value `openClaims` and type names only: `ClaimsHandle`, `ClaimsGroups`, `ClaimsGroupName`, `ClaimsGroupsOf`, the 23 group interfaces and the 37 type names of the pinned inventory, each forwarded from the file that declares it. Loading the door SHALL load the door and `src/core/claims/open.ts` and no other source file.
 
 #### Scenario: The inventory is checked
 
@@ -27,12 +27,12 @@ Define the shape of the door of `core/claims` in Open Second Brain: an opener an
 
 ### Requirement: Every claims operation is a member of one group
 
-The handle `openClaims()` returns SHALL have the method `groups` and one method for each of its 21 groups. Each group method SHALL load exactly the files pinned for its group and return their members, each member the identical binding its file declares. The 142 members SHALL each be in exactly one group, and `groups` SHALL return the members of the named groups in one object.
+The handle `openClaims()` returns SHALL have the method `groups` and one method for each of its 23 groups. Each group method SHALL load exactly the files pinned for its group and return their members, each member the identical binding its file declares. The 142 members SHALL each be in exactly one group, and `groups` SHALL return the members of the named groups in one object.
 
 #### Scenario: The handle is opened
 
 - **WHEN** `openClaims()` returns
-- **THEN** its keys are `groups` and the group names `schemaPack`, `schemaAdmin`, `deadEnds`, `attributes`, `labels`, `derivedFacts`, `designNotes`, `claimGraph`, `tensions`, `ledger`, `truth`, `guards`, `entityNames`, `entityScope`, `entityIndex`, `entityLexicon`, `entities`, `entityMerge`, `extraction`, `decomposition` and `beliefs`, each a function
+- **THEN** its keys are `groups` and the group names `schemaPack`, `schemaAdmin`, `deadEnds`, `attributes`, `labels`, `labelSuggest`, `derivedFacts`, `designNotes`, `claimGraph`, `tensions`, `tensionVerdicts`, `ledger`, `truth`, `guards`, `entityNames`, `entityScope`, `entityIndex`, `entityLexicon`, `entities`, `entityMerge`, `extraction`, `decomposition` and `beliefs`, each a function
 
 #### Scenario: A group is loaded
 
@@ -74,21 +74,31 @@ A handler that loads the claims door SHALL load only the groups whose members it
 #### Scenario: The owned commands and tools
 
 - **WHEN** `tests/cli/claims-routes.test.ts` and `tests/mcp/claims-routes.test.ts` run each command and tool in a fresh process
-- **THEN** each loads the opener and no more files than its pin, which is below its figure on the base
+- **THEN** each loads no more files than its pin, which is below its figure on the base, and each but the read of a note's labels loads the opener
+
+#### Scenario: An operation of the truth ledger
+
+- **WHEN** `brain_truth` runs with `ingest`, `slots`, `conflicts`, `aggregate`, `collisions` or `state`
+- **THEN** it loads no file of the group `deadEnds`, and `brain truth ingest` and `sweep` load no file of the group `truth` alone
+
+#### Scenario: A read of labels
+
+- **WHEN** `brain label --show` or `brain_labels` with `show` runs
+- **THEN** it opens no claims handle
 
 #### Scenario: A bridge accept
 
 - **WHEN** `brain bridges accept` runs under the resolve tracer
-- **THEN** it loads no more than 640 source files, against 689 on the base
+- **THEN** it loads no more than 637 source files, against 686 on the base
 
 #### Scenario: A memory hook
 
 - **WHEN** `active-inject`, or `subagent-inject` at a sub-agent start, reads the dead ends
-- **THEN** it loads the group `deadEnds` alone and no more than 948 or 683 source files, against 980 and 719 on the base
+- **THEN** it loads the group `deadEnds` alone and no more than 943 or 678 source files, against 975 and 714 on the base
 
 ### Requirement: The submit of a write session takes the schema pack from its caller
 
-`submitToSession` and `dispatchSubmit` SHALL read `loadSchemaPack` from the `policy` value they take, and SHALL refuse a missing value, or one without `loadSchemaPack` or `checkWriteBinding`, with a `TypeError` naming the member before any read or write. The command and the tool that submit SHALL load the operation from the group `schemaPack` where they run.
+`submitToSession` and `dispatchSubmit` SHALL read `loadSchemaPack` from the `policy` value they take, and SHALL refuse a missing value, or one without `loadSchemaPack` or `checkWriteBinding`, with a `TypeError` naming the member before any read or write. The validation of an artifact against the vocabulary SHALL be reached through these two functions alone. The command and the tool that submit SHALL load the operation from the group `schemaPack` where they run.
 
 #### Scenario: A value without the schema pack
 
@@ -102,7 +112,7 @@ A handler that loads the claims door SHALL load only the groups whose members it
 
 ### Requirement: One recogniser reads the forms of every light door
 
-The census of durable writes and the visibility census SHALL read the opener forms of the rules door and of the claims door through one recogniser, following and refusing the same forms for each. A name that one file binds through the openers of two doors SHALL be refused with the file and the line. The census table and the populations of the real tree SHALL not change.
+The census of durable writes and the visibility census SHALL read the opener forms of the rules door and of the claims door through one recogniser, following and refusing the same forms for each. A name that one file binds through two doors, the module of a door included, SHALL be refused with the file and the line, and so SHALL one local name that stands for two members of a door. The census table and the populations of the real tree SHALL not change.
 
 #### Scenario: A form of either door
 
@@ -111,7 +121,7 @@ The census of durable writes and the visibility census SHALL read the opener for
 
 #### Scenario: A name shared by two doors
 
-- **WHEN** one function of a fixture file binds `ops` to a group of the rules handle and another binds `ops` to a group of the claims handle
+- **WHEN** one function of a fixture file binds `ops` to a group, a handle, a member, the opener or the module of the rules door and another binds `ops` to that of the claims door
 - **THEN** each census fails naming the line of the later door's binding
 
 #### Scenario: A door destructured in a second statement

@@ -475,32 +475,26 @@ describe("the census search on a small tree", () => {
     expect(site?.laneReads).toContain("via:listEnds@ends.ts");
   });
 
-  test("a claims operation of a port that the claims opener does not forward fails the census", () => {
-    const ports: ReadonlyArray<readonly [string, string]> = [
-      [
-        "src/core/rules/claims-port.ts",
-        'export interface RuleClaimsPort {\n  readonly gone: ClaimsEndsGroup["gone"];\n}\n',
-      ],
-      [
-        "src/core/brain/notes/note-walk.ts",
-        'export type GonePolicy = Pick<ClaimsEndsGroup, "gone">;\n',
-      ],
-    ];
-    for (const [path, port] of ports) {
-      const fixture = tree({
-        "src/mcp/handler.ts": [
-          "export function handle(vault: string, policy: any): void {",
-          "  policy.gone(vault);",
-          "}",
-          "",
-        ].join("\n"),
-        [path]: port,
-        ...claimsDoor("ends", "listEnds"),
-        "src/core/claims/ends.ts": "export function listEnds(): void {}\n",
-      });
-      expect(() => scanCensus(fixture)).toThrow(
-        "src/mcp/handler.ts:1: the claims opener is used in a form the census does not follow: the member gone is not one of its members",
+  test("a member of the claims port that names nothing, or in another form, fails the census", () => {
+    const scanPort = (member: string): unknown =>
+      scanCensus(
+        tree({
+          "src/mcp/handler.ts": "export function handle(): void {}\n",
+          "src/core/rules/claims-port.ts": `export interface RuleClaimsPort {\n  ${member}\n}\n`,
+          ...claimsDoor("ends", "listEnds"),
+          "src/core/claims/ends.ts": "export function listEnds(): void {}\n",
+        }),
       );
+    expect(scanPort('readonly listEnds: ClaimsEndsGroup["listEnds"];')).toEqual([]);
+    expect(() => scanPort('readonly gone: ClaimsEndsGroup["gone"];')).toThrow(
+      'the claims port member "gone" names nothing its door forwards',
+    );
+    for (const member of [
+      'readonly ends: ClaimsEndsGroup["listEnds"];',
+      "readonly listEnds: typeof listEnds;",
+      "listEnds(vault: string): string[];",
+    ]) {
+      expect(() => scanPort(member)).toThrow("names no member the census can follow");
     }
   });
 
@@ -575,6 +569,14 @@ await (await ${load}.mirror()).mirrorSignal(vault);`,
         form: "a member passed on as a value",
         body: `const rules = ${load}.signals();
 run(vault, rules.writeSignal);`,
+        mirror: false,
+      },
+      {
+        form: "a member compared before it is called",
+        body: `const rules = ${load}.signals();
+if (rules.writeSignal !== null) {
+  rules.writeSignal(vault);
+}`,
         mirror: false,
       },
     ];
@@ -689,6 +691,24 @@ rules.mirrorSignal(vault);`),
     expect([signal, mirror]).toEqual([["handle"], ["handle"]]);
   });
 
+  test("an opener call written inside a string or comment is not a use", () => {
+    const load = `await (await import(${DOOR})).openRules()`;
+    const [signal] = handlersOf(
+      rulesTree(
+        handleBody(
+          [
+            `const rules = ${load}.signals();`,
+            'const openerExample = "openRules()";',
+            'const memberExample = "rules.writeSignal(vault)";',
+            "// rules.writeSignal(vault);",
+            "return openerExample + memberExample;",
+          ].join("\n"),
+        ),
+      ),
+    );
+    expect(signal).toEqual([]);
+  });
+
   test("a commented or quoted import declaration in the opener binds nothing", () => {
     const files = rulesTree(
       handleBody(`const rules = await (await import(${DOOR})).openRules().groups("signals", "mirror");
@@ -726,6 +746,73 @@ rules.mirrorSignal(vault);`),
         `src/core/${door}/open.ts:8: the ${door} opener binds signal to two modules in one method (lines 4 and 8)`,
       );
     }
+  });
+
+  test("conflicting member aliases in one file fail the census naming the line", () => {
+    const cases: ReadonlyArray<{
+      readonly form: string;
+      readonly lines: ReadonlyArray<string>;
+      readonly line: number;
+    }> = [
+      {
+        form: "direct aliases",
+        lines: [
+          "export async function write(vault: string): Promise<void> {",
+          `  const { writeSignal: put } = await (await import(${DOOR})).openRules().signals();`,
+          "  put(vault);",
+          "}",
+          "export async function mirror(vault: string): Promise<void> {",
+          `  const { mirrorSignal: put } = await (await import(${DOOR})).openRules().mirror();`,
+          "  put(vault);",
+          "}",
+        ],
+        line: 6,
+      },
+      {
+        form: "two-step destructuring",
+        lines: [
+          "export async function write(vault: string): Promise<void> {",
+          `  const rules = await (await import(${DOOR})).openRules().signals();`,
+          "  const { writeSignal: put } = rules;",
+          "  put(vault);",
+          "}",
+          "export async function mirror(vault: string): Promise<void> {",
+          `  const rules = await (await import(${DOOR})).openRules().mirror();`,
+          "  const { mirrorSignal: put } = rules;",
+          "  put(vault);",
+          "}",
+        ],
+        line: 8,
+      },
+      {
+        form: "mixed direct and two-step aliases",
+        lines: [
+          "export async function write(vault: string): Promise<void> {",
+          `  const { writeSignal: put } = await (await import(${DOOR})).openRules().signals();`,
+          "  put(vault);",
+          "}",
+          "export async function mirror(vault: string): Promise<void> {",
+          `  const rules = await (await import(${DOOR})).openRules().mirror();`,
+          "  const { mirrorSignal: put } = rules;",
+          "  put(vault);",
+          "}",
+        ],
+        line: 7,
+      },
+    ];
+    for (const door of FIXTURE_DOORS)
+      for (const { form, lines, line } of cases) {
+        const expected =
+          `src/mcp/handler.ts:${line}: the ${door} opener is used in a form the census does not follow: ` +
+          "the group member alias `put` names both `writeSignal` and `mirrorSignal`";
+        let message = "no refusal";
+        try {
+          scanCensus(tree(treeFor(rulesTree(lines.join("\n")), door)));
+        } catch (error) {
+          message = String((error as Error).message);
+        }
+        expect([door, form, message]).toEqual([door, form, expect.stringContaining(expected)]);
+      }
   });
 
   test("a use of the opener the census cannot follow fails it, naming the line", () => {
@@ -783,6 +870,116 @@ await helper(vault, rules);`),
         form: "a member read by a computed key",
         files: rulesTree(
           handleBody(`const rules = ${load}.signals();\nrules["writeSignal"](vault);`),
+        ),
+        line: 3,
+      },
+      {
+        form: "a member chain on a bound group",
+        files: rulesTree(
+          handleBody(`const rules = ${load}.signals();\nrules.writeSignal.call(undefined, vault);`),
+        ),
+        line: 3,
+      },
+      {
+        form: "an optional member call on a bound group",
+        files: rulesTree(
+          handleBody(`const rules = ${load}.signals();\nrules.writeSignal?.(vault);`),
+        ),
+        line: 3,
+      },
+      {
+        form: "a computed member chain on a bound group",
+        files: rulesTree(
+          handleBody(
+            `const rules = ${load}.signals();\nrules.writeSignal["call"](undefined, vault);`,
+          ),
+        ),
+        line: 3,
+      },
+      {
+        form: "a non-null assertion on a bound group member",
+        files: rulesTree(
+          handleBody(`const rules = ${load}.signals();\nrules.writeSignal!(vault);`),
+        ),
+        line: 3,
+      },
+      {
+        form: "a type assertion on a bound group member",
+        files: rulesTree(
+          handleBody(
+            `const rules = ${load}.signals();\n(rules.writeSignal as (v: string) => void)(vault);`,
+          ),
+        ),
+        line: 3,
+      },
+      {
+        form: "a member alias handed to call",
+        files: rulesTree(
+          handleBody(
+            `const { writeSignal: put } = ${load}.signals();\nput.call(undefined, vault);`,
+          ),
+        ),
+        line: 3,
+      },
+      {
+        form: "a member invocation parenthesis on the next line",
+        files: rulesTree(
+          handleBody(`const rules = ${load}.signals();\nrules.writeSignal\n  (vault);`),
+        ),
+        line: 3,
+      },
+      {
+        form: "a loaded group destructured into a rest element",
+        files: rulesTree(
+          handleBody(`const { ...copy } = ${load}.signals();\ncopy.writeSignal(vault);`),
+        ),
+        line: 2,
+      },
+      {
+        form: "a loaded group destructured with a default",
+        files: rulesTree(
+          handleBody(`const { writeSignal = fallback } = ${load}.signals();\nwriteSignal(vault);`),
+        ),
+        line: 2,
+      },
+      {
+        form: "a two-step member alias called optionally",
+        files: rulesTree(
+          handleBody(
+            `const rules = ${load}.mirror();\nconst { mirrorSignal: send } = rules;\nsend?.(vault);`,
+          ),
+        ),
+        line: 4,
+      },
+      {
+        form: "a non-null assertion on a destructured member alias",
+        files: rulesTree(
+          handleBody(`const { writeSignal: put } = ${load}.signals();\nput!(vault);`),
+        ),
+        line: 3,
+      },
+      {
+        form: "a type assertion on a destructured member alias",
+        files: rulesTree(
+          handleBody(
+            `const { writeSignal: put } = ${load}.signals();\n(put as (v: string) => void)(vault);`,
+          ),
+        ),
+        line: 3,
+      },
+      {
+        form: "a destructuring of a chained bound group member",
+        files: rulesTree(
+          handleBody(
+            `const rules = ${load}.signals();\nconst { call: send } = rules.writeSignal.meta;`,
+          ),
+        ),
+        line: 3,
+      },
+      {
+        form: "a destructuring of an asserted bound group member",
+        files: rulesTree(
+          handleBody(`const rules = ${load}.signals();\nconst { a } = rules.writeSignal as X;`),
         ),
         line: 3,
       },
@@ -948,20 +1145,24 @@ await helper(vault, rules);`),
     expect(handlersIn(scanned, asDoor(MIRROR_KEY, "claims"))).toEqual(["handle"]);
     expect(handlersIn(scanned, MIRROR_KEY)).toEqual([]);
     // One name for both: a read of it would resolve through one door alone.
-    const shared = [
-      "export async function first(vault: string): Promise<void> {",
-      `  const ops = ${load}.signals();`,
-      "  ops.writeSignal(vault);",
-      "}",
-      "export async function second(vault: string): Promise<void> {",
-      `  const ops = ${claimsLoad}.mirror();`,
-      "  ops.mirrorSignal(vault);",
-      "}",
-      "",
-    ].join("\n");
-    expect(() => scanCensus(tree(both(shared)))).toThrow(
-      "src/mcp/handler.ts:6: the claims opener is used in a form the census does not follow: `ops` is bound through the rules opener too",
-    );
+    const shared = (first: string, second: string): string =>
+      [
+        "export async function first(vault: string): Promise<void> {",
+        `  const ops = ${first};`,
+        "}",
+        "export async function second(vault: string): Promise<void> {",
+        `  const ops = ${second};`,
+        "}",
+        "",
+      ].join("\n");
+    for (const [first, second] of [
+      [`${load}.signals()`, `${claimsLoad}.mirror()`],
+      [`await import(${DOOR})`, `await import(${asDoor(DOOR, "claims")})`],
+    ] as const) {
+      expect(() => scanCensus(tree(both(shared(first, second))))).toThrow(
+        "src/mcp/handler.ts:5: the claims opener is used in a form the census does not follow: `ops` is bound through the rules opener too",
+      );
+    }
   });
 
   test("a policy operation called on the policy a caller passes is the edge of the import it replaces", () => {
@@ -1096,6 +1297,78 @@ await helper(vault, rules);`),
     expect(handlersIn(unnamed, SIGNAL_KEY)).toEqual([]);
     expect(handlersIn(unnamed, MIRROR_KEY)).toEqual([]);
     expect(handlersIn(unnamed, CLAIMS_KEY)).toEqual([]);
+    // A member no door forwards, and a group read in another form, are refused.
+    for (const port of [
+      'Pick<RulesSignalsGroup, "absent">',
+      'Pick<ClaimsAttributesGroup, "absent">',
+    ]) {
+      expect(() => scan(`export type SavePolicy = ${port};\n`)).toThrow(
+        'the notes port member "absent" names nothing its door forwards',
+      );
+    }
+    for (const port of [
+      '{ readonly writeSignal: RulesSignalsGroup["writeSignal"] }',
+      "Pick<RulesSignalsGroup, SignalMember>",
+      "Pick<ClaimsAttributesGroup, ClaimsMember>",
+      '{ readonly assignIt: ClaimsAttributesGroup["assignIt"] }',
+      'Pick<typeof import("../../claims/index.ts"), "assignIt">',
+    ]) {
+      expect(() => scan(`export type SavePolicy = ${port};\n`)).toThrow(
+        "in a form the census does not follow",
+      );
+    }
+  });
+
+  test("a port member that names a wrapped group member is an edge, and one that resolves to nothing is refused", () => {
+    const GROUP_ALIAS = 'readonly appendRow: PolicyLedgerGroup["appendRowAt"];';
+    const portTree = (groupMember: string, portMember = GROUP_ALIAS): ReturnType<typeof tree> =>
+      tree({
+        "src/mcp/handler.ts": handler(["saveByRulePort"]),
+        "src/core/brain/policy/open.ts": [
+          "export interface PolicyLedgerGroup {",
+          "  appendRowAt: (",
+          "    vault: string,",
+          `  ) => ${groupMember};`,
+          "}",
+          "export interface RulePolicyPort {",
+          `  ${portMember}`,
+          "}",
+          'export const loadLedger = () => import("./ledger.ts");',
+          "",
+        ].join("\n"),
+        "src/core/brain/policy/ledger.ts": [
+          'import { writeLaneText } from "../../../store/lane-pages.ts";',
+          "export function appendRow(vault: string): void {",
+          '  writeLaneText(vault, "ledger.md", "row");',
+          "}",
+          "",
+        ].join("\n"),
+        "src/core/save.ts": [
+          'export const policyHandle = () => import("./brain/policy/open.ts");',
+          "export function saveByRulePort(",
+          "  vault: string,",
+          "  policy: { appendRow(v: string): void },",
+          "): void {",
+          "  policy.appendRow(vault);",
+          "}",
+          "",
+        ].join("\n"),
+      });
+    const WRAPPED = 'ReturnType<typeof import("./ledger.ts").appendRow>';
+    const wrapped = scanCensus(portTree(WRAPPED));
+    expect(
+      wrapped.find((s) => s.key === "src/core/brain/policy/ledger.ts::appendRow::writeLaneText")
+        ?.handlers,
+    ).toEqual(["handle"]);
+    expect(() => scanCensus(portTree("void"))).toThrow("names no function the census can follow");
+    for (const inline of [
+      "readonly appendRow: (vault: string) => void;",
+      "appendRow(vault: string): void;",
+    ]) {
+      expect(() => scanCensus(portTree(WRAPPED, inline))).toThrow(
+        "names no function the census can follow",
+      );
+    }
   });
 
   test("a function passed as a value is followed, and a primitive passed as a value is a call", () => {

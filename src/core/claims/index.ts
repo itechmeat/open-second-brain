@@ -24,10 +24,12 @@ export type {
   ClaimsEntityScopeGroup,
   ClaimsExtractionGroup,
   ClaimsGuardsGroup,
+  ClaimsLabelSuggestGroup,
   ClaimsLabelsGroup,
   ClaimsLedgerGroup,
   ClaimsSchemaAdminGroup,
   ClaimsSchemaPackGroup,
+  ClaimsTensionVerdictsGroup,
   ClaimsTensionsGroup,
   ClaimsTruthGroup,
 } from "./open.ts";

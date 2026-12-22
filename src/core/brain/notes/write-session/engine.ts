@@ -375,7 +375,7 @@ export function loadLiveSession(vault: string, id: string, now: string): WriteSe
   return session;
 }
 
-export function validateArtifactForSession(
+function validateArtifactForSession(
   vault: string,
   session: WriteSessionRecord,
   artifact: string,

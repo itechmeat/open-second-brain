@@ -59,8 +59,8 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { text: "route pin note" },
     answer: { agent: AGENT },
     opens: true,
-    pin: 1625,
-    base: 1660,
+    pin: 1620,
+    base: 1655,
   },
   {
     label: "brain_writes list",
@@ -68,8 +68,8 @@ const ROUTES: ReadonlyArray<Route> = [
     args: {},
     answer: { action: "list", total_matched: 0, writes: [] },
     opens: true,
-    pin: 1630,
-    base: 1660,
+    pin: 1625,
+    base: 1655,
   },
   {
     label: "brain_writes plan_revert",
@@ -77,8 +77,8 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { action: "plan_revert", agent: "nobody" },
     answer: { action: "plan_revert", entries: [] },
     opens: true,
-    pin: 1630,
-    base: 1660,
+    pin: 1625,
+    base: 1655,
   },
   {
     label: "brain_write_destinations",
@@ -86,8 +86,8 @@ const ROUTES: ReadonlyArray<Route> = [
     args: {},
     answer: { total_matched: 0, destinations: [] },
     opens: true,
-    pin: 1630,
-    base: 1660,
+    pin: 1625,
+    base: 1655,
   },
   {
     label: "brain_create_note",
@@ -96,8 +96,8 @@ const ROUTES: ReadonlyArray<Route> = [
     answer: { created: true, outcome: "created", path: "Notes/z.md" },
     opens: true,
     note: ["Notes/z.md", "fresh body"],
-    pin: 1639,
-    base: 1670,
+    pin: 1634,
+    base: 1665,
   },
   {
     label: "brain_update_note",
@@ -106,8 +106,8 @@ const ROUTES: ReadonlyArray<Route> = [
     answer: { updated: true, path: "Notes/a.md" },
     opens: true,
     note: ["Notes/a.md", "new body"],
-    pin: 1643,
-    base: 1670,
+    pin: 1638,
+    base: 1665,
   },
   {
     label: "brain_append_note",
@@ -116,8 +116,8 @@ const ROUTES: ReadonlyArray<Route> = [
     answer: { appended: true, path: "Notes/a.md" },
     opens: true,
     note: ["Notes/a.md", "one more line"],
-    pin: 1643,
-    base: 1670,
+    pin: 1638,
+    base: 1665,
   },
   {
     label: "brain_write_batch",
@@ -128,8 +128,8 @@ const ROUTES: ReadonlyArray<Route> = [
     answer: { applied: 1 },
     opens: true,
     note: ["Notes/y.md", "batch body"],
-    pin: 1643,
-    base: 1670,
+    pin: 1638,
+    base: 1665,
   },
   {
     label: "brain_write_session open",
@@ -137,8 +137,8 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { op: "open", target: "Brain/notes/x.md" },
     answer: { status: "needs-llm-step", target_path: "Brain/notes/x.md" },
     opens: true,
-    pin: 1632,
-    base: 1660,
+    pin: 1627,
+    base: 1655,
   },
   {
     label: "brain_write_session list",
@@ -146,8 +146,8 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { op: "list" },
     answer: { total: 0, sessions: [] },
     opens: true,
-    pin: 1632,
-    base: 1660,
+    pin: 1627,
+    base: 1655,
   },
   {
     label: "brain_note_lifecycle plan",
@@ -156,8 +156,8 @@ const ROUTES: ReadonlyArray<Route> = [
     answer: { action: "rename", from: "Notes/a.md", to: "Notes/b.md", applied: false },
     opens: true,
     note: ["Notes/a.md", "body [[Ghost]]"],
-    pin: 1637,
-    base: 1663,
+    pin: 1632,
+    base: 1658,
   },
   {
     // The scan of the index reads no notes operation, so the listing opens no door.
@@ -166,8 +166,8 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { action: "list" },
     answer: { state: "index_missing", targets: [] },
     opens: false,
-    pin: 1623,
-    base: 1660,
+    pin: 1618,
+    base: 1655,
   },
 ];
 

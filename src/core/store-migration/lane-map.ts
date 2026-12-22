@@ -18,7 +18,7 @@ import { IDEMPOTENCY_GRAMMAR } from "../brain/idempotency-ledger.ts";
 import { COMMITS_GRAMMAR, gitStoreRootDir } from "../project-history/git/store.ts";
 import { jsonlLedgerGrammar } from "../brain/ledger-shards.ts";
 import { LOG_GRAMMAR } from "../brain/log-jsonl.ts";
-import { VAULT_MAP_REL } from "../brain/portability/vault-map-document.ts";
+import { VAULT_MAP_REL } from "../paths/index.ts";
 import {
   BRAIN_ACTIVE_FILE,
   BRAIN_ARCHIVED_SIGNALS_REL,

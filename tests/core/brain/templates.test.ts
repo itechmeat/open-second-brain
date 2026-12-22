@@ -68,7 +68,8 @@ describe("buildSubstitutions", () => {
   });
 
   test("schema_version comes from the supplied BrainConfig", () => {
-    const subs = buildSubstitutions("/srv/projects/example", { schema_version: 1 });
-    expect(subs.get("schema_version")).toBe("1");
+    // A value no default configuration holds, so a default cannot answer it.
+    const subs = buildSubstitutions("/srv/projects/example", { schema_version: 7 });
+    expect(subs.get("schema_version")).toBe("7");
   });
 });

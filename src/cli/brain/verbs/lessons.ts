@@ -859,6 +859,7 @@ async function lessonsRefreshBlocks(argv: string[]): Promise<number> {
   const agent = resolveBrainAgent(flags, config);
 
   const rules = await (await import("../../../core/rules/index.ts")).openRules().groups("digests");
+  const { LESSON_PROMOTION_BLOCKED } = rules;
   const blocks: LessonsBlockPort = {
     currentApprovalFor: rules.currentApprovalFor,
     lessonsBlockLimit: rules.lessonsBlockLimit,
@@ -875,7 +876,7 @@ async function lessonsRefreshBlocks(argv: string[]): Promise<number> {
   }
   const { promotable, blocked } = split;
   const stale = blocked
-    .filter((entry) => entry.reason === rules.LESSON_PROMOTION_BLOCKED.staleApproval)
+    .filter((entry) => entry.reason === LESSON_PROMOTION_BLOCKED.staleApproval)
     .map((entry) => entry.prefId);
 
   // Under management = an approved decision named the file AND the file

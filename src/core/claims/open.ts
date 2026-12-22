@@ -72,16 +72,16 @@ export interface ClaimsAttributesGroup extends Pick<
 > {}
 
 /** The labels operation group. */
-export interface ClaimsLabelsGroup
-  extends
-    Pick<
-      typeof import("./labels.ts"),
-      "LabelVocabularyError" | "assignNoteLabel" | "removeNoteLabel"
-    >,
-    Pick<
-      typeof import("./label-suggest.ts"),
-      "LabelSuggestPrivateNoteError" | "suggestNoteLabels"
-    > {}
+export interface ClaimsLabelsGroup extends Pick<
+  typeof import("./labels.ts"),
+  "LabelVocabularyError" | "assignNoteLabel" | "removeNoteLabel"
+> {}
+
+/** The labelSuggest operation group: it alone loads the decision model for labels. */
+export interface ClaimsLabelSuggestGroup extends Pick<
+  typeof import("./label-suggest.ts"),
+  "LabelSuggestPrivateNoteError" | "suggestNoteLabels"
+> {}
 
 /** The derivedFacts operation group. */
 export interface ClaimsDerivedFactsGroup extends Pick<
@@ -109,21 +109,24 @@ export interface ClaimsClaimGraphGroup extends Pick<
 > {}
 
 /** The tensions operation group. */
-export interface ClaimsTensionsGroup
-  extends
-    Pick<
-      typeof import("./tensions.ts"),
-      | "TensionError"
-      | "confirmTension"
-      | "detectTensionsInVault"
-      | "dismissTension"
-      | "listTensions"
-      | "listUnresolvedTensions"
-      | "resolveTension"
-      | "showTension"
-      | "tensionWarningsForContextItems"
-    >,
-    Pick<typeof import("./tension-verdicts.ts"), "verifyTensions"> {}
+export interface ClaimsTensionsGroup extends Pick<
+  typeof import("./tensions.ts"),
+  | "TensionError"
+  | "confirmTension"
+  | "detectTensionsInVault"
+  | "dismissTension"
+  | "listTensions"
+  | "listUnresolvedTensions"
+  | "resolveTension"
+  | "showTension"
+  | "tensionWarningsForContextItems"
+> {}
+
+/** The tensionVerdicts operation group: it alone loads the decision model for tensions. */
+export interface ClaimsTensionVerdictsGroup extends Pick<
+  typeof import("./tension-verdicts.ts"),
+  "verifyTensions"
+> {}
 
 /** The ledger operation group. */
 export interface ClaimsLedgerGroup extends Pick<
@@ -278,10 +281,12 @@ export interface ClaimsGroups {
   readonly deadEnds: ClaimsDeadEndsGroup;
   readonly attributes: ClaimsAttributesGroup;
   readonly labels: ClaimsLabelsGroup;
+  readonly labelSuggest: ClaimsLabelSuggestGroup;
   readonly derivedFacts: ClaimsDerivedFactsGroup;
   readonly designNotes: ClaimsDesignNotesGroup;
   readonly claimGraph: ClaimsClaimGraphGroup;
   readonly tensions: ClaimsTensionsGroup;
+  readonly tensionVerdicts: ClaimsTensionVerdictsGroup;
   readonly ledger: ClaimsLedgerGroup;
   readonly truth: ClaimsTruthGroup;
   readonly guards: ClaimsGuardsGroup;
@@ -313,10 +318,12 @@ export interface ClaimsHandle {
   deadEnds(): Promise<ClaimsDeadEndsGroup>;
   attributes(): Promise<ClaimsAttributesGroup>;
   labels(): Promise<ClaimsLabelsGroup>;
+  labelSuggest(): Promise<ClaimsLabelSuggestGroup>;
   derivedFacts(): Promise<ClaimsDerivedFactsGroup>;
   designNotes(): Promise<ClaimsDesignNotesGroup>;
   claimGraph(): Promise<ClaimsClaimGraphGroup>;
   tensions(): Promise<ClaimsTensionsGroup>;
+  tensionVerdicts(): Promise<ClaimsTensionVerdictsGroup>;
   ledger(): Promise<ClaimsLedgerGroup>;
   truth(): Promise<ClaimsTruthGroup>;
   guards(): Promise<ClaimsGuardsGroup>;
@@ -398,14 +405,16 @@ export function openClaims(): ClaimsHandle {
       };
     },
     async labels(): Promise<ClaimsLabelsGroup> {
-      const [labels, labelSuggest] = await Promise.all([
-        import("./labels.ts"),
-        import("./label-suggest.ts"),
-      ]);
+      const labels = await import("./labels.ts");
       return {
         LabelVocabularyError: labels.LabelVocabularyError,
         assignNoteLabel: labels.assignNoteLabel,
         removeNoteLabel: labels.removeNoteLabel,
+      };
+    },
+    async labelSuggest(): Promise<ClaimsLabelSuggestGroup> {
+      const labelSuggest = await import("./label-suggest.ts");
+      return {
         LabelSuggestPrivateNoteError: labelSuggest.LabelSuggestPrivateNoteError,
         suggestNoteLabels: labelSuggest.suggestNoteLabels,
       };
@@ -440,10 +449,7 @@ export function openClaims(): ClaimsHandle {
       };
     },
     async tensions(): Promise<ClaimsTensionsGroup> {
-      const [tensions, tensionVerdicts] = await Promise.all([
-        import("./tensions.ts"),
-        import("./tension-verdicts.ts"),
-      ]);
+      const tensions = await import("./tensions.ts");
       return {
         TensionError: tensions.TensionError,
         confirmTension: tensions.confirmTension,
@@ -454,6 +460,11 @@ export function openClaims(): ClaimsHandle {
         resolveTension: tensions.resolveTension,
         showTension: tensions.showTension,
         tensionWarningsForContextItems: tensions.tensionWarningsForContextItems,
+      };
+    },
+    async tensionVerdicts(): Promise<ClaimsTensionVerdictsGroup> {
+      const tensionVerdicts = await import("./tension-verdicts.ts");
+      return {
         verifyTensions: tensionVerdicts.verifyTensions,
       };
     },

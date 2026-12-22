@@ -121,7 +121,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     types: ["NoteRevertEntry", "NoteRevertSelector"],
   },
   "./scaffold-stub.ts": {
-    values: ["scaffoldStub"],
+    values: ["requireScaffoldPolicy", "scaffoldStub"],
     types: ["ScaffoldStubInput", "ScaffoldStubResult"],
   },
   "./wikilink-retarget.ts": {
@@ -230,7 +230,7 @@ const KERNEL_NAMES: Readonly<Record<string, ReadonlyArray<string>>> = {
   ],
 };
 
-const MEMBER_COUNT = 74;
+const MEMBER_COUNT = 75;
 const TYPE_COUNT = 55;
 /** Names only tests take from a module file. */
 const PRIVATE_NAMES = ["encodePendingTargetPath", "decodePendingTargetPath"] as const;

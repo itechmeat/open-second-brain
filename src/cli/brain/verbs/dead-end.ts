@@ -16,12 +16,6 @@ const USAGE =
   "[--approach T --reason T [--context T]] [--max-active N] [--agent N] [--vault <path>] [--json]";
 
 export async function cmdBrainDeadEnd(argv: string[]): Promise<number> {
-  const { DEAD_END_MAX_ACTIVE, listDeadEnds, recordDeadEnd } = await (
-    await import("../../../core/claims/index.ts")
-  )
-    .openClaims()
-    .groups("deadEnds");
-
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     approach: { type: "string" },
@@ -37,6 +31,11 @@ export async function cmdBrainDeadEnd(argv: string[]): Promise<number> {
     return 2;
   }
   const asJson = flags["json"] === true;
+  const { DEAD_END_MAX_ACTIVE, listDeadEnds, recordDeadEnd } = await (
+    await import("../../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("deadEnds");
   const { config, vault } = brainVerbContext(flags);
 
   try {

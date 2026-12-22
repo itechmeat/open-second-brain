@@ -60,17 +60,6 @@ function renderRow(t: TensionRecord): Record<string, unknown> {
 }
 
 export async function cmdBrainTension(argv: string[]): Promise<number> {
-  const {
-    confirmTension,
-    detectTensionsInVault,
-    dismissTension,
-    listTensions,
-    listUnresolvedTensions,
-    resolveTension,
-    showTension,
-    verifyTensions,
-  } = await (await import("../../../core/claims/index.ts")).openClaims().groups("tensions");
-
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     config: { type: "string" },
@@ -92,6 +81,15 @@ export async function cmdBrainTension(argv: string[]): Promise<number> {
   const vault = resolveBrainVault(flags["vault"] as string | undefined, config);
   const explicitAgent = normalizeFlagString(flags["agent"]);
   const wantsJson = flags["json"] === true;
+  const {
+    confirmTension,
+    detectTensionsInVault,
+    dismissTension,
+    listTensions,
+    listUnresolvedTensions,
+    resolveTension,
+    showTension,
+  } = await (await import("../../../core/claims/index.ts")).openClaims().groups("tensions");
 
   const transitionArgs = () => ({
     ...(normalizeFlagString(flags["reason"])
@@ -220,6 +218,11 @@ export async function cmdBrainTension(argv: string[]): Promise<number> {
           .openNotes()
           .walk();
         const noteWalk = tensionNoteWalk(await vaultMapOperations());
+        const { verifyTensions } = await (
+          await import("../../../core/claims/index.ts")
+        )
+          .openClaims()
+          .groups("tensionVerdicts");
         const verified = await verifyTensions(vault, records, {
           policy: { ...(await openRulePolicy()), ...(await policyGroups("scope")) },
           noteWalk,

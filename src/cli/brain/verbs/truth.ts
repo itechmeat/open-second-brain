@@ -74,27 +74,6 @@ function requireString(flags: Record<string, unknown>, name: string): string {
 class UsageError extends Error {}
 
 export async function cmdBrainTruth(argv: string[]): Promise<number> {
-  const {
-    CLAIM_EVENT_MAX_COUNT,
-    ClaimWindowRefusal,
-    StatedClaimsRefusal,
-    aggregateQuantities,
-    appendClaimEvent,
-    appendStatedClaims,
-    claimEventLimit,
-    claimEventsReport,
-    computeTruthStateWithConflicts,
-    detectAgentCollisions,
-    normalizeEntityName,
-    readClaimEvents,
-    statedClaimEntities,
-    sweepClaimEvents,
-  } = await (
-    await import("../../../core/claims/index.ts")
-  )
-    .openClaims()
-    .groups("entityNames", "ledger", "truth");
-
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     entity: { type: "string" },
@@ -129,10 +108,13 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
   }
   const asJson = flags["json"] === true;
   const { config, vault } = brainVerbContext(flags);
+  // Each operation loads the groups it reads.
+  const claimsHandle = (await import("../../../core/claims/index.ts")).openClaims();
 
   try {
     switch (op) {
       case "ingest": {
+        const { ClaimWindowRefusal, appendClaimEvent } = await claimsHandle.ledger();
         const quantityValueRaw = flags["quantity-value"] as string | undefined;
         if (
           quantityValueRaw === undefined &&
@@ -202,6 +184,8 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
         return 0;
       }
       case "slots": {
+        const { computeTruthStateWithConflicts, normalizeEntityName, readClaimEvents } =
+          await claimsHandle.groups("entityNames", "ledger", "truth");
         const state = computeTruthStateWithConflicts(readClaimEvents(vault).events);
         const entityFilter = flags["entity"] as string | undefined;
         const slots = state.slots.filter(
@@ -220,6 +204,10 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
         return 0;
       }
       case "conflicts": {
+        const { computeTruthStateWithConflicts, readClaimEvents } = await claimsHandle.groups(
+          "ledger",
+          "truth",
+        );
         const windowRaw = flags["window-days"] as string | undefined;
         const windowDays = windowRaw !== undefined ? Number(windowRaw) : undefined;
         if (windowDays !== undefined && (!Number.isInteger(windowDays) || windowDays <= 0)) {
@@ -243,6 +231,8 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
         return 0;
       }
       case "aggregate": {
+        const { aggregateQuantities, computeTruthStateWithConflicts, readClaimEvents } =
+          await claimsHandle.groups("ledger", "truth");
         const state = computeTruthStateWithConflicts(readClaimEvents(vault).events);
         const result = aggregateQuantities(state.slots, {
           ...(typeof flags["action"] === "string" ? { action: flags["action"] } : {}),
@@ -263,6 +253,10 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
         return 0;
       }
       case "collisions": {
+        const { detectAgentCollisions, readClaimEvents } = await claimsHandle.groups(
+          "ledger",
+          "truth",
+        );
         const windowRaw = flags["window-days"] as string | undefined;
         const windowDays = windowRaw !== undefined ? Number(windowRaw) : undefined;
         if (windowDays !== undefined && (!Number.isInteger(windowDays) || windowDays <= 0)) {
@@ -283,6 +277,7 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
         return 0;
       }
       case "events": {
+        const { claimEventLimit, claimEventsReport } = await claimsHandle.truth();
         // Bounds parse through the shared time-bounds wrapper - the same
         // parser the MCP events operation refuses with - mapped to the
         // INVALID_PARAMS-equivalent exit-2 usage error.
@@ -360,6 +355,8 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
         return 0;
       }
       case "state": {
+        const { ClaimWindowRefusal, StatedClaimsRefusal, appendStatedClaims, statedClaimEntities } =
+          await claimsHandle.groups("ledger", "truth");
         // One agent-stated claim per invocation, through the same
         // grounded-claim core the MCP state operation calls: the payload
         // boundary refuses whole (unknown relation, missing text or
@@ -432,6 +429,7 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
         return 0;
       }
       case "sweep": {
+        const { CLAIM_EVENT_MAX_COUNT, sweepClaimEvents } = await claimsHandle.ledger();
         const maxRaw = flags["max-events"] as string | undefined;
         const maxEvents = maxRaw !== undefined ? Number(maxRaw) : CLAIM_EVENT_MAX_COUNT;
         if (!Number.isInteger(maxEvents) || maxEvents < 0) {

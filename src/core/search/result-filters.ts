@@ -18,7 +18,7 @@ import { applyDegreeFilters, filterByProperties, type DegreePredicate } from "./
 import { degreeForPath, getGraphSnapshot } from "../brain/link-graph/graph-index.ts";
 import type { Store } from "./store.ts";
 import { deriveTrust, hasSupersededRelation } from "./enrich.ts";
-import { KNOWLEDGE_PACK_FIELD, parseKnowledgePackStamp } from "../brain/portability/pack-stamp.ts";
+import { KNOWLEDGE_PACK_FIELD, parseKnowledgePackStamp } from "../text/index.ts";
 import { isTerminalStatus } from "./evidence-pack.ts";
 import { isTombstoned } from "../paths/index.ts";
 import { SUPERSEDE_FADE_MULTIPLIER } from "./ranker.ts";

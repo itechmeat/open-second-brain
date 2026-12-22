@@ -100,7 +100,7 @@ No importer SHALL import a shim of a notes file, tests and files of declared mod
 
 ### Requirement: Every notes operation other code uses is a member of one group
 
-The handle `openNotes()` returns SHALL have the method `groups` and one method for each of its 19 groups. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. The 74 members SHALL each be in exactly one group.
+The handle `openNotes()` returns SHALL have the method `groups` and one method for each of its 19 groups. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. The 75 members SHALL each be in exactly one group.
 
 #### Scenario: Which names are members
 
@@ -367,7 +367,7 @@ A function of the module that needs a policy operation SHALL take it from a note
 #### Scenario: No static policy door name is added
 
 - **WHEN** the policy load test runs on the declaring change
-- **THEN** it passes, and no module file gains a static import of the policy door
+- **THEN** it passes, and no module file gains a static value import of the policy door; a type-only import is allowed
 
 ### Requirement: The policy handle serves the notes groups
 
@@ -408,7 +408,7 @@ The `core/paths` door SHALL export the rules block markers, the page axes of a m
 
 ### Requirement: The note mirror lies beside the log writer
 
-`mirrorNote`, `mirrorReportFields` and the type `MirrorOutcome` SHALL be defined in `src/core/brain/log.ts`, whose caller is the note writer, and neither the rules door nor a group of the rules handle SHALL hold them. The rules declaration SHALL carry no exception for `core/vault-unexaminable.ts`, which only the note mirror imported.
+`mirrorNote`, `mirrorReportFields` and the type `MirrorOutcome` SHALL be defined in `src/core/brain/log.ts`, and neither the rules door nor a group of the rules handle SHALL hold them. The rules declaration SHALL carry no exception for `core/vault-unexaminable.ts`, which only the note mirror imported.
 
 #### Scenario: The mirror outside the rules door
 
@@ -426,7 +426,12 @@ The render functions of the note templates SHALL take a required configuration o
 
 ### Requirement: A missing policy operation is a fault of the caller
 
-Every notes envelope that reads policy operations from its caller (`resolveNoteTarget`, `createNote`, `applyWriteBatch`, the batch privacy judge, the note and folder lifecycles, the stub scaffold and the write session functions) SHALL refuse a missing policy value, and a value without a member the envelope reads, with a `TypeError` naming that member, before any read or write. A `TypeError` the policy value raises inside the path check SHALL NOT become a refusal of the path.
+Every notes envelope that reads policy operations from its caller, the repair lane when it scaffolds included, SHALL refuse a missing policy value, and a value without a member the envelope reads, with a `TypeError` naming that member, before any read or write. A `TypeError` the policy value raises inside the path check SHALL NOT become a refusal of the path.
+
+#### Scenario: The envelopes
+
+- **WHEN** `tests/core/brain/notes/policy-operations-required.test.ts` runs
+- **THEN** it holds a case per member for `resolveNoteTarget`, `createNote`, `applyWriteBatch`, the batch privacy judge, the note and folder lifecycles, the stub scaffold, the repair lane and the write session functions
 
 #### Scenario: A partial policy value
 
@@ -589,7 +594,7 @@ No hook and no route of another module SHALL load more files than before its ope
 #### Scenario: The pins
 
 - **WHEN** `tests/cli/notes-routes.test.ts` traces those commands in fresh processes
-- **THEN** they load at most 433, 538, 486, 428 and 404 files, against 431, 538, 514, 431 and 404 before
+- **THEN** they load at most 432, 535, 485, 427 and 402 files, against 430, 535, 512, 430 and 402 before
 
 #### Scenario: An operation that reads none of the values
 
@@ -612,7 +617,7 @@ The visibility census and the lane-private partition reach census SHALL read the
 
 ### Requirement: The reach census follows the notes ports
 
-The lane-private partition reach census SHALL resolve a member of `policy` that a port of `note-walk.ts` picks from a rules group to the function the rules opener forwards, and one it picks from the claims door to the claims function of that name, whether the member is called or passed on as a value.
+The lane-private partition reach census SHALL resolve a member of `policy` that a port of `note-walk.ts` picks from a rules group to the function the rules opener forwards, and one it picks from the claims door to the claims function of that name, whether the member is called or passed on as a value. It SHALL refuse a picked member its door does not forward, and a rules group or the claims door named there in any other form than a `Pick` of literal names.
 
 #### Scenario: The handlers of the real tree
 
@@ -626,7 +631,7 @@ The lane-private partition reach census SHALL resolve a member of `policy` that 
 
 ### Requirement: Store remainder rows do not expire at the declaration
 
-Each row of the store remainder inventory that names `core/brain/notes` SHALL be re-owned to `core/store-engine` when storage itself imports its file, and SHALL otherwise keep its owner with the predicate `file-gone`, so that no row fails the inventory test at the declaration.
+Each row of the store remainder inventory that names `core/brain/notes` SHALL be re-owned to `core/store-engine` when storage itself imports its file, and SHALL otherwise keep its owner with the predicate `file-gone`, except the row of `src/core/vault-adapter/index.ts`, which SHALL keep its `symbols-gone` predicate, so that no row fails the inventory test at the declaration.
 
 #### Scenario: The inventory test at the declaration
 
@@ -635,7 +640,7 @@ Each row of the store remainder inventory that names `core/brain/notes` SHALL be
 
 ### Requirement: Surfaces and stored data stay as they were
 
-Claiming and declaring the module SHALL NOT change any command, tool, profile, resource, plugin record, shipped file content, stored byte or supported upgrade of Open Second Brain.
+Claiming and declaring the module SHALL NOT change any command, tool, profile, resource, plugin record, shipped file content, stored byte or supported upgrade of Open Second Brain, except that `brain_write_session` approves under the configuration the server was started with, as "A session commit reads the caller's binding and configuration" states.
 
 #### Scenario: Compatibility evidence
 

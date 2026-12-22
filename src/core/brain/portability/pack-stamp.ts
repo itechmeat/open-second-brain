@@ -13,15 +13,11 @@
  * after that strip. A bundle that forges `knowledge_pack: victim@...` on a
  * page therefore cannot enrol that page in someone else's uninstall.
  *
- * Standalone (no imports) so the search layer can read the stamp without
- * pulling the portability graph into its import closure.
+ * The read half (the key and its parser) lives in the text kernel
+ * (`src/core/text/session-stamp.ts`), so the search layer and the
+ * preference reader read the stamp without the portability graph. This
+ * file keeps the writer's facts and imports nothing.
  */
-
-export {
-  KNOWLEDGE_PACK_FIELD,
-  parseKnowledgePackStamp,
-  type KnowledgePackStamp,
-} from "../../rules/trust/pack-stamp-read.ts";
 
 /**
  * Frontmatter key carrying a staged page's content fingerprint as the
