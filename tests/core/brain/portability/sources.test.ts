@@ -18,6 +18,7 @@ import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
+import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
 
 let vault: string;
 let configHome: string;
@@ -60,7 +61,7 @@ function sig(opts: {
 
 describe("aggregateSources", () => {
   test("returns no rows for a fresh vault", () => {
-    expect(aggregateSources(vault).sources).toHaveLength(0);
+    expect(aggregateSources(vault, testPortabilityPolicy).sources).toHaveLength(0);
   });
 
   test("groups signals by (agent, source_type) with active + distinct-topic counts", () => {
@@ -69,7 +70,7 @@ describe("aggregateSources", () => {
     sig({ topic: "a", slug: "a2", agent: "claude", date: "2026-05-22" }); // dup topic
     sig({ topic: "c", slug: "c1", agent: "codex", date: "2026-05-22", source_type: "session" });
 
-    const { sources } = aggregateSources(vault);
+    const { sources } = aggregateSources(vault, testPortabilityPolicy);
     const claude = sources.find((s) => s.agent === "claude")!;
     expect(claude.active).toBe(3);
     expect(claude.distinct_topics).toBe(2);
@@ -84,7 +85,9 @@ describe("aggregateSources", () => {
     renameSync(p, join(brainDirs(vault).processed, "sig-2026-05-20-x1.md"));
     sig({ topic: "y", slug: "y1", agent: "claude", date: "2026-05-21" });
 
-    const claude = aggregateSources(vault).sources.find((s) => s.agent === "claude")!;
+    const claude = aggregateSources(vault, testPortabilityPolicy).sources.find(
+      (s) => s.agent === "claude",
+    )!;
     expect(claude.active).toBe(1);
     expect(claude.processed).toBe(1);
   });
@@ -92,8 +95,8 @@ describe("aggregateSources", () => {
   test("is deterministic and sorted by (agent, source_type)", () => {
     sig({ topic: "a", slug: "a1", agent: "zeta", date: "2026-05-20" });
     sig({ topic: "b", slug: "b1", agent: "alpha", date: "2026-05-20" });
-    const a = aggregateSources(vault);
-    const b = aggregateSources(vault);
+    const a = aggregateSources(vault, testPortabilityPolicy);
+    const b = aggregateSources(vault, testPortabilityPolicy);
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
     expect(a.sources.map((s) => s.agent)).toEqual(["alpha", "zeta"]);
   });

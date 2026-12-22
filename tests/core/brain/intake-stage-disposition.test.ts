@@ -80,6 +80,7 @@ function seed(rel: string): void {
 function opts(overrides: Partial<IntakeOptions> = {}): IntakeOptions {
   seed(SOURCE);
   return {
+    policy: testRulePolicy,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     platformDirsEnv: processDirsEnv(),
     agent: "ingest-agent",
@@ -188,6 +189,7 @@ describe("intakeExtraction under a stage disposition", () => {
       mkdirSync(join(abs, ".."), { recursive: true });
       writeFileSync(abs, `bytes of ${SOURCE}\n`, "utf8");
       intakeExtraction(controlVault, SAMPLE, SNAPSHOT_GATE, {
+        policy: testRulePolicy,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "ingest-agent",
         now: NOW,

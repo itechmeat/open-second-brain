@@ -3,7 +3,7 @@
  * (t_b6bcd984 Task 1). The renderer moved here from
  * src/cli/brain/upgrade-render.ts so every guarded write lane (install
  * JSON-merge, protect, doctor repair) can attach a before/after diff to
- * its plan output; upgrade-render.ts keeps a re-export.
+ * its plan output.
  */
 
 import { describe, expect, test } from "bun:test";

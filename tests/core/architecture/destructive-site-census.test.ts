@@ -108,7 +108,7 @@
  * ## What this file deliberately does NOT do
  *
  * It does not check that a declared recovery story is TRUE. Nothing
- * syntactic can: whether `pending.ts` really lands its destination
+ * syntactic can: whether `pending-lanes.ts` really lands its destination
  * before unlinking its source is a question for that module's own
  * tests, and this census would be claiming a proof it does not have if
  * it pretended otherwise. What it guarantees is that the claim exists,

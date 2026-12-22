@@ -33,12 +33,16 @@ While the vault is frozen, or a store migration, its rollback or the removal of 
 
 ### Requirement: A freeze marker that cannot be looked at stops writes and names the way out
 
-Only a look that proves nothing is at the place of the freeze marker SHALL count as no freeze. When the look fails for another reason, every content write SHALL be refused, and the refusal and the doctor SHALL say that the place cannot be examined and what to make readable. `o2b brain freeze` SHALL NOT report a result then, and neither SHALL `o2b brain unfreeze` unless it removed what stands at the marker's place. A link at that place that leads nowhere, because it loops or its target is gone, SHALL stop writes in the same way, and the refusal and the doctor SHALL name `o2b brain unfreeze` as the way out. A link whose target cannot be examined for another reason SHALL count as a place that cannot be examined. For such a place the doctor SHALL name no command as its next step, since nobody knows whether a freeze stands there. Once the place can be read again, a brain that was never frozen SHALL write without a further step.
+Only a look that proves nothing is at the place of the freeze marker SHALL count as no freeze. When the look fails for another reason, every content write SHALL be refused, and the refusal and the doctor SHALL say that the place cannot be examined and what to make readable. `o2b brain freeze` and `o2b brain unfreeze` SHALL NOT report a result then. For such a place the doctor SHALL name no command as its next step. Once the place can be read, a brain that was never frozen SHALL write again.
 
 #### Scenario: The state folder cannot be entered
 
 - **WHEN** this account may not enter the folder of the marker of a brain nobody froze
 - **THEN** a write is refused with the errno and the way out, and the first write after the folder is readable goes through
+
+### Requirement: A link at the place of the freeze marker is judged by where it leads
+
+A link at the place of the freeze marker that leads nowhere, because it loops or its target is gone, SHALL stop writes, and the refusal and the doctor SHALL name `o2b brain unfreeze` as the way out. A link whose target cannot be examined for another reason SHALL count as a place that cannot be examined, since a freeze may stand there.
 
 #### Scenario: The marker is a link into a folder that cannot be entered
 

@@ -5,10 +5,11 @@
  * three preference-walking lints do not each re-parse
  * `Brain/preferences/` and the two log-walking lints do not each re-read
  * `Brain/log/`. The retired snapshot, the log snapshot and the basename
- * universe a feature shares with a check live in
- * `../notes/record-reads.ts`; the readers here serve the pass alone.
+ * universe a feature shares with a check are operations of the notes
+ * module, handed to the pass in its policy value; the reader here serves
+ * the pass alone.
  *
- * Each reader takes an optional sweep sink. WITH one - the doctor pass,
+ * The reader takes an optional sweep sink. WITH one - the doctor pass,
  * which resolves this context before any check runs and therefore before
  * anything can report - a directory it cannot read is named in the
  * uncertainty stream and the pass continues; without one, the failure
@@ -16,13 +17,14 @@
  * behaviour: nothing here turns an unread directory into an empty one.
  */
 
+import { existsSync, readdirSync, type Dirent } from "node:fs";
 import { join } from "node:path";
 
-import type { SweptPath } from "../../integrity/index.ts";
+import { readSweptDir, SWEEP_ORIGIN, type SweptPath } from "../../integrity/index.ts";
 import { memoryFromStore } from "../../rules/memory-pages.ts";
 import { storePreferenceRecords } from "../../rules/memory-page-records.ts";
-import type { LogRecord } from "../notes/index.ts";
-import { contextOf, listRecordDir, MARKDOWN_EXT, readLogSnapshot } from "../notes/record-reads.ts";
+import { compareCodeUnits } from "../../store/compare.ts";
+import { requirePolicyOperations } from "../../paths/index.ts";
 import { brainDirs } from "../paths.ts";
 import { parsePreference } from "../../rules/preference.ts";
 
@@ -33,6 +35,36 @@ export interface PreferenceRecord {
 
 /** Filename prefix of a preference file; also its id prefix. */
 const PREFERENCE_FILE_PREFIX = "pref-";
+
+/** Extension every preference file carries. */
+const MARKDOWN_EXT = ".md";
+
+/**
+ * Refuse by name, before any read, a policy value without the basename
+ * universe or without the page view a store-only machine reads it from.
+ */
+export function requireKnownBasenames(policy: unknown, consumer: string): void {
+  requirePolicyOperations(policy, ["collectAllBasenames", "storeRecordPages"], consumer);
+  if (!((policy as { readonly UNSTAGED_STATES?: unknown }).UNSTAGED_STATES instanceof Set)) {
+    throw new TypeError(`${consumer} requires the policy value UNSTAGED_STATES from the caller`);
+  }
+}
+
+/**
+ * The entries of the preference folder in name order, or `null` when there
+ * are none to read. With a sink the failure itself says why, because
+ * `existsSync` answers false for a permission denial on a parent as
+ * readily as for a folder nobody created.
+ */
+function listPreferenceDir(dir: string, swept: SweptPath | undefined): Dirent[] | null {
+  const entries =
+    swept !== undefined
+      ? readSweptDir(dir, swept, SWEEP_ORIGIN.root)
+      : existsSync(dir)
+        ? readdirSync(dir, { withFileTypes: true })
+        : null;
+  return entries === null ? null : entries.toSorted((a, b) => compareCodeUnits(a.name, b.name));
+}
 
 /**
  * Build a single pre-parsed snapshot of `Brain/preferences/` so the
@@ -50,13 +82,14 @@ export function readAllPreferenceRecords(
   configPath?: string,
 ): ReadonlyArray<PreferenceRecord> {
   if (memoryFromStore(vault, configPath)) {
-    return storePreferenceRecords(vault, contextOf(configPath)).records.map(({ path, pref }) => ({
+    const context = configPath !== undefined ? { configPath } : {};
+    return storePreferenceRecords(vault, context).records.map(({ path, pref }) => ({
       path,
       pref,
     }));
   }
   const dirs = brainDirs(vault);
-  const entries = listRecordDir(dirs.preferences, swept);
+  const entries = listPreferenceDir(dirs.preferences, swept);
   if (entries === null) return [];
   const out: PreferenceRecord[] = [];
   for (const entry of entries) {
@@ -70,9 +103,4 @@ export function readAllPreferenceRecords(
     }
   }
   return out;
-}
-
-/** {@link readLogSnapshot}'s records alone, for lints that only count what they read. */
-export function readAllLogRecords(vault: string, swept?: SweptPath): ReadonlyArray<LogRecord> {
-  return readLogSnapshot(vault, swept).records;
 }

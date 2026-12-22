@@ -46,7 +46,15 @@ import {
   UNTRUSTED_SOURCE_FRONTMATTER_KEY,
   type IntakeTrust,
 } from "../../../core/rules/trust/untrusted-provenance.ts";
-import { brainVerbContext, fail, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
+import {
+  brainVerbContext,
+  fail,
+  ok,
+  okJson,
+  parse,
+  resolveBrainAgent,
+  markerGrammarOperation,
+} from "../helpers.ts";
 
 const USAGE =
   "usage: o2b brain distill <source> (--claims <json> | --claims-file <path>) [--strict-quotes] [--excerpt-file <path>] [--agent <name>] [--vault <path>] [--json]";
@@ -218,6 +226,7 @@ export async function cmdBrainDistill(argv: string[]): Promise<number> {
         agent: resolveBrainAgent(flags, config),
         now: new Date(),
         strictQuotes: flags["strict-quotes"] === true,
+        ...(await markerGrammarOperation()),
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       },
     );

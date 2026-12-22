@@ -1,5 +1,4 @@
 import { atomicWriteFileSync } from "../../../core/fs-atomic.ts";
-import { exportVaultGraph } from "../../../core/brain/portability/graph.ts";
 import {
   isPromptDerivedPage,
   omittedPageReferenceMatcher,
@@ -64,6 +63,11 @@ export async function cmdBrainGraphExport(argv: string[]): Promise<number> {
   let droppedReferences = 0;
   const viewPages: string[] = [];
   try {
+    const { exportVaultGraph } = await (
+      await import("../../../core/brain/portability/index.ts")
+    )
+      .openPortability()
+      .groups("graph");
     const graph = exportVaultGraph(vault, (path) => viewPages.push(path));
     const split = egressContentClassSplit(graph.nodes, classPolicy, {
       name: (node) => node.path,

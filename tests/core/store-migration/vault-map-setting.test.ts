@@ -17,8 +17,8 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { unsetBrainSetting } from "../../../src/core/brain/policy/settings-write.ts";
-import { loadVaultMap } from "../../../src/core/brain/portability/role-tokens.ts";
 import { VAULT_MAP_SETTING } from "../../../src/core/paths/index.ts";
+import { openRules } from "../../../src/core/rules/index.ts";
 import {
   SETTING_SET_KIND,
   SETTING_UNSET_KIND,
@@ -35,6 +35,8 @@ import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeMigrationBench, type MigrationBench } from "./fixtures/migration-env.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
+
+const { loadVaultMap } = await openRules().groups("vaultMap");
 
 let bench: MigrationBench | null = null;
 afterEach(() => {

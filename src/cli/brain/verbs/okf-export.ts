@@ -1,16 +1,4 @@
-import {
-  buildLog,
-  buildOkfBundleFromPages,
-  collectOkfPages,
-  OKF_INDEX_FILENAME,
-  OKF_MANIFEST_FILENAME,
-  renderIndex,
-  OKF_PAGE_DIRS,
-  renderOkfManifest,
-  writeOkfBundle,
-  type OkfBundle,
-  type OkfBundleFile,
-} from "../../../core/brain/portability/okf.ts";
+import type { OkfBundle, OkfBundleFile } from "../../../core/brain/portability/index.ts";
 import {
   omittedPageReferenceMatcher,
   readContentClass,
@@ -115,8 +103,23 @@ export async function cmdBrainOkfExport(argv: string[]): Promise<number> {
   }
   // A destination the caller names is no way past a migration gate.
   assertDestinationOutsideGatedVault(out);
-  await assertDestinationOutsideView(out, "folder", OKF_PAGE_DIRS);
   const classPolicy = { contentClass: { include: flags["include-prompt-derived"] === true } };
+  const {
+    OKF_INDEX_FILENAME,
+    OKF_MANIFEST_FILENAME,
+    OKF_PAGE_DIRS,
+    buildLog,
+    buildOkfBundleFromPages,
+    collectOkfPages,
+    renderIndex,
+    renderOkfManifest,
+    writeOkfBundle,
+  } = await (
+    await import("../../../core/brain/portability/index.ts")
+  )
+    .openPortability()
+    .groups("okf");
+  await assertDestinationOutsideView(out, "folder", OKF_PAGE_DIRS);
 
   try {
     // The split runs over the pages the walk collected, and the bundle

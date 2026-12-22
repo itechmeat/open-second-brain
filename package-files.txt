@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9034888 bytes
-# Maximum unpacked size: 30855815 bytes
+# Maximum packed size: 9056031 bytes
+# Maximum unpacked size: 30946702 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -749,7 +749,6 @@ src/core/brain/path-constants.ts
 src/core/brain/paths.ts
 src/core/brain/payload-json.ts
 src/core/brain/payload-registry.ts
-src/core/brain/pending.ts
 src/core/brain/planted-rows.ts
 src/core/brain/policy/blocks/active.ts
 src/core/brain/policy/blocks/context.ts
@@ -829,12 +828,14 @@ src/core/brain/policy/write-binding/index.ts
 src/core/brain/policy/write-binding/prefix.ts
 src/core/brain/policy/write-gate.ts
 src/core/brain/policy/write-refusal-exit.ts
-src/core/brain/portability/bundle-import.ts
 src/core/brain/portability/bundle.ts
 src/core/brain/portability/export.ts
 src/core/brain/portability/graph.ts
+src/core/brain/portability/index.ts
 src/core/brain/portability/knowledge-pack.ts
+src/core/brain/portability/module.json
 src/core/brain/portability/okf.ts
+src/core/brain/portability/open.ts
 src/core/brain/portability/origin-reach.ts
 src/core/brain/portability/origins.ts
 src/core/brain/portability/pack-stamp.ts
@@ -843,7 +844,6 @@ src/core/brain/portability/pointer.ts
 src/core/brain/portability/preference-restore.ts
 src/core/brain/portability/profiles.ts
 src/core/brain/portability/recall-sources.ts
-src/core/brain/portability/role-tokens.ts
 src/core/brain/portability/sources.ts
 src/core/brain/present-time.ts
 src/core/brain/privacy-marker-restamp.ts
@@ -1219,7 +1219,6 @@ src/core/fs-identity.ts
 src/core/fs-lock.ts
 src/core/fs-stamp.ts
 src/core/fs-utils.ts
-src/core/fs/compare-files.ts
 src/core/fs/fs-identity.ts
 src/core/fs/fs-stamp.ts
 src/core/fs/git-discovery.ts
@@ -1267,6 +1266,7 @@ src/core/install/host-probe.ts
 src/core/install/hygiene/hardcoded-paths.ts
 src/core/install/hygiene/scan-repo.ts
 src/core/install/identity.ts
+src/core/install/init-store.ts
 src/core/install/init.ts
 src/core/install/installed-version.ts
 src/core/install/instruction-block.ts
@@ -2191,7 +2191,6 @@ src/core/upkeep/hygiene/scan.ts
 src/core/upkeep/hygiene/session-recall-search.ts
 src/core/upkeep/hygiene/stale-dependency-join.ts
 src/core/upkeep/hygiene/types.ts
-src/core/upkeep/init-store.ts
 src/core/upkeep/lint-consolidate.ts
 src/core/upkeep/maintenance/action-scorer.ts
 src/core/upkeep/maintenance/collect.ts

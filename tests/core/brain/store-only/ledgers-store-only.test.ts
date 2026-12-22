@@ -87,6 +87,7 @@ import { digestVaultTree } from "../../../helpers/vault-digest.ts";
 import { ledgerRows, partitionRecords, switchDevice } from "./fixtures.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { resolveDeviceId } from "../../../../src/core/config.ts";
+import { testMarkerGrammar } from "../../../helpers/rule-policy.ts";
 
 const TS = "2026-06-01T10:00:00Z";
 const SHA = "a".repeat(40);
@@ -393,6 +394,7 @@ function malformedUpdate(vault: string): void {
     vault,
     { update_id: 7 },
     {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       allowlist: new Set(),
       agent: "@bot",

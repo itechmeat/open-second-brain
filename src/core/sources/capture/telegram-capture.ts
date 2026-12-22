@@ -39,7 +39,11 @@ import {
   writeCatchupWatermark,
   type CaptureNote,
 } from "./capture-note.ts";
-import type { MarkdownNeutralizeMode } from "../../brain/text/neutralize-markdown.ts";
+import {
+  requireMarkerGrammar,
+  type MarkdownNeutralizeMode,
+  type MarkerGrammarPort,
+} from "../../brain/text/neutralize-markdown.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
 
 /** Telegram MarkdownV2 characters that must be escaped in capture replies. */
@@ -160,7 +164,7 @@ export interface CatchupReply {
   readonly commit: () => void;
 }
 
-export interface HandleUpdateOptions {
+export interface HandleUpdateOptions extends MarkerGrammarPort {
   /** Allowlisted chat ids (as strings). An empty set accepts nothing. */
   readonly allowlist: ReadonlySet<string>;
   readonly agent: string;
@@ -284,6 +288,7 @@ export function handleCaptureUpdate(
   update: TelegramUpdate,
   opts: HandleUpdateOptions,
 ): HandleUpdateResult {
+  requireMarkerGrammar(opts, "handleCaptureUpdate");
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
   const now = opts.now();
@@ -349,6 +354,7 @@ export function handleCaptureUpdate(
     const note = writeCaptureNote(vault, {
       body: trimmed,
       provenance: { source, sender: chatId, capturedAt: at },
+      markerGrammar: opts.markerGrammar,
       readMarkdownNeutralizeMode: opts.readMarkdownNeutralizeMode,
     });
     return finish("captured", "text captured", chatId, note.path, null);
@@ -361,7 +367,7 @@ export function handleCaptureUpdate(
   }
 }
 
-export interface RunTelegramCaptureOptions {
+export interface RunTelegramCaptureOptions extends MarkerGrammarPort {
   readonly transport: TelegramTransport;
   readonly allowlist: ReadonlySet<string>;
   readonly agent: string;
@@ -399,6 +405,8 @@ export async function runTelegramCapture(
   vault: string,
   opts: RunTelegramCaptureOptions,
 ): Promise<RunTelegramCaptureResult> {
+  // Before the first poll, so a missing grammar stops the run with nothing fetched.
+  requireMarkerGrammar(opts, "runTelegramCapture");
   const decisions: CaptureDecision[] = [];
   let offset = 0;
   let cycles = 0;
@@ -409,6 +417,7 @@ export async function runTelegramCapture(
     agent: opts.agent,
     now: opts.now,
     ...(opts.source !== undefined ? { source: opts.source } : {}),
+    markerGrammar: opts.markerGrammar,
     readMarkdownNeutralizeMode: opts.readMarkdownNeutralizeMode,
   };
 

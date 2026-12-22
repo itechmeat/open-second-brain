@@ -25,6 +25,7 @@ import {
 import { BRAIN_DISTILLATIONS_REL } from "../../../../src/core/brain/paths.ts";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { testMarkerGrammar } from "../../../helpers/rule-policy.ts";
 
 let vault: string;
 const NOW = new Date("2026-07-10T08:00:00Z");
@@ -55,6 +56,7 @@ function readPage(path: string): string {
 describe("distillSource", () => {
   test("writes a distillation page with atomic claims and block-level citations", () => {
     const res = distillSource(vault, INPUT, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -76,6 +78,7 @@ describe("distillSource", () => {
 
   test("stamps a source_hash equal to sha256 of the source bytes", () => {
     const res = distillSource(vault, INPUT, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -93,6 +96,7 @@ describe("distillSource", () => {
         vault,
         { sourcePath: "Articles/restaking.md", claims: [] },
         {
+          ...testMarkerGrammar,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now: NOW,
@@ -104,6 +108,7 @@ describe("distillSource", () => {
         vault,
         { sourcePath: "Articles/restaking.md", claims: [{ text: "   " }] },
         {
+          ...testMarkerGrammar,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now: NOW,
@@ -119,6 +124,7 @@ describe("distillSource", () => {
           vault,
           { sourcePath: "Articles/restaking.md", claims: [{ text: "fine" }, { text }] },
           {
+            ...testMarkerGrammar,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             agent: "claude",
             now: NOW,
@@ -139,6 +145,7 @@ describe("distillSource", () => {
         vault,
         { sourcePath: "Articles/restaking.md", claims },
         {
+          ...testMarkerGrammar,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now: NOW,
@@ -155,6 +162,7 @@ describe("distillSource", () => {
         vault,
         { sourcePath: "Articles/restaking.md", claims: atCap },
         {
+          ...testMarkerGrammar,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now: NOW,
@@ -169,6 +177,7 @@ describe("distillSource", () => {
         vault,
         { sourcePath: "Articles/restaking.md", claims: [{ text: "x", block: "bad id!" }] },
         {
+          ...testMarkerGrammar,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now: NOW,
@@ -179,6 +188,7 @@ describe("distillSource", () => {
 
   test("is idempotent on the source: same input rewrites nothing, changed input rewrites in place", () => {
     const first = distillSource(vault, INPUT, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -186,6 +196,7 @@ describe("distillSource", () => {
     const before = readPage(first.distillationPath);
 
     const second = distillSource(vault, INPUT, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: LATER,
@@ -199,6 +210,7 @@ describe("distillSource", () => {
       vault,
       { sourcePath: INPUT.sourcePath, claims: [{ text: "A single revised claim." }] },
       {
+        ...testMarkerGrammar,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: LATER,

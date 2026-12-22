@@ -33,6 +33,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { mcpHarness } from "../../helpers/in-process-mcp.ts";
 import { runCli } from "../../helpers/run-cli.ts";
+import { testMarkerGrammar } from "../../helpers/rule-policy.ts";
 
 // Tests here run the command line; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -105,6 +106,7 @@ describe("the capture route", () => {
 
 async function plantedMessage(env: Record<string, string>): Promise<string | undefined> {
   writeCaptureNote(vault, {
+    ...testMarkerGrammar,
     body: PLANTED,
     provenance: { source: "cli", sender: "claude", capturedAt: "2026-12-14T00:00:00Z" },
     readMarkdownNeutralizeMode: () => "off",
@@ -137,6 +139,7 @@ describe("the doctor route", () => {
 
 function seedUrlCapture(): void {
   writeCaptureNote(vault, {
+    ...testMarkerGrammar,
     body: "https://example.com/an-article",
     provenance: { source: "cli", sender: "claude", capturedAt: "2026-12-14T00:00:00Z" },
     readMarkdownNeutralizeMode: () => "off",

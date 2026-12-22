@@ -22,13 +22,14 @@ import {
   parse,
   openRulePolicy,
   doctorReadOperations,
+  mergedLinkOperations,
 } from "../helpers.ts";
 import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../core/search/attestation-index-stamp.ts";
 import { storePagesIn } from "../../../core/rules/memory-pages.ts";
-import { OPERATOR_SUMMARY_MAINTENANCE } from "../../../core/upkeep/maintenance/collect.ts";
+import { operatorSummaryMaintenance } from "../../../core/upkeep/maintenance/collect.ts";
 
 export async function cmdBrainSummary(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
@@ -73,7 +74,7 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
 
   const summary = buildOperatorSummary(vault, {
     storePagesIn,
-    maintenance: OPERATOR_SUMMARY_MAINTENANCE,
+    maintenance: operatorSummaryMaintenance(await mergedLinkOperations()),
     doctorPass: (target, options) =>
       runDoctor(
         target,

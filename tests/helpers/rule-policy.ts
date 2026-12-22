@@ -5,7 +5,8 @@
  * process, with the members of its scope and binding groups the notes
  * operations read, joined with the operations of the claims door and the
  * rules operations a notes or link graph caller takes from the groups of
- * the rules door, with the link graph operations a doctor pass carries.
+ * the rules door, with the link graph operations a doctor pass carries and
+ * the notes operations other modules take from the notes door.
  */
 
 import { viewFolderRefusal } from "../../src/core/view/vault-guard.ts";
@@ -35,6 +36,8 @@ import type {
   RetiredReadPolicy,
   WikilinkRetargetPolicy,
 } from "../../src/core/brain/notes/note-walk.ts";
+import type { NotesGroupsOf } from "../../src/core/brain/notes/index.ts";
+import type { MarkerGrammarPort } from "../../src/core/brain/text/neutralize-markdown.ts";
 import { refuseDocumentDeny } from "../../src/core/rules/write-disposition.ts";
 
 /** The disposition resolver and its sources, for the tests that pin their verdicts. */
@@ -67,8 +70,52 @@ const rules = await openRules().groups(
   "vaultMap",
 );
 
+const notes = await openNotes().groups(
+  "artifacts",
+  "log",
+  "markers",
+  "pageIds",
+  "pending",
+  "recordReads",
+  "retarget",
+  "walk",
+);
+
+/** The notes operations the synchronous functions of other modules read from their caller. */
+type NotesPortOperations = Pick<
+  NotesGroupsOf<
+    "artifacts" | "log" | "markers" | "pageIds" | "pending" | "recordReads" | "retarget" | "walk"
+  >,
+  | "MergeChainError"
+  | "appendBrainNote"
+  | "assertStagedTargetsAtReach"
+  | "basenameCollides"
+  | "buildNoteWalkRules"
+  | "collectAllBasenames"
+  | "discoverMarkers"
+  | "discoverMarkersDetailed"
+  | "isFeedbackMarker"
+  | "listPendingLane"
+  | "listPendingPages"
+  | "pageIdToPath"
+  | "readAllRetiredRecords"
+  | "readLogSnapshot"
+  | "reportMergeChain"
+  | "resolveCanonicalId"
+  | "resolveNoteRoots"
+  | "retargetWikilinks"
+  | "setMergedInto"
+  | "stageForReview"
+  | "validateArtifact"
+  | "walkMarkdownFiles"
+>;
+
+/** The marker grammar of the notes module, as a writer of caller text takes it. */
+export const testMarkerGrammar: MarkerGrammarPort = {
+  markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR,
+};
+
 const linkGraph = await openLinkGraph().groups("backlinks", "sessionRefs");
-const { readLogSnapshot } = await openNotes().recordReads();
 
 /** Every operation the link graph files read from their caller, and the ones a doctor pass carries. */
 type LinkGraphCallerOperations = BacklinkIndexPort &
@@ -93,6 +140,8 @@ type NotesCallerOperations = NoteBatchPolicy &
 export const testRulePolicy: RuleCallerPort &
   PolicyGroupsOf<"scope" | "binding"> &
   NotesCallerOperations &
+  NotesPortOperations &
+  MarkerGrammarPort &
   LinkGraphCallerOperations = {
   ...(await policy.rulePolicy()),
   ...(await policy.groups("scope", "binding")),
@@ -136,7 +185,6 @@ export const testRulePolicy: RuleCallerPort &
   ORPHAN_SESSION_SITE: linkGraph.ORPHAN_SESSION_SITE,
   collectKnownSessionIds: linkGraph.collectKnownSessionIds,
   scanOrphanedSessionRefs: linkGraph.scanOrphanedSessionRefs,
-  readLogSnapshot,
   signalPageRaw: rules.signalPageRaw,
   memoryPageExists: rules.memoryPageExists,
   rewriteStorePreference: rules.rewriteStorePreference,
@@ -152,6 +200,29 @@ export const testRulePolicy: RuleCallerPort &
   writeSignal: rules.writeSignal,
   loadVaultMap: rules.loadVaultMap,
   resolveTokens: rules.resolveTokens,
+  ...testMarkerGrammar,
+  MergeChainError: notes.MergeChainError,
+  appendBrainNote: notes.appendBrainNote,
+  assertStagedTargetsAtReach: notes.assertStagedTargetsAtReach,
+  basenameCollides: notes.basenameCollides,
+  buildNoteWalkRules: notes.buildNoteWalkRules,
+  collectAllBasenames: notes.collectAllBasenames,
+  discoverMarkers: notes.discoverMarkers,
+  discoverMarkersDetailed: notes.discoverMarkersDetailed,
+  isFeedbackMarker: notes.isFeedbackMarker,
+  listPendingLane: notes.listPendingLane,
+  listPendingPages: notes.listPendingPages,
+  pageIdToPath: notes.pageIdToPath,
+  readAllRetiredRecords: notes.readAllRetiredRecords,
+  readLogSnapshot: notes.readLogSnapshot,
+  reportMergeChain: notes.reportMergeChain,
+  resolveCanonicalId: notes.resolveCanonicalId,
+  resolveNoteRoots: notes.resolveNoteRoots,
+  retargetWikilinks: notes.retargetWikilinks,
+  setMergedInto: notes.setMergedInto,
+  stageForReview: notes.stageForReview,
+  validateArtifact: notes.validateArtifact,
+  walkMarkdownFiles: notes.walkMarkdownFiles,
 };
 
 /** What an applied note of the review queue asks its caller for. */

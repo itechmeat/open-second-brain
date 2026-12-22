@@ -8,7 +8,6 @@
 
 import { BRAIN_ENTITY_STATUS_VALUES } from "../../core/claims/entities/types.ts";
 import type { BrainEntity } from "../../core/claims/index.ts";
-import { switchProfile, listProfiles } from "../../core/brain/portability/profiles.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 import { MCPError } from "../protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../../core/serving/index.ts";
@@ -117,6 +116,11 @@ async function toolBrainSwitchVault(
 ): Promise<Record<string, unknown>> {
   const name = coerceStr(args, "name", true)!;
   const configPath = ctx.configPath ?? defaultConfigPath();
+  const { listProfiles, switchProfile } = await (
+    await import("../../core/brain/portability/index.ts")
+  )
+    .openPortability()
+    .groups("profiles");
   try {
     switchProfile(configPath, name);
   } catch (err) {

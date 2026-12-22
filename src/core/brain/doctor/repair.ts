@@ -58,8 +58,7 @@ import type { FrontmatterMap } from "../../types.ts";
 
 import { UnclassifiedRepairCodeError, requireMechanicalRepair } from "../applier-capability.ts";
 
-import { collectAllBasenames } from "../notes/record-reads.ts";
-import type { BasenameReadPolicy } from "../notes/index.ts";
+import type { KnownBasenamesPort } from "./check.ts";
 import { requireDoctorPolicy, runDoctor } from "./run.ts";
 import { MARKDOWN_NEUTRALIZE_MODE } from "../text/neutralize-markdown.ts";
 import { scanDanglingWorkruns, WORKRUN_PHASE } from "../../dream/dream-workrun.ts";
@@ -176,7 +175,7 @@ interface Fixer {
     vault: string,
     item: RepairItem,
     platformDirsEnv: PlatformDirsEnv,
-    policy: BasenameReadPolicy,
+    policy: KnownBasenamesPort,
   ): AppliedFix | null;
   /**
    * The consent preview (t_b6bcd984): what `apply` would write to the
@@ -189,7 +188,7 @@ interface Fixer {
   preview?(
     vault: string,
     item: RepairItem,
-    policy: BasenameReadPolicy,
+    policy: KnownBasenamesPort,
   ): { before: string; after: string } | null;
 }
 
@@ -290,7 +289,7 @@ function evidencePruneDerived(
   vault: string,
   path: string,
   dead: string,
-  policy: BasenameReadPolicy,
+  policy: KnownBasenamesPort,
 ): { meta: FrontmatterMap; body: string; next: FrontmatterMap; nextBody: string } | null {
   const [meta, body] = parseFrontmatter(path);
   return evidencePruneOf(vault, meta, body, dead, policy);
@@ -302,11 +301,11 @@ function evidencePruneOf(
   meta: FrontmatterMap,
   body: string,
   dead: string,
-  policy: BasenameReadPolicy,
+  policy: KnownBasenamesPort,
 ): { meta: FrontmatterMap; body: string; next: FrontmatterMap; nextBody: string } | null {
   const arr = meta[EVIDENCED_BY_KEY];
   if (!Array.isArray(arr)) return null;
-  const known = collectAllBasenames(vault, policy);
+  const known = policy.collectAllBasenames(vault, policy);
   const next = arr.filter((raw) => {
     if (typeof raw !== "string") return true;
     const broken = isBrokenBrainRef(raw, known);
@@ -346,7 +345,7 @@ const orphanedReferenceFixer: Fixer = {
   preview(
     vault: string,
     item: RepairItem,
-    policy: BasenameReadPolicy,
+    policy: KnownBasenamesPort,
   ): { before: string; after: string } | null {
     const [rel, field, dead] = item.target.split(TARGET_SEP);
     if (rel === undefined || field !== EVIDENCED_BY_KEY || dead === undefined) return null;
@@ -381,7 +380,7 @@ const orphanedReferenceFixer: Fixer = {
     vault: string,
     item: RepairItem,
     platformDirsEnv: PlatformDirsEnv,
-    policy: BasenameReadPolicy,
+    policy: KnownBasenamesPort,
   ): AppliedFix | null {
     const [rel, field, dead] = item.target.split(TARGET_SEP);
     if (rel === undefined || field !== EVIDENCED_BY_KEY || dead === undefined) return null;
@@ -428,7 +427,7 @@ function applyStoreEvidencePrune(
   rel: string,
   dead: string,
   platformDirsEnv: PlatformDirsEnv,
-  policy: BasenameReadPolicy,
+  policy: KnownBasenamesPort,
 ): AppliedFix | null {
   const name = basename(rel, ".md");
   const slug = name.replace(/^(?:pref|ret)-/, "");

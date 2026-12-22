@@ -1,8 +1,8 @@
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { readFileSync } from "node:fs";
 
-import { importVaultGraph, type GraphImportMode } from "../../../core/brain/portability/graph.ts";
-import { brainVerbContext, fail, parse, policyGroups, viewGuardOperations } from "../helpers.ts";
+import type { GraphImportMode } from "../../../core/brain/portability/index.ts";
+import { brainVerbContext, fail, graphImportOperations, parse } from "../helpers.ts";
 
 const MODES: ReadonlyArray<GraphImportMode> = ["skip", "overwrite", "merge"];
 
@@ -36,8 +36,13 @@ export async function cmdBrainGraphImport(argv: string[]): Promise<number> {
 
   let result;
   try {
+    const { importVaultGraph } = await (
+      await import("../../../core/brain/portability/index.ts")
+    )
+      .openPortability()
+      .groups("graph");
     result = importVaultGraph(vault, graph as never, {
-      policy: { ...(await policyGroups("settings")), ...(await viewGuardOperations()) },
+      policy: await graphImportOperations(),
       platformDirsEnv: processDirsEnv(),
       configPath,
       mode: mode as GraphImportMode,

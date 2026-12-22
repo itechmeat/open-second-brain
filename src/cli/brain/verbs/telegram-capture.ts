@@ -21,7 +21,15 @@ import {
   requireTelegramToken,
   runTelegramCapture,
 } from "../../../core/sources/capture/telegram-capture.ts";
-import { brainVerbContext, fail, ok, parse, resolveBrainAgent, usageError } from "../helpers.ts";
+import {
+  brainVerbContext,
+  fail,
+  markerGrammarOperation,
+  ok,
+  parse,
+  resolveBrainAgent,
+  usageError,
+} from "../helpers.ts";
 
 const ACTIONS = ["run", "catchup"] as const;
 
@@ -70,6 +78,7 @@ export async function cmdBrainTelegramCapture(argv: string[]): Promise<number> {
       agent,
       now: () => new Date(),
       shouldStop: () => stop,
+      ...(await markerGrammarOperation()),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     });
     ok(

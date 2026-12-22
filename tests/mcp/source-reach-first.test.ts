@@ -32,6 +32,7 @@ import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { testMarkerGrammar, testRulePolicy } from "../helpers/rule-policy.ts";
 
 const PRIVATE_PATH = "Notes/secret.md";
 const ABSENT = "Notes/absent.md";
@@ -116,6 +117,7 @@ describe("the predicate is asked about the resolved identity", () => {
           { entities: [{ category: "concept", name: "Codes" }] },
           SNAPSHOT_GATE,
           {
+            policy: testRulePolicy,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             agent: "claude",
             now: NOW,
@@ -135,6 +137,7 @@ describe("the predicate is asked about the resolved identity", () => {
         vault,
         { sourcePath: spelling, claims: [{ text: "A claim." }] },
         {
+          ...testMarkerGrammar,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now: NOW,

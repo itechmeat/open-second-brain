@@ -33,6 +33,7 @@ import {
   makeMigrationBench,
   type MigrationBench,
 } from "../core/store-migration/fixtures/migration-env.ts";
+import { testPortabilityPolicy } from "../helpers/portability-policy.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS * 4);
 
@@ -184,7 +185,9 @@ function teamPack(parent: string): string {
       configPath: defaultConfigPath(),
     },
   );
-  const selected = selectKnowledgePack(src, ["topic:team", "Notes/team-note.md"]);
+  const selected = selectKnowledgePack(src, ["topic:team", "Notes/team-note.md"], {
+    policy: testPortabilityPolicy,
+  });
   const packDir = join(parent, "pack");
   const sealed = sealKnowledgePack({
     name: "team-rules",

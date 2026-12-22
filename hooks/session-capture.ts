@@ -56,6 +56,7 @@ import { join } from "node:path";
 import { defaultConfigPath, resolveAgentName } from "../src/core/config.ts";
 import { selfCommand, spawnSelfDetached } from "../src/core/maintenance/o2b-command.ts";
 import {
+  type CaptureMarkersPort,
   captureSessionLifecycleEvent,
   lifecycleEventNeedsDedup,
 } from "../src/core/brain/session-lifecycle.ts";
@@ -231,6 +232,19 @@ async function acquireWorkerLock(vault: string): Promise<(() => void) | null> {
  */
 type AnticipatoryRefreshHandoff = (request: AnticipatoryRefreshRequest) => boolean;
 
+/** The marker operations the hand-off decision and the capture read, through the notes door. */
+async function markerOperations(): Promise<CaptureMarkersPort> {
+  const notes = await (
+    await import("../src/core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("markers");
+  return {
+    discoverMarkersDetailed: notes.discoverMarkersDetailed,
+    isFeedbackMarker: notes.isFeedbackMarker,
+  };
+}
+
 /**
  * Capture one event. With `deferRefresh`, the anticipatory cache refresh
  * is handed to it instead of running inline: it receives the request and
@@ -249,7 +263,7 @@ async function capture(
   const { openPolicy } = await import("../src/core/brain/policy/index.ts");
   const policyHandle = openPolicy({ vault, configPath: defaultConfigPath() });
   try {
-    const policy = await policyHandle.rulePolicy();
+    const policy = { ...(await policyHandle.rulePolicy()), ...(await markerOperations()) };
     await captureSessionLifecycleEvent(vault, normalizeHookPayload(payload), {
       policy,
       platformDirsEnv: processDirsEnv(),
@@ -368,7 +382,13 @@ async function runHook(): Promise<void> {
     armHookLockWait(
       hookLockClassOf((normalized as { hook_event_name?: unknown } | null)?.hook_event_name),
     );
-    if (deferEnabled() && lifecycleEventNeedsDedup(normalized) && handOff(normalized)) return;
+    if (
+      deferEnabled() &&
+      lifecycleEventNeedsDedup(normalized, await markerOperations()) &&
+      handOff(normalized)
+    ) {
+      return;
+    }
     workerVault = vault;
     // Enqueue BEFORE looking at the worker lock (the queue's ordering
     // guarantee): a worker about to exit finds the request in its last look.

@@ -65,29 +65,77 @@
  * came from, which is strictly more than a `restore` op could carry.
  */
 
-import { isoSecondAt, requirePlatformDirsEnv, type PlatformDirsEnv } from "../../paths/index.ts";
+import {
+  isoSecondAt,
+  requirePlatformDirsEnv,
+  requirePolicyOperations,
+  UNCONFIRMED_WINDOW_DAYS_DEFAULT,
+  type PlatformDirsEnv,
+} from "../../paths/index.ts";
 import { REDACTION_PLACEHOLDER } from "../../redactor.ts";
 import {
   collectPreferenceRows,
+  PREFERENCE_ROW_MEMBERS,
   type ExportedPreferenceRow,
   type PreferenceParseFailure,
+  type PreferenceRowPort,
 } from "./export.ts";
 import { topicKey } from "../../text/index.ts";
-import {
-  BrainCollisionError,
-  BRAIN_COLLISION_KIND,
-  noRevisionRewind,
-  writePreferenceTxn,
-} from "../../rules/preference-txn.ts";
-import type { PreferencePolicy, WritePreferenceInput } from "../../rules/preference.ts";
-import { loadBrainConfig } from "../policy/config-exports.ts";
-import { DEFAULT_BRAIN_CONFIG } from "../policy/defaults.ts";
+import type {
+  RuleCallerPort,
+  RulesPreferencesGroup,
+  WritePreferenceInput,
+} from "../../rules/index.ts";
 import {
   BRAIN_CONFIDENCE,
   BRAIN_PREFERENCE_STATUS,
   type BrainConfidence,
   type BrainPreferenceStatus,
 } from "../types.ts";
+
+/** The transaction members of the rules preferences group a restore reads. */
+type RestoreTransaction = Pick<
+  RulesPreferencesGroup,
+  "BrainCollisionError" | "noRevisionRewind" | "writePreferenceTxn"
+>;
+
+/** What the preference transaction itself reads from its caller. */
+type TransactionPolicy = Parameters<RestoreTransaction["writePreferenceTxn"]>[3]["policy"];
+
+/** The operations a restore reads from its caller. */
+export type PreferenceRestorePolicy = PreferenceRowPort &
+  RestoreTransaction &
+  TransactionPolicy &
+  Pick<RuleCallerPort, "loadBrainConfig">;
+
+/** The members beside {@link PREFERENCE_ROW_MEMBERS}, one key each by type. */
+const RESTORE_KEYS: Readonly<
+  Record<Exclude<keyof PreferenceRestorePolicy, keyof PreferenceRowPort>, true>
+> = {
+  BrainCollisionError: true,
+  noRevisionRewind: true,
+  writePreferenceTxn: true,
+  loadIntegrityConfigForWrite: true,
+  loadIntegrityConfigSafe: true,
+  loadPermissionsDocumentFor: true,
+  appendDecisionLedger: true,
+  loadSchemaPack: true,
+  mergeFrontmatterTiered: true,
+  FrontmatterTierConflictError: true,
+  loadBrainConfig: true,
+};
+
+/** Every member of {@link PreferenceRestorePolicy}, checked before any read or write. */
+export const PREFERENCE_RESTORE_MEMBERS: ReadonlyArray<keyof PreferenceRestorePolicy> =
+  Object.freeze([
+    ...PREFERENCE_ROW_MEMBERS,
+    ...(Object.keys(RESTORE_KEYS) as Array<keyof typeof RESTORE_KEYS>),
+  ]);
+
+/** The collision kinds with a reason of their own, held to the rules vocabulary by type. */
+type CollisionKind = InstanceType<RestoreTransaction["BrainCollisionError"]>["kind"];
+const SOURCE_LOCK = "SourceLock" satisfies CollisionKind;
+const STALE_UPDATE = "StaleUpdate" satisfies CollisionKind;
 
 /** Identity prefix every preference id and file basename carries. */
 const PREFERENCE_ID_PREFIX = "pref-";
@@ -276,8 +324,8 @@ export interface PreferenceRestoreResult {
 }
 
 export interface RestorePreferencesOptions {
-  /** The policy operations the module reads from its caller. */
-  readonly policy: PreferencePolicy;
+  /** The operations the restore reads from its caller. */
+  readonly policy: PreferenceRestorePolicy;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
   /** Platform directories of the host, for preference writes. */
@@ -571,9 +619,9 @@ export function toRestoreRow(row: unknown): RestoreRowMapping {
 }
 
 /** Map a typed collision to the reason an operator reads in the result. */
-function reasonForCollision(kind: BrainCollisionError["kind"]): PreferenceRestoreFailure {
-  if (kind === BRAIN_COLLISION_KIND.sourceLock) return PREFERENCE_RESTORE_FAILURE.preferenceLocked;
-  if (kind === BRAIN_COLLISION_KIND.staleUpdate) return PREFERENCE_RESTORE_FAILURE.revisionConflict;
+function reasonForCollision(kind: CollisionKind): PreferenceRestoreFailure {
+  if (kind === SOURCE_LOCK) return PREFERENCE_RESTORE_FAILURE.preferenceLocked;
+  if (kind === STALE_UPDATE) return PREFERENCE_RESTORE_FAILURE.revisionConflict;
   return PREFERENCE_RESTORE_FAILURE.writeRejected;
 }
 
@@ -588,6 +636,11 @@ export function restorePreferences(
   opts: RestorePreferencesOptions,
 ): PreferenceRestoreResult {
   requirePlatformDirsEnv(opts?.platformDirsEnv, "restorePreferences");
+  // Before the fail-soft settings read and the per-row failures below: a
+  // missing operation is a caller defect, never a shipped default or a
+  // refused row.
+  requirePolicyOperations(opts.policy, PREFERENCE_RESTORE_MEMBERS, "restorePreferences");
+  const demotionWindowDays = unconfirmedWindowDays(vault, opts.configPath, opts.policy);
   const agent = opts.agent?.trim() ? opts.agent.trim() : DEFAULT_RESTORE_AGENT;
   // One clock for both opt-in sinks: the edit-history entry and the audit
   // line for a single row must carry the same instant.
@@ -598,7 +651,7 @@ export function restorePreferences(
   // The destination's topics BEFORE this run, so a row that overwrites a
   // rule of the same id replaces its claim rather than contending with it.
   // Partial by design, and reported: see `topicScanUnreadable`.
-  const scan = collectPreferenceRows(vault);
+  const scan = collectPreferenceRows(vault, opts.policy);
   const priorTopics = new Map<string, string>();
   for (const existing of scan.rows) priorTopics.set(existing.id, existing.topic);
   const restoredTopics = new Map<string, string>();
@@ -607,7 +660,6 @@ export function restorePreferences(
   const trusted = packStamp === null && opts.trustedRestore === true;
   const auditReason =
     packStamp === null ? PREFERENCE_RESTORE_AUDIT_REASON : KNOWLEDGE_PACK_INSTALL_AUDIT_REASON;
-  const demotionWindowDays = unconfirmedWindowDays(vault, opts.configPath);
   // The demotion window is dated from the restore instant, not the row's
   // own fields: a window derived from the bundle would let the bundle
   // author choose when the demoted rule goes live.
@@ -620,7 +672,7 @@ export function restorePreferences(
     try {
       mapping = toRestoreRow(row);
     } catch (exc) {
-      failed.push(failure(id, index, exc));
+      failed.push(failure(id, index, exc, opts.policy));
       continue;
     }
     const { input } = mapping;
@@ -640,10 +692,10 @@ export function restorePreferences(
           ? input
           : demoteToUnconfirmed(input, restoreInstant, demotionWindowDays);
     try {
-      const result = writePreferenceTxn(
+      const result = opts.policy.writePreferenceTxn(
         vault,
         effective,
-        [noRevisionRewind(effective.revision ?? 0)],
+        [opts.policy.noRevisionRewind(effective.revision ?? 0)],
         {
           overwrite: true,
           policy: opts.policy,
@@ -671,7 +723,7 @@ export function restorePreferences(
         for (const d of mapping.derived) derived.push({ id: result.id, index, ...d });
       }
     } catch (exc) {
-      failed.push(failure(id, index, exc));
+      failed.push(failure(id, index, exc, opts.policy));
     }
   }
 
@@ -762,14 +814,28 @@ function addDays(date: Date, days: number): Date {
  * first-party unconfirmed write (`dream.unconfirmed_window_days`), read
  * fail-soft: a destination vault with no readable `_brain.yaml` - a
  * fresh restore target before `brain init` - gets the shipped default,
- * because a missing config is not a reason to restore the row live.
+ * because a missing config is not a reason to restore the row live. A
+ * window that is read and is no positive integer is refused, so no value
+ * lands a rule without a trial. A caller that writes something before the
+ * restore calls this first, so the refusal comes before that write.
  */
-function unconfirmedWindowDays(vault: string, configPath: string): number {
+export function unconfirmedWindowDays(
+  vault: string,
+  configPath: string,
+  policy: Pick<PreferenceRestorePolicy, "loadBrainConfig">,
+): number {
+  let days: number;
   try {
-    return loadBrainConfig(vault, configPath).dream.unconfirmed_window_days;
+    days = policy.loadBrainConfig(vault, configPath).dream.unconfirmed_window_days;
   } catch {
-    return DEFAULT_BRAIN_CONFIG.dream.unconfirmed_window_days;
+    return UNCONFIRMED_WINDOW_DAYS_DEFAULT;
   }
+  if (!Number.isInteger(days) || days < 1) {
+    throw new RangeError(
+      `restorePreferences: dream.unconfirmed_window_days must be a positive integer, got ${String(days)}`,
+    );
+  }
+  return days;
 }
 
 /**
@@ -829,11 +895,16 @@ function rowId(row: unknown): string | null {
   return isNonEmptyString(id) ? id : null;
 }
 
-function failure(id: string | null, index: number, exc: unknown): PreferenceRestoreFailureRecord {
+function failure(
+  id: string | null,
+  index: number,
+  exc: unknown,
+  policy: Pick<PreferenceRestorePolicy, "BrainCollisionError">,
+): PreferenceRestoreFailureRecord {
   if (exc instanceof RowShapeError) {
     return { id, index, reason: exc.reason, detail: exc.message };
   }
-  if (exc instanceof BrainCollisionError) {
+  if (exc instanceof policy.BrainCollisionError) {
     return { id, index, reason: reasonForCollision(exc.kind), detail: exc.message };
   }
   return {
