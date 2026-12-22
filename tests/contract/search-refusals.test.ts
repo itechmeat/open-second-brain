@@ -585,6 +585,7 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/cli/search/verbs/query.ts": 1,
   "src/cli/search/verbs/watch.ts": 1,
   "src/cli/update.ts": 1,
+  "src/core/board/provenance.ts": 1,
   "src/core/brain/doctor/chunk-holds-check.ts": 1,
   "src/core/brain/doctor/embedding-sunset-check.ts": 1,
   "src/core/brain/doctor/embeddings-health-check.ts": 1,
