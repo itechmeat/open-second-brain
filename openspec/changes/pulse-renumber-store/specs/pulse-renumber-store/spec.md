@@ -14,7 +14,7 @@ Every record of the pulse board SHALL be appended to the store the board was rea
 
 ### Requirement: A store that takes no write keeps its board on the page
 
-When the store refuses a renumber, the check of the watch service SHALL go on: it SHALL write the page file and serve the web page from the board as it is, with the item still shown as displaced. The service SHALL log the reason once while it stays the same. A later check SHALL append the renumber once the store takes it. Any failure other than a refusal of the store SHALL still fail the check.
+When the store refuses a renumber, the check of the watch service SHALL go on: it SHALL write the page file and serve the web page from the board as it is, with the item still shown as displaced. The service SHALL log the reason once while it stays the same, and a later check SHALL append the renumber.
 
 #### Scenario: A record arrives while the store is frozen
 
@@ -26,6 +26,15 @@ When the store refuses a renumber, the check of the watch service SHALL go on: i
 
 - **WHEN** the store is unfrozen
 - **THEN** the next check appends the renumber
+
+### Requirement: Only a refusal of the store is waited out
+
+A refusal of the store SHALL be a freeze, a running migration, a partition this machine does not hold, or a record that may not go to `shared`. Any other failure of the append (no space, no access, no device, another store) SHALL fail the check.
+
+#### Scenario: The store's files cannot be written
+
+- **WHEN** a store with a displaced item takes no write because access to its files is denied
+- **THEN** the check fails with that error
 
 ### Requirement: A board write inside a private operation is refused
 
