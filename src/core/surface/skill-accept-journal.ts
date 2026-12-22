@@ -61,8 +61,9 @@
  * `mature_page` materialization under a caller's override skills root,
  * which the marker cannot name - recognized as an absolute path ending in
  * the skill page filename. On a marker whose target DID exist, the path
- * reaches only the restore branch, which validates its own target at use;
- * there the parser stays permissive so diagnosis can still read the marker.
+ * reaches only the restore branch, whose target is judged before anything
+ * is undone; there the parser stays permissive so diagnosis can still read
+ * the marker.
  * A refused marker is unreadable data, exactly like a corrupt one: named,
  * retained, and blocking every accept until an operator removes it. A
  * hand-edited journal is not a recovery input.
@@ -71,7 +72,7 @@
  * brings along, so a marker may come from another machine or from anyone
  * who can write into the shared folder. What it says of a file OUTSIDE the
  * vault is therefore no evidence. The writer keeps a second record on this
- * machine alone ({@link skillAcceptProof}), and a rollback removes or
+ * machine alone ({@link judgeSkillAcceptRollback}), and a rollback removes or
  * rewrites such a file only when that record names the same accept and the
  * same bytes.
  *
@@ -84,7 +85,6 @@
  * naming the command that clears them.
  */
 
-import { createHash } from "node:crypto";
 import {
   existsSync,
   lstatSync,
@@ -97,6 +97,7 @@ import {
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
+import { sha256Hex } from "../integrity/index.ts";
 import { deviceStateDir, vaultKey } from "../state/layout.ts";
 import { machineStatePath, machineStateRoot } from "../state/machine-state.ts";
 
@@ -104,7 +105,11 @@ import { resolveSkillsDir } from "../config.ts";
 import { ensureInsideVault } from "../path-safety.ts";
 import { SKILL_FILE_NAME } from "./skills.ts";
 import { requireNextStep } from "../brain/next-step.ts";
-import { BRAIN_ROOT_REL, BRAIN_SKILL_ACCEPT_JOURNAL_REL } from "../brain/paths.ts";
+import {
+  BRAIN_PROCEDURES_REL,
+  BRAIN_SKILL_ACCEPT_JOURNAL_REL,
+  isValidSlug,
+} from "../brain/paths.ts";
 import {
   skillAcceptJournalPath,
   skillAcceptPriorContentPath,
@@ -149,6 +154,12 @@ export interface SkillAcceptJournalEntry {
    * materialize target did not exist.
    */
   readonly priorContentPath?: string;
+  /**
+   * The digest of those bytes, taken by the accept from what it copied,
+   * never from the copy on disk. Kept in this machine's own record alone,
+   * so an entry read from a marker has none.
+   */
+  readonly priorSha256?: string;
 }
 
 const JOURNAL_SCHEMA_VERSION = 1;
@@ -185,36 +196,31 @@ export function writeSkillAcceptJournal(vault: string, entry: SkillAcceptJournal
   atomicWriteFileSync(path, `${JSON.stringify(payload, null, 2)}\n`);
 }
 
-/** Where this machine keeps its own record of the accept whose marker is named `markerName`. */
+/**
+ * Where this machine keeps its own record of the accept whose marker is
+ * named `markerName`. Keyed by the folder the vault is, not by how the
+ * caller spelled it: an accept through a link and its recovery by the real
+ * path look in one place.
+ */
 function localRecordPath(vault: string, markerName: string): string {
-  return join(deviceStateDir(null), LOCAL_RECORD_DIR, vaultKey(vault), markerName);
-}
-
-/** The digest of the prior-content copy beside the marker, or null when none can be read. */
-function priorContentDigest(vault: string, slug: string): string | null {
+  let real = vault;
   try {
-    return createHash("sha256")
-      .update(readFileSync(skillAcceptPriorContentPath(vault, slug)))
-      .digest("hex");
+    real = realpathSync(vault);
   } catch {
-    // No copy: the restore refuses that by name, and a record without a
-    // digest proves no bytes.
-    return null;
+    // A vault that cannot be resolved is keyed by its spelling.
   }
+  const key = vaultKey(process.platform === "win32" ? real.toLowerCase() : real);
+  return join(deviceStateDir(null), LOCAL_RECORD_DIR, key, markerName);
 }
 
-/** The text of this machine's record of `entry`: the accept, its target and the bytes kept. */
-function localRecordOf(vault: string, entry: SkillAcceptJournalEntry): string {
-  const record = {
-    schema_version: JOURNAL_SCHEMA_VERSION,
+/** What names one accept in this machine's record of it. */
+function acceptIdentity(entry: SkillAcceptJournalEntry): Record<string, unknown> {
+  return {
     id: entry.id,
     started_at: entry.startedAt,
     materialized_path: entry.materializedPath ?? null,
     procedure_existed: entry.materializedExisted,
-    prior_sha256:
-      entry.priorContentPath === undefined ? null : priorContentDigest(vault, entry.slug),
   };
-  return `${JSON.stringify(record)}\n`;
 }
 
 /** Keep this machine's record of an accept that writes outside the vault. */
@@ -222,35 +228,116 @@ function recordAcceptLocally(vault: string, entry: SkillAcceptJournalEntry): voi
   const target = entry.materializedPath;
   if (target === undefined || !leavesVault(target, vault)) return;
   const path = localRecordPath(vault, `${entry.slug}${JOURNAL_SUFFIX}`);
+  const record = {
+    schema_version: JOURNAL_SCHEMA_VERSION,
+    ...acceptIdentity(entry),
+    prior_sha256: entry.priorSha256 ?? null,
+  };
   mkdirSync(dirname(path), { recursive: true });
-  atomicWriteFileSync(path, localRecordOf(vault, entry));
+  atomicWriteFileSync(path, `${JSON.stringify(record)}\n`);
 }
 
-/** What stands behind a marker's word on the file it says the accept wrote. */
-export type SkillAcceptProof =
-  /** The file is in the vault, or this machine recorded the same accept. */
-  | "proven"
-  /** A file outside the vault, no record here, and nothing a rollback would change there. */
-  | "nothing-to-undo"
-  /** A file outside the vault a rollback would change on the marker's word alone. */
-  | "unproven";
-
-/** Judge a marker that is about to be rolled back. See {@link SkillAcceptProof}. */
-export function skillAcceptProof(vault: string, entry: SkillAcceptJournalEntry): SkillAcceptProof {
-  const target = entry.materializedPath;
-  if (target === undefined || !leavesVault(target, vault)) return "proven";
-  let recorded: string | null;
+/** This machine's record of `entry`, or null when it holds none of that very accept. */
+function localRecordOf(
+  vault: string,
+  entry: SkillAcceptJournalEntry,
+): { readonly priorSha256: unknown } | null {
   try {
-    recorded = readFileSync(localRecordPath(vault, `${entry.slug}${JOURNAL_SUFFIX}`), "utf8");
+    const record = JSON.parse(
+      readFileSync(localRecordPath(vault, `${entry.slug}${JOURNAL_SUFFIX}`), "utf8"),
+    ) as Record<string, unknown>;
+    const same = Object.entries(acceptIdentity(entry)).every(([key, v]) => record[key] === v);
+    return same ? { priorSha256: record["prior_sha256"] } : null;
   } catch {
     // A record that is absent or cannot be read proves nothing.
-    recorded = null;
+    return null;
   }
-  if (recorded === localRecordOf(vault, entry)) return "proven";
-  const undone = entry.materializedExisted
-    ? entry.priorContentPath === undefined
-    : !entryAt(target);
-  return undone ? "nothing-to-undo" : "unproven";
+}
+
+/** What a rollback of one accept has to undo at the place the accept materialized. */
+export interface SkillAcceptUndo {
+  /** Remove the file the accept created there. */
+  readonly remove: boolean;
+  /** The bytes to write back there, or null when nothing was displaced. */
+  readonly restore: Buffer | null;
+}
+
+/**
+ * Judge a marker that is about to be rolled back, before anything is
+ * undone. Throws {@link SkillAcceptRollbackRefusedError} when the marker is
+ * no ground to change the file it names.
+ *
+ * A file in the vault, or one this machine recorded the same accept for, is
+ * undone. The bytes to restore are read once, judged and returned, so what
+ * is written back is what was judged. A file outside the vault with no
+ * record here is refused ({@link SkillAcceptUnprovenError}), unless a
+ * rollback would change nothing there: then only the vault side is undone.
+ *
+ * That last case has a price. The file may be missing only here: when the
+ * marker came from another machine that stopped after it wrote its skill
+ * page, resolving it here takes the marker and the accepted archive from
+ * that machine too, through the sync. Its skill page then stays although
+ * the proposal is pending again, and accepting it there is refused until
+ * the page is removed by hand. The other way, a refusal, would stop every
+ * accept on this machine for a file it does not have, so that is accepted.
+ */
+export function judgeSkillAcceptRollback(
+  vault: string,
+  entry: SkillAcceptJournalEntry,
+): SkillAcceptUndo {
+  const marker = skillAcceptJournalPath(vault, entry.slug);
+  const target = entry.materializedPath;
+  const displaced = entry.materializedExisted && entry.priorContentPath !== undefined;
+  const outside = target !== undefined && leavesVault(target, vault);
+  const record = outside ? localRecordOf(vault, entry) : null;
+  if (outside && record === null) {
+    if (displaced || (!entry.materializedExisted && entryAt(target))) {
+      throw new SkillAcceptUnprovenError(marker, target);
+    }
+    return { remove: false, restore: null };
+  }
+  if (!displaced) return { remove: !entry.materializedExisted, restore: null };
+  if (target === undefined) {
+    throw new SkillAcceptRollbackRefusedError(marker, "the journal records no materialized path");
+  }
+  // The target of a restore is a journal-supplied string (security audit
+  // M4): it may only be a file the accept can have written in the vault, or
+  // one in the skills root the materialize step resolved, the root the
+  // journal records, else the default one for a legacy marker.
+  const skillsRoot = entry.skillsRoot ?? resolveJournalSkillsRoot(vault);
+  const allowed = isLexicallyInside(target, vault)
+    ? isAcceptTargetInVault(target, vault, entry.slug)
+    : isLexicallyInside(target, skillsRoot);
+  if (!allowed) {
+    throw new SkillAcceptRollbackRefusedError(
+      marker,
+      `the materialized path ${target} is neither a file the accept writes in the vault nor ` +
+        `inside the skills root (${skillsRoot}); a hand-edited journal is not a recovery input`,
+    );
+  }
+  // Always at the one derived location: the recorded path only says a copy
+  // was taken. A path recorded before the machine state moved names the old
+  // place, and a hand-edited one is no recovery input.
+  const copy = skillAcceptPriorContentPath(vault, entry.slug);
+  let restore: Buffer;
+  try {
+    restore = readFileSync(copy);
+  } catch (cause) {
+    throw new SkillAcceptRollbackRefusedError(
+      marker,
+      `the incumbent body of ${target} cannot be restored, because the prior-content copy is ` +
+        `missing or unreadable (${cause instanceof Error ? cause.message : String(cause)})`,
+      { cause },
+    );
+  }
+  if (record !== null && record.priorSha256 !== sha256Hex(restore)) {
+    throw new SkillAcceptRollbackRefusedError(
+      marker,
+      `the incumbent body of ${target} cannot be restored, because the prior-content copy ` +
+        `${copy} is not the one this accept kept`,
+    );
+  }
+  return { remove: false, restore };
 }
 
 /** Whether anything stands at `path`, a dangling link included. A failed look counts as yes. */
@@ -355,24 +442,39 @@ export class SkillAcceptJournalUnreadableError extends Error {
 }
 
 /**
+ * A readable marker whose rollback is refused before anything is undone.
+ * The sweep runs before every accept, so the message names the way out: the
+ * command that removes the marker alone.
+ */
+export class SkillAcceptRollbackRefusedError extends Error {
+  readonly path: string;
+  constructor(path: string, why: string, options?: ErrorOptions) {
+    super(
+      `skill accept journal ${path} cannot be rolled back: ${why}. Nothing was rolled back, and ` +
+        "every accept is blocked until it is resolved. To give the rollback up, look at the file " +
+        `yourself and then remove the marker, which changes no other file: ${UNREADABLE_EXIT}`,
+      options,
+    );
+    this.name = "SkillAcceptRollbackRefusedError";
+    this.path = path;
+  }
+}
+
+/**
  * A marker that would have a rollback remove or rewrite a file outside the
  * vault, while nothing on this machine shows that it started that accept:
  * the marker came with the synced vault, or an earlier release left it.
  * Nothing is changed. The machine that started the accept can still
  * recover it; elsewhere the named command removes the marker alone.
  */
-export class SkillAcceptUnprovenError extends Error {
-  readonly path: string;
+export class SkillAcceptUnprovenError extends SkillAcceptRollbackRefusedError {
   constructor(path: string, target: string) {
     super(
-      `skill accept journal ${path} names the materialized path ${target} outside the vault, ` +
-        "and nothing on this machine shows that it started that accept, so the file is left as " +
-        "it is and nothing was rolled back. Recover on the machine that started the accept, or " +
-        "look at the file yourself and then remove the marker, which changes no other file: " +
-        UNREADABLE_EXIT,
+      path,
+      `it names the materialized path ${target} outside the vault, and nothing on this machine ` +
+        "shows that it started that accept. Recover on the machine that started it",
     );
     this.name = "SkillAcceptUnprovenError";
-    this.path = path;
   }
 }
 
@@ -448,6 +550,11 @@ function parseJournal(
   ) {
     return Object.freeze({ path, detail: "a required field is missing or of the wrong type" });
   }
+  // Every path of the sequence is derived from the slug, and the derivation
+  // trims: a slug with a space around it would name another marker's files.
+  if (!isValidSlug(slug) || slug.trim() !== slug) {
+    return Object.freeze({ path, detail: `the slug ${JSON.stringify(slug)} names no proposal` });
+  }
   // A marker speaks for the proposal its file is named after. Any other
   // name is a copy a sync made of a marker, perhaps one resolved long ago.
   if (basename(path) !== `${slug}${JOURNAL_SUFFIX}`) {
@@ -473,6 +580,7 @@ function parseJournal(
     const refusal = refusedMaterializedPathDetail(
       materializedPath,
       vault,
+      slug,
       recordedSkillsRoot ?? defaultSkillsRoot,
       recordedSkillsRoot !== undefined,
     );
@@ -528,6 +636,7 @@ function resolveJournalSkillsRoot(vault: string): string {
 function refusedMaterializedPathDetail(
   value: string,
   vault: string,
+  slug: string,
   skillsRoot: string,
   skillsRootRecorded: boolean,
 ): string | null {
@@ -538,9 +647,9 @@ function refusedMaterializedPathDetail(
     );
   }
   if (isLexicallyInside(value, vault)) {
-    if (isAcceptTargetInVault(value, vault)) return null;
+    if (isAcceptTargetInVault(value, vault, slug)) return null;
     return (
-      `materialized_path '${value}' is neither a file of ${BRAIN_ROOT_REL}/ nor a materialized ` +
+      `materialized_path '${value}' is neither the procedure page of '${slug}' nor a materialized ` +
       `${SKILL_FILE_NAME} path of the vault; a hand-edited journal is not a recovery input`
     );
   }
@@ -560,22 +669,22 @@ function refusedMaterializedPathDetail(
 }
 
 /**
- * Whether the accept sequence can have written `target`, a file of `vault`: a
- * file of `Brain/`, or a skill page of a skills root kept in the vault. Any
- * other file there is a note of the user or a page of the human view, and
- * the journal, which a sync brings along, is no word to change one on.
+ * Whether the accept of `slug` can have written `target`, a file of `vault`:
+ * its procedure page (`procedurePath`), or a skill page of a skills root kept
+ * in the vault. Any other file there is a page of the user or of the brain,
+ * and the journal, which a sync brings along, is no word to change one on.
  */
-export function isAcceptTargetInVault(target: string, vault: string): boolean {
+function isAcceptTargetInVault(target: string, vault: string, slug: string): boolean {
   return (
-    basename(target) === SKILL_FILE_NAME || isLexicallyInside(target, join(vault, BRAIN_ROOT_REL))
+    basename(target) === SKILL_FILE_NAME ||
+    resolve(target) === resolve(vault, BRAIN_PROCEDURES_REL, `proc-${slug}.md`)
   );
 }
 
 /**
- * Lexical containment of `target` inside `root`, mirroring the rollback
- * confinement predicate in `skill-proposals` (`isLexicallyInside` there):
- * `path.resolve` normalisation plus the platform separator, so the
- * parse-time guard and the at-use guard admit the same paths.
+ * Lexical containment of `target` inside `root`: `path.resolve`
+ * normalisation plus the platform separator, for the parse-time guard and
+ * the judgement of a rollback alike.
  */
 function isLexicallyInside(target: string, root: string): boolean {
   const resolvedTarget = resolve(target);

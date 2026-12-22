@@ -49,9 +49,11 @@ import {
 import {
   readSkillAcceptJournals,
   SkillAcceptJournalUnreadableError,
+  SkillAcceptRollbackRefusedError,
   SkillAcceptUnprovenError,
   writeSkillAcceptJournal,
 } from "../../../src/core/surface/skill-accept-journal.ts";
+import { sha256Hex } from "../../../src/core/integrity/index.ts";
 import { _resetHeldLocksForTests } from "../../../src/core/brain/sync-lockfile.ts";
 
 let vault: string;
@@ -423,11 +425,19 @@ describe("a marker this machine did not write changes no file outside the vault"
       materializedPath: skill,
       skillsRoot: root,
       priorContentPath: prior,
+      priorSha256: sha256Hex("the incumbent\n"),
     });
     writeFileSync(prior, "text from elsewhere\n", "utf8");
-    expect(() => recoverSkillProposalAccepts(vault, SNAPSHOT_GATE)).toThrow(
-      SkillAcceptUnprovenError,
-    );
+    // This machine did start the accept, so the refusal names the copy.
+    let thrown: unknown = null;
+    try {
+      recoverSkillProposalAccepts(vault, SNAPSHOT_GATE);
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(SkillAcceptRollbackRefusedError);
+    expect(thrown).not.toBeInstanceOf(SkillAcceptUnprovenError);
+    expect((thrown as Error).message).toContain(prior);
     expect(readFileSync(skill, "utf8")).toBe(FOREIGN);
 
     writeFileSync(prior, "the incumbent\n", "utf8");
@@ -443,6 +453,37 @@ describe("a marker this machine did not write changes no file outside the vault"
     ]);
     expect(existsSync(dirname(skill))).toBe(true);
   });
+
+  test("an accept made through a link to the vault is recovered by the real path", () => {
+    const link = join(root, "vault-link");
+    symlinkSync(vault, link, "dir");
+    writeSkillAcceptJournal(link, {
+      slug: "ghost",
+      id: "prop-ghost",
+      phase: "materialize",
+      startedAt: ACCEPTED_AT.toISOString(),
+      acceptedExisted: false,
+      materializedExisted: false,
+      materializedPath: skill,
+      skillsRoot: root,
+    });
+    expect(recoverSkillProposalAccepts(vault, SNAPSHOT_GATE)).toHaveLength(1);
+    expect(existsSync(skill)).toBe(false);
+  });
+
+  // `validateSlug` refuses the first and trims the second into another name.
+  for (const slug of ["x.", " ghost"]) {
+    test(`a marker of the slug ${JSON.stringify(slug)} is unreadable, and the discard removes it`, () => {
+      const real = handEditedJournal("ghost", skill, { skills_root: root });
+      const odd = join(dirname(real), `${slug}.json`);
+      const marker = JSON.parse(readFileSync(real, "utf8")) as Record<string, unknown>;
+      writeFileSync(odd, JSON.stringify({ ...marker, slug, phase: "commit" }), "utf8");
+      rmSync(real);
+      expect(readSkillAcceptJournals(vault).unreadable.map((u) => u.path)).toEqual([odd]);
+      expect(discardUnreadableSkillAcceptJournals(vault)).toEqual([odd]);
+      expect(recoverSkillProposalAccepts(vault, SNAPSHOT_GATE)).toEqual([]);
+    });
+  }
 
   test("a copy of a marker under another name undoes no accepted proposal", () => {
     const slug = seedAndLearn("rotate_keys");
