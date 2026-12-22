@@ -78,7 +78,7 @@ interface HookOutput {
 const HOOKS: ReadonlyArray<HookPin> = [
   // Measured on the inline capture route: the fixture hook disables deferred
   // capture so no worker outlives the traced process, and the inline route
-  // loads the same figure (663) as the default deferred route at its exit.
+  // loads the same figure as the default deferred route at its exit.
   { name: "session-capture", event: "UserPromptSubmit", pin: 659 },
   { name: "recall-inject", event: "UserPromptSubmit", pin: 556 },
   { name: "nav-inject", event: "UserPromptSubmit", pin: 535 },
