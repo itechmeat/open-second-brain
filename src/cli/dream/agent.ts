@@ -34,6 +34,7 @@ import {
 } from "../../core/dream/queue/agent-verified.ts";
 import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
 import { withConfigFile } from "../../core/paths/index.ts";
+import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { sortedReplacer } from "../helpers.ts";
 
 export const DREAM_AGENT_USAGE = [
@@ -175,7 +176,11 @@ async function check(configPath: string, raw: string | undefined, json: boolean)
   if (command === null) {
     throw new CliError("no dream agent is set: pass --command or run `o2b dream agent set`");
   }
-  const result = await checkDreamAgent(command, { o2bCommand, configPath });
+  const result = await checkDreamAgent(command, {
+    o2bCommand,
+    configPath,
+    protectToOwner: restrictToOwner,
+  });
   if (json) {
     writeJson(
       result.ok

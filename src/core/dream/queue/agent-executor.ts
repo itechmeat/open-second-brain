@@ -23,7 +23,7 @@
  *     budget last (at least {@link DREAM_AGENT_NEXT_MIN_MS}).
  */
 
-import { renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { discoverConfig, resolveConfiguredSecret, resolveVault } from "../../config.ts";
@@ -187,10 +187,18 @@ export async function runAgentSession(
     readonly batch?: number;
     readonly configPath: string;
     readonly env: Readonly<Record<string, string | undefined>>;
+    /** The host's owner restriction of the folder that holds the run's tokens and log. */
+    readonly protectToOwner: OwnerProtection;
   },
 ): Promise<AgentSessionRun> {
   const store: StoreHandle = queue.store;
   const dsd = store.deviceStateDir;
+  // Before the first file: the run record, the session's config with its
+  // token, the leases and the log inherit the folder's restriction where
+  // file modes mean nothing (Windows).
+  const runsDir = dreamRunsDir(dsd);
+  mkdirSync(runsDir, { recursive: true, mode: 0o700 });
+  input.protectToOwner(runsDir, "directory");
   const { record, token } = createDreamRun(dsd, {
     ownerRevision: owner.revision,
     budgetMs: input.budgetMs,
@@ -201,7 +209,6 @@ export async function runAgentSession(
     agent: command.label,
   });
   const run = record.run;
-  const runsDir = dreamRunsDir(dsd);
   const mcpConfigPath = join(runsDir, `${run}.mcp.json`);
   const logPath = join(runsDir, `${run}.log`);
   const [serverProgram, ...serverPrefix] = input.o2bCommand();
@@ -380,6 +387,7 @@ export async function runAgentExecutor(
     const left = budget - (Date.now() - started);
     // oxlint-disable-next-line no-await-in-loop -- sessions run one after another
     const session = await runAgentSession(queue, owner, command, {
+      protectToOwner: options.protectToOwner,
       budgetMs: left,
       o2bCommand: options.o2bCommand,
       operations,

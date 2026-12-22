@@ -18,7 +18,7 @@ import { readStreamRecords } from "../../store/read/stream-read.ts";
 import { configuredStore } from "../../store/read/store-entities.ts";
 import { partitionDir } from "../../store/store-paths.ts";
 import { DREAM_OWNER_KINDS, foldDreamOwner, type DreamOwnerState } from "../owner/fold.ts";
-import { foldDreamReplay, type DreamReplayState } from "./fold.ts";
+import { DreamReplayUnreadableError, foldDreamReplay, type DreamReplayState } from "./fold.ts";
 import { DREAM_REPLAY_STREAM } from "./records.ts";
 
 /** The window a release names as the last its device covered. */
@@ -45,8 +45,17 @@ export function lastCoveredWindow(root: string): CoveredWindow | null {
   return newest;
 }
 
-function ownerState(root: string): DreamOwnerState {
+/**
+ * The owner as the `settings` stream gives it. `whole` is for a caller that
+ * reports: a part that cannot be read throws, since who the owner is and how
+ * it became the owner are then unknown. A pass needs no `whole`: its owner
+ * gate has judged the same stream before it.
+ */
+function ownerState(root: string, whole = false): DreamOwnerState {
   const read = readStreamRecords(root, "shared", { stream: "settings" });
+  if (whole && read.unreadable.length > 0) {
+    throw new DreamReplayUnreadableError(read.unreadable, "settings");
+  }
   return foldDreamOwner(read.records.filter((record) => DREAM_OWNER_KINDS.has(record.kind)));
 }
 
@@ -75,6 +84,7 @@ export function waitForSync(
     readonly partitions: ReadonlySet<StorePartition>;
   },
   state: DreamReplayState,
+  options: { readonly whole?: boolean } = {},
 ): string | null {
   const { root, device } = store;
   if (store.partitions.has("private") && state.unmergedParts.length > 0) {
@@ -83,7 +93,7 @@ export function waitForSync(
       "here yet; dream waits for sync"
     );
   }
-  const owner = ownerState(root);
+  const owner = ownerState(root, options.whole);
   if (owner.owner?.device !== device || owner.via !== "release" || owner.since === null) {
     return null;
   }
@@ -128,10 +138,12 @@ export function replayWaitsForSync(
   if (store === null) return null;
   const device = readDeviceId(configPath ?? null);
   if (device === null) return null;
-  return waitForSync({ root: store.root, device, partitions: store.partitions }, state);
+  return waitForSync({ root: store.root, device, partitions: store.partitions }, state, {
+    whole: true,
+  });
 }
 
 /** Whether the owner took the role by force (no release named its coverage). */
 export function ownerForced(root: string): boolean {
-  return ownerState(root).via === "force";
+  return ownerState(root, true).via === "force";
 }

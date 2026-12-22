@@ -18,6 +18,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 
+import type { OwnerProtection } from "../../paths/index.ts";
 import { discoverConfig, readDeviceId } from "../../config.ts";
 import { findProgram } from "../../runtime/run-program.ts";
 import { initStore } from "../../store/store-init.ts";
@@ -104,6 +105,8 @@ export async function checkDreamAgent(
   options: {
     /** Builds this checkout's CLI argv prefix for the canary session server. */
     readonly o2bCommand: () => ReadonlyArray<string>;
+    /** The host's owner restriction of the folder that holds the run's tokens and log. */
+    readonly protectToOwner: OwnerProtection;
     readonly configPath?: string;
     readonly env?: Readonly<Record<string, string | undefined>>;
     readonly limitMs?: number;
@@ -157,6 +160,7 @@ export async function checkDreamAgent(
       env,
     });
     const session = await runAgentSession(queue, owner, command, {
+      protectToOwner: options.protectToOwner,
       budgetMs: options.limitMs ?? AGENT_CHECK_LIMIT_MS,
       o2bCommand: options.o2bCommand,
       operations: [AGENT_CHECK_OPERATION],

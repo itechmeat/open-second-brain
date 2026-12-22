@@ -244,6 +244,26 @@ describe("the environment of a session", () => {
   }, 60_000);
 });
 
+describe("the files of a run", () => {
+  // They hold the session's token and leases. Windows ignores file modes, so
+  // the folder is handed to the host's owner restriction before any of them.
+  test("their folder is restricted to the owner while it is still empty", async () => {
+    x.text("a");
+    const dir = dreamRunsDir(x.f.a.deviceStateDir);
+    const seen: string[] = [];
+    const protect = Object.assign(
+      (path: string, kind: string) => {
+        if (path === dir) seen.push(`${kind}: ${readdirSync(path).join(",")}`);
+        return true;
+      },
+      { warn: () => {} },
+    ) as unknown as typeof restrictToOwner;
+    const result = await run("answer", {}, { protectToOwner: protect });
+    expect(result.status).toBe("ran");
+    expect(seen[0]).toBe("directory: ");
+  }, 60_000);
+});
+
 describe("the front door", () => {
   // The MCP dream tool and the lane task hand the front door what is left
   // of their shared deadline (`deadlineMs`); the dream verb hands none.
