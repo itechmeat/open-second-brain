@@ -206,7 +206,8 @@ keyword and trigram search, a concurrent-write roundtrip through the real
 writer lock, delete, close - stopping at the first failure, each stage
 reported as a doctor-check-shaped entry that names the fault and the fix.
 The harness never opens the configured vault (its store is pinned inside
-the temp tree it removes on every exit path) and never reaches a provider
+the temp tree it removes on every exit path), writes nothing to the brain
+store this machine uses, and never reaches a provider
 (the semantic lane is forced off; `o2b search check` answers that
 question). `--json` carries no timestamps, paths or durations, so two
 healthy runs on one machine stringify byte-identically. Exit codes reuse
