@@ -105,7 +105,7 @@ The handle `openNotes()` returns SHALL have the method `groups` and one method f
 #### Scenario: Which names are members
 
 - **WHEN** the members are compared with the operations importers outside the module took from its files on the base
-- **THEN** each operation defined in the module is a member, except the entry checks and member lists only the synchronous importers of design Decision 13 item 9 take (`requireBasenameReads`, `requireRetargetOperations`, `RETIRED_READ_MEMBERS` and `NOTE_WALK_POLICY_MEMBERS`), no name a kernel door declares is one, and a name only tests take is none
+- **THEN** each operation defined in the module is a member, except the entry checks, member lists and record read helpers only the synchronous importers of design Decision 13 item 9 take (`requireBasenameReads`, `requireRetargetOperations`, `RETIRED_READ_MEMBERS`, `NOTE_WALK_POLICY_MEMBERS`, `contextOf`, `listRecordDir` and `MARKDOWN_EXT`), no name a kernel door declares is one, and a name only tests take is none
 
 #### Scenario: A group is loaded
 
