@@ -28,7 +28,8 @@
  *    let the doctor report a legacy directory that comes back.
  *
  * A move falls back to copy, verify and remove when the archive is on
- * another filesystem, and rides out a transient Windows sharing refusal.
+ * another filesystem (`moveAcross`), and rides out a transient
+ * Windows sharing refusal.
  *
  * The removal holds this machine's migration gate, so no content writer
  * here writes into the tree while it moves. After the moves it imports
@@ -52,9 +53,9 @@
  */
 
 import { pathPresent } from "../vault-unexaminable.ts";
-import { createHash } from "node:crypto";
 import {
   cpSync,
+  existsSync,
   lstatSync,
   mkdirSync,
   readdirSync,
@@ -62,9 +63,9 @@ import {
   rmdirSync,
   rmSync,
 } from "node:fs";
-import { join, relative, resolve, sep } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 
-import { atomicWriteFileSync, renameWithRetry } from "../fs-atomic.ts";
+import { atomicWriteFileSync, renameWithRetry, unlinkWithRetry } from "../fs-atomic.ts";
 import { readVaultIdentity } from "../brain/vault-identity.ts";
 import { appendRecord } from "../store/appender.ts";
 import { compareRecords } from "../store/envelope.ts";
@@ -77,7 +78,7 @@ import { describeUnseen, migrationDir, unseenHeldShards } from "./journal.ts";
 import { claims } from "./legacy-claims.ts";
 import { recordMigrationGateProgress } from "../migration-gate.ts";
 import { holdGateFor, releaseGateAfter } from "./quiesce.ts";
-import { readMigrationBackup } from "./backup.ts";
+import { entriesOf, filesCutShort, readMigrationBackup, sameEntry, treeWithin } from "./backup.ts";
 import { sameVaultPath } from "../rules/gates/legacy-archive.ts";
 import { writeRemovalMarker } from "../store/removal-marker.ts";
 import {
@@ -229,23 +230,6 @@ export type RemovalResult =
       readonly imported: number;
     } & SilenceReport);
 
-function digestTree(root: string): string {
-  const hash = createHash("sha256");
-  const walk = (dir: string): void => {
-    for (const name of readdirSync(dir).toSorted()) {
-      const path = join(dir, name);
-      const stat = lstatSync(path);
-      hash.update(
-        `${relative(root, path).split(sep).join("/")}\u0000${stat.isDirectory() ? "d" : stat.size}\n`,
-      );
-      if (stat.isDirectory()) walk(path);
-      else if (stat.isFile()) hash.update(readFileSync(path));
-    }
-  };
-  walk(root);
-  return hash.digest("hex");
-}
-
 /**
  * Take out of the archive every file a rebuildable mapping reads (the
  * search index and its journal files, caches, generated pages): the index
@@ -287,20 +271,107 @@ export interface RemovedRebuildable {
   readonly bytes: number;
 }
 
-/** Move `from` to `to`; across filesystems, copy, verify and remove. */
-function moveTree(from: string, to: string): void {
+/** `path`, or the first of `path.2`, `path.3`, ... that is free. */
+function freeName(path: string): string {
+  let name = path;
+  for (let n = 2; lstatSync(name, { throwIfNoEntry: false }) !== undefined; n++) {
+    name = `${path}.${n}`;
+  }
+  return name;
+}
+
+/**
+ * Move the tree at `from` to `to` on another file system so that a stop at
+ * any point loses nothing and the next run finishes the move, whatever it
+ * finds. Every entry is copied before any is deleted, each file under a
+ * staging name and renamed into place once its bytes match; an entry of
+ * the source is deleted only when the target holds the same. Run again,
+ * the move copies what the target lacks and deletes what it holds: it
+ * needs no record of how far the stopped one came, and never deletes the
+ * target.
+ *
+ * `staging` is a free path on the file system of `to`. An entry `to` holds
+ * otherwise than `from` is an earlier version, or half a copy an earlier
+ * release left: it goes to the same path below `replaced`, never away.
+ */
+function moveAcross(from: string, to: string, staging: string, replaced: string): void {
+  rmSync(staging, { recursive: true, force: true });
+  for (const rel of entriesOf(from)) {
+    const [source, target] = [join(from, rel), join(to, rel)];
+    if (sameEntry(source, target)) continue;
+    if (lstatSync(target, { throwIfNoEntry: false }) !== undefined) {
+      const aside = freeName(join(replaced, rel));
+      mkdirSync(dirname(aside), { recursive: true });
+      renameWithRetry(target, aside);
+    }
+    const stat = lstatSync(source);
+    if (stat.isDirectory()) {
+      mkdirSync(target, { recursive: true, mode: stat.mode | 0o700 });
+      continue;
+    }
+    cpSync(source, staging, { preserveTimestamps: true, verbatimSymlinks: true });
+    if (!sameEntry(source, staging)) {
+      rmSync(staging, { force: true });
+      throw new Error(`the copy of ${source} does not match it; nothing was removed`);
+    }
+    renameWithRetry(staging, target);
+  }
+  for (const rel of [...entriesOf(from)].toReversed()) {
+    const source = join(from, rel);
+    // A folder a file appeared in refuses the delete, and the next run moves that file.
+    if (lstatSync(source).isDirectory()) rmdirSync(source);
+    else if (sameEntry(source, join(to, rel))) unlinkWithRetry(source);
+    else throw new Error(`${source} changed while it was moved; run the removal again`);
+  }
+}
+
+/**
+ * Move the root `from` to `to`; across file systems, copy, verify and
+ * remove (`moveAcross`). What a stopped move left at `to` is
+ * completed, never deleted; `staging` and the versions it replaces go
+ * beside the archive, unless the caller names another staging path.
+ */
+function moveTree(from: string, to: string, staging = `${dirname(to)}.partial`): void {
   try {
     renameWithRetry(from, to);
-    return;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
+    moveAcross(from, to, staging, join(`${dirname(to)}.replaced`, basename(to)));
   }
-  cpSync(from, to, { recursive: true, preserveTimestamps: true, verbatimSymlinks: true });
-  if (digestTree(from) !== digestTree(to)) {
-    rmSync(to, { recursive: true, force: true });
-    throw new Error(`the archive copy of ${from} does not match it; nothing was removed`);
-  }
-  rmSync(from, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+}
+
+/** Where a file put back into the vault from another file system is copied first. */
+const putBackStaging = (vault: string): string => join(vault, ".open-second-brain-put-back.tmp");
+
+/**
+ * Refuse a resumed removal while the vault holds a file that is its
+ * archived version cut short: an earlier release that stopped while it put
+ * the tree back leaves half a file, and an edit that shortened the page
+ * looks the same. Imported, half a file would become the page.
+ */
+function refuseCutShort(
+  vault: string,
+  archive: string,
+  roots: ReadonlyArray<string>,
+  catalogue: ReturnType<typeof migrationCatalogue>,
+): void {
+  // The index and the caches start again empty: a rebuild recreates them.
+  const rebuilt = catalogue
+    .filter((e) => e.mapping.rebuildable === true)
+    .flatMap((e) => e.locators);
+  const cut = roots
+    .filter((top) => existsSync(join(archive, top)))
+    .flatMap((top) =>
+      filesCutShort(join(vault, top), join(archive, top)).map((rel) => join(top, rel)),
+    )
+    .filter((rel) => !rebuilt.some((l) => claims(l, join(vault, rel), basename(rel))));
+  if (cut.length === 0) return;
+  throw new Error(
+    `an interrupted removal left ${cut.slice(0, 5).join(", ")} (${cut.length} file(s)) shorter ` +
+      `in the vault than in ${archive}: half a copy, or an edit made since; nothing was moved. ` +
+      "Copy the archived file over the one in the vault, or delete the archived one to keep the " +
+      "edit, then run the removal again",
+  );
 }
 
 const REMOVAL_JOURNAL = "removal.json";
@@ -328,9 +399,15 @@ function heldBackRefusal(
  */
 function putBack(vault: string, archive: string, journal: string): void {
   const blocked: string[] = [];
+  const staging = putBackStaging(vault);
   for (const top of readdirSync(archive).toSorted()) {
-    if (pathPresent(vault, join(vault, top))) blocked.push(top);
-    else moveTree(join(archive, top), join(vault, top));
+    const [from, to] = [join(archive, top), join(vault, top)];
+    if (!pathPresent(vault, to)) moveTree(from, to, staging);
+    // An earlier put back across file systems stopped here: one side still
+    // holds all of the other, so finishing it overwrites nothing.
+    else if (treeWithin(to, from) || treeWithin(from, to)) {
+      moveAcross(from, to, staging, `${archive}.replaced`);
+    } else blocked.push(top);
   }
   if (blocked.length > 0) {
     throw new Error(
@@ -529,6 +606,10 @@ function removeUnderGate(
   },
 ): RemovalResult {
   const { catalogue, roots, resumed } = plan;
+  if (resumed !== null) {
+    refuseCutShort(vault, resumed.archive, roots, catalogue);
+    rmSync(putBackStaging(vault), { force: true });
+  }
   // The tree's marker, or, once the tree left with it, the id this
   // machine's migration backup recorded of this same vault.
   const vaultId = readVaultIdentity(vault)?.vault_id ?? backedUpVaultId(store, vault);

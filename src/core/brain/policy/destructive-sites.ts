@@ -816,16 +816,16 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         "clears the store relocation state record in the device-local folder of all stores when a run ended as refused or failed; no vault file is touched.",
     },
     "src/core/store-migration/removal.ts": {
-      calls: ["renameSync", "rmSync", "rmdirSync"],
+      calls: ["renameSync", "rmSync", "rmdirSync", "unlinkSync"],
       recovery: UNARCHIVED_BRAIN,
       reason:
-        "moves the legacy Brain and derived roots into a dated archive by rename or by verified copy then remove, removes the destination copy when its tree digest differs from the source, drops from the archive the entries the catalogue marks rebuildable, and clears empty folders and the journal after completion.",
+        "moves the legacy Brain and derived roots into a dated archive by rename or by verified copy then remove, unlinks a source file only while the destination holds the same bytes, renames a version the copy replaces beside the archive, drops from the archive the entries the catalogue marks rebuildable, and clears empty folders and the journal after completion.",
     },
     "src/core/store-migration/rollback.ts": {
-      calls: ["rmSync"],
+      calls: ["renameSync", "rmSync"],
       recovery: UNARCHIVED_BRAIN,
       reason:
-        "restores Brain from the migration snapshot whose extraction into a temporary folder outside the vault completed before any removal, keeps any late legacy items, and clears the rollback state and journal only when the restore finished; the snapshot stays for the resume.",
+        "restores Brain from the migration snapshot whose extraction and staging completed before any entry is replaced, removes files an interrupted restore left cut short once the tree is copied aside, keeps any late legacy items, and clears the rollback state and journal only when the restore finished; the snapshot stays for the resume.",
     },
     "src/core/store-migration/spill-map.ts": {
       calls: ["rmSync", "rmdirSync"],

@@ -2,7 +2,7 @@
 # One row per <file>::<function>::<primitive>, tab-separated: key, class, note, reviewed calls (the
 # number of calls of the primitive in the function when the row was reviewed; a call added later
 # fails the test until the row is reviewed again). Kept true by
-# Rows with no handler ancestor (no call chain from src/mcp/ is found above them; reviewed by hand, a call graph through the MCP registration tables is deferred): 261
+# Rows with no handler ancestor (no call chain from src/mcp/ is found above them; reviewed by hand, a call graph through the MCP registration tables is deferred): 262
 # lane-private-partition-reach-census.test.ts; the classes are listed there.
 src/core/audit/attestation/record.ts::writeAttestationRecord::atomicCreateFileSyncExclusive	no-lane-decision	-	1
 src/core/audit/attestation/record.ts::writeStoreAttestation::storeWrite	no-lane-decision	-	1
@@ -419,13 +419,14 @@ src/core/store-migration/migrate.ts::settingsRecord::appendRecord	not-reachable	
 src/core/store-migration/move-into-vault.ts::clearState::rmSync	no-lane-decision	-	1
 src/core/store-migration/move-into-vault.ts::writeState::atomicWriteFileSync	no-lane-decision	-	1
 src/core/store-migration/removal.ts::dropRebuildable::rmSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	1
-src/core/store-migration/removal.ts::moveTree::rmSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	2
+src/core/store-migration/removal.ts::moveAcross::rmSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	2
 src/core/store-migration/removal.ts::putBack::rmSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	2
 src/core/store-migration/removal.ts::removeUnderGate::appendRecord	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	1
 src/core/store-migration/removal.ts::removeUnderGate::atomicWriteFileSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	1
-src/core/store-migration/removal.ts::removeUnderGate::rmSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	1
+src/core/store-migration/removal.ts::removeUnderGate::rmSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	2
 src/core/store-migration/retire-adopted.ts::retireAdoptedLaneEntries::appendRecord	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	1
-src/core/store-migration/rollback.ts::restoreBrain::rmSync	no-lane-decision	-	1
+src/core/store-migration/rollback.ts::dropHalfRestored::rmSync	no-lane-decision	-	1
+src/core/store-migration/rollback.ts::restoreBrain::rmSync	no-lane-decision	-	3
 src/core/store-migration/rollback.ts::rollbackMigration::appendFileSync	no-lane-decision	-	2
 src/core/store-migration/rollback.ts::rollbackMigration::appendRecord	no-lane-decision	-	1
 src/core/store-migration/rollback.ts::rollbackMigration::rmSync	no-lane-decision	-	2

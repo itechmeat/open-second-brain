@@ -391,11 +391,12 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
   "src/core/store-migration/removal.ts": {
     categories: [C.archiveTransfer, C.lifecycleMove],
-    calls: ["cpSync", "renameSync", "rmSync", "rmdirSync"],
+    calls: ["cpSync", "renameSync", "rmSync", "rmdirSync", "unlinkSync"],
     reason:
       "removing the legacy tree moves Brain/ and the derived store folder out of the vault into a " +
       "dated device-local archive by rename, or by copy, verify and remove across filesystems; " +
-      "nothing is deleted without a verified archive copy. Its journal naming the archive is a " +
+      "nothing is deleted without a verified archive copy, file by file, and a version the copy " +
+      "replaces is renamed beside the archive. Its journal naming the archive is a " +
       "device-local file, removed once the removal is recorded. A legacy root that holds no file " +
       "(what sync leaves after another machine's removal) is removed folder by folder with rmdir, " +
       "which refuses any folder a file is in.",
@@ -411,11 +412,13 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
   "src/core/store-migration/rollback.ts": {
     categories: [C.archiveTransfer, C.appendOnlyLedger, C.machineArtifact],
-    calls: ["appendFileSync", "cpSync", "rmSync", "writeFileSync"],
+    calls: ["appendFileSync", "cpSync", "renameSync", "rmSync", "writeFileSync"],
     reason:
       "the rollback replaces Brain/ with the migration snapshot's extracted tree (the snapshot " +
-      "folders kept) and keeps its restore state and its per-record replay journal in the " +
-      "device-local migration folder.",
+      "folders kept), staged in Brain/ first and renamed into place; files an interrupted restore " +
+      "left cut short are removed once the tree is copied aside. It " +
+      "keeps its restore state and its per-record replay journal in the device-local migration " +
+      "folder.",
   },
   "src/core/store-migration/backup.ts": {
     categories: [C.archiveTransfer, C.machineArtifact, C.retentionDelete],

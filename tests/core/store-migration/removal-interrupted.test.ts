@@ -1,0 +1,286 @@
+/**
+ * A removal of the legacy tree whose archive is on another volume, stopped
+ * while it copies the tree or deletes its source, in either direction:
+ * every file that was in the vault is afterwards whole in the vault or in
+ * the archive, and only a removal that archived everything says so.
+ */
+import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
+
+import { appendRecord } from "../../../src/core/store/appender.ts";
+import { migrationDir } from "../../../src/core/store-migration/journal.ts";
+import {
+  LEGACY_ARCHIVE_DIR,
+  readRemovalInProgress,
+  removeLegacyTree,
+  type RemovalResult,
+} from "../../../src/core/store-migration/removal.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { moveNeverHeld } from "../../helpers/held-partitions.ts";
+import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
+import { runMigration } from "./fixtures/migrate.ts";
+import { cutInHalf, filesBelow, stopFs, treeOf, type StoppedFs } from "./fixtures/stopped-fs.ts";
+
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
+
+const AT = "2026-11-08T10:00:00.000Z";
+const PAGE = "Brain/preferences/pref-open.md";
+const LATE = "Brain/inbox/2026-11-08-secret.md";
+/** Every how many changes a run is stopped; 1 stops at every one. */
+const STEP = 17;
+const ROOTS = ["Brain", ".open-second-brain"];
+
+let fleet: Fleet | null = null;
+let faults: StoppedFs | null = null;
+afterEach(() => {
+  faults?.restore();
+  faults = null;
+  fleet?.cleanup();
+  fleet = null;
+});
+
+interface Ready {
+  readonly a: Machine;
+  readonly archive: string;
+  /** Every legacy file of the vault, by vault-relative path. */
+  readonly before: Map<string, string>;
+}
+
+const at = (root: string, rel: string): string => join(root, ...rel.split("/"));
+
+/** The legacy roots below `root`. */
+function legacy(root: string): Map<string, string> {
+  return new Map([...treeOf(root)].filter(([rel]) => ROOTS.includes(rel.split("/")[0]!)));
+}
+
+function ready(): Ready {
+  fleet = makeFleet(["dev-a"]);
+  const a = fleet.machine("dev-a");
+  a.use();
+  expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
+  const archive = join(a.store().deviceStateDir, LEGACY_ARCHIVE_DIR, AT.replace(/[:.]/g, "-"));
+  return { a, archive, before: legacy(a.vault) };
+}
+
+/** Remove the tree with the vault on a volume of its own, stopped at change `stopAt`. */
+function remove(r: Ready, stopAt = 0): { result: RemovalResult | null; stopped: boolean } {
+  faults = stopFs(stopAt, [r.a.vault, dirname(r.archive)], r.a.vault);
+  let result: RemovalResult | null = null;
+  try {
+    result = removeLegacyTree(r.a.vault, r.a.store(), {
+      agent: "t",
+      force: true,
+      now: new Date(AT),
+    });
+  } catch (error) {
+    if (!faults.stopped()) throw error;
+  }
+  const stopped = faults.stopped();
+  faults.restore();
+  faults = null;
+  return { result, stopped };
+}
+
+/** Files of the wanted tree that are whole neither in the vault nor in the archive. */
+function lost(r: Ready, wanted: Map<string, string> = r.before): string[] {
+  const places = [legacy(r.a.vault), existsSync(r.archive) ? legacy(r.archive) : new Map()];
+  return [...wanted]
+    .filter(([rel, text]) => places.every((place) => place.get(rel) !== text))
+    .map(([rel]) => rel);
+}
+
+function recorded(r: Ready): boolean {
+  return r.a.records().some((record) => record.kind === "legacy-tree-removed");
+}
+
+/** The finished removal: the vault holds no legacy file, the archive every one it did not skip. */
+function expectRemoved(r: Ready, result: RemovalResult | null, wanted = r.before): void {
+  if (result?.removed !== true) throw new Error(`not removed: ${JSON.stringify(result)}`);
+  expect([...legacy(r.a.vault).keys()]).toEqual([]);
+  expect(result.archive).toBe(r.archive);
+  expect(lost(r, wanted).filter((rel) => !skipped(result, rel))).toEqual([]);
+  expect(recorded(r)).toBe(true);
+  expect(readRemovalInProgress(r.a.store())).toBeNull();
+}
+
+function skipped(result: RemovalResult, rel: string): boolean {
+  return (
+    result.removed && result.skipped.some((path) => rel === path || rel.startsWith(`${path}/`))
+  );
+}
+
+/** The journal of a removal that began and did not finish, as released versions write it. */
+function journal(r: Ready): void {
+  writeFileSync(
+    join(migrationDir(r.a.store()), "removal.json"),
+    `${JSON.stringify({ vault: r.a.vault, at: AT, archive: r.archive, tree_already_left: false })}\n`,
+  );
+}
+
+describe("what a removal of an earlier release left when it stopped", () => {
+  /** `Brain/` copied whole into the archive, as that release did before it deleted the source. */
+  const copied = (): Ready => {
+    const r = ready();
+    mkdirSync(r.archive, { recursive: true });
+    cpSync(join(r.a.vault, "Brain"), join(r.archive, "Brain"), { recursive: true });
+    journal(r);
+    return r;
+  };
+
+  test("the copy complete, the source partly deleted", () => {
+    const r = copied();
+    rmSync(join(r.a.vault, "Brain", "preferences"), { recursive: true });
+    unlinkSync(at(r.a.vault, "Brain/pinned.md"));
+    expect(lost(r)).toEqual([]);
+    expectRemoved(r, remove(r).result);
+  });
+
+  test("the copy partial, one file cut short, the source whole", () => {
+    const r = copied();
+    rmSync(join(r.archive, "Brain", "log"), { recursive: true });
+    cutInHalf(at(r.archive, PAGE));
+    expectRemoved(r, remove(r).result);
+  });
+
+  test("an index started again empty in the vault does not stop the removal", () => {
+    const r = ready();
+    const index = ".open-second-brain/brain.sqlite";
+    const old = r.before.get(index)!;
+    expect(old.length).toBeGreaterThan(0);
+    mkdirSync(r.archive, { recursive: true });
+    renameSync(join(r.a.vault, ".open-second-brain"), join(r.archive, ".open-second-brain"));
+    journal(r);
+    r.a.write(index, "");
+    expectRemoved(r, remove(r).result);
+  });
+
+  test("a page edited in the vault since keeps its edit and the archived version", () => {
+    const r = copied();
+    rmSync(join(r.a.vault, "Brain", "log"), { recursive: true });
+    const edit = r.before.get(PAGE)!.replace("Open rule", "Open rule edited since");
+    r.a.write(PAGE, edit);
+    expectRemoved(r, remove(r).result, new Map([...r.before, [PAGE, edit]]));
+    // The edit reached the store, and the version it replaced is kept too.
+    expect(r.a.records().some((x) => JSON.stringify(x.body).includes("edited since"))).toBe(true);
+    const kept = filesBelow(dirname(r.archive)).map((path) => readFileSync(path, "utf8"));
+    expect(kept).toContain(r.before.get(PAGE)!);
+  });
+});
+
+test("a removal across volumes stopped at each change, twice, then finished", () => {
+  const whole = ready();
+  const { result } = remove(whole);
+  expectRemoved(whole, result);
+  const recreated = result!;
+  let reached = 0;
+  for (let step = 1; ; step += STEP) {
+    fleet!.cleanup();
+    const r = ready();
+    const missing = (): string[] => lost(r).filter((rel) => !skipped(recreated, rel));
+    const first = remove(r, step);
+    expect(missing()).toEqual([]);
+    if (!first.stopped) break;
+    reached += 1;
+    expect(first.result).toBeNull();
+    // Stopped after its record was written, the removal is done; before it, it goes on.
+    if (recorded(r)) continue;
+    const second = remove(r, step + 1);
+    expect(missing()).toEqual([]);
+    if (second.stopped && !recorded(r)) remove(r);
+    expect(missing()).toEqual([]);
+    expect([...legacy(r.a.vault).keys()]).toEqual([]);
+    expect(recorded(r)).toBe(true);
+  }
+  expect(reached).toBeGreaterThan(5);
+});
+
+describe("a tree put back into the vault across volumes", () => {
+  /** A removal that moved everything and then met a page it cannot import here. */
+  const heldBack = (): Ready => {
+    const r = ready();
+    for (const device of ["dev-b", "dev-c"]) {
+      appendRecord(r.a.store(), {
+        partition: "shared",
+        stream: "settings",
+        kind: "device-retire",
+        agent: "t",
+        body: { authority: "human", device },
+      });
+    }
+    moveNeverHeld(r.a.storeRoot, join(fleet!.parent, "private-aside"));
+    r.a.write(
+      LATE,
+      "---\nid: sig-secret\ntopic: secret\nprinciple: secret\nvisibility: private\n---\nRaw.\n",
+    );
+    const before = legacy(r.a.vault);
+    mkdirSync(r.archive, { recursive: true });
+    for (const top of ROOTS) {
+      if (existsSync(join(r.a.vault, top))) renameSync(join(r.a.vault, top), join(r.archive, top));
+    }
+    journal(r);
+    return { ...r, before };
+  };
+
+  test("stopped at each change, twice, then run again", () => {
+    let reached = 0;
+    for (let step = 1; ; step += STEP) {
+      const r = heldBack();
+      const first = remove(r, step);
+      expect(lost(r)).toEqual([]);
+      expect(recorded(r)).toBe(false);
+      if (!first.stopped) break;
+      reached += 1;
+      remove(r, step + 1);
+      expect(lost(r)).toEqual([]);
+      const last = remove(r).result;
+      expect(last).toMatchObject({ removed: false, reason: "held-back", missing: ["private"] });
+      // The whole tree is back in the vault, and nothing else was left there.
+      expect([...legacy(r.a.vault)].toSorted()).toEqual([...r.before].toSorted());
+      expect(readdirSync(r.a.vault).filter((name) => name.includes("put-back"))).toEqual([]);
+      expect(readRemovalInProgress(r.a.store())).toBeNull();
+      expect(recorded(r)).toBe(false);
+      fleet!.cleanup();
+      fleet = null;
+    }
+    expect(reached).toBeGreaterThan(1);
+  });
+
+  test("a page written in the vault since stays, beside the version it replaced", () => {
+    const r = heldBack();
+    r.a.write(PAGE, "written since\n");
+    expect(remove(r).result).toMatchObject({ removed: false, reason: "held-back" });
+    expect(lost(r, new Map([...r.before, [PAGE, "written since\n"]]))).toEqual([]);
+    const kept = filesBelow(dirname(r.archive)).map((path) => readFileSync(path, "utf8"));
+    expect(kept).toContain(r.before.get(PAGE)!);
+  });
+
+  test("a held back tree sync created again is never overwritten", () => {
+    const r = heldBack();
+    r.a.write(PAGE, "written since\n");
+    r.a.write(LATE, r.before.get(LATE)!);
+    expect(() => remove(r)).toThrow(/move them back by hand/);
+    expect(readFileSync(at(r.a.vault, PAGE), "utf8")).toBe("written since\n");
+    expect(lost(r)).toEqual([]);
+  });
+
+  test("a page an earlier release put back by half refuses, and changes nothing", () => {
+    const r = heldBack();
+    const records = r.a.records().length;
+    r.a.write(PAGE, r.before.get(PAGE)!);
+    cutInHalf(at(r.a.vault, PAGE));
+    expect(() => remove(r)).toThrow(/shorter in the vault/);
+    expect(lost(r)).toEqual([]);
+    expect(r.a.records().length).toBe(records);
+  });
+});
