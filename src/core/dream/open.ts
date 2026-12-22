@@ -125,21 +125,35 @@ export interface DreamForgetGroup extends Pick<
   "forgetDreamOwnerCheck"
 > {}
 
-/** The queue group: the work queue as a person handles it. */
+/** The queue group: the work queue as a person, the topics and the board handle it. */
 export interface DreamQueueGroup
   extends
-    Pick<typeof import("./queue/constants.ts"), "DREAM_WORK_STATES">,
+    Pick<typeof import("./owner/owner.ts"), "readDreamOwner">,
+    Pick<
+      typeof import("./queue/constants.ts"),
+      "DREAM_WORK_LIFE_OVER_NOTE" | "DREAM_WORK_STATES" | "askedAgainOccurrence"
+    >,
+    Pick<
+      typeof import("./queue/operations.ts"),
+      "dreamWorkOperation" | "registerDreamWorkOperation"
+    >,
     Pick<
       typeof import("./queue/queue.ts"),
+      | "DreamQueueIncompleteSnapshotError"
       | "DreamQueueItemError"
       | "DreamQueueUnboundError"
       | "approveWork"
       | "cancelWork"
+      | "closeDuplicateWork"
       | "dreamQueueForPass"
       | "dreamQueueOn"
       | "dreamWorkItemBody"
+      | "markAppliedByPlanning"
       | "produceWork"
+      | "produceWorkBatch"
       | "readDreamWork"
+      | "readDreamWorkAt"
+      | "readDreamWorkLater"
       | "recheckAccepted"
       | "rejectWork"
       | "retryWork"
@@ -212,6 +226,16 @@ export interface DreamExecutorGroup
       "DREAM_WORK_SERVE_FAILED" | "isTakeCall" | "runAdmits" | "serveTake"
     > {}
 
+/** The executors group: who answers the work of the queue before a live pass, loaded only where a model may be asked. */
+export interface DreamExecutorsGroup
+  extends
+    Pick<typeof import("./owner/gate.ts"), "assertDreamOwner">,
+    Pick<typeof import("./queue/agent-executor.ts"), "runAgentExecutor">,
+    Pick<
+      typeof import("./queue/decision-executor.ts"),
+      "RELEASE_EGRESS_REFUSED" | "RELEASE_SHADOW" | "runDecisionExecutor"
+    > {}
+
 /** The groups by the name of their method. */
 export interface DreamGroups {
   readonly pass: DreamPassGroup;
@@ -231,6 +255,7 @@ export interface DreamGroups {
   readonly replayStatus: DreamReplayStatusGroup;
   readonly agent: DreamAgentGroup;
   readonly executor: DreamExecutorGroup;
+  readonly executors: DreamExecutorsGroup;
 }
 
 /** The name of one group. */
@@ -382,26 +407,40 @@ export function openDream(): DreamHandle {
       };
     },
     async queue(): Promise<DreamQueueGroup> {
-      const [queueConstants, queueQueue, queueRecords] = await Promise.all([
-        import("./queue/constants.ts"),
-        import("./queue/queue.ts"),
-        import("./queue/records.ts"),
-      ]);
+      const [ownerOwner, queueConstants, queueOperations, queueQueue, queueRecords] =
+        await Promise.all([
+          import("./owner/owner.ts"),
+          import("./queue/constants.ts"),
+          import("./queue/operations.ts"),
+          import("./queue/queue.ts"),
+          import("./queue/records.ts"),
+        ]);
       return {
+        readDreamOwner: ownerOwner.readDreamOwner,
+        DREAM_WORK_LIFE_OVER_NOTE: queueConstants.DREAM_WORK_LIFE_OVER_NOTE,
         DREAM_WORK_STATES: queueConstants.DREAM_WORK_STATES,
+        askedAgainOccurrence: queueConstants.askedAgainOccurrence,
+        dreamWorkOperation: queueOperations.dreamWorkOperation,
+        registerDreamWorkOperation: queueOperations.registerDreamWorkOperation,
+        DreamQueueIncompleteSnapshotError: queueQueue.DreamQueueIncompleteSnapshotError,
         DreamQueueItemError: queueQueue.DreamQueueItemError,
         DreamQueueUnboundError: queueQueue.DreamQueueUnboundError,
         approveWork: queueQueue.approveWork,
         cancelWork: queueQueue.cancelWork,
+        closeDuplicateWork: queueQueue.closeDuplicateWork,
         dreamQueueForPass: queueQueue.dreamQueueForPass,
         dreamQueueOn: queueQueue.dreamQueueOn,
-        dreamWorkInputHash: queueRecords.dreamWorkInputHash,
         dreamWorkItemBody: queueQueue.dreamWorkItemBody,
+        markAppliedByPlanning: queueQueue.markAppliedByPlanning,
         produceWork: queueQueue.produceWork,
+        produceWorkBatch: queueQueue.produceWorkBatch,
         readDreamWork: queueQueue.readDreamWork,
+        readDreamWorkAt: queueQueue.readDreamWorkAt,
+        readDreamWorkLater: queueQueue.readDreamWorkLater,
         recheckAccepted: queueQueue.recheckAccepted,
         rejectWork: queueQueue.rejectWork,
         retryWork: queueQueue.retryWork,
+        dreamWorkInputHash: queueRecords.dreamWorkInputHash,
       };
     },
     async queueStatus(): Promise<DreamQueueStatusGroup> {
@@ -487,6 +526,20 @@ export function openDream(): DreamHandle {
         isTakeCall: queueServe.isTakeCall,
         runAdmits: queueServe.runAdmits,
         serveTake: queueServe.serveTake,
+      };
+    },
+    async executors(): Promise<DreamExecutorsGroup> {
+      const [ownerGate, queueAgentExecutor, queueDecisionExecutor] = await Promise.all([
+        import("./owner/gate.ts"),
+        import("./queue/agent-executor.ts"),
+        import("./queue/decision-executor.ts"),
+      ]);
+      return {
+        assertDreamOwner: ownerGate.assertDreamOwner,
+        runAgentExecutor: queueAgentExecutor.runAgentExecutor,
+        RELEASE_EGRESS_REFUSED: queueDecisionExecutor.RELEASE_EGRESS_REFUSED,
+        RELEASE_SHADOW: queueDecisionExecutor.RELEASE_SHADOW,
+        runDecisionExecutor: queueDecisionExecutor.runDecisionExecutor,
       };
     },
     async groups<K extends DreamGroupName>(...names: ReadonlyArray<K>): Promise<DreamGroupsOf<K>> {

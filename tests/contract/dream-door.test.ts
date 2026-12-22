@@ -34,13 +34,17 @@ const LOADS_ON_DEMAND = [
   "queue/decision-executor.ts",
 ];
 
-/** Members two groups hold: the server of an agent session takes its own from one group. */
-const SHARED_WITH_EXECUTOR = [
-  "dreamQueueOn",
-  "openDreamOwnerStore",
-  "readDreamOwner",
-  "readDreamWork",
-];
+/**
+ * Members two groups or more hold: the server of an agent session, the queue
+ * and the executors of a pass take theirs without the files of another group.
+ */
+const SHARED: Record<string, string[]> = {
+  assertDreamOwner: ["owner", "executors"],
+  dreamQueueOn: ["queue", "executor"],
+  openDreamOwnerStore: ["owner", "executor"],
+  readDreamOwner: ["owner", "queue", "executor"],
+  readDreamWork: ["queue", "executor"],
+};
 
 /**
  * The shipped edges past the door, by the reason each stays: a later change of the
@@ -227,14 +231,12 @@ describe("the door of core/dream", () => {
     }
   });
 
-  test("a member is in one group, but for those an agent session's server takes in its own", () => {
+  test("a member is in one group, but for those listed as shared", () => {
     const seen = new Map<string, string[]>();
     for (const group of Object.keys(DREAM_GROUPS)) {
       for (const name of membersOf(group)) seen.set(name, [...(seen.get(name) ?? []), group]);
     }
-    const shared = [...seen].filter(([, groups]) => groups.length > 1);
-    expect(sorted(shared.map(([name]) => name))).toEqual(SHARED_WITH_EXECUTOR);
-    for (const [name, groups] of shared) expect([name, groups.at(-1)]).toEqual([name, "executor"]);
+    expect(Object.fromEntries([...seen].filter(([, groups]) => groups.length > 1))).toEqual(SHARED);
   });
 
   test("several groups come in one object", async () => {
@@ -342,6 +344,18 @@ describe("what a group leaves unloaded in a fresh process", () => {
     const loaded = loadedBy("owner");
     expect(loaded).toContain("owner/gate.ts");
     const heavy = ["dream-plan.ts", "dream-stage.ts", "dream.ts", "queue/agent-executor.ts"];
+    expect(heavy.filter((file) => loaded.includes(file))).toEqual([]);
+  });
+
+  test("the queue group loads neither the rollup work nor an executor nor the owner's status", () => {
+    const loaded = loadedBy("queue");
+    expect(loaded).toContain("queue/queue.ts");
+    const heavy = [
+      "owner/status.ts",
+      "queue/agent-executor.ts",
+      "queue/decision-executor.ts",
+      "queue/rollup-work.ts",
+    ];
     expect(heavy.filter((file) => loaded.includes(file))).toEqual([]);
   });
 });
