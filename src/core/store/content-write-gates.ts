@@ -25,10 +25,10 @@
  * store's own marker only. It calls {@link assertStoreNativeWrite}.
  */
 
-import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { BRAIN_INTERNAL_STATE_REL, BRAIN_ROOT_REL } from "../brain/path-constants.ts";
+import { pathPresent } from "../fs/index.ts";
 import { assertNoMigrationInProgress, migrationGateRefuses } from "../migration-gate.ts";
 import {
   assertVaultNotFrozen,
@@ -76,14 +76,23 @@ export function assertStoreNativeWrite(
   ) {
     assertNoMigrationInProgress(root);
   }
-  if (existsSync(join(root, BRAIN_ROOT_REL))) {
-    if (existsSync(markerIn(root))) assertStoreContentWrite(root);
+  if (mayBeAt(root, join(root, BRAIN_ROOT_REL))) {
+    if (mayBeAt(root, markerIn(root))) assertStoreContentWrite(root);
     return;
   }
   // The state of a vault with no pages, kept before its store existed or since.
   const fresh = freshVaultRel(root);
   const kept = [deviceStateDir(configuredStoreId(context.configPath)), deviceStateDir(null)];
-  if (kept.some((dir) => existsSync(markerIn(join(dir, fresh))))) assertStoreContentWrite(root);
+  if (kept.some((dir) => mayBeAt(root, markerIn(join(dir, fresh))))) assertStoreContentWrite(root);
+}
+
+/** Whether something is, or may be, at `path`: a place that cannot be examined asks the full check. */
+function mayBeAt(vault: string, path: string): boolean {
+  try {
+    return pathPresent(vault, path);
+  } catch {
+    return true;
+  }
 }
 
 /** Where the freeze marker lies below a state root (`freeze-gate.ts`). */

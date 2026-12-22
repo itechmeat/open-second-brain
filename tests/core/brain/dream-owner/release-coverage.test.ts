@@ -5,7 +5,7 @@
  * nothing is written (change `dream-release-coverage`).
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import type { DoctorFindings } from "../../../../src/core/brain/doctor/check.ts";
@@ -18,6 +18,7 @@ import {
   releaseIfRequested,
   takeDreamOwner,
 } from "../../../../src/core/dream/owner/owner.ts";
+import { lastCoveredWindow } from "../../../../src/core/dream/replay/transfer.ts";
 import { TRANSPORT_REACH } from "../../../../src/core/graph/transport-reach.ts";
 import { JSONRPC_VERSION } from "../../../../src/core/serving/index.ts";
 import { readStreamRecords } from "../../../../src/core/store/read/stream-read.ts";
@@ -169,6 +170,24 @@ describe("a release whose coverage cannot be read whole", () => {
     expect(() => releaseDreamOwner(store(), human)).toThrow(WAY_OUT);
     expect(releases()).toEqual([]);
   });
+});
+
+test("a body that arrives while the release looks never names an earlier day", () => {
+  const body = { day: dateOf(3), window: dateOf(3), admission: "", plan: "x".repeat(40_000) };
+  f.append("dream-coverage", body);
+  const blobs = join(f.storeRoot, "shared", "blobs");
+  const away = join(f.parent, "blobs-away");
+  renameSync(blobs, away);
+  const owner = readDreamOwner(store());
+  // The records were read without the last day when the owner is looked at.
+  const arriving = Object.defineProperty({ ...owner }, "released", {
+    get() {
+      renameSync(away, blobs);
+      return owner.released;
+    },
+  });
+  expect(() => lastCoveredWindow(store(), arriving)).toThrow(SHARD);
+  expect(lastCoveredWindow(store(), owner)?.day).toBe(dateOf(3));
 });
 
 describe("which unread line stops a release", () => {

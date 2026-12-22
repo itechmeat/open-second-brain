@@ -28,6 +28,7 @@ import { randomBytes } from "node:crypto";
 import {
   chmodSync,
   existsSync,
+  linkSync,
   mkdirSync,
   readFileSync,
   renameSync,
@@ -38,11 +39,12 @@ import {
 import { dirname, join } from "node:path";
 
 import { deviceTokenStorePath } from "../brain/secrets/device-token-path.ts";
+import type { OwnerProtection } from "../paths/index.ts";
 import { restrictToOwner } from "./owner-acl.ts";
 import { tokenStorePath } from "../brain/secrets/store.ts";
 import { discoverConfig, privateConfigMode } from "../config.ts";
 import {
-  atomicCreateFileSyncExclusive,
+  atomicCopyFileSync,
   atomicWriteFileSync,
   isFileAlreadyExists,
   renameWithRetry,
@@ -78,19 +80,42 @@ function parses(path: string): boolean {
 
 /**
  * Create `target` with the bytes of `source`, owner-only and whole or not
- * at all. False when something is there already.
+ * at all. False when something is there already. The bytes are written in a
+ * folder of their own that is restricted to its owner first, and reach
+ * `target` with their restriction: Windows ignores the mode, and the folder
+ * of the machine config is not the secrets folder.
  */
-function createOwnerOnly(source: string, target: string): boolean {
-  const bytes = readFileSync(source);
+export function createOwnerOnly(
+  source: string,
+  target: string,
+  protectToOwner: OwnerProtection,
+): boolean {
+  if (existsSync(target)) return false;
+  const staging = `${target}.place-${randomBytes(6).toString("hex")}`;
   try {
-    atomicCreateFileSyncExclusive(target, bytes, { mode: 0o600 });
-  } catch (error) {
-    if (isFileAlreadyExists(error)) return false;
-    // A file system without hard links: a rename, once nothing is there.
-    if (existsSync(target)) return false;
-    atomicWriteFileSync(target, bytes, { mode: 0o600, expectBefore: null });
+    mkdirSync(staging, { recursive: true, mode: 0o700 });
+    const staged = join(staging, "map.json");
+    const restricted = (path: string, kind: "directory" | "file"): void => {
+      if (protectToOwner(path, kind)) return;
+      throw new Error(
+        `the MCP token map was not placed at ${target}: ${path} could not be restricted to the ` +
+          "current user. Resolve the icacls warning above and run the command again",
+      );
+    };
+    restricted(staging, "directory");
+    atomicCopyFileSync(source, staged, { mode: 0o600, exactMode: true });
+    restricted(staged, "file");
+    try {
+      linkSync(staged, target);
+    } catch (error) {
+      if (isFileAlreadyExists(error)) return false;
+      // A file system without hard links: a rename, once nothing is there.
+      if (existsSync(target)) return false;
+      renameWithRetry(staged, target);
+    }
+  } finally {
+    rmSync(staging, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
-  if (process.platform === "win32") restrictToOwner(target, "file");
   return true;
 }
 
@@ -172,7 +197,7 @@ export function placeDeviceTokens(
   }
   // Owner-only from its first byte, and exclusive: a device copy already
   // there, or one a concurrent mint writes meanwhile, is never replaced.
-  if (!createOwnerOnly(source, target)) {
+  if (!createOwnerOnly(source, target, restrictToOwner)) {
     if (claimed) rmSync(join(migrationDir, TOKEN_COPY_NOTE), { force: true });
     return { status: sha256(target) === sha256(source) ? "same" : "kept", path: target };
   }

@@ -62,7 +62,7 @@
  * exemption cannot spread by being convenient.
  */
 
-import { existsSync } from "node:fs";
+import { lstatSync } from "node:fs";
 
 import { machineStateRoot } from "../state/machine-state.ts";
 import { markerPathIn } from "../store/freeze-gate.ts";
@@ -78,6 +78,7 @@ export {
   assertVaultNotFrozen,
   assertVaultNotFrozenPeeked,
   freezeMarkerReloadCount,
+  freezeMarkerUnexamined,
   isAuditLaneStoreWrite,
   readFreezeMarker,
   readFreezeMarkerPeeked,
@@ -96,7 +97,15 @@ export function frozenMarkerPath(vault: string): string {
   return markerPathIn(machineStateRoot(vault));
 }
 
-/** Whether the marker file exists at all, uncached. For the writer only. */
+/**
+ * Whether anything stands, or may stand, at the marker's place, uncached:
+ * false only when the look proves nothing is there. For the writer only,
+ * which removes a link there and not what the link names.
+ */
 export function freezeMarkerExists(vault: string): boolean {
-  return existsSync(frozenMarkerPath(vault));
+  try {
+    return lstatSync(frozenMarkerPath(vault), { throwIfNoEntry: false }) !== undefined;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code !== "ENOTDIR";
+  }
 }

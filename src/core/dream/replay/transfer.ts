@@ -43,7 +43,9 @@ export interface CoveredWindow {
  *    not arrived. A line that names another kind stops nothing, and neither
  *    does one this device wrote before a coverage record it can read, since
  *    windows are covered in order. So the refusal ends with the next window
- *    this device covers;
+ *    this device covers. The lines are looked at before the records are read,
+ *    and a coverage record seen then has to be among the records, so a body
+ *    or a line that arrives between the two never hides a later window;
  *  - the window the release before this one named is never undercut, whether
  *    or not its coverage has synced here.
  */
@@ -52,6 +54,7 @@ export function lastCoveredWindow(
   owner: DreamOwnerState,
 ): CoveredWindow | null {
   const { root, device } = store;
+  const seen = scanCoverage(root);
   const read = readStreamRecords(root, "shared", { stream: DREAM_REPLAY_STREAM });
   const coverage = read.records.filter((record) => record.kind === DREAM_COVERAGE_KIND);
   const named = coveredOf(owner.released?.body["covered"]);
@@ -61,7 +64,8 @@ export function lastCoveredWindow(
   const ownOnly =
     named !== null ||
     coverage.some((r) => r.device === device && since !== null && compareRecords(r, since) > 0);
-  const unread = unreadCoverage(root, read.unreadable).filter(
+  const held = new Set(coverage.map((record) => record.id));
+  const unread = unreadCoverage(seen, read.unreadable, held).filter(
     (shard) => !ownOnly || shard.device === device,
   );
   if (unread.length > 0) {
@@ -85,19 +89,23 @@ function compareWindows(a: string, b: string): number {
   return Number(seqA ?? 0) - Number(seqB ?? 0);
 }
 
-/**
- * The shards of the replay stream with a line that may hold a coverage
- * record nobody here can read, after the last one that can be read of the
- * same device. `unreadable` is what the stream read could not see: a shard
- * it names that is not listed is gone, and counts whole.
- */
-function unreadCoverage(
-  root: string,
-  unreadable: ReadonlyArray<string>,
-): Array<{ readonly rel: string; readonly device: string }> {
+/** What one look at the shards of the replay stream found of its coverage. */
+interface CoverageScan {
+  /**
+   * The device of each shard with a line that may hold a coverage record
+   * nobody here can read, after the last one that can be read of that device.
+   */
+  readonly unread: Map<string, string>;
+  readonly listed: ReadonlySet<string>;
+  /** The coverage records that can be read, by id. */
+  readonly readable: ReadonlyMap<string, { readonly rel: string; readonly device: string }>;
+}
+
+function scanCoverage(root: string): CoverageScan {
   const partitionRoot = partitionDir(root, "shared");
   const unread = new Map<string, string>();
   const listed = new Set<string>();
+  const readable = new Map<string, { readonly rel: string; readonly device: string }>();
   // Sorted by path: the shards of one device follow each other by month.
   for (const { path, rel, device } of listShards(partitionRoot, { stream: DREAM_REPLAY_STREAM })) {
     listed.add(rel);
@@ -114,15 +122,36 @@ function unreadCoverage(
     for (const { record, bodyState, offset } of read.records) {
       if (record.kind !== DREAM_COVERAGE_KIND) continue;
       if (bodyState === "pending") holes.push(offset);
-      else lastRead = offset;
+      else {
+        lastRead = offset;
+        readable.set(record.id, { rel, device });
+      }
     }
     if (lastRead >= 0) {
       for (const [earlier, of] of unread) if (of === device) unread.delete(earlier);
     }
     if (holes.some((offset) => offset > lastRead)) unread.set(rel, device);
   }
+  return { unread, listed, readable };
+}
+
+/**
+ * The shards whose coverage the stream read may have missed: those `seen`
+ * could not read whole, those it read a coverage record in that is not among
+ * the ids `held` now, and those of `unreadable` (what the stream read could
+ * not see) that are not listed: such a shard is gone, and counts whole.
+ */
+function unreadCoverage(
+  seen: CoverageScan,
+  unreadable: ReadonlyArray<string>,
+  held: ReadonlySet<string>,
+): Array<{ readonly rel: string; readonly device: string }> {
+  const unread = new Map(seen.unread);
   for (const rel of unreadable) {
-    if (!listed.has(rel)) unread.set(rel, rel.split("/")[1] ?? "");
+    if (!seen.listed.has(rel)) unread.set(rel, rel.split("/")[1] ?? "");
+  }
+  for (const [id, { rel, device }] of seen.readable) {
+    if (!held.has(id)) unread.set(rel, device);
   }
   return [...unread].map(([rel, device]) => ({ rel, device }));
 }

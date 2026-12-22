@@ -271,8 +271,8 @@ src/core/rules/signal.ts::writeJudgedSignal::storeWrite	b-fixed	written after br
 src/core/rules/signal.ts::writeVaultlessSignal::storeWrite	b-fixed	written after brain_feedback resolves the slug on the whole fold; a rule held in private under another slug is the fixed refusal before the signal (-identity-preference.test.ts)	1
 src/core/rules/standing-rules-write.ts::clearOperatorRules::removeLanePage	not-reachable	an operator command writer (o2b brain signal, o2b brain standing-rules); the MCP handlers import the rules door, which names it, but no tool calls it	1
 src/core/rules/standing-rules-write.ts::writeOperatorRules::writeLaneText	not-reachable	an operator command writer (o2b brain signal, o2b brain standing-rules); the MCP handlers import the rules door, which names it, but no tool calls it	1
-src/core/runtime/device-config.ts::createOwnerOnly::atomicCreateFileSyncExclusive	no-lane-decision	places the device copy of the MCP token map; no lane is read for it	1
-src/core/runtime/device-config.ts::createOwnerOnly::atomicWriteFileSync	no-lane-decision	the same placement on a file system without hard links; no lane is read for it	1
+src/core/runtime/device-config.ts::createOwnerOnly::atomicCopyFileSync	no-lane-decision	writes the device copy of the MCP token map in a restricted folder of its own; no lane is read for it	1
+src/core/runtime/device-config.ts::createOwnerOnly::rmSync	no-lane-decision	removes the folder the device copy of the MCP token map was written in; no lane is read for it	1
 src/core/runtime/device-config.ts::placeDeviceTokens::atomicWriteFileSync	no-lane-decision	-	1
 src/core/runtime/device-config.ts::removeDeviceTokens::renameSync	no-lane-decision	-	1
 src/core/runtime/device-config.ts::removeDeviceTokens::rmSync	no-lane-decision	-	3
@@ -475,8 +475,9 @@ src/core/store/store-write.ts::routeWrite::storeWrite	primitive	a write helper: 
 src/core/store/store-write.ts::storeWrite::appendStoreRecords	primitive	a write helper: the caller match is a lane writer or a name collision; the decision is judged at the callers' rows	1
 src/core/surface/procedural-graph.ts::writeMachineStateText::atomicWriteFileSync	a-shown	projection built inside withPrivateShown (earlier round; write probe keeps the private index live)	1
 src/core/surface/procedural-memory.ts::writeIndex::writeLaneText	a-shown	projection built inside withPrivateShown (earlier round; write probe keeps the private index live)	1
-src/core/surface/skill-accept-journal.ts::clearSkillAcceptJournal::rmSync	b-fixed	journal stamped only after the whole-fold guard, flags from the whole fold; cleared after a whole-fold resolution (this round; -maintenance, -recovery tests)	2
-src/core/surface/skill-accept-journal.ts::removeSkillAcceptJournalFile::rmSync	b-fixed	the accept journal is written and cleared from flags read on the whole fold (second closure round, -maintenance tests)	1
+src/core/surface/skill-accept-journal.ts::clearSkillAcceptJournal::rmSync	b-fixed	journal stamped only after the whole-fold guard, flags from the whole fold; cleared after a whole-fold resolution (this round; -maintenance, -recovery tests)	3
+src/core/surface/skill-accept-journal.ts::recordAcceptLocally::atomicWriteFileSync	b-fixed	this machine's record of the accept its journal marks, written with it from the same flags (skill-accept-dead-ends tests)	1
+src/core/surface/skill-accept-journal.ts::removeSkillAcceptJournalFile::rmSync	b-fixed	the accept journal is written and cleared from flags read on the whole fold (second closure round, -maintenance tests)	2
 src/core/surface/skill-accept-journal.ts::writeSkillAcceptJournal::atomicWriteFileSync	b-fixed	journal stamped only after the whole-fold guard, flags from the whole fold; cleared after a whole-fold resolution (this round; -maintenance, -recovery tests)	1
 src/core/surface/skill-proposals.ts::acceptSkillProposal::atomicWriteFileSync	b-fixed	accept: targets judged by the whole fold before the journal, rollback flags from the whole fold, compensation on the whole fold (this round; -maintenance test)	1
 src/core/surface/skill-proposals.ts::acceptSkillProposal::removeLanePage	b-fixed	accept: targets judged by the whole fold before the journal, rollback flags from the whole fold, compensation on the whole fold (this round; -maintenance test)	1

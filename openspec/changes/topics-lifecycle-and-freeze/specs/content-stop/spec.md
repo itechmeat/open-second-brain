@@ -31,6 +31,20 @@ While the vault is frozen, or a store migration, its rollback or the removal of 
 - **WHEN** a brain is served from the store and a migration gate still names its vault
 - **THEN** its writes go on, since the gate is a leftover there
 
+### Requirement: A freeze marker that cannot be looked at stops writes and names the way out
+
+Only a look that proves nothing is at the place of the freeze marker SHALL count as no freeze. When the look fails for another reason, every content write SHALL be refused, and the refusal and the doctor SHALL say that the place cannot be examined and what to make readable. `o2b brain freeze` and `o2b brain unfreeze` SHALL NOT report a result then. Once the place can be read again, a brain that was never frozen SHALL write without a further step.
+
+#### Scenario: The state folder cannot be entered
+
+- **WHEN** this account may not enter the folder of the marker of a brain nobody froze
+- **THEN** a write is refused with the errno and the way out, and the first write after the folder is readable goes through
+
+#### Scenario: The marker is a link that leads nowhere it can be followed
+
+- **WHEN** a link loop stands at the marker's place and `o2b brain unfreeze` runs
+- **THEN** the link is removed, nothing it names is touched, and writes go on
+
 ### Requirement: A stop reaches a running pass
 
 On a brain that keeps its pages, the topics' part and the board's part of a dream pass SHALL refuse by name when a freeze or a migration began after the pass did, before they write anything, and SHALL NOT answer as if they had nothing to do.
