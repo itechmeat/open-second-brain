@@ -37,7 +37,7 @@ import {
   readFreezeMarkerPeeked,
   resetFreezeMarkerCache,
 } from "../../../src/core/brain/freeze-marker.ts";
-import { IS_WINDOWS } from "../../helpers/platform.ts";
+import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeStoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./fixtures/memory-twins.ts";
 
@@ -111,9 +111,6 @@ describe("reading the marker", () => {
   });
 });
 
-// Root enters a folder no other account may, so the look never fails there.
-const CANNOT_LOCK = IS_WINDOWS || process.getuid?.() === 0;
-
 describe("a marker nobody can look at", () => {
   test.skipIf(IS_WINDOWS)("a link loop at the marker's place is a freeze", () => {
     const path = frozenMarkerPath(vault);
@@ -123,20 +120,23 @@ describe("a marker nobody can look at", () => {
     expect(readFreezeMarkerPeeked(vault)?.reason).toContain("ELOOP");
   });
 
-  test.skipIf(CANNOT_LOCK)("a folder that cannot be entered refuses, and names what to do", () => {
-    const folder = dirname(frozenMarkerPath(vault));
-    mkdirSync(folder, { recursive: true });
-    expect(() => assertVaultNotFrozen(vault)).not.toThrow();
-    chmodSync(folder, 0o000);
-    try {
-      expect(() => assertVaultNotFrozen(vault)).toThrow(VaultFrozenError);
-      expect(() => assertVaultNotFrozen(vault)).toThrow(/cannot be examined .*EACCES.*readable/);
-    } finally {
-      chmodSync(folder, 0o755);
-    }
-    // A brain nobody froze writes again as soon as the folder can be read.
-    expect(() => assertVaultNotFrozen(vault)).not.toThrow();
-  });
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "a folder that cannot be entered refuses, and names what to do",
+    () => {
+      const folder = dirname(frozenMarkerPath(vault));
+      mkdirSync(folder, { recursive: true });
+      expect(() => assertVaultNotFrozen(vault)).not.toThrow();
+      chmodSync(folder, 0o000);
+      try {
+        expect(() => assertVaultNotFrozen(vault)).toThrow(VaultFrozenError);
+        expect(() => assertVaultNotFrozen(vault)).toThrow(/cannot be examined .*EACCES.*readable/);
+      } finally {
+        chmodSync(folder, 0o755);
+      }
+      // A brain nobody froze writes again as soon as the folder can be read.
+      expect(() => assertVaultNotFrozen(vault)).not.toThrow();
+    },
+  );
 
   test("a file where the state folder belongs proves there is no marker", () => {
     writeFileSync(dirname(frozenMarkerPath(vault)), "a file");

@@ -32,7 +32,7 @@ import {
 } from "../../../src/core/brain/freeze-marker.ts";
 import { readLogDay } from "../../../src/core/brain/log-jsonl.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
-import { IS_WINDOWS } from "../../helpers/platform.ts";
+import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
 
 let vault: string;
 
@@ -193,7 +193,7 @@ describe("unfreezing", () => {
     expect(readFreezeMarker(vault)).toBeNull();
   });
 
-  test.skipIf(IS_WINDOWS || process.getuid?.() === 0)(
+  test.skipIf(CHMOD_CANNOT_DENY)(
     "neither verb claims a result while the marker cannot be looked at",
     () => {
       const folder = dirname(frozenMarkerPath(vault));
