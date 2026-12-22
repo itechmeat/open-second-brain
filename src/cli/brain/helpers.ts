@@ -13,7 +13,7 @@
  * # Layout
  *
  *   - `./help-text.ts`        — `BRAIN_HELP` + per-verb `VERB_HELP`.
- *   - `./upgrade-render.ts`   — `renderUpgradePlanJson` and
+ *   - `./upgrade-render.ts`   - `renderUpgradePlanJson` and
  *                               `printUpgradePlanText`, loaded through
  *                               `upgradeRenderers()` where a plan prints.
  *   - `./query-render.ts`     — text renderers for `brain query`.

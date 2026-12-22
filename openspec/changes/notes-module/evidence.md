@@ -223,5 +223,7 @@ Measured against the tree of the declaration. The load comparison of `core/brain
 | MCP `brain_brief` today, digest, operator | 1629, 1626, 1628 | 1629, 1622, 1624 |
 | MCP `brain_doctor`, `brain_status` | 1628, 1628 | 1624, 1622 |
 | MCP `brain_hygiene` scan and apply, `brain_lifecycle` correct | 1618, 1628, 1634 | 1612, 1625, 1631 |
+| MCP resource `o2b://digest/latest` | 1626 | 1622 |
+| MCP resources, each of the other eight | 1626 | 1620 |
 
 Every other command under `brain` loads two files fewer and every other tool six. `brain note` loads 421 files, and its time is unchanged: in four interleaved batches of 60 runs against two copies of the base, the median processor time of the head (124.0 to 125.5 milliseconds) lies inside the spread of the two copies (124.5 to 126.4). `capture`, `lint --consolidate` and `today` pay up to about one millisecond of processor time for the door and the opener. Exit code and answer of each route are those of the base. `tests/cli/notes-caller-routes.test.ts` and `tests/mcp/notes-caller-routes.test.ts` pin them; the poll of `telegram-capture` needs the network and is not traced, and it composes its grammar with the same helper as `capture`.
