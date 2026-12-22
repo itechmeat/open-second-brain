@@ -223,6 +223,26 @@ describe("grok adapter - lifecycle", () => {
   });
 });
 
+describe("grok adapter - a config.toml this program cannot judge", () => {
+  // The first is valid TOML that grok loads and the built-in parser refuses.
+  const configs = {
+    "a 64-bit integer": "limit = 9223372036854775807\n",
+    "an unclosed table": "[cli\ninstaller = 1\n",
+  };
+  for (const [name, original] of Object.entries(configs)) {
+    test(`${name}: install keeps the text and uninstall gives it back`, () => {
+      mkdirSync(grokDir(), { recursive: true });
+      writeFileSync(configPath(), original);
+      apply();
+      const toml = readFileSync(configPath(), "utf8");
+      expect(toml.startsWith(original)).toBe(true);
+      expect(toml).toContain("[mcp_servers.open-second-brain]");
+      grokAdapter.uninstall(env(), applyOpts());
+      expect(readFileSync(configPath(), "utf8")).toBe(original);
+    });
+  }
+});
+
 describe("grok adapter - plan", () => {
   test("plan lists the config.toml managed-block and the hooks file-copy", () => {
     const plan = grokAdapter.plan(payload(), env());

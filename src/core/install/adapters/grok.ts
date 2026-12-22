@@ -16,6 +16,10 @@
  *
  * Both are grok-native sources (not Claude-compat). `GROK_HOME` overrides the
  * `~/.grok` base dir.
+ *
+ * A `config.toml` is not checked before our tables are added. The built-in
+ * TOML parser refuses files grok loads (a 64-bit integer; a date on the
+ * oldest supported Bun), so its refusal is no proof that the file is broken.
  */
 
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
