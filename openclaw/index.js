@@ -119,6 +119,9 @@ function linkedFile(path) {
     if (depth >= LINK_CHAIN_LIMIT)
       throw new Error(`too many symbolic links at ${path}`);
     const to = readlinkSync(file);
+    if (namesDirectoryTarget(to)) {
+      throw new Error(`${path} is a symbolic link whose target "${to}" is written as a directory, ` + "not a regular file; nothing was written.");
+    }
     const named = isAbsolute(to) ? to : `${realpathSync.native(dirname(file))}/${to}`;
     const folder = dirname(named);
     if (!existsSync(folder)) {
@@ -136,6 +139,11 @@ function linkedFile(path) {
 }
 function isSymbolicLink(path) {
   return lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true;
+}
+function namesDirectoryTarget(target) {
+  const separators = process.platform === "win32" ? /[\\/]/ : "/";
+  const last = target.split(separators).at(-1);
+  return last === "" || last === "." || last === "..";
 }
 function accessOf(target) {
   if (process.platform === "win32")

@@ -94,7 +94,7 @@ function hookTimeoutSeconds(env: InstallEnv): number {
 
 /** Compute the target config.toml + hooks content for the current env/payload. */
 function desired(rawPayload: McpPayload, env: InstallEnv): DesiredState {
-  const currentToml = readFileOrEmpty(configPath(env));
+  const currentToml = readHostFile(configPath(env));
   const currentHooks = readFileOrEmpty(hooksPath(env));
   // The same host transform `syncState` re-computes from the env alone,
   // so an applied install is in sync with what verification expects.
