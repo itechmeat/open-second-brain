@@ -4,6 +4,8 @@ The full set of `o2b` verbs. After `o2b install-cli` they are on PATH; the local
 
 Most verbs accept `--vault <path>` and `--config <path>`; the values default to the active profile from `o2b init`. JSON output is available via `--json` on every read verb. Commands that do not own a semantic JSON contract return a redacted fallback envelope when `--json` is passed.
 
+`brain`, `search`, `status`, `doctor`, `onboarding` and `decision-model` given `--config` run whole under that file, whatever `OPEN_SECOND_BRAIN_CONFIG` names, so on a machine with two brains they read and write only the brain it describes. `OPEN_SECOND_BRAIN_STORE_ROOT`, `VAULT_DIR` and a project pointer still win over the store root and the vault in the file. `o2b topic create --config` writes into that brain too, but records the agent name of the configuration the environment names.
+
 ## Core
 
 ```text
