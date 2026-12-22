@@ -237,7 +237,9 @@ describe("dream replay: an owner transfer", () => {
     ).not.toHaveLength(0);
     asDevice(f, "dev-b", () => {
       const status = replayStatus(f.vault, { now: end(7) });
-      expect(status.available ? "" : status.message).toContain("the settings stream is incomplete");
+      expect(status.available ? "" : status.message).toContain(
+        "the settings stream is incomplete here (shared/settings/dev-a/",
+      );
       const out: DoctorFindings = { issues: [], uncertain: [] };
       dreamReplayCheck.run({ vault: f.vault, now: end(7) } as never, out);
       expect(out.issues.map((i) => i.message).join("\n")).toContain("waits for sync is unknown");

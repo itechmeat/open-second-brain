@@ -48,13 +48,16 @@ export function lastCoveredWindow(root: string): CoveredWindow | null {
 /**
  * The owner as the `settings` stream gives it. `whole` is for a caller that
  * reports: a part that cannot be read throws, since who the owner is and how
- * it became the owner are then unknown. A pass needs no `whole`: its owner
- * gate has judged the same stream before it.
+ * it became the owner are then unknown. A pass asks without `whole`: its
+ * owner gate (`readDreamOwner`) decides before it which damage stops it.
  */
 function ownerState(root: string, whole = false): DreamOwnerState {
   const read = readStreamRecords(root, "shared", { stream: "settings" });
   if (whole && read.unreadable.length > 0) {
-    throw new DreamReplayUnreadableError(read.unreadable, "settings");
+    throw new DreamReplayUnreadableError(
+      read.unreadable.map((shard) => `shared/${shard}`),
+      "settings",
+    );
   }
   return foldDreamOwner(read.records.filter((record) => DREAM_OWNER_KINDS.has(record.kind)));
 }

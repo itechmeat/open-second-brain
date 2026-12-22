@@ -17,7 +17,7 @@ import { readTopicQuestionState } from "../../../../src/core/topics/decide-opera
 import { produceTopicQuestions } from "../../../../src/core/topics/decide-produce.ts";
 import { TOPIC_ASSIGN_KIND } from "../../../../src/core/topics/constants.ts";
 import { readPartition } from "../../../../src/core/store/state-digest.ts";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { plan } from "../../topics/fixtures/closed-run.ts";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { agentFixture, AGENT_TEXT, type AgentFixture } from "./fixture.ts";
@@ -225,7 +225,8 @@ describe("the environment of a session", () => {
       program: process.execPath,
       args: [
         "-e",
-        `require("node:fs").writeFileSync(${JSON.stringify(seen)}, process.env.OPEN_SECOND_BRAIN_CONFIG)`,
+        `require("node:fs").writeFileSync(${JSON.stringify(seen)}, JSON.stringify([process.env.OPEN_SECOND_BRAIN_CONFIG, JSON.parse(process.argv[1])]))`,
+        "{mcp_args_json}",
         "{mcp_config}",
         "{prompt}",
       ],
@@ -234,13 +235,16 @@ describe("the environment of a session", () => {
     await runAgentExecutor(x.f.queue, x.owner(), {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      configPath: x.f.configPath,
+      // As `--config ./config.yaml` hands it on; the agent has a folder of its own.
+      configPath: relative(process.cwd(), x.f.configPath),
       env: x.env(command, {
         OPEN_SECOND_BRAIN_DREAM_AGENT_BUDGET_MS: "30000",
         OPEN_SECOND_BRAIN_CONFIG: join(x.f.m.parent, "another-brain.yaml"),
       }),
     });
-    expect(readFileSync(seen, "utf8")).toBe(x.f.configPath);
+    const [config, serverArgs] = JSON.parse(readFileSync(seen, "utf8")) as [string, string[]];
+    expect(config).toBe(x.f.configPath);
+    expect(serverArgs[serverArgs.indexOf("--config") + 1]).toBe(x.f.configPath);
   }, 60_000);
 });
 

@@ -212,12 +212,15 @@ export async function runAgentSession(
   const mcpConfigPath = join(runsDir, `${run}.mcp.json`);
   const logPath = join(runsDir, `${run}.log`);
   const [serverProgram, ...serverPrefix] = input.o2bCommand();
+  // Absolute: the agent may start the server from another folder.
+  const configPath = resolve(input.configPath);
   const serverArgs = [
     ...serverPrefix,
     "mcp",
     "--tool-profile",
     "dream-executor",
-    ...(input.configPath !== undefined ? ["--config", input.configPath] : []),
+    "--config",
+    configPath,
     ...(queue.vault !== null ? ["--vault", queue.vault] : []),
   ];
   const sessionEnv: Record<string, string> = {
@@ -225,7 +228,7 @@ export async function runAgentSession(
     [DREAM_TOKEN_ENV]: token,
     O2B_DEVICE_ID: store.device,
     OPEN_SECOND_BRAIN_STORE_ROOT: store.root,
-    OPEN_SECOND_BRAIN_CONFIG: resolve(input.configPath),
+    OPEN_SECOND_BRAIN_CONFIG: configPath,
   };
   writeFileSync(
     mcpConfigPath,
