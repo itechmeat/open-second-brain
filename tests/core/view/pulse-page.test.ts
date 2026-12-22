@@ -84,7 +84,7 @@ import {
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { passPulsePage } from "../../../src/core/view/pulse-page.ts";
 import { runViewPass, type ViewPassOptions } from "../../../src/core/view/render.ts";
-import { resolveViewTarget } from "../../../src/core/view/target.ts";
+import { resolveViewTarget } from "../../../src/core/config.ts";
 import { claimViewWriter } from "../../../src/core/view/writer.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";

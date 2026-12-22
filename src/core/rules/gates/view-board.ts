@@ -24,9 +24,8 @@
  *    different files, no name differs from another only by case, and no
  *    Windows reserved name can form (`con` becomes `con-<hash>`).
  *
- * Imported only by `vault-guard.ts`, the intake, `board-family.ts` and
- * `board-check.ts`; the page, note and base modules receive every name
- * from `board-family.ts` as values.
+ * Imported only by `view-guard.ts`; the board's own files take the names
+ * from `src/core/board/board-names.ts`.
  */
 
 import { createHash } from "node:crypto";
@@ -40,7 +39,7 @@ import {
   VIEW_BOARD_PREFIX,
   VIEW_BOARD_PROJECTS_DIR,
   VIEW_TEMP_PREFIX,
-} from "./view-names.ts";
+} from "../../paths/index.ts";
 
 /** The family's four names, plain or prefixed. */
 export interface BoardFamilyNames {

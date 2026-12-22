@@ -30,7 +30,13 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { readDeviceId, resolveAgentName, resolveVault, VIEW_TARGET_HOST } from "../config.ts";
+import {
+  readDeviceId,
+  resolveAgentName,
+  resolveVault,
+  resolveViewTarget,
+  VIEW_TARGET_HOST,
+} from "../config.ts";
 import { readVaultIdentity } from "../brain/vault-identity.ts";
 import { collectBetweenSteps } from "../runtime/collect-garbage.ts";
 import { purgeLostBoardHtml } from "../store/partition-leave.ts";
@@ -46,7 +52,6 @@ import {
 import type { BoardPageStep, PulseViewOperations } from "../pulse/view-operations.ts";
 import { requirePulseViewOperations } from "../pulse/view-operations.ts";
 import { runViewPass, type ViewPassReport } from "./render.ts";
-import { resolveViewTarget } from "./target.ts";
 
 /** What started the pass. */
 export type AutoViewTrigger = "dream" | "session-start" | "worker";

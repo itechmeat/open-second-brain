@@ -62,9 +62,9 @@ C follows B in the files that import `page-path.ts`, and comes before D, E and F
 
 ## 2. Names (Decision 3)
 
-- [ ] 2.1 Move the contents of the two name files into `view-target.ts`, export them from the `core/paths` door, and point `view-guard.ts`, `view-board.ts` and the view at it. A test compares the value of each name with the one used before, the copies in `src/core/board/constants.ts` and `src/core/topics/constants.ts` included. Say in the header of the file and on the contract page that the page path checks read the file system.
-- [ ] 2.2 Remove the two files and their 19 members from the group `facts`. Add the read group `personRules` with its type. Update the pins of both door tests and both contract pages.
-- [ ] 2.3 Remove the five forwarders. Point each importer at the owner of the name; the tests change their import and nothing else. Trace `topic list`, `brain pulse --json` and `brain doctor`: each total falls.
+- [x] 2.1 Move the contents of the two name files into `view-target.ts`, export them from the `core/paths` door, and point `view-guard.ts`, `view-board.ts` and the view at it. A test compares the value of each name with the one used before, the copies in `src/core/board/constants.ts` and `src/core/topics/constants.ts` included. Say in the header of the file and on the contract page that the page path checks read the file system.
+- [x] 2.2 Remove the two files and their 19 members from the group `facts`. Add the read group `personRules` with its type. Update the pins of both door tests and both contract pages.
+- [x] 2.3 Remove the five forwarders. Point each importer at the owner of the name; the tests change their import and nothing else. Trace `topic list`, `brain pulse --json` and `brain doctor`: each total falls.
 
 ## 3. Ports (Decision 4)
 

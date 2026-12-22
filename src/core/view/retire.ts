@@ -42,7 +42,7 @@ import {
   pageFileInside,
   retiringPageFile,
   topicPageNames,
-} from "./page-path.ts";
+} from "../paths/index.ts";
 import {
   capturePage,
   conflictCopies,

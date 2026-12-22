@@ -24,10 +24,9 @@
  *    different files, no name differs from another only by case, and no
  *    Windows reserved name can form (`con` becomes `con-<hash>`).
  *
- * Imported by the intake (`provenance.ts`), `obsidian.ts` and the view's
- * `board-names.ts`, which keeps the view path for `vault-guard.ts`,
- * `board-family.ts` and `board-check.ts`; the page, note and base modules
- * receive every name from `board-family.ts` as values.
+ * Imported by the intake (`provenance.ts`), `obsidian.ts`, the view's
+ * `board-family.ts` and the doctor's `board-check.ts`; the page, note and
+ * base modules receive every name from `board-family.ts` as values.
  */
 
 import { createHash } from "node:crypto";

@@ -22,7 +22,7 @@ import {
   type StorePartitionLocation,
 } from "../store/store-location.ts";
 import type { StoreRootSource } from "../store/store-paths.ts";
-import { resolveViewTargetFrom, ViewTargetError } from "../view/target.ts";
+import { resolveViewTargetFrom, ViewTargetError } from "../paths/index.ts";
 
 export type { DeviceStateLocation, StorePartitionLocation };
 

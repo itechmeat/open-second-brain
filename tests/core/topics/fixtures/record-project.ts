@@ -16,7 +16,7 @@ import {
 import { runMigration } from "../../store-migration/fixtures/migrate.ts";
 import { catchUpSettings } from "../../../../src/core/view/catch-up.ts";
 import { claimSettled, claimViewWriter } from "../../../../src/core/view/writer.ts";
-import { foldViewWriter } from "../../../../src/core/view/writer-fold.ts";
+import { foldViewWriter } from "../../../../src/core/topics/writer-state.ts";
 import { makeFleet, type Fleet, type Machine } from "../../store-migration/fixtures/fleet.ts";
 
 /** A one-machine fleet, switched, holding the view writer role. */

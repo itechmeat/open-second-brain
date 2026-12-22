@@ -8,7 +8,7 @@ import { expect, test } from "bun:test";
 
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
-import { isRetiringPageShape } from "../../../src/core/view/page-path.ts";
+import { isRetiringPageShape } from "../../../src/core/paths/index.ts";
 import { VIEW_STRINGS } from "../../../src/core/view/i18n.ts";
 import { projectHubPages, projectHubPagesOf } from "../../../src/core/view/project-hubs.ts";
 import { topicFolders } from "../../../src/core/view/topic-pages.ts";

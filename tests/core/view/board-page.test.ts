@@ -15,7 +15,7 @@ import { join } from "node:path";
 
 import * as projection from "../../../src/core/board/projection.ts";
 import type { BoardItem } from "../../../src/core/board/projection.ts";
-import { boardItemKey, projectPageName } from "../../../src/core/view/board-names.ts";
+import { boardItemKey, projectPageName } from "../../../src/core/board/board-names.ts";
 import { selectBoardItems, selectionOrder } from "../../../src/core/view/board-page.ts";
 import * as pageStats from "../../../src/core/view/page-stats.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";

@@ -13,7 +13,7 @@ import {
 } from "../topics/actions.ts";
 import { TOPIC_TEXT_ORIGIN } from "../topics/constants.ts";
 import { VIEW_STRINGS } from "./i18n.ts";
-import { isTopicMainPage } from "./page-path.ts";
+import { isTopicMainPage } from "../paths/index.ts";
 import { topicPages } from "./topic-pages.ts";
 
 /** The Markdown of one topic's page, delivered as the caller's reach allows. */

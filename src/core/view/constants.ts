@@ -56,7 +56,7 @@ import {
   VIEW_PROJECTS_DIR,
   VIEW_REPORTS_DIR,
   VIEW_SOURCES_DIR,
-} from "../rules/gates/view-names.ts";
+} from "../paths/index.ts";
 
 export {
   LEGACY_VIEW_DEFAULT_DIR,
@@ -72,7 +72,7 @@ export {
   VIEW_PROJECTS_DIR,
   VIEW_REPORTS_DIR,
   VIEW_SOURCES_DIR,
-} from "../rules/gates/view-names.ts";
+} from "../paths/index.ts";
 
 /** The pages whose rule lines are the rules themselves: an edit there changes the rule. */
 export const VIEW_RULE_PAGES: ReadonlySet<string> = new Set([VIEW_ABOUT_ME_PAGE, VIEW_RULES_PAGE]);

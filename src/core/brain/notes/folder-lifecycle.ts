@@ -470,7 +470,7 @@ function resolveFolderTarget(
     );
   }
   // The human view folder in the vault is the view writer's
-  // (`core/view/vault-guard.ts`): no folder moves into or out of it.
+  // (`core/rules/gates/view-guard.ts`): no folder moves into or out of it.
   for (const rel of new Set([relPath, landsAt])) {
     const viewRefusal = policy.viewFolderRefusalWith(
       vault,

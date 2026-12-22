@@ -21,7 +21,7 @@ import * as preferenceModule from "../../../src/core/rules/preference.ts";
 import { runMigration } from "../store-migration/fixtures/migrate.ts";
 import { catchUpSettings } from "../../../src/core/view/catch-up.ts";
 import { claimSettled, claimViewWriter } from "../../../src/core/view/writer.ts";
-import { foldViewWriter } from "../../../src/core/view/writer-fold.ts";
+import { foldViewWriter } from "../../../src/core/topics/writer-state.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { answerClosedQuestions } from "../../helpers/closed-answers.ts";
 import { makeFleet, type Fleet, type Machine } from "../store-migration/fixtures/fleet.ts";

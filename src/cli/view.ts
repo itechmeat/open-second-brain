@@ -25,6 +25,7 @@ import {
   resolveAgentName,
   resolveDeviceId,
   resolveVault,
+  resolveViewTarget,
 } from "../core/config.ts";
 import { PartitionUnavailableError } from "../core/store/appender.ts";
 import { StoreOpenError, openStore, type StoreHandle } from "../core/store/store-open.ts";
@@ -36,9 +37,9 @@ import { VIEW_RECOVER_DAYS } from "../core/view/constants.ts";
 import { listReplacedVersions } from "../core/view/recover.ts";
 import { applyLargeEdit, isLargeEdit, keptLargeEdit } from "../core/view/accept.ts";
 import { runViewPass, type ViewPassReport } from "../core/view/render.ts";
-import { resolveViewTarget, ViewTargetError } from "../core/view/target.ts";
+import { ViewTargetError } from "../core/paths/index.ts";
+import { pendingTarget } from "../core/topics/writer-state.ts";
 import { readViewWriter, requestViewWriter, type RequestResult } from "../core/view/writer.ts";
-import { pendingTarget } from "../core/view/writer-fold.ts";
 import { CliError, parseFlags } from "./argparse.ts";
 import { sortedReplacer } from "./helpers.ts";
 

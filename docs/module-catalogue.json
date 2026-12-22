@@ -606,8 +606,7 @@
         "core/surface",
         "core/text",
         "core/topics",
-        "core/upkeep",
-        "core/view"
+        "core/upkeep"
       ]
     },
     {

@@ -20,7 +20,7 @@ import { noteLifecycle } from "../../../src/core/brain/notes/lifecycle.ts";
 import { findDuplicateCandidates } from "../../../src/core/upkeep/page-dedup.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { parseFrontmatterText } from "../../../src/core/vault.ts";
-import { boardItemKey } from "../../../src/core/view/board-names.ts";
+import { boardItemKey } from "../../../src/core/board/board-names.ts";
 import { allRecords, catchUp } from "../../../src/core/view/catch-up.ts";
 import { VIEW_DEFAULT_DIR } from "../../../src/core/view/constants.ts";
 import { VIEW_STRINGS } from "../../../src/core/view/i18n.ts";

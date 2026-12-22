@@ -31,7 +31,7 @@ import {
   VIEW_WRITER_SILENCE_DAYS,
   VIEW_WRITER_SILENCE_MS,
 } from "../../view/constants.ts";
-import { foldViewWriter, VIEW_WRITER_KINDS } from "../../view/writer-fold.ts";
+import { foldViewWriter, VIEW_WRITER_KINDS } from "../../topics/writer-state.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
 

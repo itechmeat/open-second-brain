@@ -1,19 +1,19 @@
 /**
  * The human view folder guard: pure facts and the portable refusal that
  * reads the configured target from explicit platform directories. The
- * view module re-exports the public names and keeps the host wrappers.
+ * group `gates` of the rules handle holds the public names; a caller
+ * supplies the configured folder or the directories it is read from.
  */
 
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { toPosix } from "../../path-safety.ts";
-import { configuredViewTargetDirWith, type PlatformDirsEnv } from "../../paths/index.ts";
-import { syncConflictOriginalName } from "../../brain/ledger-shards.ts";
-import { isBoardFamilyPath, openedSpellings } from "./view-board.ts";
-import { isRetiringPageShape } from "./view-paths.ts";
 import {
+  configuredViewTargetDirWith,
+  isRetiringPageShape,
   LEGACY_VIEW_DEFAULT_DIR,
+  VIEW_ABOUT_ME_PAGE,
   VIEW_DECISIONS_DIR,
   VIEW_DECISIONS_PAGE,
   VIEW_DEFAULT_DIR,
@@ -26,8 +26,10 @@ import {
   VIEW_SOURCES_DIR,
   VIEW_TEMP_PREFIX,
   VIEW_TOPICS_DIR,
-  VIEW_ABOUT_ME_PAGE,
-} from "./view-names.ts";
+} from "../../paths/index.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { syncConflictOriginalName } from "../../brain/ledger-shards.ts";
+import { isBoardFamilyPath, openedSpellings } from "./view-board.ts";
 
 /**
  * The real path of `path`, or of its deepest existing ancestor with the
@@ -62,7 +64,8 @@ function sameDirectory(a: string, b: string): boolean {
 }
 
 /**
- * The configured view folder relative to `vault`, as {@link viewFolderInVault} finds it.
+ * The configured view folder relative to `vault` in forward slashes
+ * (`""` for the vault root), or `null` when there is none or it lies outside.
  * A folder whose path does not start with the vault's text is looked up by
  * the identity of the folders above it: a file system that ignores case or
  * composition opens the vault under another spelling too.
@@ -165,7 +168,7 @@ function isViewName(name: string): boolean {
 
 /**
  * Whether the vault-relative `relPath` is in the view folder `viewRel`
- * (from {@link viewFolderInVault}). With `container`, a folder that holds
+ * (from {@link inVault}). With `container`, a folder that holds
  * the view folder counts too: moving or deleting it moves the view.
  */
 export function isInViewFolder(

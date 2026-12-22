@@ -10,7 +10,7 @@ import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import { join } from "node:path";
 
-import { boardFamilyNames } from "../../../src/core/view/board-names.ts";
+import { boardFamilyNames } from "../../../src/core/board/board-names.ts";
 import { card, writeSource } from "./fixtures/projection.ts";
 import {
   obsidianHere,

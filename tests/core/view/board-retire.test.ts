@@ -19,7 +19,7 @@ import { openStore } from "../../../src/core/store/store-open.ts";
 import { catchUp } from "../../../src/core/view/catch-up.ts";
 import { VIEW_DEFAULT_DIR } from "../../../src/core/view/constants.ts";
 import { listReplacedVersions } from "../../../src/core/view/recover.ts";
-import { projectPageName } from "../../../src/core/view/board-names.ts";
+import { projectPageName } from "../../../src/core/board/board-names.ts";
 import { lastRender, loadBase } from "../../../src/core/view/view-records.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../../src/core/serving/index.ts";

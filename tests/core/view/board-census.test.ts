@@ -6,7 +6,7 @@
  *  - Of the modules that import `board-names.ts`, `board-page.ts`,
  *    `board-notes.ts` or `board-base.ts`, only `board-family.ts` may call a
  *    `node:fs` write, rename or remove (it writes through `page-io.ts`).
- *  - `board-names.ts` is imported only by the importers the design has;
+ *  - `board-names.ts` of the board module is imported only by the importers the design has;
  *    `src/core/board/obsidian.ts` (task-board WP18) reads the family's names
  *    to find the vault board's page for `open` and writes nothing.
  *  - The page, note and base modules import nothing of `board-names.ts`.
@@ -24,7 +24,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { intakeCandidates, INTAKE_GENERATED_SOURCE } from "../../../src/core/board/intake.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
-import { isBoardFamilyPath } from "../../../src/core/view/board-names.ts";
+import { isBoardFamilyPath } from "../../../src/core/board/board-names.ts";
 import { VIEW_DEFAULT_DIR } from "../../../src/core/view/constants.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
 import { claimViewWriter } from "../../../src/core/view/writer.ts";
@@ -66,9 +66,7 @@ function importsOf(file: string): string[] {
 
 const FAMILY_MODULES = [
   "src/core/board/board-names.ts",
-  ...["board-names.ts", "board-page.ts", "board-notes.ts", "board-base.ts"].map(
-    (name) => `src/core/view/${name}`,
-  ),
+  ...["board-page.ts", "board-notes.ts", "board-base.ts"].map((name) => `src/core/view/${name}`),
 ];
 
 /** `node:fs` calls that write, rename or remove. */
@@ -90,16 +88,7 @@ describe("the static census", () => {
     expect(writers.filter((file) => file !== "src/core/view/board-family.ts")).toEqual([]);
   });
 
-  test("board-names.ts is imported only by the family and the doctor's board check", () => {
-    const importers = all.filter((file) =>
-      importsOf(file).includes("src/core/view/board-names.ts"),
-    );
-    expect(importers).toEqual(
-      ["src/core/brain/doctor/board-check.ts", "src/core/view/board-family.ts"].toSorted(),
-    );
-  });
-
-  test("the board module's board-names.ts is imported only by the board files and the view path", () => {
+  test("the board module's board-names.ts is imported only by the board files, the family and the doctor's board check", () => {
     const importers = all.filter((file) =>
       importsOf(file).includes("src/core/board/board-names.ts"),
     );
@@ -108,14 +97,14 @@ describe("the static census", () => {
         // Reads the vault board page's names for `open`; never writes (see above).
         "src/core/board/obsidian.ts",
         "src/core/board/provenance.ts",
-        "src/core/view/board-names.ts",
+        "src/core/brain/doctor/board-check.ts",
+        "src/core/view/board-family.ts",
       ].toSorted(),
     );
   });
 
   test("the page, note and base modules import nothing of board-names.ts", () => {
-    for (const file of FAMILY_MODULES.slice(2).filter((f) => existsSync(join(ROOT, f)))) {
-      expect(importsOf(file)).not.toContain("src/core/view/board-names.ts");
+    for (const file of FAMILY_MODULES.slice(1).filter((f) => existsSync(join(ROOT, f)))) {
       expect(importsOf(file)).not.toContain("src/core/board/board-names.ts");
     }
   });

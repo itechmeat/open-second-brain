@@ -29,7 +29,7 @@ import {
   boardFamilyNames,
   isBoardFamilyPath,
   projectPageName,
-} from "../../../src/core/view/board-names.ts";
+} from "../../../src/core/board/board-names.ts";
 import {
   VIEW_BOARD_BASE,
   VIEW_BOARD_CARDS_DIR,

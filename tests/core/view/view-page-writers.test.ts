@@ -35,7 +35,7 @@ import { openStore } from "../../../src/core/store/store-open.ts";
 import { DAY_MS } from "../../../src/core/store/constants.ts";
 import { VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
-import { isInViewFolder } from "../../../src/core/view/vault-guard.ts";
+import { openRules } from "../../../src/core/rules/index.ts";
 import { claimViewWriter } from "../../../src/core/view/writer.ts";
 import { NOTE_LIFECYCLE_EFFECTS } from "../../helpers/destructive-effects.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
@@ -43,6 +43,8 @@ import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { partitionRecords, switchDevice } from "../brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { seedLogEvent, seedPreference } from "./fixtures/seed.ts";
+
+const { isInViewFolder } = await openRules().gates();
 
 const { createNote, folderLifecycle, noteLifecycle } = await openNotes().groups(
   "create",

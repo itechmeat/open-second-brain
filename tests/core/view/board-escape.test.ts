@@ -20,7 +20,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
 import { boardYamlString, escapeBoardText } from "../../../src/core/view/board-escape.ts";
-import { boardItemKey } from "../../../src/core/view/board-names.ts";
+import { boardItemKey } from "../../../src/core/board/board-names.ts";
 import { isFamilyFile, makeBoardBed, type BoardBed } from "./fixtures/board-family.ts";
 
 let bed: BoardBed | undefined;

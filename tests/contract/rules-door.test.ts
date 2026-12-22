@@ -134,35 +134,6 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     values: ["inVault", "isInViewFolder", "viewFolderRefusalFor", "viewFolderRefusalWith"],
     types: [],
   },
-  "./gates/view-names.ts": {
-    values: [
-      "VIEW_ABOUT_ME_PAGE",
-      "VIEW_DECISIONS_DIR",
-      "VIEW_DECISIONS_PAGE",
-      "VIEW_HISTORY_DIR",
-      "VIEW_PROJECTS_DIR",
-      "VIEW_PULSE_PAGE",
-      "VIEW_REPORTS_DIR",
-      "VIEW_RULES_PAGE",
-      "VIEW_SOURCES_DIR",
-      "VIEW_TOPIC_ARCHIVE_PAGE",
-      "VIEW_TOPIC_ARCHIVE_SUFFIX_SPACED",
-      "VIEW_TOPIC_PAGE",
-    ],
-    types: [],
-  },
-  "./gates/view-paths.ts": {
-    values: [
-      "RESERVED_DEVICE_NAME_RE",
-      "isRetiringPageShape",
-      "isTopicArchivePage",
-      "isTopicMainPage",
-      "pageFileInside",
-      "retiringPageFile",
-      "topicPageNames",
-    ],
-    types: [],
-  },
   "./lessons-promotion.ts": {
     values: [
       "LESSONS_APPROVALS_FILE",
@@ -532,8 +503,6 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
 const GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
   facts: [
     "./gates/repair-key.ts",
-    "./gates/view-names.ts",
-    "./gates/view-paths.ts",
     "./preference-provenance.ts",
     "./signal-archive.ts",
     "./trust/assess-rule-quality.ts",
@@ -642,6 +611,7 @@ const OPENER_TYPES: ReadonlyArray<string> = [
   "RulesRetrievalGroup",
   "RulesRecordReadsGroup",
   "RulesPinnedReadGroup",
+  "RulesPersonRulesGroup",
 ];
 
 /** The read groups: members of other groups repeated over fewer files, by the file that declares each. */
@@ -668,6 +638,9 @@ const READ_GROUPS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray
     "./expiration.ts": ["filterExpired", "isExpired"],
   },
   pinnedRead: { "./preference.ts": ["parsePinned"] },
+  personRules: {
+    "./rule-subject.ts": ["PERSON_FACETS", "foldRuleSubjects", "heldBackFromAboutMe"],
+  },
 };
 
 const sorted = (names: ReadonlyArray<string>): string[] => names.toSorted();
@@ -775,7 +748,7 @@ function innerRuleImports(
 }
 
 /** The members of the first twenty groups, each in exactly one of them. */
-const MEMBER_COUNT = 300;
+const MEMBER_COUNT = 281;
 
 describe("the door of core/rules", () => {
   test("the inventory holds the measured members", () => {

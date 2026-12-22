@@ -29,7 +29,7 @@ import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { STORE_IDENTITY_FILE } from "../../../src/core/store/constants.ts";
 import { StoreIdentityError } from "../../../src/core/store/store-open.ts";
 import * as streamRead from "../../../src/core/store/read/stream-read.ts";
-import * as viewTarget from "../../../src/core/view/target.ts";
+import * as hostConfig from "../../../src/core/config.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { item, quote, transcriptPath, writeClaudeTranscript } from "./fixtures/intake.ts";
@@ -112,7 +112,7 @@ describe("the intake (review finding 5)", () => {
       spyOn(boardRead, "configuredBoardStore"),
       spyOn(boardRead, "lookAtConfiguredBoardStore"),
       spyOn(provenance, "generatedSourceReason"),
-      spyOn(viewTarget, "configuredViewTargetDir"),
+      spyOn(hostConfig, "configuredViewTargetDir"),
       spyOn(streamRead, "readStreamRecords"),
     ];
     const files = spyFs();
@@ -142,7 +142,7 @@ describe("the intake (review finding 5)", () => {
     expect(typeof deviceState).toBe("string");
     const readers = [
       spyOn(provenance, "generatedSourceReason"),
-      spyOn(viewTarget, "configuredViewTargetDir"),
+      spyOn(hostConfig, "configuredViewTargetDir"),
       spyOn(streamRead, "readStreamRecords"),
       spyOn(boardWrite, "writeBoardRecords"),
     ];

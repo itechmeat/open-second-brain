@@ -12,7 +12,7 @@ import { delimiter, join } from "node:path";
 
 import { runBoardAction, type BoardActionRequest } from "../../../../src/core/board/actions.ts";
 import { setBrainSetting } from "../../../../src/core/brain/policy/settings-write.ts";
-import { boardFamilyNames, projectPageName } from "../../../../src/core/view/board-names.ts";
+import { boardFamilyNames, projectPageName } from "../../../../src/core/board/board-names.ts";
 import { VIEW_DEFAULT_DIR } from "../../../../src/core/view/constants.ts";
 import { bytesSum, writeRender } from "../../../../src/core/view/view-records.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";

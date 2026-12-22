@@ -10,7 +10,11 @@ import { buildRecord } from "../../../src/core/store/envelope.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
 import { TOPIC_CREATE_KIND } from "../../../src/core/topics/constants.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
-import { isTopicArchivePage, isTopicMainPage } from "../../../src/core/view/page-path.ts";
+import {
+  isTopicArchivePage,
+  isTopicMainPage,
+  RESERVED_DEVICE_NAME_RE,
+} from "../../../src/core/paths/index.ts";
 import { viewAcceptCommand } from "../../../src/core/view/corrections.ts";
 import { linkLabel } from "../../../src/core/view/pages.ts";
 import {
@@ -19,7 +23,6 @@ import {
   topicFolders,
   topicPagePath,
 } from "../../../src/core/view/topic-pages.ts";
-import { RESERVED_DEVICE_NAME_RE } from "../../../src/core/view/page-path.ts";
 import {
   capitalised,
   codePointsWhere,

@@ -97,7 +97,7 @@ import type {
   SnapshotItem,
   SnapshotSession,
 } from "../pulse/types.ts";
-import { resolveVault } from "../config.ts";
+import { resolveVault, resolveViewTarget } from "../config.ts";
 import { renameWithRetry } from "../fs-atomic.ts";
 import { sha256Hex } from "../integrity/index.ts";
 import { appendAuditRecord } from "../reliability/audit.ts";
@@ -111,10 +111,9 @@ import {
   VIEW_PAGE_EXT,
   VIEW_TEMP_PREFIX,
 } from "./constants.ts";
-import { pageFileInside } from "./page-path.ts";
+import { pageFileInside } from "../paths/index.ts";
 import { renderPulseText } from "./pulse-render.ts";
 import { sameStat, settledStat, statPage, type PageStats } from "./page-stats.ts";
-import { resolveViewTarget } from "./target.ts";
 
 const literal = renderPulseText;
 

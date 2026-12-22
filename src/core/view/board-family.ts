@@ -71,8 +71,9 @@ import {
   isBoardNoteName,
   isProjectPageFileName,
   projectPageName,
-  type BoardFamilyNames,
-} from "./board-names.ts";
+} from "../board/board-names.ts";
+import type { BoardFamilyNames } from "../board/board-names.ts";
+import { pageFileInside } from "../paths/index.ts";
 import { renderCardNote } from "./board-notes.ts";
 import { renderBoardPage, selectBoardItems, type BoardPageLevel } from "./board-page.ts";
 import { catchUpWhere, partitionRecords, withOwnRecord, type ViewCatchUp } from "./catch-up.ts";
@@ -86,7 +87,6 @@ import {
   replacePage,
   type ReplaceHooks,
 } from "./page-io.ts";
-import { pageFileInside } from "./page-path.ts";
 import { isViewInput } from "./pages.ts";
 import {
   bytesSum,

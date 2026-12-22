@@ -128,7 +128,9 @@ import {
   writePageStats,
   type PageStats,
 } from "./page-stats.ts";
-import { isTopicArchivePage, pageFileInside } from "./page-path.ts";
+import { isTopicArchivePage, pageFileInside } from "../paths/index.ts";
+import { foldViewWriter } from "../topics/writer-state.ts";
+import type { ViewTargetOrigin } from "../paths/index.ts";
 import { retirePages, type RetireContext } from "./retire.ts";
 import { topicFolders, topicPages } from "./topic-pages.ts";
 import { projectHubPages, projectHubPagesOf, weekHubs } from "./project-hubs.ts";
@@ -136,8 +138,6 @@ import { viewLinks } from "./view-links.ts";
 import { topicRules, viewHeldRecords } from "./topic-held.ts";
 import { withHeldDecisions } from "../topics/held-decisions.ts";
 import { decisionTitlesOfCatchUp } from "../topics/decision-titles.ts";
-import { foldViewWriter } from "./writer-fold.ts";
-import type { ViewTargetOrigin } from "./target.ts";
 
 export interface ViewPassOptions extends RecordOptions {
   /** The view folder; `null` when none is configured (nothing is written). */

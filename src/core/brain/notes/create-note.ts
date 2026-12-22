@@ -461,7 +461,7 @@ export function resolveNoteTarget(
   }
   // The human view folder, when it sits in the vault, is the view
   // writer's: a page edited there is read back with human authority
-  // (`core/view/vault-guard.ts`), so a note tool must not write it.
+  // (`core/rules/gates/view-guard.ts`), so a note tool must not write it.
   for (const rel of new Set([relPath, landsAt])) {
     const viewRefusal = policy.viewFolderRefusalWith(vault, rel, "the note tools", platformDirsEnv);
     if (viewRefusal !== null) throw new CreateNoteError("excluded", viewRefusal);

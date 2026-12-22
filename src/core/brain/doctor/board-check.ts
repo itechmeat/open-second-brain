@@ -28,9 +28,9 @@ import { foldSettings, settingValue } from "../../store/fold-settings.ts";
 import { readStreamRecords } from "../../store/read/stream-read.ts";
 import { inspectStore } from "../../store/store-open.ts";
 import { resolveConfiguredStoreRoot } from "../../store/store-paths.ts";
-import { chooseBoardFamilyNames, entryTaking } from "../../view/board-names.ts";
-import { VIEW_RENDER_KIND } from "../../view/constants.ts";
-import { resolveViewTarget } from "../../view/target.ts";
+import { chooseBoardFamilyNames, entryTaking } from "../../board/board-names.ts";
+import { resolveViewTarget } from "../../config.ts";
+import { VIEW_RENDER_KIND } from "../../board/constants.ts";
 import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
 import { withholdsPrivate } from "./store-check.ts";
 

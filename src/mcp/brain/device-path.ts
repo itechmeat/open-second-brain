@@ -41,7 +41,7 @@ import { realpathSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, isAbsolute, posix, relative, resolve } from "node:path";
 
-import { resolveExposeHostPaths } from "../../core/config.ts";
+import { configuredViewTargetDir, resolveExposeHostPaths } from "../../core/config.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../core/graph/transport-reach.ts";
 import { toPosix } from "../../core/path-safety.ts";
 import { deviceLocalStateRoot } from "../../core/state/layout.ts";
@@ -52,7 +52,6 @@ import {
   storesStateDir,
 } from "../../core/store/store-paths.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
-import { configuredViewTargetDir } from "../../core/view/target.ts";
 import { redactErrorForCaller } from "../error-redaction.ts";
 import { contextReach, contextVault, type ServerContext } from "../tool-contract.ts";
 import { vaultRelativeSafe } from "./shared.ts";

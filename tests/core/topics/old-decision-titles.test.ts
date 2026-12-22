@@ -30,7 +30,7 @@ import {
 } from "../../../src/core/view/catch-up.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
 import { claimSettled, claimViewWriter } from "../../../src/core/view/writer.ts";
-import { foldViewWriter } from "../../../src/core/view/writer-fold.ts";
+import { foldViewWriter } from "../../../src/core/topics/writer-state.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeFleet, type Fleet, type Machine } from "../store-migration/fixtures/fleet.ts";
 import {
