@@ -37,8 +37,8 @@ function day(iso: string): string {
 
 /**
  * `commits` by the time the digest shows for them (the author's, as
- * recorded), equal times in the order given. Append order alone would call a commit read late, into a gap or further back, the
- * newest. One without a readable time stays after the one before it.
+ * recorded), equal times in the order given. Append order alone would call
+ * a commit read late, into a gap or further back, the newest. One without a readable time stays after the one before it.
  */
 function byShownTime(commits: ReadonlyArray<GitCommitRecord>): GitCommitRecord[] {
   let last = Number.NEGATIVE_INFINITY;
