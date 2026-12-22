@@ -21,7 +21,7 @@ import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun
 import { existsSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-import { ensureBrainStore } from "../../../src/core/upkeep/init-store.ts";
+import { ensureBrainStore } from "../../../src/core/install/init-store.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { readVaultIdentity, writeVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
 import { legacyLogSeed } from "../../../src/core/brain/vault-seed.ts";
