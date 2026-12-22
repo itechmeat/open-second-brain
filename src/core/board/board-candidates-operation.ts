@@ -91,7 +91,7 @@ import {
   type IntakeQuote,
 } from "./intake.ts";
 import { readSessionTurns, type SourceTurn } from "./provenance.ts";
-import { boardHeld } from "./read.ts";
+import { boardHeld, configPathOption } from "./read.ts";
 import { hashRegularPrefix, realPathKeyLookup, realPathResolver } from "../fs/index.ts";
 import {
   OFFER_UNREAD_PASSES,
@@ -512,12 +512,17 @@ function parseAnswer(
 }
 
 /** The session's lineage root, trimmed and NFC: the vault's lineage ledger's, else the session; `null` for none. */
-function lineageRootOf(vault: string | null, session: string): string | null {
+function lineageRootOf(
+  vault: string | null,
+  session: string,
+  configPath: string | undefined,
+): string | null {
   const id = session.normalize("NFC").trim();
   if (id === "") return null;
   if (vault === null) return id;
   try {
-    const root = resolveSessionLineage({ sessionId: id }, { ledger: readLineageLedger(vault) })
+    const ledger = readLineageLedger(vault, configPathOption(configPath));
+    const root = resolveSessionLineage({ sessionId: id }, { ledger })
       .rootId.normalize("NFC")
       .trim();
     return root === "" ? null : root;
@@ -628,7 +633,7 @@ export function boardCandidatesOperation(deps: {
           path: item.body.subject,
           turns: read.turns.filter((t) => t.index >= from && t.index <= to),
           adapter: read.adapter,
-          lineageRoot: lineageRootOf(context.vault, session),
+          lineageRoot: lineageRootOf(context.vault, session, context.place.configPath),
         },
         items,
         {

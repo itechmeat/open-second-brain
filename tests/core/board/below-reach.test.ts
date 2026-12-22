@@ -104,9 +104,13 @@ describe("below local reach the board reads nothing", () => {
   });
 
   test("checkTask refuses", () => {
-    refusesUnread((store) => checkTask(d.e.vault, { session: "s-1", agent: "cli", store }), {
-      refused: REFUSAL_LOCAL_ONLY,
-    });
+    refusesUnread(
+      (store) =>
+        checkTask(d.e.vault, { session: "s-1", agent: "cli", store, configPath: undefined }),
+      {
+        refused: REFUSAL_LOCAL_ONLY,
+      },
+    );
   });
 
   test("withBoardPass leaves the summary of the pass as it is", () => {

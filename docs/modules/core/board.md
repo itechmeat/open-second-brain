@@ -26,12 +26,12 @@ One value outlives a call: the work items whose session log cannot be reached (`
 
 ## Known limits
 
-- Seven functions of other modules take a vault and no configuration, and resolve the rest themselves: `listPledges`, `listObligations`, `fulfillPledge`, `completeObligation`, `readTriggers` and `createTriggers` of `core/commitments`, and `readLineageLedger` of `core/audit`. One configuration decides for them because a command and a tool run with the scope of the configuration they were given (`withConfigFile`), and only for that reason.
+- The checkpoint of a session writes its own ledgers, and the part of a pass outside the board its digest cache and repair mark, through functions that take no configuration. A command and a tool run them in the scope of the configuration they were given (`withConfigFile`); a caller in process with no scope reaches the brain the environment names. The board itself hands its configuration to every function that reads or writes a brain, `listPledges`, `listObligations`, `fulfillPledge`, `completeObligation`, `readTriggers`, `createTriggers` and `readLineageLedger` among them.
 - A store that cannot be opened gives an empty lane fold and no error, so a pledge in quarantine is shown while the store cannot be read.
 - Importers outside keep recorded edges to inner files where they read in one synchronous call for a module that has no door yet, or where the door would raise the load of a hook or a command. `tests/contract/board-door.test.ts` pins each with its files.
 
 ## Exceptions
 
 - C1 the reach of the caller (`store/caller-reach.ts`): until no file of the board reads it and the caller passes the reach. The store reads the same scope, and two sources could disagree
-- C1 the configuration of the lane functions, of `laneVaultRoot` without a vault, of `deviceStateDirFor` and of the session ledger: until each of them takes a configuration
+- C1 the configuration of `laneVaultRoot` without a vault, of `deviceStateDirFor` and of the session ledger: until each of them takes a configuration
 - S1 the unreachable work items (`unreachedItems` in `board-candidates-operation.ts`, keyed by store id): until the composition of the server holds one board handle for its lifetime and the value becomes that handle's state

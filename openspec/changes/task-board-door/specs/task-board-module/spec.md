@@ -97,7 +97,7 @@ A function of the module that touches the configured store SHALL receive a sourc
 
 ### Requirement: One configuration decides every read and write
 
-Every read and every write of a board call SHALL use the store, the vault and the configuration its caller passed. No result SHALL depend on the scope of a request's configuration, except through the functions of other modules the contract page lists, which take no configuration.
+Every read and every write of a board call SHALL use the store, the vault and the configuration its caller passed. No read or write of the board SHALL depend on the scope of a request's configuration. A function of another module that reads or writes a brain for the board SHALL be handed that configuration, and SHALL behave as before for a caller that hands it none.
 
 #### Scenario: A decoy environment
 
@@ -109,10 +109,10 @@ Every read and every write of a board call SHALL use the store, the vault and th
 - **WHEN** a server with its own configuration closes a pledge from the board
 - **THEN** the pledge, its event and its grounds are written in the brain of that configuration only
 
-#### Scenario: The scope does nothing
+#### Scenario: No scope around the call
 
-- **WHEN** the same calls run in a copy in which the scope only calls its argument
-- **THEN** the results are the same for every call but those the contract page lists
+- **WHEN** the board is called in process, with no scope of a configuration around it, while the environment names another brain, to show, explain, check, export, close a pledge or an occurrence, or raise the due triggers
+- **THEN** the other brain stays byte-identical, nothing of it is in an answer, and a completion or a trigger lands in the brain of the configuration handed over
 
 ### Requirement: The caller passes the host values
 

@@ -31,11 +31,13 @@ import { REFUSAL_LOCAL_ONLY, REFUSAL_NEEDS_PRIVATE } from "./constants.ts";
 import { isOpen } from "./fold-card.ts";
 import type { BoardCard } from "./fold-types.ts";
 import {
+  boardConfigPath,
   boardHeld,
   boardStoreOf,
+  configPathOption,
   readBoardFold,
-  requireBoardStoreChoice,
-  type BoardStoreChoice,
+  requireBoardStoreTarget,
+  type BoardStoreTarget,
 } from "./read.ts";
 
 export type CheckOptions = {
@@ -43,7 +45,7 @@ export type CheckOptions = {
   readonly session: string;
   /** The agent whose claims and notes count. */
   readonly agent: string;
-} & BoardStoreChoice;
+} & BoardStoreTarget;
 
 /** One open card of the task, with its column and its open children. */
 export interface CheckedCard {
@@ -85,9 +87,14 @@ function rootsOf(card: BoardCard): Set<string> {
 }
 
 /** The lineage root of `session`: the ledger's, else the session itself. */
-function rootOfSession(vault: string | null, session: string): string {
+function rootOfSession(
+  vault: string | null,
+  session: string,
+  configPath: string | undefined,
+): string {
   if (vault === null) return session;
-  return resolveSessionLineage({ sessionId: session }, { ledger: readLineageLedger(vault) }).rootId;
+  const ledger = readLineageLedger(vault, configPathOption(configPath));
+  return resolveSessionLineage({ sessionId: session }, { ledger }).rootId;
 }
 
 /**
@@ -96,17 +103,18 @@ function rootOfSession(vault: string | null, session: string): string {
  * its own root.
  */
 export function checkTask(vault: string | null, options: CheckOptions): CheckTaskAnswer {
-  requireBoardStoreChoice(options, "checkTask");
+  requireBoardStoreTarget(options, "checkTask");
   if (privateWithheld()) return { refused: REFUSAL_LOCAL_ONLY };
   const store = boardStoreOf(options);
   if (store === null || !boardHeld(store)) return { refused: REFUSAL_NEEDS_PRIVATE };
   const read = readBoardFold(vault, { store });
   if ("refused" in read) return { refused: REFUSAL_LOCAL_ONLY };
   const cards = [...read.fold.cards.values()];
-  const root = rootOfSession(vault, options.session);
+  const configPath = boardConfigPath(options);
+  const root = rootOfSession(vault, options.session, configPath);
   const roots = new Map<string, string>();
   const inLineage = (session: string): boolean => {
-    if (!roots.has(session)) roots.set(session, rootOfSession(vault, session));
+    if (!roots.has(session)) roots.set(session, rootOfSession(vault, session, configPath));
     return roots.get(session) === root;
   };
   const why = new Map<string, string[]>();

@@ -108,6 +108,7 @@ describe("a hidden item answers unknown-target (review of WP3 and WP5, findings 
       topics: foldTopics([]),
       windows: { doneDays: 7, leadDays: 3 },
       now: new Date(),
+      configPath: undefined,
     };
     expect(
       explainItem(e.vault, occurrence.identity, {

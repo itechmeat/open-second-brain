@@ -26,7 +26,7 @@ import {
   type BoardLevel,
 } from "./projection.ts";
 import { boardHeader, selectSlice, type SliceAnswer } from "./slices.ts";
-import { boardConfigPath, type BoardConfiguration } from "./read.ts";
+import { boardConfigPath, configPathOption, type BoardConfiguration } from "./read.ts";
 import type { BoardSlice } from "./constants.ts";
 
 /** Who reads, and when: what a projection needs of its caller. */
@@ -111,9 +111,11 @@ function counterpartiesOf(
 ): Map<string, ReadonlyArray<string>> {
   try {
     return new Map(
-      listPledges(laneVaultRoot(vault), { now: context.now, readable: context.readable }).map(
-        (p) => [`pledge:${p.slug}`, p.counterparties],
-      ),
+      listPledges(laneVaultRoot(vault), {
+        now: context.now,
+        readable: context.readable,
+        ...configPathOption(boardConfigPath(context)),
+      }).map((p) => [`pledge:${p.slug}`, p.counterparties]),
     );
   } catch {
     return new Map();

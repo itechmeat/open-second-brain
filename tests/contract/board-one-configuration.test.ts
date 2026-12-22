@@ -3,7 +3,9 @@
  * started for one brain while the environment names another: whichever
  * surface asks for the board, the other brain lends nothing to an answer and
  * stays as it is to the byte. The board tool's `show` and `close` are held
- * in `tests/mcp/board-two-configurations.test.ts`.
+ * in `tests/mcp/board-two-configurations.test.ts`. A server runs each call in
+ * the scope of its configuration; the calls with no scope around them are held
+ * in `tests/core/board/in-process-configuration.test.ts`.
  */
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 

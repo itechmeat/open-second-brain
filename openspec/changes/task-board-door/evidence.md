@@ -41,7 +41,11 @@ The same run after the store source of slice 3.3:
 
 The morning brief and the digest no longer show it. `completeObligation` and `listPledges` take no configuration and stand on the list of Decision 4.
 
-The last run, with the module declared and the pass handed over, gives the same list on both brains and nothing more. Each call on it is a function of another module that takes no configuration: the lane functions the contract page names, and the ledgers of the checkpoint and the part of the pass outside the board.
+The last run before the lane functions took a configuration, with the module declared and the pass handed over, gave the same list on both brains and nothing more.
+
+A server opens the scope for each of its calls, so the run through a server is green with and without this fault: it shows that a request is safe, not that the path is handed on. `tests/core/board/in-process-configuration.test.ts` calls the board with no scope around it, and `triggers.test.ts` the due triggers. Before the lane functions took a path, 12 of its 20 cases failed: on a brain that keeps its pages the close of a pledge, the close of an occurrence and the due triggers wrote to the other brain; on a brain served from the store the same three did, `show`, the owed slice, `export` and the brief of today showed it, `check` wrote its seen shards, and `why` did not find the pledge. All 20 pass since.
+
+Still without a path, outside the board: the ledgers of the checkpoint, and the digest cache and the repair mark of a pass.
 
 ## Observations
 

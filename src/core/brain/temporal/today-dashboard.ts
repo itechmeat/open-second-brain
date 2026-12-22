@@ -264,9 +264,10 @@ function computeSection<T>(
 function buildObligationsSection(
   vault: string,
   now: Date,
+  configPath: string,
   readable: TodayDashboardOptions["readable"],
 ): TodayDashboardObligationsSection {
-  const listed = listObligations(vault, { now });
+  const listed = listObligations(vault, { now, configPath });
   const shown =
     readable === undefined
       ? listed
@@ -291,10 +292,12 @@ function buildObligationsSection(
 function buildPledgesSection(
   vault: string,
   now: Date,
+  configPath: string,
   readable: TodayDashboardOptions["readable"],
 ): TodayDashboardPledgesSection {
   const listed: ReadonlyArray<PledgeListItem> = listPledges(vault, {
     now,
+    configPath,
     ...(readable === undefined ? {} : { readable }),
   });
   const items = listed.map((p) =>
@@ -556,13 +559,13 @@ export function buildTodayDashboard(vault: string, opts: TodayDashboardOptions):
   const obligations = computeSection(
     "obligations",
     errors,
-    () => buildObligationsSection(vault, opts.now, opts.readable),
+    () => buildObligationsSection(vault, opts.now, opts.configPath, opts.readable),
     EMPTY_OBLIGATIONS_SECTION,
   );
   const pledges = computeSection(
     "pledges",
     errors,
-    () => buildPledgesSection(vault, opts.now, opts.readable),
+    () => buildPledgesSection(vault, opts.now, opts.configPath, opts.readable),
     EMPTY_PLEDGES_SECTION,
   );
   const openLoops = computeSection(

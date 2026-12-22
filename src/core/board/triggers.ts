@@ -61,6 +61,7 @@ import {
   boardConfigPath,
   boardHeld,
   boardStoreOf,
+  configPathOption,
   requireBoardStoreTarget,
   type BoardStoreTarget,
 } from "./read.ts";
@@ -162,6 +163,7 @@ export function raiseDueTriggers(
   const store = boardStoreOf(options);
   if (store === null || !boardHeld(store)) return { refused: REFUSAL_NEEDS_PRIVATE };
   const now = new Date(nowMs);
+  const config = configPathOption(boardConfigPath(options));
   const today = now.toISOString().slice(0, 10);
   // The view's rule: the shared projected items, no `board` record (L5).
   const board = buildBoard(vault, {
@@ -177,7 +179,7 @@ export function raiseDueTriggers(
   });
   if ("refused" in board) return { refused: REFUSAL_NEEDS_PRIVATE };
   const last = dayAfter(today, boardDueSoonDays(store));
-  const scan = readTriggers(vault, { now });
+  const scan = readTriggers(vault, { now, ...config });
   // A page that cannot be read may hold the key of an acted trigger, or one
   // created today: raise nothing until it reads again (review of WP11).
   if (scan.unreadable.length > 0) {
@@ -200,5 +202,5 @@ export function raiseDueTriggers(
     .slice(0, room)
     .map((item) => candidateOf(item, today));
   if (offered.length === 0) return { created: [], skipped: [], unreadable: [] };
-  return createTriggers(vault, offered, { now, maxPerKind: offered.length });
+  return createTriggers(vault, offered, { now, maxPerKind: offered.length, ...config });
 }

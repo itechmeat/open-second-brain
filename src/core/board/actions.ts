@@ -389,6 +389,7 @@ function whyAnswer(
     windows: projectionWindows(store),
     readable: context.readable,
     now: context.now,
+    configPath: context.source.configPath,
   });
   if (!answer.found) {
     return refused(request.action, ...missingTarget(identity, partialOf(board)));
@@ -600,6 +601,7 @@ function checkAnswer(
     session,
     agent: text(request.agent) ?? context.agent,
     store,
+    source: context.source,
   });
   if ("refused" in answer) {
     return refused(

@@ -43,6 +43,7 @@ import { TOPIC_STREAM } from "../topics/constants.ts";
 import { foldTopics, type TopicFold } from "../topics/fold.ts";
 import { parseFrontmatterText } from "../vault.ts";
 import { BOARD_SETTINGS, MissingOperationError } from "../paths/index.ts";
+import { configPathOption } from "./read.ts";
 import type { ObligationSource, PledgeSource, ProjectionWindows } from "./projection-rows.ts";
 
 /** A store the projection reads: its root and the partitions this machine holds. */
@@ -103,7 +104,12 @@ export function localProjectedSources(
   const quarantined = laneQuarantine(configPath);
   let pledges: PledgeSource[] = [];
   try {
-    pledges = listPledges(root, { now, readable, includeFulfilled: true })
+    pledges = listPledges(root, {
+      now,
+      readable,
+      includeFulfilled: true,
+      ...configPathOption(configPath),
+    })
       .filter((item) => !quarantined.has(laneTarget("pledges", item.slug)))
       .map((item) => ({
         slug: item.slug,
@@ -117,7 +123,7 @@ export function localProjectedSources(
   }
   let obligations: ObligationSource[] = [];
   try {
-    obligations = listObligations(root, { now })
+    obligations = listObligations(root, { now, ...configPathOption(configPath) })
       .filter((item) => readable(obligationStemRel(item.slug)))
       .filter((item) => !quarantined.has(laneTarget("obligations", item.slug)))
       .map((item) => {

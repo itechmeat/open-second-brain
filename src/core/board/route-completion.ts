@@ -199,9 +199,13 @@ function withGrounds(
   return lost === null ? "done" : { done: true, groundsNotRecorded: lost };
 }
 
-function completePledge(vault: string | null, slug: string): CompleteItemAnswer {
+function completePledge(
+  vault: string | null,
+  slug: string,
+  configPath: string | undefined,
+): CompleteItemAnswer {
   try {
-    fulfillPledge(laneVaultRoot(vault), { slug });
+    fulfillPledge(laneVaultRoot(vault), { slug, ...configPathOption(configPath) });
   } catch (err) {
     if (err instanceof PledgeAlreadyFulfilledError) return "already-done";
     const refusal = laneRefusal(err);
@@ -217,9 +221,14 @@ function completeOccurrence(
   vault: string | null,
   slug: string,
   occurrence: string,
+  configPath: string | undefined,
 ): CompleteItemAnswer {
   try {
-    completeObligation(laneVaultRoot(vault), { slug, occurrence });
+    completeObligation(laneVaultRoot(vault), {
+      slug,
+      occurrence,
+      ...configPathOption(configPath),
+    });
   } catch (err) {
     if (err instanceof ObligationOccurrenceDone) return "already-done";
     const refusal = laneRefusal(err);
@@ -432,7 +441,7 @@ export function completeItem(
   }
   const answer =
     projected.kind === "pledge"
-      ? completePledge(vault, projected.slug)
-      : completeOccurrence(vault, projected.slug, projected.occurrence);
+      ? completePledge(vault, projected.slug, source.configPath)
+      : completeOccurrence(vault, projected.slug, projected.occurrence, source.configPath);
   return withGrounds(answer, vault, identity, options, agent);
 }

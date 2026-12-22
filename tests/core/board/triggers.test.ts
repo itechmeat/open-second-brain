@@ -20,7 +20,9 @@ import { readTriggers, transitionTrigger } from "../../../src/core/commitments/t
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { withOperationPrivacy } from "../../../src/core/store/operation-scope.ts";
 import { switchDevice } from "../brain/store-only/fixtures.ts";
-import { ok } from "./fixtures/actions.ts";
+import { boardStoreSource } from "../../../src/core/runtime/board-store.ts";
+import { dayFromToday, ok } from "./fixtures/actions.ts";
+import { changedIn, makeTwoBoards, wordOf } from "./fixtures/two-boards.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import {
   card,
@@ -299,3 +301,19 @@ describe("raiseDueTriggers (11.3)", () => {
     }
   });
 });
+
+for (const stored of [false, true]) {
+  test(`the triggers land in the brain of the configuration handed over (${stored ? "served from the store" : "keeping its pages"})`, async () => {
+    // The environment names the other brain, and no scope covers for a missing path.
+    const two = makeTwoBoards({ switched: stored, day: dayFromToday(1) });
+    env = two.env;
+    const { own, other } = two;
+    const changed = await changedIn(two, other, () =>
+      raiseDueTriggers(own.vault, Date.now(), { source: boardStoreSource(own.config) }),
+    );
+    expect(changed).toEqual([]);
+    const { records } = readTriggers(own.vault, { now: new Date(), configPath: own.config });
+    expect(records.map((record) => record.kind)).toContain("board_due");
+    expect(JSON.stringify(records)).not.toContain(wordOf("other"));
+  });
+}
