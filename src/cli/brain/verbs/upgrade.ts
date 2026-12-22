@@ -185,8 +185,18 @@ export async function cmdBrainUpgrade(argv: string[]): Promise<number> {
   if (plan.pending === 0) {
     // Nothing left for the automatic upgrade to retry either.
     clearSelfHealUpgradeFailure(vault);
+    const byHand = plan.files.filter((f) => f.notRepaired !== undefined);
     if (flags["json"]) {
-      okJson({ run_id: "", snapshot_path: "", files_updated: [] });
+      okJson({
+        run_id: "",
+        snapshot_path: "",
+        files_updated: [],
+        ...(byHand.length > 0
+          ? { not_repaired: byHand.map((f) => ({ path: f.path, reason: f.notRepaired })) }
+          : {}),
+      });
+    } else if (byHand.length > 0) {
+      printUpgradePlanText({ ...plan, files: byHand });
     } else {
       ok("upgrade: nothing to do; all managed files match the current release.");
     }

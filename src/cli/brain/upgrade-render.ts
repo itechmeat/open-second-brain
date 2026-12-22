@@ -65,7 +65,9 @@ export function printUpgradePlanText(plan: UpgradePlan): void {
     info(`  ${f.path}: update (${from} → ${f.after.length} bytes)`);
     info(renderUnifiedDiff(f.before ?? "", f.after, f.path));
   }
-  if (plan.pending === 0 && plan.errors === 0) {
+  const byHand = plan.files.filter((f) => f.notRepaired !== undefined).length;
+  if (byHand > 0) info(`upgrade: ${byHand} page(s) need a repair by hand.`);
+  if (plan.pending === 0 && plan.errors === 0 && byHand === 0) {
     ok("upgrade: all managed files match the current release.");
   } else if (plan.pending > 0) {
     ok(`upgrade: ${plan.pending} pending update(s); re-run with --apply --yes when ready.`);
