@@ -203,6 +203,8 @@ export type RemovalResult =
       readonly pending: ReadonlyArray<string>;
       /** Legacy items the store cannot take on this machine. */
       readonly held_back: number;
+      /** As in a finished removal: the tree went back, the replaced versions stay there. */
+      readonly replaced?: string;
       /** The store partitions this machine does not hold. */
       readonly missing: ReadonlyArray<StorePartition>;
     }
@@ -339,6 +341,18 @@ function moveAcross(from: string, to: string, staging: string, replaced: string)
 /** Where the versions a move of `archive` replaces are kept: beside it. */
 const replacedBeside = (archive: string): string => `${archive}.replaced`;
 
+/** That folder when it holds a file, else undefined. */
+function replacedKept(archive: string): string | undefined {
+  const replaced = replacedBeside(archive);
+  return existsSync(replaced) && !holdsNoFile(replaced) ? replaced : undefined;
+}
+
+/** What an error adds to name that folder, once it holds a file. */
+function replacedNote(archive: string): string {
+  const replaced = replacedKept(archive);
+  return replaced === undefined ? "" : `; the versions the move replaced are kept in ${replaced}`;
+}
+
 /**
  * Move the root `from` to `to`, one of them in `archive`; across file
  * systems, copy, verify and remove (`moveAcross`). So too when `to` is
@@ -361,6 +375,9 @@ function moveTree(from: string, to: string, archive: string, staging: string): v
 
 /** Where a file put back into the vault from another file system is copied first. */
 const putBackStaging = (vault: string): string => join(vault, ".open-second-brain-put-back.tmp");
+
+/** Where a file moved into `archive` from another file system is copied first. */
+const archiveStaging = (archive: string): string => `${archive}.partial`;
 
 /**
  * Refuse a resumed removal while the vault holds a file that is its
@@ -401,12 +418,14 @@ function heldBackRefusal(
   store: StoreHandle,
   heldBack: number,
   pending: ReadonlyArray<string>,
+  replaced?: string,
 ): RemovalResult {
   return {
     removed: false,
     reason: "held-back",
     pending,
     held_back: heldBack,
+    ...(replaced === undefined ? {} : { replaced }),
     missing: STORE_PARTITIONS.filter((p) => !store.partitions.has(p)),
   };
 }
@@ -432,7 +451,8 @@ function putBack(vault: string, archive: string, journal: string): void {
   if (blocked.length > 0) {
     throw new Error(
       `the legacy tree could not be put back from ${archive}: the vault holds ` +
-        `${blocked.join(", ")} again; move them back by hand, then run the removal again`,
+        `${blocked.join(", ")} again; move them back by hand, then run the removal again` +
+        replacedNote(archive),
     );
   }
   rmSync(journal, { force: true });
@@ -628,7 +648,10 @@ function removeUnderGate(
   const { catalogue, roots, resumed } = plan;
   if (resumed !== null) {
     refuseCutShort(vault, resumed.archive, roots, catalogue);
-    rmSync(putBackStaging(vault), { force: true });
+    // Half a copy of a file, when the stopped run was in the middle of one.
+    for (const staging of [putBackStaging(vault), archiveStaging(resumed.archive)]) {
+      rmSync(staging, { force: true });
+    }
   }
   // The tree's marker, or, once the tree left with it, the id this
   // machine's migration backup recorded of this same vault.
@@ -689,7 +712,12 @@ function removeUnderGate(
   // would be its only copy. A resumed removal puts back what it moved.
   if (transition.held_back > 0) {
     if (resumed !== null) putBack(vault, resumed.archive, journal);
-    return heldBackRefusal(store, transition.held_back, pending);
+    return heldBackRefusal(
+      store,
+      transition.held_back,
+      pending,
+      resumed === null ? undefined : replacedKept(resumed.archive),
+    );
   }
 
   const at = resumed?.at ?? (options.now ?? new Date()).toISOString();
@@ -707,7 +735,7 @@ function removeUnderGate(
     atomicWriteFileSync(journal, `${JSON.stringify(entry)}\n`);
   }
   for (const top of roots) {
-    moveTree(join(vault, top), join(archive, top), archive, `${archive}.partial`);
+    moveTree(join(vault, top), join(archive, top), archive, archiveStaging(archive));
   }
   // Every root in the archive, a resumed run's earlier moves included.
   const moved = readdirSync(archive).toSorted();
@@ -721,7 +749,7 @@ function removeUnderGate(
   });
   if (final.held_back > 0) {
     putBack(vault, archive, journal);
-    return heldBackRefusal(store, final.held_back, pending);
+    return heldBackRefusal(store, final.held_back, pending, replacedKept(archive));
   }
   // A legacy writer that opened a file before the move keeps appending to
   // it in the archive (POSIX moves an open file with its handle). Recording
@@ -731,13 +759,15 @@ function removeUnderGate(
     putBack(vault, archive, journal);
     throw new Error(
       `the moved legacy tree kept changing through ${final.passes} import passes; it was put ` +
-        "back. Run the removal again once the machines on the old release are quiet",
+        "back. Run the removal again once the machines on the old release are quiet" +
+        replacedNote(archive),
     );
   }
   const skipped = dropRebuildable(vault, archive, catalogue);
   // An index the move replaced is as rebuildable as the one it left out.
   const replaced = replacedBeside(archive);
   if (existsSync(replaced)) dropRebuildable(vault, replaced, catalogue);
+  const kept = replacedKept(archive);
   appendRecord(store, {
     partition: "shared",
     stream: MIGRATION_STREAM,
@@ -778,7 +808,7 @@ function removeUnderGate(
   return {
     removed: true,
     archive,
-    ...(existsSync(replaced) && !holdsNoFile(replaced) ? { replaced } : {}),
+    ...(kept === undefined ? {} : { replaced: kept }),
     moved,
     skipped: skipped.map((s) => s.path),
     skipped_sizes: skipped.toSorted((x, y) => y.bytes - x.bytes || x.path.localeCompare(y.path)),

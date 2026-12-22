@@ -346,7 +346,10 @@ function stateOf(result: RemovalResult, at: string): AutoRemovalState {
         outcome: "refused",
         reason:
           `${result.held_back} legacy item(s) belong to the ${result.missing.join(", ")} ` +
-          "partition of the brain store, which this machine does not hold",
+          "partition of the brain store, which this machine does not hold" +
+          (result.replaced === undefined
+            ? ""
+            : `; versions of files an earlier run replaced are kept in ${result.replaced}`),
       };
   }
 }

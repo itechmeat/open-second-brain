@@ -44,7 +44,7 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 const AT = "2026-11-08T10:00:00.000Z";
 const PAGE = "Brain/preferences/pref-open.md";
 const LATE = "Brain/inbox/2026-11-08-secret.md";
-/** Every how many changes a run is stopped; 1 stops at every one. */
+/** Every how many changes a run is stopped, to bound the time; 1 stops at every one. */
 const STEP = 17;
 const ROOTS = ["Brain", ".open-second-brain"];
 
@@ -206,7 +206,7 @@ test("on one volume, a root sync created again is merged into the archive", () =
   expect(readFileSync(at(result.replaced!, PAGE), "utf8")).toBe(r.before.get(PAGE)!);
 });
 
-test("a removal across volumes stopped at each change, twice, then finished", () => {
+test("a removal across volumes stopped at points all through it, twice, then finished", () => {
   const whole = ready();
   const { result } = remove(whole);
   expectRemoved(whole, result);
@@ -260,7 +260,7 @@ describe("a tree put back into the vault across volumes", () => {
     return { ...r, before };
   };
 
-  test("stopped at each change, twice, then run again", () => {
+  test("stopped at points all through it, twice, then run again", () => {
     let reached = 0;
     for (let step = 1; ; step += STEP) {
       const r = heldBack();
@@ -287,7 +287,13 @@ describe("a tree put back into the vault across volumes", () => {
   test("a page written in the vault since stays, beside the version it replaced", () => {
     const r = heldBack();
     r.a.write(PAGE, "written since\n");
-    expect(remove(r).result).toMatchObject({ removed: false, reason: "held-back" });
+    // Half a copy the stopped run was making is not left behind either.
+    writeFileSync(`${r.archive}.partial`, "half");
+    const result = remove(r).result;
+    expect(result).toMatchObject({ removed: false, reason: "held-back" });
+    if (result?.removed !== false || result.reason !== "held-back") throw new Error("not held");
+    expect(readFileSync(at(result.replaced!, PAGE), "utf8")).toBe(r.before.get(PAGE)!);
+    expect(existsSync(`${r.archive}.partial`)).toBe(false);
     expect(lost(r, new Map([...r.before, [PAGE, "written since\n"]]))).toEqual([]);
     const kept = filesBelow(dirname(r.archive)).map((path) => readFileSync(path, "utf8"));
     expect(kept).toContain(r.before.get(PAGE)!);

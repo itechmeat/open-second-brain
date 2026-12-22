@@ -2402,9 +2402,10 @@ An interrupted removal is finished by running the same command again, also
 when the archive is on another volume than the vault, or when sync brought
 the tree back in the meantime. A version of a file it has to replace is kept
 beside the archive, in the folder of the same name ending in `.replaced`,
-and the report names that folder (`replaced` in `--json`). It refuses, and moves nothing, while a file in the
-vault is its archived version cut short: that is half a copy or your own
-edit, and the message says how to keep either.
+and the report names that folder (`replaced` in `--json`), also when the
+tree has to go back into the vault. It refuses, and moves nothing, while a
+file in the vault is its archived version cut short: that is half a copy or
+your own edit, and the message says how to keep either.
 
 `o2b store device list` shows every device the store knows: its id, its
 last record, and whether it switched, is still on the `legacy` layout, or

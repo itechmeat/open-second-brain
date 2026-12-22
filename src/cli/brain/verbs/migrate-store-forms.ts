@@ -148,7 +148,10 @@ function keptBecause(result: KeptResult): string {
         `${result.held_back} legacy item(s) belong to the ${result.missing.join(", ")} ` +
         "partition of the brain store, which this machine does not hold, and the legacy tree " +
         "is their only copy; nothing was moved, even with --force. Bring that partition here, " +
-        "or remove the tree on a machine that holds it"
+        "or remove the tree on a machine that holds it" +
+        (result.replaced === undefined
+          ? ""
+          : `. Versions of files an interrupted removal replaced are kept in ${result.replaced}`)
       );
     case "not-switched":
       return "this machine has not switched to the brain store; run the migration first";
