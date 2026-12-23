@@ -59,6 +59,12 @@ test("a local outcome cannot be served to a caller that established nothing", ()
   );
 });
 
+test("a row written before the reader rule was versioned is served at local reach only", () => {
+  // The keys the version before the rule entered the key gave these two requests.
+  expect(buildCacheKey(opts({ transportReach: "remote" }), "p", "fp")).not.toBe("3403eadb");
+  expect(buildCacheKey(opts({ transportReach: "local" }), "p", "fp")).toBe("dd1fa42a");
+});
+
 test("an any-mode search keys apart from the strict default", () => {
   expect(buildCacheKey(opts({ query: "alpha beta", matchMode: "any" }), "p", "fp")).not.toBe(
     buildCacheKey(opts({ query: "alpha beta" }), "p", "fp"),

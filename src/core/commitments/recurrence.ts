@@ -62,6 +62,7 @@ const DEFAULT_THRESHOLDS: RecurrenceThresholds = {
 export function applyRecurrenceEvidence(
   vault: string,
   input: RecurrenceEventInput,
+  opts: RecurrenceReadOptions = {},
 ): RecurrenceEntry | null {
   appendEvent(vault, {
     kind: "support",
@@ -71,7 +72,7 @@ export function applyRecurrenceEvidence(
     action: input.action,
     at: input.at ?? new Date().toISOString(),
   });
-  return getRecurrenceEntry(vault, input.contentHash);
+  return getRecurrenceEntry(vault, input.contentHash, DEFAULT_THRESHOLDS, opts);
 }
 
 export function purgeRecurrenceSource(vault: string, sourceId: string, at?: string): void {
@@ -86,10 +87,12 @@ export function getRecurrenceEntry(
   vault: string,
   contentHash: string,
   thresholds: RecurrenceThresholds = DEFAULT_THRESHOLDS,
+  opts: RecurrenceReadOptions = {},
 ): RecurrenceEntry | null {
   return (
-    listRecurrenceEntries(vault, thresholds).find((entry) => entry.contentHash === contentHash) ??
-    null
+    listRecurrenceEntries(vault, thresholds, opts).find(
+      (entry) => entry.contentHash === contentHash,
+    ) ?? null
   );
 }
 

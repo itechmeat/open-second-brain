@@ -16,6 +16,7 @@ import {
 import { reachView } from "../../core/brain/reach-view.ts";
 import { namesNoPage } from "./reach-readable.ts";
 import { contextReach } from "../tool-contract.ts";
+import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { buildTimelineIndex } from "../../core/brain/temporal/build-index.ts";
 import { selectEvents } from "../../core/brain/temporal/select-events.ts";
@@ -293,7 +294,10 @@ async function toolBrainAttentionFlows(
 ): Promise<Record<string, unknown>> {
   const operation = requiredStringArg("brain_attention_flows", args, "operation");
   const readable = readableAtContextReachOrUndefined(ctx);
-  const atReach = readable === undefined ? {} : { readable };
+  const atReach = {
+    ...(readable === undefined ? {} : { readable }),
+    withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
+  };
   if (operation === "list") {
     const flows = listAttentionFlows(ctx.vault, readable);
     return { total: flows.length, flows };

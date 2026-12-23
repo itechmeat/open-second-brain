@@ -101,6 +101,11 @@ export interface AttentionFlowEvaluationOptions {
    * procedure it may not read is left out. Absent, all are named.
    */
   readonly readable?: (path: string) => boolean;
+  /**
+   * The caller is below local reach: a recurring item is counted without
+   * the evidence of a private source.
+   */
+  readonly withholdsPrivate?: boolean;
 }
 
 export interface AttentionFlowEvaluation {
@@ -200,7 +205,9 @@ export function evaluateAttentionFlow(
       continue;
     }
     if (action === "high_recurrence") {
-      const items = listRecurrenceEntries(vault)
+      const items = listRecurrenceEntries(vault, undefined, {
+        excludePrivateEvents: options.withholdsPrivate === true,
+      })
         .filter((entry) => entry.supportCount >= 3)
         .map((entry) => `${entry.contentHash} (${entry.supportCount})`);
       sections.push({ action, items: Object.freeze(items) });

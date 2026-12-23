@@ -174,6 +174,8 @@ export interface PlanSkillPageDraftsOptions {
 
 export interface CommitSkillPageDraftOptions {
   readonly now: Date;
+  /** May the caller read this vault page? One it may not answers as absent. */
+  readonly readable?: (path: string) => boolean;
 }
 
 // ----- The semantic rule the descriptor language cannot express -------------
@@ -374,7 +376,7 @@ export function commitSkillPageDraft(
       `page path is not inside the vault: ${rel} (${(err as Error).message})`,
     );
   }
-  if (!existsSync(abs)) {
+  if (!existsSync(abs) || opts.readable?.(toPosixRel(vault, abs)) === false) {
     throw new SkillPageDraftError(`no such vault page: ${rel}`);
   }
   // Structure first, then the rules a descriptor cannot state. Nothing is
