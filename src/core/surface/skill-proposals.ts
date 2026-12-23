@@ -4,6 +4,8 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { machineStatePath } from "../state/machine-state.ts";
 
+import { remoteDenyVisibilityTokens } from "../paths/index.ts";
+import type { FrontmatterMap } from "../types.ts";
 import { slugify } from "../vault.ts";
 import { resolveSkillsDir } from "../config.ts";
 import { SKILL_FILE_NAME } from "./skills.ts";
@@ -78,6 +80,7 @@ import {
   listLaneFiles,
   parseLanePage,
   removeLanePage,
+  withHeldFields,
   writeLanePage,
   writeLaneText,
   readLaneFile,
@@ -1237,6 +1240,19 @@ export function acceptSkillProposal(
       ...(skillDraft !== null ? { skillsRoot } : {}),
     };
     writeSkillAcceptJournal(vault, journal);
+    // What the procedure or skill says is what the proposal says: it is
+    // reserved as the proposal is.
+    const reserved = remoteDenyVisibilityTokens(fm);
+    const reservation: FrontmatterMap = reserved.length > 0 ? { visibility: [...reserved] } : {};
+    // A rewrite replaces the skill's text and triggers, not the fields its
+    // owner added to it.
+    const withSkillFields = (fields: FrontmatterMap): FrontmatterMap =>
+      isRewrite
+        ? withHeldFields(vault, materializedPath, fields, [
+            SKILL_TRIGGERS_KEY,
+            ...SKILL_CONTRACT_FIELDS.map(([, key]) => key),
+          ])
+        : fields;
 
     try {
       writeLanePage(
@@ -1292,6 +1308,7 @@ export function acceptSkillProposal(
             created_at: now,
             updated_at: now,
             status: "active",
+            ...reservation,
             ...contract,
           },
           renderAcceptedProcedureBody(id, body),
@@ -1316,7 +1333,7 @@ export function acceptSkillProposal(
         writeLanePage(
           vault,
           materializedPath,
-          {
+          withSkillFields({
             name: skillDraft.name,
             [SKILL_DESCRIPTION_KEY]: skillDraft.description,
             ...(skillDraft.triggers.length > 0
@@ -1326,8 +1343,9 @@ export function acceptSkillProposal(
             version,
             created_at: now,
             updated_at: now,
+            ...reservation,
             ...contract,
-          },
+          }),
           renderAcceptedSkillBody(id, skillDraft.name, body),
           { overwrite: isRewrite, existsErrorKind: "skill" },
         );

@@ -107,6 +107,22 @@ test("initial ingest stores commits, tags, release edges, watermark, and digest"
   expect(digest).toContain("src/a.ts");
 });
 
+test("a digest a person reserved stays reserved through the next ingest", () => {
+  commitFile("a.txt", "1", "one");
+  const { repoKey: key } = ingestGitHistory(vault, repo);
+  const path = join(gitStoreDir(vault, key), "digest.md");
+  writeFileSync(
+    path,
+    readFileSync(path, "utf8").replace("---\n", "---\nvisibility: private\nhouse_key: kept\n"),
+  );
+  commitFile("b.txt", "2", "two");
+  ingestGitHistory(vault, repo);
+  const digest = readFileSync(path, "utf8");
+  expect(digest).toContain("two");
+  expect(digest).toContain("\nvisibility: private\n");
+  expect(digest).toContain("\nhouse_key: kept\n");
+});
+
 test("incremental ingest appends only new commits and advances the watermark", () => {
   commitFile("a.txt", "1", "one");
   const first = ingestGitHistory(vault, repo);

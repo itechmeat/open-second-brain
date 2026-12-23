@@ -40,7 +40,12 @@ import type {
   SchemaPack,
 } from "../../claims/index.ts";
 import { OPERATION, progressCounter, withProgress, type ProgressCounter } from "../progress.ts";
-import { assertLaneWrite, readLaneText, writeLaneText } from "../../store/lane-pages.ts";
+import {
+  assertLaneWrite,
+  readLaneText,
+  rewriteLaneText,
+  writeLaneText,
+} from "../../store/lane-pages.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 
 export const BRIDGE_DEFAULT_MIN_SIMILARITY = 0.8;
@@ -262,7 +267,7 @@ export function writeBridgeProposals(
     },
     lines.join("\n"),
   );
-  writeLaneText(vault, path, content);
+  rewriteLaneText(vault, path, content);
   return path;
 }
 

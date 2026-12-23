@@ -36,7 +36,7 @@ import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { dirname } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import { parseFrontmatter } from "../vault.ts";
+import { keepHeldFieldsInText, parseFrontmatter } from "../vault.ts";
 import { readGeneratedAt } from "./active.ts";
 import { readerRefView, type ArtifactRefView } from "../brain/artifact-ref-view.ts";
 import { storeRecordRefView } from "./store-record-visibility.ts";
@@ -531,7 +531,7 @@ export function regenerateLessons(
   if (changed) {
     // The device-local cache directory of a store-only machine may not exist yet.
     if (digestsRenderedOnDemand(vault)) mkdirSync(dirname(path), { recursive: true });
-    atomicWriteFileSync(path, rendered.document);
+    atomicWriteFileSync(path, keepHeldFieldsInText(parseFrontmatter(path)[0], rendered.document));
   }
   return { path, changed, counts: rendered.counts };
 }

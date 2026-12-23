@@ -26,9 +26,10 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import type { FrontmatterMap } from "../../types.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
-import { formatFrontmatter, parseFrontmatterText } from "../../vault.ts";
+import { formatFrontmatter, keepHeldFields, parseFrontmatterText } from "../../vault.ts";
 import type { StorePartition } from "../../store/constants.ts";
 import { readPreferences } from "../../store/read/preferences.ts";
 import { preferencePageProse } from "../../rules/preference-body.ts";
@@ -101,7 +102,9 @@ function apply(
     written_by_model: answer.model,
     written_by_item: item.id,
   };
-  const fields = item.partition === "private" ? { ...authored, visibility: "private" } : authored;
+  const answered: FrontmatterMap =
+    item.partition === "private" ? { ...authored, visibility: "private" } : authored;
+  let held: FrontmatterMap = {};
   // A backslash separates folders on Windows, so there `..\` climbs too; no
   // path the pass writes carries one.
   if (/(?:^|\/)\.\.(?:\/|$)|\\/.test(target) || !target.startsWith("Brain/rollups/")) {
@@ -113,6 +116,7 @@ function apply(
   if (inStore) {
     const existing = readLanePage(vault, abs, context.configPath);
     if (existing?.frontmatter["written_by_item"] === item.id) return [target];
+    held = existing?.frontmatter ?? {};
   } else if (context.vault === null) {
     throw new Error("rollup-summary: no vault to write the note in");
   }
@@ -120,8 +124,10 @@ function apply(
     if (!inStore) {
       const [existing] = parseFrontmatterText(readFileSync(abs, "utf8"));
       if (existing["written_by_item"] === item.id) return [target];
+      held = existing;
     }
   }
+  const fields = keepHeldFields(held, answered);
   if (inStore) {
     writeLanePage(vault, abs, fields, body, {
       overwrite: true,

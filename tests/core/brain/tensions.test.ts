@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join, relative } from "node:path";
 
 import type { NoteContradictionFinding } from "../../../src/core/paths/index.ts";
 import { parseLogDay } from "../../../src/core/brain/log.ts";
@@ -27,6 +27,10 @@ import {
 } from "../../../src/core/graph/visibility.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
+import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { isPathReadableAtReach } from "../../../src/core/sources/provenance/reach-read.ts";
+import { readLanePage, writeLanePage } from "../../../src/core/store/lane-pages.ts";
+import { makeLaneEnv } from "../lanes/fixtures/lane-env.ts";
 
 let vault: string;
 
@@ -240,5 +244,37 @@ describe("strictestVisibility", () => {
   test("two tagged sides keep the shared tokens, or the reserved token when none is shared", () => {
     expect(strictestVisibility(["team", "ops"], ["ops", "qa"])).toEqual(["ops"]);
     expect(strictestVisibility(["team"], ["qa"])).toEqual([RESERVED]);
+  });
+});
+
+describe.each(["legacy", "store"] as const)("a tension page a person marked (%s)", (mode) => {
+  test("keeps its marks when it is seen again and when it is confirmed", () => {
+    const lane = makeLaneEnv(mode);
+    try {
+      const { path } = persistTension(lane.vault, finding(), { resolveAgentName }).record;
+      const page = readLanePage(lane.vault, path)!;
+      const held = { visibility: [RESERVED], owner: "someone", house_key: "kept" };
+      writeLanePage(lane.vault, path, { ...page.frontmatter, ...held }, page.body, {
+        overwrite: true,
+      });
+      const slug = basename(path, ".md").replace("tension-", "");
+      for (const change of [
+        () => persistTension(lane.vault, finding(), { resolveAgentName }),
+        () => confirmTension(lane.vault, slug, { resolveAgentName }),
+      ]) {
+        change();
+        expect(readLanePage(lane.vault, path)!.frontmatter).toMatchObject(held);
+        expect(
+          isPathReadableAtReach(
+            lane.vault,
+            relative(lane.vault, path),
+            TRANSPORT_REACH.remote,
+            new Map(),
+          ),
+        ).toBe(false);
+      }
+    } finally {
+      lane.cleanup();
+    }
   });
 });

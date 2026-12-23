@@ -22,6 +22,7 @@ import { dirname, join, posix, relative } from "node:path";
 import {
   EXCLUDED_DIRS,
   extractWikilinks,
+  keepHeldFields,
   listVaultPages,
   parseFrontmatter,
   writeFrontmatterAtomic,
@@ -206,6 +207,15 @@ function readExisting(path: string): { links: string[]; relations: Record<string
   return { links, relations };
 }
 
+/** `stub` with the fields the page at `path` holds; its relations are the graph's. */
+function heldBeside(path: string, stub: FrontmatterMap): FrontmatterMap {
+  const [held] = parseFrontmatter(path);
+  const relations = Object.keys(held).filter(
+    (key) => extractFrontmatterRelations({ [key]: "x" }).length > 0,
+  );
+  return keepHeldFields(held, stub, relations);
+}
+
 /** The vault map readers and the settings operations the import reads from its caller. */
 export type GraphImportPolicy = Pick<RulesVaultMapGroup, "loadVaultMap" | "resolveTokens"> &
   Pick<RuleCallerPort, "getBrainSettingAt" | "carryOverBrainSetting">;
@@ -340,7 +350,11 @@ export function importVaultGraph(
       relations = merged;
     }
 
-    const [meta, body] = renderStub(title, links, relations);
+    const [stub, body] = renderStub(title, links, relations);
+    // A graph node carries links and relations only: what the page itself
+    // declares (its reservation, owner and own keys) is not the graph's to
+    // drop, in either mode.
+    const meta = exists ? heldBeside(path, stub) : stub;
     mkdirSync(dirname(path), { recursive: true });
     writeFrontmatterAtomic(path, meta, body, { overwrite: true, vaultForRelativePath: vault });
 

@@ -36,7 +36,7 @@ import { rowNamesPrivatePage } from "../store/reference-privacy.ts";
 import { isStoreOnly } from "../store/store-only.ts";
 import type { StoreInspection } from "../store/store-open.ts";
 import { routeWrite } from "../store/store-write.ts";
-import { parseFrontmatterText } from "../vault.ts";
+import { keepHeldFieldsInText, parseFrontmatter, parseFrontmatterText } from "../vault.ts";
 import { brainStateDir, exactStatePath, validateSlug } from "./paths.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 
@@ -131,7 +131,11 @@ export function writeExactState(
   const routed = routeWrite({
     legacy: () => {
       const path = exactStatePath(vault, slug);
-      atomicWriteFileSync(path, renderPage(slug, normalised, updatedAt));
+      const [held] = parseFrontmatter(path);
+      atomicWriteFileSync(
+        path,
+        keepHeldFieldsInText(held, renderPage(slug, normalised, updatedAt)),
+      );
       return path;
     },
     // One verdict over the whole caller input, the aspect and its value,

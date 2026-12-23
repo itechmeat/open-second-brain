@@ -41,7 +41,7 @@ import { dirname, posix } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { withPrivateShown } from "../store/caller-reach.ts";
-import { parseFrontmatter } from "../vault.ts";
+import { keepHeldFieldsInText, parseFrontmatter } from "../vault.ts";
 import { computeMostApplied, type MostAppliedEntry } from "./most-applied.ts";
 import { MOST_APPLIED_LIMIT_DEFAULT, MOST_APPLIED_WINDOW_DAYS_DEFAULT } from "../paths/index.ts";
 
@@ -421,7 +421,7 @@ export function regenerateActive(
     // The device-local cache directory of a store-only machine may not
     // exist yet; the vault's `Brain/` always does when this is reached.
     if (onDemand) mkdirSync(dirname(path), { recursive: true });
-    atomicWriteFileSync(path, rendered.document);
+    atomicWriteFileSync(path, keepHeldFieldsInText(parseFrontmatter(path)[0], rendered.document));
   }
 
   return { path, changed, counts: rendered.counts };

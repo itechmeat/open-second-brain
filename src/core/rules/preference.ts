@@ -64,6 +64,7 @@ import { basename, dirname, join, relative } from "node:path";
 import type { FrontmatterMap } from "../types.ts";
 import {
   formatFrontmatter,
+  keepHeldFields,
   parseFrontmatter,
   parseFrontmatterText,
   parseFrontmatterWithNotices,
@@ -639,16 +640,13 @@ function writeJudgedPreference(
     // through the tier model so a user-tier field a human added by
     // hand survives, framework-owned legacy keys the writer no longer
     // emits are dropped, and a changed identity join key throws
-    // instead of being silently re-accepted. An unreadable existing
-    // file or schema pack falls back to the plain framework write.
+    // instead of being silently re-accepted. An unreadable
+    // schema pack keeps every field the page holds beside the render.
     try {
-      const [existingMeta] = parseFrontmatter(path);
-      metadata = options.policy.mergeFrontmatterTiered(existingMeta, metadata, {
-        kind: "brain-preference",
-        pack: options.policy.loadSchemaPack(vault),
-      });
+      metadata = mergedWithHeld(vault, path, metadata, options.policy);
     } catch (exc) {
       if (exc instanceof options.policy.FrontmatterTierConflictError) throw exc;
+      metadata = keepHeldFields(parseFrontmatter(path)[0], metadata);
     }
     // Content-level idempotency: skip the rename when the file would
     // be byte-identical. Keeps the dream invariant "a no-op rerun
@@ -1250,17 +1248,13 @@ export function wouldRewritePreference(
     // merge preserves the field, the comparison against a render that
     // dropped it never matches, and each pass re-plans the rewrite the
     // previous pass just performed. The write's fallback order is
-    // mirrored too - an unreadable existing file or schema pack
-    // compares against the plain render.
-    let metadata = rendered;
+    // mirrored too - an unreadable schema pack keeps every held field.
+    let metadata: FrontmatterMap;
     try {
-      const [existingMeta] = parseFrontmatter(path);
-      metadata = policy.mergeFrontmatterTiered(existingMeta, rendered, {
-        kind: "brain-preference",
-        pack: policy.loadSchemaPack(vault),
-      });
+      metadata = mergedWithHeld(vault, path, rendered, policy);
     } catch (exc) {
       if (exc instanceof policy.FrontmatterTierConflictError) throw exc;
+      metadata = keepHeldFields(parseFrontmatter(path)[0], rendered);
     }
     const next = formatFrontmatter(metadata, body);
     const prev = readFileSync(path, "utf8");
@@ -1270,6 +1264,24 @@ export function wouldRewritePreference(
     // mark the file as up-to-date.
     return true;
   }
+}
+
+/**
+ * The rendered fields merged through the tier model with the ones the page
+ * holds, and the page's own tags beside the composed ones.
+ */
+function mergedWithHeld(
+  vault: string,
+  path: string,
+  rendered: FrontmatterMap,
+  policy: Pick<PreferencePolicy, "mergeFrontmatterTiered" | "loadSchemaPack">,
+): FrontmatterMap {
+  const [held] = parseFrontmatter(path);
+  const merged = policy.mergeFrontmatterTiered(held, rendered, {
+    kind: "brain-preference",
+    pack: policy.loadSchemaPack(vault),
+  });
+  return keepHeldFields(held["tags"] === undefined ? {} : { tags: held["tags"] }, merged);
 }
 
 function preferenceFrontmatter(input: WritePreferenceInput, id: string): FrontmatterMap {

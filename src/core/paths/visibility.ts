@@ -177,6 +177,17 @@ export const TOMBSTONED_AT_KEY = "tombstoned_at";
 /** Frontmatter key: operator-supplied tombstone reason. */
 export const TOMBSTONE_REASON_KEY = "tombstone_reason";
 
+/**
+ * The keys a retired page carries. A writer that renders a page anew from
+ * its source brings the page back, so it does not keep them.
+ */
+export const LIFECYCLE_STAMP_KEYS: ReadonlyArray<string> = Object.freeze([
+  LIFECYCLE_STATUS_KEY,
+  TOMBSTONED_AT_KEY,
+  TOMBSTONE_REASON_KEY,
+  "superseded_by",
+]);
+
 // ----- Lifecycle state ------------------------------------------------------
 
 export interface LifecycleState {
