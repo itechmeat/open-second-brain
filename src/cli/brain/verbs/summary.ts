@@ -25,10 +25,10 @@ import {
   doctorReadOperations,
   mergedLinkOperations,
 } from "../helpers.ts";
-import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { storePagesIn } from "../../../core/rules/memory-pages.ts";
+import { loadDiagnosticHost } from "../../../core/serving/index.ts";
 
 export async function cmdBrainSummary(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
@@ -49,14 +49,14 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
     topActionsN = n;
   }
 
-  const policy = { ...(await openRulePolicy()), ...(await doctorReadOperations()) };
+  const policy = await doctorReadOperations();
   let dreamSummary;
   let dreamError: string | undefined;
   if (!flags["skip-dream"]) {
     try {
       dreamSummary = dream(vault, {
         configPath: defaultConfigPath(),
-        policy,
+        policy: { ...policy, ...(await openRulePolicy()) },
         platformDirsEnv: processDirsEnv(),
         warn: permissionWarningSinkFor(vault),
         dryRun: true,
@@ -72,6 +72,7 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
   }
 
   const searchOperations = await searchConfigOperations(defaultConfigPath());
+  const diagnosticHost = await loadDiagnosticHost();
   const { attestationIndexStampReader } = await (
     await import("../../../core/search/index.ts")
   )
@@ -82,6 +83,11 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
   )
     .openUpkeep()
     .actions();
+  const { runDoctor } = await (
+    await import("../../../core/brain/doctor/index.ts")
+  )
+    .openDoctor()
+    .pass();
   const summary = buildOperatorSummary(vault, {
     storePagesIn,
     maintenance: operatorSummaryMaintenance(await mergedLinkOperations()),
@@ -98,6 +104,7 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+          host: diagnosticHost,
           searchOperations,
         },
         defaultConfigPath(),

@@ -22,7 +22,7 @@ setDefaultTimeout(60_000);
 const REPO = resolve(import.meta.dir, "..", "..");
 const ROOT = "src/core/store-migration/";
 const DOOR = `${ROOT}index.ts`;
-const MEMBER_COUNT = 35;
+const MEMBER_COUNT = 50;
 const sorted = (names: Iterable<string>): string[] => [...names].toSorted();
 const members = Object.values(STORE_MIGRATION_GROUPS).flatMap((files) =>
   Object.values(files).flat(),
@@ -45,16 +45,6 @@ const HOOK = "a synchronous read of a hook, which no module will own";
 /** Every edge of a shipped file past the door, with its disposition. */
 const RECORDED: Readonly<Record<string, string>> = {
   "hooks/lib/active-context.ts -> auto-state.ts": HOOK,
-  "src/core/brain/doctor/lane-id-check.ts -> lane-id-repair.ts": READER,
-  "src/core/brain/doctor/migration-check.ts -> auto-probe.ts": READER,
-  "src/core/brain/doctor/migration-check.ts -> auto-report.ts": READER,
-  "src/core/brain/doctor/migration-check.ts -> backup.ts": READER,
-  "src/core/brain/doctor/migration-check.ts -> cohort-here.ts": READER,
-  "src/core/brain/doctor/migration-check.ts -> device-evidence.ts": READER,
-  "src/core/brain/doctor/migration-check.ts -> journal.ts": READER,
-  "src/core/brain/doctor/migration-check.ts -> migration-records.ts": READER,
-  "src/core/brain/doctor/migration-check.ts -> relocation-surface.ts": READER,
-  "src/core/brain/doctor/migration-check.ts -> sizes.ts": READER,
   "src/core/brain/runtime-notices.ts -> auto-removal-notice.ts": START,
   "src/core/brain/runtime-notices.ts -> auto-report.ts": START,
   "src/core/brain/runtime-notices.ts -> auto-state.ts": START,

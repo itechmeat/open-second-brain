@@ -29,7 +29,12 @@ const VALUES: Names = {
     "METHOD_NOT_FOUND",
     "PARSE_ERROR",
   ],
-  "./load-transports.ts": ["loadHttpTransport", "loadStdioTransport", "mcpTokenMinted"],
+  "./load-transports.ts": [
+    "loadDiagnosticHost",
+    "loadHttpTransport",
+    "loadStdioTransport",
+    "mcpTokenMinted",
+  ],
   "./scopes.ts": ["TOOL_SCOPE", "TOOL_SCOPES", "isToolScope"],
   "./shared-socket.ts": [
     "HANDED_OVER_SOCKET_NAME",

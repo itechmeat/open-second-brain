@@ -243,6 +243,8 @@ export function reachableModules(roots: CensusRoots = ROOTS): string[] {
     upkeep,
     projectHistory,
     storeMigration,
+    doctor,
+    install,
   } = lightDoorsOf(roots.src);
   /** The doors followed group by group, each with the groups a reachable module loads. */
   const byGroup = [
@@ -254,6 +256,8 @@ export function reachableModules(roots: CensusRoots = ROOTS): string[] {
     upkeep,
     projectHistory,
     storeMigration,
+    doctor,
+    install,
   ].map((door) => ({
     door,
     loaded: new Set<string>(),
@@ -1195,6 +1199,8 @@ interface LightDoors {
   readonly upkeep: LightDoor;
   readonly projectHistory: LightDoor;
   readonly storeMigration: LightDoor;
+  readonly doctor: LightDoor;
+  readonly install: LightDoor;
 }
 
 /** The opener of `door` as `file` names it. */
@@ -1223,6 +1229,8 @@ function lightDoorsOf(src: string): LightDoors {
     upkeep: doorOf("upkeep", "openUpkeep"),
     projectHistory: doorOf("project-history", "openProjectHistory"),
     storeMigration: doorOf("store-migration", "openStoreMigration"),
+    doctor: doorOf("brain/doctor", "openDoctor"),
+    install: doorOf("install", "openInstall"),
   };
 }
 
@@ -1359,6 +1367,8 @@ function callGraph(
     upkeep,
     projectHistory,
     storeMigration,
+    doctor,
+    install,
   } = lightDoors;
   const doors = [
     rules,
@@ -1371,6 +1381,8 @@ function callGraph(
     upkeep,
     projectHistory,
     storeMigration,
+    doctor,
+    install,
   ];
   const linkOf = (file: string): ModuleLinks => {
     let l = links.get(file);

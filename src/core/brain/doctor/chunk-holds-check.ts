@@ -38,22 +38,13 @@
  * file, no provider contact.
  */
 
+import type { ChunkHoldExclusion, HeldChunkDocRow } from "../../search/index.ts";
 import { MissingOperationError } from "../../paths/index.ts";
-import { resolveSearchConfig } from "../../search/search-config.ts";
-import { chunkHoldExclusion } from "../../search/embedding-spend.ts";
-import {
-  heldChunkDocCensus,
-  type ChunkHoldExclusion,
-  type HeldChunkDocRow,
-} from "../../search/store/chunks.ts";
-import { withReadonlyIndex } from "../../search/store/state.ts";
 import type { DoctorIssue } from "../types.ts";
-import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
+import type { DoctorCheck, DoctorCheckContext, DoctorFindings, DoctorPolicy } from "./check.ts";
 
 /** Indexed documents carry chunks held back from embedding. */
 export const CHUNK_HOLDS_ACTIVE_CODE = "chunk-holds-active";
-
-export type { ChunkHoldExclusion, HeldChunkDocRow };
 
 /**
  * The seam the check reads through: the documents holding chunks under
@@ -63,11 +54,19 @@ export type { ChunkHoldExclusion, HeldChunkDocRow };
 export type ChunkHoldsProbe = (
   dbPath: string,
   hold: ChunkHoldExclusion,
+  policy: ChunkHoldsReads,
 ) => HeldChunkDocRow[] | null;
 
+/** The index reads the probe of this check calls. */
+type ChunkHoldsReads = Pick<DoctorPolicy, "heldChunkDocCensus" | "withReadonlyIndex">;
+
 /** The default probe: one synchronous read-only peek at the index. */
-function indexProbe(dbPath: string, hold: ChunkHoldExclusion): HeldChunkDocRow[] | null {
-  return withReadonlyIndex(dbPath, (_read, db) => heldChunkDocCensus(db, hold));
+function indexProbe(
+  dbPath: string,
+  hold: ChunkHoldExclusion,
+  policy: ChunkHoldsReads,
+): HeldChunkDocRow[] | null {
+  return policy.withReadonlyIndex(dbPath, (_read, db) => policy.heldChunkDocCensus(db, hold));
 }
 
 function holdMessage(row: HeldChunkDocRow, hold: ChunkHoldExclusion): string {
@@ -93,7 +92,7 @@ export function makeChunkHoldsCheck(probe: ChunkHoldsProbe = indexProbe): Doctor
     run(ctx: DoctorCheckContext, out: DoctorFindings): void {
       let search;
       try {
-        search = resolveSearchConfig({
+        search = ctx.policy.resolveSearchConfig({
           vault: ctx.vault,
           configPath: ctx.configPath,
           protectToOwner: ctx.protectToOwner,
@@ -116,10 +115,10 @@ export function makeChunkHoldsCheck(probe: ChunkHoldsProbe = indexProbe): Doctor
       // Null when no chunk can be proved over anything - no model or no
       // declared window - and a configuration that could not hold is not
       // a configuration whose holds are missing.
-      const hold = chunkHoldExclusion(search);
+      const hold = ctx.policy.chunkHoldExclusion(search);
       if (hold === null) return;
 
-      const docs = probe(dbPath, hold);
+      const docs = probe(dbPath, hold, ctx.policy);
       if (docs === null) return;
       const readable =
         ctx.readable === undefined ? docs : docs.filter((doc) => ctx.readable!(doc.path));

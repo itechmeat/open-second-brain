@@ -30,6 +30,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 
 // A full migration and two doctor passes, seconds on a loaded machine.
@@ -95,6 +96,7 @@ test("the archived tree is not walked or judged; the store and the cohort still 
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -136,6 +138,7 @@ test("the archived pass names a live token minted under a placeholder agent name
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -158,6 +161,7 @@ test("the archived pass counts the dream verification and the instruction ceilin
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -204,6 +208,7 @@ test.skipIf(IS_WINDOWS)(
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -231,6 +236,7 @@ test("the archived pass still validates the settings in force", () => {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

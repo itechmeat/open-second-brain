@@ -12,7 +12,7 @@ import { dirname, join } from "node:path";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import type { StorePartition } from "../../../src/core/store/constants.ts";
 import type { RecordBody } from "../../../src/core/store/envelope.ts";
-import { checkStateDigests } from "../../../src/core/store/state-digest-check.ts";
+import { checkStateDigests } from "../../../src/core/brain/doctor/state-digest.ts";
 import { compareDigests } from "../../../src/core/store/state-digest-compare.ts";
 import {
   buildDigestBody,

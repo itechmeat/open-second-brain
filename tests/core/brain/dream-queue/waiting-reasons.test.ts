@@ -1,4 +1,5 @@
 import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { diagnosticHost } from "../../../helpers/diagnostic-host.ts";
 /**
  * Why closed questions wait, as the surfaces show it (change
  * `dream-closed-questions`, design D7; spec "Waiting is visible and
@@ -135,6 +136,8 @@ describe("doctor", () => {
         withholdsPrivate: false,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
+        env: process.env,
+        host: diagnosticHost,
       } as never,
       out,
     );

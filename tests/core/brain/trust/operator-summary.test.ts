@@ -16,6 +16,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/ru
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../../helpers/diagnostic-host.ts";
 import { storePagesIn } from "../../../../src/core/rules/memory-pages.ts";
 import { operatorSummaryMaintenance } from "../../../../src/core/upkeep/maintenance/collect.ts";
 import { searchOperations } from "../../../helpers/search-ports.ts";
@@ -95,6 +96,7 @@ describe("buildOperatorSummary - structural envelope", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
+            host: diagnosticHost,
             configPath,
             env: process.env,
             ...options,
@@ -138,6 +140,7 @@ describe("buildOperatorSummary - structural envelope", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
+            host: diagnosticHost,
             configPath,
             env: process.env,
             ...options,
@@ -181,6 +184,7 @@ describe("buildOperatorSummary - structural envelope", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
+            host: diagnosticHost,
             configPath,
             env: process.env,
             ...options,
@@ -207,6 +211,7 @@ describe("buildOperatorSummary - structural envelope", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
+            host: diagnosticHost,
             configPath,
             env: process.env,
             ...options,
@@ -239,6 +244,7 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
+            host: diagnosticHost,
             configPath,
             env: process.env,
             ...options,
@@ -274,6 +280,7 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
+            host: diagnosticHost,
             configPath,
             env: process.env,
             ...options,
@@ -304,6 +311,7 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
+            host: diagnosticHost,
             configPath,
             env: process.env,
             ...options,
@@ -332,6 +340,7 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
               readIndexStamp: attestationIndexStamp,
+              host: diagnosticHost,
               configPath,
               env: process.env,
               ...options,
@@ -360,6 +369,7 @@ describe("renderOperatorSummaryMarkdown", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
+            host: diagnosticHost,
             configPath,
             env: process.env,
             ...options,
@@ -390,6 +400,7 @@ describe("renderOperatorSummaryMarkdown", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
+            host: diagnosticHost,
             configPath,
             env: process.env,
             ...options,

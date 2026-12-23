@@ -34,6 +34,7 @@ const GROUPS = [
   "checkpoint",
   "upkeepSettings",
   "diagnosticSettings",
+  "diagnosticSignals",
 ] as const;
 
 const STATIC_POLICY_FILES = [

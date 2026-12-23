@@ -75,6 +75,7 @@ export const UPKEEP_GROUPS: Readonly<
       "buildPayloadInventory",
       "collectPayloadGarbage",
       "findOversizedContinuityRows",
+      "isNameablePlace",
     ],
     "./payload-store-references.ts": ["outsideReferences"],
   },
@@ -83,6 +84,8 @@ export const UPKEEP_GROUPS: Readonly<
   },
   storage: {
     "./storage/report.ts": ["buildStorageReport"],
+  },
+  storageSizes: {
     "./storage/forecast.ts": ["STORAGE_FORECAST_TIER", "forecastStorageUsage"],
     "./storage/usage.ts": ["measureStorageUsage"],
   },

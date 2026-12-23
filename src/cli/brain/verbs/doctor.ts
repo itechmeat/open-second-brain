@@ -6,7 +6,6 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/m
 import { join } from "node:path";
 
 import { VaultUnexaminableError } from "../../../core/vault-unexaminable.ts";
-import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { lookAtConfiguredStore } from "../../../core/store/read/store-entities.ts";
 import { reportSweptFailure, SWEEP_ORIGIN, type SweptPath } from "../../../core/integrity/index.ts";
 import { BRAIN_ARCHIVES_REL } from "../../../core/brain/path-constants.ts";
@@ -15,22 +14,21 @@ import {
   sourceArchiveStats,
   type ArchiveStats,
 } from "../../../core/sources/provenance/source-archive.ts";
-import { annotateEntityAliasIssues } from "../../../core/brain/doctor/entity-alias-verdicts.ts";
 import { verdictFields, verdictLine } from "../../../core/decision-model/pair-verdict.ts";
-import { applyRepair, type RepairOutcome } from "../../../core/brain/doctor/repair.ts";
-import { type RepairConsent } from "../../../core/brain/policy/signals/consent.ts";
-import {
-  applyRemediation,
-  collectDriftedSlugs,
-  collectWidePermissions,
-  planRemediation,
-} from "../../../core/brain/doctor/health/remediation.ts";
+import type {
+  DoctorExitsGroup,
+  DoctorPolicy,
+  DoctorRepairPolicy,
+  DoctorRemediationGroup,
+  RepairOutcome,
+  RunDoctorResult,
+} from "../../../core/brain/doctor/index.ts";
+import type { RepairConsent } from "../../../core/brain/policy/index.ts";
 import {
   loadBrainConfigDetailed,
   resolveHealth,
 } from "../../../core/brain/policy/config-exports.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
-import { NO_EXIT_KEY, noExitReasons } from "../../../core/brain/doctor/exits.ts";
 import type { DoctorIssue } from "../../../core/brain/types.ts";
 import { advisoryIsLegal, emitNextSteps, type AdvisoryStream } from "../../advisory-rail.ts";
 import {
@@ -42,12 +40,14 @@ import {
   resolveBrainAgent,
   usageError,
   requireBrainVaultFor,
-  openRulePolicy,
   doctorReadOperations,
+  doctorRepairOperations,
+  entityAliasVerdictOperations,
 } from "../helpers.ts";
 import { readSingleLine } from "../rollback-prompt.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
+import { loadDiagnosticHost } from "../../../core/serving/index.ts";
 
 /**
  * One reported issue, machine-readable: the record the doctor produced
@@ -92,9 +92,12 @@ function renderIssueLine(
  * code forwarded into `uncertain` from another module's vocabulary stays
  * as quiet as it was - those are classified in `applier-capability.ts`.
  */
-function explainMissingExits(codes: Iterable<string>, stream: AdvisoryStream): void {
+function explainMissingExits(
+  reasons: ReturnType<DoctorExitsGroup["noExitReasons"]>,
+  stream: AdvisoryStream,
+): void {
   if (!advisoryIsLegal(stream)) return;
-  for (const [code, reason] of noExitReasons(codes)) info(`no exit: ${code} - ${reason}`);
+  for (const [code, reason] of reasons) info(`no exit: ${code} - ${reason}`);
 }
 
 /**
@@ -208,7 +211,8 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
 
   // One value for a whole pass: the repair and its preview, or the plain
   // run. Each asks inside its `try`, so a failed load is its own answer.
-  const loadSearch = async () => ({
+  const loadPassInputs = async () => ({
+    diagnosticHost: await loadDiagnosticHost(),
     searchOperations: await searchConfigOperations(config ?? defaultConfigPath()),
     ...(await (
       await import("../../../core/search/index.ts")
@@ -239,8 +243,13 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
     // appears while the prompt waits stays for the next run instead of
     // being written behind an approval it was never shown in.
     try {
-      const { attestationIndexStampReader, resolveSearchConfig, searchOperations } =
-        await loadSearch();
+      const { applyRepair } = await (
+        await import("../../../core/brain/doctor/index.ts")
+      )
+        .openDoctor()
+        .repair();
+      const { attestationIndexStampReader, diagnosticHost, resolveSearchConfig, searchOperations } =
+        await loadPassInputs();
       let consent: RepairConsent | undefined;
       let approvedTargets: ReadonlyArray<string> | undefined;
       if (!dryRun) {
@@ -272,10 +281,14 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
           );
         } else {
           const preview = applyRepair(requireBrainVaultFor(verbContext, "doctor --repair"), {
-            policy: { ...(await openRulePolicy()), ...(await doctorReadOperations()) },
+            policy: {
+              ...(await doctorReadOperations()),
+              ...(await doctorRepairOperations()),
+            },
             platformDirsEnv: processDirsEnv(),
             protectToOwner: restrictToOwner,
             readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+            host: diagnosticHost,
             env: process.env,
             dryRun: true,
             agent: resolveBrainAgent(flags, config),
@@ -304,10 +317,14 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
         }
       }
       const outcome = applyRepair(requireBrainVaultFor(verbContext, "doctor --repair"), {
-        policy: { ...(await openRulePolicy()), ...(await doctorReadOperations()) },
+        policy: {
+          ...(await doctorReadOperations()),
+          ...(await doctorRepairOperations()),
+        },
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+        host: diagnosticHost,
         searchOperations,
         env: process.env,
         dryRun,
@@ -327,6 +344,8 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
   // Loaded with the pass, for the archive section after it: a failed load
   // is the doctor's own failure and drops no finding already made.
   let captureScope: UpkeepCaptureScopeGroup | null = null;
+  let policy: DoctorPolicy;
+  let exits: DoctorExitsGroup;
   try {
     if (vault !== null && !flags["remediate"]) {
       captureScope = await (
@@ -335,18 +354,26 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
         .openUpkeep()
         .captureScope();
     }
-    const { attestationIndexStampReader, resolveSearchConfig, searchOperations } =
-      await loadSearch();
+    const { runDoctor, ...exitReads } = await (
+      await import("../../../core/brain/doctor/index.ts")
+    )
+      .openDoctor()
+      .groups("exits", "pass");
+    exits = exitReads;
+    policy = await doctorReadOperations();
+    const { attestationIndexStampReader, diagnosticHost, resolveSearchConfig, searchOperations } =
+      await loadPassInputs();
     result = runDoctor(
       vault,
       {
-        policy: { ...(await openRulePolicy()), ...(await doctorReadOperations()) },
+        policy,
         env: process.env,
         strict: Boolean(flags["strict"]),
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+        host: diagnosticHost,
         dbPath: doctorDbPath(vault, config, searchOperations, { resolveSearchConfig }),
         searchOperations,
         // Checks that read a config gate (the recall-channel coverage check reads
@@ -361,6 +388,8 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
   } catch (exc) {
     return fail(`doctor failed: ${(exc as Error).message ?? exc}`);
   }
+
+  const { NO_EXIT_KEY, noExitReasons } = exits;
 
   // Where an advisory line may legally go. `brain` renders its own JSON,
   // so under `--json` the rail suppresses every line and the pointer
@@ -379,15 +408,23 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
       for (const e of result.errors) process.stdout.write(renderIssueLine("[ERROR]", e));
       const errorCodes = result.errors.map((e) => e.code);
       emitNextSteps(errorCodes, stream);
-      explainMissingExits(errorCodes, stream);
+      explainMissingExits(noExitReasons(errorCodes), stream);
       return fail("doctor found errors; remediation aborted");
     }
     try {
+      const remediation = await (
+        await import("../../../core/brain/doctor/index.ts")
+      )
+        .openDoctor()
+        .remediation();
       return runRemediate(
+        remediation,
+        { ...policy, ...(await doctorRepairOperations()) },
         requireBrainVaultFor(verbContext, "doctor --remediate"),
         Boolean(flags["dry-run"]),
         Boolean(flags["json"]),
         result,
+        config ?? defaultConfigPath(),
       );
     } catch (exc) {
       return fail(`remediation failed: ${(exc as Error).message ?? exc}`);
@@ -437,7 +474,9 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
   const aliasVerdicts =
     vault === null
       ? null
-      : await annotateEntityAliasIssues(
+      : await (
+          await (await import("../../../core/brain/doctor/index.ts")).openDoctor().aliasVerdicts()
+        ).annotateEntityAliasIssues(
           vault,
           result.warnings,
           {
@@ -449,6 +488,7 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
             resolveSecret: resolveConfiguredSecret,
           },
           defaultConfigPath(),
+          entityAliasVerdictOperations(policy),
         );
   const warnings = aliasVerdicts === null ? result.warnings : aliasVerdicts.map((a) => a.item);
   const warningExtra = new Map<DoctorIssue, ReturnType<typeof verdictFields>>();
@@ -521,7 +561,7 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
   // ...and, after them, why the codes that named none have none. Without
   // this a finding with no exit and a finding whose exit nobody
   // registered read identically.
-  explainMissingExits(reportedCodes, stream);
+  explainMissingExits(noExit, stream);
 
   if (result.errors.length > 0) return 1;
   if (result.warnings.length > 0 && flags["strict"]) return 2;
@@ -535,24 +575,27 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
  * steps are always listed but never applied.
  */
 function runRemediate(
+  remediation: DoctorRemediationGroup,
+  policy: DoctorRepairPolicy,
   vault: string,
   dryRun: boolean,
   json: boolean,
-  result: ReturnType<typeof runDoctor>,
+  result: RunDoctorResult,
+  configPath: string,
 ): number {
   let stepCap = 20;
   try {
-    stepCap = resolveHealth(
-      loadBrainConfigDetailed(vault, defaultConfigPath()).config,
-    ).remediation_step_cap;
+    stepCap = resolveHealth(loadBrainConfigDetailed(vault, configPath).config).remediation_step_cap;
   } catch {
     /* fall back to default cap */
   }
 
   const sh = result.semantic_health;
+  const { applyRemediation, collectDriftedSlugs, collectWidePermissions, planRemediation } =
+    remediation;
   const plan = planRemediation(
     {
-      driftedSlugs: collectDriftedSlugs(vault),
+      driftedSlugs: collectDriftedSlugs(vault, policy, { configPath }),
       widePermissions: collectWidePermissions(vault),
       contradictions: (sh?.contradictions ?? []).map((c) => ({ aId: c.aId, bId: c.bId })),
       staleClaims: (sh?.staleClaims ?? []).map((s) => ({ id: s.id })),
@@ -560,7 +603,12 @@ function runRemediate(
     },
     { stepCap },
   );
-  const outcome = applyRemediation(vault, plan, { dryRun, platformDirsEnv: processDirsEnv() });
+  const outcome = applyRemediation(vault, plan, {
+    dryRun,
+    configPath,
+    platformDirsEnv: processDirsEnv(),
+    policy,
+  });
 
   if (json) {
     process.stdout.write(JSON.stringify({ plan: plan.steps, outcome }, null, 2) + "\n");

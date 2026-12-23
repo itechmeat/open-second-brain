@@ -58,7 +58,7 @@ export async function runRemoveLegacy(
   force: boolean,
   json: boolean,
 ): Promise<number> {
-  const { removeLegacy, describeBytes } = await openStoreMigration().removal();
+  const { removeLegacy, describeBytes } = await openStoreMigration().groups("removal", "sizes");
   let result;
   try {
     result = removeLegacy(vault, {
@@ -155,7 +155,7 @@ export function onlyInStoreWarning(
   ];
 }
 
-type Removal = StoreMigrationGroupsOf<"removal">;
+type Removal = StoreMigrationGroupsOf<"removal" | "sizes">;
 type KeptResult = Extract<ReturnType<Removal["removeLegacy"]>, { readonly removed: false }>;
 
 /** Why the legacy tree stayed, one sentence per reason; a new reason fails the type check. */

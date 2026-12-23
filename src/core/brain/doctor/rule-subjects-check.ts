@@ -7,12 +7,16 @@
  * normal state of a store until its rules are classified.
  */
 
+import { MissingOperationError } from "../../paths/index.ts";
 import { isDualWriteEnabled } from "../../store/dual-write.ts";
 import { resolveConfiguredStoreRoot } from "../../store/store-paths.ts";
-import { ruleSummaryOf } from "../../rules/rule-subject-summary.ts";
-import { readRuleSubjects } from "../../rules/rule-subject-store.ts";
 import type { DoctorIssue } from "../types.ts";
-import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
+import type {
+  DoctorFindings,
+  DoctorPolicy,
+  StoreSideCheckContext,
+  StoreSideDoctorCheck,
+} from "./check.ts";
 
 /** Rules about the person held back from About me. */
 export const RULES_HELD_BACK_CODE = "rules-held-back";
@@ -22,17 +26,18 @@ export const RULES_STRIKES_CODE = "rules-strikes";
 export const ruleSubjectsCheck: StoreSideDoctorCheck = {
   failSoft: true,
   run(ctx: StoreSideCheckContext, out: DoctorFindings): void {
-    let read: ReturnType<typeof readRuleSubjects>;
+    let read: ReturnType<DoctorPolicy["readRuleSubjects"]>;
     try {
       // Silent like the store section when the store is not in use here.
       const root = resolveConfiguredStoreRoot(ctx.configPath);
       if (root.origin === "default" && !isDualWriteEnabled(ctx.configPath)) return;
-      read = readRuleSubjects(ctx.configPath);
-    } catch {
+      read = ctx.policy.readRuleSubjects(ctx.configPath);
+    } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
       return;
     }
     if (read === null) return;
-    const summary = ruleSummaryOf(read, ctx.now);
+    const summary = ctx.policy.ruleSummaryOf(read, ctx.now);
     if (summary.held_back > 0) {
       out.issues.push({
         severity: "warning",

@@ -44,6 +44,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/ru
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../../helpers/search-ports.ts";
 
 // The archived-tree case runs a migration and a doctor pass.
@@ -125,6 +126,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         configPath: e.configPath,
@@ -154,6 +156,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
+            host: diagnosticHost,
             env: process.env,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             configPath: e.configPath,
@@ -175,6 +178,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
+            host: diagnosticHost,
             env: process.env,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             configPath: e.configPath,
@@ -199,6 +203,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
+            host: diagnosticHost,
             env: process.env,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             configPath: e.configPath,
@@ -225,6 +230,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
+            host: diagnosticHost,
             env: process.env,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             configPath: e.configPath,
@@ -251,6 +257,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
+            host: diagnosticHost,
             configPath: defaultConfigPath(),
             env: process.env,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -281,6 +288,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
               readIndexStamp: attestationIndexStamp,
+              host: diagnosticHost,
               env: process.env,
               readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
               configPath: e.configPath,
@@ -306,6 +314,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
+            host: diagnosticHost,
             env: process.env,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             configPath: e.configPath,
@@ -321,6 +330,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
+            host: diagnosticHost,
             env: process.env,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             configPath: e.configPath,

@@ -23,10 +23,10 @@
  * check down with it.
  */
 
+import { MissingOperationError } from "../../paths/index.ts";
 import { vaultRelative } from "../../path-safety.ts";
 import { brainDirs } from "../paths.ts";
 import { scanInboxForArchive } from "../../dream/dream-scan.ts";
-import { archiveEnabled, selectArchivableSignals } from "../../rules/signal-archive.ts";
 import { readableBelowLocal } from "./store-check.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
@@ -38,7 +38,8 @@ function nextWindowInstant(vault: string, now: Date, configPath?: string): Date 
   let behind: string[] = [];
   try {
     behind = daysBehind(readConfiguredReplay(vault, configPath), now);
-  } catch {
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     behind = [];
   }
   return behind.length > 0 ? new Date(windowBounds(behind[0]!).to) : now;
@@ -51,7 +52,7 @@ export const inboxArchivableCheck: DoctorCheck = {
   failSoft: true,
   run(ctx: DoctorCheckContext, out: DoctorFindings): void {
     const cfg = ctx.config;
-    if (cfg === undefined || !archiveEnabled(cfg)) return;
+    if (cfg === undefined || !ctx.policy.archiveEnabled(cfg)) return;
     const windowDays = cfg.dream.contradiction_window_days;
     const scan = scanInboxForArchive(ctx.vault);
     // On a brain the replay serves, the next pass judges the next window
@@ -61,7 +62,7 @@ export const inboxArchivableCheck: DoctorCheck = {
     const readable = readableBelowLocal(ctx);
     const counted = (path: string): boolean =>
       readable === undefined || readable(vaultRelative(path, ctx.vault));
-    const archivable = selectArchivableSignals(
+    const archivable = ctx.policy.selectArchivableSignals(
       scan.signals.filter((signal) => counted(signal.path)),
       scan.archivedNames,
       windowDays,

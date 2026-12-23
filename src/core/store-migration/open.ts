@@ -37,11 +37,11 @@ export interface StoreMigrationRollbackGroup
     Pick<typeof import("./rollback-outcome.ts"), "rollback">,
     Pick<typeof import("./rollback.ts"), "RollbackRefusedError"> {}
 
-/** The removal of the legacy tree, and the sizes its report names. */
-export interface StoreMigrationRemovalGroup
-  extends
-    Pick<typeof import("./removal-outcome.ts"), "removeLegacy">,
-    Pick<typeof import("./sizes.ts"), "describeBytes"> {}
+/** The removal of the legacy tree. */
+export interface StoreMigrationRemovalGroup extends Pick<
+  typeof import("./removal-outcome.ts"),
+  "removeLegacy"
+> {}
 
 /** The release of a gate a run that is gone left behind. */
 export interface StoreMigrationGateGroup extends Pick<
@@ -100,6 +100,35 @@ export interface StoreMigrationReportGroup extends Pick<
   "AUTO_MIGRATION_STATE" | "autoMigrationReport" | "autoMigrationReportJson"
 > {}
 
+/**
+ * What the checks of a brain read of the migration: its run, its records, the
+ * devices still on the legacy layout, the lane ids an earlier release misfiled
+ * and what is left in the vault. It loads no import, rollback or removal.
+ */
+export interface StoreMigrationDiagnosticsGroup
+  extends
+    Pick<typeof import("./auto-probe.ts"), "interruptedSwitch" | "ownMigrationRunRead">,
+    Pick<typeof import("./backup.ts"), "readSyncCopiesArchive" | "syncCopiesListPath">,
+    Pick<typeof import("./cohort-here.ts"), "cohortStatusHere" | "migrationStoreHere">,
+    Pick<typeof import("./device-evidence.ts"), "legacyDeviceEvidence">,
+    Pick<typeof import("./journal.ts"), "migrationDir">,
+    Pick<typeof import("./lane-id-repair.ts"), "misfiledLaneIds">,
+    Pick<
+      typeof import("./migration-records.ts"),
+      "legacyTreeRemovedRecords" | "standingDoneRecords"
+    >,
+    Pick<typeof import("./relocation-surface.ts"), "relocationSurface">,
+    Pick<
+      typeof import("./upgrade-state.ts"),
+      "readSelfHealUpgradeLock" | "selfHealUpgradeLockPath"
+    > {}
+
+/** Sizes of files and folders, as a removal and the checks name them. */
+export interface StoreMigrationSizesGroup extends Pick<
+  typeof import("./sizes.ts"),
+  "describeBytes" | "treeBytes"
+> {}
+
 /** The groups of the handle by name. */
 export interface StoreMigrationGroups {
   readonly run: StoreMigrationRunGroup;
@@ -114,6 +143,8 @@ export interface StoreMigrationGroups {
   readonly relocation: StoreMigrationRelocationGroup;
   readonly state: StoreMigrationStateGroup;
   readonly report: StoreMigrationReportGroup;
+  readonly diagnostics: StoreMigrationDiagnosticsGroup;
+  readonly sizes: StoreMigrationSizesGroup;
 }
 
 /** The name of a group of the handle. */
@@ -142,6 +173,8 @@ export interface StoreMigrationHandle {
   relocation(): Promise<StoreMigrationRelocationGroup>;
   state(): Promise<StoreMigrationStateGroup>;
   report(): Promise<StoreMigrationReportGroup>;
+  diagnostics(): Promise<StoreMigrationDiagnosticsGroup>;
+  sizes(): Promise<StoreMigrationSizesGroup>;
   /** Load the named groups together and return their members in one object. */
   groups<K extends StoreMigrationGroupName>(
     ...names: ReadonlyArray<K>
@@ -182,14 +215,8 @@ export function openStoreMigration(): StoreMigrationHandle {
       };
     },
     async removal(): Promise<StoreMigrationRemovalGroup> {
-      const [removalOutcome, sizes] = await Promise.all([
-        import("./removal-outcome.ts"),
-        import("./sizes.ts"),
-      ]);
-      return {
-        removeLegacy: removalOutcome.removeLegacy,
-        describeBytes: sizes.describeBytes,
-      };
+      const removalOutcome = await import("./removal-outcome.ts");
+      return { removeLegacy: removalOutcome.removeLegacy };
     },
     async gate(): Promise<StoreMigrationGateGroup> {
       const quiesce = await import("./quiesce.ts");
@@ -258,6 +285,49 @@ export function openStoreMigration(): StoreMigrationHandle {
         autoMigrationReport: autoReport.autoMigrationReport,
         autoMigrationReportJson: autoReport.autoMigrationReportJson,
       };
+    },
+    async diagnostics(): Promise<StoreMigrationDiagnosticsGroup> {
+      const [
+        autoProbe,
+        backup,
+        cohortHere,
+        deviceEvidence,
+        journal,
+        laneIdRepair,
+        migrationRecords,
+        relocationSurface,
+        upgradeState,
+      ] = await Promise.all([
+        import("./auto-probe.ts"),
+        import("./backup.ts"),
+        import("./cohort-here.ts"),
+        import("./device-evidence.ts"),
+        import("./journal.ts"),
+        import("./lane-id-repair.ts"),
+        import("./migration-records.ts"),
+        import("./relocation-surface.ts"),
+        import("./upgrade-state.ts"),
+      ]);
+      return {
+        interruptedSwitch: autoProbe.interruptedSwitch,
+        ownMigrationRunRead: autoProbe.ownMigrationRunRead,
+        readSyncCopiesArchive: backup.readSyncCopiesArchive,
+        syncCopiesListPath: backup.syncCopiesListPath,
+        cohortStatusHere: cohortHere.cohortStatusHere,
+        migrationStoreHere: cohortHere.migrationStoreHere,
+        legacyDeviceEvidence: deviceEvidence.legacyDeviceEvidence,
+        migrationDir: journal.migrationDir,
+        misfiledLaneIds: laneIdRepair.misfiledLaneIds,
+        legacyTreeRemovedRecords: migrationRecords.legacyTreeRemovedRecords,
+        standingDoneRecords: migrationRecords.standingDoneRecords,
+        relocationSurface: relocationSurface.relocationSurface,
+        readSelfHealUpgradeLock: upgradeState.readSelfHealUpgradeLock,
+        selfHealUpgradeLockPath: upgradeState.selfHealUpgradeLockPath,
+      };
+    },
+    async sizes(): Promise<StoreMigrationSizesGroup> {
+      const sizes = await import("./sizes.ts");
+      return { describeBytes: sizes.describeBytes, treeBytes: sizes.treeBytes };
     },
     async groups<K extends StoreMigrationGroupName>(
       ...names: ReadonlyArray<K>

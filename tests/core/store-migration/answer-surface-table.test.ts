@@ -476,7 +476,7 @@ describe("answer x surface", () => {
     test(`${label}: report, doctor, notice, update dry run, start`, () => {
       const report = reportOf(row.d, row.f);
       expect([label, "report", report.state]).toEqual([label, "report", row.report]);
-      expect([label, "doctor", migrationFindingKind(report)]).toEqual([
+      expect([label, "doctor", migrationFindingKind(report, AUTO_MIGRATION_STATE)]).toEqual([
         label,
         "doctor",
         row.finding,

@@ -1,16 +1,42 @@
 /**
- * The operations of `testRulePolicy` with the reader of outside payload
- * references, for the tests that run the doctor or the verdicts on
- * payloads. It stands apart because the reader comes through the upkeep
- * door, and only these tests are to follow a change of what that door
- * reaches.
+ * The operations of `testRulePolicy` with what the doctor and its repair
+ * take from their caller, for the tests that run the doctor or the verdicts
+ * on payloads. It stands apart because these operations come through the
+ * doors of the settings, the rules, the claims, the search and upkeep, and
+ * only these tests are to follow a change of what those doors reach.
  */
 
+import type {
+  DoctorMigrationPort,
+  DoctorReadsPort,
+  DoctorRepairPort,
+  DoctorUpkeepPort,
+} from "../../src/core/brain/doctor/index.ts";
+import { openPolicy } from "../../src/core/brain/policy/index.ts";
+import { openClaims } from "../../src/core/claims/index.ts";
+import { openRules } from "../../src/core/rules/index.ts";
+import { openSearch } from "../../src/core/search/index.ts";
+import { openStoreMigration } from "../../src/core/store-migration/index.ts";
+import { openUpkeep } from "../../src/core/upkeep/index.ts";
 import { payloadPort } from "./upkeep-ports.ts";
 import { testRulePolicy } from "./rule-policy.ts";
 
-/** What an entry passes to the doctor. */
-export const doctorRulePolicy: typeof testRulePolicy & typeof payloadPort = {
+const settings = openPolicy({ vault: null, configPath: "unused" });
+
+/** What an entry passes to the doctor and to its repair. */
+export const doctorRulePolicy: typeof testRulePolicy &
+  typeof payloadPort &
+  DoctorReadsPort &
+  DoctorUpkeepPort &
+  DoctorMigrationPort &
+  DoctorRepairPort = {
+  ...(await settings.diagnosticSettings()),
+  ...(await settings.diagnosticSignals()),
+  ...(await openRules().groups("diagnosticReads", "diagnosticWork")),
+  ...(await openClaims().diagnosticReads()),
+  ...(await openSearch().diagnostics()),
+  ...(await openUpkeep().groups("payloads", "staleDependencies", "storageSizes")),
+  ...(await openStoreMigration().groups("diagnostics", "report", "sizes")),
   ...testRulePolicy,
   ...payloadPort,
 };

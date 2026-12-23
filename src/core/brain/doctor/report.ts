@@ -12,7 +12,7 @@ import type { UncertainEntry } from "../../integrity/index.ts";
 import type { SemanticHealthReport } from "./health/reconcile.ts";
 import type { MarkdownNeutralizeMode } from "../text/neutralize-markdown.ts";
 import type { DoctorIssue, InstructionFileCeilingWarning, TrustVerdict } from "../types.ts";
-import type { OwnerProtection } from "../secrets/owner-protection.ts";
+import type { OwnerProtection } from "../secrets/index.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 export interface RunDoctorOptions {
@@ -83,7 +83,7 @@ export interface RunDoctorOptions {
    * defaults to all-zero counts and the trust verdict is computed
    * against doctor signals alone.
    */
-  readonly dreamSummary?: import("../../rules/trust/operator-summary.ts").OperatorDreamSummary;
+  readonly dreamSummary?: import("../../rules/index.ts").OperatorDreamSummary;
   /**
    * Optional resolved guardrail config (v0.10.16). When omitted,
    * `BRAIN_GUARDRAIL_DEFAULTS` are used. Drives the
@@ -115,6 +115,8 @@ export interface RunDoctorOptions {
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The search index stamp read, passed through to the context. */
   readonly readIndexStamp: (vault: string) => string | null;
+  /** What the checks read of the host, passed through to the context. */
+  readonly host: import("./host.ts").DoctorHost;
 }
 
 /**

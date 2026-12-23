@@ -42,6 +42,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/ru
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../../helpers/search-ports.ts";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -109,6 +110,7 @@ function run(
   const uncertain: DoctorUncertainEntry[] = [];
   makeEmbeddingsHealthCheck(probe).run(
     {
+      policy: testRulePolicy,
       vault,
       now,
       configPath: configOverride ?? configPath,
@@ -252,6 +254,7 @@ describe("the probe reads the index the context names", () => {
       return snapshot({ staleEmbeddings: 2 });
     }).run(
       {
+        policy: testRulePolicy,
         vault,
         now: NOW,
         configPath,
@@ -313,6 +316,7 @@ describe("the check runs from runDoctor itself", () => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         now: NOW,

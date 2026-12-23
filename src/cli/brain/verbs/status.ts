@@ -10,13 +10,13 @@ import {
   brainVerbContext,
   fail,
   parse,
-  openRulePolicy,
   doctorReadOperations,
+  openRulePolicy,
   snapshotHygieneScan,
 } from "../helpers.ts";
-import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
+import { loadDiagnosticHost } from "../../../core/serving/index.ts";
 
 /**
  * `o2b brain status` - unified operator status snapshot (O3). Composes
@@ -35,6 +35,7 @@ export async function cmdBrainStatus(argv: string[]): Promise<number> {
 
   let snapshot;
   try {
+    const diagnosticHost = await loadDiagnosticHost();
     const { attestationIndexStampReader } = await (
       await import("../../../core/search/index.ts")
     )
@@ -42,6 +43,11 @@ export async function cmdBrainStatus(argv: string[]): Promise<number> {
       .stamp();
     const policy = { ...(await openRulePolicy()), ...(await doctorReadOperations()) };
     const searchOperations = await searchConfigOperations(config);
+    const { runDoctor } = await (
+      await import("../../../core/brain/doctor/index.ts")
+    )
+      .openDoctor()
+      .pass();
     snapshot = await buildOperatorSnapshot(vault, {
       policy,
       platformDirsEnv: processDirsEnv(),
@@ -63,6 +69,7 @@ export async function cmdBrainStatus(argv: string[]): Promise<number> {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+            host: diagnosticHost,
             searchOperations,
           },
           config,

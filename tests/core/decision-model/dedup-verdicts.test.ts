@@ -39,8 +39,9 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
-import { hygieneScanPort, dedupVerdictPort } from "../../helpers/upkeep-ports.ts";
+import { aliasVerdictPort, hygieneScanPort, dedupVerdictPort } from "../../helpers/upkeep-ports.ts";
 
 let server: FakeSystemOne;
 let root: string;
@@ -351,6 +352,7 @@ describe("entity alias candidates in the doctor output", () => {
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
           configPath: defaultConfigPath(),
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -383,6 +385,7 @@ describe("entity alias candidates in the doctor output", () => {
           thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
         },
         defaultConfigPath(),
+        aliasVerdictPort,
       );
       expect(annotated).not.toBeNull();
       expect(annotated!.map((a) => a.item.message).toSorted()).toEqual(
@@ -411,6 +414,7 @@ describe("entity alias candidates in the doctor output", () => {
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
           configPath: defaultConfigPath(),
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -435,6 +439,7 @@ describe("entity alias candidates in the doctor output", () => {
             thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
           },
           defaultConfigPath(),
+          aliasVerdictPort,
         ),
       ).toBeNull();
       expect(provider.requests).toHaveLength(0);
@@ -453,6 +458,7 @@ describe("entity alias candidates in the doctor output", () => {
           thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
         },
         defaultConfigPath(),
+        aliasVerdictPort,
       );
       expect(annotated!.every((a) => a.verdict === null)).toBe(true);
       expect(provider.requests).toHaveLength(0);

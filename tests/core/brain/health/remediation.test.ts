@@ -9,7 +9,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * cap. The single auto-safe action is a lossless content-hash re-stamp.
  */
 
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../../helpers/doctor-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -28,6 +28,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { MissingOperationError } from "../../../../src/core/paths/index.ts";
 import { computeContentHash } from "../../../../src/core/integrity/index.ts";
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
 import { parsePreference, writePreference } from "../../../../src/core/rules/preference.ts";
@@ -116,6 +117,7 @@ describe("applyRemediation", () => {
     writeDriftedPref("a-drift");
     const plan = planRemediation({ ...allFindings, driftedSlugs: ["a-drift"] }, { stepCap: 10 });
     const outcome = applyRemediation(vault, plan, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       dryRun: true,
     });
@@ -130,6 +132,7 @@ describe("applyRemediation", () => {
     writeDriftedPref("a-drift");
     const plan = planRemediation({ ...allFindings, driftedSlugs: ["a-drift"] }, { stepCap: 10 });
     const outcome = applyRemediation(vault, plan, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       dryRun: false,
     });
@@ -156,6 +159,7 @@ describe("applyRemediation", () => {
       { stepCap: 10 },
     );
     const out = applyRemediation(vault, plan, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       dryRun: false,
     });
@@ -177,6 +181,7 @@ describe("applyRemediation", () => {
       { stepCap: 1 },
     );
     const outcome = applyRemediation(vault, plan, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       dryRun: false,
     });
@@ -234,6 +239,7 @@ describe("harden-permissions (D2)", () => {
     expect(permStep!.classification).toBe("auto-safe");
 
     const outcome = applyRemediation(vault, plan, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       dryRun: false,
     });
@@ -259,6 +265,7 @@ describe("harden-permissions (D2)", () => {
       { stepCap: 10 },
     );
     const outcome = applyRemediation(vault, plan, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       dryRun: true,
     });
@@ -308,6 +315,7 @@ describe("harden-permissions (D2)", () => {
           symlinkSync(elsewhere, folder);
           symlinkSync(page, file);
           const out = applyRemediation(vault, plan, {
+            policy: testRulePolicy,
             platformDirsEnv: processDirsEnv(),
             dryRun: false,
           });
@@ -344,6 +352,7 @@ describe("harden-permissions (D2)", () => {
         chmodSync(file, 0o644);
         symlinkSync(folder, preferences);
         const outcome = applyRemediation(vault, plan, {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           dryRun: false,
         });
@@ -373,7 +382,11 @@ describe("harden-permissions (D2)", () => {
       },
       { stepCap: 10 },
     );
-    applyRemediation(vault, plan, { platformDirsEnv: processDirsEnv(), dryRun: false });
+    applyRemediation(vault, plan, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      dryRun: false,
+    });
     // The second collection sees a hardened tree.
     const second = collectWidePermissions(vault, { platform: "linux" });
     expect(second.some((f) => f.path === "Brain/preferences/wide.md")).toBe(false);
@@ -405,6 +418,7 @@ test("a page left as it is is a skipped step that says why", () => {
   // The preview says the same as the run.
   for (const dryRun of [true, false]) {
     const outcome = applyRemediation(vault, planRemediation(findings, { stepCap: 10 }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       dryRun,
     });
@@ -414,4 +428,26 @@ test("a page left as it is is a skipped step that says why", () => {
     ]);
     expect(readFileSync(page)).toEqual(before);
   }
+});
+
+test("a lock whose target the caller cannot name is refused, not taken for a held lock", () => {
+  writeDriftedPref("locked");
+  const plan = planRemediation(
+    { driftedSlugs: ["locked"], contradictions: [], staleClaims: [], conceptGaps: [] },
+    { stepCap: 5 },
+  );
+  const run = (error: Error) =>
+    applyRemediation(vault, plan, {
+      policy: {
+        ...testRulePolicy,
+        preferenceLockTarget: () => {
+          throw error;
+        },
+      },
+      dryRun: false,
+      platformDirsEnv: processDirsEnv(),
+    });
+  expect(() => run(new MissingOperationError("no lock target"))).toThrow("no lock target");
+  // Any other failure of the lock leaves the step for a later run.
+  expect(run(new Error("held")).skipped.map((step) => step.target)).toEqual(["locked"]);
 });

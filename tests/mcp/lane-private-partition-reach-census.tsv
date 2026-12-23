@@ -2,7 +2,7 @@
 # One row per <file>::<function>::<primitive>, tab-separated: key, class, note, reviewed calls (the
 # number of calls of the primitive in the function when the row was reviewed; a call added later
 # fails the test until the row is reviewed again). Kept true by
-# Rows with no handler ancestor (no call chain from src/mcp/ is found above them; reviewed by hand, a call graph through the MCP registration tables is deferred): 239
+# Rows with no handler ancestor (no call chain from src/mcp/ is found above them; reviewed by hand, a call graph through the MCP registration tables is deferred): 236
 # lane-private-partition-reach-census.test.ts; the classes are listed there.
 src/core/audit/attestation/record.ts::writeAttestationRecord::atomicCreateFileSyncExclusive	no-lane-decision	-	1
 src/core/audit/attestation/record.ts::writeStoreAttestation::storeWrite	no-lane-decision	-	1
@@ -224,9 +224,6 @@ src/core/pages/pulse/web-port.ts::readOrCreateWebSecret::writeFileSync	no-lane-d
 src/core/pages/pulse/web-port.ts::rememberPort::atomicWriteText	no-lane-decision	the pulse watch service's device-local state, reached from the shared MCP process only through its watch module (src/core/serving/shared/watch-module.ts), which the process starts for itself at its start, never a tool: the port the web page last bound; it names no lane content and no lane is read	1
 src/core/pages/pulse/web-wake.ts::listenPipe::rmSync	not-reachable	removes the watch service's wake pipe in the device-local state when the service stops or cannot open it; called only by the watch service (o2b brain pulse watch, watch.ts); a tool reaches the module only through pokePulseWake, which writes one byte to a pipe and removes nothing	2
 src/core/pages/pulse/web-wake.ts::makePipe::rmSync	not-reachable	replaces whatever lies where the watch service's wake pipe goes, in the device-local state, before the pipe is made; called only by the watch service (o2b brain pulse watch, watch.ts); a tool reaches the module only through pokePulseWake, which writes one byte to a pipe and removes nothing	1
-src/core/project-history/git/store.ts::appendGitRecords::storeWrite	no-lane-decision	-	1
-src/core/project-history/git/store.ts::appendGitRecordsLocked::appendFileSync	no-lane-decision	-	1
-src/core/project-history/git/store.ts::writeGitState::atomicWriteFileSync	no-lane-decision	-	1
 src/core/pulse/handler.ts::pulseRenumberDisplaced::storeWrite	no-lane-decision	the pulse board's renumber records of a collision (design D2, D10.4), appended to the pulse stream of shared only by the watch service (o2b brain pulse watch, watch.ts), never by a tool; the displaced items come from a fold of the whole pulse stream of shared, and no lane is read	1
 src/core/pulse/handler.ts::sessionEnd::storeWrite	no-lane-decision	the pulse board's session end record (design D11.2), appended to the pulse stream of shared only by the session-end hook (hooks/pulse-session-end.ts), never by a tool; its project id comes from the board's snapshot, folded from the whole pulse stream of shared, and no lane is read	1
 src/core/pulse/handler.ts::writeLocked::storeWrite	no-lane-decision	-	1

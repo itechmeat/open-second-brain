@@ -15,6 +15,7 @@ import { readableBelowLocal, withholdsPrivate } from "./store-check.ts";
 import type { DoctorUncertainEntry } from "./report.ts";
 import { compareCodeUnits } from "../../store/compare.ts";
 import { reportSweptFailure, sweptFailurePath, SWEEP_ORIGIN } from "../../integrity/index.ts";
+import { MissingOperationError } from "../../paths/index.ts";
 
 /**
  * 8. Broken-backlinks lint — any preference / retired / log entry
@@ -96,6 +97,7 @@ function buildIndex(
   try {
     return policy.buildBacklinkIndex(vault, undefined, { policy, withholdsPrivate });
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     reportSweptFailure(
       sweptFailurePath(err, brainDirs(vault).brain),
       "backlink index build failed",

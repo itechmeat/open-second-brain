@@ -22,7 +22,7 @@
 import { lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { isValidDeviceId, isWindowsReservedDeviceId } from "../../config.ts";
+import { isValidDeviceId, isWindowsReservedDeviceId } from "../../paths/index.ts";
 import {
   LEDGER_STREAM,
   STORE_FORMAT_FILE,

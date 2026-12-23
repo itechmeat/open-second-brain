@@ -13,18 +13,14 @@ import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings
 import { defaultConfigPath } from "../../core/config.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
 import type { MaintenanceCollectError } from "../../core/rules/index.ts";
-import { runDoctor } from "../../core/brain/doctor/run.ts";
 import { lookAtConfiguredStore } from "../../core/store/read/store-entities.ts";
+import type { RunDoctorResult } from "../../core/brain/doctor/index.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
-import { annotateEntityAliasIssues } from "../../core/brain/doctor/entity-alias-verdicts.ts";
 import { verdictFields } from "../../core/decision-model/pair-verdict.ts";
 import { doctorIssueRefs } from "../../core/brain/temporal/render/finding-refs.ts";
-import { applyRepair } from "../../core/brain/doctor/repair.ts";
 import { type DoctorIssueNaming } from "../../core/brain/policy/signals/naming.ts";
 import { nextCommandField } from "../../core/brain/next-step.ts";
-import { NO_EXIT_KEY, noExitReasons } from "../../core/brain/doctor/exits.ts";
 import { buildOperatorSnapshot } from "../../core/brain/temporal/operator-snapshot.ts";
-import { foldSemanticHealthVerdict } from "../../core/brain/doctor/health/reconcile.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import type { DoctorIssue } from "../../core/brain/types.ts";
 import { type ServerContext, type ToolDefinition, openRulePolicy } from "../tool-contract.ts";
@@ -43,6 +39,7 @@ import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import { storePagesIn } from "../../core/rules/memory-pages.ts";
 import { searchConfigOperations } from "../rule-claims-operations.ts";
+import { loadDiagnosticHost } from "../../core/serving/index.ts";
 
 /**
  * One reported issue, as an MCP caller sees it.
@@ -83,10 +80,8 @@ async function toolBrainDoctor(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const policy = {
-    ...(await openRulePolicy()),
-    ...(await (await import("../rule-claims-operations.ts")).doctorReadOperations()),
-  };
+  const { doctorReadOperations } = await import("../rule-claims-operations.ts");
+  const policy = await doctorReadOperations();
   // `null` on a server with no vault: the pass runs the store-side checks
   // (design D14). A repair rewrites the legacy tree and reads `ctx.vault`,
   // which refuses with `vault_required` there.
@@ -111,6 +106,7 @@ async function toolBrainDoctor(
   // gaps - are taken over the pages this caller may read, in the repair
   // preview as in the report.
   const readable = readableAtContextReachOrUndefined(ctx);
+  const diagnosticHost = await loadDiagnosticHost();
   const { attestationIndexStampReader, resolveSearchConfig } = await (
     await import("../../core/search/index.ts")
   )
@@ -136,11 +132,20 @@ async function toolBrainDoctor(
     }
   };
   if (repair) {
+    const { applyRepair } = await (
+      await import("../../core/brain/doctor/index.ts")
+    )
+      .openDoctor()
+      .repair();
     const outcome = applyRepair(ctx.vault, {
-      policy,
+      policy: {
+        ...policy,
+        ...(await (await import("../rule-claims-operations.ts")).doctorRepairOperations()),
+      },
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+      host: diagnosticHost,
       env: callerEnv(),
       dryRun: !apply,
       // t_b6bcd984: `apply: true` IS the machine consent - the explicit
@@ -179,6 +184,11 @@ async function toolBrainDoctor(
     return { format, repair: outcome };
   }
 
+  const { NO_EXIT_KEY, noExitReasons, runDoctor } = await (
+    await import("../../core/brain/doctor/index.ts")
+  )
+    .openDoctor()
+    .groups("exits", "pass");
   const result = runDoctor(
     vault,
     {
@@ -189,6 +199,7 @@ async function toolBrainDoctor(
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+      host: diagnosticHost,
       dbPath: indexPath(),
       // Same reason as the CLI verb: a check that reads a config gate must read
       // the config this server was started against, not whatever default
@@ -253,7 +264,9 @@ async function toolBrainDoctor(
   const aliasVerdicts =
     vault === null
       ? null
-      : await annotateEntityAliasIssues(
+      : await (
+          await (await import("../../core/brain/doctor/index.ts")).openDoctor().aliasVerdicts()
+        ).annotateEntityAliasIssues(
           vault,
           warnings,
           {
@@ -265,6 +278,7 @@ async function toolBrainDoctor(
             resolveSecret: resolveConfiguredSecret,
           },
           defaultConfigPath(),
+          (await import("../rule-claims-operations.ts")).entityAliasVerdictOperations(policy),
         );
 
   // Why a reported code carries no `next_command`. Without it the field's
@@ -382,10 +396,7 @@ async function toolBrainDoctor(
 // ----- brain_health --------------------------------------------------------
 
 /** The semantic-health findings whose every named record this caller may see. */
-function visibleSemanticFindings(
-  view: ArtifactRefView,
-  sh: Awaited<ReturnType<typeof runDoctor>>["semantic_health"],
-) {
+function visibleSemanticFindings(view: ArtifactRefView, sh: RunDoctorResult["semantic_health"]) {
   return {
     contradictions: view.keep(sh?.contradictions ?? [], (c) => [c.aId, c.bId]),
     conceptGaps: sh?.conceptGaps ?? [],
@@ -398,10 +409,8 @@ async function toolBrainHealth(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const policy = {
-    ...(await openRulePolicy()),
-    ...(await (await import("../rule-claims-operations.ts")).doctorReadOperations()),
-  };
+  const { doctorReadOperations } = await import("../rule-claims-operations.ts");
+  const policy = await doctorReadOperations();
   const format = coerceFormat(args);
   // The detectors run over the records this caller may read: a concept
   // gap is a term and its frequency taken over principle TEXT, so the
@@ -409,11 +418,17 @@ async function toolBrainHealth(
   // otherwise name its own words. `undefined` at local reach with the
   // owner gate off, so the operator's report is unchanged.
   const readable = readableAtContextReachOrUndefined(ctx);
+  const diagnosticHost = await loadDiagnosticHost();
   const { attestationIndexStampReader } = await (
     await import("../../core/search/index.ts")
   )
     .openSearch()
     .stamp();
+  const { foldSemanticHealthVerdict, runDoctor } = await (
+    await import("../../core/brain/doctor/index.ts")
+  )
+    .openDoctor()
+    .groups("pass", "semantic");
   const result = runDoctor(
     ctx.vault,
     {
@@ -427,6 +442,7 @@ async function toolBrainHealth(
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+      host: diagnosticHost,
       searchOperations: await searchConfigOperations(defaultConfigPath()),
     },
     defaultConfigPath(),
@@ -526,11 +542,17 @@ async function toolBrainStatus(
   const readable = readableAtContextReachOrUndefined(ctx);
   const bounded = findingView.withholdsPrivate === true;
   const doctorOperations = await searchConfigOperations(defaultConfigPath());
+  const diagnosticHost = await loadDiagnosticHost();
   const { attestationIndexStampReader } = await (
     await import("../../core/search/index.ts")
   )
     .openSearch()
     .stamp();
+  const { foldSemanticHealthVerdict, runDoctor } = await (
+    await import("../../core/brain/doctor/index.ts")
+  )
+    .openDoctor()
+    .groups("pass", "semantic");
   const snapshot = await buildOperatorSnapshot(ctx.vault, {
     policy,
     platformDirsEnv: processDirsEnv(),
@@ -552,6 +574,7 @@ async function toolBrainStatus(
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+          host: diagnosticHost,
           searchOperations: doctorOperations,
         },
         defaultConfigPath(),

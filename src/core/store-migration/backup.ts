@@ -54,8 +54,7 @@ import {
   MIGRATION_BACKUP_DIR as BACKUP_DIR,
   MIGRATION_BACKUP_FILES_DIR as FILES_DIR,
 } from "../state/layout.ts";
-import { RUN_RECORD_MODE, UNPARSEABLE_FILE } from "./journal.ts";
-import { rawLines } from "./legacy-scan.ts";
+import { rawLines, RUN_RECORD_MODE, UNPARSEABLE_FILE } from "./journal.ts";
 import type { SyncCopyKept } from "./sync-leftovers.ts";
 
 /** A backup that could not be taken or did not verify. */

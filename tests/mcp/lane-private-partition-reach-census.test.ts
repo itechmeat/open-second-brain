@@ -247,6 +247,8 @@ const FIXTURE_OPENERS = {
   upkeep: "openUpkeep",
   "project-history": "openProjectHistory",
   "store-migration": "openStoreMigration",
+  "brain/doctor": "openDoctor",
+  install: "openInstall",
 } as const;
 /** The doors a rules handle fixture is run for: itself, and the same tree as each other light door. */
 const FIXTURE_DOORS = [
@@ -260,6 +262,8 @@ const FIXTURE_DOORS = [
   "upkeep",
   "project-history",
   "store-migration",
+  "brain/doctor",
+  "install",
 ] as const;
 /** The doors whose groups the census follows once a reachable module loads them. */
 const BY_GROUP_DOORS = [
@@ -271,6 +275,8 @@ const BY_GROUP_DOORS = [
   "upkeep",
   "project-history",
   "store-migration",
+  "brain/doctor",
+  "install",
 ] as const;
 type FixtureDoor = (typeof FIXTURE_DOORS)[number];
 /** The text of a rules handle fixture written for `door`: its folder and its opener renamed. */

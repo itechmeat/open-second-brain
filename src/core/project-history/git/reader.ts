@@ -572,6 +572,48 @@ export function readGitRepositoryLayout(
   return Object.freeze({ ...layout, bare, worktree });
 }
 
+// ----- The state of a folder that is to stay out of git ---------------------
+
+/** What git says about the derived store of a vault. */
+export interface DerivedStoreGitState {
+  /** Paths under the store in the git index, relative to the vault. */
+  readonly tracked: ReadonlyArray<string>;
+  /** Whether the store folder is covered by an ignore rule. */
+  readonly ignored: boolean;
+}
+
+/**
+ * Whether git tracks anything below `storeDir`, a folder of `vault` named
+ * relative to it, and whether it ignores the folder. `null` when `vault` is
+ * not inside a working tree or git cannot answer one of the questions.
+ *
+ * Tracking is asked of the index, never of `git status`, which leaves out
+ * ignored files in a linked worktree. Whether the folder exists is the
+ * caller's question.
+ */
+export function derivedStoreGitState(vault: string, storeDir: string): DerivedStoreGitState | null {
+  const inside = runGit(vault, ["rev-parse", "--is-inside-work-tree"], { quiet: true });
+  if (inside === null || inside.trim() !== "true") return null;
+  const listed = runGit(vault, ["ls-files", "-z", "--", storeDir], { quiet: true });
+  if (listed === null) return null;
+  const ignored = isIgnored(vault, storeDir);
+  if (ignored === null) return null;
+  return { tracked: listed.split("\0").filter((path) => path.length > 0), ignored };
+}
+
+/** The exit code of `check-ignore`: 0 is ignored, 1 is not, anything else is no answer. */
+function isIgnored(vault: string, path: string): boolean | null {
+  try {
+    execFileSync("git", ["-C", resolve(vault), "check-ignore", "-q", "--", path], {
+      stdio: ["ignore", "ignore", "ignore"],
+    });
+    return true;
+  } catch (error) {
+    const status = (error as NodeJS.ErrnoException & { status?: number | null }).status;
+    return status === 1 ? false : null;
+  }
+}
+
 /** True when the (validated) sha resolves to a commit in this repo. */
 export function shaExists(repoPath: string, sha: string): boolean {
   if (!isFullSha(sha)) return false;

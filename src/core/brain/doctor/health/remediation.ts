@@ -18,8 +18,14 @@
  * judgment).
  */
 
+import type { DoctorPolicy, DoctorWorkPort } from "../check.ts";
 import { chmodSync, existsSync, lstatSync, readdirSync } from "node:fs";
-import { withConfigFile, type PlatformDirsEnv } from "../../../paths/index.ts";
+import {
+  MissingOperationError,
+  requirePolicyOperations,
+  withConfigFile,
+  type PlatformDirsEnv,
+} from "../../../paths/index.ts";
 import { join } from "node:path";
 
 import { ensureInsideVault, linkBelow, vaultRelative } from "../../../path-safety.ts";
@@ -33,11 +39,6 @@ import { REPAIR_VERDICT, requireRepairCapability } from "../../applier-capabilit
 import { computeContentHash, verifyContentHash } from "../../../integrity/index.ts";
 import { brainDirs, preferencePath } from "../../paths.ts";
 import { assertVaultIdentityForWrite } from "../../vault-identity.ts";
-import { memoryFromStore } from "../../../rules/memory-pages.ts";
-import { storePreferenceRecords } from "../../../rules/memory-page-records.ts";
-import { loadPreference, parsePreference } from "../../../rules/preference.ts";
-import { routePreferencePage } from "../../../rules/preference-page-write.ts";
-import { preferenceLockTarget, preferencesStoreOnly } from "../../../rules/preference-store.ts";
 import { acquireLockSync } from "../../sync-lockfile.ts";
 import { BRAIN_PREFERENCE_STATUS, type BrainPreference } from "../../types.ts";
 
@@ -92,7 +93,39 @@ export interface PlanRemediationOptions {
   readonly stepCap: number;
 }
 
+/** What the search for drifted hashes reads of the rules. */
+type DriftReads = Pick<
+  DoctorPolicy,
+  "memoryFromStore" | "parsePreference" | "storePreferenceRecords"
+>;
+
+const DRIFT_MEMBERS = Object.freeze([
+  "memoryFromStore",
+  "parsePreference",
+  "storePreferenceRecords",
+] as const satisfies ReadonlyArray<keyof DriftReads>);
+
+/** What the re-stamp of a content hash reads and writes of the rules. */
+type RestampOperations = Pick<
+  DoctorWorkPort,
+  | "loadPreference"
+  | "parsePreference"
+  | "preferenceLockTarget"
+  | "preferencesStoreOnly"
+  | "routePreferencePage"
+>;
+
+const RESTAMP_MEMBERS = Object.freeze([
+  "loadPreference",
+  "parsePreference",
+  "preferenceLockTarget",
+  "preferencesStoreOnly",
+  "routePreferencePage",
+] as const satisfies ReadonlyArray<keyof RestampOperations>);
+
 export interface ApplyRemediationOptions {
+  /** The operations a re-stamp calls, from the caller. */
+  readonly policy: RestampOperations;
   /** When true, compute the outcome but make no writes. */
   readonly dryRun: boolean;
   /** The machine config of the repaired brain; absent, the running operation's. */
@@ -154,21 +187,23 @@ function classify(code: string): RemediationClass {
  */
 export function collectDriftedSlugs(
   vault: string,
+  policy: DriftReads,
   options: { readonly configPath?: string } = {},
 ): string[] {
-  return withConfigFile(options.configPath, () => driftedUnderConfig(vault));
+  requirePolicyOperations(policy, DRIFT_MEMBERS, "collectDriftedSlugs");
+  return withConfigFile(options.configPath, () => driftedUnderConfig(vault, policy));
 }
 
-function driftedUnderConfig(vault: string): string[] {
+function driftedUnderConfig(vault: string, policy: DriftReads): string[] {
   const dir = brainDirs(vault).preferences;
   // Store-only (task 2.10): the preference fold, by the page's rules.
-  const fromStore = memoryFromStore(vault);
+  const fromStore = policy.memoryFromStore(vault);
   if (!fromStore && !existsSync(dir)) return [];
   const reads: ReadonlyArray<() => BrainPreference> = fromStore
-    ? storePreferenceRecords(vault).records.map((r) => () => r.pref)
+    ? policy.storePreferenceRecords(vault).records.map((r) => () => r.pref)
     : readdirSync(dir)
         .filter((name) => name.endsWith(".md") && name.startsWith("pref-"))
-        .map((name) => () => parsePreference(join(dir, name)));
+        .map((name) => () => policy.parsePreference(join(dir, name)));
   const out: string[] = [];
   for (const read of reads) {
     try {
@@ -184,7 +219,8 @@ function driftedUnderConfig(vault: string): string[] {
         content_hash: pref.content_hash,
       });
       if (!check.ok) out.push(pref.id.replace(/^pref-/, ""));
-    } catch {
+    } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
       // schema error - reported by the doctor
     }
   }
@@ -338,20 +374,22 @@ function restampContentHash(
   vault: string,
   slug: string,
   platformDirsEnv: PlatformDirsEnv,
+  policy: RestampOperations,
 ): boolean {
   const path = preferencePath(vault, slug);
   // Store-only (task 2.10): the preference is the store's fold, the lock is
   // device-local, and the re-stamp is one record of the field.
-  const storeOnly = preferencesStoreOnly(vault);
+  const storeOnly = policy.preferencesStoreOnly(vault);
   if (!storeOnly && !existsSync(path)) return false;
   let handle: ReturnType<typeof acquireLockSync>;
   try {
-    handle = acquireLockSync(preferenceLockTarget(path, slug, storeOnly, platformDirsEnv));
-  } catch {
+    handle = acquireLockSync(policy.preferenceLockTarget(path, slug, storeOnly, platformDirsEnv));
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return false; // contended - leave for a later run
   }
   try {
-    const pref = storeOnly ? loadPreference(vault, slug) : parsePreference(path);
+    const pref = storeOnly ? policy.loadPreference(vault, slug) : policy.parsePreference(path);
     if (pref === null) return false;
     // Defence in depth: only re-stamp confirmed preferences that
     // already carry a hash, so a direct call cannot stamp a hash onto a
@@ -360,7 +398,7 @@ function restampContentHash(
     if (!pref.content_hash) return false;
     const correct = computeContentHash(pref.principle, pref.scope);
     if (pref.content_hash === correct) return false;
-    routePreferencePage({
+    policy.routePreferencePage({
       vault,
       slug,
       frontmatter: { _content_hash: correct },
@@ -380,9 +418,9 @@ function restampContentHash(
  *
  * @throws {FrontmatterEditError} when the apply would leave the page as it is.
  */
-function assertRestampable(vault: string, slug: string): void {
+function assertRestampable(vault: string, slug: string, policy: RestampOperations): void {
   const path = preferencePath(vault, slug);
-  if (preferencesStoreOnly(vault) || !existsSync(path)) return;
+  if (policy.preferencesStoreOnly(vault) || !existsSync(path)) return;
   editFrontmatterText(readPageForEdit(path), { _content_hash: "0" });
 }
 
@@ -422,6 +460,7 @@ export function applyRemediation(
   plan: RemediationPlan,
   opts: ApplyRemediationOptions,
 ): RemediationOutcome {
+  requirePolicyOperations(opts?.policy, RESTAMP_MEMBERS, "applyRemediation");
   return withConfigFile(opts.configPath, () => applyUnderConfig(vault, plan, opts));
 }
 
@@ -450,8 +489,8 @@ function applyUnderConfig(
     let didWrite = opts.dryRun;
     if (step.action === "restamp-content-hash") {
       try {
-        if (opts.dryRun) assertRestampable(vault, step.target);
-        else didWrite = restampContentHash(vault, step.target, opts.platformDirsEnv);
+        if (opts.dryRun) assertRestampable(vault, step.target, opts.policy);
+        else didWrite = restampContentHash(vault, step.target, opts.platformDirsEnv, opts.policy);
       } catch (err) {
         // The page cannot be changed without losing something: left as it is.
         if (!(err instanceof FrontmatterEditError)) throw err;

@@ -117,6 +117,7 @@ export interface UpkeepPayloadsGroup
       | "buildPayloadInventory"
       | "collectPayloadGarbage"
       | "findOversizedContinuityRows"
+      | "isNameablePlace"
     >,
     Pick<typeof import("./payload-store-references.ts"), "outsideReferences"> {}
 
@@ -126,10 +127,15 @@ export interface UpkeepPayloadReachGroup extends Pick<
   "isPayloadRemotelyReadable"
 > {}
 
-/** The sizes of a brain, their forecast and the report on them. */
-export interface UpkeepStorageGroup
+/** The report on the sizes of a brain. */
+export interface UpkeepStorageGroup extends Pick<
+  typeof import("./storage/report.ts"),
+  "buildStorageReport"
+> {}
+
+/** The sizes of a brain and their forecast, without the report on them. */
+export interface UpkeepStorageSizesGroup
   extends
-    Pick<typeof import("./storage/report.ts"), "buildStorageReport">,
     Pick<typeof import("./storage/forecast.ts"), "STORAGE_FORECAST_TIER" | "forecastStorageUsage">,
     Pick<typeof import("./storage/usage.ts"), "measureStorageUsage"> {}
 
@@ -192,6 +198,7 @@ export interface UpkeepGroups {
   readonly payloads: UpkeepPayloadsGroup;
   readonly payloadReach: UpkeepPayloadReachGroup;
   readonly storage: UpkeepStorageGroup;
+  readonly storageSizes: UpkeepStorageSizesGroup;
   readonly admission: UpkeepAdmissionGroup;
   readonly staleDependencies: UpkeepStaleDependenciesGroup;
   readonly sourceRemoval: UpkeepSourceRemovalGroup;
@@ -203,12 +210,17 @@ export interface UpkeepGroups {
 /** The name of a group of the handle. */
 export type UpkeepGroupName = keyof UpkeepGroups;
 
-type Intersection<U> = (U extends unknown ? (u: U) => void : never) extends (i: infer I) => void
-  ? I
-  : never;
-
-/** The members of several groups in one object. */
-export type UpkeepGroupsOf<K extends UpkeepGroupName> = Intersection<UpkeepGroups[K]>;
+/**
+ * The members of several groups in one object: those of every named group.
+ * A name chosen at run time gives the members of one of its groups only, so
+ * its type is a choice between them, never all of them.
+ */
+export type UpkeepGroupsOf<K extends ReadonlyArray<UpkeepGroupName>> = K extends readonly [
+  infer First extends UpkeepGroupName,
+  ...infer Rest extends ReadonlyArray<UpkeepGroupName>,
+]
+  ? UpkeepGroups[First] & UpkeepGroupsOf<Rest>
+  : unknown;
 
 /** The upkeep handle: one loader per group, and the members of several groups at once. */
 export interface UpkeepHandle {
@@ -227,6 +239,7 @@ export interface UpkeepHandle {
   payloads(): Promise<UpkeepPayloadsGroup>;
   payloadReach(): Promise<UpkeepPayloadReachGroup>;
   storage(): Promise<UpkeepStorageGroup>;
+  storageSizes(): Promise<UpkeepStorageSizesGroup>;
   admission(): Promise<UpkeepAdmissionGroup>;
   staleDependencies(): Promise<UpkeepStaleDependenciesGroup>;
   sourceRemoval(): Promise<UpkeepSourceRemovalGroup>;
@@ -234,7 +247,7 @@ export interface UpkeepHandle {
   vitals(): Promise<UpkeepVitalsGroup>;
   watchdog(): Promise<UpkeepWatchdogGroup>;
   /** Load the named groups together and return their members in one object. */
-  groups<K extends UpkeepGroupName>(...names: ReadonlyArray<K>): Promise<UpkeepGroupsOf<K>>;
+  groups<K extends ReadonlyArray<UpkeepGroupName>>(...names: K): Promise<UpkeepGroupsOf<K>>;
 }
 
 export function openUpkeep(): UpkeepHandle {
@@ -370,6 +383,7 @@ export function openUpkeep(): UpkeepHandle {
         buildPayloadInventory: payloadInventory.buildPayloadInventory,
         collectPayloadGarbage: payloadInventory.collectPayloadGarbage,
         findOversizedContinuityRows: payloadInventory.findOversizedContinuityRows,
+        isNameablePlace: payloadInventory.isNameablePlace,
         outsideReferences: payloadStoreReferences.outsideReferences,
       };
     },
@@ -380,13 +394,17 @@ export function openUpkeep(): UpkeepHandle {
       };
     },
     async storage(): Promise<UpkeepStorageGroup> {
-      const [report, forecast, usage] = await Promise.all([
-        import("./storage/report.ts"),
+      const report = await import("./storage/report.ts");
+      return {
+        buildStorageReport: report.buildStorageReport,
+      };
+    },
+    async storageSizes(): Promise<UpkeepStorageSizesGroup> {
+      const [forecast, usage] = await Promise.all([
         import("./storage/forecast.ts"),
         import("./storage/usage.ts"),
       ]);
       return {
-        buildStorageReport: report.buildStorageReport,
         STORAGE_FORECAST_TIER: forecast.STORAGE_FORECAST_TIER,
         forecastStorageUsage: forecast.forecastStorageUsage,
         measureStorageUsage: usage.measureStorageUsage,
@@ -441,8 +459,8 @@ export function openUpkeep(): UpkeepHandle {
         runBrainWatchdog: watchdog.runBrainWatchdog,
       };
     },
-    async groups<K extends UpkeepGroupName>(
-      ...names: ReadonlyArray<K>
+    async groups<K extends ReadonlyArray<UpkeepGroupName>>(
+      ...names: K
     ): Promise<UpkeepGroupsOf<K>> {
       const loaded = await Promise.all(names.map((name) => handle[name]()));
       return Object.assign({}, ...loaded) as UpkeepGroupsOf<K>;

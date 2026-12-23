@@ -42,6 +42,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 
 // A migration and several doctor passes, seconds on a loaded machine.
@@ -222,6 +223,7 @@ describe.each(MODES)("%s", (_label, pass, vaultOf) => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
+            host: diagnosticHost,
             env: process.env,
             ...opts,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -255,6 +257,7 @@ describe.each(MODES)("%s", (_label, pass, vaultOf) => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         env: process.env,
         ...opts,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -286,6 +289,7 @@ describe.each(MODES)("%s", (_label, pass, vaultOf) => {
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
           env: process.env,
           ...opts,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -366,6 +370,7 @@ describe.each(MODES)("%s, assembled twice", (_label, pass, vaultOf) => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
+            host: diagnosticHost,
             env: process.env,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             ...optsA,
@@ -393,6 +398,7 @@ describe.each(MODES)("%s, assembled twice", (_label, pass, vaultOf) => {
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           ...optsB,
@@ -438,6 +444,7 @@ describe.each(MODES)("%s, read only", (_label, _pass, vaultOf) => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         env: process.env,
         ...opts,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

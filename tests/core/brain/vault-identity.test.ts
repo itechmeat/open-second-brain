@@ -50,7 +50,7 @@ import {
 } from "../../../src/core/search/gaps/gap-loop.ts";
 import { writeHandoffNote } from "../../../src/core/delivery/handoff.ts";
 import { appendEditHistory } from "../../../src/core/rules/lifecycle/edit-history.ts";
-import { recordThesis } from "../../../src/core/brain/doctor/health/thesis.ts";
+import { recordThesis } from "../../helpers/theses.ts";
 import { exportSecretBundle, importSecretBundle } from "../../../src/core/brain/secrets/bundle.ts";
 import { applyHygienePlan } from "../../../src/core/upkeep/hygiene/apply.ts";
 import type { HygienePlan } from "../../../src/core/upkeep/hygiene/plan.ts";
@@ -121,6 +121,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 import { refuseDocumentDeny } from "../../../src/core/rules/write-disposition.ts";
@@ -1172,6 +1173,7 @@ describe("the guard stays off read paths", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
+            host: diagnosticHost,
             configPath: defaultConfigPath(),
             env: process.env,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

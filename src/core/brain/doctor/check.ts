@@ -9,9 +9,22 @@
  * the pass by being added to the registry array in `doctor.ts`.
  */
 
-import type { PayloadReferencesPort, StoreMemoryPort } from "../../upkeep/index.ts";
+import type { DoctorHost } from "./host.ts";
+import type {
+  PayloadReferencesPort,
+  StoreMemoryPort,
+  UpkeepPayloadsGroup,
+  UpkeepStaleDependenciesGroup,
+  UpkeepStorageSizesGroup,
+} from "../../upkeep/index.ts";
+import type {
+  StoreMigrationDiagnosticsGroup,
+  StoreMigrationReportGroup,
+  StoreMigrationSizesGroup,
+} from "../../store-migration/index.ts";
 import type { TransportReach } from "../../graph/transport-reach.ts";
-import type { SearchConfigOperations } from "../../search/index.ts";
+import type { ClaimsDiagnosticReadsGroup } from "../../claims/index.ts";
+import type { SearchConfigOperations, SearchDiagnosticsGroup } from "../../search/index.ts";
 import type { UncertainEntry } from "../../integrity/index.ts";
 import type { MarkdownNeutralizeMode, MarkerGrammarPort } from "../text/neutralize-markdown.ts";
 import type { BrainConfig, DoctorIssue } from "../types.ts";
@@ -23,9 +36,13 @@ import type {
   NotesRecordReadsGroup,
   RetiredReadPolicy,
 } from "../notes/index.ts";
-import type { RuleCallerPort } from "../../rules/index.ts";
+import type {
+  PolicyDiagnosticSettingsGroup,
+  PolicyDiagnosticSignalsGroup,
+} from "../policy/index.ts";
+import type { RulesDiagnosticReadsGroup, RulesDiagnosticWorkGroup } from "../../rules/index.ts";
 import type { PreferenceRecord } from "./records.ts";
-import type { OwnerProtection } from "../secrets/owner-protection.ts";
+import type { OwnerProtection } from "../secrets/index.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
 import type { BacklinkIndexPort, OrphanSessionPort } from "../link-graph/index.ts";
 
@@ -40,13 +57,43 @@ export type DoctorNotesPort = KnownBasenamesPort &
   Pick<NotesPageIdsGroup, "pageIdToPath" | "reportMergeChain"> &
   MarkerGrammarPort;
 
+/** What the checks read of the settings, the rules, the claims and the search index. */
+export type DoctorReadsPort = PolicyDiagnosticSettingsGroup &
+  RulesDiagnosticReadsGroup &
+  ClaimsDiagnosticReadsGroup &
+  SearchDiagnosticsGroup;
+
+/** The payload inventory, the storage measurement and the stale dependencies of upkeep. */
+export type DoctorUpkeepPort = Pick<
+  UpkeepPayloadsGroup,
+  "buildPayloadInventory" | "findOversizedContinuityRows" | "isNameablePlace"
+> &
+  UpkeepStaleDependenciesGroup &
+  UpkeepStorageSizesGroup;
+
+/** What the checks read of the store migration of this machine. */
+export type DoctorMigrationPort = StoreMigrationDiagnosticsGroup &
+  StoreMigrationSizesGroup &
+  Pick<StoreMigrationReportGroup, "AUTO_MIGRATION_STATE" | "autoMigrationReport">;
+
+/** What an approved repair and a remediation write rules with. */
+export type DoctorWorkPort = RulesDiagnosticWorkGroup;
+
+/** What a repair reads beyond the pass: its writers, its codes and the next step of a finding. */
+export type DoctorRepairPort = DoctorWorkPort & PolicyDiagnosticSignalsGroup;
+
 /** What the pass reads from its caller: the policy and claims operations, and the record views. */
-export type DoctorPolicy = RuleCallerPort &
+export type DoctorPolicy = DoctorReadsPort &
+  DoctorUpkeepPort &
+  DoctorMigrationPort &
   DoctorNotesPort &
   BacklinkIndexPort &
   OrphanSessionPort &
   StoreMemoryPort &
   PayloadReferencesPort;
+
+/** What a repair takes from its caller: everything a pass reads, and its own port. */
+export type DoctorRepairPolicy = DoctorPolicy & DoctorRepairPort;
 
 /**
  * Everything the checks read, resolved once per pass.
@@ -128,6 +175,8 @@ export interface DoctorCheckContext {
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The search index stamp read, for the attestation verify recompute. */
   readonly readIndexStamp: (vault: string) => string | null;
+  /** What the checks read of this machine and of host code of the installation. */
+  readonly host: DoctorHost;
   /** Every valid wikilink target inside `Brain/`, keyed by basename. */
   readonly knownBasenames: ReadonlySet<string>;
   /**
@@ -169,6 +218,7 @@ export interface DoctorFindings {
  */
 export interface StoreSideCheckContext extends Pick<
   DoctorCheckContext,
+  | "policy"
   | "now"
   | "dbPath"
   | "configPath"
@@ -179,6 +229,8 @@ export interface StoreSideCheckContext extends Pick<
   | "protectToOwner"
   | "platformDirsEnv"
   | "readIndexStamp"
+  | "env"
+  | "host"
 > {
   readonly vault: string | null;
 }

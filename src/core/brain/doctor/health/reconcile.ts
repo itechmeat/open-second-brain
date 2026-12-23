@@ -14,8 +14,13 @@
 import type { BrainSignalSign } from "../../types.ts";
 import type { PreferenceForContradiction } from "../../notes/index.ts";
 import { detectContradictions, type ContradictionFinding } from "./contradiction.ts";
-import { detectConceptGaps, latestEntryMsByTerm, type ConceptGapFinding } from "./concept-gap.ts";
-import { parseIsoUtc } from "./iso-time.ts";
+import {
+  detectConceptGaps,
+  latestEntryMsByTerm,
+  type ConceptGapFinding,
+  type EntityExtraction,
+} from "./concept-gap.ts";
+import { parseIsoUtc } from "../../../text/index.ts";
 import {
   detectStaleClaims,
   type PreferenceForStaleClaim,
@@ -139,13 +144,17 @@ export function foldSemanticHealthVerdict(findings: SemanticHealthFindings): Sem
 export function reconcileSemanticHealth(
   input: SemanticHealthInput,
   config: SemanticHealthConfig,
+  entities: EntityExtraction,
 ): SemanticHealthReport {
   const contradictions = detectContradictions(input.preferences, input.signSignById, {
     jaccard: config.contradictionJaccard,
   });
-  const allConceptGaps = detectConceptGaps(input.corpusPrinciples, input.coveredTopics, {
-    minFrequency: config.conceptGapMinFrequency,
-  });
+  const allConceptGaps = detectConceptGaps(
+    input.corpusPrinciples,
+    input.coveredTopics,
+    { minFrequency: config.conceptGapMinFrequency },
+    entities,
+  );
   const staleClaims = detectStaleClaims(input.preferences, {
     maxAgeDays: config.staleClaimMaxAgeDays,
     now: config.now,
@@ -167,6 +176,7 @@ export function reconcileSemanticHealth(
     allBatchInflation,
     input,
     config.silenceBefore,
+    entities,
   );
 
   const verdict = foldSemanticHealthVerdict({
@@ -197,6 +207,7 @@ function applyBaseline(
   batchInflation: ReadonlyArray<BatchInflationFinding>,
   input: SemanticHealthInput,
   silenceBefore: string | undefined,
+  entities: EntityExtraction,
 ): {
   conceptGaps: ReadonlyArray<ConceptGapFinding>;
   batchInflation: ReadonlyArray<BatchInflationFinding>;
@@ -222,7 +233,11 @@ function applyBaseline(
   // A gap is hidden only when EVERY corpus entry mentioning its term is
   // older than the watermark. An entry with no parseable date counts as
   // newer than any watermark (Infinity), so it keeps the gap visible.
-  const latestByTerm = latestEntryMsByTerm(input.corpusPrinciples, input.corpusPrincipleDates);
+  const latestByTerm = latestEntryMsByTerm(
+    input.corpusPrinciples,
+    input.corpusPrincipleDates,
+    entities,
+  );
   const survivingGaps = conceptGaps.filter((g) => {
     const latest = latestByTerm.get(g.term) ?? Number.POSITIVE_INFINITY;
     return latest >= watermarkMs;

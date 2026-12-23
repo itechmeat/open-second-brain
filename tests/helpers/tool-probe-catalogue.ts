@@ -33,6 +33,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "./host-inputs.ts";
+import { diagnosticHost } from "./diagnostic-host.ts";
 import { searchOperations } from "./search-ports.ts";
 import { hygieneScanPort } from "./upkeep-ports.ts";
 
@@ -362,6 +363,7 @@ export function triggerQueueArgs(
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
+            host: diagnosticHost,
             configPath: defaultConfigPath(),
             env: process.env,
             ...options,

@@ -23,6 +23,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/
 import { addProviderProfile } from "../../src/core/search/embeddings/registry.ts";
 import { SearchError } from "../../src/core/search/types.ts";
 import { attestationIndexStamp } from "../helpers/host-inputs.ts";
+import { diagnosticHost } from "../helpers/diagnostic-host.ts";
 import { doctorRulePolicy as testRulePolicy } from "../helpers/doctor-policy.ts";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { makeChunkHoldsCheck } from "../../src/core/brain/doctor/chunk-holds-check.ts";
@@ -134,6 +135,7 @@ const doctorOptions = () => ({
   policy: testRulePolicy,
   searchOperations,
   readIndexStamp: attestationIndexStamp,
+  host: diagnosticHost,
   readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
   env: process.env,
   configPath,
@@ -167,10 +169,13 @@ const doctorCheck = (
   check.run(
     {
       ...host,
+      host: diagnosticHost,
       vault: env.vault,
       configPath,
       now: new Date("2026-06-01T00:00:00Z"),
+      env: process.env,
       searchOperations: failingPort(error),
+      policy: testRulePolicy,
     } as never,
     out as never,
   );
@@ -712,11 +717,28 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/cli/search/helpers.ts": 1,
   "src/cli/search/verbs/query.ts": 1,
   "src/cli/setup.ts": 1,
+  "src/core/brain/doctor/active-budget-check.ts": 1,
   "src/core/brain/doctor/chunk-holds-check.ts": 1,
+  "src/core/brain/doctor/config-checks.ts": 2,
+  "src/core/brain/doctor/discipline-check.ts": 1,
+  "src/core/brain/doctor/dream-replay-check.ts": 1,
   "src/core/brain/doctor/embedding-sunset-check.ts": 1,
-  "src/core/brain/doctor/embeddings-health-check.ts": 1,
-  "src/core/brain/doctor/rerank-health-check.ts": 1,
-  "src/core/brain/doctor/run.ts": 2,
+  "src/core/brain/doctor/embeddings-health-check.ts": 2,
+  "src/core/brain/doctor/entity-alias-verdicts.ts": 1,
+  "src/core/brain/doctor/health/remediation.ts": 2,
+  "src/core/brain/doctor/inbox-archive-check.ts": 1,
+  "src/core/brain/doctor/lessons-block-check.ts": 4,
+  "src/core/brain/doctor/link-checks.ts": 1,
+  "src/core/brain/doctor/recall-channel-coverage.ts": 1,
+  "src/core/brain/doctor/record-checks.ts": 1,
+  "src/core/brain/doctor/records.ts": 1,
+  "src/core/brain/doctor/repair.ts": 3,
+  "src/core/brain/doctor/rerank-health-check.ts": 2,
+  "src/core/brain/doctor/rule-subjects-check.ts": 1,
+  "src/core/brain/doctor/run.ts": 7,
+  "src/core/brain/doctor/semantic-health-check.ts": 3,
+  "src/core/brain/doctor/stale-dependency-check.ts": 1,
+  "src/core/brain/doctor/store-integrity.ts": 1,
   "src/core/brain/doctor/store-side-pass.ts": 1,
   "src/core/brain/runtime-notices.ts": 1,
   "src/core/brain/session-lifecycle.ts": 2,

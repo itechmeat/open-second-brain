@@ -23,13 +23,13 @@ import {
 import { dirname, join } from "node:path";
 
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { PAYLOAD_GC_GRACE_MS, PayloadRegistry } from "../../../src/core/brain/payload-registry.ts";
 import { importSessionRecall } from "../../../src/core/brain/session-recall.ts";
-import { applyRepair } from "../../../src/core/brain/doctor/repair.ts";
-import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
+import { openDoctor } from "../../../src/core/brain/doctor/index.ts";
 import { MissingOperationError } from "../../../src/core/paths/index.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
@@ -55,6 +55,8 @@ import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
 import { payloadPort } from "../../helpers/upkeep-ports.ts";
 import { treeSnapshot } from "../../helpers/vault-digest.ts";
+
+const { applyRepair, runDoctor } = await openDoctor().groups("pass", "repair");
 
 let env: StoreEnv;
 
@@ -124,6 +126,7 @@ function doctor(opts: { withholdsPrivate?: true; reach?: "remote" } = {}) {
       platformDirsEnv: processDirsEnv(),
       searchOperations,
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       protectToOwner: restrictToOwner,
       ...opts,

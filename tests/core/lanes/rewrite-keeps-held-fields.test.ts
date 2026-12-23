@@ -20,7 +20,7 @@ import {
   recordThesis,
   recordThesisSupport,
   updateThesis,
-} from "../../../src/core/brain/doctor/health/thesis.ts";
+} from "../../helpers/theses.ts";
 import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import { openNotes } from "../../../src/core/brain/notes/index.ts";
 import { openPortability } from "../../../src/core/brain/portability/index.ts";

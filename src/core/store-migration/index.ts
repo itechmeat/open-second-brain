@@ -21,6 +21,8 @@ export type {
   StoreMigrationRelocationGroup,
   StoreMigrationStateGroup,
   StoreMigrationReportGroup,
+  StoreMigrationDiagnosticsGroup,
+  StoreMigrationSizesGroup,
 } from "./open.ts";
 export type { AutoMigrationReport } from "./auto-report.ts";
 export type { AutoMigrationFailure, LostAutoMigrationWorker } from "./auto-state.ts";

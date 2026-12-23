@@ -25,7 +25,6 @@ export const STORE_MIGRATION_GROUPS: Readonly<
   },
   removal: {
     "./removal-outcome.ts": ["removeLegacy"],
-    "./sizes.ts": ["describeBytes"],
   },
   gate: {
     "./quiesce.ts": ["MigrationGateBusyError", "forceReleaseGate"],
@@ -62,6 +61,20 @@ export const STORE_MIGRATION_GROUPS: Readonly<
   },
   report: {
     "./auto-report.ts": ["AUTO_MIGRATION_STATE", "autoMigrationReport", "autoMigrationReportJson"],
+  },
+  diagnostics: {
+    "./auto-probe.ts": ["interruptedSwitch", "ownMigrationRunRead"],
+    "./backup.ts": ["readSyncCopiesArchive", "syncCopiesListPath"],
+    "./cohort-here.ts": ["cohortStatusHere", "migrationStoreHere"],
+    "./device-evidence.ts": ["legacyDeviceEvidence"],
+    "./journal.ts": ["migrationDir"],
+    "./lane-id-repair.ts": ["misfiledLaneIds"],
+    "./migration-records.ts": ["legacyTreeRemovedRecords", "standingDoneRecords"],
+    "./relocation-surface.ts": ["relocationSurface"],
+    "./upgrade-state.ts": ["readSelfHealUpgradeLock", "selfHealUpgradeLockPath"],
+  },
+  sizes: {
+    "./sizes.ts": ["describeBytes", "treeBytes"],
   },
 };
 

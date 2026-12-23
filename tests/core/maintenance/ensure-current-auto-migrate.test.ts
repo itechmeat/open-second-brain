@@ -7,6 +7,7 @@
  * without waiting (the start never waits on the worker, by construction);
  * a fresh install starts nothing; a switched machine skips the step.
  */
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
@@ -820,6 +821,7 @@ describe("the managed-file upgrade and the migration", () => {
             searchOperations,
             policy: testRulePolicy,
             ...doctorHost(),
+            host: diagnosticHost,
             env: process.env,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             configPath,

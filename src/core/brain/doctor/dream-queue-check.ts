@@ -40,7 +40,6 @@ import {
 import "../../topics/decide-operations.ts";
 import "../../board/dream-operations.ts";
 import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
-import { discoverConfig } from "../../config.ts";
 import { resolveDreamAgentConfig } from "../../dream/queue/agent-config.ts";
 import { dreamAgentVerification, readDreamAgentLastRun } from "../../dream/queue/agent-verified.ts";
 
@@ -131,10 +130,9 @@ export const dreamQueueCheck: StoreSideDoctorCheck = {
         });
       }
     }
-    const env = process.env;
     const agentCfg = resolveDreamAgentConfig({
-      config: discoverConfig(ctx.configPath).data,
-      env,
+      config: ctx.host.discoverConfig(ctx.configPath).data,
+      env: ctx.env,
     });
     if (agentCfg.command === null) {
       if (agentWork > 0) {

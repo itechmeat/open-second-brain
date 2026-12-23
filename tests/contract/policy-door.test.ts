@@ -34,6 +34,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
       "PolicyBindingGroup",
       "PolicyCheckpointGroup",
       "PolicyDiagnosticSettingsGroup",
+      "PolicyDiagnosticSignalsGroup",
       "PolicyContext",
       "PolicyGroupName",
       "PolicyGroupsOf",
@@ -73,7 +74,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     types: ["BrainSettingView", "BrainSettingWrite"],
   },
   "./protect.ts": { values: [], types: ["ProtectCompute", "UnprotectResult"] },
-  "./signals/consent.ts": { values: [], types: ["LaneConsentVerdict"] },
+  "./signals/consent.ts": { values: [], types: ["LaneConsentVerdict", "RepairConsent"] },
   "./vault-scope/defaults.ts": { values: [], types: ["VaultPathRule", "VaultScopeRules"] },
   "./vault-scope/index.ts": { values: [], types: ["InspectResult", "VaultScope"] },
   "./write-gate.ts": { values: [], types: ["ReviewLane"] },
@@ -84,7 +85,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
 };
 
 const VALUE_COUNT = 9;
-const TYPE_COUNT = 34;
+const TYPE_COUNT = 36;
 
 /** A name an inner file of the module exports and the door keeps out. */
 const PRIVATE_NAME = "loadPermissionsDocument";
@@ -201,7 +202,6 @@ const GROUPS: Readonly<Record<string, ReadonlyArray<string>>> = {
     "PERMISSIONS_DOCUMENT_REL",
     "PERMISSIONS_SETTING_LABEL",
     "PermissionsDocumentError",
-    "REPAIR_CODE",
     "STORE_SETTINGS_SOURCE",
     "brainConfigExists",
     "denyRulesOutside",
@@ -212,13 +212,14 @@ const GROUPS: Readonly<Record<string, ReadonlyArray<string>>> = {
     "readSettingsInStore",
     "resolveEmbeddingSunsetDeclaration",
     "resolveHealth",
+    "resolveLessonsPromotionScopes",
     "resolveSessionPayloadPolicy",
-    "resolveSignal",
     "resolveStorage",
     "resolveVaultScopeAt",
     "storedPermissionsText",
     "walkVaultScopeAt",
   ],
+  diagnosticSignals: ["REPAIR_CODE", "resolveSignal"],
 };
 
 interface DoorStatements extends Forwarded {
@@ -399,11 +400,12 @@ describe("the door of core/brain/policy", () => {
           "blocks/embeddings.ts",
         ].map((file) => import(join(root, file))),
       );
-    const [stored, document, legacy, codes, registry, scope] = await Promise.all(
+    const [stored, document, legacy, lessons, codes, registry, scope] = await Promise.all(
       [
         "permissions/document-source.ts",
         "permissions/document.ts",
         "permissions/legacy-conflict.ts",
+        "blocks/lessons.ts",
         "signals/codes.ts",
         "signals/registry.ts",
         "vault-scope/index.ts",
@@ -422,6 +424,7 @@ describe("the door of core/brain/policy", () => {
       ...stored,
       ...document,
       ...legacy,
+      ...lessons,
       ...codes,
       ...registry,
       ...scope,
@@ -454,6 +457,7 @@ describe("the door of core/brain/policy", () => {
       readSettingsInStore: [vault, configPath],
       resolveEmbeddingSunsetDeclaration: [config],
       resolveHealth: [config],
+      resolveLessonsPromotionScopes: [configPath, {}],
       resolveSessionPayloadPolicy: [config],
       resolveSignal: ["no-such-code"],
       resolveStorage: [config],
@@ -476,7 +480,11 @@ describe("the door of core/brain/policy", () => {
     };
     const handle = openPolicy({ vault: null, configPath: "unused" });
     const called = new Set<string>();
-    for (const group of [await handle.upkeepSettings(), await handle.diagnosticSettings()]) {
+    for (const group of [
+      await handle.upkeepSettings(),
+      await handle.diagnosticSettings(),
+      await handle.diagnosticSignals(),
+    ]) {
       for (const [name, member] of Object.entries(group)) {
         const owner = owners[name];
         expect([name, owner === undefined]).toEqual([name, false]);
@@ -508,6 +516,7 @@ describe("the door of core/brain/policy", () => {
         "checkpoint",
         "upkeepSettings",
         "diagnosticSettings",
+        "diagnosticSignals",
         "rulePolicy",
         "groups",
         "close",

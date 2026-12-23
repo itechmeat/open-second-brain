@@ -20,6 +20,7 @@ import { SETTING_SET_KIND } from "../../../../src/core/store/constants.ts";
 import { agentFixture, AGENT_TEXT, type AgentFixture } from "./fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import { diagnosticHost } from "../../../helpers/diagnostic-host.ts";
 
 let x: AgentFixture;
 const KEY = "OPEN_SECOND_BRAIN_DREAM_AGENT_COMMAND";
@@ -36,7 +37,7 @@ afterEach(() => {
   x.cleanup();
 });
 
-function doctor(): DoctorFindings {
+function doctor(env: Readonly<Record<string, string | undefined>> = process.env): DoctorFindings {
   const out: DoctorFindings = { issues: [], uncertain: [] };
   dreamQueueCheck.run(
     {
@@ -49,6 +50,8 @@ function doctor(): DoctorFindings {
       withholdsPrivate: false,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
+      env,
+      host: diagnosticHost,
     } as never,
     out,
   );
@@ -87,6 +90,13 @@ describe("doctor", () => {
     const out = doctor();
     expect(codes(out)).not.toContain("dream-agent-unverified");
     expect(codes(out)).not.toContain("dream-queue-no-executor");
+  });
+
+  test("the command is read from the environment of the pass, not of the process", () => {
+    x.text("a");
+    setCommand("answer-all");
+    expect(codes(doctor({}))).toContain("dream-agent-unset");
+    expect(codes(doctor())).not.toContain("dream-agent-unset");
   });
 
   test("the last run failed: dream-agent-failed says how", () => {

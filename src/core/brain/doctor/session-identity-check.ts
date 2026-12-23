@@ -43,7 +43,7 @@
 
 import { continuityLogDir, listContinuityRecords } from "../../audit/continuity/store.ts";
 import type { ContinuityRecord, ContinuityRecordKind } from "../../audit/continuity/types.ts";
-import { sessionIdOf } from "../session-recall.ts";
+import { sessionIdOf } from "../../audit/continuity/types.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 import { withholdsPrivate } from "./store-check.ts";

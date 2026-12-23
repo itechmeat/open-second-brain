@@ -15,11 +15,7 @@ import {
   recordLineageObservation,
   sessionLineageGapsPath,
 } from "../../src/core/audit/lineage/ledger.ts";
-import {
-  applyRemediation,
-  collectDriftedSlugs,
-  planRemediation,
-} from "../../src/core/brain/doctor/health/remediation.ts";
+import { openDoctor } from "../../src/core/brain/doctor/index.ts";
 import { computeContentHash } from "../../src/core/integrity/index.ts";
 import { lookupKey, rememberKey } from "../../src/core/brain/idempotency-ledger.ts";
 import { saveSessionCheckpoint } from "../../src/core/brain/session-checkpoint.ts";
@@ -28,6 +24,7 @@ import {
   listSessionSummaries,
 } from "../../src/core/brain/session-summary.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
+import { openPolicy } from "../../src/core/brain/policy/index.ts";
 import { operationConfigPath, withConfigFile } from "../../src/core/paths/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
@@ -36,7 +33,7 @@ import { applyDreamPlan } from "../../src/core/dream/dream-apply.ts";
 import { emptyPlan } from "../../src/core/dream/dream-plan.ts";
 import { makeTestDreamWindow } from "../helpers/dream-window.ts";
 import { loadBrainConfig } from "../helpers/policy-capabilities.ts";
-import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../helpers/doctor-policy.ts";
 import {
   anyFileHolding,
   brainEntries,
@@ -47,6 +44,7 @@ import {
 
 const rules = await openRules().groups("digests", "evidence", "preferences");
 const checkpointPolicy = { ...testRulePolicy, ...(await logNoteOperation()) };
+const { applyRemediation, collectDriftedSlugs, planRemediation } = await openDoctor().remediation();
 
 const NOW = new Date("2026-05-15T10:00:00Z");
 const AT = "2026-05-15T10:00:00Z";
@@ -187,6 +185,24 @@ describe("the compiled digests", () => {
     expect(path.startsWith(b.given.vault)).toBe(false);
     expect(readFileSync(path, "utf8")).toContain(b.given.text);
     expect(existsSync(join(b.given.vault, "Brain", "active.md"))).toBe(false);
+  });
+});
+
+describe("the protection of the brain", () => {
+  test("whether the vault is set up is asked of the given brain", async () => {
+    // The given brain is its store and keeps no folder in the vault; a brain
+    // of the other kind in the environment would be missing that folder.
+    process.env["OPEN_SECOND_BRAIN_CONFIG"] = plainBrain().configPath;
+    const { vault, configPath } = b.given;
+    expect(existsSync(join(vault, "Brain"))).toBe(false);
+    const policy = openPolicy({ vault, configPath, home: vault, warn: () => {} });
+    try {
+      const { applyProtect, computeProtect } = await policy.protection();
+      const approved = computeProtect({ target: "claudecode" });
+      expect(() => applyProtect({ target: "claudecode", approved })).not.toThrow();
+    } finally {
+      policy.close();
+    }
   });
 });
 
@@ -336,20 +352,21 @@ describe("the repairs", () => {
     confirmRule(b.given, "drift", "0".repeat(64));
     confirmRule(b.other, "drift", "0".repeat(64));
     const at = { configPath: b.given.configPath };
-    expect(collectDriftedSlugs(b.given.vault, at)).toEqual(["drift"]);
+    expect(collectDriftedSlugs(b.given.vault, testRulePolicy, at)).toEqual(["drift"]);
     const plan = planRemediation(
       { driftedSlugs: ["drift"], contradictions: [], staleClaims: [], conceptGaps: [] },
       { stepCap: 5 },
     );
     const outcome = writesGivenOnly(() =>
       applyRemediation(b.given.vault, plan, {
+        policy: testRulePolicy,
         dryRun: false,
         platformDirsEnv: processDirsEnv(),
         ...at,
       }),
     );
     expect(outcome.applied.map((s) => s.target)).toEqual(["drift"]);
-    expect(collectDriftedSlugs(b.given.vault, at)).toEqual([]);
-    expect(collectDriftedSlugs(b.other.vault)).toEqual(["drift"]);
+    expect(collectDriftedSlugs(b.given.vault, testRulePolicy, at)).toEqual([]);
+    expect(collectDriftedSlugs(b.other.vault, testRulePolicy)).toEqual(["drift"]);
   });
 });

@@ -709,3 +709,19 @@ export function describeUnseen(unseen: UnseenShards): string | null {
   const more = all.length > 5 ? `, and ${all.length - 5} more` : "";
   return `${all.length} store shard(s) cannot be read in full (${all.slice(0, 5).join(", ")}${more})`;
 }
+
+/**
+ * The lines of a file's raw bytes, split on `\n` without decoding, so a
+ * line keeps its exact bytes (a torn or non-UTF-8 line included). Line
+ * `n` is element `n - 1`, as in `text.split("\n")`.
+ */
+export function rawLines(bytes: Buffer): Buffer[] {
+  const out: Buffer[] = [];
+  let start = 0;
+  for (let at = bytes.indexOf(0x0a); at !== -1; at = bytes.indexOf(0x0a, start)) {
+    out.push(bytes.subarray(start, at));
+    start = at + 1;
+  }
+  out.push(bytes.subarray(start));
+  return out;
+}

@@ -43,9 +43,13 @@
  * the existing `doctor` legacy command on an empty vault.
  */
 
+import type { VerificationDeltaSummaryCounts } from "../../rules/index.ts";
 import {
-  requirePolicyOperations,
+  BRAIN_GUARDRAIL_DEFAULTS,
+  BRAIN_HEALTH_DEFAULTS,
   MissingOperationError,
+  requireOperationFacts,
+  requirePolicyOperations,
   withConfigFile,
 } from "../../paths/index.ts";
 import { join, relative, resolve } from "node:path";
@@ -59,9 +63,12 @@ import type {
   DoctorCheck,
   DoctorCheckContext,
   DoctorFindings,
+  DoctorMigrationPort,
   DoctorNotesPort,
   InstallationChecks,
   DoctorPolicy,
+  DoctorReadsPort,
+  DoctorUpkeepPort,
 } from "./check.ts";
 import { installationChecks } from "./installation-checks.ts";
 import { inboxArchivableCheck } from "./inbox-archive-check.ts";
@@ -84,11 +91,11 @@ import {
 } from "./preference-hygiene.ts";
 import { duplicateIdCheck, preferenceCheck, retiredCheck, signalCheck } from "./record-checks.ts";
 import type { LogSnapshot } from "../notes/index.ts";
-import { requireMarkerGrammar } from "../text/neutralize-markdown.ts";
 import type { BacklinkIndexPort, OrphanSessionPort } from "../link-graph/index.ts";
 import {
   type PreferenceRecord,
   readAllPreferenceRecords,
+  requireFactShape,
   requireKnownBasenames,
 } from "./records.ts";
 import { embeddingSunsetCheck } from "./embedding-sunset-check.ts";
@@ -103,9 +110,9 @@ import { receiptLedgerCheck } from "./receipt-ledger.ts";
 import { receiptContentDriftCheck } from "./receipt-content-drift-check.ts";
 import { removedToolReferenceCheck } from "./removed-tool-checks.ts";
 import { makeStaleDependencyCheck } from "./stale-dependency-check.ts";
-import { auditStaleDependencies } from "../../upkeep/stale-dependency.ts";
-import type { PayloadReferencesPort, StoreMemoryPort } from "../../upkeep/index.ts";
 import { frozenVaultCheck } from "./frozen-check.ts";
+import type { DoctorHost } from "./host.ts";
+import type { PayloadReferencesPort, StoreMemoryPort } from "../../upkeep/index.ts";
 import { deviceStateCheck } from "./device-state-check.ts";
 import { adoptConflictsCheck } from "./adopt-conflicts-check.ts";
 import { laneFolderCollisionCheck, laneIdMisfiledCheck } from "./lane-id-check.ts";
@@ -155,18 +162,6 @@ import { sweptPathWarning } from "./unreadable-path.ts";
 import type { SemanticHealthReport } from "./health/reconcile.ts";
 import { brainDirs } from "../paths.ts";
 import {
-  BRAIN_GUARDRAIL_DEFAULTS,
-  BRAIN_HEALTH_DEFAULTS,
-  loadBrainConfigDetailed,
-  resolveHealth,
-} from "../policy/config-exports.ts";
-import { computeTrustVerdict } from "../../rules/trust/compute-trust-verdict.ts";
-import {
-  computeVerificationDelta,
-  type VerificationDeltaSummaryCounts,
-} from "../../rules/trust/compute-verification-delta.ts";
-import { checkInstructionFileCeiling } from "../../rules/trust/instruction-file-ceiling.ts";
-import {
   BRAIN_LOG_EVENT_KIND,
   type DoctorIssue,
   type InstructionFileCeilingWarning,
@@ -180,7 +175,6 @@ import {
 // with no imports of its own — so the `trust/` helpers below can depend
 // on those shapes without importing this file.
 
-export { computeSemanticHealth } from "./semantic-health-check.ts";
 export type {
   DoctorUncertainEntry,
   RunDoctorOptions,
@@ -191,8 +185,8 @@ import { withoutSeenRecording } from "../../store/seen-shards.ts";
 
 // ----- The registry ---------------------------------------------------------
 
-/** The stale-dependency check over the unbounded collector. */
-const STALE_DEPENDENCY_CHECK_UNBOUNDED = makeStaleDependencyCheck(auditStaleDependencies);
+/** The stale-dependency check over the unbounded collector of the caller. */
+const STALE_DEPENDENCY_CHECK_UNBOUNDED = makeStaleDependencyCheck();
 
 /**
  * The stale-dependency check, its collector bounded to the pages the
@@ -209,7 +203,7 @@ const staleDependencyCheck: DoctorCheck = {
       return;
     }
     makeStaleDependencyCheck((vault, opts) =>
-      auditStaleDependencies(vault, { ...opts, readable }),
+      ctx.policy.auditStaleDependencies(vault, { ...opts, readable }),
     ).run(ctx, out);
   },
 };
@@ -443,6 +437,7 @@ export function runDoctor(
   // Asked before any check: a check that fails soft would report a
   // missing reader as one more thing it could not measure.
   requireDoctorPolicy(opts?.policy, "runDoctor");
+  requireDoctorHost(opts?.host, "runDoctor");
   // The doctor writes nothing: a shard gone since this machine read it is
   // reported, and no shard is recorded as seen.
   // One pass verifies each store byte once: a shard the pass reads again
@@ -609,17 +604,19 @@ function runDoctorPass(
   // check that also RETURNS something the report carries.
   let semanticReport: SemanticHealthReport | undefined;
   try {
-    const health = ctx.config ? resolveHealth(ctx.config) : BRAIN_HEALTH_DEFAULTS;
+    const health = ctx.config ? ctx.policy.resolveHealth(ctx.config) : BRAIN_HEALTH_DEFAULTS;
     semanticReport = checkSemanticHealth(
       vault,
       ctx.preferences,
       findings.issues,
       health,
       ctx.now,
+      ctx.policy,
       ctx.readable,
       ctx.configPath,
     );
-  } catch {
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     /* doctor never throws */
   }
 
@@ -634,7 +631,7 @@ function runDoctorPass(
 
   const verificationCounts = verificationCountsOf(vault, opts);
 
-  const trustVerdict: TrustVerdict = computeTrustVerdict({
+  const trustVerdict: TrustVerdict = opts.policy.computeTrustVerdict({
     doctorWarnings: warnings,
     doctorErrors: errors,
     dreamWarnings: opts.dreamSummary?.warnings ?? [],
@@ -748,8 +745,9 @@ function runArchivedTreePass(
   };
   let config;
   try {
-    config = loadBrainConfigDetailed(vault, configPath).config;
-  } catch {
+    config = opts.policy.loadBrainConfigDetailedAt(vault, configPath).config;
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     config = undefined;
   }
   const ctx: DoctorCheckContext = {
@@ -769,6 +767,7 @@ function runArchivedTreePass(
     platformDirsEnv: opts.platformDirsEnv,
     searchOperations: opts.searchOperations,
     readIndexStamp: opts.readIndexStamp,
+    host: opts.host,
     // On a switched vault the link targets are the store's record pages
     // plus two directory listings (the Brain/ root and its log folder, the
     // log days a retirement's `retired_by` names); no walk of the tree.
@@ -811,7 +810,7 @@ function runArchivedTreePass(
   return Object.freeze({
     warnings: Object.freeze(warnings),
     errors: Object.freeze(errors),
-    trust_verdict: computeTrustVerdict({
+    trust_verdict: opts.policy.computeTrustVerdict({
       doctorWarnings: warnings,
       doctorErrors: errors,
       dreamWarnings: opts.dreamSummary?.warnings ?? [],
@@ -834,11 +833,12 @@ function instructionWarningsOf(
 ): ReadonlyArray<InstructionFileCeilingWarning> {
   const guardrails = opts.guardrails ?? BRAIN_GUARDRAIL_DEFAULTS;
   try {
-    return checkInstructionFileCeiling(vault, {
+    return opts.policy.checkInstructionFileCeiling(vault, {
       maxLines: guardrails.instruction_file_max_lines,
       ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     });
-  } catch {
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     /* doctor never throws */
     return [];
   }
@@ -862,8 +862,9 @@ function verificationCountsOf(
 ): VerificationDeltaSummaryCounts | undefined {
   if (opts.dreamSummary === undefined) return undefined;
   try {
-    return computeVerificationDelta(vault, opts.dreamSummary).summary;
-  } catch {
+    return opts.policy.computeVerificationDelta(vault, opts.dreamSummary).summary;
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     /* doctor never throws */
     return undefined;
   }
@@ -912,8 +913,9 @@ function resolveContext(
 ): DoctorCheckContext {
   let config;
   try {
-    config = loadBrainConfigDetailed(vault, configPath).config;
-  } catch {
+    config = opts.policy.loadBrainConfigDetailedAt(vault, configPath).config;
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     config = undefined;
   }
   // Read in the literal's own order below, so the uncertainty stream keeps
@@ -945,6 +947,7 @@ function resolveContext(
     platformDirsEnv: opts.platformDirsEnv,
     searchOperations: opts.searchOperations,
     readIndexStamp: opts.readIndexStamp,
+    host: opts.host,
     knownBasenames: opts.policy.collectAllBasenames(vault, opts.policy, {
       site: CONTEXT_SITE,
       consequence:
@@ -958,6 +961,7 @@ function resolveContext(
     preferences: admitted(
       readAllPreferenceRecords(
         vault,
+        opts.policy,
         {
           site: CONTEXT_SITE,
           consequence:
@@ -1004,25 +1008,187 @@ const DOCTOR_LINK_GRAPH_MEMBERS = Object.freeze([
   "parseSignal",
 ] as const satisfies ReadonlyArray<keyof (BacklinkIndexPort & OrphanSessionPort)>);
 
-/** The upkeep operations the checks call, asserted before any check runs. */
-const DOCTOR_UPKEEP_MEMBERS = Object.freeze([
+/**
+ * The settings, rules, claims, search and upkeep operations the checks
+ * call, asserted before any check runs.
+ */
+const DOCTOR_READ_MEMBERS = Object.freeze([
+  "anyDiffersOnlyByQuoteVariant",
+  "archiveEnabled",
+  "assertHttpEgressEndpoint",
+  "auditStaleDependencies",
+  "brainConfigExists",
+  "BrainStatusFolderMismatchError",
+  "buildCaptureBoundary",
+  "buildEntityIndex",
+  "buildPayloadInventory",
+  "checkInstructionFileCeiling",
+  "chunkHoldExclusion",
+  "classifyEmbeddingSunset",
+  "classifyRerankSunset",
+  "compiledDigestPath",
+  "computeActiveBudgetPressure",
+  "computeTrustVerdict",
+  "computeVerificationDelta",
+  "conflictClaimants",
+  "denyRulesOutside",
+  "entityIndexOver",
+  "entityLexicalAliasCandidates",
+  "extractEntities",
+  "findMalformedEntityLabels",
+  "findOversizedContinuityRows",
+  "forecastStorageUsage",
+  "heldChunkDocCensus",
+  "isNameablePlace",
+  "isPersonCategory",
+  "lessonIdsInBlockBody",
+  "lessonsApprovalsPath",
+  "listDeadEnds",
+  "loadBrainConfig",
+  "loadBrainConfigDetailedAt",
+  "loadPermissionsDocument",
+  "loadPermissionsDocumentForAt",
+  "loadRerankRegistry",
+  "measureStorageUsage",
   "memoryFromStore",
+  "normalizeEntityName",
   "outsideReferences",
+  "parsePreference",
+  "parsePreferenceMeta",
+  "parseRetired",
+  "parseRetiredMeta",
+  "parseSignal",
+  "parseStoreSignal",
+  "PermissionsDocumentError",
+  "planLessonsBlock",
+  "readFreshenState",
+  "readLessonApprovals",
+  "readPendingVectorCensus",
+  "readRemovalMarker",
+  "readRuleSubjects",
+  "readSettingsInStore",
+  "resolveEmbeddingSunsetDeclaration",
+  "resolveEntitySemanticDedupConfig",
+  "resolveHealth",
+  "resolveLessonsPromotionScopes",
+  "resolvePersonDerivedIndex",
+  "resolveSearchConfig",
+  "resolveSessionPayloadPolicy",
+  "resolveStorage",
   "resolveVault",
-] as const satisfies ReadonlyArray<keyof (StoreMemoryPort & PayloadReferencesPort)>);
+  "resolveVaultScopeAt",
+  "ruleSummaryOf",
+  "schemaMutationAuditDir",
+  "selectArchivableSignals",
+  "signalPageRaw",
+  "staleBaseline",
+  "StaleDependencyReadError",
+  "staleEmbeddings",
+  "storedPermissionsText",
+  "storeMemoryPage",
+  "storePreferenceRecords",
+  "storeSignalRecords",
+  "summarizeRecallTelemetry",
+  "walkVaultScopeAt",
+  "withReadonlyIndex",
+] as const satisfies ReadonlyArray<
+  keyof (DoctorReadsPort & DoctorUpkeepPort & PayloadReferencesPort & StoreMemoryPort)
+>);
+
+/** The reads of the store migration the checks call, asserted before any check runs. */
+const DOCTOR_MIGRATION_MEMBERS = Object.freeze([
+  "interruptedSwitch",
+  "ownMigrationRunRead",
+  "autoMigrationReport",
+  "readSyncCopiesArchive",
+  "syncCopiesListPath",
+  "cohortStatusHere",
+  "migrationStoreHere",
+  "legacyDeviceEvidence",
+  "migrationDir",
+  "misfiledLaneIds",
+  "legacyTreeRemovedRecords",
+  "standingDoneRecords",
+  "relocationSurface",
+  "describeBytes",
+  "treeBytes",
+  "readSelfHealUpgradeLock",
+  "selfHealUpgradeLockPath",
+] as const satisfies ReadonlyArray<keyof DoctorMigrationPort>);
+
+/** The constants the checks read of the same modules, asserted with them. */
+const DOCTOR_READ_FACTS = Object.freeze([
+  "AUTO_MIGRATION_STATE",
+  "BRAIN_CONFIG_TARGET",
+  "BRAIN_SESSION_PAYLOAD_DEFAULTS",
+  "EMBEDDING_SUNSET",
+  "EMBEDDING_SUNSET_SOURCE",
+  "EMBEDDING_SUNSET_SURVEY",
+  "EMBEDDING_SUNSET_SURVEY_HORIZON_DAYS",
+  "EMBEDDING_SUNSET_UNDETERMINED_REASON",
+  "ENTITY_CONFLICT_KIND",
+  "ENTITY_QUOTE_VARIANT_CAUSE",
+  "INBOX_FOLDER_STATES",
+  "INJECT_BUDGET_CHARS_DEFAULT",
+  "LAST_INDEXED_AT_STATE_KEY",
+  "LESSONS_APPROVALS_FILE",
+  "LOCAL_EMBEDDING_MODEL",
+  "ORPHAN_SESSION_SITE",
+  "PERMISSIONS_DOCUMENT_REL",
+  "PERMISSIONS_SETTING_LABEL",
+  "PERSON_NICKNAMES_ARTIFACT_REL",
+  "RERANK_SUNSET_SURVEY",
+  "STORAGE_FORECAST_TIER",
+  "STORE_SETTINGS_SOURCE",
+] as const satisfies ReadonlyArray<
+  keyof (DoctorReadsPort & DoctorUpkeepPort & DoctorMigrationPort & OrphanSessionPort)
+>);
 
 /** Refuse by name, before any read or write, a policy value that lacks a member the pass reads. */
 export function requireDoctorPolicy(policy: DoctorPolicy, consumer: string): void {
   requireKnownBasenames(policy, consumer);
   requirePolicyOperations(policy, DOCTOR_NOTES_MEMBERS, consumer);
-  requireMarkerGrammar(policy, consumer);
+  requireGrammar(policy.markerGrammar, consumer);
   requirePolicyOperations(policy, DOCTOR_LINK_GRAPH_MEMBERS, consumer);
-  if (typeof policy.ORPHAN_SESSION_SITE !== "string") {
-    throw new TypeError(
-      `${consumer} requires the policy value ORPHAN_SESSION_SITE from the caller`,
-    );
+  requirePolicyOperations(policy, DOCTOR_READ_MEMBERS, consumer);
+  requirePolicyOperations(policy, DOCTOR_MIGRATION_MEMBERS, consumer);
+  requireOperationFacts(policy, DOCTOR_READ_FACTS, consumer);
+  requireFactShape(typeof policy.ORPHAN_SESSION_SITE === "string", "ORPHAN_SESSION_SITE", consumer);
+}
+
+/** Refuse by name, before any read, a policy value without the marker grammar or one of its readers. */
+function requireGrammar(grammar: DoctorPolicy["markerGrammar"] | null, consumer: string): void {
+  const readers = ["isMarkerFenceInfo", "isInlineMarker"] as const;
+  let missing: string | undefined = "markerGrammar";
+  if (typeof grammar === "object" && grammar !== null) {
+    const reader = readers.find((name) => typeof grammar[name] !== "function");
+    missing = reader === undefined ? undefined : `markerGrammar.${reader}`;
   }
-  requirePolicyOperations(policy, DOCTOR_UPKEEP_MEMBERS, consumer);
+  if (missing === undefined) return;
+  throw new MissingOperationError(`${consumer} requires ${missing} from the caller`);
+}
+
+/** The host members a pass and a repair read, asserted before any check runs. */
+const DOCTOR_HOST_MEMBERS = Object.freeze([
+  "discoverConfig",
+  "readDeviceId",
+  "resolveAgentName",
+  "resolveAutoLegacyRemoval",
+  "migrationSite",
+  "resolveRecallInjectEnabled",
+  "permissionWarningSinkFor",
+  "derivedStoreGitState",
+  "findLegacyDisciplineJobs",
+  "runDisciplineReport",
+  "yesterdayWindow",
+  "readRulesBlock",
+  "RulesBlockError",
+  "selfHealUpgradeLockAdvice",
+] as const satisfies ReadonlyArray<keyof DoctorHost>);
+
+/** Refuse by name, before any read or write, a host record that lacks a member. */
+export function requireDoctorHost(host: DoctorHost, consumer: string): void {
+  requirePolicyOperations(host, DOCTOR_HOST_MEMBERS, consumer);
 }
 
 /** Subsystem name the shared context reports an unreadable path under. */

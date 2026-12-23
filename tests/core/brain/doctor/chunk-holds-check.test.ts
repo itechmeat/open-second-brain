@@ -37,8 +37,8 @@ import {
   chunkHoldsCheck,
   makeChunkHoldsCheck,
   type ChunkHoldsProbe,
-  type HeldChunkDocRow,
 } from "../../../../src/core/brain/doctor/chunk-holds-check.ts";
+import type { HeldChunkDocRow } from "../../../../src/core/search/index.ts";
 import { DOCTOR_EXIT_EXCLUSIONS } from "../../../../src/core/brain/doctor/exits.ts";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { runDoctor } from "../../../../src/core/brain/doctor/run.ts";
@@ -49,6 +49,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/ru
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../../helpers/search-ports.ts";
 
 const NOW = new Date("2026-06-01T00:00:00.000Z");
@@ -93,6 +94,7 @@ function run(probe: ChunkHoldsProbe, extra: Partial<DoctorCheckContext> = {}): D
   const uncertain: never[] = [];
   makeChunkHoldsCheck(probe).run(
     {
+      policy: testRulePolicy,
       vault,
       now: NOW,
       configPath,
@@ -217,6 +219,7 @@ describe("the registered instance and its exits", () => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         now: NOW,

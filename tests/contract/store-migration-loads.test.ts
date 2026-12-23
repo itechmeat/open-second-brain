@@ -39,6 +39,8 @@ const CLOSURE_SIZES: Readonly<Record<string, number>> = {
   transition: 21,
   update: 44,
   worker: 43,
+  diagnostics: 20,
+  sizes: 1,
 };
 
 function parse(path: string): ts.SourceFile {
