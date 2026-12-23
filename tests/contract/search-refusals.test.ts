@@ -543,6 +543,7 @@ const PLACES: ReadonlyArray<Place> = [
       ensureVaultCurrent(env.vault, {
         ...host,
         searchOperations: failingPort(error),
+        storeMigrationHost: () => ({}) as never,
         background: false,
         configPath,
       } as never),
