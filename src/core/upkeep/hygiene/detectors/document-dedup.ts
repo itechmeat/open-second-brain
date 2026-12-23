@@ -72,7 +72,7 @@ import { findSimilarPairs, tokenise } from "../../../text/index.ts";
 import { DEDUP_EMBEDDING_THRESHOLD, DEDUP_LEXICAL_THRESHOLD, type DedupMethod } from "./dedup.ts";
 import { hygieneFindingId } from "./id.ts";
 import type { HygieneDetectorContext, HygieneFinding } from "../types.ts";
-import type { OwnerProtection } from "../../../brain/secrets/owner-protection.ts";
+import type { OwnerProtection } from "../../../paths/index.ts";
 import {
   isMergeResolved,
   mergePointerLookup,
@@ -477,7 +477,7 @@ function lexicalPairs(records: ReadonlyArray<DocumentRecord>, threshold: number)
  */
 export function detectDocumentDedup(
   vault: string,
-  ctx: HygieneDetectorContext,
+  ctx: Partial<HygieneDetectorContext>,
   opts: DocumentDedupOptions,
 ): ReadonlyArray<HygieneFinding> {
   const threshold = opts.lexicalThreshold ?? DOCUMENT_DEDUP_LEXICAL_THRESHOLD;
@@ -578,11 +578,7 @@ export async function detectSemanticDocumentDedup(
       method: "lexical" as const,
       findings: detectDocumentDedup(
         vault,
-        {
-          now: new Date(0),
-          configPath,
-          ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
-        },
+        opts.readable !== undefined ? { readable: opts.readable } : {},
         {
           configPath,
           ...(opts.lexicalThreshold !== undefined

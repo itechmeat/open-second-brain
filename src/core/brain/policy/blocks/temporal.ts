@@ -8,7 +8,7 @@
  */
 
 import type { BrainConfig, BrainTemporalConfig, ResolvedBrainTemporalConfig } from "../../types.ts";
-import { BrainConfigError } from "../errors.ts";
+import { BrainConfigError } from "../../../paths/index.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
 
 const BLOCK = "temporal";

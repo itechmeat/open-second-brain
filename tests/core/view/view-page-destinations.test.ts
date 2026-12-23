@@ -29,7 +29,6 @@ import {
   writeCaptureNote,
 } from "../../../src/core/sources/capture/capture-note.ts";
 import { drainInbox } from "../../../src/core/sources/capture/inbox-drain.ts";
-import { evaluateIngestAdmission } from "../../../src/core/upkeep/storage/gate.ts";
 import { VIEW_TARGET_CONFIG_KEY } from "../../../src/core/paths/index.ts";
 import { VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
@@ -41,6 +40,7 @@ import {
   uninstallKnowledgePackGuarded as uninstallKnowledgePack,
   viewGuardInputs,
 } from "../../helpers/view-guard.ts";
+import { admitIngest } from "../../helpers/upkeep-ports.ts";
 
 const {
   installKnowledgePack,
@@ -207,7 +207,7 @@ test("an idea whose note would be a page stays staged", () => {
     policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
-    admitIngest: evaluateIngestAdmission,
+    admitIngest,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "t",

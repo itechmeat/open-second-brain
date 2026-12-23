@@ -43,7 +43,7 @@ import type { StoreHandle, StoreInspection } from "../../store/store-open.ts";
 import { brainConfigPath } from "../paths.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { parseBrainYaml } from "../yaml-parse.ts";
-import { BrainConfigError } from "./errors.ts";
+import { BrainConfigError } from "../../paths/index.ts";
 import type { PermissionWarningSink } from "./permissions/document.ts";
 import { readRawBrainSettingsFromStore, requireConfigPath } from "./settings-source.ts";
 import {

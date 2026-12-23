@@ -2,11 +2,10 @@ import { mkdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { appendAuditRecord, type AuditRecord } from "../reliability/audit.ts";
-import { buildProbeReport, type ProbeCheck, type ProbeReport } from "../reliability/probe.ts";
 import { WATCHDOG_AUDIT_DIR } from "../brain/audit-dirs.ts";
 import { watchdogFallbackAuditDir } from "../audit/attestation/store-facts.ts";
-import { brainSettingsFromStore } from "../brain/policy/load.ts";
-import { resolveConfiguredIndexPath } from "../search/paths.ts";
+import type { PolicyUpkeepSettingsGroup } from "../brain/policy/index.ts";
+import { resolveConfiguredIndexPath } from "../store/index-location.ts";
 import {
   BRAIN_CONFIG_FILE,
   BRAIN_INBOX_REL,
@@ -18,9 +17,53 @@ import {
   brainDirs,
   brainDirsForWrite,
 } from "../brain/paths.ts";
-import { processDirsEnv } from "../runtime/platform-dirs.ts";
+import {
+  requireOperationFacts,
+  requirePolicyOperations,
+  type PlatformDirsEnv,
+} from "../paths/index.ts";
+
+/** How a check of the watchdog ended. */
+const PROBE_STATUSES = Object.freeze(["ok", "warning", "critical"] as const);
+
+type ProbeStatus = (typeof PROBE_STATUSES)[number];
+
+interface ProbeCheck {
+  readonly name: string;
+  readonly status: ProbeStatus;
+  readonly message: string;
+  readonly remediation?: string;
+}
+
+export interface ProbeReport {
+  readonly ok: boolean;
+  readonly counts: Record<ProbeStatus, number>;
+  readonly checks: ReadonlyArray<ProbeCheck>;
+}
+
+export function buildProbeReport(checks: ReadonlyArray<ProbeCheck>): ProbeReport {
+  const counts: Record<ProbeStatus, number> = {
+    ok: 0,
+    warning: 0,
+    critical: 0,
+  };
+  for (const check of checks) {
+    counts[check.status]++;
+  }
+  return Object.freeze({
+    ok: counts.critical === 0 && counts.warning === 0,
+    counts: Object.freeze(counts),
+    checks: Object.freeze([...checks]),
+  });
+}
+
+/** Whether the settings of a vault are records of the store. */
+type WatchdogPolicy = Pick<PolicyUpkeepSettingsGroup, "readSettingsInStore">;
 
 export interface WatchdogOptions {
+  readonly policy: WatchdogPolicy;
+  /** The platform folders the search index is located with. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly remediate?: boolean;
   readonly dryRun?: boolean;
   readonly restoreRunId?: string;
@@ -75,8 +118,11 @@ const REQUIRED_DIRS: ReadonlyArray<{
 export function runBrainWatchdog(
   vault: string,
   configPath: string,
-  opts: WatchdogOptions = {},
+  opts: WatchdogOptions,
 ): BrainWatchdogResult {
+  requirePolicyOperations(opts?.policy, ["readSettingsInStore"], "runBrainWatchdog");
+  // The folders are read after a remediation has replaced one, so they are asked for here.
+  requireOperationFacts(opts, ["platformDirsEnv"], "runBrainWatchdog");
   const now = opts.now ?? new Date();
   const checks: ProbeCheck[] = [];
   const remediationPlan: WatchdogRemediation[] = [];
@@ -90,7 +136,7 @@ export function runBrainWatchdog(
   // settings are store records and its memory folders are store folds.
   // Probing (or "remediating") the tree there would report a false
   // critical and recreate a legacy folder the store-only detection reads.
-  if (brainSettingsFromStore(vault, configPath)) {
+  if (opts.policy.readSettingsInStore(vault, configPath)) {
     checks.push({
       name: "brain-config",
       status: "ok",
@@ -153,7 +199,7 @@ export function runBrainWatchdog(
     }
   }
 
-  const indexPath = resolveConfiguredIndexPath(vault, processDirsEnv());
+  const indexPath = resolveConfiguredIndexPath(vault, opts.platformDirsEnv, configPath);
   const indexKind = pathKind(indexPath);
   if (indexKind === "file") {
     checks.push({
@@ -266,8 +312,6 @@ function pathKind(path: string): "file" | "directory" | "other" | "missing" {
     throw error;
   }
 }
-
-export { watchdogFallbackAuditDir } from "../audit/attestation/store-facts.ts";
 
 function appendWatchdogAudit(vault: string, logDir: string, record: AuditRecord): string {
   try {

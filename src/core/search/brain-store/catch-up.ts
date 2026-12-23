@@ -76,7 +76,7 @@ import {
   isForgettingFoldKind,
 } from "./forgotten.ts";
 import { completePendingRecord, ingestRecord, removeRecord } from "./ingest.ts";
-import type { IndexedStore } from "./location.ts";
+import type { IndexedStore } from "../../store/index-location.ts";
 import { settleOrphans, type Orphans } from "./orphans.ts";
 import { prefixHash } from "./prefix-hash.ts";
 import { ShardScanner, statShardFile, type ShardStat } from "./shard-scan.ts";

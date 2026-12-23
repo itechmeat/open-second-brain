@@ -30,7 +30,6 @@
 {"rule":"D1","file":"src/mcp/brain/hygiene-tools.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/mcp/brain/hygiene-tools.ts","target":"src/core/decision-model/config.ts"}
 {"rule":"D1","file":"src/mcp/brain/hygiene-tools.ts","target":"src/core/decision-model/pair-verdict.ts"}
-{"rule":"D1","file":"src/mcp/brain/ingest-source-tools.ts","target":"src/core/brain/policy/signals/check-codes.ts"}
 {"rule":"D1","file":"src/mcp/brain/knowledge-claim-tools.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/mcp/brain/notes-shared.ts","target":"src/core/brain/policy/write-binding/index.ts"}
 {"rule":"D1","file":"src/mcp/brain/pack-context-tools.ts","target":"src/core/rules/preferences-collect.ts"}
@@ -44,6 +43,7 @@
 {"rule":"D1","file":"src/mcp/brain/query-tools.ts","target":"src/core/rules/signal.ts"}
 {"rule":"D1","file":"src/mcp/brain/reach-events.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/mcp/brain/reach-readable.ts","target":"src/core/rules/preferences-collect.ts"}
+{"rule":"D1","file":"src/mcp/brain/recall-bench-tools.ts","target":"src/core/upkeep/dead-weight.ts"}
 {"rule":"D1","file":"src/mcp/brain/receipt-tools.ts","target":"src/core/rules/write-disposition.ts"}
 {"rule":"D1","file":"src/mcp/brain/retrieval-plan-pack.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/mcp/brain/review-tools.ts","target":"src/core/brain/policy/config-exports.ts"}
@@ -57,6 +57,7 @@
 {"rule":"D1","file":"src/mcp/owner-scope-refusal.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/mcp/resources-digest-readers.ts","target":"src/core/rules/active.ts"}
 {"rule":"D1","file":"src/mcp/resources-digest-readers.ts","target":"src/core/rules/lessons.ts"}
+{"rule":"D1","file":"src/mcp/resources-digest-readers.ts","target":"src/core/upkeep/maintenance/collect.ts"}
 {"rule":"D1","file":"src/mcp/resources-record-readers.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/mcp/schema-tools.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/mcp/schema-tools.ts","target":"src/core/rules/preference.ts"}
@@ -69,7 +70,6 @@
 {"rule":"D1","file":"src/mcp/skill-tools.ts","target":"src/core/decision-model/config.ts"}
 {"rule":"D1","file":"src/mcp/tool-contract.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/mcp/tool-contract.ts","target":"src/core/rules/scoped-rules.ts"}
-{"rule":"D1","file":"src/mcp/tool-error-codes.ts","target":"src/core/brain/policy/errors.ts"}
 {"rule":"D1","file":"src/mcp/tool-error-codes.ts","target":"src/core/brain/policy/settings-write.ts"}
 {"rule":"D1","file":"src/mcp/tool-error-codes.ts","target":"src/core/brain/policy/write-binding/index.ts"}
 {"rule":"D1","file":"src/mcp/tool-error-codes.ts","target":"src/core/rules/apply-evidence.ts"}

@@ -52,7 +52,7 @@ import { partitionDir } from "../../store/store-paths.ts";
 import type { StoreInspection } from "../../store/store-open.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorFindings } from "./check.ts";
-import { STORE_SHARD_CORRUPT_LINE_CODE } from "../policy/signals/check-codes.ts";
+import { STORE_SHARD_CORRUPT_LINE_CODE } from "../../paths/index.ts";
 
 /** One shard of a held partition could not be read; the rest were checked. */
 export const STORE_SHARD_UNREADABLE_CODE = "store-shard-unreadable";

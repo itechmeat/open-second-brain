@@ -15,12 +15,12 @@ import {
   probeIndexedStore,
   resolveIndexedStore,
   storeIndexPath,
-} from "../../../src/core/search/brain-store/location.ts";
+} from "../../../src/core/store/index-location.ts";
 import {
   NoIndexLocationError,
   resolveConfiguredIndexPath,
   resolveIndexPath,
-} from "../../../src/core/search/paths.ts";
+} from "../../../src/core/store/index-location.ts";
 import {
   STORE_IDENTITY_FILE,
   STORE_ROOT_CONFIG_KEY,

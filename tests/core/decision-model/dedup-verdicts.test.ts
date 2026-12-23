@@ -7,7 +7,7 @@ import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
  * loopback fake server.
  */
 
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -40,6 +40,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { hygieneScanPort, dedupVerdictPort } from "../../helpers/upkeep-ports.ts";
 
 let server: FakeSystemOne;
 let root: string;
@@ -211,7 +212,11 @@ describe("brain_hygiene scan: activation", () => {
     writePref("tabs-b", "indent", "always indent code with tabs not spaces in every file please", [
       "visibility: private",
     ]);
-    const report = runHygieneScan(vault, { now: new Date(), configPath: defaultConfigPath() });
+    const report = runHygieneScan(vault, {
+      operations: hygieneScanPort,
+      now: new Date(),
+      configPath: defaultConfigPath(),
+    });
     const provider = new FakeChoiceProvider(() => ({ choice: "same", p: 0.9 }));
     const annotated = await annotateDedupFindings(
       vault,
@@ -231,6 +236,7 @@ describe("brain_hygiene scan: activation", () => {
         thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
       },
       defaultConfigPath(),
+      dedupVerdictPort,
     );
     const tabs = annotated!.find((a) => a.item.targets.includes("pref-tabs-a"))!;
     expect(tabs.verdict).toBeNull();
@@ -242,7 +248,11 @@ describe("brain_hygiene scan: activation", () => {
 
 describe("dedup verdicts write nothing", () => {
   test("the vault tree is unchanged apart from the accounting log, in enforce", async () => {
-    const report = runHygieneScan(vault, { now: new Date(), configPath: defaultConfigPath() });
+    const report = runHygieneScan(vault, {
+      operations: hygieneScanPort,
+      now: new Date(),
+      configPath: defaultConfigPath(),
+    });
     const before = treeEntries(vault);
     const provider = new FakeChoiceProvider(() => ({ choice: "different", p: 0.99 }));
     const cfg = activeDecisionConfig({
@@ -264,6 +274,7 @@ describe("dedup verdicts write nothing", () => {
         thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
       },
       defaultConfigPath(),
+      dedupVerdictPort,
     );
     expect(annotated).not.toBeNull();
     expect(annotated!.length).toBe(report.findings.length);

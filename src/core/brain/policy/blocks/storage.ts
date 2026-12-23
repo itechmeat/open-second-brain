@@ -16,18 +16,20 @@
  * gate that refuses writes the operator would believe a bound is in
  * force that is not - or believe it is not, while it is.
  *
- * The four thresholds default to the forecast's module constants
- * (`../../storage/forecast.ts`), imported rather than restated, so the
- * resolver and the forecast cannot disagree about what a default is.
+ * The four thresholds default to the constants of `core/paths`, which the
+ * storage forecast reads as well, so the resolver and the forecast cannot
+ * disagree about what a default is.
  */
 
+import {
+  STORAGE_CRITICAL_DAYS_DEFAULT,
+  STORAGE_CRITICAL_PERCENT_DEFAULT,
+  STORAGE_WARN_DAYS_DEFAULT,
+  STORAGE_WARN_PERCENT_DEFAULT,
+  BrainConfigError,
+} from "../../../paths/index.ts";
 import type { BrainConfig, BrainStorageConfig, ResolvedBrainStorageConfig } from "../../types.ts";
-export const STORAGE_WARN_PERCENT_DEFAULT = 80;
-export const STORAGE_CRITICAL_PERCENT_DEFAULT = 95;
-export const STORAGE_WARN_DAYS_DEFAULT = 30;
-export const STORAGE_CRITICAL_DAYS_DEFAULT = 7;
 import { readBoundedInt } from "../field-checks.ts";
-import { BrainConfigError } from "../errors.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
 
 const BLOCK = "storage";

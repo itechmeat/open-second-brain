@@ -27,16 +27,15 @@ import {
   maintenanceExitCode,
   renderTaskLine,
 } from "../../src/cli/brain/verbs/maintenance.ts";
+import { LANE_TASKS, MAINTENANCE_JOURNAL_CAP } from "../../src/core/paths/index.ts";
 import {
   LANE_TASK,
-  LANE_TASKS,
   type MaintenanceSpendReceipt,
   type MaintenanceTaskResult,
 } from "../../src/core/upkeep/maintenance/lane.ts";
 import {
   appendJournal,
   listJournal,
-  MAINTENANCE_JOURNAL_CAP,
   MAINTENANCE_SPEND_METRIC,
   MAINTENANCE_VERDICT,
 } from "../../src/core/upkeep/maintenance/journal.ts";
@@ -44,6 +43,7 @@ import { listMetrics } from "../../src/core/audit/metrics.ts";
 import { writeSignal } from "../../src/core/rules/signal.ts";
 import { writeFrontmatterAtomic } from "../../src/core/vault.ts";
 import { currentLease, MAINTENANCE_LEASE_NAME } from "../../src/core/upkeep/maintenance/lease.ts";
+import { isCustomLaneTask } from "../../src/core/upkeep/maintenance/custom-task-id.ts";
 import { MAINTENANCE_EMBEDDINGS_ENV } from "../../src/core/config.ts";
 import {
   isEmbeddingPriceSource,
@@ -465,48 +465,62 @@ describe("brain maintenance --help", () => {
 
 describe("maintenanceExitCode", () => {
   test("a clean run exits 0 and a deterministic task fault exits 1", () => {
-    expect(maintenanceExitCode([okRow(LANE_TASK.dream), okRow(LANE_TASK.reindex)])).toBe(
-      MAINTENANCE_EXIT.ok,
+    expect(
+      maintenanceExitCode([okRow(LANE_TASK.dream), okRow(LANE_TASK.reindex)], { isCustomLaneTask }),
+    ).toBe(MAINTENANCE_EXIT.ok);
+    expect(maintenanceExitCode([errorRow(LANE_TASK.reindex)], { isCustomLaneTask })).toBe(
+      MAINTENANCE_EXIT.failed,
     );
-    expect(maintenanceExitCode([errorRow(LANE_TASK.reindex)])).toBe(MAINTENANCE_EXIT.failed);
   });
 
   test("a timed-out pass exits 6: the run could not find out", () => {
     // The safeguard killed the task mid-run, so its outcome is unmeasured -
     // the same "could not find out" `SEARCH_CHECK_EXIT` and `DOCTOR_EXIT`
     // already spend 6 on, not the proved failure 1 names.
-    expect(maintenanceExitCode([timedOutRow(LANE_TASK.bridges)])).toBe(
+    expect(maintenanceExitCode([timedOutRow(LANE_TASK.bridges)], { isCustomLaneTask })).toBe(
       MAINTENANCE_EXIT.probeIncomplete,
     );
     // The healthy tasks around it do not make the run clean.
-    expect(maintenanceExitCode([timedOutRow(LANE_TASK.bridges), okRow(LANE_TASK.clusters)])).toBe(
-      MAINTENANCE_EXIT.probeIncomplete,
-    );
+    expect(
+      maintenanceExitCode([timedOutRow(LANE_TASK.bridges), okRow(LANE_TASK.clusters)], {
+        isCustomLaneTask,
+      }),
+    ).toBe(MAINTENANCE_EXIT.probeIncomplete);
   });
 
   test("a timed-out custom task exits 1: the streak counts its hang as a failure", () => {
-    expect(maintenanceExitCode([timedOutRow("custom:tidy")])).toBe(MAINTENANCE_EXIT.failed);
-    expect(maintenanceExitCode([timedOutRow("custom:tidy"), timedOutRow(LANE_TASK.bridges)])).toBe(
+    expect(maintenanceExitCode([timedOutRow("custom:tidy")], { isCustomLaneTask })).toBe(
       MAINTENANCE_EXIT.failed,
     );
+    expect(
+      maintenanceExitCode([timedOutRow("custom:tidy"), timedOutRow(LANE_TASK.bridges)], {
+        isCustomLaneTask,
+      }),
+    ).toBe(MAINTENANCE_EXIT.failed);
   });
 
   test("a refusal-only run still exits 7", () => {
-    expect(maintenanceExitCode([refusedRow(LANE_TASK.dream), okRow(LANE_TASK.reindex)])).toBe(
-      MAINTENANCE_EXIT.refused,
-    );
+    expect(
+      maintenanceExitCode([refusedRow(LANE_TASK.dream), okRow(LANE_TASK.reindex)], {
+        isCustomLaneTask,
+      }),
+    ).toBe(MAINTENANCE_EXIT.refused);
   });
 
   test("a proved failure outranks an unmeasured pass; an unmeasured pass outranks a refusal", () => {
     // error + timeout -> 1: the specific proved failure must not be masked.
-    expect(maintenanceExitCode([errorRow(LANE_TASK.dream), timedOutRow(LANE_TASK.reindex)])).toBe(
-      MAINTENANCE_EXIT.failed,
-    );
+    expect(
+      maintenanceExitCode([errorRow(LANE_TASK.dream), timedOutRow(LANE_TASK.reindex)], {
+        isCustomLaneTask,
+      }),
+    ).toBe(MAINTENANCE_EXIT.failed);
     // timeout + refusal -> 6: something ran, so the run outranks a refusal
     // (which records that nothing did).
-    expect(maintenanceExitCode([timedOutRow(LANE_TASK.reindex), refusedRow(LANE_TASK.dream)])).toBe(
-      MAINTENANCE_EXIT.probeIncomplete,
-    );
+    expect(
+      maintenanceExitCode([timedOutRow(LANE_TASK.reindex), refusedRow(LANE_TASK.dream)], {
+        isCustomLaneTask,
+      }),
+    ).toBe(MAINTENANCE_EXIT.probeIncomplete);
   });
 
   test("the table is a table and agrees with the 6 the other surfaces already spend", () => {

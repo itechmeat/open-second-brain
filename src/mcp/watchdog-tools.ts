@@ -1,7 +1,7 @@
 import { defaultConfigPath } from "../core/config.ts";
-import { runBrainWatchdog } from "../core/upkeep/watchdog.ts";
 import { coerceBool, coerceInt, coerceStr } from "./coerce.ts";
 import type { ToolDefinition } from "./tool-contract.ts";
+import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
 
 export const WATCHDOG_TOOLS: ReadonlyArray<ToolDefinition> = [
   {
@@ -35,13 +35,22 @@ export const WATCHDOG_TOOLS: ReadonlyArray<ToolDefinition> = [
       },
       additionalProperties: false,
     },
-    handler: (ctx, args) =>
-      runBrainWatchdog(ctx.vault, ctx.configPath ?? defaultConfigPath(), {
+    handler: async (ctx, args) => {
+      const { openPolicy } = await import("../core/brain/policy/index.ts");
+      const settings = await openPolicy({ vault: null, configPath: "unused" }).groups(
+        "upkeepSettings",
+      );
+      return (
+        await (await import("../core/upkeep/index.ts")).openUpkeep().watchdog()
+      ).runBrainWatchdog(ctx.vault, ctx.configPath ?? defaultConfigPath(), {
+        policy: settings,
+        platformDirsEnv: processDirsEnv(),
         remediate: coerceBool(args, "remediate"),
         dryRun: coerceBool(args, "dry_run"),
         restoreRunId: coerceStr(args, "restore", false) ?? undefined,
         forceRestore: coerceBool(args, "force_restore"),
         attempt: coerceInt(args, "attempt", 0, 0, 32),
-      }),
+      });
+    },
   },
 ];

@@ -32,7 +32,11 @@
 
 import { readFileSync, statSync } from "node:fs";
 
-import { discoverConfigAt } from "../../paths/index.ts";
+import {
+  discoverConfigAt,
+  BrainConfigError,
+  BrainSettingsUnreadableError,
+} from "../../paths/index.ts";
 import { stampKey } from "../../fs/index.ts";
 import { foldSettings } from "../../store/fold-settings.ts";
 
@@ -43,11 +47,7 @@ import { listShards } from "../../store/shard-list.ts";
 import { partitionDir } from "../../store/store-paths.ts";
 import type { StoreInspection } from "../../store/store-open.ts";
 import type { BrainConfig } from "../types.ts";
-import {
-  BrainConfigError,
-  BrainSettingsUnreadableError,
-  type BrainConfigLoadWarning,
-} from "./errors.ts";
+import type { BrainConfigLoadWarning } from "../../paths/index.ts";
 import { BRAIN_YAML_KEYS, brainConfigKey, brainKeyHome } from "./settings-keys.ts";
 import { validateBrainConfigDetailed } from "./validate.ts";
 import type { PolicyReadMemo } from "./read-memo.ts";

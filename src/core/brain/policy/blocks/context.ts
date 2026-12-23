@@ -24,7 +24,7 @@
  */
 
 import type { BrainContextConfig, BrainCrossTopicConfig } from "../../types.ts";
-import { BrainConfigError } from "../errors.ts";
+import { BrainConfigError } from "../../../paths/index.ts";
 import { requirePositiveInteger, requireUnitInterval } from "../field-checks.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
 

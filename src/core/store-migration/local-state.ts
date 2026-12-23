@@ -14,7 +14,8 @@
 import { lstatSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 
-import { requireOwnerProtection, type OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import { requireOwnerProtection } from "../paths/index.ts";
+import type { OwnerProtection } from "../paths/index.ts";
 import type { CatalogueEntry } from "./catalogue.ts";
 import { DESTINATION_KIND } from "./destinations.ts";
 import { MIGRATION_LOCAL_DIR as LOCAL_DIR } from "../state/layout.ts";

@@ -1,28 +1,34 @@
 /**
  * The preload of `refused-search-load.ts`: it puts a refusing opener in
- * front of the real one of the search door and writes down, when the
+ * front of the real ones of the search and the upkeep door, a group of the
+ * second named with the prefix `upkeep.`, and writes down, when the
  * process ends, which groups were asked for, how many process ceilings
  * were armed and left, and how many interrupt listeners remained.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 
-const OPENER_EXPORT = 'export { openSearch } from "./open.ts";';
+const openerExport = (opener: string): string => `export { ${opener} } from "./open.ts";`;
+const UPKEEP_PREFIX = "upkeep.";
 const refused = process.env["O2B_REFUSED_GROUPS"]!.split(",");
 const ceilingMs = Number(process.env["O2B_REFUSED_CEILING_MS"]);
 const asked: string[] = [];
 
-/** Whether a request for `names` is refused; every request is written down. */
+/** Whether a request for `names` is refused; a request for a search group, or for a refused upkeep group, is written down. */
 function refuses(names: ReadonlyArray<string>): boolean {
-  asked.push(...names);
-  return refused.includes("*") || names.some((name) => refused.includes(name));
+  asked.push(...names.filter((name) => !name.startsWith(UPKEEP_PREFIX) || refused.includes(name)));
+  // `*` stands for every search group; an upkeep group is refused by its name alone.
+  return names.some(
+    (name) => refused.includes(name) || (refused.includes("*") && !name.startsWith(UPKEEP_PREFIX)),
+  );
 }
 Object.assign(globalThis, { __searchLoadRefusal: refuses });
 
-const REFUSING_OPENER = `
-import { openSearch as realOpenSearch } from "./open.ts";
-export const openSearch = () => new Proxy(realOpenSearch(), {
+const refusingOpener = (opener: string, prefix: string): string => `
+import { ${opener} as realOpener } from "./open.ts";
+export const ${opener} = () => new Proxy(realOpener(), {
   get: (handle, name) => async (...names) => {
-    if (globalThis.__searchLoadRefusal(name === "groups" ? names : [name])) {
+    const asked = (name === "groups" ? names : [name]).map((group) => ${JSON.stringify(prefix)} + group);
+    if (globalThis.__searchLoadRefusal(asked)) {
       throw new Error(${JSON.stringify(process.env["O2B_REFUSED_MESSAGE"])});
     }
     return handle[name](...names);
@@ -50,13 +56,21 @@ globalThis.clearTimeout = ((timer: Parameters<typeof realClear>[0]) => {
 Bun.plugin({
   name: "refused-search-load",
   setup(build) {
-    build.onLoad({ filter: /core[\\/]search[\\/]index\.ts$/ }, (args) => {
-      const text = readFileSync(args.path, "utf8");
-      if (!text.includes(OPENER_EXPORT)) {
-        throw new Error("the search door changed its opener line");
-      }
-      return { loader: "ts", contents: text.replace(OPENER_EXPORT, () => REFUSING_OPENER) };
-    });
+    for (const [filter, opener, prefix] of [
+      [/core[\\/]search[\\/]index\.ts$/, "openSearch", ""],
+      [/core[\\/]upkeep[\\/]index\.ts$/, "openUpkeep", UPKEEP_PREFIX],
+    ] as const) {
+      build.onLoad({ filter }, (args) => {
+        const text = readFileSync(args.path, "utf8");
+        if (!text.includes(openerExport(opener))) {
+          throw new Error(`the door of ${opener} changed its opener line`);
+        }
+        return {
+          loader: "ts",
+          contents: text.replace(openerExport(opener), () => refusingOpener(opener, prefix)),
+        };
+      });
+    }
   },
 });
 

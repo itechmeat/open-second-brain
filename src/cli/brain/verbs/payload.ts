@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../core/config.ts";
+import { defaultConfigPath, resolveVault } from "../../../core/config.ts";
 /**
  * `o2b brain payload get|list|gc` (payload registry, t_35440e83).
  *
@@ -29,12 +29,7 @@ import { defaultConfigPath } from "../../../core/config.ts";
  *       earlier version and replaced since is not known.
  */
 
-import {
-  buildPayloadInventory,
-  collectPayloadGarbage,
-  MORE_UNREAD,
-  type PayloadGcResult,
-} from "../../../core/upkeep/payload-inventory.ts";
+import type { PayloadGcResult, UpkeepPayloadsGroup } from "../../../core/upkeep/index.ts";
 import {
   DEFAULT_PAYLOAD_PAGE_CHARS,
   PAYLOAD_GC_GRACE_MS,
@@ -54,8 +49,8 @@ const USAGE =
 export async function cmdBrainPayload(argv: string[]): Promise<number> {
   const sub = argv[0];
   if (sub === "get") return payloadGet(argv.slice(1));
-  if (sub === "list") return payloadList(argv.slice(1));
-  if (sub === "gc") return payloadGc(argv.slice(1));
+  if (sub === "list") return payloadList(argv.slice(1), await payloads());
+  if (sub === "gc") return payloadGc(argv.slice(1), await payloads());
   return fail(USAGE);
 }
 
@@ -102,10 +97,24 @@ function payloadGet(argv: string[]): number {
   return 0;
 }
 
-function payloadList(argv: string[]): number {
+/** The inventory and the collection, loaded by the two subcommands that need them. */
+async function payloads(): Promise<UpkeepPayloadsGroup> {
+  return await (await import("../../../core/upkeep/index.ts")).openUpkeep().payloads();
+}
+
+function payloadList(
+  argv: string[],
+  {
+    buildPayloadInventory,
+    outsideReferences,
+  }: Pick<UpkeepPayloadsGroup, "buildPayloadInventory" | "outsideReferences">,
+): number {
   const { flags } = parse(argv, { vault: { type: "string" }, json: { type: "boolean" } });
   const vault = brainVerbContext(flags).vault;
-  const inventory = buildPayloadInventory(vault, defaultConfigPath());
+  const inventory = buildPayloadInventory(vault, defaultConfigPath(), {
+    resolveVault,
+    outsideReferences,
+  });
   const complete = inventory.unread.length === 0;
   if (flags["json"] === true) {
     okJson({
@@ -142,7 +151,14 @@ function payloadList(argv: string[]): number {
   return 0;
 }
 
-function payloadGc(argv: string[]): number {
+function payloadGc(
+  argv: string[],
+  {
+    collectPayloadGarbage,
+    MORE_UNREAD,
+    outsideReferences,
+  }: Pick<UpkeepPayloadsGroup, "collectPayloadGarbage" | "MORE_UNREAD" | "outsideReferences">,
+): number {
   const { flags } = parse(argv, {
     vault: { type: "string" },
     json: { type: "boolean" },
@@ -155,6 +171,7 @@ function payloadGc(argv: string[]): number {
   try {
     result = collectPayloadGarbage(vault, {
       configPath: defaultConfigPath(),
+      operations: { resolveVault, outsideReferences },
       apply,
       ignoreUnread: (flags["ignore-unread"] as string[] | undefined) ?? [],
     });
@@ -193,7 +210,7 @@ function payloadGc(argv: string[]): number {
     return fail(
       `brain payload gc: ${result.unread.length} place(s) that may name a payload could not be ` +
         "read, so no payload was called unreferenced and nothing was removed. " +
-        waysOut(result.unread),
+        waysOut(result.unread, MORE_UNREAD),
     );
   }
   if (result.deferred.length > 0) {
@@ -223,7 +240,7 @@ function payloadGc(argv: string[]): number {
 }
 
 /** What the operator can do about places the gc could not read. */
-function waysOut(unread: PayloadGcResult["unread"]): string {
+function waysOut(unread: PayloadGcResult["unread"], moreUnread: string): string {
   const own = unread.find((gap) => gap.ignorable);
   const word = (path: string): string => {
     if (process.platform !== "win32") return shellWord(path);
@@ -231,7 +248,7 @@ function waysOut(unread: PayloadGcResult["unread"]): string {
     if (cmd === powershell) return powershell;
     return `${powershell} in PowerShell${cmd === null ? "" : `, ${cmd} in cmd.exe`}`;
   };
-  const fixed = unread.some((gap) => !gap.ignorable && gap.path !== MORE_UNREAD);
+  const fixed = unread.some((gap) => !gap.ignorable && gap.path !== moreUnread);
   return (
     "Make each place readable and run it again" +
     (own === undefined

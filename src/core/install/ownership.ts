@@ -153,7 +153,7 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "Derived and rebuildable, so no memory is LOST by deleting it - but with the override " +
       "pointed outside the vault, a copy of every indexed chunk lives at that path. The first " +
       "line above says where this run resolved it.",
-    sources: ["src/core/search/paths.ts"],
+    sources: ["src/core/store/index-location.ts"],
   },
   {
     id: "session_capture_spool",
@@ -526,7 +526,7 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "src/core/store/store-paths.ts",
       "src/core/runtime/platform-dirs.ts",
       "src/core/paths/platform-dirs.ts",
-      "src/core/search/brain-store/location.ts",
+      "src/core/store/index-location.ts",
       "src/core/view/auto-render.ts",
       "src/core/store-migration/auto-state.ts",
       "src/core/board/scan-ledger.ts",
@@ -749,10 +749,16 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
       "nothing behind on the machine",
   ],
   [
+    "src/core/runtime/custom-task-host.ts",
+    "it reads the home directory only to start a declared custom command in it when the " +
+      "declaration names no directory; it builds no path to write, and whatever the operator's " +
+      "own command does there is that command's state, not this program's",
+  ],
+  [
     "src/core/upkeep/maintenance/custom-tasks.ts",
-    "it reads the home directory only to hand it to a declared custom task as its default " +
-      "working directory; it builds no path to write, and whatever the operator's own command " +
-      "does there is that command's state, not this program's",
+    "it names the environment variables a declared custom task may see, the temporary folder's " +
+      "among them; it builds no path to write, and whatever the operator's own command does " +
+      "there is that command's state, not this program's",
   ],
   [
     "src/core/install/ownership.ts",
@@ -982,14 +988,11 @@ export const SOURCES_INVISIBLE_TO_THE_SWEEP: ReadonlyMap<string, string> = new M
       "token in the source to match on",
   ],
   [
-    "src/core/search/brain-store/location.ts",
+    "src/core/store/index-location.ts",
     "the store index path is `join(store.deviceStateDir, ...)`: the device-local state directory " +
       "arrives from `deviceStateDirFor()` in src/core/store/store-paths.ts, which IS swept, so " +
-      "no home or XDG token appears in this file's own source",
-  ],
-  [
-    "src/core/search/paths.ts",
-    "the relocated index path comes from OPEN_SECOND_BRAIN_SEARCH_DB or search_db_path, an " +
+      "no home or XDG token appears in this file's own source; " +
+      "the relocated index path comes from OPEN_SECOND_BRAIN_SEARCH_DB or search_db_path, an " +
       "operator-supplied absolute path; there is no home or XDG token in the source to match on. " +
       "Where it actually resolved IS measured per run and printed on the first line",
   ],

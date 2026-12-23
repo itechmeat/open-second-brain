@@ -12,6 +12,8 @@ The note mirror, its outcome table and the report composer of a mirror live in `
 
 The group `vaultMap` holds the vault map readers a note walk takes, and the group `pageRecords` the parsed records of the store beside the page views of the group `pages`; each loads its one file.
 
+The groups `upkeepScan`, `upkeepRecords`, `upkeepWork`, `upkeepRecovery`, `diagnosticReads` and `diagnosticWork` are read groups for `core/upkeep` and the checks of a brain: they repeat members, with the policy member list of the merge beside them, over the files those runs load anyway. `upkeepScan` and `upkeepRecords` load neither the merge nor the extraction.
+
 ## State
 
 The module writes the preference, preference-evidence and preference-remove records, signal states and removals, rule subjects, rule strikes and the setting `rules.strike_limit` that a vault holds. It owns the signals and their states, the preference records and their evidence, rule subjects, holds and strikes, the standing and scoped rules, the per-preference audit trail and the edit history of a vault; the folds of storage read them. Every door function that touches a vault, a store or an identity receives it as a parameter or a context field; no module-level value depends on a vault. The claims operations the module uses arrive from the caller with the policy operations, typed `RuleCallerPort`, so loading the door loads no claims code.

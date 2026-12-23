@@ -85,7 +85,7 @@ import {
   StoreRootInsideVaultError,
   type ResolvedStoreRoot,
 } from "../../store/store-paths.ts";
-import { STORE_MISSING_CODE } from "../policy/signals/check-codes.ts";
+import { STORE_MISSING_CODE } from "../../paths/index.ts";
 import type { DoctorIssue } from "../types.ts";
 import {
   crossPartitionIdIssues,

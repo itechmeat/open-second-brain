@@ -73,7 +73,9 @@ interface Inventory {
  * The change `portability-module` lowers the read of a vault pointer against
  * the profile registry, the local search origin and the default trial window
  * to `core/paths`, and the prompt injection detector of the context guard to
- * `core/text`.
+ * `core/text`. The change `upkeep-and-diagnostics-doors` lowers the names of
+ * maintenance and diagnostics that help texts, tool schemas and error tables
+ * read while they load to `core/paths`.
  */
 const INVENTORY: Readonly<Record<string, Inventory>> = {
   "core/fs": {
@@ -590,6 +592,34 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "MAX_CHAIN_DEPTH",
       "MINED_KEY_MAX_LENGTH",
       "VAULT_ADAPTER_REQUIRED_CODE",
+      "ATTESTATION_CHECK_CODE",
+      "BRAIN_CONFIG_SUPPORTED_VERSIONS",
+      "CUSTOM_TASK_MAX",
+      "DEAD_WEIGHT_MAX_LIMIT",
+      "DEFAULT_SCAN_IDS",
+      "ENTITY_QUOTE_VARIANT_COLLISION_CODE",
+      "GIT_TRACKED_DERIVED_STATE_CODE",
+      "HYGIENE_DETECTOR_IDS",
+      "LANE_TASKS",
+      "LINT_CONSOLIDATE_KIND",
+      "MAINTENANCE_BUSY_MINUTES",
+      "MAINTENANCE_BUSY_MINUTES_MAX",
+      "MAINTENANCE_BUSY_THRESHOLD",
+      "MAINTENANCE_BUSY_THRESHOLD_MAX",
+      "MAINTENANCE_JOURNAL_CAP",
+      "RECEIPT_CONTENT_DRIFT_CODE",
+      "STORAGE_CAPACITY_CRITICAL_CODE",
+      "STORAGE_CAPACITY_UNMEASURED_CODE",
+      "STORAGE_CAPACITY_WARN_CODE",
+      "STORAGE_CRITICAL_DAYS_DEFAULT",
+      "STORAGE_CRITICAL_PERCENT_DEFAULT",
+      "STORAGE_ERROR_CODES",
+      "STORAGE_WARN_DAYS_DEFAULT",
+      "STORAGE_WARN_PERCENT_DEFAULT",
+      "STORE_MISSING_CODE",
+      "STORE_SHARD_CORRUPT_LINE_CODE",
+      "StorageCapacityError",
+      "isHygieneDetectorId",
       "SUPERSEDED_BY_KEY",
       "TOMBSTONED_AT_KEY",
       "TOMBSTONE_REASON_KEY",
@@ -664,6 +694,9 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "NoteForContradiction",
       "BrainSignalSign",
       "ResolvedBrainHealthConfig",
+      "HygieneDetectorId",
+      "LaneTask",
+      "StorageErrorCode",
       "DestructiveBlastRadius",
       "RecoverabilityBlocker",
       "RecoverabilityFacts",

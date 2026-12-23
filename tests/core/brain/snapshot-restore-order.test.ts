@@ -60,7 +60,7 @@ import {
   isWriterLockHeld,
   type WriterLease,
 } from "../../../src/core/search/store/writer-lock.ts";
-import { resolveIndexPath } from "../../../src/core/search/paths.ts";
+import { resolveIndexPath } from "../../../src/core/store/index-location.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeConfig } from "../../helpers/search-fixtures.ts";

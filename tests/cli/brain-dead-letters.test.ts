@@ -780,11 +780,17 @@ describe("the dry-run verdict rendering", () => {
     // DEAD_LETTER_ITEM_VERDICT must be given its own words here, never
     // silently rendered as another verdict's - "quarantined" reading as
     // "refused" would tell the operator the wrong thing.
-    expect(verdictText(DEAD_LETTER_ITEM_VERDICT.write)).toBe("will write");
-    expect(verdictText(DEAD_LETTER_ITEM_VERDICT.staged)).toBe("will stage for approval");
-    expect(verdictText(DEAD_LETTER_ITEM_VERDICT.dedup)).toBe("already on disk (dedup)");
-    expect(verdictText(DEAD_LETTER_ITEM_VERDICT.refused)).toBe("refused");
-    expect(() => verdictText("quarantined")).toThrow(/quarantined/);
+    expect(verdictText(DEAD_LETTER_ITEM_VERDICT.write, DEAD_LETTER_ITEM_VERDICT)).toBe(
+      "will write",
+    );
+    expect(verdictText(DEAD_LETTER_ITEM_VERDICT.staged, DEAD_LETTER_ITEM_VERDICT)).toBe(
+      "will stage for approval",
+    );
+    expect(verdictText(DEAD_LETTER_ITEM_VERDICT.dedup, DEAD_LETTER_ITEM_VERDICT)).toBe(
+      "already on disk (dedup)",
+    );
+    expect(verdictText(DEAD_LETTER_ITEM_VERDICT.refused, DEAD_LETTER_ITEM_VERDICT)).toBe("refused");
+    expect(() => verdictText("quarantined", DEAD_LETTER_ITEM_VERDICT)).toThrow(/quarantined/);
   });
 });
 

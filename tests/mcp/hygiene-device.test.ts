@@ -15,6 +15,7 @@ import { runHygieneScan } from "../../src/core/upkeep/hygiene/scan.ts";
 import { appendClaimEvent } from "../../src/core/claims/truth/store.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
+import { hygieneScanPort } from "../helpers/upkeep-ports.ts";
 
 const DEVICE = "laptop-7";
 let vault: string;
@@ -49,6 +50,7 @@ test("brain_hygiene apply appends the resolved claim to this device's claim shar
     );
   }
   const finding = runHygieneScan(vault, {
+    operations: hygieneScanPort,
     detectors: ["conflicts"],
     now: new Date(),
     configPath: defaultConfigPath(),

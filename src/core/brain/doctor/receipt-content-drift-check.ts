@@ -44,7 +44,7 @@ import { ensureInsideVault } from "../../path-safety.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 import { pushUncertain } from "../../integrity/index.ts";
-import { RECEIPT_CONTENT_DRIFT_CODE } from "../policy/signals/check-codes.ts";
+import { RECEIPT_CONTENT_DRIFT_CODE } from "../../paths/index.ts";
 
 /** The recent window could not be read, so drift is unknown. */
 export const RECEIPT_CONTENT_DRIFT_UNMEASURED_CODE = "receipt-content-drift-unmeasured";

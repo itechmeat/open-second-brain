@@ -1,7 +1,8 @@
 /**
  * The defaults of the `health` block of the brain settings, with the type
- * they fill, which the brain types re-export. The policy block parser and
- * the tension detector of claims both read them from here.
+ * they fill, which the brain types re-export, and the thresholds the
+ * `storage` block defaults to. The policy block parsers, the tension
+ * detector of claims and the storage forecast read them from here.
  */
 
 /**
@@ -50,3 +51,12 @@ export const BRAIN_HEALTH_DEFAULTS: ResolvedBrainHealthConfig = Object.freeze({
   materialize_max_age_days: 30,
   silence_before: null,
 }) as ResolvedBrainHealthConfig;
+
+/** Percent of the storage cap at which the forecast warns. */
+export const STORAGE_WARN_PERCENT_DEFAULT = 80;
+/** Percent of the storage cap at which the forecast is critical. */
+export const STORAGE_CRITICAL_PERCENT_DEFAULT = 95;
+/** Projected days until the cap at which the forecast warns. */
+export const STORAGE_WARN_DAYS_DEFAULT = 30;
+/** Projected days until the cap at which the forecast is critical. */
+export const STORAGE_CRITICAL_DAYS_DEFAULT = 7;
