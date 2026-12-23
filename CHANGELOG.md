@@ -49,6 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A freeze set with `sudo` can be read by the owner of the brain.** On a machine switched to the store, `o2b brain freeze` run by the administrator with the owner's home left a marker only the administrator could read, so every refusal named an unreadable marker instead of who froze the brain and why. The marker and the folders made for it now belong to the owner of the state folder, and the marker stays closed to everyone else.
 - **A long run of spaces in the frontmatter of a page no longer holds up its reading.** A value with 64 KB of spaces in it took more than two seconds each time the page was read, and one that also held a line separator could take without end. Such a line is now read in one pass, with the same result.
 - **A private name padded to a great length stays withheld.** Where a pledge, a tension or another entry names its source, a private note's name between thousands of dots, dashes or invisible characters was taken for plain text and shown to a reader who may not see that note. It is now withheld, as the name alone is.
+- **A session also survives a shared server that ends right after it welcomed it again.** With the shared MCP server on, a session that had reconnected and lost the new connection before its start was repeated ended with an error. It now goes on to the next shared server, within the time a start may take, and to a server of its own after that.
 
 ## [2.6.4] - 2026-12-12
 

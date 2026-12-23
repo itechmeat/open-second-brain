@@ -802,44 +802,57 @@ static int spawn_own_child(void) {
 }
 
 /*
+ * Send the session's cached handshake to the new upstream `s` and drop its
+ * answer (bytes after it stay in `rest`): 0, PEER_CLOSED when the peer hung up
+ * meanwhile, or -1.
+ */
+static int replay(int s, buf_t *rest) {
+  if (!g_init.len) return 0;
+  errno = 0;
+  if (write_all(s, g_init.data, g_init.len) != 0) return peer_gone(errno) ? PEER_CLOSED : -1;
+  /* The answer to the replayed initialize is the first line back. */
+  buf_t line = *rest;
+  *rest = (buf_t){0};
+  int rc = read_line(s, &line, rest, 30000);
+  free(line.data);
+  if (rc != 0) return rc;
+  errno = 0;
+  if (g_inited.len && write_all(s, g_inited.data, g_inited.len) != 0) {
+    return peer_gone(errno) ? PEER_CLOSED : -1;
+  }
+  return 0;
+}
+
+/*
  * After a break: a new upstream with the handshake replayed and its answer
- * dropped; -1 when none could be made.
+ * dropped; -1 when none could be made. A shared process that hangs up between
+ * its welcome and that answer is one that is ending, as in open_shared: the
+ * next one is asked within the start budget, and after it a server of the
+ * session's own.
  */
 static int reconnect(void) {
   /* A server of this session's own that ended is reaped here. */
   while (waitpid(-1, NULL, WNOHANG) > 0) {
   }
-  buf_t rest = {0};
-  char why[512];
-  int s = open_shared(&rest, why, sizeof why);
-  if (s < 0) {
-    note("the shared server cannot be reached; continuing with a server of this session's own");
-    s = spawn_own_child();
-    if (s < 0) return -1;
-  }
-  if (g_init.len) {
-    if (write_all(s, g_init.data, g_init.len) != 0) goto broken;
-    /* The answer to the replayed initialize is the first line back; drop it. */
-    buf_t line = {0};
-    buf_t more = rest;
-    rest.data = NULL;
-    rest.len = rest.cap = 0;
-    if (more.len) buf_add(&line, more.data, more.len);
-    free(more.data);
-    if (read_line(s, &line, &rest, 30000) != 0) {
-      free(line.data);
-      goto broken;
+  long deadline = now_ms() + start_budget_ms();
+  for (int again = 0;; again = 1) {
+    buf_t rest = {0};
+    char why[512];
+    int s = again && now_ms() >= deadline ? -1 : open_shared(&rest, why, sizeof why);
+    int own = s < 0;
+    if (own) {
+      note("the shared server cannot be reached; continuing with a server of this session's own");
+      s = spawn_own_child();
+      if (s < 0) return -1;
     }
-    free(line.data);
-    if (g_inited.len && write_all(s, g_inited.data, g_inited.len) != 0) goto broken;
+    int rc = replay(s, &rest);
+    if (rc == 0 && rest.len && from_server(rest.data, rest.len) != 0) rc = -1;
+    free(rest.data);
+    if (rc == 0) return s;
+    close(s);
+    if (own || rc != PEER_CLOSED) return -1;
+    sleep_ms(20);
   }
-  if (rest.len && from_server(rest.data, rest.len) != 0) goto broken;
-  free(rest.data);
-  return s;
-broken:
-  free(rest.data);
-  close(s);
-  return -1;
 }
 
 /* Bytes of each direction since its last whole line. */

@@ -835,6 +835,61 @@ describe.skipIf(!canRun)("forwarder", () => {
     { timeout: 60_000 },
   );
 
+  // The shared process is killed right after it welcomed the session again:
+  // the replayed initialize gets no answer, or half of one.
+  for (const [what, half] of [
+    ["no answer", ""],
+    ["half an answer", '{"jsonrpc":"2.0","id":1,'],
+  ] as const) {
+    test(
+      `a process that ends right after its welcome with ${what}: the session gets the next shared process`,
+      async () => {
+        const { run, env } = runDir();
+        const socket = socketOf(env);
+        mkdirSync(dirname(socket), { recursive: true, mode: 0o700 });
+        chmodSync(dirname(socket), 0o700);
+        const connections: Socket[] = [];
+        const dying = createServer((conn) => {
+          connections.push(conn);
+          const first = connections.length === 1;
+          conn.on("error", () => {});
+          conn.on("data", (chunk: Buffer) => {
+            for (const line of chunk.toString("utf8").split("\n").filter(Boolean)) {
+              if (line.includes('"o2b_hello"')) {
+                if (!first) dying.close();
+                conn.write('{"o2b_welcome":1}\n');
+              } else if (!first) conn.end(half);
+              else if (line.includes('"id":1')) {
+                conn.write('{"jsonrpc":"2.0","id":1,"result":{}}\n');
+              }
+            }
+          });
+        });
+        await new Promise<void>((ready) => dying.listen(socket, () => ready()));
+        try {
+          const session = startSession(env);
+          session.send(INIT);
+          await session.answer(1);
+          session.send(INITED);
+          connections[0]!.end();
+          expect(await waitFor(() => connections.length === 2, 5000)).toBe(true);
+          session.send({ jsonrpc: "2.0", id: 3, method: "tools/list" });
+          const list = await session.answer(3, 20_000);
+          expect(((list["result"] as { tools: unknown[] }).tools ?? []).length).toBeGreaterThan(0);
+          const pid = Number((await statusOf(socket))?.["pid"]);
+          expect(pid).toBeGreaterThan(0);
+          if (process.platform === "linux") expect(sharedPidsUnder(run)).toEqual([pid]);
+          expect(await session.end()).toBe(0);
+          expect(await session.stderr()).toBe("");
+        } finally {
+          for (const conn of connections) conn.destroy();
+          dying.close();
+        }
+      },
+      { timeout: 60_000 },
+    );
+  }
+
   test("the longest hello the forwarder sends is the longest the shared process reads", () => {
     const source = readFileSync(
       join(SHARED_CODE_ROOT, "native", "forward", "o2b-forward.c"),
