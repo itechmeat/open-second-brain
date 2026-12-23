@@ -13,6 +13,11 @@
 /** Format version written into every record envelope (`v`). */
 export const STORE_FORMAT_VERSION = 1;
 
+/** Whether an identity file's `format` is one this release knows; an absent one is the present format. */
+export function isKnownStoreFormat(format: unknown): boolean {
+  return format === undefined || format === STORE_FORMAT_VERSION;
+}
+
 /** The format document shipped into the store root and every partition. */
 export const STORE_FORMAT_FILE = "FORMAT.md";
 

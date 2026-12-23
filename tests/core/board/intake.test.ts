@@ -14,7 +14,7 @@ import * as fs from "node:fs";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { boardStoreSource } from "../../../src/core/runtime/board-store.ts";
+import { boardStoreWith } from "../../../src/core/maintenance/board-store.ts";
 import { OWN_STORE } from "../../helpers/own-store.ts";
 import { LINEAGE_UNKNOWN, REFUSAL_MALFORMED } from "../../../src/core/board/constants.ts";
 import {
@@ -50,6 +50,7 @@ import {
 } from "./fixtures/intake.ts";
 import { boardRecords, treeState } from "./fixtures/projection.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -451,7 +452,7 @@ describe("generated sources are refused (8.2a)", () => {
 
   test("the board's HTML page, in this device's board folder", () => {
     const e = setup("o2b-intake-html-");
-    const store = configuredBoardStore(boardStoreSource(e.configPath))!;
+    const store = configuredBoardStore(boardStoreWith(e.configPath, BOARD_FOLD))!;
     const page = join(store.deviceStateDir, "board", "board.html");
     mkdirSync(dirname(page), { recursive: true });
     writeFileSync(page, "<li>Renew the house policy</li>\n", "utf8");

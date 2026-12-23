@@ -27,15 +27,9 @@
 
 import type { AppendResult } from "../store/appender.ts";
 import { AUTHORITY_FIELD } from "../store/constants.ts";
-import {
-  appendSetting,
-  assertClockShape,
-  readViewWriter,
-  type AnyStoreHandle,
-  type ViewWriterState,
-  type ViewWriterWriteOptions,
-} from "../topics/writer-state.ts";
+import { appendSetting, assertClockShape, readViewWriter } from "../topics/writer-state.ts";
 import { VIEW_WRITER_CLAIM_KIND, VIEW_WRITER_REQUEST_KIND } from "../topics/constants.ts";
+import type { AnyStoreHandle, ViewWriterState, ViewWriterWriteOptions } from "../topics/index.ts";
 
 export {
   claimSeen,

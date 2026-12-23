@@ -83,7 +83,6 @@ import { readClock } from "../store/clock-store.ts";
 import { HLC_ZERO, receiveHlc, sendHlc, type Hlc } from "../store-engine/index.ts";
 import { assertStoreIdentityForWrite } from "../store/store-identity.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { foldTopics } from "../topics/fold.ts";
 import {
   BOARD_NEEDS_PRIVATE,
   BOARD_STREAM,
@@ -102,13 +101,14 @@ import {
   REFUSAL_UNKNOWN_TARGET,
   type BoardActor,
 } from "./constants.ts";
-import { foldBoard, type BoardHistoryEntry } from "./fold.ts";
+import { foldBoard, topicsOfPlaced, type BoardHistoryEntry, type BoardTopicFold } from "./fold.ts";
 import { boardProjectKey } from "./project.ts";
 import { clearQuietNoticeDay } from "./quiet-notice-day.ts";
 import {
   boardHeld,
   boardShardsUnread,
   boardConfigPath,
+  boardTopicFoldOf,
   configPathOption,
   configuredBoardStore,
   requireBoardStoreTarget,
@@ -315,6 +315,7 @@ function judgeBatch(
   writes: ReadonlyArray<BoardWrite>,
   bodies: ReadonlyArray<RecordBody>,
   agent: string,
+  foldTopics: BoardTopicFold["foldTopics"],
 ): BoardWriteRefused | null {
   const read = readBoardRecords(store);
   // A create, or a record naming a retry key, may be one the unread part of
@@ -358,15 +359,9 @@ function judgeBatch(
   }
   const fold = foldBoard(
     [...read.placed, ...simulated.map((record) => ({ record, partition: "private" as const }))],
-    { inboxExpiryDays: read.inboxExpiryDays, device: store.device },
+    { foldTopics, inboxExpiryDays: read.inboxExpiryDays, device: store.device },
   );
-  const privateIds = new Set(
-    read.placed.filter((p) => p.partition === "private").map((p) => p.record.id),
-  );
-  const topics = foldTopics(
-    read.placed.map((p) => p.record),
-    { privateIds },
-  );
+  const topics = topicsOfPlaced(read.placed, foldTopics);
   const outcomes = new Map<string, BoardHistoryEntry>();
   for (const entries of fold.history.values()) {
     for (const entry of entries) outcomes.set(entry.record, entry);
@@ -458,7 +453,7 @@ export function writeBoardRecords(
     bodies.push(checked);
   }
   const agent = agentName();
-  const judged = judgeBatch(store, writes, bodies, agent);
+  const judged = judgeBatch(store, writes, bodies, agent, boardTopicFoldOf(options));
   if (judged !== null) return judged;
   const records: DualWriteRecord[] = bodies.map((body, index) => ({
     stream: BOARD_STREAM,

@@ -26,7 +26,12 @@ import {
   type BoardLevel,
 } from "./projection.ts";
 import { boardHeader, selectSlice, type SliceAnswer } from "./slices.ts";
-import { boardConfigPath, configPathOption, type BoardConfiguration } from "./read.ts";
+import {
+  boardConfigPath,
+  boardTopicFoldOf,
+  configPathOption,
+  type BoardConfiguration,
+} from "./read.ts";
 import type { BoardSlice } from "./constants.ts";
 
 /** Who reads, and when: what a projection needs of its caller. */
@@ -148,6 +153,7 @@ export function boardProjection(
   const answer = buildBoard(vault, {
     store,
     configPath: boardConfigPath(context),
+    foldTopics: boardTopicFoldOf(context),
     audience: "local",
     readable: context.readable,
     now: context.now,
@@ -172,7 +178,7 @@ export function showBoardAnswer(
   request: BoardShowRequest,
   context: BoardReadContext,
 ): BoardShown {
-  const local = readLocal(store);
+  const local = readLocal(store, boardTopicFoldOf(context));
   const board = boardProjection(vault, store, request.level, context, {
     withHealth: true,
     read: local,

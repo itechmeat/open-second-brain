@@ -23,6 +23,7 @@
 
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { basename } from "node:path";
+import { errorMessage } from "../strings.ts";
 
 import { listLogShardFiles } from "../brain/log-jsonl.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_SNAPSHOT_REASON } from "../brain/types.ts";
@@ -230,10 +231,6 @@ export interface MarkScan {
   readonly incomplete: string | null;
 }
 
-function messageOf(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
-
 /** The Brain log's shard files of devices other than `device`. Never throws. */
 function listMarkShards(vault: string, device: string): MarkListing {
   try {
@@ -244,7 +241,7 @@ function listMarkShards(vault: string, device: string): MarkListing {
     }
     return { ok: true, files };
   } catch (err) {
-    return { ok: false, error: messageOf(err) };
+    return { ok: false, error: errorMessage(err) };
   }
 }
 
@@ -253,7 +250,7 @@ function readMarkShard(path: string): ShardTail {
   try {
     return tailOf(path, MARK_TAIL_BYTES);
   } catch (err) {
-    return { ok: false, error: messageOf(err) };
+    return { ok: false, error: errorMessage(err) };
   }
 }
 

@@ -20,7 +20,7 @@
  * mismatch) is reported, never thrown.
  */
 
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { basename, isAbsolute, join } from "node:path";
 
 import { sha256Hex } from "../integrity/index.ts";
@@ -70,10 +70,13 @@ function resolveSourcePath(vault: string, source: string): string {
 function hashSource(vault: string, source: string): string {
   const path = resolveSourcePath(vault, source);
   try {
-    if (!existsSync(path)) return MISSING_SOURCE_HASH;
     if ((statSync(path).mode & 0o444) === 0) return UNREADABLE_SOURCE_HASH;
     return sha256Hex(readFileSync(path, "utf8"));
-  } catch {
+  } catch (err) {
+    // Only an answer that nothing is there means gone. A folder above the
+    // source that this process may not enter looks absent to `existsSync`.
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ENOTDIR") return MISSING_SOURCE_HASH;
     // A transient permission / I/O failure is NOT a deleted source -
     // it must never feed orphan detection (and the cleanup/archive
     // path behind it).

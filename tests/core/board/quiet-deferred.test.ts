@@ -17,7 +17,7 @@ import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
 import { quietCardQuestions, runBoardDreamStep } from "../../../src/core/board/dream-step.ts";
 import { pendingDreamDigest } from "../../../src/core/delivery/digest-brief.ts";
-import { renderDigest } from "../../../src/core/delivery/digest.ts";
+import { renderDigest } from "../../helpers/topic-review.ts";
 import { buildMorningBrief } from "../../../src/core/brain/temporal/morning-brief.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { humanContext, ok } from "./fixtures/actions.ts";
@@ -25,6 +25,7 @@ import { dreamEnv, onDay, type DreamEnv } from "./fixtures/dream.ts";
 import { card, writeSource } from "./fixtures/projection.ts";
 import { runBoardAction } from "../../../src/core/board/actions.ts";
 import { storePagesIn } from "../../../src/core/rules/memory-pages.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 let env: DreamEnv | undefined;
 afterEach(() => {
@@ -41,6 +42,7 @@ function quietPair(prefix: string): { d: DreamEnv; todo: string; deferred: strin
   const deferred = card(d.e.vault, "Fix the fence");
   ok(d.e.vault, { action: "defer", id: deferred, condition: "the parts arrive" }, humanContext());
   runBoardDreamStep({
+    topics: BOARD_TOPICS,
     dream: TEST_DREAM,
     boardHost: BOARD_HOST,
     place: testPlace(),

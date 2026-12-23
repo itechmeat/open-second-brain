@@ -49,6 +49,7 @@ import { card, writeSource } from "../board/fixtures/projection.ts";
 import { switchDevice } from "../brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
 import { VIEW_TARGET_HOST } from "../../../src/core/config.ts";
+import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 
 /** The real lock, for spies that forward to it. */
 const realAcquireDirLock = localLock.acquireDirLock;
@@ -195,7 +196,11 @@ describe("a publisher in flight during the leave", () => {
       result = withLockTimersCleared(() =>
         withBackgroundLockWait(
           () =>
-            refreshBoardHtml(store, e.vault, Date.now(), { waitMs: 5_000, view: VIEW_TARGET_HOST }),
+            refreshBoardHtml(store, e.vault, Date.now(), {
+              ...BOARD_FOLD,
+              waitMs: 5_000,
+              view: VIEW_TARGET_HOST,
+            }),
           {
             sleep: (ms) => {
               expect(builds).not.toHaveBeenCalled();

@@ -7,7 +7,7 @@
  */
 import { testDreamOperations } from "../../../helpers/dream-operations.ts";
 import { testPlace } from "../../../helpers/dream-place.ts";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -69,6 +69,10 @@ export interface ClosedFixture {
   seedTopic(title: string, options?: { partition?: StorePartition; scope?: string }): string;
   seedItem(topic: string, kind: string, body: Record<string, unknown>): string;
   holdRecord(topic: string, record: string): void;
+  /** Puts a line that is no record at the head of the topics shard; returns the repair. */
+  damageTopics(): () => void;
+  /** The same in the shard of the dream work queue. */
+  damageQueue(): () => void;
   note(text: string, ms?: number): string;
   env(uses: string): Record<string, string | undefined>;
   tune(use: string, values: Record<string, number>): void;
@@ -111,6 +115,13 @@ export function closedFixture(options: { readonly bindOwner?: boolean } = {}): C
     writer: "o2b",
     now: still,
   });
+  const damage = (stream: string): (() => void) => {
+    const dir = join(m.root("dev-a"), "shared", stream, "dev-a");
+    const shard = join(dir, readdirSync(dir)[0]!);
+    const whole = readFileSync(shard, "utf8");
+    writeFileSync(shard, `{broken\n${whole}`);
+    return () => writeFileSync(shard, whole);
+  };
   let seq = 0;
   return {
     m,
@@ -260,6 +271,8 @@ export function closedFixture(options: { readonly bindOwner?: boolean } = {}): C
         { now },
       );
     },
+    damageTopics: () => damage("topics"),
+    damageQueue: () => damage("dream-work"),
     note(text, ms) {
       clock += 1000;
       const at = ms ?? clock;

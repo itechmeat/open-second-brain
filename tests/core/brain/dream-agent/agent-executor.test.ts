@@ -6,16 +6,18 @@
  * task 3.1). Every session is the fake agent (`fake-dream-agent.ts`)
  * talking to a real `o2b mcp --tool-profile dream-executor` server.
  */
+import {
+  CLOSED_OPERATIONS,
+  readTopicQuestionState,
+  produceTopicQuestions,
+} from "../../../helpers/topic-operations.ts";
 import { testAgentStateDir, testPlace } from "../../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { agentOperations, runAgentExecutor } from "../../../helpers/dream-assembly.ts";
 import { readDreamAgentLastRun } from "../../../../src/core/dream/queue/agent-verified.ts";
 import { dreamRunsDir } from "../../../../src/core/dream/queue/run-record.ts";
-import { CLOSED_OPERATIONS } from "../../../../src/core/topics/decide-operations.ts";
 import { prepareClosedQuestions } from "../../../helpers/dream-assembly.ts";
-import { readTopicQuestionState } from "../../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../../src/core/topics/decide-produce.ts";
 import { TOPIC_ASSIGN_KIND } from "../../../../src/core/topics/constants.ts";
 import { readPartition } from "../../../../src/core/store/state-digest.ts";
 import { join, relative } from "node:path";
@@ -271,6 +273,34 @@ describe("the files of a run", () => {
     const result = await run("answer", {}, { protectToOwner: protect });
     expect(result.status).toBe("ran");
     expect(seen[0]).toBe("directory: ");
+  }, 60_000);
+
+  test("a folder that cannot be restricted writes no run file", async () => {
+    x.text("a");
+    const dir = dreamRunsDir(x.f.a.deviceStateDir);
+    let asked = 0;
+    const refuse = Object.assign(
+      (path: string) => {
+        if (path !== dir) return true;
+        asked += 1;
+        return false;
+      },
+      { warn: () => {} },
+    ) as unknown as typeof restrictToOwner;
+    await expect(run("answer-all", {}, { protectToOwner: refuse })).rejects.toThrow(
+      "runs folder could not be restricted to its owner",
+    );
+    expect(asked).toBe(1);
+    expect(existsSync(dir) ? readdirSync(dir) : []).toEqual([]);
+    expect(readDreamAgentLastRun(testAgentStateDir())).toMatchObject({
+      status: "ran",
+      agent: "custom",
+      answered: 0,
+      failed: true,
+    });
+    expect(readDreamAgentLastRun(testAgentStateDir())?.ended).toContain(
+      "runs folder could not be restricted to its owner",
+    );
   }, 60_000);
 });
 

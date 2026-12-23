@@ -61,6 +61,7 @@ import {
   boardConfigPath,
   boardHeld,
   boardStoreOf,
+  boardTopicFoldOf,
   configPathOption,
   requireBoardStoreTarget,
   type BoardStoreTarget,
@@ -169,6 +170,7 @@ export function raiseDueTriggers(
   const board = buildBoard(vault, {
     store,
     configPath: boardConfigPath(options),
+    foldTopics: boardTopicFoldOf(options),
     audience: "vault",
     readable: () => true,
     now,

@@ -96,6 +96,13 @@ export interface BoardDreamReads {
 /** The functions of the queue an operation compares its input with. */
 export type DreamWorkFunctions = Pick<typeof import("./records.ts"), "dreamWorkInputHash">;
 
+/**
+ * The reads of the topics a board operation needs. The topics lie above the
+ * dream, so the queue only hands them on: the operation checks them by name
+ * and knows their types.
+ */
+export type DreamBoardTopics = Readonly<Record<"foldTopics" | "readTopicsOf", unknown>>;
+
 /** Where an operation reads and writes. */
 export interface DreamWorkContext {
   readonly store: StoreHandle;
@@ -115,6 +122,8 @@ export interface DreamWorkContext {
   readonly reads?: DreamWorkReads;
   /** The host inputs a board operation needs, supplied by its caller's queue. */
   readonly boardHost?: BoardHost;
+  /** What a board operation reads of the topics, supplied by its caller's queue ({@link DreamBoardTopics}). */
+  readonly boardTopics?: DreamBoardTopics;
   /** The reader of a legacy rule page's prose the rollup operation needs, supplied by its caller's queue. */
   readonly preferencePageProse?: RulesDreamPassGroup["preferencePageProse"];
 }

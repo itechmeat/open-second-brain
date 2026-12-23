@@ -59,6 +59,7 @@ import {
   writeBoard,
   writeSource,
 } from "./fixtures/projection.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -85,11 +86,17 @@ function switchedMachine(prefix: string): StoreEnv {
   return made;
 }
 
-const human = { actor: "human", boardHost: BOARD_HOST, source: OWN_STORE } as const;
+const human = {
+  actor: "human",
+  boardHost: BOARD_HOST,
+  source: OWN_STORE,
+  topics: BOARD_TOPICS,
+} as const;
 const agentWith = (over: Record<string, string>) => ({
   actor: "agent" as const,
   source: OWN_STORE,
   boardHost: BOARD_HOST,
+  topics: BOARD_TOPICS,
   agent: "helper",
   ...over,
 });
@@ -183,10 +190,12 @@ describe("an obligation occurrence", () => {
       [
         `import { completeItem } from ${JSON.stringify(modulePath)};`,
         `import { BOARD_HOST } from ${JSON.stringify(join(import.meta.dir, "../../../src/core/install/board-host.ts"))};`,
-        `import { boardStoreSource } from ${JSON.stringify(join(import.meta.dir, "../../../src/core/runtime/board-store.ts"))};`,
+        `import { boardStoreWith } from ${JSON.stringify(join(import.meta.dir, "../../../src/core/maintenance/board-store.ts"))};`,
+        `import { openTopics } from ${JSON.stringify(join(import.meta.dir, "../../../src/core/topics/index.ts"))};`,
+        'const topics = await openTopics().groups("fold", "reads", "writes");',
         "const [vault, identity, startAt] = process.argv.slice(2);",
         "while (Date.now() < Number(startAt)) Bun.sleepSync(1);",
-        'console.log(JSON.stringify(completeItem(vault, identity, { actor: "human", boardHost: BOARD_HOST, source: boardStoreSource(undefined) })));',
+        'console.log(JSON.stringify(completeItem(vault, identity, { actor: "human", boardHost: BOARD_HOST, source: boardStoreWith(undefined, topics), topics })));',
       ].join("\n"),
       "utf8",
     );

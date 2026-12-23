@@ -13,7 +13,7 @@ import { buildTodayDashboard } from "../../../src/core/brain/temporal/today-dash
 import { listObligations } from "../../../src/core/commitments/obligations.ts";
 import { listPledges } from "../../../src/core/commitments/pledges.ts";
 import { operationConfigPath } from "../../../src/core/paths/index.ts";
-import { boardStoreSource } from "../../../src/core/runtime/board-store.ts";
+import { boardStoreWith } from "../../../src/core/maintenance/board-store.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { dayFromToday, humanContext, ok } from "./fixtures/actions.ts";
@@ -24,13 +24,14 @@ import {
   type BoardBrain,
   type TwoBoards,
 } from "./fixtures/two-boards.ts";
+import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 
 let two: TwoBoards;
 afterEach(() => two.env.cleanup());
 
 /** The answer of `request` on the board of `own`, asked in process. */
 const act = (own: BoardBrain, request: Parameters<typeof ok>[1]): unknown =>
-  ok(own.vault, request, humanContext({ source: boardStoreSource(own.config) })).answer;
+  ok(own.vault, request, humanContext({ source: boardStoreWith(own.config, BOARD_FOLD) })).answer;
 
 const configured = (own: BoardBrain) => ({ now: new Date(), configPath: own.config });
 
@@ -60,7 +61,7 @@ const IN_PROCESS: ReadonlyArray<readonly [string, (own: BoardBrain) => unknown, 
       buildTodayDashboard(own.vault, {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
-        board: boardStoreSource(own.config),
+        board: boardStoreWith(own.config, BOARD_FOLD),
         ...configured(own),
       }).pledges,
     `Pledge ${wordOf("own")}`,

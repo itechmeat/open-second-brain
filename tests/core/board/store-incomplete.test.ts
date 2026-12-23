@@ -34,6 +34,7 @@ import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { humanContext } from "./fixtures/actions.ts";
 import { topic } from "./fixtures/projection.ts";
 import { evidenceEntry } from "./fixtures/records.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -240,6 +241,7 @@ describe("callers that decide from the fold: store-incomplete while it may miss 
     const { hidden, whole } = boardNotWhole(e);
     expect(
       completeItem(e.vault, identityOf(hidden), {
+        topics: BOARD_TOPICS,
         source: OWN_STORE,
         actor: "human",
         boardHost: BOARD_HOST,
@@ -250,6 +252,7 @@ describe("callers that decide from the fold: store-incomplete while it may miss 
     whole();
     expect(
       completeItem(e.vault, "c-zzzzzzzz", {
+        topics: BOARD_TOPICS,
         source: OWN_STORE,
         actor: "human",
         boardHost: BOARD_HOST,
@@ -259,6 +262,7 @@ describe("callers that decide from the fold: store-incomplete while it may miss 
     });
     expect(
       completeItem(e.vault, identityOf(hidden), {
+        topics: BOARD_TOPICS,
         source: OWN_STORE,
         actor: "human",
         boardHost: BOARD_HOST,

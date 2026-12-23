@@ -166,8 +166,11 @@ const MODULE_EXTENSIONS: ReadonlyArray<string> = Object.freeze([".ts", ".mts", "
  */
 const OVERWRITE_CALLS: ReadonlyArray<string> = Object.freeze([
   "atomicWriteFileSync",
+  "atomicCopyFileSync",
   "atomicWriteText",
   "writeFrontmatterAtomic",
+  "editPageFrontmatter",
+  "writeEditedPage",
 ]);
 
 /**

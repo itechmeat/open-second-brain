@@ -21,7 +21,7 @@ import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun
 import { existsSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-import { ensureBrainStore } from "../../../src/core/upkeep/init-store.ts";
+import { ensureBrainStore } from "../../../src/core/install/init-store.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { readVaultIdentity, writeVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
 import { legacyLogSeed } from "../../../src/core/brain/vault-seed.ts";
@@ -33,15 +33,13 @@ import { retireDevice } from "../../../src/core/store/device-roster.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { inspectStore, openStore } from "../../../src/core/store/store-open.ts";
 import { AUTO_MIGRATION_OUTCOME, runAutoStoreMigration } from "./fixtures/auto-worker.ts";
-import {
-  runAutoLegacyRemoval,
-  shouldStartAutoLegacyRemoval,
-} from "../../../src/core/store-migration/auto-removal.ts";
+import { shouldStartAutoLegacyRemoval } from "../../../src/core/store-migration/auto-removal.ts";
 import { cohortRecordsInFlight } from "../../../src/core/store-migration/cohort-in-flight.ts";
 import { MIGRATION_STEP } from "./fixtures/migrate.ts";
 import * as migrationRecords from "../../../src/core/store-migration/migration-records.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeVaultFleet, type VaultFleet, type VaultMachine } from "./fixtures/vault-fleet.ts";
+import { runAutoLegacyRemoval } from "./fixtures/outcome.ts";
 
 // Whole migrations run here; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);

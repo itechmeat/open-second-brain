@@ -36,6 +36,7 @@ import {
   privateBoard,
 } from "./fixtures/capture.ts";
 import { cardCreate, pledge, treeState, writeBoard, writeSource } from "./fixtures/projection.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 const restores: Array<() => void> = [];
 let env: StoreEnv | undefined;
@@ -312,7 +313,7 @@ describe("ruling 8: two executions of one request answer from the fold", () => {
     ];
     const store = actionWrites.readLocal;
     // The second execution read the board before the first one wrote.
-    const seen = store(configuredBoardStore(OWN_STORE)!);
+    const seen = store(configuredBoardStore(OWN_STORE)!, BOARD_TOPICS.foldTopics);
     const first = one(capture(e.vault, request));
     expect([first.result, first.identity]).toEqual(["accepted", id]);
     let calls = 0;
@@ -334,7 +335,7 @@ describe("ruling 8: two executions of one request answer from the fold", () => {
     const items = [captured("next-step", "Write the migration notes")];
     const store = actionWrites.readLocal;
     // The second execution read the board before the first one wrote.
-    const seen = store(configuredBoardStore(OWN_STORE)!);
+    const seen = store(configuredBoardStore(OWN_STORE)!, BOARD_TOPICS.foldTopics);
     const first = one(capture(e.vault, items));
     expect(first.result).toBe("created");
     let calls = 0;
@@ -358,7 +359,7 @@ describe("ruling 8: two executions of one request answer from the fold", () => {
     const e = setup("o2b-capture-review-shown-once-");
     const items = [captured("request", "Write the migration notes", "write the migration notes")];
     const store = actionWrites.readLocal;
-    const seen = store(configuredBoardStore(OWN_STORE)!);
+    const seen = store(configuredBoardStore(OWN_STORE)!, BOARD_TOPICS.foldTopics);
     const first = one(capture(e.vault, items));
     let calls = 0;
     const spy = spyOn(actionWrites, "readLocal").mockImplementation((...args) => {

@@ -19,7 +19,8 @@ import { PARAGRAPH_BREAK, renderScopeBody } from "./instruction-segments.ts";
 import { pendingDreamDigest } from "../core/delivery/digest-brief.ts";
 import type { TransportReach } from "../core/graph/transport-reach.ts";
 import { withTrustedVerifiedPrefixes } from "../core/store/verified-prefixes.ts";
-import { boardStoreSource } from "../core/runtime/board-store.ts";
+import type { BoardStoreSource } from "../core/board/index.ts";
+import { requirePolicyOperations } from "../core/paths/index.ts";
 import { type ToolCapabilityReport } from "./tool-contract.ts";
 
 export interface BuildInstructionsOpts {
@@ -39,6 +40,11 @@ export interface BuildInstructionsOpts {
   readonly agent: string | Error;
   readonly vault?: string | null;
   readonly configPath?: string | null;
+  /**
+   * The board's store under `configPath`, required with a `vault`: the
+   * digest announcement counts the quiet questions of the board.
+   */
+  readonly boardSource?: BoardStoreSource;
   /** Which surface's body follows the identity line. Defaults to full. */
   readonly scope?: ToolScope;
   /**
@@ -103,11 +109,12 @@ export function buildInstructions(opts: BuildInstructionsOpts): string {
   // under the scoped trust of the verified-prefix memory, the same trust
   // the session start hook reads this notice under; the scope is off
   // again before this returns, so no tool call runs under it.
-  const vault = opts.vault;
+  const { boardSource, vault } = opts;
+  if (vault) requirePolicyOperations(boardSource, ["look", "foldTopics"], "buildInstructions");
   const digest = vault
     ? withTrustedVerifiedPrefixes(() =>
         pendingDreamDigest(vault, opts.configPath ?? undefined, opts.reach, {
-          source: boardStoreSource(opts.configPath ?? undefined),
+          source: boardSource!,
         }),
       )
     : null;

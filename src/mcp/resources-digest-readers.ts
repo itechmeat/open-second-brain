@@ -1,4 +1,4 @@
-import { boardStoreSource } from "../core/runtime/board-store.ts";
+import { boardStoreSource } from "../core/maintenance/board-store.ts";
 import { defaultConfigPath } from "../core/config.ts";
 /**
  * The compiled-digest readers of the `o2b://` surface (task 3.19): the
@@ -19,7 +19,7 @@ import {
   regenerateLessons,
   renderLessonsForReader,
 } from "../core/rules/lessons.ts";
-import { renderDigest } from "../core/delivery/digest.ts";
+import { renderDigest, type RenderDigestOptions } from "../core/delivery/digest.ts";
 import { requirePolicyOperations } from "../core/paths/index.ts";
 import {
   MERGED_LINK_POLICY_MEMBERS,
@@ -158,11 +158,12 @@ export function readLessons(ctx: ResourceContext, uri: string, view: RequestView
   return { uri, mimeType: MIME_MARKDOWN, text: delivery.shape(text, LESSONS_REL) };
 }
 
-export function readDigestLatest(
+export async function readDigestLatest(
   ctx: ResourceContext,
   uri: string,
   view: RequestView,
-): ResourceContent {
+  topicReview: RenderDigestOptions["topicReview"],
+): Promise<ResourceContent> {
   const { buildBacklinkIndex, storePagesIn } = requireBacklinkIndex(ctx, "readDigestLatest");
   const { MergeChainError, resolveCanonicalId } = ctx.policy;
   const mergedLinks = { MergeChainError, resolveCanonicalId };
@@ -172,6 +173,7 @@ export function readDigestLatest(
     {
       policy: { ...ctx.policy, buildBacklinkIndex, ...(mergedLinks as MergedLinkPolicy) },
       storePagesIn,
+      topicReview,
       format: "markdown",
       ...(view.refs.filtersNothing ? {} : { readable: view.refs.visible }),
       ...(view.refs.withholdsPrivate === true ? { withholdsPrivate: true } : {}),
@@ -181,7 +183,7 @@ export function readDigestLatest(
       // vault-wide sections (the maintenance actions) are scoped by the
       // render itself rather than by which rows an id happens to name.
       ...(view.ownerScope !== null ? { agentScope: view.ownerScope } : {}),
-      boardStore: boardStoreSource(ctx.configPath ?? undefined),
+      boardStore: await boardStoreSource(ctx.configPath ?? undefined),
     },
     defaultConfigPath(),
   );

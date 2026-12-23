@@ -218,7 +218,7 @@ A verb that takes a page exporter through the handle without the class filter is
 
 ## The published SDK call
 
-The test file of the last release for `src/core/brain/sdk.ts`, which calls `createBrain(vault)` and the methods with the released options, passes on this tree with one import path changed (6 pass). `tests/core/brain/sdk-published-call.test.ts` holds every method of the call. The file is no load point and no file under `src/` imports it, so the comparison and every traced figure are those stated above.
+The test file of the last release for `src/core/brain/sdk.ts`, which calls `createBrain(vault)` and the methods with the released options, passes on this tree with one import path changed (6 pass). `tests/core/brain/sdk-published-call.test.ts` holds the exports, the imports of a bundle and a graph, the source methods and the note, and the configuration the default gate and the default neutralization mode follow. The file is no load point and no file under `src/` imports it, so the comparison and every traced figure are those stated above.
 
 ## Records of the declaration
 
@@ -229,7 +229,7 @@ The test file of the last release for `src/core/brain/sdk.ts`, which calls `crea
 
 ## On the tree with the link graph door
 
-The tables above are measured on the base of this part. With the link graph module declared as well, every traced command and tool loads the same number of files or fewer than on either tree before the two were joined, and the pins hold these figures:
+The tables above are measured on the base of this part. With the link graph module declared as well, every traced command and tool loads the same number of files or fewer than on either tree before the two were joined. The table states the figures measured when the two were joined; later changes below this one lowered them further, and the pins in `tests/cli/portability-door.test.ts` and `tests/mcp/portability-door.test.ts` hold the current ones:
 
 | Command or tool | Before | Joined |
 | --- | --- | --- |
@@ -246,4 +246,4 @@ The tables above are measured on the base of this part. With the link graph modu
 | `brain_sources` | 1618 | 1603 |
 | `brain_switch_vault`, `second_brain_wiring` (`projects`) | 1615 | 1600 |
 
-The other pinned commands keep their figures. The comparison with either tree gives no finding; the modules declared go from 13 to 14, and the proposals and unlisted figures stay at 40 and 2.
+The other pinned commands kept their figures at that point. The comparison with either tree gives no finding; the modules declared go from 13 to 14, and the proposals and unlisted figures stay at 40 and 2.

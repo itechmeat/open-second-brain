@@ -66,6 +66,7 @@ import { MARKER } from "./fixtures/capture-health.ts";
 import { claudeLine, claudeLog, metadataLine, T0, writeLog } from "./fixtures/session-logs.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { VIEW_TARGET_HOST } from "../../../src/core/config.ts";
+import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 
 const restores: Array<() => void> = [];
 let env: StoreEnv | undefined;
@@ -156,6 +157,7 @@ describe("enumerateSessionLogs (12.1)", () => {
     const fresh = claudeLog(home, "s-new", cafe, 2);
     recordSessionImports(e.vault, [{ path: imported, runtime: "claude-code" }]);
     const found = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store,
@@ -206,6 +208,7 @@ describe("enumerateSessionLogs (12.1)", () => {
     );
     claudeLog(home, "s-web", web, 2);
     const found = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store,
@@ -279,6 +282,7 @@ describe("enumerateSessionLogs (12.1)", () => {
       utimesSync(path, at, at);
     }
     const found = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store,
@@ -317,6 +321,7 @@ describe("enumerateSessionLogs (12.1)", () => {
     );
     seedSessions(e, [{ id: session, hooks: true, ago: 0, summary: false }]);
     const found = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store,
@@ -332,6 +337,7 @@ describe("enumerateSessionLogs (12.1)", () => {
     const app = sb.repo("app");
     claudeLog(home, "s-app", app, 1);
     const found = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store,
@@ -353,6 +359,7 @@ describe("enumerateSessionLogs (12.1)", () => {
     ]);
     sb.git("app", "worktree", "remove", "--force", "../app-gone");
     const found = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store,
@@ -380,6 +387,7 @@ describe("enumerateSessionLogs (12.1)", () => {
       2,
     );
     const found = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store,
@@ -404,6 +412,7 @@ describe("enumerateSessionLogs (12.1)", () => {
         .join("\n") + "\n";
     writeFileSync(path, `\uFEFF${body}`, "utf8");
     const found = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store,
@@ -424,6 +433,7 @@ describe("enumerateSessionLogs (12.1)", () => {
     const body = `${JSON.stringify(claudeLine("s-bom-one", cafe, `please ${MARKER} rename the button`))}\n`;
     writeFileSync(path, `\uFEFF${body}`, "utf8");
     const found = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store,
@@ -442,6 +452,7 @@ describe("enumerateSessionLogs (12.1)", () => {
     claudeLog(home, "s-dream", cafe, 1, "open-second-brain-dream-session run-1 do the work");
     const kept = claudeLog(home, "s-kept", cafe, 2);
     const found = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store,
@@ -458,6 +469,7 @@ describe("enumerateSessionLogs (12.1)", () => {
       claudeLog(home, `s-${String(i).padStart(2, "0")}`, cafe, 22 - i),
     );
     const found = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store,
@@ -475,6 +487,7 @@ describe("enumerateSessionLogs (12.1)", () => {
     const indexed = srvLog(e, srv, "s", cafe);
     index(e, store, "s", indexed);
     const found = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store,
@@ -488,7 +501,15 @@ describe("enumerateSessionLogs (12.1)", () => {
     // Without the index the same log is not found at all.
     clearSessionPaths(homeOf(e, store), { lockWaitMs: 0 });
     expect(
-      (await enumerateSessionLogs({ boardHost: BOARD_HOST, vault: e.vault, store, host })).logs,
+      (
+        await enumerateSessionLogs({
+          ...BOARD_FOLD,
+          boardHost: BOARD_HOST,
+          vault: e.vault,
+          store,
+          host,
+        })
+      ).logs,
     ).toEqual([]);
   });
 
@@ -500,7 +521,15 @@ describe("enumerateSessionLogs (12.1)", () => {
     const indexed = srvLog(e, srv, "s", cafe);
     index(e, store, "s", indexed);
     expect(
-      (await enumerateSessionLogs({ boardHost: BOARD_HOST, vault: e.vault, store, host })).logs,
+      (
+        await enumerateSessionLogs({
+          ...BOARD_FOLD,
+          boardHost: BOARD_HOST,
+          vault: e.vault,
+          store,
+          host,
+        })
+      ).logs,
     ).toHaveLength(1);
     // The view folder the environment names holds the log; the machine config is a folder.
     const previous = process.env["OPEN_SECOND_BRAIN_VIEW_TARGET"];
@@ -512,6 +541,7 @@ describe("enumerateSessionLogs (12.1)", () => {
     const configPath = join(e.parent, "config-folder");
     mkdirSync(configPath, { recursive: true });
     const found = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store,
@@ -529,6 +559,7 @@ describe("enumerateSessionLogs (12.1)", () => {
     const underRoot = claudeLog(home, "s-both", cafe, 1);
     index(e, store, "s-both", underRoot);
     const found = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store,
@@ -570,6 +601,7 @@ describe("enumerateSessionLogs (12.1)", () => {
     );
     index(e, store, "codex-session-1", codexCopy);
     const found = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store,
@@ -635,6 +667,7 @@ describe("enumerateSessionLogs (12.1)", () => {
     // This store recorded every one of these sessions: only the checks of the file reject.
     lifecycleRecords(e, "rel", "misnamed", "swapped", "link", "far", "invault", "folder", "fifo");
     const found = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store,
@@ -676,6 +709,7 @@ describe("enumerateSessionLogs (12.1)", () => {
       ).toBe(true);
     }
     const before = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store,
@@ -688,6 +722,7 @@ describe("enumerateSessionLogs (12.1)", () => {
     // Once this store holds a lifecycle record of each session, both are offered.
     lifecycleRecords(e, "victim", "s-root");
     const after = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store,
@@ -704,10 +739,24 @@ describe("enumerateSessionLogs (12.1)", () => {
     const { e, home, store, host } = setup("o2b-logs-indexed-novault-");
     const underRoot = claudeLog(home, "s-novault", join(home, "unlinked", "app"), 1);
     expect(
-      (await enumerateSessionLogs({ boardHost: BOARD_HOST, vault: null, store, host })).withheld,
+      (
+        await enumerateSessionLogs({
+          ...BOARD_FOLD,
+          boardHost: BOARD_HOST,
+          vault: null,
+          store,
+          host,
+        })
+      ).withheld,
     ).toBe(1);
     index(e, store, "s-novault", underRoot);
-    const found = await enumerateSessionLogs({ boardHost: BOARD_HOST, vault: null, store, host });
+    const found = await enumerateSessionLogs({
+      ...BOARD_FOLD,
+      boardHost: BOARD_HOST,
+      vault: null,
+      store,
+      host,
+    });
     expect(found.logs.map((log) => log.path)).toEqual([underRoot]);
     expect(found.withheld).toBe(0);
   });
@@ -750,6 +799,7 @@ describe("enumerateSessionLogs (12.1)", () => {
     });
     lifecycleRecords(e, "one-again", "one-twin");
     const found = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store,
@@ -765,6 +815,7 @@ describe("enumerateSessionLogs (12.1)", () => {
     expect(found.logs.map((log) => log.path)).toContain(underRoot);
     // One slot per file: the oldest two of three files, not two spellings of one.
     const limited = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store,
@@ -810,6 +861,7 @@ describe("enumerateSessionLogs (12.1)", () => {
     const firstLines = spyOn(regularFile, "readRegularHead");
     restores.push(() => firstLines.mockRestore());
     const found = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store,
@@ -872,6 +924,7 @@ describe("enumerateSessionLogs (12.1)", () => {
       );
       restores.push(() => check.mockRestore());
       const found = await enumerateSessionLogs({
+        ...BOARD_FOLD,
         boardHost: BOARD_HOST,
         vault: e.vault,
         store,
@@ -932,6 +985,7 @@ describe("enumerateSessionLogs (12.1)", () => {
       restores.push(() => check.mockRestore());
       const bytes = readFileSync(judged);
       const found = await enumerateSessionLogs({
+        ...BOARD_FOLD,
         boardHost: BOARD_HOST,
         vault: e.vault,
         store,
@@ -946,6 +1000,7 @@ describe("enumerateSessionLogs (12.1)", () => {
       symlinkSync(join(srv, "a"), link);
       retargeted = false;
       const reads = await readBoardDreamLogs(e.vault, {
+        ...BOARD_FOLD,
         host,
         store,
         configPath: undefined,
@@ -975,12 +1030,19 @@ describe("enumerateSessionLogs (12.1)", () => {
       recordSessionImports(e.vault, [{ path: log, runtime: "claude-code" }]);
       expect(
         (
-          await enumerateSessionLogs({ boardHost: BOARD_HOST, vault: e.vault, store, host })
+          await enumerateSessionLogs({
+            ...BOARD_FOLD,
+            boardHost: BOARD_HOST,
+            vault: e.vault,
+            store,
+            host,
+          })
         ).logs.map((l) => l.path),
       ).toEqual([log]);
       // A sibling profile folder now names the same folder, and wins the spelling.
       symlinkSync(real, join(home, ".claude-work"));
       const found = await enumerateSessionLogs({
+        ...BOARD_FOLD,
         boardHost: BOARD_HOST,
         vault: e.vault,
         store,
@@ -1006,6 +1068,7 @@ describe("enumerateSessionLogs (12.1)", () => {
       chmodSync(root, 0o000);
       locked.push(root);
       const found = await enumerateSessionLogs({
+        ...BOARD_FOLD,
         boardHost: BOARD_HOST,
         vault: e.vault,
         store,

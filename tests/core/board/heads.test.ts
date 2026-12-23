@@ -13,8 +13,9 @@ import { FIELD_GROUPS, groupHeads, groupOfRecord } from "../../../src/core/board
 import { foldBoard, type BoardFold } from "../../../src/core/board/fold.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { at, createBody, idsOf, placed, T0, ulidAt } from "./fixtures/records.ts";
+import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 
-const fold = (...records: StoreRecord[]): BoardFold => foldBoard(placed(records));
+const fold = (...records: StoreRecord[]): BoardFold => foldBoard(placed(records), BOARD_FOLD);
 const card = ulidAt(T0 + 500);
 const create = at(0, "card-create", createBody(card));
 const fromCreate = { lifecycle: idsOf(create) };

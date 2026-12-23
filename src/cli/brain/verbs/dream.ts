@@ -46,16 +46,13 @@ import {
   resolveSafeguardTimeoutMs,
   SafeguardTimeoutError,
 } from "../../../core/brain/policy/index.ts";
-import {
-  prepareClosedQuestions,
-  type PrepareClosedQuestionsOptions,
-} from "../../../core/topics/decide-auto.ts";
+import { openTopics, type PrepareClosedQuestionsOptions } from "../../../core/topics/index.ts";
 import { openBoard } from "../../../core/board/index.ts";
-import { boardStoreSource } from "../../../core/runtime/board-store.ts";
+import { boardStoreSource } from "../../../core/maintenance/board-store.ts";
+import { runHealEnrichment } from "../../../core/upkeep/heal-run.ts";
 import {
   boardDreamInputs,
-  dreamPassHost,
-  passHealEnrichment,
+  dreamPassHostFor,
 } from "../../../core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../../core/install/board-host.ts";
 import { o2bCommand } from "../../../core/maintenance/o2b-command.ts";
@@ -140,6 +137,7 @@ function printStepResult(result: DreamStepResult): void {
   }
   ok(`scanned: ${result.scanned}`);
   ok(`enriched: ${result.enriched}`);
+  for (const page of result.skipped) ok(`left as it was: ${page.path}: ${page.reason}`);
   if (result.pages.length > 0) ok(`pages: ${result.pages.join(", ")}`);
 }
 
@@ -328,7 +326,7 @@ async function brainDream(argv: string[]): Promise<number> {
     try {
       result = runDreamStep(vaultFor("dream --step"), stepRequest, {
         operations,
-        healEnrichment: passHealEnrichment,
+        healEnrichment: runHealEnrichment,
         safeguard: guard(),
         place,
         ...(stepObservation?.sink !== undefined ? { onProgress: stepObservation.sink } : {}),
@@ -371,10 +369,7 @@ async function brainDream(argv: string[]): Promise<number> {
 
   // The staged actions that RUN a pass watch the same five stages the
   // inline run does. `DreamStageOptions` has declared `onProgress` and
-  // threaded it through all three of those entry points since U1; this is
-  // the caller that asks. A stream that reached only one of the two entry
-  // points would be the half-wired mechanism this release exists to
-  // remove.
+  // threaded it through all three of those entry points; here it is asked for.
   //
   // `discard` and `list` are excluded because they run no pass and have
   // nothing to report, and `run` because it falls through this block to
@@ -401,6 +396,7 @@ async function brainDream(argv: string[]): Promise<number> {
       stageDream,
       validateDreamBundle,
     } = await openDream().groups("owner", "staged");
+    const topicOperations = await (await openTopics().questions()).loadTopicPassOperations();
     try {
       if (action === "stage") {
         const bundle = stageDream(vaultFor(`dream ${action}`), {
@@ -434,10 +430,12 @@ async function brainDream(argv: string[]): Promise<number> {
           operations,
           policy,
           // `apply` runs the pass live; `stage` and `validate` dry-run it.
-          host: dreamPassHost(
-            await boardDreamInputs(BOARD_HOST, boardStoreSource(config)),
+          host: await dreamPassHostFor(
+            await boardDreamInputs(BOARD_HOST, await boardStoreSource(config)),
             PULSE_VIEW_OPERATIONS,
-            action === "apply" ? await PULSE_VIEW_OPERATIONS.boardPage.load(config) : null,
+            config,
+            action === "apply",
+            topicOperations,
           ),
           now: now ?? new Date(),
           platformDirsEnv: processDirsEnv(),
@@ -592,10 +590,13 @@ async function brainDream(argv: string[]): Promise<number> {
     assertDreamOwner,
     dream,
     holdDreamRunClaim,
+    requireDreamPass,
     recordDreamOutcome,
     requireDreamOutcome,
   } = await openDream().groups("owner", "pass", "run");
-  const board = await boardDreamInputs(BOARD_HOST, boardStoreSource(config));
+  const board = await boardDreamInputs(BOARD_HOST, await boardStoreSource(config));
+  const topics = await openTopics().questions();
+  const topicOperations = await topics.loadTopicPassOperations();
   const expectRaw = flags["expect"] as string | undefined;
   let expect: number | null = null;
   if (expectRaw !== undefined) {
@@ -622,7 +623,7 @@ async function brainDream(argv: string[]): Promise<number> {
           // all, or it asserts a count for a pass that will not happen.
           ...(gates !== null ? { gates } : {}),
         },
-        dreamPassHost(board, PULSE_VIEW_OPERATIONS, null),
+        await dreamPassHostFor(board, PULSE_VIEW_OPERATIONS, config, false, topicOperations),
       );
       const matchList = [
         ...preview.new_unconfirmed,
@@ -677,6 +678,7 @@ async function brainDream(argv: string[]): Promise<number> {
     place,
     agentHost: AGENT_PROGRAMS,
     operations,
+    topicOperations,
     ...(now !== null ? { runAt: now } : {}),
     ...(agent ? { agent } : {}),
   };
@@ -694,6 +696,14 @@ async function brainDream(argv: string[]): Promise<number> {
   let releaseRunClaim = (): void => {};
   if (!dryRun) {
     requireDreamOutcome({ place, decisions }, "brain dream");
+    requireDreamPass(
+      {
+        operations,
+        place,
+        host: await dreamPassHostFor(board, PULSE_VIEW_OPERATIONS, config, false, topicOperations),
+      },
+      "brain dream",
+    );
     try {
       releaseRunClaim = holdDreamRunClaim(place, RUNNING_PROCESS, process.env);
     } catch (exc) {
@@ -704,7 +714,9 @@ async function brainDream(argv: string[]): Promise<number> {
   const { readBoardDreamLogs } = await openBoard().dreamLogs();
   let summary;
   try {
-    const closedQuestions = dryRun ? undefined : await prepareClosedQuestions(vault, decideOptions);
+    const closedQuestions = dryRun
+      ? undefined
+      : await topics.prepareClosedQuestions(vault, decideOptions);
     // The board's reads of this machine's session logs (bounded, never throws; change task-board).
     const boardReads = dryRun ? undefined : ((await readBoardDreamLogs(vault, board)) ?? undefined);
     const outcome = (result: RecordDreamOutcomeOptions["result"]): void => {
@@ -737,11 +749,7 @@ async function brainDream(argv: string[]): Promise<number> {
           ...(gates !== null ? { gates } : {}),
           place,
         },
-        dreamPassHost(
-          board,
-          PULSE_VIEW_OPERATIONS,
-          dryRun ? null : await PULSE_VIEW_OPERATIONS.boardPage.load(config),
-        ),
+        await dreamPassHostFor(board, PULSE_VIEW_OPERATIONS, config, !dryRun, topicOperations),
       );
     } catch (exc) {
       outcome({ threw: exc });

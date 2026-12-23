@@ -27,6 +27,7 @@ import { TEST_BOARD } from "../../helpers/board-dream.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import { dreamWorkOperation } from "../../helpers/dream-queue-fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
+import { BOARD_FOLD, BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 let env: StoreEnv;
 beforeEach(() => {
@@ -70,6 +71,7 @@ const FUNCTIONS: ReadonlyArray<Entry> = [
     OFFER_DREAM,
     ({ dream, boardHost }) =>
       runBoardDreamStep({
+        topics: BOARD_TOPICS,
         place: testPlace(),
         vault: env.vault,
         store: untouched,
@@ -84,6 +86,7 @@ const FUNCTIONS: ReadonlyArray<Entry> = [
     OFFER_DREAM,
     ({ dream }) =>
       offerSessionLogs({
+        topics: BOARD_TOPICS,
         place: testPlace(),
         vault: env.vault,
         store: untouched,
@@ -95,13 +98,20 @@ const FUNCTIONS: ReadonlyArray<Entry> = [
     "offerBoardQuestions",
     PRODUCE_DREAM,
     ({ dream }) =>
-      offerBoardQuestions({ place: testPlace(), vault: env.vault, store: untouched, dream }),
+      offerBoardQuestions({
+        topics: BOARD_TOPICS,
+        place: testPlace(),
+        vault: env.vault,
+        store: untouched,
+        dream,
+      }),
   ],
   [
     "produceBoardItem",
     PRODUCE_DREAM,
     ({ dream }) =>
       produceBoardItem(untouched, {
+        topics: BOARD_TOPICS,
         place: testPlace(),
         vault: env.vault,
         operation: "board-same",
@@ -113,7 +123,13 @@ const FUNCTIONS: ReadonlyArray<Entry> = [
     "readBoardDreamLogs",
     ["readDreamWork"],
     ({ dream, boardHost }) =>
-      readBoardDreamLogs(env.vault, { boardHost, dream, store: untouched, configPath: undefined }),
+      readBoardDreamLogs(env.vault, {
+        ...BOARD_FOLD,
+        boardHost,
+        dream,
+        store: untouched,
+        configPath: undefined,
+      }),
   ],
 ];
 

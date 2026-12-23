@@ -1,3 +1,7 @@
+import {
+  readTopicQuestionState,
+  produceTopicQuestions,
+} from "../../../helpers/topic-operations.ts";
 import { testAgentStateDir, testPlace } from "../../../helpers/dream-place.ts";
 /**
  * The pin of the seven topic operations' executors (change task-board,
@@ -32,8 +36,6 @@ import {
   TOPIC_MILESTONE_KIND,
   TOPIC_QUESTION_KIND,
 } from "../../../../src/core/topics/constants.ts";
-import { readTopicQuestionState } from "../../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../../src/core/topics/decide-produce.ts";
 import { openDreamExecutor } from "../../../../src/mcp/dream-executor.ts";
 import { FakeDecisionProvider } from "../../../helpers/fake-decision-provider.ts";
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";
@@ -44,6 +46,7 @@ import {
   testDreamExecutor,
   testDreamOperations,
 } from "../../../helpers/dream-operations.ts";
+import { BOARD_TOPICS } from "../../../helpers/board-topics.ts";
 
 const SEVEN = [
   "topic-route",
@@ -136,6 +139,7 @@ function servedItems(): Array<Record<string, unknown>> {
   });
   const opened = openDreamExecutor({
     preferencePageProse: testDreamOperations.preferencePageProse,
+    boardTopics: BOARD_TOPICS,
     dream: testDreamExecutor,
     env: {
       [dreamSession.DREAM_RUN_ENV]: record.run,

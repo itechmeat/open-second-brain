@@ -20,3 +20,4 @@
 {"rule":"D1","file":"src/core/pulse/rename.ts","target":"src/core/board/provenance.ts"}
 {"rule":"D1","file":"src/core/pulse/reply.ts","target":"src/core/brain/policy/untrusted-source.ts"}
 {"rule":"D1","file":"src/core/pulse/session-block.ts","target":"src/core/brain/policy/untrusted-source.ts"}
+{"rule":"D1","file":"src/core/pulse/snapshot.ts","target":"src/core/topics/writer-state.ts"}

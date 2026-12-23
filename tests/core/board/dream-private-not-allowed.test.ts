@@ -59,6 +59,7 @@ import { card, topic } from "./fixtures/projection.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { testDreamStatus } from "../../helpers/dream-operations.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -108,7 +109,7 @@ async function produced(
   const a = card(e.d.e.vault, "Fix the garden gate latch");
   const b = card(e.d.e.vault, "Fix the garden gate hinge");
   const t = topic("Garden gate repairs", "personal");
-  const fold = readLocal(e.store()).fold;
+  const fold = readLocal(e.store(), BOARD_TOPICS.foldTopics).fold;
   const idOf = (identity: string) =>
     [...fold.cards.values()].find((c) => c.identity === identity)!.id;
   for (const [operation, subject] of [
@@ -116,6 +117,7 @@ async function produced(
     [ROUTE, `${idOf(a)}|${t}`],
   ] as const) {
     boardItemSpec.produceBoardItem(e.store(), {
+      topics: BOARD_TOPICS,
       dream: TEST_DREAM,
       place: testPlace(),
       vault: e.d.e.vault,

@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { BOARD_ACTIONS, BOARD_FENCE_ORIGIN, openBoard } from "../../src/core/board/index.ts";
 import type { BoardActionRequest, BoardStoreSource } from "../../src/core/board/index.ts";
 import { MissingOperationError } from "../../src/core/paths/index.ts";
-import { boardStoreSource } from "../../src/core/runtime/board-store.ts";
+import { boardStoreWith } from "../../src/core/maintenance/board-store.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { appendStoreRecords } from "../../src/core/store/dual-write.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
@@ -29,6 +29,7 @@ import { changedIn, makeTwoBoards, wordOf } from "../core/board/fixtures/two-boa
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { changedPaths, treeEntries } from "../helpers/vault-digest.ts";
+import { BOARD_FOLD } from "../helpers/board-topics.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -54,7 +55,7 @@ function ask(
   request: BoardActionRequest,
   over: Parameters<typeof humanContext>[0] = {},
 ) {
-  const source = boardStoreSource(env.configPath);
+  const source = boardStoreWith(env.configPath, BOARD_FOLD);
   return runBoardAction(env.vault, request, humanContext({ source, ...over }));
 }
 
@@ -168,7 +169,7 @@ describe("the promises of core/board, through its door", () => {
     const ready = card(env.vault, "Ready card");
     const records = () => JSON.stringify(boardRecords(env.storeRoot, "private"));
     const before = records();
-    const context = humanContext({ source: boardStoreSource(env.configPath) });
+    const context = humanContext({ source: boardStoreWith(env.configPath, BOARD_FOLD) });
     const refused = runBoardAction(
       env.vault,
       { action: "accept", id: waiting },
@@ -193,7 +194,7 @@ describe("the promises of core/board, through its door", () => {
   test("5. a card rests on a verified source, and its text reaches an agent as fenced data only", () => {
     const env = brain();
     const context = agentCapture({
-      source: boardStoreSource(env.configPath),
+      source: boardStoreWith(env.configPath, BOARD_FOLD),
       transcript: {
         turns: [{ turn: 1, role: "user", text: "please renew the house policy today" }],
         generated: null,
@@ -221,7 +222,7 @@ describe("the promises of core/board, through its door", () => {
   test("6. the caller passes the store, one configuration decides, and a missing operation is refused by name", async () => {
     const two = makeTwoBoards({ switched: true, day: dayFromToday(1) });
     cleanup = () => two.env.cleanup();
-    const source = boardStoreSource(two.own.config);
+    const source = boardStoreWith(two.own.config, BOARD_FOLD);
     const context = humanContext({ source });
     let shown = "";
     const elsewhere = await changedIn(two, two.other, () => {

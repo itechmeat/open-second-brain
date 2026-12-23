@@ -111,6 +111,7 @@ import { laneVaultRoot } from "../store/lane-pages.ts";
 import { readLedgerRows } from "../store/read/ledger-rows.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { resolveBoardProject } from "./project-resolver.ts";
+import type { BoardTopicFold } from "./fold-types.ts";
 import { readBoardFold } from "./read.ts";
 import {
   hashRegularFile,
@@ -194,7 +195,7 @@ export interface SessionLog {
   readonly projectVia: "linked" | "repository" | null;
 }
 
-export interface EnumerateSessionLogsOptions {
+export interface EnumerateSessionLogsOptions extends BoardTopicFold {
   /** The vault this store serves; `null` on a machine with none. */
   readonly vault: string | null;
   readonly store: StoreHandle;
@@ -617,7 +618,10 @@ export async function enumerateSessionLogs(
   let heldKeys: ReadonlySet<string> | null = null;
   const heldProject = (key: string): boolean => {
     if (heldKeys === null) {
-      const read = readBoardFold(options.vault, { store: options.store });
+      const read = readBoardFold(options.vault, {
+        store: options.store,
+        foldTopics: options.foldTopics,
+      });
       heldKeys = new Set(
         "refused" in read
           ? []

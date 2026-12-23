@@ -24,6 +24,7 @@ import { cmdBrainMorningBrief } from "../../../src/cli/brain/verbs/morning-brief
 import { DAY, dreamEnv, onDay, T0, type DreamEnv } from "../board/fixtures/dream.ts";
 import { card, writeSource } from "../board/fixtures/projection.ts";
 import { briefThrough, resourceThrough, verbOutput } from "./fixtures/board-briefs.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 let env: DreamEnv | undefined;
 afterEach(() => {
@@ -51,6 +52,7 @@ function hostileBoard(prefix: string): { d: DreamEnv; ids: string[] } {
     return card(d.e.vault, title);
   });
   runBoardDreamStep({
+    topics: BOARD_TOPICS,
     dream: TEST_DREAM,
     boardHost: BOARD_HOST,
     place: testPlace(),

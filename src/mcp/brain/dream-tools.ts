@@ -22,20 +22,16 @@ import {
   type DreamRunSummary,
   type RecordDreamOutcomeOptions,
 } from "../../core/dream/index.ts";
+import { runHealEnrichment } from "../../core/upkeep/heal-run.ts";
 import {
   boardDreamInputs,
-  dreamPassHost,
-  passHealEnrichment,
+  dreamPassHostFor,
 } from "../../core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
-import {
-  decideBudgetWithin,
-  prepareClosedQuestions,
-  type PrepareClosedQuestionsOptions,
-} from "../../core/topics/decide-auto.ts";
+import { openTopics, type PrepareClosedQuestionsOptions } from "../../core/topics/index.ts";
 import { openBoard } from "../../core/board/index.ts";
-import { boardStoreSource } from "../../core/runtime/board-store.ts";
+import { boardStoreSource } from "../../core/maintenance/board-store.ts";
 import type { ProgressSink } from "../../core/brain/progress.ts";
 import { DREAM_GATE_NAMES } from "../../core/paths/index.ts";
 import { gatedOwnerScopeView, type OwnerScopeView } from "../../core/brain/owner-scope-view.ts";
@@ -177,7 +173,8 @@ export async function toolBrainDream(
   const agentArg = coerceStr(args, "agent", false);
   const agent = normalizeAgentArgument(agentArg) ?? resolveAgentName(ctx.configPath ?? undefined);
   const door = openDream();
-  const { dream, DreamGateOverrideError, validateDreamGateOverrides } = await door.pass();
+  const { dream, requireDreamPass, DreamGateOverrideError, validateDreamGateOverrides } =
+    await door.pass();
   const gates = readDreamGates(args, { DreamGateOverrideError, validateDreamGateOverrides });
   const stepArg = coerceStr(args, "step", false);
   // One view for the whole call: every branch below reports preference
@@ -245,7 +242,7 @@ export async function toolBrainDream(
       return {
         ...runDreamStep(ctx.vault, stepArg, {
           operations,
-          healEnrichment: passHealEnrichment,
+          healEnrichment: runHealEnrichment,
           safeguard: toolSafeguard(ctx, OPERATION.dream),
           place,
           ...(onProgress ? { onProgress } : {}),
@@ -259,6 +256,8 @@ export async function toolBrainDream(
     }
   }
 
+  const topics = await openTopics().questions();
+  const topicOperations = await topics.loadTopicPassOperations();
   if (action !== "run") {
     if (gates !== undefined) {
       throw new MCPError(
@@ -291,10 +290,12 @@ export async function toolBrainDream(
       operations,
       policy,
       // `apply` runs the pass live; `stage` and `validate` dry-run it.
-      host: dreamPassHost(
-        await boardDreamInputs(BOARD_HOST, boardStoreSource(place.configPath)),
+      host: await dreamPassHostFor(
+        await boardDreamInputs(BOARD_HOST, await boardStoreSource(place.configPath)),
         PULSE_VIEW_OPERATIONS,
-        action === "apply" ? await PULSE_VIEW_OPERATIONS.boardPage.load(place.configPath) : null,
+        place.configPath,
+        action === "apply",
+        topicOperations,
       ),
       now,
       platformDirsEnv: processDirsEnv(),
@@ -397,11 +398,9 @@ export async function toolBrainDream(
   }
 
   const { expect, strict } = readCountGuardArgs(args);
-  const { assertDreamOwner, holdDreamRunClaim, recordDreamOutcome } = await door.groups(
-    "owner",
-    "run",
-  );
-  const board = await boardDreamInputs(BOARD_HOST, boardStoreSource(place.configPath));
+  const { assertDreamOwner, holdDreamRunClaim, recordDreamOutcome, requireDreamOutcome } =
+    await door.groups("owner", "run");
+  const board = await boardDreamInputs(BOARD_HOST, await boardStoreSource(place.configPath));
   const { readBoardDreamLogs } = await openBoard().dreamLogs();
   // One deadline for the whole tool call, not one per pass. `dream()` is
   // synchronous, so an unbounded call blocks the server's event loop for
@@ -438,7 +437,13 @@ export async function toolBrainDream(
         // Preview the run being guarded, overrides and all.
         ...(gates !== undefined ? { gates } : {}),
       },
-      dreamPassHost(board, PULSE_VIEW_OPERATIONS, null),
+      await dreamPassHostFor(
+        board,
+        PULSE_VIEW_OPERATIONS,
+        place.configPath,
+        false,
+        topicOperations,
+      ),
     );
     const previewList = dreamChangeList(preview);
     enforceCountGuard({
@@ -460,7 +465,7 @@ export async function toolBrainDream(
   // run produces nothing and asks nothing. The same config and run date
   // the pass below plans with. The model work spends the call's one
   // deadline too: its budget is clamped to what is left.
-  const deadlineMs = decideBudgetWithin(safeguard.timeoutMs, Date.now() - startedAt);
+  const deadlineMs = topics.decideBudgetWithin(safeguard.timeoutMs, Date.now() - startedAt);
   const decideOptions: PrepareClosedQuestionsOptions = {
     protectToOwner: ctx.protectToOwner,
     platformDirsEnv: processDirsEnv(),
@@ -469,6 +474,7 @@ export async function toolBrainDream(
     place,
     agentHost: AGENT_PROGRAMS,
     operations,
+    topicOperations,
     ...(nowDate ? { runAt: nowDate } : {}),
     ...(deadlineMs !== undefined ? { deadlineMs } : {}),
     ...(agent ? { agent } : {}),
@@ -479,6 +485,25 @@ export async function toolBrainDream(
   // `dream-session-trigger`, design D4).
   const passStartedAt = new Date();
   if (!dryRun) assertDreamOwner(vault, { live: true, place });
+  // What the pass and its record are made of, before the claim and the
+  // first write: the front door writes to the work queue already.
+  if (!dryRun) {
+    requireDreamOutcome({ place, decisions }, "brain_dream");
+    requireDreamPass(
+      {
+        operations,
+        place,
+        host: await dreamPassHostFor(
+          board,
+          PULSE_VIEW_OPERATIONS,
+          place.configPath,
+          false,
+          topicOperations,
+        ),
+      },
+      "brain_dream",
+    );
+  }
   // The trigger's claim for the whole live run (front door, pass and
   // outcome), so a session's day check does not start a second one. A
   // claim another run holds throws lock contention here, before the
@@ -489,7 +514,9 @@ export async function toolBrainDream(
   let summary: DreamRunSummary;
   try {
     const closedQuestions =
-      dryRun || deadlineMs === 0 ? undefined : await prepareClosedQuestions(vault, decideOptions);
+      dryRun || deadlineMs === 0
+        ? undefined
+        : await topics.prepareClosedQuestions(vault, decideOptions);
     // The board's reads of this machine's session logs: none below local
     // reach, bounded, never throws (change task-board).
     const boardReads = dryRun ? undefined : ((await readBoardDreamLogs(vault, board)) ?? undefined);
@@ -526,10 +553,12 @@ export async function toolBrainDream(
           ...(onProgress ? { onProgress } : {}),
           place,
         },
-        dreamPassHost(
+        await dreamPassHostFor(
           board,
           PULSE_VIEW_OPERATIONS,
-          dryRun ? null : await PULSE_VIEW_OPERATIONS.boardPage.load(place.configPath),
+          place.configPath,
+          !dryRun,
+          topicOperations,
         ),
       );
     } catch (exc) {

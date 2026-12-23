@@ -36,6 +36,7 @@ import {
   requireViewTargetHost,
   type BoardHost,
   type ViewTargetHost,
+  requirePolicyOperations,
 } from "../paths/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { purgeLostBoardHtml } from "../store/partition-leave.ts";
@@ -83,7 +84,11 @@ import { renderBoardText, renderWhyText } from "./render-text.ts";
 import { captureAction } from "./capture-action.ts";
 import { exportSlice } from "./export.ts";
 import { checkTask } from "./check.ts";
-import { completeItem } from "./route-completion.ts";
+import {
+  BOARD_TOPIC_COMPLETION,
+  completeItem,
+  type BoardTopicCompletion,
+} from "./route-completion.ts";
 import {
   boardProjection,
   parseBoardLevel,
@@ -151,6 +156,8 @@ export interface BoardActionContext {
   readonly homeDir?: string;
   /** The session facts and view target resolution the caller supplies. */
   readonly boardHost: BoardHost;
+  /** What the completion of a milestone reads and writes of the topics. */
+  readonly topics: BoardTopicCompletion;
   /** The page operations the actions call, built by the caller. */
   readonly pages: BoardPages;
 }
@@ -320,6 +327,7 @@ function showAnswer(
   if (own !== null) {
     context.pages.refreshBoardHtml(store, vault, context.now.getTime(), {
       ...configPathOption(context.source.configPath),
+      foldTopics: context.source.foldTopics,
       view: context.boardHost.view,
     });
   }
@@ -375,7 +383,7 @@ function whyAnswer(
   context: BoardActionContext,
   store: StoreHandle,
 ): BoardActionAnswer {
-  const local = readLocal(store);
+  const local = readLocal(store, context.source.foldTopics);
   const target = resolveTarget(local.fold, request.id, local.incomplete);
   if ("refusal" in target) return refused(request.action, ...target.refusal);
   const identity = target.kind === "card" ? target.card.identity : target.identity;
@@ -411,7 +419,7 @@ function writeAnswer(
 ): BoardActionAnswer {
   const action = request.action;
   const agent = text(request.agent) ?? context.agent;
-  const before = readLocal(store);
+  const before = readLocal(store, context.source.foldTopics);
   const target = resolveTarget(before.fold, request.id, before.incomplete);
   if ("refusal" in target) return refused(action, ...target.refusal);
   const board =
@@ -443,7 +451,7 @@ function writeAnswer(
         refusal: null,
       };
     }
-    const after = readLocal(store);
+    const after = readLocal(store, context.source.foldTopics);
     const afterBoard =
       target.kind === "projected" ? projection(vault, store, { kind: "common" }, context) : null;
     const changed = identities.map((identity, i) => ({
@@ -471,6 +479,7 @@ function writeAnswer(
       agent,
       boardHost: context.boardHost,
       source: context.source,
+      topics: context.topics,
       ...(evidence !== undefined ? { evidence } : {}),
       ...(relay !== undefined ? { relay } : {}),
       ...(context.store !== undefined ? { store: context.store } : {}),
@@ -643,6 +652,7 @@ export function runBoardAction(
 ): BoardActionAnswer {
   requireBoardHost(context.boardHost, "runBoardAction", ACTION_HOST);
   requireBoardStoreSource(context.source, "runBoardAction", ["look", "openWriter", "root"]);
+  requirePolicyOperations(context.topics, BOARD_TOPIC_COMPLETION, "runBoardAction");
   if (privateWithheld()) return refused(request.action, REFUSAL_LOCAL_ONLY, LOCAL_ONLY_LINE);
   purgeLostHtml(vault, { ...context, view: context.boardHost.view });
   const store = boardStore(context);
@@ -667,6 +677,7 @@ export function runBoardAction(
       if (answer.refusal === null) {
         context.pages.refreshBoardHtml(store, vault, context.now.getTime(), {
           ...configPathOption(context.source.configPath),
+          foldTopics: context.source.foldTopics,
           view: context.boardHost.view,
         });
       }

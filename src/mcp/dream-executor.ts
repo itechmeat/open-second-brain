@@ -9,9 +9,8 @@
  *    run's, the model is the session's statement.
  *  - `dream_work_finish {}`: every lease the run still holds is released.
  *
- * No capability tool, no resource, no prompt: the resource methods answer
- * an empty list and a read is refused; initialize advertises tools only
- * and gives the fixed task as its instructions.
+ * No capability tool, no resource, no prompt: a list is empty, a read is
+ * refused, and initialize gives the fixed task as its instructions.
  *
  * The profile is not a value of the `tool_profile` setting and not an
  * install profile: it is reachable only as `o2b mcp --tool-profile
@@ -24,7 +23,6 @@
 import { machinePlace } from "../core/config.ts";
 import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
-
 import { withBackgroundLockWait } from "../core/store/local-lock.ts";
 import type {
   AnswerInput,
@@ -50,10 +48,6 @@ import {
 } from "../core/paths/index.ts";
 import type { StoreHandle } from "../core/store/store-open.ts";
 import { BOARD_HOST } from "../core/install/board-host.ts";
-// The operations a session may answer register at module load: these of the topics
-// and the board, and those of the dream module with its group `executor`.
-import "../core/topics/decide-operations.ts";
-import "../core/upkeep/maintenance/board-dream-work.ts";
 import { PROTOCOL_VERSION, SERVER_VERSION } from "./protocol.ts";
 
 export const DREAM_EXECUTOR_PROFILE = "dream-executor";
@@ -197,6 +191,8 @@ export interface DreamExecutorOptions {
   readonly vault: string | null;
   /** The prose reader an item of rule pages is reread with. */
   readonly preferencePageProse: NonNullable<DreamWorkContext["preferencePageProse"]>;
+  /** What an item of the board is reread, served and applied with. */
+  readonly boardTopics: NonNullable<DreamWorkContext["boardTopics"]>;
   readonly now?: () => number;
 }
 
@@ -207,6 +203,7 @@ export type DreamExecutorOpen =
 /** Open the server of the run named in `options.env`, or say why it may not start. */
 export function openDreamExecutor(options: DreamExecutorOptions): DreamExecutorOpen {
   requirePolicyOperations(options, ["preferencePageProse"], "openDreamExecutor");
+  requirePolicyOperations(options.boardTopics, ["foldTopics", "readTopicsOf"], "openDreamExecutor");
   const run = options.env[DREAM_RUN_ENV];
   const token = options.env[DREAM_TOKEN_ENV];
   if (run === undefined || run === "" || token === undefined || token === "") {
@@ -300,6 +297,7 @@ export class DreamExecutorServer {
       writer: record.agent,
       reads: this.#reads,
       boardHost: BOARD_HOST,
+      boardTopics: this.#options.boardTopics,
       place: machinePlace(this.#options.configPath),
       preferencePageProse: this.#options.preferencePageProse,
       ...(this.#options.now !== undefined ? { now: this.#options.now } : {}),
@@ -697,7 +695,7 @@ function closedValue(
 
 /** Serve the profile over newline-delimited JSON on stdio until the input ends. */
 export async function serveDreamExecutor(
-  options: Omit<DreamExecutorOptions, "preferencePageProse" | "dream"> & {
+  options: Omit<DreamExecutorOptions, "preferencePageProse" | "boardTopics" | "dream"> & {
     readonly stdin?: Readable;
     readonly stdout?: Writable;
     readonly stderr?: Writable;
@@ -708,11 +706,19 @@ export async function serveDreamExecutor(
   const { openRules } = await import("../core/rules/index.ts");
   const { openDream } = await import("../core/dream/index.ts");
   const { preferencePageProse } = await openRules().dreamPass();
+  // Registered in the order a session is offered them: rollup, topics, board, agent check.
   const serving = await openDream().executor();
+  const { openTopics } = await import("../core/topics/index.ts");
+  const topics = await openTopics().groups("work", "fold", "reads");
+  await topics.registerTopicWork();
+  const { foldTopics, readTopicsOf } = topics;
+  await import("../core/upkeep/maintenance/board-dream-work.ts");
+  serving.registerAgentCheckWork();
   const dream: DreamExecutorGroup = {
     openDreamOwnerStore: serving.openDreamOwnerStore,
     readDreamOwner: serving.readDreamOwner,
     dreamSessionTask: serving.dreamSessionTask,
+    registerAgentCheckWork: serving.registerAgentCheckWork,
     dreamWorkAsk: serving.dreamWorkAsk,
     dreamWorkReads: serving.dreamWorkReads,
     dreamWorkServe: serving.dreamWorkServe,
@@ -732,7 +738,12 @@ export async function serveDreamExecutor(
     runAdmits: serving.runAdmits,
     serveTake: serving.serveTake,
   };
-  const opened = openDreamExecutor({ ...options, dream, preferencePageProse });
+  const opened = openDreamExecutor({
+    ...options,
+    dream,
+    preferencePageProse,
+    boardTopics: { foldTopics, readTopicsOf },
+  });
   if (!opened.ok) {
     stderr.write(
       `o2b mcp: the ${DREAM_EXECUTOR_PROFILE} profile refuses to start: ${opened.reason}\n`,

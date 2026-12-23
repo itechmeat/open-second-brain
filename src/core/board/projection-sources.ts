@@ -39,8 +39,9 @@ import { foldLaneEntries, LANE_ENTRY_KIND, LANE_ENTRY_REMOVE_KIND } from "../sto
 import { isPrivateFrontmatter } from "../store/private-page.ts";
 import { textCarriesPrivateRegion, valueCarriesPrivateRegion } from "../store/private-region.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
-import { TOPIC_STREAM } from "../topics/constants.ts";
-import { foldTopics, type TopicFold } from "../topics/fold.ts";
+import type { TopicFold } from "../topics/index.ts";
+import { TOPIC_STREAM } from "./constants.ts";
+import type { BoardTopicFold } from "./fold-types.ts";
 import { parseFrontmatterText } from "../vault.ts";
 import { BOARD_SETTINGS, MissingOperationError } from "../paths/index.ts";
 import { configPathOption } from "./read.ts";
@@ -277,7 +278,10 @@ export function vaultProjectedSources(
 }
 
 /** The topics of `store`'s `shared` topic records without a private region (L5). */
-export function sharedTopics(store: ProjectionStore | null): {
+export function sharedTopics(
+  store: ProjectionStore | null,
+  foldTopics: BoardTopicFold["foldTopics"],
+): {
   readonly fold: TopicFold;
   readonly partial: ReadonlyArray<string>;
 } {

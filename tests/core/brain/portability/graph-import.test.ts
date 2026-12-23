@@ -109,6 +109,243 @@ describe("importVaultGraph", () => {
     expect(readFileSync(join(vault, "Notes", "Beta.md"), "utf8")).not.toContain("old body");
   });
 
+  test("merge mode keeps the prose and every field of an existing page", () => {
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    const block = "---\ntitle: My Alpha\n# mine\nplace:\n  city: Lyon\nnote: |\n  one\n---\n";
+    writeFileSync(join(vault, "Notes", "Alpha.md"), `${block}Prose with [[Delta]].\n`, "utf8");
+    const merge = () =>
+      importVaultGraph(vault, GRAPH, {
+        policy: testPortabilityPolicy,
+        platformDirsEnv: processDirsEnv(),
+        mode: "merge",
+        configPath: defaultConfigPath(),
+      });
+    expect(merge().merged).toContain("Notes/Alpha.md");
+    const once = readFileSync(join(vault, "Notes", "Alpha.md"), "utf8");
+    expect(once).toContain(block.slice(0, -4));
+    expect(once).toContain("Prose with [[Delta]].");
+    expect(once).toContain("[[Beta]]");
+    merge();
+    expect(readFileSync(join(vault, "Notes", "Alpha.md"), "utf8")).toBe(once);
+  });
+
+  test("merge mode writes only known relations as fields, each target once, however it is spelled", () => {
+    const page = join(vault, "Notes", "Alpha.md");
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    writeFileSync(page, "---\ntitle: Alpha\nextends:\nrelated: [[Gamma]]\n---\nText.\n");
+    const node = {
+      ...GRAPH.nodes[0]!,
+      links: ["[[Beta]]", "Beta#part", "photo.png"],
+      relations: {
+        related: ["[[Gamma|the third]]"],
+        extends: ["Base"],
+        visibility: ["Plan"],
+        constructor: ["Site"],
+      },
+    };
+    const merge = () =>
+      importVaultGraph(
+        vault,
+        { nodes: [node] },
+        {
+          policy: testPortabilityPolicy,
+          platformDirsEnv: processDirsEnv(),
+          mode: "merge",
+          configPath: defaultConfigPath(),
+        },
+      );
+    const merged =
+      '---\ntitle: Alpha\nextends: "[[Base]]"\nrelated: [[Gamma]]\n---\nText.\n\n' +
+      "- [[Beta]]\n- [[Plan]]\n- [[Site]]\n- [[photo.png]]\n";
+    for (let run = 0; run < 2; run++) {
+      expect(merge().merged).toEqual(["Notes/Alpha.md"]);
+      expect(readFileSync(page, "utf8")).toBe(merged);
+    }
+  });
+
+  test("merge mode replaces no value and lists no picture twice", () => {
+    const page = join(vault, "Notes", "Alpha.md");
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    const text = '---\ntitle: Alpha\nrelated: "[[#Part]]"\n---\n![[photo.png|300]]\n';
+    writeFileSync(page, text);
+    const node = {
+      ...GRAPH.nodes[0]!,
+      links: ["photo.png"],
+      relations: { related: ["Gamma"], extends: ["Base"], Extends: ["Other"] },
+    };
+    importVaultGraph(
+      vault,
+      { nodes: [node] },
+      {
+        policy: testPortabilityPolicy,
+        platformDirsEnv: processDirsEnv(),
+        mode: "merge",
+        configPath: defaultConfigPath(),
+      },
+    );
+    expect(readFileSync(page, "utf8")).toBe(
+      text.replace("\n---\n!", '\nextends: "[[Base]]"\n---\n!') + "\n- [[Gamma]]\n- [[Other]]\n",
+    );
+  });
+
+  test("merge mode adds media only when no live link or embed already names it", () => {
+    const page = join(vault, "Notes", "Alpha.md");
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    const body =
+      "Inline `![[photo.png]]`, escaped \\[[photo.png]] and ![[already.png|300]].\n" +
+      "| ![[table.png\\|300]] |";
+    writeFileSync(page, `---\ntitle: Alpha\n---\n${body}\n`);
+    const node = {
+      ...GRAPH.nodes[0]!,
+      links: ["photo.png", "already.png", "table.png"],
+      relations: {},
+    };
+    importVaultGraph(
+      vault,
+      { nodes: [node] },
+      {
+        policy: testPortabilityPolicy,
+        platformDirsEnv: processDirsEnv(),
+        mode: "merge",
+        configPath: defaultConfigPath(),
+      },
+    );
+    expect(readFileSync(page, "utf8")).toBe(`---\ntitle: Alpha\n---\n${body}\n\n- [[photo.png]]\n`);
+  });
+
+  test("merge mode keeps an embed between mid-line tilde runs from repeating", () => {
+    const page = join(vault, "Notes", "Alpha.md");
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    const body = "Use ~~~ as a separator.\n![[photo.png]]\nEnd ~~~ here.";
+    writeFileSync(page, `---\ntitle: Alpha\n---\n${body}\n`);
+    const res = importVaultGraph(
+      vault,
+      { nodes: [{ ...GRAPH.nodes[0]!, links: ["photo.png"], relations: {} }] },
+      {
+        policy: testPortabilityPolicy,
+        platformDirsEnv: processDirsEnv(),
+        mode: "merge",
+        configPath: defaultConfigPath(),
+      },
+    );
+    expect(res.merged).toEqual(["Notes/Alpha.md"]);
+    expect(readFileSync(page, "utf8")).toBe(`---\ntitle: Alpha\n---\n${body}\n`);
+  });
+
+  test("merge mode keeps an unrepresentable link target from repeating", () => {
+    const page = join(vault, "Notes", "Alpha.md");
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    writeFileSync(page, "---\ntitle: Alpha\n---\nText.\n");
+    const merge = () =>
+      importVaultGraph(
+        vault,
+        { nodes: [{ ...GRAPH.nodes[0]!, links: ["Paper [2020] notes"], relations: {} }] },
+        {
+          policy: testPortabilityPolicy,
+          platformDirsEnv: processDirsEnv(),
+          mode: "merge",
+          configPath: defaultConfigPath(),
+        },
+      );
+    expect(merge().merged).toEqual(["Notes/Alpha.md"]);
+    const once = readFileSync(page, "utf8");
+    expect(once.match(/\[\[Paper \[2020\] notes\]\]/g)).toHaveLength(1);
+    expect(merge().merged).toEqual(["Notes/Alpha.md"]);
+    expect(readFileSync(page, "utf8")).toBe(once);
+  });
+
+  test("merge mode keeps a target ending in a backslash from repeating", () => {
+    const page = join(vault, "Notes", "Alpha.md");
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    writeFileSync(page, "---\ntitle: Alpha\n---\nText.\n");
+    const merge = () =>
+      importVaultGraph(
+        vault,
+        { nodes: [{ ...GRAPH.nodes[0]!, links: ["Page\\"], relations: {} }] },
+        {
+          policy: testPortabilityPolicy,
+          platformDirsEnv: processDirsEnv(),
+          mode: "merge",
+          configPath: defaultConfigPath(),
+        },
+      );
+    expect(merge().merged).toEqual(["Notes/Alpha.md"]);
+    const once = readFileSync(page, "utf8");
+    expect(once.split("[[Page\\]]")).toHaveLength(2);
+    expect(merge().merged).toEqual(["Notes/Alpha.md"]);
+    expect(readFileSync(page, "utf8")).toBe(once);
+  });
+
+  test("merge mode appends after a closed fence, including one in a list item", () => {
+    const page = join(vault, "Notes", "Alpha.md");
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    for (const body of [
+      "````md\n```\nexample\n````",
+      "- ```js\n  code\n  ```",
+      "> ```\n> code\n> ```",
+      "- ```js\n  code\nparagraph",
+      "- > ~~~\n  > code\n  > ~~~",
+      "> ```\n> example",
+      "- ~~~\n  code",
+      "> - ~~~\n>   a\n>\n>   b",
+      "> ~~~\n> a\n\n> ~~~\n> b\n> ~~~",
+      "> - ~~~\n>   a\n>\n>   b\n>   ~~~",
+      "    ~~~\n    indented code\n    ~~~",
+    ]) {
+      const text = `---\ntitle: Alpha\n---\n${body}\n`;
+      writeFileSync(page, text);
+      const res = importVaultGraph(
+        vault,
+        { nodes: [{ ...GRAPH.nodes[0]!, links: ["Beta"], relations: {} }] },
+        {
+          policy: testPortabilityPolicy,
+          platformDirsEnv: processDirsEnv(),
+          mode: "merge",
+          configPath: defaultConfigPath(),
+        },
+      );
+      expect(res.merged).toEqual(["Notes/Alpha.md"]);
+      expect(readFileSync(page, "utf8")).toContain("- [[Beta]]");
+    }
+  });
+
+  test("merge mode rejects a page whose text ends inside an open fence", () => {
+    const page = join(vault, "Notes", "Alpha.md");
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    for (const text of [
+      "---\ntitle: Alpha\n---\n~~~\nexample",
+      "---\ntitle: Alpha\n---\n```\n\t~~~\ncode",
+    ]) {
+      writeFileSync(page, text);
+      const res = importVaultGraph(
+        vault,
+        { nodes: [{ ...GRAPH.nodes[0]!, links: ["Beta"] }] },
+        {
+          policy: testPortabilityPolicy,
+          platformDirsEnv: processDirsEnv(),
+          mode: "merge",
+          configPath: defaultConfigPath(),
+        },
+      );
+      expect(res.rejected).toEqual(["Notes/Alpha.md"]);
+      expect(readFileSync(page, "utf8")).toBe(text);
+    }
+  });
+
+  test("merge mode rejects a page it cannot change and goes on", () => {
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    const latin = Buffer.from("---\ntitle: A\n---\nCaf\xe9\n", "latin1");
+    writeFileSync(join(vault, "Notes", "Alpha.md"), latin);
+    const res = importVaultGraph(vault, GRAPH, {
+      policy: testPortabilityPolicy,
+      platformDirsEnv: processDirsEnv(),
+      mode: "merge",
+      configPath: defaultConfigPath(),
+    });
+    expect(res).toMatchObject({ rejected: ["Notes/Alpha.md"], created: ["Notes/Beta.md"] });
+    expect(readFileSync(join(vault, "Notes", "Alpha.md"))).toEqual(latin);
+  });
+
   test("merge mode unions wikilinks with an existing page", () => {
     mkdirSync(join(vault, "Notes"), { recursive: true });
     writeFileSync(

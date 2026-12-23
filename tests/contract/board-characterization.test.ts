@@ -9,7 +9,7 @@ import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } f
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { boardStoreSource } from "../../src/core/runtime/board-store.ts";
+import { boardStoreWith } from "../../src/core/maintenance/board-store.ts";
 import { OWN_STORE } from "../helpers/own-store.ts";
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
 import { runBoardAction } from "../../src/core/board/actions.ts";
@@ -37,6 +37,7 @@ import {
   writeSource,
 } from "../core/board/fixtures/projection.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
+import { BOARD_FOLD, BOARD_TOPICS } from "../helpers/board-topics.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 const mkTemp = tempDirs();
@@ -208,7 +209,7 @@ describe("case 4: device-local page and transcript index", () => {
       runBoardAction(
         e.vault,
         { action: "show" },
-        humanContext({ source: boardStoreSource(e.configPath) }),
+        humanContext({ source: boardStoreWith(e.configPath, BOARD_FOLD) }),
       ),
     );
     expect(below.refusal?.code).toBe("local-only");
@@ -219,7 +220,7 @@ describe("case 4: device-local page and transcript index", () => {
     const local = runBoardAction(
       e.vault,
       { action: "show" },
-      humanContext({ source: boardStoreSource(e.configPath) }),
+      humanContext({ source: boardStoreWith(e.configPath, BOARD_FOLD) }),
     );
     expect(local.refusal?.code).toBe("needs-private");
     expect(local.text).toBe(
@@ -239,7 +240,7 @@ describe("case 4: device-local page and transcript index", () => {
       runBoardAction(
         e.vault,
         { action: "show" },
-        humanContext({ source: boardStoreSource(e.configPath) }),
+        humanContext({ source: boardStoreWith(e.configPath, BOARD_FOLD) }),
       ),
     ).toThrow(StoreIdentityError);
     expect(treeState(e.storeRoot)).toEqual(before);
@@ -286,6 +287,7 @@ describe("case 5: a completion on a store handle other than the configured store
     for (const identity of [`pledge:${p}`, `obligation:${o}@${today}`]) {
       expect(
         completeItem(e.vault, identity, {
+          topics: BOARD_TOPICS,
           source: OWN_STORE,
           actor: "human",
           boardHost: BOARD_HOST,
@@ -303,6 +305,7 @@ describe("case 5: a completion on a store handle other than the configured store
     const identity = `milestone:${created.topic}/m1`;
     expect(
       completeItem(e.vault, identity, {
+        topics: BOARD_TOPICS,
         source: OWN_STORE,
         actor: "human",
         boardHost: BOARD_HOST,

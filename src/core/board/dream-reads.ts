@@ -49,6 +49,7 @@ import {
 } from "../paths/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { readLocal } from "./action-writes.ts";
+import type { BoardTopicFold } from "./fold-types.ts";
 import type { DreamWorkState } from "../dream/index.ts";
 import { requireBoardDream, type BoardDreamFunctions } from "./board-item-spec.ts";
 import {
@@ -69,6 +70,7 @@ import {
   boardConfigPath,
   boardHeld,
   boardStoreOf,
+  boardTopicFoldOf,
   configPathOption,
   requireBoardStoreTarget,
   type BoardStoreTarget,
@@ -169,7 +171,15 @@ export async function readBoardDreamLogs(
       timer = setTimeout(() => resolve(null), BOARD_DREAM_READS_BOUND_MS);
     });
     return await Promise.race([
-      readLogs({ vault, store, host, boardHost, configPath, readDreamWork }),
+      readLogs({
+        vault,
+        store,
+        host,
+        boardHost,
+        configPath,
+        readDreamWork,
+        foldTopics: boardTopicFoldOf(options),
+      }),
       bound,
     ]);
   } catch {
@@ -181,6 +191,7 @@ export async function readBoardDreamLogs(
 
 /** The reads themselves, of `store` on the machine `host`. */
 async function readLogs(input: {
+  readonly foldTopics: BoardTopicFold["foldTopics"];
   readonly vault: string | null;
   readonly store: StoreHandle;
   readonly host: SessionRootsContext;
@@ -188,8 +199,8 @@ async function readLogs(input: {
   readonly configPath: string | undefined;
   readonly readDreamWork: BoardDreamFunctions["readDreamWork"];
 }): Promise<BoardDreamReads> {
-  const { vault, store, host, boardHost, configPath, readDreamWork } = input;
-  const local = readLocal(store);
+  const { vault, store, host, boardHost, configPath, readDreamWork, foldTopics } = input;
+  const local = readLocal(store, foldTopics);
   const wanted = relayedSessions(local.fold.cards.values()).slice(0, SESSION_LOGS_PER_PASS);
   const queued = readDreamWork(store);
   // The ledger as the production will reconcile it: a log with an open offer takes no slot
@@ -207,6 +218,7 @@ async function readLogs(input: {
   const found = await enumerateSessionLogs({
     vault,
     store,
+    foldTopics,
     host,
     boardHost,
     ...configPathOption(configPath),

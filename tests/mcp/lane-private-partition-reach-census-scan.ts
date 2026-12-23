@@ -122,6 +122,7 @@ export const WRITE_PRIMITIVES = [
   "appendStoreRecords",
   "appendRecord",
   "atomicWriteFileSync",
+  "atomicCopyFileSync",
   "atomicWriteText",
   "atomicCreateFileSyncExclusive",
   "writeFileSync",
@@ -231,15 +232,11 @@ function openerGroupFiles(open: string): Array<{ readonly group: string; readonl
 export function reachableModules(roots: CensusRoots = ROOTS): string[] {
   const seen = new Set<string>();
   const queue = tsFiles(join(roots.src, "mcp"));
-  const { notes, portability, linkGraph, decisionModel, search, dream, board } = lightDoorsOf(
-    roots.src,
-  );
+  const { notes, portability, linkGraph, decisionModel, search, dream, topics, board } =
+    lightDoorsOf(roots.src);
   /** The doors followed group by group, each with the groups a reachable module loads. */
-  const byGroup = [notes, portability, linkGraph, decisionModel, search, dream, board].map(
-    (door) => ({
-      door,
-      loaded: new Set<string>(),
-    }),
+  const byGroup = [notes, portability, linkGraph, decisionModel, search, dream, topics, board].map(
+    (door) => ({ door, loaded: new Set<string>() }),
   );
   const loadsGroup = (loaded: ReadonlySet<string>, group: string): boolean =>
     group === OUTSIDE_A_METHOD || loaded.has(group) || loaded.has(ANY_GROUP);
@@ -1118,6 +1115,7 @@ interface LightDoors {
   readonly search: LightDoor;
   readonly board: LightDoor;
   readonly dream: LightDoor;
+  readonly topics: LightDoor;
 }
 
 /** The opener of `door` as `file` names it. */
@@ -1145,6 +1143,7 @@ function lightDoorsOf(src: string): LightDoors {
     search: doorOf("search", "openSearch"),
     board: doorOf("board", "openBoard"),
     dream: doorOf("dream", "openDream"),
+    topics: doorOf("topics", "openTopics"),
   };
 }
 
@@ -1270,9 +1269,30 @@ function callGraph(
   const nodes = new Map<string, Node>();
   const byFile = new Map<string, Map<string, Node[]>>();
   const links = new Map<string, ModuleLinks>();
-  const { rules, claims, notes, portability, linkGraph, decisionModel, search, dream, board } =
-    lightDoors;
-  const doors = [rules, claims, notes, portability, linkGraph, decisionModel, search, dream, board];
+  const {
+    rules,
+    claims,
+    notes,
+    portability,
+    linkGraph,
+    decisionModel,
+    search,
+    dream,
+    topics,
+    board,
+  } = lightDoors;
+  const doors = [
+    rules,
+    claims,
+    notes,
+    portability,
+    linkGraph,
+    decisionModel,
+    search,
+    dream,
+    topics,
+    board,
+  ];
   const linkOf = (file: string): ModuleLinks => {
     let l = links.get(file);
     if (l === undefined) {

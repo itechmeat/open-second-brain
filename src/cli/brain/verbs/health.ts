@@ -1,4 +1,4 @@
-import { boardStoreSource } from "../../../core/runtime/board-store.ts";
+import { boardStoreSource } from "../../../core/maintenance/board-store.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { searchConfigOperations } from "../../helpers.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
@@ -27,17 +27,17 @@ export async function cmdBrainHealth(argv: string[]): Promise<number> {
   const { vault } = brainVerbContext(flags);
 
   let result;
-  const { attestationIndexStampReader } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .stamp();
   try {
+    const { attestationIndexStampReader } = await (
+      await import("../../../core/search/index.ts")
+    )
+      .openSearch()
+      .stamp();
     result = runDoctor(
       vault,
       {
         configPath: defaultConfigPath(),
-        board: boardStoreSource(defaultConfigPath()),
+        board: await boardStoreSource(defaultConfigPath()),
         policy: { ...(await openRulePolicy()), ...(await doctorReadOperations()) },
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

@@ -1,0 +1,11 @@
+--- a/src/core/dream/owner/owner.ts
++++ b/src/core/dream/owner/owner.ts
+@@ -417,7 +417,7 @@
+     return withDreamPassLock(
+       store,
+       () => {
+-        const current = readDreamOwner(store, options.now);
++        const current = state;
+         const pending = current.pending;
+         if (current.owner?.device !== store.device || pending === null) return null;
+         appendSetting(

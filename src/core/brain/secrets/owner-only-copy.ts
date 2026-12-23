@@ -16,4 +16,14 @@
  * owner protection they receive from the host record.
  */
 
+import { DERIVED_STORE_DIR } from "../path-constants.ts";
+
 export { copyOwnerOnly, ensureOwnerOnlyRoot } from "./owner-copy.ts";
+
+/** The folders of a vault's state that hold secrets and signing keys. */
+export const SECRET_FOLDERS = [`${DERIVED_STORE_DIR}/secrets`, `${DERIVED_STORE_DIR}/keys`];
+
+/** The secret folder the vault-relative `rel` lies in, or null for any other state. */
+export function secretFolderOf(rel: string): string | null {
+  return SECRET_FOLDERS.find((folder) => rel.startsWith(`${folder}/`)) ?? null;
+}

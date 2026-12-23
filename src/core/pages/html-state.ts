@@ -83,6 +83,7 @@ import { renameWithRetry } from "../fs-atomic.ts";
 import { abandonDirLockSync } from "../fs-lock.ts";
 import {
   destinationRefused as stateDestinationRefused,
+  requirePolicyOperations,
   requireViewTargetHost,
   type ViewTargetHost,
 } from "../paths/index.ts";
@@ -113,13 +114,14 @@ import type {
   HtmlStamp,
   BoardReadContext,
   BoardShowRequest,
+  BoardTopicFold,
 } from "../board/index.ts";
 import { BOARD_SLICES, REFUSAL_LOCAL_ONLY, REFUSAL_NEEDS_PRIVATE } from "../board/index.ts";
 import { NEVER_OPENED, REFUSAL_HTML_REFUSED } from "../board/board-pages.ts";
 import { noDesktopReason } from "./desktop.ts";
 import { boardHtmlPath } from "./html-paths.ts";
 import { openerProgram, openTarget } from "./opener.ts";
-import { boardHeld } from "../board/read.ts";
+import { boardHeld, boardTopicFoldOf } from "../board/read.ts";
 import { renderBoardHtml } from "./render-html.ts";
 import { levelSelector, parseBoardLevel, showBoardAnswer } from "../board/show-answer.ts";
 
@@ -502,13 +504,18 @@ function sameBoard(stamp: HtmlStamp, request: BoardShowRequest): boolean {
 }
 
 /** The context of this machine's own rewrite: its whole local board, at local reach. */
-function machineContext(nowMs: number, configPath: string | undefined): BoardReadContext {
+function machineContext(
+  nowMs: number,
+  configPath: string | undefined,
+  foldTopics: BoardTopicFold["foldTopics"],
+): BoardReadContext {
   return {
     readable: () => true,
     now: new Date(nowMs),
     project: null,
     captureProject: null,
     configPath,
+    foldTopics,
   };
 }
 
@@ -535,23 +542,25 @@ export function refreshBoardHtml(
   store: StoreHandle,
   vault: string | null,
   nowMs: number,
-  options: BoardHtmlPublishOptions & {
-    readonly configPath?: string;
-    readonly view: ViewTargetHost;
-  },
+  options: BoardHtmlPublishOptions &
+    BoardTopicFold & {
+      readonly configPath?: string;
+      readonly view: ViewTargetHost;
+    },
 ): BoardHtmlPublication | null {
   const view = requireViewTargetHost(options.view, "refreshBoardHtml");
+  requirePolicyOperations(options, ["foldTopics"], "refreshBoardHtml");
   try {
     if (privateWithheld() || !boardHeld(store)) return null;
     const page = boardHtmlPath(store);
     if (!existsSync(page)) return null;
-    const { configPath, view: _view, ...bounds } = options;
+    const { configPath, foldTopics, view: _view, ...bounds } = options;
     return publishBoardHtml(
       store,
       vault,
       {
         ...stampedRequest(readHtmlStamp(store)),
-        context: machineContext(nowMs, configPath),
+        context: machineContext(nowMs, configPath, foldTopics),
         view,
         ...(configPath !== undefined ? { configPath } : {}),
         // The board the stamp read inside the lock names (ruling 4).
@@ -615,6 +624,7 @@ export function showWithPage(
   if (present) {
     refreshBoardHtml(store, vault, context.now.getTime(), {
       ...(configPath !== undefined ? { configPath } : {}),
+      foldTopics: boardTopicFoldOf(context),
       view,
     });
   }

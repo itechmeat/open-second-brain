@@ -41,6 +41,7 @@ import { openStore, type StoreHandle } from "../../../src/core/store/store-open.
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { evidenceEntry } from "./fixtures/records.ts";
+import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 
 const REPO = join(import.meta.dir, "..", "..", "..");
 
@@ -449,7 +450,7 @@ describe("a machine without the private partition has no board (design L2)", () 
     const before = storeState(env.storeRoot);
     for (const answer of [
       readBoardFold(env.vault, { source: OWN_STORE }),
-      readBoardFold(null, { store: handle }),
+      readBoardFold(null, { ...BOARD_FOLD, store: handle }),
     ]) {
       const read = fold(answer);
       expect(read.unreadable).toEqual([]);
@@ -571,7 +572,7 @@ describe("the writer's store, channels and batches", () => {
     expect(boardRecords(root, "private").map(([, r]) => r.id)).toContain(ruled!.id);
     expect(storeState(env.storeRoot)).toEqual(configuredBefore);
     expect(existsSync(boardFolder(env.storeRoot, "private"))).toBe(false);
-    const read = fold(readBoardFold(null, { store }));
+    const read = fold(readBoardFold(null, { ...BOARD_FOLD, store }));
     expect(read.fold.cards.get(card)!.state).toBe("todo");
     expect(fold(readBoardFold(env.vault, { source: OWN_STORE })).fold.cards.size).toBe(0);
   });

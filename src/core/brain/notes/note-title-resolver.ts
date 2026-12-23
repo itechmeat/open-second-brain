@@ -104,6 +104,14 @@ function extractTargetBody(raw: string): string {
 /** A Windows path that depends on the current directory of a drive, such as `C:note.md`. */
 const DRIVE_RELATIVE_RE = /^([A-Za-z]:)(?![\\/])/;
 
+/** The platform whose paths may carry a drive prefix. */
+const WINDOWS_PLATFORM = "win32";
+
+/** `relPath` with a same-drive Windows prefix removed; other platforms leave it as is. */
+function vaultRelativePath(vault: string, relPath: string): string {
+  return process.platform === WINDOWS_PLATFORM ? withoutVaultDrive(vault, relPath) : relPath;
+}
+
 /**
  * `relPath` without a drive prefix that names the drive of `vaultRoot`:
  * such a path resolves inside the vault, as a path without the prefix. A
@@ -131,7 +139,7 @@ export function resolveVaultNotePath(
   relPath: string,
   options?: ResolveNotePathOptions,
 ): string {
-  const inVault = process.platform === "win32" ? withoutVaultDrive(vault, relPath) : relPath;
+  const inVault = vaultRelativePath(vault, relPath);
   return resolveNotePathIn({ vaultRoot: vault }, inVault, options);
 }
 
@@ -143,12 +151,14 @@ function resolveByPath(vault: string, body: string): string {
   if (!relPath.toLowerCase().endsWith(".md")) {
     relPath = `${relPath}.md`;
   }
+  let inVault: string;
   try {
-    resolveVaultNotePath(vault, relPath, { mustExist: true });
+    inVault = vaultRelativePath(vault, relPath);
+    resolveNotePathIn({ vaultRoot: vault }, inVault, { mustExist: true });
   } catch {
     throw new NoteTitleResolutionError("path_not_found", `note not found at path: ${relPath}`);
   }
-  return relPath;
+  return inVault;
 }
 
 function resolveByTitle(

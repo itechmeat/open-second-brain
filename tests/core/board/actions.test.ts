@@ -41,6 +41,7 @@ import {
   writeSource,
 } from "./fixtures/projection.ts";
 import { evidenceEntry } from "./fixtures/records.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -340,6 +341,7 @@ describe("why", () => {
     const identity = `pledge:${slug}`;
     expect(
       completeItem(e.vault, identity, {
+        topics: BOARD_TOPICS,
         source: OWN_STORE,
         actor: "agent",
         boardHost: BOARD_HOST,
@@ -360,6 +362,7 @@ describe("why", () => {
     const slug = pledgeDue(e.vault, "Send the draft", dayFromToday(2));
     expect(
       completeItem(e.vault, `pledge:${slug}`, {
+        topics: BOARD_TOPICS,
         source: OWN_STORE,
         actor: "human",
         boardHost: BOARD_HOST,
@@ -505,6 +508,7 @@ describe("slices", () => {
     const slug = pledgeDue(e.vault, "Send the draft", dayFromToday(2));
     expect(
       completeItem(e.vault, `pledge:${slug}`, {
+        topics: BOARD_TOPICS,
         source: OWN_STORE,
         actor: "human",
         boardHost: BOARD_HOST,

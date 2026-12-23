@@ -28,7 +28,7 @@ import {
   resolveCustomTasks,
 } from "../../core/upkeep/maintenance/custom-tasks.ts";
 import { buildLaneTasks } from "../../core/upkeep/maintenance/lane-tasks.ts";
-import { boardStoreSource } from "../../core/runtime/board-store.ts";
+import { boardStoreSource } from "../../core/maintenance/board-store.ts";
 import { dreamPassHostAtStart } from "../../core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
@@ -229,10 +229,10 @@ async function toolBrainMaintenance(
       env: callerEnv(),
       o2bCommand,
       boardHost: BOARD_HOST,
-      boardSource: boardStoreSource(ctx.configPath ?? defaultConfigPath()),
+      boardSource: await boardStoreSource(ctx.configPath ?? defaultConfigPath()),
       dreamHost: dreamPassHostAtStart(
         BOARD_HOST,
-        boardStoreSource(ctx.configPath ?? defaultConfigPath()),
+        await boardStoreSource(ctx.configPath ?? defaultConfigPath()),
         PULSE_VIEW_OPERATIONS,
         ctx.configPath ?? defaultConfigPath(),
       ),

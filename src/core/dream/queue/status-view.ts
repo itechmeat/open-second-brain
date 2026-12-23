@@ -11,8 +11,12 @@
 
 import "./rollup-work.ts";
 import type { ClosedUse, ResolvedDecisionModelConfig } from "../../decision-model/index.ts";
-import { DREAM_QUEUE_COMMAND } from "./constants.ts";
-import { RELEASE_COST_GATE, RELEASE_EGRESS_REFUSED, RELEASE_SHADOW } from "./decision-executor.ts";
+import {
+  DREAM_QUEUE_COMMAND,
+  RELEASE_COST_GATE,
+  RELEASE_EGRESS_REFUSED,
+  RELEASE_SHADOW,
+} from "./constants.ts";
 import {
   queueStatus as readQueueStatus,
   type DreamQueueListing,

@@ -5,6 +5,7 @@
  * files or from the store (change `dream-release-coverage`). Accepted work
  * in the queue waits, and is applied once the stop is lifted.
  */
+import { testDreamOperations } from "../helpers/dream-operations.ts";
 import { testPlace } from "../helpers/dream-place.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, writeFileSync } from "node:fs";
@@ -82,7 +83,12 @@ function brain(served: "files" | "store"): void {
 
 function queue(): DreamQueue {
   const store = openStore({ root: env.storeRoot, device: "dev-a" });
-  return dreamQueueOn(store, { vault: env.vault, writer: "o2b", place: testPlace(env.configPath) });
+  return dreamQueueOn(store, {
+    vault: env.vault,
+    writer: "o2b",
+    place: testPlace(env.configPath),
+    preferencePageProse: testDreamOperations.preferencePageProse,
+  });
 }
 
 /** A rollup note in the queue; returns its item. */

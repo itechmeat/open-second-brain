@@ -6,7 +6,7 @@
  * the agent supplies the extraction and the summary prose.
  */
 
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { testRulePolicy, testViewGuard } from "../../../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
@@ -734,6 +734,7 @@ describe("ingestSource under the ingest review gate", () => {
     );
     const applied = applyPendingLane(vault, res.pendingId!, SNAPSHOT_GATE, {
       policy: testRulePolicy,
+      viewGuard: testViewGuard(),
     });
     expect(applied.path).toBe(join(vault, res.summaryPath));
     expect(readFileSync(applied.path, "utf8")).toBe(stagedBytes);
@@ -750,9 +751,15 @@ describe("ingestSource under the ingest review gate", () => {
     });
     // A staged ingest queues the summary AND its created entity pages, so
     // "already published" means the operator applied every staged entry.
-    applyPendingLane(vault, first.pendingId!, SNAPSHOT_GATE, { policy: testRulePolicy });
+    applyPendingLane(vault, first.pendingId!, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
+      viewGuard: testViewGuard(),
+    });
     for (const entry of listPendingLane(vault, REVIEW_LANE.notes, testRulePolicy).entries) {
-      applyPendingLane(vault, entry.id, SNAPSHOT_GATE, { policy: testRulePolicy });
+      applyPendingLane(vault, entry.id, SNAPSHOT_GATE, {
+        policy: testRulePolicy,
+        viewGuard: testViewGuard(),
+      });
     }
     const second = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       policy: testRulePolicy,
@@ -882,9 +889,15 @@ describe("ingestSource under the ingest review gate", () => {
       platformDirsEnv: processDirsEnv(),
     });
     const freshId = first.entitiesCreated[0]!;
-    applyPendingLane(vault, first.pendingId!, SNAPSHOT_GATE, { policy: testRulePolicy });
+    applyPendingLane(vault, first.pendingId!, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
+      viewGuard: testViewGuard(),
+    });
     for (const entry of listPendingLane(vault, REVIEW_LANE.notes, testRulePolicy).entries) {
-      applyPendingLane(vault, entry.id, SNAPSHOT_GATE, { policy: testRulePolicy });
+      applyPendingLane(vault, entry.id, SNAPSHOT_GATE, {
+        policy: testRulePolicy,
+        viewGuard: testViewGuard(),
+      });
     }
     // Both endpoints are published now: the same extraction applies the
     // edge instead of deferring it.

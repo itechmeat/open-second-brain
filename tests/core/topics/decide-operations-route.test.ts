@@ -4,20 +4,21 @@
  * shape, the input an item is produced for, and the two spellings of a
  * use's name.
  */
+import {
+  CLOSED_OPERATIONS,
+  closedProduceSpec,
+  readTopicQuestionState,
+  useOfOperation,
+} from "../../helpers/topic-operations.ts";
+import { operationOfUse } from "../../../src/core/decision-model/questions-topics.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
 import { dreamWorkOperation } from "../../../src/core/dream/queue/operations.ts";
 import { produceWork, takeWork } from "../../../src/core/dream/queue/queue.ts";
-import {
-  CLOSED_OPERATIONS,
-  closedProduceSpec,
-  closedQuestion,
-  operationOfUse,
-  readTopicQuestionState,
-  standingMergeHints,
-  useOfOperation,
-} from "../../../src/core/topics/decide-operations.ts";
+import { closedQuestion } from "../../../src/core/topics/decide-operations.ts";
+import { standingMergeHints } from "../../../src/core/topics/verdicts.ts";
+import { topicReview } from "../../helpers/topic-review.ts";
 import { DREAM_TOPIC_USES } from "../../../src/core/decision-model/questions-topics.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import * as streamRead from "../../../src/core/store/read/stream-read.ts";
@@ -187,7 +188,7 @@ test("standing merge hints are unavailable when a queue shard is unreadable", ()
     },
   );
   try {
-    expect(standingMergeHints(f.a.root, f.a.partitions)).toBeNull();
+    expect(standingMergeHints(f.a.root, f.a.partitions, topicReview)).toBeNull();
   } finally {
     spy.mockRestore();
   }

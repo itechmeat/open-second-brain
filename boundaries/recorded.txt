@@ -16,6 +16,7 @@ module core/rules
 module core/search
 module core/store-engine
 module core/text
+module core/topics
 rule C2
 rule C3
 rule D2

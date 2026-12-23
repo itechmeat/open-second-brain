@@ -59,7 +59,7 @@ import {
 import { isCustomLaneTask } from "../../../core/upkeep/maintenance/custom-task-id.ts";
 import { buildLaneTasks } from "../../../core/upkeep/maintenance/lane-tasks.ts";
 import { o2bCommand } from "../../../core/maintenance/o2b-command.ts";
-import { boardStoreSource } from "../../../core/runtime/board-store.ts";
+import { boardStoreSource } from "../../../core/maintenance/board-store.ts";
 import { dreamPassHostAtStart } from "../../../core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../../core/install/board-host.ts";
 import type { RelinkAnchorsReport } from "../../../core/upkeep/maintenance/relink-anchors-task.ts";
@@ -236,21 +236,6 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
   const { config, vault } = brainVerbContext(flags);
   const now = new Date();
 
-  const { resolveSearchConfig, formatEstimatedUsd, PRICE_UNKNOWN_LABEL, USD_DECIMALS } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .groups("config", "providers");
-  const { isEmbeddingPriceSource } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .providers();
-  const { semanticCapabilityIsBlocked, resolveSemanticCapability } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .capability();
   try {
     if (op === "status") {
       // Bounded on the journal's own ring size, which is also the bound
@@ -273,6 +258,11 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
       const customOff = customTasksOffNotice(resolveCustomTasks(config ?? undefined));
       if (asJson) okJson({ lease, journal, ...(customOff !== null ? { notice: customOff } : {}) });
       else {
+        const { PRICE_UNKNOWN_LABEL, USD_DECIMALS, isEmbeddingPriceSource } = await (
+          await import("../../../core/search/index.ts")
+        )
+          .openSearch()
+          .providers();
         if (customOff !== null) ok(customOff);
         ok(lease === null ? "lease: free" : `lease: ${lease.holder} until ${lease.expiresAt}`);
         ok(`journal (${journal.length} recent):`);
@@ -362,6 +352,18 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
     // process-global listeners and settles a signal nobody acted on - and
     // a throw between `onInterrupt()` and the `try` would skip it. This
     // was the one verb of the six that had the ordering wrong.
+    const {
+      resolveSearchConfig,
+      formatEstimatedUsd,
+      PRICE_UNKNOWN_LABEL,
+      USD_DECIMALS,
+      semanticCapabilityIsBlocked,
+      resolveSemanticCapability,
+    } = await (
+      await import("../../../core/search/index.ts")
+    )
+      .openSearch()
+      .groups("config", "providers", "capability");
     const searchConfig = resolveSearchConfig({
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -411,10 +413,10 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
           env: process.env,
           o2bCommand,
           boardHost: BOARD_HOST,
-          boardSource: boardStoreSource(config),
+          boardSource: await boardStoreSource(config),
           dreamHost: dreamPassHostAtStart(
             BOARD_HOST,
-            boardStoreSource(config),
+            await boardStoreSource(config),
             PULSE_VIEW_OPERATIONS,
             config,
           ),

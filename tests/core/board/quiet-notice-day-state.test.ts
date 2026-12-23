@@ -46,6 +46,7 @@ import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { ok } from "./fixtures/actions.ts";
 import { dropPrivateIdentity } from "./fixtures/html-publish.ts";
 import { card } from "./fixtures/projection.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 const DAY_MS = 86_400_000;
 /** The day the quiet card is made on; the dream step runs 31 days later. */
@@ -74,6 +75,7 @@ function setup(prefix: string): { e: StoreEnv; id: string; storeId: string } {
 
 function dreamStep(e: StoreEnv): void {
   runBoardDreamStep({
+    topics: BOARD_TOPICS,
     dream: TEST_DREAM,
     boardHost: BOARD_HOST,
     place: testPlace(),

@@ -37,6 +37,7 @@
           "badWindow": false,
           "coverage0": 1,
           "coverage1": -1,
+          "d0F1": false,
           "d1C0": false,
           "d1Rel": false,
           "offset0": 1,
@@ -46,6 +47,7 @@
           "releaseWaitSeen": false,
           "released": false,
           "releasing": false,
+          "unread0": false,
           "wF1": false
         }
       }
@@ -73,6 +75,7 @@
           "badWindow": false,
           "coverage0": 1,
           "coverage1": -1,
+          "d0F1": false,
           "d1C0": false,
           "d1Rel": false,
           "offset0": 1,
@@ -82,6 +85,7 @@
           "releaseWaitSeen": false,
           "released": false,
           "releasing": true,
+          "unread0": false,
           "wF1": false
         }
       }
@@ -109,6 +113,7 @@
           "badWindow": false,
           "coverage0": 1,
           "coverage1": -1,
+          "d0F1": false,
           "d1C0": false,
           "d1Rel": false,
           "offset0": 1,
@@ -118,6 +123,7 @@
           "releaseWaitSeen": false,
           "released": true,
           "releasing": false,
+          "unread0": false,
           "wF1": false
         }
       }
@@ -145,6 +151,7 @@
           "badWindow": false,
           "coverage0": 1,
           "coverage1": -1,
+          "d0F1": false,
           "d1C0": true,
           "d1Rel": false,
           "offset0": 1,
@@ -154,6 +161,7 @@
           "releaseWaitSeen": false,
           "released": true,
           "releasing": false,
+          "unread0": false,
           "wF1": false
         }
       }
@@ -181,6 +189,7 @@
           "badWindow": false,
           "coverage0": 1,
           "coverage1": -1,
+          "d0F1": false,
           "d1C0": true,
           "d1Rel": true,
           "offset0": 1,
@@ -190,6 +199,7 @@
           "releaseWaitSeen": false,
           "released": true,
           "releasing": false,
+          "unread0": false,
           "wF1": false
         }
       }
@@ -217,6 +227,7 @@
           "badWindow": false,
           "coverage0": 1,
           "coverage1": 1,
+          "d0F1": false,
           "d1C0": true,
           "d1Rel": true,
           "offset0": 1,
@@ -226,6 +237,7 @@
           "releaseWaitSeen": false,
           "released": true,
           "releasing": false,
+          "unread0": false,
           "wF1": false
         }
       }
@@ -253,6 +265,7 @@
           "badWindow": false,
           "coverage0": 1,
           "coverage1": 1,
+          "d0F1": false,
           "d1C0": true,
           "d1Rel": true,
           "offset0": 1,
@@ -262,6 +275,7 @@
           "releaseWaitSeen": false,
           "released": true,
           "releasing": false,
+          "unread0": false,
           "wF1": false
         }
       }
@@ -289,6 +303,7 @@
           "badWindow": false,
           "coverage0": 1,
           "coverage1": 2,
+          "d0F1": false,
           "d1C0": true,
           "d1Rel": true,
           "offset0": 1,
@@ -298,6 +313,7 @@
           "releaseWaitSeen": false,
           "released": true,
           "releasing": false,
+          "unread0": false,
           "wF1": false
         }
       }

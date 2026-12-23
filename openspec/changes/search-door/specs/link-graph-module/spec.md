@@ -25,7 +25,7 @@
 
 ### Requirement: The link graph handle has a snapshot group
 
-The handle `openLinkGraph()` returns SHALL have the group `snapshot`, with the members `getGraphSnapshot` and `degreeForPath`, each the identical binding its file declares. The files of `core/search` SHALL take both from their caller, and the two recorded edges from `src/core/search/graph-prepass.ts` and `src/core/search/result-filters.ts` SHALL leave the baseline.
+The handle `openLinkGraph()` returns SHALL have the group `snapshot`, with the members `getGraphSnapshot` and `degreeForPath`, each the identical binding its file declares. The synchronous stages of `core/search` SHALL take the members they read from their caller, and `planRead` and `searchReadOperations` SHALL load the group through the door at the point of use. The two recorded edges from `src/core/search/graph-prepass.ts` and `src/core/search/result-filters.ts` SHALL leave the baseline.
 
 #### Scenario: The group is loaded
 

@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { existsSync } from "node:fs";
 
 import { assertVaultIdentityForWrite } from "../../../core/brain/vault-identity.ts";
-import { parseFrontmatter, writeFrontmatterAtomic } from "../../../core/vault.ts";
+import { FrontmatterEditError, editPageFrontmatter } from "../../../core/vault.ts";
 import type { FrontmatterMap } from "../../../core/types.ts";
 import { emitNextSteps } from "../../advisory-rail.ts";
 import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
@@ -133,13 +133,20 @@ export async function cmdBrainTiers(argv: string[]): Promise<number> {
           return 0;
         }
         const path = join(vault, relPath!);
-        const [metadata, body] = parseFrontmatter(path);
-        const next: FrontmatterMap = { ...metadata };
+        const next: FrontmatterMap = {};
         for (const r of rows) {
           next[r.field] = asFrontmatterValue(r.expected, r.field);
         }
         assertVaultIdentityForWrite(vault);
-        writeFrontmatterAtomic(path, next, body, { overwrite: true });
+        try {
+          editPageFrontmatter(path, next);
+        } catch (err) {
+          if (!(err instanceof FrontmatterEditError)) throw err;
+          const message = `tiers restore: ${relPath} was left as it is: ${err.message}`;
+          if (!asJson) return fail(message);
+          okJson({ ok: false, message });
+          return 1;
+        }
         for (const r of rows) store.clearTierDrift(docId, r.field);
         if (asJson) okJson({ restored: rows.map((r) => r.field), path: relPath });
         else ok(`restored ${rows.length} field(s) in ${relPath}`);

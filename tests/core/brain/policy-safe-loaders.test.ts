@@ -27,7 +27,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { regenerateActiveQuiet, renderActive } from "../../../src/core/rules/active.ts";
-import { renderDigest } from "../../../src/core/delivery/digest.ts";
+import { renderDigest } from "../../helpers/topic-review.ts";
 import { resolveNoteRoots } from "../../../src/core/brain/notes/note-walk.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";

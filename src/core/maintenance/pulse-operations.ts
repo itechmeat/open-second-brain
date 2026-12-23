@@ -28,11 +28,18 @@ import {
 } from "../view/pulse-page.ts";
 import { HOST_PULSE_LAUNCH } from "./detached-launcher.ts";
 
+/** The publisher with the fold of the topics bound to it. */
+type BoardPageRefresh = (
+  ...args: Parameters<BoardPages["refreshBoardHtml"]> extends [infer S, infer V, infer N, infer O]
+    ? [store: S, vault: V, nowMs: N, options: Omit<O, "foldTopics">]
+    : never
+) => ReturnType<BoardPages["refreshBoardHtml"]>;
+
 /**
  * The board page step around the publisher `refreshBoardHtml` of
  * `html-state.ts`, for a caller that holds the loaded publisher.
  */
-export function boardPageStep(refreshBoardHtml: BoardPages["refreshBoardHtml"]): BoardPageStep {
+export function boardPageStep(refreshBoardHtml: BoardPageRefresh): BoardPageStep {
   return {
     minBudgetMs: BOARD_HTML_REFRESH_MIN_MS,
     pageExists: (store) => existsSync(boardHtmlPath(store)),
@@ -51,7 +58,8 @@ export function boardPageStep(refreshBoardHtml: BoardPages["refreshBoardHtml"]):
  * The loader of the board page step: the entry that starts a dream or worker
  * pass awaits it before the pass. The publisher is loaded by a literal
  * dynamic import, and only when the store the machine config names has a
- * page: a pass without a page loads nothing.
+ * page: a pass without a page loads nothing. The fold of the topics the
+ * page is drawn with is loaded beside it.
  *
  * The loader never rejects: what fails here, the store's look or the load,
  * is rethrown by the step's own refresh, inside the guard of the pass, which
@@ -66,7 +74,15 @@ const BOARD_PAGE_LOADER: BoardPageStepLoader = {
       const page = boardHtmlPath({ deviceStateDir: deviceStateDirFor(found.storeId) });
       if (!existsSync(page)) return null;
       const { boardPages } = await import("../pages/html-state.ts");
-      return boardPageStep(boardPages().refreshBoardHtml);
+      const { openTopics } = await import("../topics/index.ts");
+      const topics = await openTopics().fold();
+      const { refreshBoardHtml } = boardPages();
+      return boardPageStep((store, vault, nowMs, options) =>
+        refreshBoardHtml(store, vault, nowMs, {
+          ...options,
+          foldTopics: topics.foldTopics,
+        }),
+      );
     } catch (error) {
       const failure = error instanceof Error ? error : new Error(String(error));
       return boardPageStep(() => {

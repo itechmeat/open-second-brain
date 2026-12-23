@@ -46,6 +46,7 @@ import {
 } from "./fixtures/dream-operations.ts";
 import { card, topic } from "./fixtures/projection.ts";
 import { TEST_WORK } from "../../helpers/dream-queue-fixtures.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -62,7 +63,9 @@ const setup = (prefix: string): OpsEnv => (env = opsEnv(prefix));
 
 /** The card of this device's board whose identity is `identity`. */
 const cardOf = (e: OpsEnv, identity: string) =>
-  [...readLocal(e.store()).fold.cards.values()].find((c) => c.identity === identity)!;
+  [...readLocal(e.store(), BOARD_TOPICS.foldTopics).fold.cards.values()].find(
+    (c) => c.identity === identity,
+  )!;
 
 /** The ordered pair subject of two card identities. */
 const pairOf = (e: OpsEnv, a: string, b: string) =>
@@ -164,6 +167,7 @@ describe("the production below local reach (the rules: every board entry point r
     });
     const answer = withPrivateWithheld(true, () =>
       offerBoardQuestions({
+        topics: BOARD_TOPICS,
         dream: TEST_DREAM,
         place: testPlace(),
         vault: e.d.e.vault,
@@ -257,7 +261,7 @@ describe("board-route in the pass (14.1e)", () => {
     await boardPass(e);
     expect(cardOf(e, c).topic).toBe(shared);
     expect(fixedFields(e, c)).toEqual(before);
-    const local = readLocal(e.store());
+    const local = readLocal(e.store(), BOARD_TOPICS.foldTopics);
     const routed = local.fold.history
       .get(id)!
       .map((entry) => local.records.get(entry.record)?.body)
@@ -272,6 +276,7 @@ describe("board-route in the pass (14.1e)", () => {
       vault: e.d.e.vault,
       now: Date.now(),
       work: TEST_WORK,
+      boardTopics: BOARD_TOPICS,
     };
     expect(dreamWorkOperation(ROUTE)!.currentInput(other, context)).toBeNull();
   });

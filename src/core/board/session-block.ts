@@ -51,11 +51,12 @@ import {
   BOARD_READY_ORIGIN,
   SESSION_BLOCK_MAX_CHARS,
 } from "./constants.ts";
-import type { BoardCard } from "./fold-types.ts";
+import type { BoardCard, BoardTopicFold } from "./fold-types.ts";
 import { sameProject } from "./project.ts";
 import {
   boardHeld,
   boardStoreOf,
+  boardTopicFoldOf,
   configuredBoardStore,
   readBoardFold,
   requireBoardStoreChoice,
@@ -84,7 +85,7 @@ export interface SessionBoard {
  * and given again at every later one; `null` when that read is refused or
  * fails.
  */
-export interface SessionBoardSource {
+export interface SessionBoardSource extends BoardTopicFold {
   readonly store: StoreHandle;
   readonly readOnce: () => SessionBoard | null;
 }
@@ -181,14 +182,14 @@ export function sessionBoardSource(
     const readOnce = (): SessionBoard | null => {
       if (made !== undefined) return made;
       try {
-        const read = readBoardFold(vault, { store });
+        const read = readBoardFold(vault, { source, store });
         made = "refused" in read ? null : { store, read };
       } catch {
         made = null;
       }
       return made;
     };
-    return { store, readOnce };
+    return { store, readOnce, foldTopics: source.foldTopics };
   } catch {
     return null;
   }
@@ -203,7 +204,10 @@ export function boardSessionBlock(vault: string | null, options: BoardSessionBlo
   if (options.project === null) return "";
   const count = sessionCards(store);
   if (count === 0) return "";
-  const read = options.read === undefined ? readBoardFold(vault, { store }) : options.read();
+  const read =
+    options.read === undefined
+      ? readBoardFold(vault, { store, foldTopics: boardTopicFoldOf(options) })
+      : options.read();
   if (read === null || "refused" in read || read.unreadable.length > 0) return "";
   const today = options.now.toISOString().slice(0, 10);
   const project = options.project;

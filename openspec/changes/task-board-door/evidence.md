@@ -60,7 +60,7 @@ Still without a path, outside the board: the ledgers of the checkpoint, and the 
 ## Store source
 
 - Each part of the source was left out once at each of the 20 entries that take it, below local reach and at it, in `store-source-order.test.ts`; the entry refuses it by name while every other part fails the test when asked.
-- Load sets of the 43 points after the store source: `src/core/runtime/board-store.ts` arrives at the command of the board, the digest, the three briefs, the doctor, the health, the tools and the session start, and nowhere else. No other file arrives, and no total stands above the base. The session hook stands at 865 of 868 files.
+- Load sets of the 43 points after the store source: `src/core/maintenance/board-store.ts` arrives at the command of the board, the digest, the three briefs, the doctor, the health, the tools and the session start, and nowhere else. No other file arrives, and no total stands above the base. The session hook stands at 865 of 868 files.
 
 ## Door
 

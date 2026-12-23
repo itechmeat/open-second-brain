@@ -197,3 +197,25 @@ test("restore without drift is an operational failure", async () => {
   expect(result.returncode).toBe(1);
   expect(result.stderr).toContain("no open drift");
 });
+
+test("a restore the page cannot take safely answers in the asked form and leaves it alone", async () => {
+  await seedDrift();
+  const page = join(vault, "Brain", "preferences", "pref-spaces.md");
+  const held = readFileSync(page, "utf8").replace(/^id: .*$/m, "$& # mine");
+  writeFileSync(page, held);
+  const res = await runCli([
+    "brain",
+    "tiers",
+    "restore",
+    "Brain/preferences/pref-spaces.md",
+    "--apply",
+    "--vault",
+    vault,
+    "--json",
+  ]);
+  expect(res.returncode).toBe(1);
+  const answer = JSON.parse(res.stdout) as { ok: boolean; message: string };
+  expect(answer.ok).toBe(false);
+  expect(answer.message).toContain("Brain/preferences/pref-spaces.md was left as it is");
+  expect(readFileSync(page, "utf8")).toBe(held);
+});

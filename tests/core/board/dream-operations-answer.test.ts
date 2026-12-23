@@ -40,6 +40,7 @@ import {
   type OpsEnv,
 } from "./fixtures/dream-operations.ts";
 import type { FixtureTurn } from "./fixtures/intake.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -82,7 +83,7 @@ async function answerAndApply(e: OpsEnv, value: unknown) {
   expect(answered?.result).toEqual(expect.objectContaining({ status: "accepted" }));
   await applyWithReads(e);
   const item = itemsOf(e)[0]!;
-  return { item, cards: [...readLocal(e.store()).fold.cards.values()] };
+  return { item, cards: [...readLocal(e.store(), BOARD_TOPICS.foldTopics).fold.cards.values()] };
 }
 
 /** The item ended in the terminal path with `reason`, nothing written. */
@@ -118,7 +119,7 @@ describe("the instruction and the turns (point 2)", () => {
       { index: 1, role: "assistant", text: "Noted" },
       { index: 2, role: "user", text: tagged },
     ]);
-    expect([...readLocal(e.store()).fold.cards.values()]).toEqual([]);
+    expect([...readLocal(e.store(), BOARD_TOPICS.foldTopics).fold.cards.values()]).toEqual([]);
   });
 });
 

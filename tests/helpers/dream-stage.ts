@@ -1,4 +1,5 @@
 /** Test adapter for the staged dream pipeline: every call receives the production pass host. */
+import { testTopicStep } from "./topic-operations.ts";
 import { testPlace } from "./dream-place.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import * as real from "../../src/core/dream/dream-stage.ts";
@@ -27,7 +28,12 @@ function options({ configPath, ...opts }: DreamStageOptions): real.DreamStageOpt
     ...opts,
     host:
       opts.host ??
-      dreamPassHost(testBoard(configPath), PULSE_VIEW_OPERATIONS, loadedBoardPageStep()),
+      dreamPassHost(
+        testBoard(configPath),
+        PULSE_VIEW_OPERATIONS,
+        loadedBoardPageStep(),
+        testTopicStep,
+      ),
   };
 }
 

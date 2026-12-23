@@ -41,6 +41,7 @@ import { gitSandbox, type GitSandbox } from "../core/brain/git/fixtures/layouts.
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { readyCards } from "./fixtures/board-hook.ts";
 import { card } from "../core/board/fixtures/projection.ts";
+import { BOARD_TOPICS } from "../helpers/board-topics.ts";
 
 const restores: Array<() => void> = [];
 let env: StoreEnv | undefined;
@@ -198,6 +199,7 @@ describe("the hook's glue asks the same check before it resolves the session's p
     readyCards(e, "app", 1);
     card(e.vault, "Water the plants");
     runBoardDreamStep({
+      topics: BOARD_TOPICS,
       dream: TEST_DREAM,
       boardHost: BOARD_HOST,
       place: testPlace(),

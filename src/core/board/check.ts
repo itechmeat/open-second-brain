@@ -34,6 +34,7 @@ import {
   boardConfigPath,
   boardHeld,
   boardStoreOf,
+  boardTopicFoldOf,
   configPathOption,
   readBoardFold,
   requireBoardStoreTarget,
@@ -107,7 +108,7 @@ export function checkTask(vault: string | null, options: CheckOptions): CheckTas
   if (privateWithheld()) return { refused: REFUSAL_LOCAL_ONLY };
   const store = boardStoreOf(options);
   if (store === null || !boardHeld(store)) return { refused: REFUSAL_NEEDS_PRIVATE };
-  const read = readBoardFold(vault, { store });
+  const read = readBoardFold(vault, { store, foldTopics: boardTopicFoldOf(options) });
   if ("refused" in read) return { refused: REFUSAL_LOCAL_ONLY };
   const cards = [...read.fold.cards.values()];
   const configPath = boardConfigPath(options);

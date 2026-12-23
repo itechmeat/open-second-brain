@@ -61,6 +61,7 @@ import {
   createInjectionMeter,
   resolveInjectionLimits,
 } from "../../hooks/lib/active-context.ts";
+import { BOARD_TOPICS } from "../helpers/board-topics.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -120,6 +121,7 @@ function quietCard(e: StoreEnv, title: string): string {
   setSystemTime(new Date(T0));
   const id = card(e.vault, title);
   runBoardDreamStep({
+    topics: BOARD_TOPICS,
     dream: TEST_DREAM,
     boardHost: BOARD_HOST,
     place: testPlace(),
@@ -227,6 +229,7 @@ function oldCard(e: StoreEnv, title: string): string {
 /** The dream step 31 days after T0: it raises a question on every card quiet since T0. */
 function dreamStep(e: StoreEnv): void {
   runBoardDreamStep({
+    topics: BOARD_TOPICS,
     dream: TEST_DREAM,
     boardHost: BOARD_HOST,
     place: testPlace(),

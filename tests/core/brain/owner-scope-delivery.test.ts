@@ -22,7 +22,7 @@ import { GATE_MODE } from "../../../src/core/integrity/stamp.ts";
 import { renderActive } from "../../../src/core/rules/active.ts";
 import { anticipatoryCachePath } from "../../../src/core/delivery/anticipatory-cache.ts";
 import { packContext } from "../../../src/core/delivery/context-pack.ts";
-import { renderDigest } from "../../../src/core/delivery/digest.ts";
+import { renderDigest } from "../../helpers/topic-review.ts";
 import { buildMorningBrief } from "../../../src/core/brain/temporal/morning-brief.ts";
 import { brainConfigPath, brainDirs } from "../../../src/core/brain/paths.ts";
 import { buildPreCompressPack } from "../../../src/core/delivery/pre-compress-pack.ts";

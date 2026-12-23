@@ -51,6 +51,7 @@ import {
 } from "./fixtures/dream-operations.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { TEST_WORK } from "../../helpers/dream-queue-fixtures.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 let env: OpsEnv | undefined;
 afterEach(() => {
@@ -89,6 +90,7 @@ async function serveOn(
     vault: null,
     now: Date.now(),
     work: TEST_WORK,
+    boardTopics: BOARD_TOPICS,
     boardHost: BOARD_HOST,
   });
 }
@@ -280,6 +282,7 @@ describe("the serve reads the log when the item is handed (part B step 3)", () =
           boardHost: BOARD_HOST,
           place: testPlace(),
           work: TEST_WORK,
+          boardTopics: BOARD_TOPICS,
         },
       ) === null;
     const original = provenance.readSessionTurns;
@@ -325,12 +328,12 @@ describe("the apply takes the turns from the reads made before the pass (part B 
     expect([bare.applied, bare.failed.length]).toEqual([[], 1]);
     expect(bare.failed[0]!.reason).not.toContain("passport");
     expect(itemsOf(e).map((i) => i.state)).toEqual(["accepted"]);
-    expect([...readLocal(e.store()).fold.cards.values()]).toEqual([]);
+    expect([...readLocal(e.store(), BOARD_TOPICS.foldTopics).fold.cards.values()]).toEqual([]);
     await boardPass(e);
     expect(itemsOf(e).map((i) => [i.state, i.applied?.effects.length])).toEqual([["finished", 1]]);
-    expect([...readLocal(e.store()).fold.cards.values()].map((c) => c.title)).toEqual([
-      "Renew the passport",
-    ]);
+    expect(
+      [...readLocal(e.store(), BOARD_TOPICS.foldTopics).fold.cards.values()].map((c) => c.title),
+    ).toEqual(["Renew the passport"]);
   });
 
   test("a log rewritten after the answer: rejected:log-changed, nothing written, and the turns are offered again", async () => {
@@ -342,7 +345,7 @@ describe("the apply takes the turns from the reads made before the pass (part B 
     await boardPass(e);
     const items = itemsOf(e);
     expect(items[0]!.applied?.effects).toEqual(["rejected:log-changed"]);
-    expect([...readLocal(e.store()).fold.cards.values()]).toEqual([]);
+    expect([...readLocal(e.store(), BOARD_TOPICS.foldTopics).fold.cards.values()]).toEqual([]);
     expect(ledgerOf(e, path)?.completed).toBeNull();
     expect(items.map((i) => [i.body.occurrence, i.state])).toEqual([
       ["0-1", "finished"],

@@ -189,6 +189,7 @@ export function foldDreamOwner(input: Iterable<StoreRecord>): DreamOwnerState {
         since = record;
         via = "release";
         released = record;
+        forced = false;
       } else if (open !== null && record.body["request"] === open.id) {
         take(record, "release", open.device, open.agent);
         requests.set(open.device, { id: open.id, outcome: "granted" });

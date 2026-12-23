@@ -44,6 +44,7 @@ import type {
   NoteAttributePolicy,
   NoteRootsPolicy,
   NoteTargetPolicy,
+  NoteViewGuardPolicy,
   PendingPageResolutionPolicy,
   PendingResolutionPolicy,
   PendingSignalReads,
@@ -72,11 +73,7 @@ import type {
   SourceReadPort,
 } from "../../core/brain/portability/index.ts";
 import type { BacklinkIndexPort, OrphanSessionPort } from "../../core/brain/link-graph/index.ts";
-import type {
-  RuleCallerPort,
-  RulesDreamScanGroup,
-  RulesSignalsGroup,
-} from "../../core/rules/index.ts";
+import type { RuleCallerPort, RulesDreamScanGroup } from "../../core/rules/index.ts";
 
 import { CliError, parseFlags, type FlagsSchema } from "../argparse.ts";
 import {
@@ -265,7 +262,12 @@ export function usageError(message: string): number {
   return 2;
 }
 export { ISO_8601_RE, parseOptionalIsoDate } from "../coerce.ts";
-export { NO_VAULT_ERROR, normalizeFlagString, resolveOptionalVault } from "../helpers.ts";
+export {
+  assertDestinationOutsideView,
+  NO_VAULT_ERROR,
+  normalizeFlagString,
+  resolveOptionalVault,
+} from "../helpers.ts";
 
 export { BRAIN_HELP, MAINTENANCE_USAGE, VERB_HELP } from "./help-text.ts";
 
@@ -309,6 +311,12 @@ export async function sessionSubmitOperations(): Promise<SessionSubmitPolicy> {
     .openClaims()
     .groups("schemaPack");
   return { checkWriteBinding, loadSchemaPack: claims.loadSchemaPack };
+}
+
+/** The view folder guard of a command that writes a path its input names. */
+export async function viewGuardOperations(): Promise<NoteViewGuardPolicy> {
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("gates");
+  return { viewFolderRefusalWith: rules.viewFolderRefusalWith };
 }
 
 /** The view folder guard, the owner gate and the review disposition of a note write. */
@@ -446,7 +454,7 @@ export async function noteLifecycleOperations(): Promise<
   };
 }
 
-/** The record views, the notes operations and the link graph operations the doctor pass reads. */
+/** What the doctor pass reads; the work of the queue is registered, the topics before the board. */
 export async function doctorReadOperations(): Promise<
   BasenameReadPolicy &
     RetiredReadPolicy &
@@ -460,8 +468,10 @@ export async function doctorReadOperations(): Promise<
     DreamStatusOperations["settings"]
 > {
   const { openDream } = await import("../../core/dream/index.ts");
-  const { loadDreamStatusOperations } = await openDream().operations();
-  const { decisions, settings } = await loadDreamStatusOperations();
+  const { openTopics } = await import("../../core/topics/index.ts");
+  await (await openTopics().work()).registerTopicWork();
+  await import("../../core/upkeep/maintenance/board-dream-work.ts");
+  const dream = await (await openDream().operations()).loadDreamStatusOperations();
   const rules = await (
     await import("../../core/rules/index.ts")
   )
@@ -500,11 +510,11 @@ export async function doctorReadOperations(): Promise<
     pageIdToPath: notes.pageIdToPath,
     reportMergeChain: notes.reportMergeChain,
     markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR,
-    decisionModelModeFor: decisions.decisionModelModeFor,
-    decisionThresholdsPathFor: decisions.decisionThresholdsPathFor,
-    mayShareRecord: decisions.mayShareRecord,
-    resolveDecisionModelConfig: decisions.resolveDecisionModelConfig,
-    loadBrainConfig: settings.loadBrainConfig,
+    decisionModelModeFor: dream.decisions.decisionModelModeFor,
+    decisionThresholdsPathFor: dream.decisions.decisionThresholdsPathFor,
+    mayShareRecord: dream.decisions.mayShareRecord,
+    resolveDecisionModelConfig: dream.decisions.resolveDecisionModelConfig,
+    loadBrainConfig: dream.settings.loadBrainConfig,
   };
 }
 
@@ -708,6 +718,7 @@ export async function graphImportOperations(): Promise<GraphImportPolicy> {
     ...(await vaultMapOperations()),
     getBrainSettingAt: settings.getBrainSettingAt,
     carryOverBrainSetting: settings.carryOverBrainSetting,
+    ...(await viewGuardOperations()),
   };
 }
 
@@ -717,6 +728,7 @@ export async function packInstallOperations(): Promise<PackInstallPolicy> {
   return {
     ...(await openRulePolicy()),
     ...(await packReadOperations()),
+    ...(await viewGuardOperations()),
     BrainCollisionError: rules.BrainCollisionError,
     noRevisionRewind: rules.noRevisionRewind,
     writePreferenceTxn: rules.writePreferenceTxn,

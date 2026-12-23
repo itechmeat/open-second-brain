@@ -40,7 +40,7 @@ export const BOARD_DOOR_CONSTANTS: ReadonlyArray<string> = [
 /** The types the door forwards, by the file that declares each. */
 export const BOARD_DOOR_TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
   "./actions.ts": ["BoardActionAnswer", "BoardActionContext", "BoardActionRequest"],
-  "./board-item-spec.ts": ["BoardDreamFunctions"],
+  "./board-item-spec.ts": ["BoardDreamFunctions", "BoardTopicReads"],
   "./board-names.ts": ["BoardFamilyChoice", "BoardFamilyNames"],
   "./board-pages.ts": [
     "BoardHtmlPublication",
@@ -53,8 +53,9 @@ export const BOARD_DOOR_TYPES: Readonly<Record<string, ReadonlyArray<string>>> =
     "OpenerProgram",
   ],
   "./constants.ts": ["BoardAction", "BoardColumn", "BoardSlice"],
-  "./dream-step.ts": ["BoardDreamInputs", "QuietQuestion", "QuietReader"],
+  "./dream-step.ts": ["BoardDreamInputs", "BoardDreamTopics", "QuietQuestion", "QuietReader"],
   "./export.ts": ["ExportFormat"],
+  "./fold-types.ts": ["BoardTopicFold"],
   "./intake.ts": ["SessionIntakeSource"],
   "./machine-settings.ts": ["BoardOpenCommand"],
   "./projection.ts": [
@@ -67,6 +68,7 @@ export const BOARD_DOOR_TYPES: Readonly<Record<string, ReadonlyArray<string>>> =
   "./provenance.ts": ["SessionTurnsRead"],
   "./read.ts": ["BoardStoreChoice", "BoardStoreSource"],
   "./render-text.ts": ["TextItem"],
+  "./route-completion.ts": ["BoardTopicCompletion"],
   "./session-block.ts": ["SessionBoardSource"],
   "./show-answer.ts": ["BoardReadContext", "BoardShowRequest"],
 };

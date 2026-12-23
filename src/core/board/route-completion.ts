@@ -46,7 +46,12 @@ import {
   ObligationOccurrenceDone,
 } from "../commitments/obligations.ts";
 import { fulfillPledge, PledgeAlreadyFulfilledError, PledgeError } from "../commitments/pledges.ts";
-import { MissingOperationError, requireBoardHost, type BoardHost } from "../paths/index.ts";
+import {
+  MissingOperationError,
+  requireBoardHost,
+  requirePolicyOperations,
+  type BoardHost,
+} from "../paths/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { AUTHORITY_FIELD, type Authority } from "../store/constants.ts";
 import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
@@ -55,10 +60,7 @@ import { laneVaultRoot } from "../store/lane-pages.ts";
 import { LaneEntryChangedError, LaneWriteNotAppliedError } from "../store/lane-standing.ts";
 import { assertStoreIdentityForWrite } from "../store/store-identity.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { TOPIC_MILESTONE_DONE_KIND, TOPIC_STREAM } from "../topics/constants.ts";
-import { readTopics, readTopicsOf } from "../topics/read.ts";
-import { topicBodyRejection } from "../topics/records.ts";
-import { topicsUnreadable, writeTopicEvents } from "../topics/write.ts";
+import type { TopicsGroupsOf } from "../topics/index.ts";
 import {
   BOARD_DONE_KIND,
   CARD_CLOSE_KIND,
@@ -71,6 +73,8 @@ import {
   REFUSAL_NEEDS_PRIVATE,
   REFUSAL_STORE_INCOMPLETE,
   REFUSAL_UNKNOWN_TARGET,
+  TOPIC_MILESTONE_DONE_KIND,
+  TOPIC_STREAM,
 } from "./constants.ts";
 import { foldBoard } from "./fold.ts";
 import { groupHeads } from "./heads.ts";
@@ -98,6 +102,21 @@ export const REFUSAL_NOT_APPLIED = "not-applied";
  */
 export const REFUSAL_NEEDS_EVIDENCE = "needs-evidence";
 
+/** The functions of the topics a milestone is completed with, from the groups `reads` and `writes`. */
+export type BoardTopicCompletion = Pick<
+  TopicsGroupsOf<"reads" | "writes">,
+  "readTopics" | "readTopicsOf" | "topicBodyRejection" | "topicsUnreadable" | "writeTopicEvents"
+>;
+
+/** The members of {@link BoardTopicCompletion}, checked by name. */
+export const BOARD_TOPIC_COMPLETION = Object.freeze([
+  "readTopics",
+  "readTopicsOf",
+  "topicBodyRejection",
+  "topicsUnreadable",
+  "writeTopicEvents",
+] as const satisfies ReadonlyArray<keyof BoardTopicCompletion>);
+
 export interface CompleteItemOptions {
   /** `human` for the CLI, `agent` for a tool. */
   readonly actor: "human" | "agent";
@@ -110,6 +129,8 @@ export interface CompleteItemOptions {
   readonly boardHost: Pick<BoardHost, "agentName">;
   /** The configured store, and the configuration every record of the completion is written under. */
   readonly source: BoardStoreSource;
+  /** What the completion of a milestone reads and writes of the topics. */
+  readonly topics: BoardTopicCompletion;
   /** The store handle for the milestone and the board's records; the store of `source` when absent. */
   readonly store?: StoreHandle;
 }
@@ -251,6 +272,8 @@ function completeMilestone(
   options: CompleteItemOptions,
   agent: string,
 ): CompleteItemAnswer {
+  const { readTopics, readTopicsOf, topicBodyRejection, topicsUnreadable, writeTopicEvents } =
+    options.topics;
   const read =
     options.store === undefined
       ? readTopics(options.source.configPath)
@@ -298,7 +321,11 @@ function completeMilestone(
           topic: owner,
           agent,
           body: full,
-          private: read.fold.topics.get(owner)?.private === true || found.private,
+          // `topic` is where the owner resolves to: a private one keeps the evidence.
+          private:
+            read.fold.topics.get(owner)?.private === true ||
+            topic?.private === true ||
+            found.private,
         },
       ],
       stamped,
@@ -322,6 +349,7 @@ function completeCard(
 ): CompleteItemAnswer {
   const read = readBoardRecords(store);
   const fold = foldBoard(read.placed, {
+    foldTopics: options.source.foldTopics,
     inboxExpiryDays: read.inboxExpiryDays,
     device: store.device,
   });
@@ -423,6 +451,7 @@ export function completeItem(
 ): CompleteItemAnswer {
   const host = requireBoardHost(options.boardHost, "completeItem", ["agentName"]);
   const source = requireBoardStoreSource(options.source, "completeItem", ["look", "openWriter"]);
+  requirePolicyOperations(options.topics, BOARD_TOPIC_COMPLETION, "completeItem");
   if (privateWithheld()) return { refused: REFUSAL_LOCAL_ONLY };
   const store = options.store ?? configuredBoardStore(source);
   if (store === null || !boardHeld(store)) return { refused: REFUSAL_NEEDS_PRIVATE };

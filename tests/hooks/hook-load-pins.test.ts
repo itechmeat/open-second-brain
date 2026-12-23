@@ -198,9 +198,9 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "active-inject",
     event: "SessionStart",
-    pin: 825,
+    pin: 826,
     base: 930,
-    decisionPin: 827,
+    decisionPin: 828,
     reaches: CLAIMS_DOOR,
     rendersMemory: true,
     indexed: true,

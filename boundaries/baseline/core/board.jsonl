@@ -320,7 +320,6 @@
 {"rule":"D1","file":"tests/core/brain/digest-board.test.ts","target":"src/core/board/dream-step.ts"}
 {"rule":"D1","file":"tests/core/brain/doctor/board-check.test.ts","target":"src/core/board/capture-health.ts"}
 {"rule":"D1","file":"tests/core/brain/doctor/board-check.test.ts","target":"src/core/board/constants.ts"}
-{"rule":"D1","file":"tests/core/brain/dream-queue/surface-registrations.test.ts","target":"src/core/board/board-item-spec.ts"}
 {"rule":"D1","file":"tests/core/brain/session-lifecycle-paths.test.ts","target":"src/core/board/read.ts"}
 {"rule":"D1","file":"tests/core/brain/session-lifecycle-paths.test.ts","target":"src/core/board/session-paths.ts"}
 {"rule":"D1","file":"tests/core/brain/sessions/detect-head.test.ts","target":"src/core/board/provenance.ts"}

@@ -22,6 +22,7 @@ import {
 } from "../helpers/dream-queue-fixtures.ts";
 import { closedFixture, type ClosedFixture } from "../core/topics/fixtures/closed-fixture.ts";
 import { testDreamExecutor, testDreamOperations } from "../helpers/dream-operations.ts";
+import { BOARD_TOPICS } from "../helpers/board-topics.ts";
 
 let f: ClosedFixture;
 let ops: FixtureOperations;
@@ -77,6 +78,7 @@ function open(batch: number | undefined, itemBudget = 50) {
   });
   const opened = openDreamExecutor({
     preferencePageProse: testDreamOperations.preferencePageProse,
+    boardTopics: BOARD_TOPICS,
     dream: testDreamExecutor,
     env: { [DREAM_RUN_ENV]: run.record.run, [DREAM_TOKEN_ENV]: run.token },
     configPath: f.configPath,

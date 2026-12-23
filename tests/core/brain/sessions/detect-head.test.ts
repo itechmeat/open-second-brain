@@ -52,6 +52,7 @@ import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { BOARD_HOST } from "../../../../src/core/install/board-host.ts";
 import { stampReads, searchOperations } from "../../../helpers/search-ports.ts";
+import { BOARD_FOLD } from "../../../helpers/board-topics.ts";
 
 let tmp: string;
 let sandbox: GitSandbox | undefined;
@@ -202,6 +203,7 @@ describe("the head reaches the consumer", () => {
     writeVaultPointer(cafe, e.vault);
     const path = claudeMetadataLog(home, "s-meta", cafe, 1);
     const found = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store: configuredBoardStore(OWN_STORE)!,
@@ -540,6 +542,7 @@ describe("the head reader keeps the former first-line reader's cases", () => {
       1,
     );
     const found = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store: configuredBoardStore(OWN_STORE)!,

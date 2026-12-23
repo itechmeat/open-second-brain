@@ -48,6 +48,8 @@
 {"rule":"D1","file":"tests/contract/dream-place.test.ts","target":"src/core/dream/trigger/outcome.ts"}
 {"rule":"D1","file":"tests/contract/dream-place.test.ts","target":"src/core/dream/trigger/record.ts"}
 {"rule":"D1","file":"tests/contract/dream-place.test.ts","target":"src/core/dream/trigger/status.ts"}
+{"rule":"D1","file":"tests/contract/topics-operations.test.ts","target":"src/core/dream/queue/queue.ts"}
+{"rule":"D1","file":"tests/contract/topics-two-vaults.test.ts","target":"src/core/dream/queue/constants.ts"}
 {"rule":"D1","file":"tests/core/board/dream-candidates-pointer.test.ts","target":"src/core/dream/queue/operations.ts"}
 {"rule":"D1","file":"tests/core/board/dream-candidates-pointer.test.ts","target":"src/core/dream/queue/queue.ts"}
 {"rule":"D1","file":"tests/core/board/dream-capture-off.test.ts","target":"src/core/dream/queue/queue.ts"}
@@ -204,7 +206,6 @@
 {"rule":"D1","file":"tests/core/brain/dream-queue/take-concurrency.test.ts","target":"src/core/dream/queue/queue.ts"}
 {"rule":"D1","file":"tests/core/brain/dream-queue/waiting-reasons.test.ts","target":"src/core/dream/queue/agent-config.ts"}
 {"rule":"D1","file":"tests/core/brain/dream-queue/waiting-reasons.test.ts","target":"src/core/dream/queue/agent-verified.ts"}
-{"rule":"D1","file":"tests/core/brain/dream-queue/waiting-reasons.test.ts","target":"src/core/dream/queue/decision-executor.ts"}
 {"rule":"D1","file":"tests/core/brain/dream-queue/waiting-reasons.test.ts","target":"src/core/dream/queue/queue.ts"}
 {"rule":"D1","file":"tests/core/brain/dream-queue/waiting-reasons.test.ts","target":"src/core/dream/queue/status-view.ts"}
 {"rule":"D1","file":"tests/core/brain/dream-queue/waiting-reasons.test.ts","target":"src/core/dream/trigger/outcome.ts"}
@@ -315,6 +316,7 @@
 {"rule":"D1","file":"tests/core/topics/front-doors.test.ts","target":"src/core/dream/owner/owner.ts"}
 {"rule":"D1","file":"tests/core/topics/planning-queue.test.ts","target":"src/core/dream/owner/owner.ts"}
 {"rule":"D1","file":"tests/core/topics/planning-queue.test.ts","target":"src/core/dream/queue/queue.ts"}
+{"rule":"D1","file":"tests/core/topics/planning-refusals.test.ts","target":"src/core/dream/queue/queue.ts"}
 {"rule":"D1","file":"tests/core/topics/question-reader.test.ts","target":"src/core/dream/queue/fold.ts"}
 {"rule":"D1","file":"tests/core/topics/question-reader.test.ts","target":"src/core/dream/queue/operations.ts"}
 {"rule":"D1","file":"tests/core/topics/question-reader.test.ts","target":"src/core/dream/queue/queue.ts"}

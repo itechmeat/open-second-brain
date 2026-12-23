@@ -38,14 +38,18 @@ import {
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import { heldPartitionsChecked, type StoreHandle } from "../store/store-open.ts";
-import { TOPIC_STREAM } from "../topics/constants.ts";
 import {
   BOARD_INBOX_EXPIRY_DAYS_DEFAULT,
   MissingOperationError,
   requirePolicyOperations,
 } from "../paths/index.ts";
-import { BOARD_NEEDS_PRIVATE, BOARD_STREAM, REFUSAL_LOCAL_ONLY } from "./constants.ts";
-import { foldBoard, type BoardFold, type BoardPlacedRecord } from "./fold.ts";
+import {
+  BOARD_NEEDS_PRIVATE,
+  BOARD_STREAM,
+  REFUSAL_LOCAL_ONLY,
+  TOPIC_STREAM,
+} from "./constants.ts";
+import { foldBoard, type BoardFold, type BoardPlacedRecord, type BoardTopicFold } from "./fold.ts";
 
 export { BOARD_NEEDS_PRIVATE };
 
@@ -120,9 +124,10 @@ export type ConfiguredBoardStoreLook =
 
 /**
  * The configured store of one call, made by the caller for one
- * configuration. It reads nothing until one of its functions is called.
+ * configuration, and the fold of the topics that every read of the board
+ * needs. It reads nothing until one of its functions is called.
  */
-export interface BoardStoreSource {
+export interface BoardStoreSource extends BoardTopicFold {
   /** A read-only look: the handle, none, or the error of a store or a device id that cannot be read. */
   readonly look: () => ConfiguredBoardStoreLook;
   /** The store opened for a write of `vault`, its identity checked, or `null` when there is none. */
@@ -136,10 +141,14 @@ export interface BoardStoreSource {
   readonly configPath: string | undefined;
 }
 
-/** The configuration of a call that already has its store: a source, or the path itself. */
+/** The configuration of a call that already has its store: a source, or the path and the topic fold. */
 export type BoardConfiguration =
-  | { readonly source: BoardStoreSource; readonly configPath?: undefined }
-  | { readonly configPath: string | undefined; readonly source?: undefined };
+  | {
+      readonly source: BoardStoreSource;
+      readonly configPath?: undefined;
+      readonly foldTopics?: undefined;
+    }
+  | (BoardTopicFold & { readonly configPath: string | undefined; readonly source?: undefined });
 
 /** The store of a call: a source, with or without an open handle, or a handle and its configuration. */
 export type BoardStoreTarget =
@@ -148,17 +157,22 @@ export type BoardStoreTarget =
       /** The handle to use instead of the store the source looks at (design D26). */
       readonly store?: StoreHandle;
       readonly configPath?: undefined;
+      readonly foldTopics?: undefined;
     }
-  | {
+  | (BoardTopicFold & {
       readonly store: StoreHandle;
       readonly configPath: string | undefined;
       readonly source?: undefined;
-    };
+    });
 
-/** The store of a call that hands no configuration on: an open handle is enough. */
+/** The store of a call that hands no configuration on: an open handle and the topic fold are enough. */
 export type BoardStoreChoice =
-  | { readonly source: BoardStoreSource; readonly store?: StoreHandle }
-  | { readonly store: StoreHandle; readonly source?: undefined };
+  | {
+      readonly source: BoardStoreSource;
+      readonly store?: StoreHandle;
+      readonly foldTopics?: undefined;
+    }
+  | (BoardTopicFold & { readonly store: StoreHandle; readonly source?: undefined });
 
 /** The functions of a {@link BoardStoreSource}. */
 export type BoardStoreMember = "look" | "openWriter" | "root";
@@ -174,7 +188,7 @@ export function requireBoardStoreSource(
       `${operation} requires the source of the store from its caller`,
     );
   }
-  requirePolicyOperations(source, members, operation);
+  requirePolicyOperations(source, [...members, "foldTopics"], operation);
   if (!("configPath" in source)) {
     throw new MissingOperationError(
       `${operation} requires configPath from the source of the store`,
@@ -187,6 +201,8 @@ export function requireBoardStoreSource(
 export function requireBoardStoreChoice(target: BoardStoreChoice, operation: string): void {
   if (target.source !== undefined || target.store === undefined) {
     requireBoardStoreSource(target.source, operation, ["look"]);
+  } else {
+    requirePolicyOperations(target, ["foldTopics"], operation);
   }
 }
 
@@ -200,6 +216,8 @@ export function requireBoardStoreTarget(
     requireBoardStoreSource(target.source, operation, members);
   } else if (!("configPath" in target)) {
     throw new MissingOperationError(`${operation} requires configPath beside an open store`);
+  } else {
+    requirePolicyOperations(target, ["foldTopics"], operation);
   }
 }
 
@@ -214,9 +232,19 @@ export function boardConfigPath(target: BoardConfiguration | BoardStoreTarget): 
   return target.source === undefined ? target.configPath : target.source.configPath;
 }
 
+/** The fold of the topics of a checked call. */
+export function boardTopicFoldOf(
+  target: BoardConfiguration | BoardStoreChoice | BoardStoreTarget,
+): BoardTopicFold["foldTopics"] {
+  return target.source === undefined ? target.foldTopics : target.source.foldTopics;
+}
+
 /** The store of a checked call alone, to hand on to another entry. */
 export function boardTargetOf(target: BoardStoreTarget): BoardStoreTarget {
-  if (target.source === undefined) return { store: target.store, configPath: target.configPath };
+  if (target.source === undefined) {
+    const { store, configPath, foldTopics } = target;
+    return { store, configPath, foldTopics };
+  }
   return target.store === undefined
     ? { source: target.source }
     : { source: target.source, store: target.store };
@@ -249,7 +277,7 @@ const storeOfLook = (look: ConfiguredBoardStoreLook): StoreHandle | null => {
  * that exists and cannot be inspected throws its own error: no caller
  * answers it as "no store" (lead ruling on the review of WP2, finding 3).
  */
-export function configuredBoardStore(source: BoardStoreSource): StoreHandle | null {
+export function configuredBoardStore(source: Pick<BoardStoreSource, "look">): StoreHandle | null {
   return storeOfLook(source.look());
 }
 
@@ -308,16 +336,23 @@ export function readBoardFold(vault: string | null, options: BoardStoreChoice): 
   void vault;
   requireBoardStoreChoice(options, "readBoardFold");
   if (privateWithheld()) return { refused: REFUSAL_LOCAL_ONLY };
+  const foldTopics = boardTopicFoldOf(options);
   let store = options.store ?? null;
   if (options.store === undefined) {
     const look = lookAtConfiguredBoardStore(options.source!);
-    if ("error" in look) return { fold: foldBoard([]), unreadable: [BOARD_UNREADABLE_STORE] };
+    if ("error" in look)
+      return { fold: foldBoard([], { foldTopics }), unreadable: [BOARD_UNREADABLE_STORE] };
     store = look.store;
   }
-  if (store === null || !boardHeld(store)) return { fold: foldBoard([]), unreadable: [] };
+  if (store === null || !boardHeld(store))
+    return { fold: foldBoard([], { foldTopics }), unreadable: [] };
   const read = readBoardRecords(store);
   return {
-    fold: foldBoard(read.placed, { inboxExpiryDays: read.inboxExpiryDays, device: store.device }),
+    fold: foldBoard(read.placed, {
+      foldTopics,
+      inboxExpiryDays: read.inboxExpiryDays,
+      device: store.device,
+    }),
     unreadable: read.unreadable,
   };
 }

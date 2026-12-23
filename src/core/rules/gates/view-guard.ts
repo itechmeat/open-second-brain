@@ -4,40 +4,41 @@
  * view module re-exports the public names and keeps the host wrappers.
  */
 
-import { posix } from "node:path";
+import { existsSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 
-import { inVault } from "../../fs/index.ts";
+import { inVault, landingPath } from "../../fs/index.ts";
 import { configuredViewTargetDirWith, type PlatformDirsEnv } from "../../paths/index.ts";
 import { syncConflictOriginalName } from "../../brain/ledger-shards.ts";
-import { isBoardFamilyPath } from "./view-board.ts";
+import { isBoardFamilyPath, openedSpellings } from "./view-board.ts";
 import { isRetiringPageShape } from "./view-paths.ts";
 import {
+  LEGACY_VIEW_DEFAULT_DIR,
+  VIEW_DECISIONS_DIR,
   VIEW_DECISIONS_PAGE,
+  VIEW_DEFAULT_DIR,
   VIEW_HISTORY_DIR,
   VIEW_PAGE_EXT,
   VIEW_PROJECTS_DIR,
   VIEW_PULSE_PAGE,
   VIEW_REPORTS_DIR,
+  VIEW_RULES_PAGE,
   VIEW_SOURCES_DIR,
   VIEW_TEMP_PREFIX,
   VIEW_TOPICS_DIR,
   VIEW_ABOUT_ME_PAGE,
 } from "./view-names.ts";
 
-/** Case folding of the filesystems that ignore case by default. */
-function fold(path: string): string {
-  return process.platform === "win32" || process.platform === "darwin" ? path.toLowerCase() : path;
-}
-
 export { inVault };
 
-const PAGE_STEMS = [VIEW_ABOUT_ME_PAGE, VIEW_DECISIONS_PAGE, VIEW_PULSE_PAGE].map((page) =>
-  page.slice(0, -VIEW_PAGE_EXT.length),
+const PAGE_STEMS = [VIEW_ABOUT_ME_PAGE, VIEW_RULES_PAGE, VIEW_DECISIONS_PAGE, VIEW_PULSE_PAGE].map(
+  (page) => page.slice(0, -VIEW_PAGE_EXT.length),
 );
 
 /** The view writer's folders. */
 const VIEW_DIRS: ReadonlySet<string> = new Set([
   VIEW_HISTORY_DIR,
+  VIEW_DECISIONS_DIR,
   VIEW_TOPICS_DIR,
   VIEW_PROJECTS_DIR,
   VIEW_REPORTS_DIR,
@@ -60,6 +61,7 @@ const INSTEAD: Readonly<Record<string, string>> = Object.freeze({
 
 /** Folders a user's own notes may share with a view at the vault root. */
 const SHARED_ROOT_DIRS: ReadonlySet<string> = new Set([
+  VIEW_DECISIONS_DIR,
   VIEW_TOPICS_DIR,
   VIEW_PROJECTS_DIR,
   VIEW_REPORTS_DIR,
@@ -81,7 +83,7 @@ function withoutCopyMarker(path: string): string {
 
 /**
  * Whether `path`, under a top folder a view at the vault root shares with
- * the user's notes (`topics/`, `reports/`, `sources/`), is the view's: a
+ * the user's notes (`decisions/`, `topics/`, `reports/`, `sources/`), is the view's: a
  * page the renderer writes, a sync tool's conflict copy of one, a writer
  * temp file in a topic folder, or (with `container`) the shared folder or
  * a topic folder itself. A user's own `topics/plan.md` stays theirs.
@@ -113,6 +115,25 @@ function isViewName(name: string): boolean {
   );
 }
 
+/** A week page of the history folder, in one case: the year, then the week. */
+const HISTORY_PAGE_RE = new RegExp(`^${VIEW_HISTORY_DIR}/\\d{4}-w\\d{2}\\${VIEW_PAGE_EXT}$`, "u");
+
+/**
+ * Whether `inside`, a comparable path below the view folder, names a page
+ * whose edits the view reads, a sync tool's conflict copy of one or a
+ * writer temp file. A user's own `history/plan.md` or `rules (chess).md`
+ * is none: the view never reads it.
+ */
+function isEditablePage(inside: string): boolean {
+  if (basename(inside).startsWith(VIEW_TEMP_PREFIX)) return true;
+  const page = withoutCopyMarker(inside);
+  return (
+    PAGE_STEMS.some((stem) => page === `${stem}${VIEW_PAGE_EXT}`) ||
+    HISTORY_PAGE_RE.test(page) ||
+    isRetiringPageShape(page)
+  );
+}
+
 /**
  * Whether the vault-relative `relPath` is in the view folder `viewRel`
  * (from {@link viewFolderInVault}). With `container`, a folder that holds
@@ -123,17 +144,94 @@ export function isInViewFolder(
   relPath: string,
   opts: { readonly container?: boolean } = {},
 ): boolean {
-  const path = fold(posix.normalize(relPath)).replace(/\/+$/, "");
-  const view = fold(viewRel);
-  if (view === "" || view === ".") {
+  const views = openedSpellings(viewRel);
+  return [...openedSpellings(relPath)].some((path) =>
+    [...views].some((view) => isInFolderSpelled(view, path, opts)),
+  );
+}
+
+/** {@link isInViewFolder} for one comparable spelling of the folder and of the path. */
+function isInFolderSpelled(
+  view: string,
+  path: string,
+  opts: { readonly container?: boolean },
+): boolean {
+  if (view === "") {
     // The board family's names are the view's at the root (design D13 "Owned names").
-    if (isBoardFamilyPath("", relPath)) return true;
+    if (isBoardFamilyPath("", path)) return true;
     const top = path.split("/")[0] ?? "";
     if (SHARED_ROOT_DIRS.has(top)) return isSharedRootViewPath(path, opts.container === true);
     return isViewName(top);
   }
   if (path === view || path.startsWith(`${view}/`)) return true;
   return opts.container === true && (path === "" || view.startsWith(`${path}/`));
+}
+
+/** What the view folder guard is asked about a path. */
+export interface ViewFolderQuery {
+  /** A folder that holds the view folder counts too. */
+  readonly container?: boolean;
+  /**
+   * Only a page whose edits count as the owner's: neither a board file,
+   * which the view never reads, nor a note of the user's own in the folder.
+   */
+  readonly editable?: boolean;
+}
+
+/**
+ * `relPath` relative to the view folder that owns it, or `null` when none
+ * does. Two places besides the configured folder in the vault count: a
+ * vault that itself lies in the view folder, and the default folder's
+ * earlier name while the next pass would still rename it to the default
+ * one (`view/default-folder.ts`), which makes its pages the view's.
+ */
+function pathInView(
+  vault: string,
+  relPath: string,
+  dir: string | null,
+  opts: ViewFolderQuery,
+): string | null {
+  if (dir === null) return null;
+  const inside = pathInFolder(vault, relPath, dir, opts);
+  if (inside !== null || basename(dir) !== VIEW_DEFAULT_DIR || existsSync(dir)) return inside;
+  const earlier = join(dirname(dir), LEGACY_VIEW_DEFAULT_DIR);
+  return existsSync(earlier) ? pathInFolder(vault, relPath, earlier, opts) : null;
+}
+
+/** {@link pathInView} for the one view folder `dir`, inside the vault or around it. */
+function pathInFolder(
+  vault: string,
+  relPath: string,
+  dir: string,
+  opts: ViewFolderQuery,
+): string | null {
+  const viewRel = inVault(vault, dir);
+  if (viewRel !== null) {
+    return isInViewFolder(viewRel, relPath, opts) ? spelledInside(viewRel, relPath) : null;
+  }
+  const above = inVault(dir, vault);
+  const path = above === null ? null : `${above}/${relPath}`;
+  return path !== null && isInViewFolder("", path, opts) ? spelledInside("", path) : null;
+}
+
+/** {@link pathInView} of the place `relPath` reaches through the links on its way, itself included. */
+function landingInView(
+  vault: string,
+  relPath: string,
+  dir: string | null,
+  opts: ViewFolderQuery,
+): string | null {
+  if (dir === null || relPath === "") return null;
+  const landing = landingPath(join(vault, relPath));
+  if (landing === join(landingPath(vault), relPath)) return null;
+  return pathInView(dirname(landing), basename(landing), dir, opts);
+}
+
+/** The comparable spelling of `relPath` below the view folder `viewRel` that holds it. */
+function spelledInside(viewRel: string, relPath: string): string {
+  const path = [...openedSpellings(relPath)].at(-1)!;
+  const view = [...openedSpellings(viewRel)].at(-1)!;
+  return view === "" ? path : path.slice(view.length + 1);
 }
 
 /**
@@ -146,12 +244,14 @@ export function viewFolderRefusalFor(
   relPath: string,
   surface: string,
   dir: string | null,
-  opts: { readonly container?: boolean } = {},
+  opts: ViewFolderQuery = {},
 ): string | null {
-  const viewRel = inVault(vault, dir);
-  if (viewRel === null || !isInViewFolder(viewRel, relPath, opts)) return null;
+  const inside = pathInView(vault, relPath, dir, opts) ?? landingInView(vault, relPath, dir, opts);
+  if (inside === null) return null;
+  if (opts.editable === true && !isEditablePage(inside)) return null;
   const refusal = `the human view folder is written by the view writer only, not via ${surface}: ${relPath}`;
-  const instead = INSTEAD[viewFolderOf(viewRel, relPath) ?? ""];
+  const top = inside.split("/")[0] ?? "";
+  const instead = inside.includes("/") && VIEW_DIRS.has(top) ? INSTEAD[top] : undefined;
   return instead === undefined ? refusal : `${refusal}; ${instead}`;
 }
 
@@ -161,7 +261,7 @@ export function viewFolderRefusalWith(
   relPath: string,
   surface: string,
   platformDirsEnv: PlatformDirsEnv,
-  opts: { readonly container?: boolean; readonly configPath?: string } = {},
+  opts: ViewFolderQuery & { readonly configPath?: string } = {},
 ): string | null {
   let dir: string | null;
   try {
@@ -173,13 +273,4 @@ export function viewFolderRefusalWith(
     );
   }
   return viewFolderRefusalFor(vault, relPath, surface, dir, opts);
-}
-
-/** The view folder (`topics`, `history`, ...) a vault-relative path inside the view sits in. */
-function viewFolderOf(viewRel: string, relPath: string): string | null {
-  const path = fold(posix.normalize(relPath)).replace(/\/+$/, "");
-  const view = fold(viewRel);
-  const inside = view === "" || view === "." ? path : path.slice(view.length + 1);
-  const top = inside.split("/")[0] ?? "";
-  return inside.includes("/") && VIEW_DIRS.has(top) ? top : null;
 }

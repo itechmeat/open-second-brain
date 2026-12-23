@@ -32,6 +32,7 @@ import {
 import { deviceStateDirFor } from "../../../src/core/store/store-paths.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 let env: StoreEnv | undefined;
 let locked: string[] = [];
@@ -118,6 +119,7 @@ describe("a ledger that is present and cannot be read (review of WP12, ruling 8)
     mkdirSync(folder, { recursive: true });
     writeFileSync(path, "{ torn", "utf8");
     const result = runBoardDreamStep({
+      topics: BOARD_TOPICS,
       dream: TEST_DREAM,
       boardHost: BOARD_HOST,
       place: testPlace(),

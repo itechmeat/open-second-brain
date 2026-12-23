@@ -31,6 +31,7 @@ import { dreamEnv, ownDream, readsOf, type DreamEnv } from "./dream.ts";
 import { writeClaudeTranscript, type FixtureTurn } from "./intake.ts";
 import { writeSource } from "./projection.ts";
 import { testDreamExecutor, testDreamOperations } from "../../../helpers/dream-operations.ts";
+import { BOARD_TOPICS } from "../../../helpers/board-topics.ts";
 
 export const CANDIDATES = "board-candidates";
 export const SAME = "board-same";
@@ -96,6 +97,7 @@ export function queueOf(env: OpsEnv): DreamQueue {
     vault: env.d.e.vault,
     writer: "o2b",
     preferencePageProse: testDreamOperations.preferencePageProse,
+    boardTopics: BOARD_TOPICS,
     boardHost: BOARD_HOST,
   });
 }
@@ -113,6 +115,7 @@ export async function boardPass(env: OpsEnv) {
     // As the pass's own apply (`applyAtPassStart`): a queue that cannot be read applies nothing.
   }
   return runBoardDreamStep({
+    topics: BOARD_TOPICS,
     dream: TEST_DREAM,
     boardHost: BOARD_HOST,
     place: testPlace(),
@@ -191,6 +194,7 @@ export async function fakeAgent(
   const opened = openDreamExecutor({
     dream: testDreamExecutor,
     preferencePageProse: testDreamOperations.preferencePageProse,
+    boardTopics: BOARD_TOPICS,
     env: {
       [dreamSession.DREAM_RUN_ENV]: record.run,
       [credentialEnv]: String(Object.values(credential)[0]),

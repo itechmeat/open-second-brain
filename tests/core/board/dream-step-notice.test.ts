@@ -30,6 +30,7 @@ import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { runBoardHook } from "../../hooks/fixtures/board-hook.ts";
 import { DREAM_MARKER, dreamEnv, onDay, type DreamEnv } from "./fixtures/dream.ts";
 import { card, writeSource } from "./fixtures/projection.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -46,6 +47,7 @@ function quietQuestion(prefix: string): { d: DreamEnv; identity: string } {
   writeSource(d.e.vault);
   const identity = card(d.e.vault, `Quiet ${DREAM_MARKER} card`);
   runBoardDreamStep({
+    topics: BOARD_TOPICS,
     dream: TEST_DREAM,
     boardHost: BOARD_HOST,
     place: testPlace(),

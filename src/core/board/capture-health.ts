@@ -62,6 +62,7 @@ import {
   boardShardsUnread,
   boardConfigPath,
   boardStoreOf,
+  boardTopicFoldOf,
   readBoardFold,
   requireBoardStoreTarget,
   type BoardRead,
@@ -315,7 +316,8 @@ export function captureHealth(vault: string | null, options: CaptureHealthOption
   const store = boardStoreOf(options);
   const configPath = boardConfigPath(options);
   if (store === null || !boardHeld(store)) return NOTHING;
-  const read = options.board ?? readBoardFold(vault, { store });
+  const read =
+    options.board ?? readBoardFold(vault, { store, foldTopics: boardTopicFoldOf(options) });
   if ("refused" in read) return NOTHING;
   const now = options.now.getTime();
   const partial = boardShardsUnread(read.unreadable).length > 0;

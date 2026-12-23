@@ -74,12 +74,17 @@ import type {
 } from "../dream/index.ts";
 import { fenceUntrustedContent } from "../text/index.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../graph/transport-reach.ts";
-import { MissingOperationError, requireBoardHost, type BoardHost } from "../paths/index.ts";
+import {
+  MissingOperationError,
+  requireBoardHost,
+  requirePolicyOperations,
+  type BoardHost,
+} from "../paths/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { DAY_MS } from "../store/constants.ts";
 import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { readViewWriter } from "../topics/writer-state.ts";
+import type { TopicsGroupsOf } from "../topics/index.ts";
 export type { BoardDreamReads, BoardSessionLogs, BoardSessionRead } from "../dream/index.ts";
 import { readLocal, type LocalRead } from "./action-writes.ts";
 import {
@@ -92,7 +97,12 @@ import {
   STATE_DEFERRED,
 } from "./constants.ts";
 import { offerSessionLogs, OFFER_DREAM } from "./board-candidates-operation.ts";
-import { requireBoardDream, type BoardDreamFunctions } from "./board-item-spec.ts";
+import {
+  BOARD_TOPIC_READS,
+  requireBoardDream,
+  type BoardDreamFunctions,
+  type BoardTopicReads,
+} from "./board-item-spec.ts";
 import { offerBoardQuestions } from "./board-questions-operations.ts";
 import { expireInbox } from "./expire.ts";
 import { quietQuestionOpen } from "./fold.ts";
@@ -103,6 +113,7 @@ import {
   boardHeld,
   boardShardsUnread,
   boardStoreOf,
+  boardTopicFoldOf,
   configuredBoardStore,
   requireBoardStoreChoice,
   requireBoardStoreSource,
@@ -170,7 +181,18 @@ export interface BoardDreamContext {
   readonly boardHost: BoardHost;
   /** The functions of the pass, from its entry. */
   readonly dream: Pick<BoardDreamFunctions, (typeof OFFER_DREAM)[number]>;
+  /** What the step reads of the topics, from the entry of the pass. */
+  readonly topics: BoardDreamTopics;
 }
+
+/** What a pass reads of the topics: their fold, their read and the role of the view writer. */
+export type BoardDreamTopics = BoardTopicReads &
+  Pick<TopicsGroupsOf<"viewWriter">, "readViewWriter">;
+
+const DREAM_TOPICS = Object.freeze([
+  ...BOARD_TOPIC_READS,
+  "readViewWriter",
+] as const satisfies ReadonlyArray<keyof BoardDreamTopics>);
 
 /**
  * What the entry of a pass hands the board: the host, the store of its one
@@ -180,6 +202,7 @@ export interface BoardDreamInputs {
   readonly boardHost: BoardHost;
   readonly source: BoardStoreSource;
   readonly dream: BoardDreamFunctions;
+  readonly topics: BoardDreamTopics;
 }
 
 export interface BoardDreamStepResult {
@@ -297,7 +320,10 @@ function relayedWrites(local: LocalRead, reads: BoardDreamReads): BoardWrite[] {
 }
 
 /** Whether this device is the view writer (an unbound brain raises triggers only there). */
-function viewWriterHere(store: StoreHandle): boolean {
+function viewWriterHere(
+  store: StoreHandle,
+  readViewWriter: BoardDreamTopics["readViewWriter"],
+): boolean {
   return readViewWriter(store).writer === store.device;
 }
 
@@ -309,6 +335,7 @@ function requireStepInputs(inputs: BoardDreamInputs, operation: string): BoardDr
   requireBoardHost(inputs.boardHost, operation, STEP_HOST);
   requireBoardStoreSource(inputs.source, operation, ["look"]);
   requireBoardDream(inputs.dream, operation, [...OFFER_DREAM, "withDreamPassLock"]);
+  requirePolicyOperations(inputs.topics, DREAM_TOPICS, operation);
   return inputs;
 }
 
@@ -316,8 +343,10 @@ function requireStepInputs(inputs: BoardDreamInputs, operation: string): BoardDr
 export function runBoardDreamStep(context: BoardDreamContext): BoardDreamStepResult {
   const boardHost = requireBoardHost(context.boardHost, "runBoardDreamStep", STEP_HOST);
   const dream = requireBoardDream(context.dream, "runBoardDreamStep", OFFER_DREAM);
-  const { vault, store, nowMs } = context;
-  const target = { store, configPath: context.place.configPath };
+  const { vault, store, nowMs, topics } = context;
+  requirePolicyOperations(topics, DREAM_TOPICS, "runBoardDreamStep");
+  const { foldTopics } = topics;
+  const target = { store, configPath: context.place.configPath, foldTopics };
   const warnings: Array<{ code: string; message: string }> = [];
   const guard = (part: BoardStepPart, run: () => void): void => {
     try {
@@ -339,11 +368,11 @@ export function runBoardDreamStep(context: BoardDreamContext): BoardDreamStepRes
     if (answer.refused !== null) throw new Error("refused");
   });
   guard("quiet", () => {
-    const local = readLocal(store);
+    const local = readLocal(store, foldTopics);
     if (local.incomplete.length === 0) propose(quietWrites(local, store, nowMs));
   });
   guard("triggers", () => {
-    if (vault === null || !(context.owned || viewWriterHere(store))) return;
+    if (vault === null || !(context.owned || viewWriterHere(store, topics.readViewWriter))) return;
     const answer = raiseDueTriggers(vault, nowMs, target);
     if ("refused" in answer) throw new Error("refused");
     if ("withheld" in answer) {
@@ -355,7 +384,7 @@ export function runBoardDreamStep(context: BoardDreamContext): BoardDreamStepRes
   });
   guard("relayed-quotes", () => {
     if (reads === undefined) return;
-    const local = readLocal(store);
+    const local = readLocal(store, foldTopics);
     if (local.incomplete.length === 0) propose(relayedWrites(local, reads));
   });
   let offeredLogs = 0;
@@ -378,6 +407,7 @@ export function runBoardDreamStep(context: BoardDreamContext): BoardDreamStepRes
         place: context.place,
         store,
         dream,
+        topics,
         logs: reads.logs ?? [],
         ...(reads.pointed !== undefined ? { pointed: reads.pointed } : {}),
       }).warnings,
@@ -385,7 +415,7 @@ export function runBoardDreamStep(context: BoardDreamContext): BoardDreamStepRes
   });
   // The closed questions about the cards that exist (WP14 14.1e): on the dream owner's device only.
   guard("questions", () => {
-    if (context.owned) offerBoardQuestions({ vault, place: context.place, store, dream });
+    if (context.owned) offerBoardQuestions({ vault, place: context.place, store, dream, topics });
   });
   return { warnings, offeredLogs, withheldLogs, ...(captureOff ? { captureOff: true } : {}) };
 }
@@ -443,7 +473,7 @@ export function withBoardPass(
   owned: boolean,
   inputs: BoardDreamInputs,
 ): DreamRunSummary {
-  const { boardHost, source, dream } = requireStepInputs(inputs, "withBoardPass");
+  const { boardHost, source, dream, topics } = requireStepInputs(inputs, "withBoardPass");
   if (opts.dryRun === true) return summary;
   // A freeze or a migration that began since the pass did stops it here, by
   // name: the catch below is for a store or a lock, never for a refusal.
@@ -462,6 +492,7 @@ export function withBoardPass(
         owned: store !== null && owned,
         boardHost,
         dream,
+        topics,
         ...(reads !== undefined ? { reads } : {}),
       });
       return {
@@ -539,7 +570,7 @@ export function quietCardQuestions(
   if (store === null || !boardHeld(store)) return [];
   const { fold, incomplete } =
     options.board === undefined
-      ? readLocal(store)
+      ? readLocal(store, boardTopicFoldOf(options))
       : {
           fold: options.board.read.fold,
           incomplete: boardShardsUnread(options.board.read.unreadable),

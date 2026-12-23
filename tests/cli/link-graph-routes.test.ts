@@ -56,7 +56,7 @@ const OWNED: ReadonlyArray<{
     name: "bridges accept",
     args: ["brain", "bridges", "accept", "alpha.md", "beta.md", "--json"],
     exitCode: 0,
-    pin: 445,
+    pin: 389,
     base: 634,
   },
   {
@@ -65,7 +65,7 @@ const OWNED: ReadonlyArray<{
     args: ["brain", "bridges", "list", "--json"],
     exitCode: 0,
     opensDoor: false,
-    pin: 394,
+    pin: 338,
     base: 631,
   },
   {
@@ -80,7 +80,7 @@ const OWNED: ReadonlyArray<{
     args: ["brain", "clusters", "list", "--json"],
     exitCode: 0,
     opensDoor: false,
-    pin: 439,
+    pin: 406,
     base: 639,
   },
   {

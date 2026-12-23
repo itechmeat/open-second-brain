@@ -56,26 +56,6 @@ const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<st
   },
   "undeclared unit": {
     "src/core/upkeep/maintenance/board-dream-work.ts": ["queue/operations.ts"],
-    "src/core/topics/decide-auto.ts": [
-      "owner/gate.ts",
-      "queue/agent-executor.ts",
-      "queue/decision-executor.ts",
-      "queue/queue.ts",
-    ],
-    "src/core/topics/decide-operations.ts": [
-      "queue/constants.ts",
-      "queue/operations.ts",
-      "queue/queue.ts",
-      "queue/records.ts",
-      "queue/rollup-work.ts",
-    ],
-    "src/core/topics/decide-produce.ts": [
-      "queue/constants.ts",
-      "queue/decision-executor.ts",
-      "queue/queue.ts",
-    ],
-    "src/core/topics/planning.ts": ["owner/owner.ts", "queue/queue.ts"],
-    "src/core/topics/wording-operation.ts": ["queue/queue.ts", "queue/records.ts"],
   },
   "synchronous check": {
     "src/core/brain/doctor/dream-owner-check.ts": ["owner/constants.ts", "owner/status.ts"],
@@ -112,7 +92,7 @@ const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<st
   "start path": {
     "hooks/active-inject.ts": ["trigger/check.ts", "trigger/constants.ts"],
     "src/core/maintenance/ensure-current.ts": ["owner/gate.ts"],
-    "src/core/upkeep/init-store.ts": ["owner/create.ts"],
+    "src/core/install/init-store.ts": ["owner/create.ts"],
   },
   "error table": {
     "src/mcp/tool-error-codes.ts": ["owner/gate.ts", "replay/behind.ts"],

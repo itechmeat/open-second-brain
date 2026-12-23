@@ -375,18 +375,13 @@
       "groups": [],
       "hypothesis": false,
       "allow": [
-        "core/brain/policy",
-        "core/brain/secrets",
         "core/decision-model",
         "core/dream",
-        "core/egress",
-        "core/fs",
         "core/paths",
-        "core/rules",
         "core/store-engine",
-        "core/store-migration",
         "core/text"
-      ]
+      ],
+      "intended": ["core/fs", "core/store-migration"]
     },
     {
       "name": "core/commitments",
@@ -417,8 +412,15 @@
       "units": ["core/board"],
       "groups": [],
       "hypothesis": false,
-      "allow": ["core/dream", "core/fs", "core/paths", "core/store-engine", "core/text"],
-      "intended": ["core/audit", "core/commitments", "core/graph", "core/sources", "core/topics"]
+      "allow": [
+        "core/dream",
+        "core/fs",
+        "core/paths",
+        "core/store-engine",
+        "core/text",
+        "core/topics"
+      ],
+      "intended": ["core/audit", "core/commitments", "core/graph", "core/sources"]
     },
     {
       "name": "core/pulse",
@@ -713,6 +715,7 @@
         "core/store-engine",
         "core/store-migration",
         "core/text",
+        "core/topics",
         "core/view"
       ]
     },
@@ -748,6 +751,7 @@
         "core/brain/sessions",
         "core/decision-model",
         "core/delivery",
+        "core/dream",
         "core/egress",
         "core/fs",
         "core/integrity",
@@ -758,7 +762,7 @@
         "core/sources",
         "core/store-engine",
         "core/text",
-        "core/upkeep"
+        "core/view"
       ]
     },
     {

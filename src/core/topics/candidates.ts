@@ -336,7 +336,9 @@ export function signalStanding(
         (r) =>
           privateIds.has(r.id) ||
           valueCarriesPrivateRegion(r.body) ||
-          isPrivateFrontmatter(obj(r.body["frontmatter"])),
+          isPrivateFrontmatter(obj(r.body["frontmatter"])) ||
+          // A state record carries the fields it changes: a later one may open the signal again.
+          isPrivateFrontmatter(obj(r.body["fields"])),
       )
     ) {
       for (const capture of held) isPrivate.add(capture.id);

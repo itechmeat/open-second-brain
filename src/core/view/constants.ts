@@ -59,6 +59,7 @@ import {
 } from "../rules/gates/view-names.ts";
 
 export {
+  LEGACY_VIEW_DEFAULT_DIR,
   VIEW_ABOUT_ME_PAGE,
   VIEW_RULES_PAGE,
   VIEW_DECISIONS_PAGE,
@@ -72,12 +73,6 @@ export {
   VIEW_REPORTS_DIR,
   VIEW_SOURCES_DIR,
 } from "../rules/gates/view-names.ts";
-
-/** The default view folder of release 2.0.1 and before. The view writer
- * renames it to {@link VIEW_DEFAULT_DIR} on update, on the machine that
- * writes the view, and only when the folder holds pages the view wrote.
- */
-export const LEGACY_VIEW_DEFAULT_DIR = "brain-view";
 
 /** The pages whose rule lines are the rules themselves: an edit there changes the rule. */
 export const VIEW_RULE_PAGES: ReadonlySet<string> = new Set([VIEW_ABOUT_ME_PAGE, VIEW_RULES_PAGE]);

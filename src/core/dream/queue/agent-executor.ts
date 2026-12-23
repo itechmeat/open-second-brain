@@ -203,7 +203,11 @@ export async function runAgentSession(
   // file modes mean nothing (Windows).
   const runsDir = dreamRunsDir(dsd);
   mkdirSync(runsDir, { recursive: true, mode: 0o700 });
-  input.protectToOwner(runsDir, "directory");
+  if (!input.protectToOwner(runsDir, "directory")) {
+    throw new Error(
+      `dream agent run refused: the runs folder could not be restricted to its owner: ${runsDir}`,
+    );
+  }
   const { record, token } = createDreamRun(dsd, {
     ownerRevision: owner.revision,
     budgetMs: input.budgetMs,
@@ -415,19 +419,43 @@ export async function runAgentExecutor(
   for (;;) {
     const command = commands[index]!;
     const left = budget - (Date.now() - started);
-    // oxlint-disable-next-line no-await-in-loop -- sessions run one after another
-    const session = await runAgentSession(queue, owner, command, {
-      protectToOwner: options.protectToOwner,
-      budgetMs: left,
-      o2bCommand: options.o2bCommand,
-      operations,
-      privateAllowed: cfg.privateAllowed,
-      items: options.items ?? cfg.items,
-      batch: options.batch ?? cfg.batch,
-      configPath: place.configPath,
-      agentHost: options.agentHost,
-      env,
-    });
+    let session: AgentSessionRun;
+    try {
+      // oxlint-disable-next-line no-await-in-loop -- sessions run one after another
+      session = await runAgentSession(queue, owner, command, {
+        protectToOwner: options.protectToOwner,
+        budgetMs: left,
+        o2bCommand: options.o2bCommand,
+        operations,
+        privateAllowed: cfg.privateAllowed,
+        items: options.items ?? cfg.items,
+        batch: options.batch ?? cfg.batch,
+        configPath: place.configPath,
+        agentHost: options.agentHost,
+        env,
+      });
+    } catch (err) {
+      try {
+        recordDreamAgentLastRun(
+          {
+            at: new Date().toISOString(),
+            status: "ran",
+            agent: command.label,
+            model: null,
+            answered: runs.reduce((n, r) => n + r.answered, 0),
+            ended: err instanceof Error ? err.message : String(err),
+            failed: true,
+          },
+          stateDir,
+        );
+      } catch (recordErr) {
+        place.writeWarning(
+          `warning: could not record the failed dream agent run: ` +
+            `${recordErr instanceof Error ? recordErr.message : String(recordErr)}\n`,
+        );
+      }
+      throw err;
+    }
     runs.push(session);
     const leftAfter = budget - (Date.now() - started);
     if (session.failed) {

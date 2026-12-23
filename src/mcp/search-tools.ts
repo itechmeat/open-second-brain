@@ -2230,16 +2230,17 @@ export const SEARCH_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
 
 /**
  * `search.*` block for `second_brain_status`. Mirrors design §9
- * exactly. Never throws — returns `{ exists: false, hint }` if the
- * index does not exist; surfaces errors as `error: "<message>"`.
+ * exactly. Returns `{ exists: false, hint }` if the index does not exist
+ * and surfaces every error, a failed load included, as
+ * `error: "<message>"`; only a missing operation is raised.
  */
 export async function buildSearchStatusBlock(ctx: ServerContext): Promise<Record<string, unknown>> {
-  const { resolveSearchConfig, indexStatus, serializeIndexStatus } = await (
-    await import("../core/search/index.ts")
-  )
-    .openSearch()
-    .groups("config", "render", "index");
   try {
+    const { resolveSearchConfig, indexStatus, serializeIndexStatus } = await (
+      await import("../core/search/index.ts")
+    )
+      .openSearch()
+      .groups("config", "render", "index");
     const config = resolveSearchConfig({
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),

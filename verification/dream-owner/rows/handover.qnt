@@ -9,8 +9,8 @@ module handoverRow {
   pure val VARIANTS = Set("warm", "cold")
   pure val WRITE_WHO_VALUES = Set(1)
   pure val WRITE_A_VALUES = Set(4)
-  pure val DELIVER_WHO_VALUES = Set(1)
-  pure val DELIVER_A_VALUES = Set(0)
+  pure val DELIVER_WHO_VALUES = Set(0, 1)
+  pure val DELIVER_A_VALUES = Set(0, 1)
   pure val DELIVER_B_VALUES = Set(0)
   pure val LOOK_WHO_VALUES = Set(0)
   pure val GATE_WHO_VALUES = Set(0)
@@ -19,9 +19,9 @@ module handoverRow {
   pure val RELEASE_WHO_VALUES = Set(0)
   pure val RELEASE_A_VALUES = Set(0)
   pure val SETUNREADABLE_WHO_VALUES = Set(0)
-  pure val SETUNREADABLE_A_VALUES = Set(0)
+  pure val SETUNREADABLE_A_VALUES = Set(0, 1)
   pure val DELIVERREPLAY_WHO_VALUES = Set(1)
-  pure val DELIVERREPLAY_A_VALUES = Set(0)
+  pure val DELIVERREPLAY_A_VALUES = Set(0, 1)
   pure val DELIVERSHARD_WHO_VALUES = Set(1)
   pure val DELIVERSHARD_A_VALUES = Set(0, 1)
   pure val RUNWINDOW_WHO_VALUES = Set(1)
@@ -43,6 +43,8 @@ module handoverRow {
     releasing: bool,
     releaseCovered: int,
     releaseCrashed: bool,
+    d0F1: bool,
+    unread0: bool,
     d1C0: bool,
     d1Rel: bool,
     coverage0: int,
@@ -66,6 +68,8 @@ module handoverRow {
       releasing: false,
       releaseCovered: NO_WINDOW,
       releaseCrashed: false,
+      d0F1: false,
+      unread0: false,
       d1C0: false,
       d1Rel: false,
       coverage0: initial,
@@ -99,7 +103,8 @@ module handoverRow {
   pure def fold0(st: State): HFold = {
     val s0 = HINIT
     val s1 = stepH(s0, 0)
-    val s2 = stepH(s1, 2)
+    val forced = if (st.d0F1) stepH(s1, 1) else s1
+    val s2 = stepH(forced, 2)
     val s3 = stepH(s2, 3)
     if (st.released) stepH(s3, 4) else s3
   }
@@ -132,8 +137,11 @@ module handoverRow {
       val sym =
         if (who == 1 and a == 0 and not(st.d1C0)) C0
         else if (who == 1 and a == 0 and st.d1C0 and st.released and not(st.d1Rel)) L2
+        else if (who == 0 and a == 1 and st.wF1 and not(st.d0F1)) F1
         else "-"
-      if (sym == C0)
+      if (sym == F1)
+        { enabled: true, record: F1, st: { ...st, d0F1: true } }
+      else if (sym == C0)
         { enabled: true, record: C0, st: { ...st, d1C0: true } }
       else if (sym == L2)
         { enabled: true, record: L2, st: { ...st, d1Rel: true } }
@@ -145,7 +153,11 @@ module handoverRow {
           { enabled: true, record: "release-read", st: { ...st, releasing: true } }
         else { enabled: false, st: st, record: "-" }
       } else {
-        if (who == 0)
+        val again = fold0(st)
+        val stillOwed = again.owner == 0 and again.pend != 0
+        if (who == 0 and rule != SKIP_SECOND_READ and (not(stillOwed) or st.unread0))
+          { enabled: true, record: "release-none", st: { ...st, releasing: false } }
+        else if (who == 0)
           { enabled: true, record: "release-append",
             st: { ...st, released: true, releasing: false,
                   releaseCovered: st.coverage0 } }
@@ -157,6 +169,13 @@ module handoverRow {
           st: { ...st,
                 coverage1: maxInt(st.coverage1, st.coverage0),
                 admission1: maxInt(st.admission1, st.admission0) } }
+      else if (who == 1 and a == 1)
+        { enabled: true, record: "coverage",
+          st: { ...st, coverage1: maxInt(st.coverage1, st.coverage0) } }
+      else { enabled: false, st: st, record: "-" }
+    } else if (act == "setUnreadable") {
+      if (who == 0 and (a == 0 or a == 1))
+        { enabled: true, record: "unreadable", st: { ...st, unread0: a == 1 } }
       else { enabled: false, st: st, record: "-" }
     } else if (act == "deliverShard") {
       if (who == 1 and (a == 0 or a == 1))
@@ -421,4 +440,30 @@ module handoverControl {
   import handoverRow.* from "./handover"
   import handoverMachine(rule = SKIP_WAIT_FOR_SYNC, guided = false, INITIAL = "", SCHEDULE = []).*
   val handoverContinuity = rowHolds
+}
+
+/** What the append of a release rests on: the second read under the pass lock. */
+module handoverReleaseModel {
+  import dream_records.* from "../records"
+  import handoverRow.* from "./handover"
+  import handoverMachine(rule = NO_RULE, guided = false, INITIAL = "", SCHEDULE = []).*
+  val releaseSound = not(record == "release-append" and (st.d0F1 or st.unread0))
+  val releaseNoneUnreached = not(record == "release-none" and st.d0F1)
+  val releaseUnreadUnreached = not(record == "release-none" and st.unread0 and not(st.d0F1))
+}
+
+module handoverReleaseControl {
+  import dream_records.* from "../records"
+  import handoverRow.* from "./handover"
+  import handoverMachine(rule = SKIP_SECOND_READ, guided = false, INITIAL = "", SCHEDULE = []).*
+  val releaseSound = not(record == "release-append" and (st.d0F1 or st.unread0))
+}
+
+/** A device that holds the coverage a release names and not its admission waits. */
+module handoverAdmissionWitness {
+  import dream_records.* from "../records"
+  import handoverRow.* from "./handover"
+  import handoverMachine(rule = NO_RULE, guided = false, INITIAL = "", SCHEDULE = []).*
+  val admissionWaitUnreached = not(act == "runWindow" and record == "waits" and st.d1Rel
+    and st.coverage1 >= st.releaseCovered and st.admission1 < st.releaseCovered)
 }

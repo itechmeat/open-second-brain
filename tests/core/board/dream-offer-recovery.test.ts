@@ -48,6 +48,7 @@ import {
   type OpsEnv,
 } from "./fixtures/dream-operations.ts";
 import { TEST_WORK } from "../../helpers/dream-queue-fixtures.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 let env: OpsEnv | undefined;
 afterEach(() => {
@@ -119,7 +120,7 @@ describe("ruling 1: a parked offer is returned to the ledger", () => {
     const handed = await fakeAgent(e, answer);
     expect(handed.map((h) => h.item["id"]).toSorted()).toEqual([first!.id, next.id].toSorted());
     await boardPass(e);
-    const cards = [...readLocal(e.store()).fold.cards.values()].filter(
+    const cards = [...readLocal(e.store(), BOARD_TOPICS.foldTopics).fold.cards.values()].filter(
       (c) => c.title === "Renew the passport",
     );
     expect(cards).toHaveLength(1);
@@ -370,6 +371,7 @@ describe.skipIf(CHMOD_CANNOT_DENY)(
             vault: null,
             now: Date.now(),
             work: TEST_WORK,
+            boardTopics: BOARD_TOPICS,
           }),
         ).toBeNull();
         expect(
@@ -445,6 +447,7 @@ describe("ruling 8: currentInput answers unavailable where the read cannot be ma
           vault: null,
           now: Date.now(),
           work: TEST_WORK,
+          boardTopics: BOARD_TOPICS,
         }),
       );
       expect(withheld).toEqual({ unavailable: true, input_hash: item!.body.input_hash });
@@ -455,6 +458,7 @@ describe("ruling 8: currentInput answers unavailable where the read cannot be ma
           vault: null,
           now: Date.now(),
           work: TEST_WORK,
+          boardTopics: BOARD_TOPICS,
         }),
       ).toEqual({ unavailable: true, input_hash: item!.body.input_hash });
     }

@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9068047 bytes
-# Maximum unpacked size: 31072604 bytes
+# Maximum packed size: 9183962 bytes
+# Maximum unpacked size: 31495446 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -1067,7 +1067,6 @@ src/core/decision-model/state.ts
 src/core/decision-model/systemone.ts
 src/core/decision-model/thresholds-fit.ts
 src/core/decision-model/thresholds.ts
-src/core/decision-model/topic-operation-vocabulary.ts
 src/core/decision-model/transport.ts
 src/core/decision-model/use-thresholds.ts
 src/core/decision-model/vercel-evaluate.ts
@@ -1270,6 +1269,7 @@ src/core/install/host-probe.ts
 src/core/install/hygiene/hardcoded-paths.ts
 src/core/install/hygiene/scan-repo.ts
 src/core/install/identity.ts
+src/core/install/init-store.ts
 src/core/install/init.ts
 src/core/install/installed-version.ts
 src/core/install/instruction-block.ts
@@ -1306,6 +1306,7 @@ src/core/integrity/safeguard.ts
 src/core/integrity/stamp.ts
 src/core/integrity/swept-read.ts
 src/core/lock-wait-allowance.ts
+src/core/maintenance/board-store.ts
 src/core/maintenance/dependency-tree.ts
 src/core/maintenance/detached-launcher.ts
 src/core/maintenance/ensure-current.ts
@@ -1571,7 +1572,6 @@ src/core/rules/trust/role.ts
 src/core/rules/trust/self-approval-guardrail.ts
 src/core/rules/trust/untrusted-provenance.ts
 src/core/rules/write-disposition.ts
-src/core/runtime/board-store.ts
 src/core/runtime/collect-garbage.ts
 src/core/runtime/connection-context.ts
 src/core/runtime/device-config.ts
@@ -2146,7 +2146,6 @@ src/core/topics/candidates.ts
 src/core/topics/constants.ts
 src/core/topics/decide-auto.ts
 src/core/topics/decide-operations.ts
-src/core/topics/decide-produce.ts
 src/core/topics/decide-questions.ts
 src/core/topics/decision-titles.ts
 src/core/topics/digest-contributor.ts
@@ -2154,20 +2153,18 @@ src/core/topics/dream-topic-step.ts
 src/core/topics/fold.ts
 src/core/topics/held-decisions.ts
 src/core/topics/held-records.ts
-src/core/topics/named-topic.ts
+src/core/topics/index.ts
+src/core/topics/module.json
 src/core/topics/note-topic.ts
+src/core/topics/open.ts
 src/core/topics/plan-outcome.ts
 src/core/topics/plan.ts
 src/core/topics/planning.ts
 src/core/topics/read.ts
 src/core/topics/records.ts
 src/core/topics/review.ts
-src/core/topics/settings.ts
 src/core/topics/topic-names.ts
-src/core/topics/undo-fold.ts
-src/core/topics/verdict-writes.ts
 src/core/topics/verdicts.ts
-src/core/topics/wording-operation.ts
 src/core/topics/write.ts
 src/core/topics/writer-state.ts
 src/core/types.ts
@@ -2197,7 +2194,6 @@ src/core/upkeep/hygiene/scan.ts
 src/core/upkeep/hygiene/session-recall-search.ts
 src/core/upkeep/hygiene/stale-dependency-join.ts
 src/core/upkeep/hygiene/types.ts
-src/core/upkeep/init-store.ts
 src/core/upkeep/lint-consolidate.ts
 src/core/upkeep/maintenance/action-scorer.ts
 src/core/upkeep/maintenance/board-dream-work.ts
@@ -2216,6 +2212,7 @@ src/core/upkeep/page-dedup.ts
 src/core/upkeep/page-lint-widening.ts
 src/core/upkeep/page-lint.ts
 src/core/upkeep/payload-inventory.ts
+src/core/upkeep/payload-store-references.ts
 src/core/upkeep/stale-dependency.ts
 src/core/upkeep/staleness.ts
 src/core/upkeep/storage/capacity-error.ts

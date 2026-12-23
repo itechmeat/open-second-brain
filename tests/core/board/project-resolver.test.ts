@@ -35,6 +35,7 @@ import { readScopedRules } from "../../../src/core/rules/scoped-rules.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
+import { runChildModule } from "../brain/git/fixtures/child-module.ts";
 import { gitSandbox, REAL_GIT, srcModule, type GitSandbox } from "../brain/git/fixtures/layouts.ts";
 
 // Every case starts git processes; see tests/helpers/cli-timeout.ts.
@@ -266,12 +267,12 @@ describe("resolveBoardProject: the layout must hold the directory (review of WP6
         file,
         `import { resolveBoardProject } from ${srcModule("core/board/project-resolver.ts")};
 import { BOARD_HOST } from ${srcModule("core/install/board-host.ts")};
-import { boardStoreSource } from ${srcModule("core/runtime/board-store.ts")};
+import { boardStoreSource } from ${srcModule("core/maintenance/board-store.ts")};
 console.log(JSON.stringify(resolveBoardProject(${JSON.stringify(sb.path("lib-feature"))}, ${JSON.stringify(sb.path("vault"))}, {
   reach: "local",
   homeDir: ${JSON.stringify(sb.path("home-of-test"))},
   boardHost: BOARD_HOST,
-  source: boardStoreSource(undefined),
+  source: await boardStoreSource(undefined),
 })));`,
       );
       // A read of the FIFO would wait for a writer that never comes: the child is ended at the bound.
@@ -365,16 +366,18 @@ function inChild(
   pathDir: string,
   timeoutMs: number,
 ): { answer: unknown; ms: number } {
-  return sb.child(
+  return runChildModule(
+    sb,
     `import { resolveBoardProject } from ${srcModule("core/board/project-resolver.ts")};
 import { BOARD_HOST } from ${srcModule("core/install/board-host.ts")};
-import { boardStoreSource } from ${srcModule("core/runtime/board-store.ts")};
+import { boardStoreSource } from ${srcModule("core/maintenance/board-store.ts")};
+import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 const started = Date.now();
 const answer = resolveBoardProject(${JSON.stringify(dir)}, ${JSON.stringify(sb.path("vault"))}, {
   reach: "local",
   homeDir: ${JSON.stringify(sb.path("home-of-test"))},
   boardHost: BOARD_HOST,
-  source: boardStoreSource(undefined),
+  source: await boardStoreSource(undefined),
   timeoutMs: ${timeoutMs},
 });
 console.log(JSON.stringify({ answer, ms: Date.now() - started }));`,

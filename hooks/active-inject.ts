@@ -75,7 +75,7 @@ import { keepCliLauncher } from "../src/cli/install-cli.ts";
 import { ensureVaultCurrent } from "../src/core/maintenance/ensure-current.ts";
 import { markRepairLinesTold, repairSessionLines } from "../src/core/repairs/summary.ts";
 import { pendingDreamDigest } from "../src/core/delivery/digest-brief.ts";
-import { boardStoreSource } from "../src/core/runtime/board-store.ts";
+import { boardStoreSource } from "../src/core/maintenance/board-store.ts";
 import { TRANSPORT_REACH } from "../src/core/graph/transport-reach.ts";
 import { renderRuntimeNotices } from "../src/core/brain/runtime-notices.ts";
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
@@ -423,7 +423,7 @@ async function main(): Promise<void> {
     const splits = startsEpoch && regroundSplitApplies(payload);
     // This device's board, read once and only where the notice or the block can show it.
     const startBoard = startsEpoch
-      ? await sessionStartBoard(vault, boardStoreSource(target.config?.path))
+      ? await sessionStartBoard(vault, await boardStoreSource(target.config?.path))
       : null;
     const sessionBoard = startBoard?.board;
     const pendingDigest = startsEpoch

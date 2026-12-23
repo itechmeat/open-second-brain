@@ -318,7 +318,7 @@ export function captureItems(
   // The projected items, read whole or not before the first write (lead ruling 3 on the review of WP9).
   const board = buildBoard(vault, {
     store,
-    configPath,
+    source: context.source,
     audience: "local",
     readable: context.readable,
     now: context.now,
@@ -406,7 +406,7 @@ class CaptureRun {
     if (!("quote" in entry) || typeof entry.quote !== "string") {
       return this.refused(index, title, entry as CaptureRefusal);
     }
-    const local = readLocal(this.store);
+    const local = readLocal(this.store, this.context.source.foldTopics);
     const own = captureRetryKey(
       this.session,
       planned.kind,
@@ -599,7 +599,7 @@ class CaptureRun {
       },
     ]);
     if (failed !== null) return this.fromFold(planned, key, failed);
-    const after = readLocal(this.store);
+    const after = readLocal(this.store, this.context.source.foldTopics);
     const fresh = after.fold.cards.get(card.id) ?? card;
     if (planned.kind !== "request" || card.state !== COLUMN_INBOX) {
       return this.result(planned, "evidence-added", card.identity, fresh.state, fresh);
@@ -625,7 +625,11 @@ class CaptureRun {
   }
 
   private heldElsewhere(planned: Planned, key: string, own?: string): CaptureResult | null {
-    const held = heldCapture(readLocal(this.store), key, planned.kind === "request");
+    const held = heldCapture(
+      readLocal(this.store, this.context.source.foldTopics),
+      key,
+      planned.kind === "request",
+    );
     if (held?.kind === "on-board")
       return this.result(planned, "on-board", held.identity, null, null);
     if (held?.kind !== "duplicate" || held.card === null || held.card.id === own) return null;
@@ -644,7 +648,7 @@ class CaptureRun {
     expected: string,
     entry: BoardEvidenceEntry,
   ) {
-    const local = readLocal(this.store);
+    const local = readLocal(this.store, this.context.source.foldTopics);
     const card = local.fold.cards.get(id);
     const own = heldSteps(local, key, id).has(outcome === "created" ? "create" : "accept");
     if (card !== undefined && (card.state === expected || own)) {

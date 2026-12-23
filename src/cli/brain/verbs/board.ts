@@ -33,7 +33,8 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 
-import { boardStoreSource } from "../../../core/runtime/board-store.ts";
+import { boardStoreSource } from "../../../core/maintenance/board-store.ts";
+import { openTopics } from "../../../core/topics/index.ts";
 import {
   BOARD_ACTIONS,
   BOARD_FENCE_ORIGIN,
@@ -58,7 +59,15 @@ import {
 import { atomicWriteFileSync } from "../../../core/fs-atomic.ts";
 import { BOARD_HOST } from "../../../core/install/board-host.ts";
 import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate.ts";
-import { brainVerbContext, fail, ok, parse, resolveBrainAgent, usageError } from "../helpers.ts";
+import {
+  assertDestinationOutsideView,
+  brainVerbContext,
+  fail,
+  ok,
+  parse,
+  resolveBrainAgent,
+  usageError,
+} from "../helpers.ts";
 
 /** The line of every board action below local reach (design L3). */
 const BOARD_LOCAL_REACH_LINE = "brain_board: the board is served at local reach only";
@@ -287,6 +296,7 @@ export async function cmdBrainBoard(argv: string[]): Promise<number> {
     // an existing file is kept unless asked: both known from argv alone,
     // so they are asked before anything is read (as `o2b brain export`).
     assertDestinationOutsideGatedVault(outPath);
+    await assertDestinationOutsideView(outPath);
     if (existsSync(outPath) && flags["force"] !== true) {
       return fail(`${outPath} exists; pass --force to overwrite`);
     }
@@ -305,8 +315,9 @@ export async function cmdBrainBoard(argv: string[]): Promise<number> {
     );
   }
   const board = await openBoard().groups("actions", "project");
+  const topics = await openTopics().groups("reads", "writes");
   const { config, vault } = brainVerbContext(flags, { vault: "optional" });
-  const source = boardStoreSource(config);
+  const source = await boardStoreSource(config);
   try {
     // Without the private partition: the refusal before the working directory is resolved (L2).
     if (!board.boardHeldHere(source, BOARD_HOST.view))
@@ -331,6 +342,13 @@ export async function cmdBrainBoard(argv: string[]): Promise<number> {
       captureProject: resolved,
       source,
       boardHost: BOARD_HOST,
+      topics: {
+        readTopics: topics.readTopics,
+        readTopicsOf: topics.readTopicsOf,
+        topicBodyRejection: topics.topicBodyRejection,
+        topicsUnreadable: topics.topicsUnreadable,
+        writeTopicEvents: topics.writeTopicEvents,
+      },
       pages: boardPages(),
       ...(capture ? { directory: process.cwd(), homeDir: homeDir() } : {}),
     };

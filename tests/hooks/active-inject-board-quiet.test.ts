@@ -33,6 +33,7 @@ import { hookStateFilePath } from "../../hooks/lib/session-state.ts";
 import { ok } from "../core/board/fixtures/actions.ts";
 import { card } from "../core/board/fixtures/projection.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
+import { BOARD_TOPICS } from "../helpers/board-topics.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -63,6 +64,7 @@ function quietCards(e: StoreEnv, titles: ReadonlyArray<string>): string[] {
   setSystemTime(new Date(T0));
   const ids = titles.map((title) => card(e.vault, title));
   runBoardDreamStep({
+    topics: BOARD_TOPICS,
     dream: TEST_DREAM,
     boardHost: BOARD_HOST,
     place: testPlace(),

@@ -22,6 +22,7 @@ import { BOARD_SAME_PAIRS_PER_PASS } from "../../../src/core/board/constants.ts"
 import { readScanLedger } from "../../../src/core/board/scan-ledger.ts";
 import { cardCreate, writeBoard } from "./fixtures/projection.ts";
 import { SAME, itemsOf, opsEnv, type OpsEnv } from "./fixtures/dream-operations.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 let env: OpsEnv | undefined;
 afterEach(() => {
@@ -63,10 +64,11 @@ describe("the place is kept in this device's scan ledger", () => {
       ),
     ).flat();
     for (let i = 0; i < writes.length; i += 100) writeBoard(e.d.e.vault, writes.slice(i, i + 100));
-    const pairs = sameSubjects(readLocal(e.store()).fold.cards.values());
+    const pairs = sameSubjects(readLocal(e.store(), BOARD_TOPICS.foldTopics).fold.cards.values());
     expect(pairs.length).toBe(many);
     expect(
       offerBoardQuestions({
+        topics: BOARD_TOPICS,
         dream: TEST_DREAM,
         place: testPlace(),
         vault: e.d.e.vault,
@@ -86,6 +88,7 @@ describe("the place is kept in this device's scan ledger", () => {
     ]);
     expect(
       offerBoardQuestions({
+        topics: BOARD_TOPICS,
         dream: TEST_DREAM,
         place: testPlace(),
         vault: e.d.e.vault,

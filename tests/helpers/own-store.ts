@@ -3,6 +3,6 @@
  * hands it over: looked at anew at each call, so a test that points the
  * environment elsewhere is followed.
  */
-import { boardStoreSource } from "../../src/core/runtime/board-store.ts";
+import { boardStoreSource } from "../../src/core/maintenance/board-store.ts";
 
-export const OWN_STORE = boardStoreSource(undefined);
+export const OWN_STORE = await boardStoreSource(undefined);

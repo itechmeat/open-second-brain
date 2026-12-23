@@ -127,28 +127,27 @@ async function main(): Promise<void> {
       gapScopedRecallRetriever,
       GAP_RECALL_MAX_ROWS,
     } = await (await import("../src/core/search/index.ts")).openSearch().gaps();
+    // Composed before the promotion writes, so a failed load changes nothing.
+    const searchOperations = await searchConfigOperations(configPath);
+    // NOT `defaultRecallRetriever`: that one takes only the query, and a
+    // one-parameter function is structurally assignable here, so it
+    // compiled while silently ignoring the membership rule - returning
+    // the gap-task note itself and making the gate throw on every run.
+    // Built here, so that its check of the operations precedes the promotion too.
+    const retriever = gapScopedRecallRetriever(
+      configPath,
+      vault,
+      restrictToOwner,
+      processDirsEnv(),
+      searchOperations,
+      reindexStartInput(),
+      GAP_RECALL_MAX_ROWS,
+    );
     const promotion = promoteGapsToTasks(vault, defaultConfigSnapshotGate(), {
       now,
       ...(threshold !== undefined ? { threshold } : {}),
     });
-    const searchOperations = await searchConfigOperations(configPath);
-    const closure = await autoCloseRecalledGaps(
-      vault,
-      // NOT `defaultRecallRetriever`: that one takes only the query, and a
-      // one-parameter function is structurally assignable here, so it
-      // compiled while silently ignoring the membership rule - returning
-      // the gap-task note itself and making the gate throw on every run.
-      gapScopedRecallRetriever(
-        configPath,
-        vault,
-        restrictToOwner,
-        processDirsEnv(),
-        searchOperations,
-        reindexStartInput(),
-        GAP_RECALL_MAX_ROWS,
-      ),
-      { now },
-    );
+    const closure = await autoCloseRecalledGaps(vault, retriever, { now });
     auditRun(vault, {
       promoted: promotion.created.length,
       skipped: promotion.skipped.length,

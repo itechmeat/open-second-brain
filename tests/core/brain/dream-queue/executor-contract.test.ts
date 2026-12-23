@@ -1,3 +1,9 @@
+import {
+  CLOSED_OPERATIONS,
+  readTopicQuestionState,
+  useOfOperation,
+  produceTopicQuestions,
+} from "../../../helpers/topic-operations.ts";
 import { testAgentStateDir, testPlace } from "../../../helpers/dream-place.ts";
 /**
  * The executor contract (change task-board, WP13 13.1; design D8 "The
@@ -45,15 +51,8 @@ import {
   TOPIC_MILESTONE_KIND,
   TOPIC_QUESTION_KIND,
 } from "../../../../src/core/topics/constants.ts";
-import {
-  CLOSED_OPERATIONS,
-  isChoiceOperation,
-  readTopicQuestionState,
-  useOfOperation,
-} from "../../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../../src/core/topics/decide-produce.ts";
 import { DAY_MS } from "../../../../src/core/store/constants.ts";
-import { DECIDE_ASKS } from "../../../../src/core/topics/decide-questions.ts";
+import { DECIDE_ASKS, isChoiceOperation } from "../../../../src/core/topics/decide-questions.ts";
 import { openDreamExecutor, type DreamExecutorServer } from "../../../../src/mcp/dream-executor.ts";
 import { FakeDecisionProvider } from "../../../helpers/fake-decision-provider.ts";
 import {
@@ -70,6 +69,7 @@ import {
   testDreamExecutor,
   testDreamOperations,
 } from "../../../helpers/dream-operations.ts";
+import { BOARD_TOPICS } from "../../../helpers/board-topics.ts";
 
 /** The host inputs entry code supplies: owner protection and the platform directories. */
 const host = () => ({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() });
@@ -249,6 +249,7 @@ function serverFor(operations: ReadonlyArray<string>): DreamExecutorServer {
   const run = newRun(operations);
   const opened = openDreamExecutor({
     preferencePageProse: testDreamOperations.preferencePageProse,
+    boardTopics: BOARD_TOPICS,
     dream: testDreamExecutor,
     env: runEnv(run),
     configPath: f.configPath,
@@ -645,7 +646,7 @@ describe("a closed operation with neither ask nor text (13.1)", () => {
 });
 
 describe("the executors read the ask, not the topic lists (13.1, closing review part 3 finding 12)", () => {
-  test("no module of the dream queue, and not the MCP dream executor, imports a topic list name from decide-operations.ts", () => {
+  test("no module of the dream queue, and not the MCP dream executor, imports a topic list name of the topics", () => {
     const root = join(import.meta.dir, "..", "..", "..", "..");
     const queueDir = join(root, "src", "core", "dream", "queue");
     const files = [
@@ -662,7 +663,7 @@ describe("the executors read the ask, not the topic lists (13.1, closing review 
     ]);
     const found: string[] = [];
     const importRe =
-      /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["'][^"']*decide-operations\.ts["']/gu;
+      /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["'][^"']*decide-(?:operations|questions)\.ts["']/gu;
     for (const file of files) {
       const text = readFileSync(file, "utf8");
       for (const match of text.matchAll(importRe)) {

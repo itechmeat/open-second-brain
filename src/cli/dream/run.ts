@@ -52,9 +52,9 @@ import {
   OPERATION,
   resolveSafeguardTimeoutMs,
 } from "../../core/brain/policy/index.ts";
-import { decideBudgetWithin, prepareClosedQuestions } from "../../core/topics/decide-auto.ts";
+import { openTopics } from "../../core/topics/index.ts";
 import { openBoard } from "../../core/board/index.ts";
-import { boardStoreSource } from "../../core/runtime/board-store.ts";
+import { boardStoreSource } from "../../core/maintenance/board-store.ts";
 import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
 import { withConfigFile } from "../../core/paths/index.ts";
 import { describeErrorChain, openRulePolicy } from "../brain/helpers.ts";
@@ -436,8 +436,16 @@ async function runOnePass(
   // front door writes to the work queue already.
   const operations = await dream.loadDreamOperations();
   const pass = await openDream().pass();
-  const board = await boardDreamInputs(BOARD_HOST, boardStoreSource(place.configPath));
+  const board = await boardDreamInputs(BOARD_HOST, await boardStoreSource(place.configPath));
   const { readBoardDreamLogs } = await openBoard().dreamLogs();
+  const topics = await openTopics().groups("questions", "step");
+  const topicOperations = await topics.loadTopicPassOperations();
+  const topicStep = topics.topicDreamPassStep(topicOperations);
+  const policy = await openRulePolicy();
+  pass.requireDreamPass(
+    { operations, place, host: dreamPassHost(board, PULSE_VIEW_OPERATIONS, null, topicStep) },
+    "dream run",
+  );
   // One deadline for the whole run: the safeguard starts before the
   // model work, which spends the deadline first, never more than its own
   // budget, and the pass gets what is left. A catch-up pass gives the
@@ -446,11 +454,12 @@ async function runOnePass(
   const timeoutMs = resolveSafeguardTimeoutMs(OPERATION.dream, place.configPath, process.env);
   const runSafeguard =
     catchUpLeftMs === undefined ? createSafeguard({ operation: OPERATION.dream, timeoutMs }) : null;
-  const deadlineMs = catchUpLeftMs !== undefined ? catchUpLeftMs : decideBudgetWithin(timeoutMs, 0);
+  const deadlineMs =
+    catchUpLeftMs !== undefined ? catchUpLeftMs : topics.decideBudgetWithin(timeoutMs, 0);
   const closedQuestions =
     deadlineMs === 0
       ? undefined
-      : await prepareClosedQuestions(vault, {
+      : await topics.prepareClosedQuestions(vault, {
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           boardHost: BOARD_HOST,
@@ -458,6 +467,7 @@ async function runOnePass(
           place,
           agentHost: AGENT_PROGRAMS,
           operations,
+          topicOperations,
           background: true,
           ...(deadlineMs !== undefined ? { deadlineMs } : {}),
           ...(catchUpLeftMs !== undefined ? { agentBudgetMs: catchUpLeftMs } : {}),
@@ -481,7 +491,6 @@ async function runOnePass(
   // The board page step of the pass, its publisher loaded while the page
   // exists (the pass itself loads nothing).
   const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(place.configPath);
-  const policy = await openRulePolicy();
   let summary: DreamRunSummary;
   try {
     // The pass's own store work is a long background operation: its
@@ -501,7 +510,7 @@ async function runOnePass(
           ...(boardReads !== undefined ? { boardReads } : {}),
           safeguard,
         },
-        dreamPassHost(board, PULSE_VIEW_OPERATIONS, boardPage),
+        dreamPassHost(board, PULSE_VIEW_OPERATIONS, boardPage, topicStep),
       ),
     );
   } catch (err) {

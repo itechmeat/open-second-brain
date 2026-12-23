@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bu
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { boardStoreSource } from "../../../src/core/runtime/board-store.ts";
+import { boardStoreWith } from "../../../src/core/maintenance/board-store.ts";
 import { OWN_STORE } from "../../helpers/own-store.ts";
 import { readLocal } from "../../../src/core/board/action-writes.ts";
 import { boardHeldHere } from "../../../src/core/board/actions.ts";
@@ -27,6 +27,7 @@ import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { dreamEnv, type DreamEnv } from "./fixtures/dream.ts";
 import { ROUTE } from "./fixtures/dream-operations.ts";
 import { card, topic, treeState } from "./fixtures/projection.ts";
+import { BOARD_FOLD, BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 const PROJECT = "app";
 
@@ -81,7 +82,7 @@ function breakStore(): void {
 
 describe("below local reach the board reads nothing", () => {
   test("boardHeldHere answers that the board is not held, without a look at the store", () => {
-    const held = () => boardHeldHere(boardStoreSource(d.e.configPath), BOARD_HOST.view);
+    const held = () => boardHeldHere(boardStoreWith(d.e.configPath, BOARD_FOLD), BOARD_HOST.view);
     expect(held()).toBe(true);
     expect(withPrivateWithheld(true, held)).toBe(false);
     breakStore();
@@ -93,6 +94,7 @@ describe("below local reach the board reads nothing", () => {
     refusesUnread(
       (store) =>
         completeItem(d.e.vault, identity, {
+          topics: BOARD_TOPICS,
           source: OWN_STORE,
           store,
           actor: "human",
@@ -106,7 +108,13 @@ describe("below local reach the board reads nothing", () => {
   test("checkTask refuses", () => {
     refusesUnread(
       (store) =>
-        checkTask(d.e.vault, { session: "s-1", agent: "cli", store, configPath: undefined }),
+        checkTask(d.e.vault, {
+          ...BOARD_FOLD,
+          session: "s-1",
+          agent: "cli",
+          store,
+          configPath: undefined,
+        }),
       {
         refused: REFUSAL_LOCAL_ONLY,
       },
@@ -123,13 +131,14 @@ describe("below local reach the board reads nothing", () => {
   });
 
   test("boardItemSpec builds no item", () => {
-    const [id] = readLocal(d.store()).fold.cards.keys();
-    refusesUnread((store) => boardItemSpec(store, ROUTE, `${id}|${topicId}`), null);
+    const [id] = readLocal(d.store(), BOARD_TOPICS.foldTopics).fold.cards.keys();
+    refusesUnread((store) => boardItemSpec(store, ROUTE, `${id}|${topicId}`, BOARD_TOPICS), null);
   });
 
   test("boardSessionBlock is empty", () => {
     refusesUnread(
-      (store) => boardSessionBlock(d.e.vault, { project: PROJECT, now: new Date(), store }),
+      (store) =>
+        boardSessionBlock(d.e.vault, { ...BOARD_FOLD, project: PROJECT, now: new Date(), store }),
       "",
     );
   });
@@ -142,6 +151,7 @@ describe("below local reach the board reads nothing", () => {
   test("readBoardDreamLogs makes no reads", async () => {
     const logs = (store: StoreHandle) =>
       readBoardDreamLogs(d.e.vault, {
+        ...BOARD_FOLD,
         store,
         configPath: undefined,
         host: d.host,

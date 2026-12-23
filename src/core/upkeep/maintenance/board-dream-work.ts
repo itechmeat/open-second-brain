@@ -12,7 +12,9 @@
  * pass, the agent executor, the status view, the MCP dream executor, and
  * the command and tool entries that read the queue for their topics. It
  * stands outside the board because it is where the board and the registry
- * of the dream meet: the board imports no value of the dream.
+ * of the dream meet: the board imports no value of the dream. What the
+ * operations read of the topics comes with the queue an item is reread,
+ * served or applied in (`boardTopics` of its context).
  *
  * An answer the board cannot apply ends its item with the single effect
  * `rejected:<reason>` ({@link BOARD_APPLY_REJECTED}): `applyAccepted`

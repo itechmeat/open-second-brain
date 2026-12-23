@@ -13,7 +13,7 @@
  *     always name one board.
  *  6. Every refresh of a board action checks the caller's machine config.
  */
-import { boardStoreSource } from "../../../src/core/runtime/board-store.ts";
+import { boardStoreWith } from "../../../src/core/maintenance/board-store.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { loadedBoardPageStep } from "../../helpers/board-page-step.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
@@ -55,6 +55,7 @@ import {
 } from "./fixtures/html-publish.ts";
 import { card, writeSource } from "./fixtures/projection.ts";
 import { VIEW_TARGET_HOST } from "../../../src/core/config.ts";
+import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -264,7 +265,7 @@ describe("the page and the stamp always name one board (ruling 4)", () => {
     });
     try {
       expect(
-        refreshBoardHtml(store, e.vault, Date.now(), { view: VIEW_TARGET_HOST }),
+        refreshBoardHtml(store, e.vault, Date.now(), { ...BOARD_FOLD, view: VIEW_TARGET_HOST }),
       ).toMatchObject({ wrote: true });
     } finally {
       restore();
@@ -327,7 +328,7 @@ describe("every refresh of a board action checks the caller's config (ruling 6)"
       });
       const before = pageState(paths);
       const id = card(e.vault, "Moved by a person");
-      const context = humanContext({ source: boardStoreSource(other) });
+      const context = humanContext({ source: boardStoreWith(other, BOARD_FOLD) });
       const answer =
         action === "show"
           ? runBoardAction(

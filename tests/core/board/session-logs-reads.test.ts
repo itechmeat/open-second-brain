@@ -33,6 +33,7 @@ import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { seedSessions } from "./fixtures/capture-health.ts";
 import { claudeLine, claudeLog, writeLog } from "./fixtures/session-logs.ts";
+import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 
 let env: StoreEnv | undefined;
 let sandbox: GitSandbox | undefined;
@@ -74,11 +75,13 @@ describe("regular files only (review of WP12, ruling 5)", () => {
         `import { configuredBoardStore } from ${srcModule("core/board/read.ts")};
 import { detectedSessionAdapter } from ${srcModule("core/board/provenance.ts")};
 import { BOARD_HOST } from ${srcModule("core/install/board-host.ts")};
-import { boardStoreSource } from ${srcModule("core/runtime/board-store.ts")};
+import { boardStoreSource } from ${srcModule("core/maintenance/board-store.ts")};
+const source = await boardStoreSource(undefined);
 import { enumerateSessionLogs } from ${srcModule("core/board/session-logs.ts")};
 const found = await enumerateSessionLogs({ boardHost: BOARD_HOST,
   vault: ${JSON.stringify(e.vault)},
-  store: configuredBoardStore(boardStoreSource(undefined))!,
+  store: configuredBoardStore(source)!,
+  foldTopics: source.foldTopics,
   host: { home: ${JSON.stringify(home)}, env: {} },
 });
 console.log(JSON.stringify({
@@ -114,6 +117,7 @@ console.log(JSON.stringify({
     truncateSync(big, SESSION_LOG_HASH_MAX_BYTES + 1);
     const small = claudeLog(home, "s-small", linked, 2);
     const found = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store,
@@ -140,6 +144,7 @@ describe("the lines the runtime's own format defines (review of WP12, ruling 7)"
       1,
     );
     const found = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store,
@@ -156,6 +161,7 @@ describe("the lines the runtime's own format defines (review of WP12, ruling 7)"
       1,
     );
     const found = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store,
@@ -174,6 +180,7 @@ describe("test gaps of the review (review of WP12, ruling 13)", () => {
       1,
     );
     const found = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store,
@@ -190,6 +197,7 @@ describe("test gaps of the review (review of WP12, ruling 13)", () => {
     const path = claudeLog(home, "s-recorded", elsewhere, 1);
     seedSessions(e, [{ id: "s-recorded", hooks: true, ago: 0, summary: false }]);
     const found = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store,
@@ -210,6 +218,7 @@ describe("the order the limit takes (WP14 14.1b: no log is left behind)", () => 
     const c = claudeLog(home, "s-c", linked, 3);
     const d = claudeLog(home, "s-d", linked, 4);
     const plain = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store,
@@ -218,6 +227,7 @@ describe("the order the limit takes (WP14 14.1b: no log is left behind)", () => 
     });
     expect(plain.logs.map((log) => log.path)).toEqual([a, b]);
     const ordered = await enumerateSessionLogs({
+      ...BOARD_FOLD,
       boardHost: BOARD_HOST,
       vault: e.vault,
       store,

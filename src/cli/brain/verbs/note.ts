@@ -9,7 +9,7 @@ import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import "../../../core/upkeep/maintenance/board-dream-work.ts";
 import { recordOriginOf } from "../../../core/brain/record-origin.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
-import type { NoteTopicOutcome } from "../../../core/topics/note-topic.ts";
+import type { NoteTopicOutcome } from "../../../core/topics/index.ts";
 import {
   CliError,
   NO_VAULT_ERROR,
@@ -69,8 +69,8 @@ export async function cmdBrainNote(argv: string[]): Promise<number> {
   let attachToTopic: ((recordId: string | undefined, agent: string) => NoteTopicOutcome) | null =
     null;
   if (topicName !== null) {
-    const { attachNoteToTopic, NoteTopicError, planNoteTopic } =
-      await import("../../../core/topics/note-topic.ts");
+    const { openTopics } = await import("../../../core/topics/index.ts");
+    const { attachNoteToTopic, NoteTopicError, planNoteTopic } = await openTopics().note();
     try {
       const plan = planNoteTopic(topicName, origin.project ?? null, config, vault);
       attachToTopic = (recordId, agent) =>

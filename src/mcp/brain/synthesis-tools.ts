@@ -6,7 +6,7 @@
  * extracted structure or reads existing edges, and never calls an LLM.
  */
 
-import { boardStoreSource } from "../../core/runtime/board-store.ts";
+import { boardStoreSource } from "../../core/maintenance/board-store.ts";
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import { contextRecordOrigin } from "./shared.ts";
@@ -50,6 +50,7 @@ import {
 import { boardCallWorkspace, boardHomeDir } from "./board-tools.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { readableAtContextReach } from "./reach-readable.ts";
+import type { BoardStoreSource } from "../../core/board/index.ts";
 
 const SUMMARY_TOOL = "brain_session_summary";
 
@@ -251,6 +252,7 @@ function checkpointBoardStep(
   ctx: ServerContext,
   sessionId: string,
   agent: string,
+  source: BoardStoreSource,
 ) {
   return (steps: ReadonlyArray<string>): Readonly<Record<string, unknown>> => {
     const answer = captureItems(
@@ -266,7 +268,7 @@ function checkpointBoardStep(
         homeDir: boardHomeDir(),
         session: sessionId,
         boardHost: BOARD_HOST,
-        source: boardStoreSource(ctx.configPath ?? undefined),
+        source,
       },
     );
     if (answer.refused !== null) {
@@ -353,6 +355,7 @@ async function toolBrainSessionCheckpoint(
                 ctx,
                 sessionIdRaw.trim(),
                 agent,
+                await boardStoreSource(ctx.configPath ?? undefined),
               ),
             }
           : {}),

@@ -2,6 +2,7 @@
  * Test adapters for the dream assembly operations that take host inputs:
  * each wrapper supplies the production host operation the caller would.
  */
+import { testTopicOperations, testTopicStep } from "./topic-operations.ts";
 import { RUNNING_PROCESS } from "../../src/core/runtime/process-alive.ts";
 import { AGENT_PROGRAMS } from "../../src/core/runtime/run-program.ts";
 import { testPlace } from "./dream-place.ts";
@@ -14,7 +15,7 @@ import * as decide from "../../src/core/topics/decide-auto.ts";
 import * as executor from "../../src/core/dream/queue/agent-executor.ts";
 import * as agentCheck from "../../src/core/dream/queue/agent-check.ts";
 import * as step from "../../src/core/dream/dream-step.ts";
-import { boardStoreSource } from "../../src/core/runtime/board-store.ts";
+import { boardStoreWith } from "../../src/core/maintenance/board-store.ts";
 import { testBoard } from "./board-dream.ts";
 import { dreamPassHost } from "../../src/core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
@@ -30,6 +31,7 @@ import {
   testDreamStatus,
 } from "./dream-operations.ts";
 import { searchMembers } from "./search-members.ts";
+import { BOARD_FOLD } from "./board-topics.ts";
 
 export const { DREAM_MODEL_BUDGET_MS, decideBudgetWithin } = decide;
 export const { DREAM_AGENT_MIN_MS } = executor;
@@ -90,15 +92,18 @@ export function buildLaneTasks(
       ...options,
       o2bCommand: options.o2bCommand ?? o2bCommand,
       boardHost: options.boardHost ?? BOARD_HOST,
-      boardSource: boardStoreSource(options.configPath),
-      dreamHost:
-        options.dreamHost ??
-        (async () =>
+      boardSource: boardStoreWith(options.configPath, BOARD_FOLD),
+      dreamHost: options.dreamHost ?? {
+        checked: async () =>
+          dreamPassHost(testBoard(options.configPath), PULSE_VIEW_OPERATIONS, null, testTopicStep),
+        load: async () =>
           dreamPassHost(
             testBoard(options.configPath),
             PULSE_VIEW_OPERATIONS,
             loadedBoardPageStep(),
-          )),
+            testTopicStep,
+          ),
+      },
     },
     searchMembers,
   );
@@ -108,8 +113,9 @@ export function prepareClosedQuestions(
   vault: string | null,
   options: Omit<
     decide.PrepareClosedQuestionsOptions,
-    "o2bCommand" | "boardHost" | "agentHost" | "operations"
+    "o2bCommand" | "boardHost" | "agentHost" | "operations" | "topicOperations"
   > & {
+    topicOperations?: decide.PrepareClosedQuestionsOptions["topicOperations"];
     operations?: decide.PrepareClosedQuestionsOptions["operations"];
     agentHost?: decide.PrepareClosedQuestionsOptions["agentHost"];
     o2bCommand?: decide.PrepareClosedQuestionsOptions["o2bCommand"];
@@ -119,6 +125,7 @@ export function prepareClosedQuestions(
   return decide.prepareClosedQuestions(vault, {
     agentHost: AGENT_PROGRAMS,
     operations: testDreamOperations,
+    topicOperations: testTopicOperations,
     ...options,
     o2bCommand: options.o2bCommand ?? o2bCommand,
     boardHost: options.boardHost ?? BOARD_HOST,

@@ -5,8 +5,19 @@
  * ask the same predicate.
  */
 
-import { realpathSync } from "node:fs";
-import { isAbsolute, posix, relative, resolve, sep, win32 } from "node:path";
+import { readlinkSync, realpathSync, statSync } from "node:fs";
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  parse,
+  posix,
+  relative,
+  resolve,
+  sep,
+  win32,
+} from "node:path";
 
 function pathsFor(platform: string): typeof posix {
   return platform === "win32" ? win32 : posix;
@@ -66,19 +77,91 @@ export function isPathInsideResolved(child: string, parent: string, platform: st
   );
 }
 
+/** How many links that lead nowhere {@link landingPath} follows: a chain that turns on itself ends. */
+const MAX_DANGLING_HOPS = 40;
+
+/**
+ * The real path of `path`, or of its deepest existing ancestor with the
+ * missing tail appended. A link whose target is not there yet is followed
+ * to that target, since a plain write through it creates the target. It
+ * never throws: what cannot be resolved stays as written.
+ */
+export function landingPath(path: string): string {
+  let head = resolve(path);
+  const tail: string[] = [];
+  let hops = 0;
+  for (;;) {
+    try {
+      return join(realpathSync(head), ...tail.toReversed());
+    } catch {
+      const parent = dirname(head);
+      const target = hops < MAX_DANGLING_HOPS ? linkTargetOf(head) : null;
+      if (target !== null) {
+        hops += 1;
+        head = target;
+        continue;
+      }
+      if (parent === head) return resolve(path);
+      tail.push(basename(head));
+      head = parent;
+    }
+  }
+}
+
+/**
+ * The absolute path the link at `path` names, or `null` when `path` is no
+ * link. A link inside the target is followed before a `..` after it, as the
+ * operating system does.
+ */
+function linkTargetOf(path: string): string | null {
+  try {
+    const target = readlinkSync(path);
+    const { root } = parse(target);
+    let at = resolve(realpathSync(dirname(path)), root);
+    for (const part of target.slice(root.length).split(sep === "/" ? "/" : /[\\/]/)) {
+      at = part === ".." ? dirname(realPathOf(at)) : join(at, part);
+    }
+    return at;
+  } catch {
+    return null;
+  }
+}
+
+function posixOf(path: string): string {
+  return sep === "/" ? path : path.split(sep).join("/");
+}
+
+/** Whether `a` and `b` are one directory of the file system, however each is spelled. */
+function sameDirectory(a: string, b: string): boolean {
+  try {
+    const left = statSync(a, { bigint: true });
+    const right = statSync(b, { bigint: true });
+    return left.ino !== 0n && left.ino === right.ino && left.dev === right.dev;
+  } catch {
+    return false; // one of them is not there
+  }
+}
+
 /**
  * `dir` relative to `vault` in POSIX form, or `null` when it lies outside
- * it or is not configured. Both are taken by their real paths as far as
- * they exist: a folder that does not exist yet is spelled the way the
- * vault is (a link on the way, `/var` that is really `/private/var`), and
- * a link that leaves the vault is outside it.
+ * it or is not configured.
+ * Neither folder has to exist: a folder that is not there yet is
+ * spelled the way its vault is (a link on the way, `/var` that is really
+ * `/private/var`), or the containment test would miss it.
+ * A folder whose path does not start with the vault's text is looked up by
+ * the identity of the folders above it: a file system that ignores case or
+ * composition opens the vault under another spelling too.
  */
 export function inVault(vault: string, dir: string | null): string | null {
   if (dir === null) return null;
-  const real = (path: string): string => resolveLinks(resolve(path), process.platform);
-  const rel = relative(real(vault), real(dir));
-  if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return null;
-  return sep === "/" ? rel : rel.split(sep).join("/");
+  const root = landingPath(vault);
+  const real = landingPath(dir);
+  const rel = relative(root, real);
+  if (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)) return posixOf(rel);
+  for (let at = real; dirname(at) !== at; at = dirname(at)) {
+    if (sameDirectory(at, root)) return posixOf(relative(at, real));
+  }
+  return null;
 }
 
 /**

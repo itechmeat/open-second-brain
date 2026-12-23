@@ -12,7 +12,7 @@
 
 import { scopedRuleKey } from "../../rules/scoped-rules.ts";
 import { TOPIC_PROJECT_SCOPE_PREFIX } from "../../topics/constants.ts";
-import type { TopicFold, TopicState } from "../../topics/fold.ts";
+import type { TopicFold, TopicState } from "../../topics/index.ts";
 import {
   fenceUntrustedContent,
   neutralizeSingleLine,

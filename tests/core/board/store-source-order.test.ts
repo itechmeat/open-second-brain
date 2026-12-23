@@ -27,11 +27,12 @@ import { pendingDreamDigest } from "../../../src/core/delivery/digest-brief.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { MissingOperationError } from "../../../src/core/paths/index.ts";
-import { boardStoreSource } from "../../../src/core/runtime/board-store.ts";
+import { boardStoreWith } from "../../../src/core/maintenance/board-store.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { humanContext } from "./fixtures/actions.ts";
 import { captured } from "./fixtures/capture.ts";
+import { BOARD_FOLD, BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 let env: StoreEnv;
 beforeEach(() => {
@@ -58,17 +59,17 @@ const ENTRIES: ReadonlyArray<
 > = [
   [
     "runBoardAction",
-    ["look", "openWriter", "root", "configPath"],
+    ["look", "openWriter", "root", "configPath", "foldTopics"],
     (source) => runBoardAction(env.vault, { action: "show" }, humanContext({ source })),
   ],
   [
     "boardHeldHere",
-    ["look", "root", "configPath"],
+    ["look", "root", "configPath", "foldTopics"],
     (source) => boardHeldHere(source, BOARD_HOST.view),
   ],
   [
     "captureItems",
-    ["look", "openWriter", "configPath"],
+    ["look", "openWriter", "configPath", "foldTopics"],
     (source) =>
       captureItems(env.vault, [captured("next-step", "Ship it")], {
         ...humanContext({ source }),
@@ -78,7 +79,7 @@ const ENTRIES: ReadonlyArray<
   ],
   [
     "intakeCandidates",
-    ["look", "openWriter", "configPath"],
+    ["look", "openWriter", "configPath", "foldTopics"],
     (source) =>
       intakeCandidates(env.vault, session, [], {
         source,
@@ -89,55 +90,68 @@ const ENTRIES: ReadonlyArray<
   ],
   [
     "completeItem",
-    ["look", "openWriter", "configPath"],
+    ["look", "openWriter", "configPath", "foldTopics"],
     (source) =>
-      completeItem(env.vault, "pledge:a", { actor: "human", boardHost: BOARD_HOST, source }),
+      completeItem(env.vault, "pledge:a", {
+        topics: BOARD_TOPICS,
+        actor: "human",
+        boardHost: BOARD_HOST,
+        source,
+      }),
   ],
   [
     "expireInbox",
-    ["look", "openWriter", "configPath"],
+    ["look", "openWriter", "configPath", "foldTopics"],
     (source) => expireInbox(env.vault, 0, { boardHost: BOARD_HOST, source }),
   ],
   [
     "writeBoardRecords",
-    ["look", "openWriter", "configPath"],
+    ["look", "openWriter", "configPath", "foldTopics"],
     (source) => writeBoardRecords(env.vault, [], { channel: "cli", agent: "cli", source }),
   ],
-  ["readBoardFold", ["look", "configPath"], (source) => readBoardFold(env.vault, { source })],
+  [
+    "readBoardFold",
+    ["look", "configPath", "foldTopics"],
+    (source) => readBoardFold(env.vault, { source }),
+  ],
   [
     "checkTask",
-    ["look", "configPath"],
+    ["look", "configPath", "foldTopics"],
     (source) => checkTask(env.vault, { session: "s-1", agent: "cli", source }),
   ],
   [
     "buildBoard",
-    ["look", "configPath"],
+    ["look", "configPath", "foldTopics"],
     (source) => buildBoard(env.vault, { ...read, audience: "local", level, source }),
   ],
   [
     "captureHealth",
-    ["look", "configPath"],
+    ["look", "configPath", "foldTopics"],
     (source) => captureHealth(env.vault, { reach: TRANSPORT_REACH.local, now, source }),
   ],
   [
     "raiseDueTriggers",
-    ["look", "configPath"],
+    ["look", "configPath", "foldTopics"],
     (source) => raiseDueTriggers(env.vault, 0, { source }),
   ],
   [
     "quietCardQuestions",
-    ["look", "configPath"],
+    ["look", "configPath", "foldTopics"],
     (source) => quietCardQuestions(env.vault, { reach: TRANSPORT_REACH.local, now, source }),
   ],
-  ["boardSessionStore", ["look", "configPath"], (source) => boardSessionStore(source)],
+  [
+    "boardSessionStore",
+    ["look", "configPath", "foldTopics"],
+    (source) => boardSessionStore(source),
+  ],
   [
     "boardSessionBlock",
-    ["look", "configPath"],
+    ["look", "configPath", "foldTopics"],
     (source) => boardSessionBlock(env.vault, { project: null, now, source }),
   ],
   [
     "resolveBoardProject",
-    ["look", "configPath"],
+    ["look", "configPath", "foldTopics"],
     (source) =>
       resolveBoardProject(env.parent, null, {
         reach: "remote",
@@ -148,22 +162,22 @@ const ENTRIES: ReadonlyArray<
   ],
   [
     "weeklyBoard",
-    ["look", "configPath"],
+    ["look", "configPath", "foldTopics"],
     (source) => weeklyBoard(env.vault, { windowStart: "", windowEnd: "", source }),
   ],
   [
     "buildTodayDashboard",
-    ["look", "configPath"],
+    ["look", "configPath", "foldTopics"],
     (source) => buildTodayDashboard(env.vault, { board: source } as never),
   ],
   [
     "buildMorningBrief",
-    ["look", "configPath"],
+    ["look", "configPath", "foldTopics"],
     (source) => buildMorningBrief(env.vault, { privateBoard: source } as never, env.configPath),
   ],
   [
     "pendingDreamDigest",
-    ["look", "configPath"],
+    ["look", "configPath", "foldTopics"],
     (source) => pendingDreamDigest(env.vault, undefined, TRANSPORT_REACH.local, { source }),
   ],
 ];
@@ -178,6 +192,7 @@ function silent(lacks?: Member): BoardStoreSource {
     openWriter: asked("openWriter"),
     root: asked("root"),
     configPath: undefined,
+    foldTopics: asked("foldTopics"),
   };
   if (lacks !== undefined) delete parts[lacks];
   return parts as unknown as BoardStoreSource;
@@ -222,11 +237,27 @@ describe("a source that lacks a part", () => {
       expect((err as Error).message).toContain("configPath");
     }
   });
+
+  test("an open handle without the topic fold is refused by name", () => {
+    const store = {} as never;
+    const configPath = env.configPath;
+    for (const call of [
+      () => readBoardFold(null, { store } as never),
+      () =>
+        writeBoardRecords(null, [], { channel: "cli", agent: "cli", store, configPath } as never),
+      () => buildBoard(null, { ...read, audience: "local", level, store, configPath } as never),
+      () => raiseDueTriggers(env.vault, 0, { store, configPath } as never),
+    ]) {
+      const err = thrown(call);
+      expect(err).toBeInstanceOf(MissingOperationError);
+      expect((err as Error).message).toContain("foldTopics");
+    }
+  });
 });
 
 /** The source of the test's own store, with the questions asked of it in order. */
 function recorded(): { readonly source: BoardStoreSource; readonly asked: string[] } {
-  const own = boardStoreSource(env.configPath);
+  const own = boardStoreWith(env.configPath, BOARD_FOLD);
   const asked: string[] = [];
   const note = <A extends unknown[], R>(name: string, run: (...args: A) => R) => {
     return (...args: A): R => {
@@ -241,6 +272,7 @@ function recorded(): { readonly source: BoardStoreSource; readonly asked: string
       openWriter: note("openWriter", own.openWriter),
       root: note("root", own.root),
       configPath: own.configPath,
+      foldTopics: own.foldTopics,
     },
   };
 }

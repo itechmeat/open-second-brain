@@ -6,7 +6,7 @@
  * rewritten by the board commands and at the end of a dream pass only. The
  * view pass loads the page's publisher only when it rewrites (ruling 2.3).
  */
-import { boardStoreSource } from "../../../src/core/runtime/board-store.ts";
+import { boardStoreWith } from "../../../src/core/maintenance/board-store.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { loadedBoardPageStep } from "../../helpers/board-page-step.ts";
@@ -32,6 +32,7 @@ import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { handle, pagePaths, stampAt, writeAlways } from "./fixtures/html-publish.ts";
 import { card, writeSource } from "./fixtures/projection.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 
 const REPO = join(import.meta.dir, "..", "..", "..");
 
@@ -161,7 +162,7 @@ describe("the maintenance lane's board page step", () => {
       safeguardFor: () => ({ operation: "dream", timeoutMs: 60_000, checkpoint: () => {} }),
       dreamHost: dreamPassHostAtStart(
         BOARD_HOST,
-        boardStoreSource(e.configPath),
+        boardStoreWith(e.configPath, BOARD_FOLD),
         PULSE_VIEW_OPERATIONS,
         e.configPath,
       ),

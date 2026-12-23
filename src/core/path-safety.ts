@@ -138,6 +138,24 @@ function realpathOrUnexaminable(path: string, vault: string): string {
 }
 
 /**
+ * Whether `target` or a folder between `root` and it is a symbolic link
+ * (or junction). A dangling link slips past {@link realpathInsideVault}
+ * (it "does not exist"), and a write would follow it.
+ */
+export function linkBelow(target: string, root: string): boolean {
+  const top = resolve(root);
+  for (let path = resolve(target); path !== top; path = dirname(path)) {
+    try {
+      if (lstatSync(path).isSymbolicLink()) return true;
+    } catch {
+      // Not there yet: nothing to follow.
+    }
+    if (dirname(path) === path) return false;
+  }
+  return false;
+}
+
+/**
  * Step 1 of {@link ensureInsideVault} as a non-throwing predicate: does
  * `target` resolve, lexically, to `root` or a descendant of it?
  *

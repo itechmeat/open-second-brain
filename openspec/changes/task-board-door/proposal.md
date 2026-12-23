@@ -36,6 +36,6 @@ Commands, options, tools, answers, stored records and device files do not change
 
 ## Impact
 
-- Code: `src/core/board/`, a new `src/core/runtime/board-store.ts`, `src/core/install/board-host.ts`, the commands, tools and hooks that call the board, and the callers of the briefs and of the doctor.
-- Preconditions: the correction `dream-one-brain`, and the change `dream-door` for the slices that touch the pass. Topics may be declared before or after. The slices of `tasks.md` marked free start now.
+- Code: `src/core/board/`, a new `src/core/maintenance/board-store.ts`, `src/core/install/board-host.ts`, the commands, tools and hooks that call the board, and the callers of the briefs and of the doctor.
+- Preconditions: the correction `dream-one-brain`, and the change `dream-door` for the slices that touch the pass. Topics is declared: its door is on the base (`topics-door`). The slices of `tasks.md` marked free start now.
 - Not changed: the store format, the board's rules, the page files under `src/core/pages/`, the reach of the tool.

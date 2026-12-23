@@ -18,6 +18,7 @@ import { boardPages } from "../../../../src/core/pages/html-state.ts";
 import { BOARD_HOST } from "../../../../src/core/install/board-host.ts";
 import { clockFilePath } from "../../../../src/core/store/clock-store.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
+import { BOARD_TOPICS } from "../../../helpers/board-topics.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -38,6 +39,7 @@ export function humanContext(over: Partial<BoardActionContext> = {}): BoardActio
     project: null,
     captureProject: null,
     boardHost: BOARD_HOST,
+    topics: BOARD_TOPICS,
     pages: boardPages(),
     ...over,
   };

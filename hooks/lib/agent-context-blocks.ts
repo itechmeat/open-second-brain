@@ -1,4 +1,4 @@
-import { boardStoreSource } from "../../src/core/runtime/board-store.ts";
+import { boardStoreSource } from "../../src/core/maintenance/board-store.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The hook-side glue of the session start digest's topic and pinned
@@ -148,7 +148,7 @@ async function buildBoard(
       "project",
       "session",
     );
-    const source = boardStoreSource(options.configPath);
+    const source = await boardStoreSource(options.configPath);
     // Refusals first: below local reach, or where the board is not held, no project is resolved.
     const store = options.board === undefined ? boardSessionStore(source) : options.board.store;
     if (store === null) return "";
@@ -177,6 +177,7 @@ async function buildBoard(
     const block = boardSessionBlock(options.vault, {
       project: project.key,
       now: new Date(),
+      source,
       store,
       ...(board ? { read: () => board.readOnce()?.read ?? null } : {}),
       maxChars: room,

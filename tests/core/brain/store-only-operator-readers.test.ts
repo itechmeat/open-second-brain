@@ -412,7 +412,6 @@ async function snapshotCounts(mode: MemoryMode, seed = true): Promise<unknown> {
             runDoctor(
               target,
               {
-                searchOperations,
                 policy: testRulePolicy,
                 protectToOwner: restrictToOwner,
                 platformDirsEnv: processDirsEnv(),

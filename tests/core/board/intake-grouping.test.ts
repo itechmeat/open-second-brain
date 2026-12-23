@@ -30,6 +30,7 @@ import {
 } from "./fixtures/intake.ts";
 import { writeSource } from "./fixtures/projection.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 const restores: Array<() => void> = [];
 let env: StoreEnv | undefined;
@@ -136,7 +137,7 @@ describe("ruling 3: a written record the fold after the write does not hold", ()
     const store = configuredBoardStore(OWN_STORE)!;
     const original = actionWrites.readLocal;
     // Every read after the first sees the board as it was before the write.
-    const before = original(store);
+    const before = original(store, BOARD_TOPICS.foldTopics);
     let calls = 0;
     const spy = spyOn(actionWrites, "readLocal").mockImplementation((...args) => {
       calls += 1;
@@ -162,7 +163,7 @@ describe("ruling 3: a written record the fold after the write does not hold", ()
     const src = await oneTurn(e);
     const store = configuredBoardStore(OWN_STORE)!;
     const original = actionWrites.readLocal;
-    const empty = original(store);
+    const empty = original(store, BOARD_TOPICS.foldTopics);
     const items = [
       item("Fix the login bug", [quote("fix the login bug", 0, "user", "request")], {
         retry: "r-1",

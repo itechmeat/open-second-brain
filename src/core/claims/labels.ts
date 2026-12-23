@@ -25,7 +25,12 @@
  * through the note envelope or around it.
  */
 
-import { parseFrontmatter, writeFrontmatterAtomic } from "../vault.ts";
+import {
+  editFrontmatterText,
+  parseFrontmatterText,
+  readPageForEdit,
+  writeEditedPage,
+} from "../vault.ts";
 import { assertStandingRulesNotTargeted } from "../brain/paths.ts";
 import { assertUpsertsAtReach, upsertEntity } from "./entities/registry.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
@@ -217,7 +222,8 @@ export function assignNoteLabel(
     relPath,
     opts.readable !== undefined ? { readable: opts.readable } : {},
   );
-  const [metadata, body] = parseFrontmatter(path);
+  const raw = readPageForEdit(path);
+  const [metadata] = parseFrontmatterText(raw);
   const existing = readLabels(metadata);
   const kept = existing.filter((token) => !token.startsWith(`${assignment.dimension}/`));
   const next = [...kept, assignment.token].toSorted((a, b) => a.localeCompare(b));
@@ -235,8 +241,7 @@ export function assignNoteLabel(
     },
   ]);
   if (changed) {
-    const nextMetadata = { ...metadata, labels: next };
-    writeFrontmatterAtomic(path, nextMetadata, body, { overwrite: true });
+    writeEditedPage(path, raw, editFrontmatterText(raw, { labels: next }));
   }
   upsertEntity(vault, {
     category: LABEL_ENTITY_CATEGORY,
@@ -272,15 +277,14 @@ export function removeNoteLabel(
     relPath,
     opts.readable !== undefined ? { readable: opts.readable } : {},
   );
-  const [metadata, body] = parseFrontmatter(path);
+  const raw = readPageForEdit(path);
+  const [metadata] = parseFrontmatterText(raw);
   const existing = readLabels(metadata);
   const next = existing.filter((token) => !token.startsWith(`${dimension}/`));
   const removed = next.length !== existing.length;
   if (removed) {
-    const nextMetadata = { ...metadata };
-    if (next.length > 0) nextMetadata["labels"] = next;
-    else delete nextMetadata["labels"];
-    writeFrontmatterAtomic(path, nextMetadata, body, { overwrite: true });
+    const change = { labels: next.length > 0 ? next : null };
+    writeEditedPage(path, raw, editFrontmatterText(raw, change));
   }
   return { path: relPath, labels: next, changed: removed, removed };
 }

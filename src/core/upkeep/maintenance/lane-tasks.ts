@@ -15,12 +15,13 @@
  * refused declaration by name for the surface to report.
  */
 
-import { openDream, type DreamHost } from "../../dream/index.ts";
+import { openDream } from "../../dream/index.ts";
+import type { DreamHostAtStart } from "./dream-pass-steps.ts";
 import { AGENT_PROGRAMS } from "../../runtime/run-program.ts";
 import { RUNNING_PROCESS } from "../../runtime/process-alive.ts";
 import { machinePlace } from "../../config.ts";
 import "./board-dream-work.ts";
-import { decideBudgetWithin, prepareClosedQuestions } from "../../topics/decide-auto.ts";
+import { openTopics } from "../../topics/index.ts";
 import { openBoard, type BoardStoreSource } from "../../board/index.ts";
 import { defaultConfigSnapshotGate } from "../../snapshots/snapshot-gate.ts";
 import { appendMetric } from "../../audit/metrics.ts";
@@ -60,12 +61,13 @@ export interface LaneTaskBuildOptions {
   /** The store of the board under the configuration of the lane. */
   readonly boardSource: BoardStoreSource;
   /**
-   * Builds the host steps and heal operation the live dream task hands the
-   * pass. Called when the pass is about to start, after the model work and
-   * the session-log reads, so the board page step it carries looks for the
-   * page then and not when the lane is built.
+   * The host steps and heal operation the live dream task hands the pass.
+   * `checked` is checked before the model work. `load` is called when the
+   * pass is about to start, after the model work and the session-log reads,
+   * so the board page step it carries looks for the page then and not when
+   * the lane is built.
    */
-  readonly dreamHost: () => Promise<DreamHost>;
+  readonly dreamHost: DreamHostAtStart;
   readonly vault: string;
   readonly configPath: string;
   /** Environment record the dream claim grace resolves against. Required. */
@@ -161,6 +163,7 @@ export function buildLaneTasks(
           readDreamWork,
           recordDreamOutcome,
           requireDreamOutcome,
+          requireDreamPass,
         } = await openDream().groups("operations", "owner", "pass", "queue", "run");
         const { readBoardDreamLogs } = await openBoard().dreamLogs();
         // The dream owner gate before the model work (design D2): on a device
@@ -180,15 +183,22 @@ export function buildLaneTasks(
         // The wall clock the day record is kept on (change
         // `dream-session-trigger`, design D4).
         const startedAt = new Date();
+        const { decideBudgetWithin, loadTopicPassOperations, prepareClosedQuestions } =
+          await openTopics().questions();
         const deadlineMs = decideBudgetWithin(safeguard.timeoutMs, 0);
         // Everything the pass and its record are made of is loaded before
         // the claim and the first write: the front door writes to the work
         // queue already.
-        const [operations, { decisions }] = await Promise.all([
+        const [operations, { decisions }, topicOperations] = await Promise.all([
           loadDreamOperations(),
           loadDreamStatusOperations(),
+          loadTopicPassOperations(),
         ]);
         requireDreamOutcome({ place, decisions }, "the dream task of the lane");
+        requireDreamPass(
+          { operations, place, host: await opts.dreamHost.checked(topicOperations) },
+          "the dream task of the lane",
+        );
         // The trigger's claim for the whole live run (front door, pass and
         // outcome), so a session's day check does not start a second one. A
         // claim another run holds throws lock contention here, before the
@@ -210,6 +220,7 @@ export function buildLaneTasks(
                   place,
                   agentHost: AGENT_PROGRAMS,
                   operations,
+                  topicOperations,
                   runAt: now,
                   ...(deadlineMs !== undefined ? { deadlineMs } : {}),
                 });
@@ -221,7 +232,7 @@ export function buildLaneTasks(
               dream: { readDreamWork },
             })) ?? undefined;
           try {
-            const dreamHost = await opts.dreamHost();
+            const dreamHost = await opts.dreamHost.load(topicOperations);
             dream(
               vault,
               {

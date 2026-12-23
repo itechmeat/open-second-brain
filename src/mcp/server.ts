@@ -35,6 +35,7 @@ import {
   MigrationInProgressError,
   type MigrationRefusalRecorder,
   recordMigrationRefusals,
+  StoppedAfterWriteError,
 } from "../core/migration-gate.ts";
 import {
   migrationInProgressRefusal,
@@ -116,6 +117,7 @@ import {
   TRANSPORT_REACH,
   type TransportReach,
 } from "../core/graph/transport-reach.ts";
+import { boardStoreSource } from "../core/maintenance/board-store.ts";
 
 // Entry code wires the named-secret resolver into the configuration's
 // port before any configuration use or launch resolution on this route.
@@ -591,9 +593,13 @@ export class MCPServer {
     gateRefusal: MigrationInProgressError | null = null,
   ): unknown {
     // A store migration running on this machine refuses like a freeze,
-    // also when the handler reported the refusal as an error of its own.
+    // also when the handler reported the refusal as an error of its own;
+    // a bundle that was applied and only not archived says so itself.
     if (exc instanceof MigrationInProgressError) return migrationInProgressRefusal(tool.name, exc);
-    if (gateRefusal !== null && !(exc instanceof VaultFrozenError)) {
+    if (
+      gateRefusal !== null &&
+      !(exc instanceof VaultFrozenError || exc instanceof StoppedAfterWriteError)
+    ) {
       return migrationInProgressRefusal(tool.name, gateRefusal);
     }
     if (!(exc instanceof VaultFrozenError) || this.vault === null) return exc;
@@ -761,6 +767,9 @@ export class MCPServer {
       agent: identity,
       vault: this.vault,
       configPath: this.configPath,
+      ...(this.vault !== null
+        ? { boardSource: await boardStoreSource(this.configPath ?? undefined) }
+        : {}),
       scope: this.scope,
       // Computed in the constructor and held on the instance, so the
       // handshake states what this runtime actually left callable

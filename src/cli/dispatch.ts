@@ -38,7 +38,7 @@ import {
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import type { EnsureBrainStoreResult } from "../core/upkeep/init-store.ts";
+import type { EnsureBrainStoreResult } from "../core/install/init-store.ts";
 import type { HarnessId } from "../core/rules/scoped-rules.ts";
 
 import {
@@ -78,6 +78,7 @@ import type { McpSignalDrainHandle } from "./mcp-drain.ts";
 import { installMcpFaultGuard } from "./mcp-fault-guard.ts";
 import { callerCwd } from "../core/runtime/connection-context.ts";
 import {
+  assertDestinationOutsideView,
   NoVaultConfiguredError,
   normalizeFlagString,
   requireVault,
@@ -90,12 +91,6 @@ import { VaultUnexaminableError } from "../core/vault-unexaminable.ts";
 import type { AdvisoryStream } from "./advisory-rail.ts";
 import { renderHelp, renderUsage } from "./help-render.ts";
 import { ownsInternalJson, wantsJsonFlag } from "./json-helpers.ts";
-import {
-  installCli,
-  renderInstallResult,
-  renderUninstallResult,
-  uninstallCli,
-} from "./install-cli.ts";
 import { windowsPathHint } from "./windows-path-hint.ts";
 import { cmdVersion } from "./version.ts";
 import { planUninstall, renderPlan } from "./uninstall.ts";
@@ -112,6 +107,7 @@ import {
   assertDestinationOutsideGatedVault,
   MigrationInProgressError,
 } from "../core/migration-gate.ts";
+import { ViewPageWriteError } from "../core/fs-atomic.ts";
 import { VaultFrozenError } from "../core/store/freeze-gate.ts";
 
 // Wire the named-secret resolver port (see the import above).
@@ -161,12 +157,12 @@ async function cmdStatus(argv: string[]): Promise<number> {
   // It is extra information: a fault reading it (a locked index or store
   // file) degrades to its error, never a crash of the config report.
   let store: Record<string, unknown>;
-  const { resolveSearchConfig, readStoreIndexSummary } = await (
-    await import("../core/search/index.ts")
-  )
-    .openSearch()
-    .groups("config", "storeFiles");
   try {
+    const { resolveSearchConfig, readStoreIndexSummary } = await (
+      await import("../core/search/index.ts")
+    )
+      .openSearch()
+      .groups("config", "storeFiles");
     store = buildStoreStatusBlock(
       {
         vault: statusVault(
@@ -251,7 +247,7 @@ async function ensureStoreAndReport(
   configPath: string,
   vault: string | null,
 ): Promise<EnsureBrainStoreResult | null> {
-  const { ensureBrainStore } = await import("../core/upkeep/init-store.ts");
+  const { ensureBrainStore } = await import("../core/install/init-store.ts");
   let store: EnsureBrainStoreResult;
   try {
     // A store created here is a new brain unless the vault holds a legacy
@@ -701,7 +697,8 @@ async function cmdDoctor(argv: string[]): Promise<number> {
         vault,
         config,
         cwd: process.cwd(),
-        searchOperations: await searchConfigOperations(defaultConfigPath()),
+        // The probes resolve `config`, so its needs decide what is composed.
+        searchOperations: await searchConfigOperations(config),
       });
     } catch (exc) {
       process.stderr.write(`error: doctor readiness failed: ${(exc as Error).message ?? exc}\n`);
@@ -935,6 +932,12 @@ async function cmdExportConfig(argv: string[]): Promise<number> {
   const output = String(flags["output"]);
   // A destination the caller names is no way past a migration gate.
   assertDestinationOutsideGatedVault(output);
+  await assertDestinationOutsideView(
+    output,
+    "file",
+    [],
+    normalizeFlagString(flags["config"]) ?? undefined,
+  );
   try {
     mkdirSync(resolve(output, ".."), { recursive: true });
     writeFileSync(output, JSON.stringify(verdict.payload, sortedReplacer, 2) + "\n", "utf8");
@@ -1708,6 +1711,7 @@ export async function runMcpProbe(args: {
 
 async function cmdInstallCli(argv: string[]): Promise<number> {
   const { flags } = parseFlags(argv, { bindir: { type: "string" } });
+  const { installCli, renderInstallResult } = await import("./install-cli.ts");
   const result = await installCli({ bindir: flags["bindir"] as string | undefined });
   process.stdout.write(renderInstallResult(result));
   const pathHint = windowsPathHint(result.bindir);
@@ -1773,6 +1777,7 @@ async function cmdUninstall(argv: string[]): Promise<number> {
   for (const line of watch?.lines ?? []) process.stdout.write(`${line}\n`);
   let returnCode = watch?.serviceStillRuns === true ? 1 : 0;
   if (flags["remove-cli"]) {
+    const { renderUninstallResult, uninstallCli } = await import("./install-cli.ts");
     const result = uninstallCli();
     process.stdout.write("\n" + renderUninstallResult(result));
     if (result.errors.length > 0) returnCode = 1;
@@ -2003,6 +2008,12 @@ export async function dispatchCommand(command: string, rest: string[]): Promise<
       return reportMigrationRefusal(exc, command, rest);
     }
     if (exc instanceof VaultFrozenError) return reportFrozenRefusal(exc, rest);
+    if (exc instanceof ViewPageWriteError) {
+      // A write whose target turned out to be a page of the human view: the
+      // page stands as it was, and the message names it.
+      process.stderr.write(`error: ${exc.message}\n`);
+      return 1;
+    }
     if (exc instanceof ConfigReadError) {
       return reportConfigReadError(exc, command, rest);
     }

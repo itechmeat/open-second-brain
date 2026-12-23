@@ -7,13 +7,13 @@
 module quiescenceRow {
   import dream_records.* from "../records"
 
-  pure val VARIANTS = Set("dirty", "clean")
+  pure val VARIANTS = Set("dirty", "clean", "split")
   pure val WRITE_WHO_VALUES = Set(1)
   pure val WRITE_A_VALUES = Set(0)
   pure val DELIVER_WHO_VALUES = DEVICES
-  pure val DELIVER_A_VALUES = Set(0, 1)
+  pure val DELIVER_A_VALUES = DEVICES
   pure val DELIVER_B_VALUES = Set(0)
-  pure val LOOK_WHO_VALUES = Set(0, 1)
+  pure val LOOK_WHO_VALUES = DEVICES
   pure val GATE_WHO_VALUES = Set(0)
   pure val STARTPASS_WHO_VALUES = Set(0)
   pure val RELINQUISH_WHO_VALUES = Set(0)
@@ -39,6 +39,9 @@ module quiescenceRow {
     p10: int,
     p20: int,
     p21: int,
+    w2: int,
+    p02: int,
+    p12: int,
     d0: bool,
     d1: bool,
     d2: bool,
@@ -49,15 +52,18 @@ module quiescenceRow {
   pure def startTime(choice: str): int = 0
 
   pure def initState(choice: str, rule: str): State = {
-    val dirty = choice != "clean"
+    val dirty = choice == "dirty"
     {
       w0: 1,
-      w1: 2,
+      w1: if (choice == "split") 1 else 2,
       rel: 0,
       p01: 0,
       p10: 1,
       p20: 1,
       p21: 0,
+      w2: if (choice == "split") 1 else 0,
+      p02: 0,
+      p12: 0,
       d0: dirty,
       d1: dirty,
       d2: dirty,
@@ -68,16 +74,26 @@ module quiescenceRow {
   pure def pref(st: State, sender: int, device: int): int =
     if (sender == 0)
       (if (device == 0) st.w0 else if (device == 1) st.p10 else st.p20)
-    else
+    else if (sender == 1)
       (if (device == 0) st.p01 else if (device == 1) st.w1 else st.p21)
+    else
+      (if (device == 0) st.p02 else if (device == 1) st.p12 else st.w2)
 
   pure def setPref(st: State, sender: int, device: int, value: int): State =
     if (sender == 0)
       (if (device == 0) { ...st, w0: value }
        else if (device == 1) { ...st, p10: value } else { ...st, p20: value })
-    else
+    else if (sender == 1)
       (if (device == 0) { ...st, p01: value }
        else if (device == 1) { ...st, w1: value } else { ...st, p21: value })
+    else
+      (if (device == 0) { ...st, p02: value }
+       else if (device == 1) { ...st, p12: value } else { ...st, w2: value })
+
+  /** Whether device 2 wrote the second request; it never writes another record. */
+  pure def split(st: State): bool = st.w2 == 1
+  /** How many records device 1 holds of itself once it wrote its forced claim. */
+  pure def forcedLen(st: State): int = if (split(st)) 2 else 3
 
   pure def dirtyOf(st: State, device: int): bool =
     if (device == 0) st.d0 else if (device == 1) st.d1 else st.d2
@@ -95,12 +111,15 @@ module quiescenceRow {
     val s0 = INIT_FOLD
     val s1 = if (q0 >= 1) stepFold(s0, K_C0, rule) else s0
     val s2 = if (q1 >= 1) stepFold(s1, K_R1, rule) else s1
-    val s3 = if (q1 >= 2) stepFold(s2, K_R2, rule) else s2
-    val s4 = if (q1 >= 3) stepFold(s3, K_F1, rule) else s3
+    val s3 =
+      if (split(st)) (if (pref(st, 2, device) >= 1) stepFold(s2, K_R2_OF_2, rule) else s2)
+      else (if (q1 >= 2) stepFold(s2, K_R2, rule) else s2)
+    val s4 = if (q1 >= forcedLen(st)) stepFold(s3, K_F1, rule) else s3
     val relCode = if (q0 >= 2) st.rel else 0
     if (relCode == 1) stepFold(s4, K_L0, rule)
     else if (relCode == 2) stepFold(s4, K_L1, rule)
-    else if (relCode == 3) stepFold(s4, K_L2, rule)
+    else if (relCode == 3)
+      (if (split(st)) stepFold(s4, K_L2_TO_2, rule) else stepFold(s4, K_L2, rule))
     else s4
   }
 
@@ -108,29 +127,29 @@ module quiescenceRow {
     choice: str, st: State, act: str, who: int, a: int, b: int, rule: str,
   ): Next = {
     if (act == "write") {
-      if (who == 1 and st.w1 < 3)
+      if (who == 1 and st.w1 < forcedLen(st))
         { enabled: true, record: F1,
-          st: { ...st, w1: 3, d1: true } }
+          st: { ...st, w1: forcedLen(st), d1: true } }
       else { enabled: false, st: st, record: "-" }
     } else if (act == "deliver") {
-      if (DEVICES.contains(who) and (a == 0 or a == 1) and a != who) {
+      if (DEVICES.contains(who) and DEVICES.contains(a) and a != who) {
         val have = pref(st, a, who)
-        val total = if (a == 0) st.w0 else st.w1
+        val total = pref(st, a, a)
         if (have < total)
           { enabled: true, record: "deliver",
             st: setDirty(setPref(st, a, who, have + 1), who, true) }
         else { enabled: false, st: st, record: "-" }
       } else { enabled: false, st: st, record: "-" }
     } else if (act == "look") {
-      if (who == 0 or who == 1) {
-        val before = qFoldAt(st, who, rule)
+      if (DEVICES.contains(who)) {
+        // Only device 0 releases, so only its fold is read.
+        val before = qFoldAt(st, 0, rule)
         val relCode =
           if (before.pend == 1) 2 else if (before.pend == 2) 3 else 0
         val canRel = who == 0 and before.owner == 0 and relCode != 0
           and not(st.lockLive) and st.w0 == 1
         val st2 = if (canRel) { ...st, w0: 2, rel: relCode } else st
-        val st3 = if (who == 0) { ...st2, d0: false }
-          else { ...st2, d1: false }
+        val st3 = setDirty(st2, who, false)
         { enabled: true, record: if (canRel) relSymOf(relCode) else "look", st: st3 }
       } else { enabled: false, st: st, record: "-" }
     } else if (act == "relinquish") {
@@ -154,7 +173,8 @@ module quiescenceRow {
 
   pure def isComplete(st: State): bool =
     DEVICES.forall(d =>
-      pref(st, 0, d) == st.w0 and pref(st, 1, d) == st.w1)
+      pref(st, 0, d) == st.w0 and pref(st, 1, d) == st.w1
+        and pref(st, 2, d) == st.w2)
 
   pure def periodOkFold(f: OwnerFold): bool = {
     val g1 = f.out1 == OUT_GRANTED
@@ -432,4 +452,13 @@ module quiescenceControl {
   import quiescenceRow.* from "./quiescence"
   import quiescenceMachine(rule = GRANT_IMMEDIATE, guided = false, INITIAL = "", SCHEDULE = []).*
   val quiescentAgreement = rowHolds
+}
+
+/** Requests of two devices, the first superseded and the second granted. */
+module quiescenceSplitWitness {
+  import dream_records.* from "../records"
+  import quiescenceRow.* from "./quiescence"
+  import quiescenceMachine(rule = NO_RULE, guided = false, INITIAL = "", SCHEDULE = []).*
+  val supersededUnreached = not(split(st) and quiescent(st, NO_RULE)
+    and qFoldAt(st, 0, NO_RULE).out1 == OUT_LOST and qFoldAt(st, 0, NO_RULE).out2 == OUT_GRANTED)
 }

@@ -27,6 +27,7 @@ import {
 } from "./fixtures/dream-operations.ts";
 import type { FixtureTurn } from "./fixtures/intake.ts";
 import { TEST_WORK } from "../../helpers/dream-queue-fixtures.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 let env: OpsEnv | undefined;
 afterEach(() => {
@@ -39,7 +40,7 @@ const setup = (prefix: string): OpsEnv => (env = opsEnv(prefix));
 
 /** The cards of this device's board titled `title` (case and spacing as written). */
 const titled = (e: OpsEnv, title: string): BoardCard[] =>
-  [...readLocal(e.store()).fold.cards.values()].filter(
+  [...readLocal(e.store(), BOARD_TOPICS.foldTopics).fold.cards.values()].filter(
     (c) => c.title.toLowerCase().replace(/\s+/gu, " ").replace(/[.!]$/u, "") === title,
   );
 
@@ -96,6 +97,7 @@ describe("a dream candidate joins a card only on the same capture (14.1d)", () =
         vault: e.d.e.vault,
         now: Date.now(),
         work: TEST_WORK,
+        boardTopics: BOARD_TOPICS,
         boardHost: BOARD_HOST,
         ...(reads === null ? {} : { boardReads: reads }),
       },

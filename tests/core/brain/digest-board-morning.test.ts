@@ -22,6 +22,7 @@ import { cmdBrainMorningBrief } from "../../../src/cli/brain/verbs/morning-brief
 import { DREAM_MARKER, dreamEnv, onDay, type DreamEnv } from "../board/fixtures/dream.ts";
 import { card, writeSource } from "../board/fixtures/projection.ts";
 import { briefThrough, verbOutput } from "./fixtures/board-briefs.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 let env: DreamEnv | undefined;
 afterEach(() => {
@@ -35,6 +36,7 @@ function quietBoard(prefix: string): { d: DreamEnv; ids: string[] } {
   writeSource(d.e.vault);
   const ids = [0, 1].map((i) => card(d.e.vault, `Quiet ${DREAM_MARKER} card ${i}`));
   runBoardDreamStep({
+    topics: BOARD_TOPICS,
     dream: TEST_DREAM,
     boardHost: BOARD_HOST,
     place: testPlace(),

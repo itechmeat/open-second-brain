@@ -14,6 +14,9 @@
  *    default to private"),
  *  - any topic the batch names already lives in `private` (records never
  *    move between partitions, so a private topic's events stay there),
+ *  - an event other than an `undo` is written under a topic that was
+ *    merged into a private one (what is typed on the private topic stays
+ *    private, also for an item the merged topic owns),
  *  - an event edits, completes or resolves an item that has a record in
  *    `private` (a private item on a shared topic: its new text or state
  *    stays private too),
@@ -106,6 +109,11 @@ export function topicsUnreadable(unreadable: ReadonlyArray<string>): TopicWriteE
 export interface WriteTopicOptions extends DualWriteContext {
   /** Force the partition: `true` private, `false` shared unless a named topic is private. */
   readonly private?: boolean;
+  /**
+   * The vault the caller serves (`null`: none), when that may be another
+   * than the configured one: its freeze or migration stops the write too.
+   */
+  readonly servedVault?: string | null;
 }
 
 /** A fresh topic id. */
@@ -176,6 +184,19 @@ function movesPrivateRecord(read: TopicRead, event: TopicEvent): boolean {
   return ids.some((id) => typeof id === "string" && read.privateHeld.has(id));
 }
 
+/**
+ * Whether an event is written under a topic that was merged into a private
+ * one: the merged topic keeps its id and owns its items, but its content is
+ * read and typed on the private topic. An undo carries no text and stays
+ * beside the record it undoes. A caller below local reach sees no such
+ * merge and is not judged by it.
+ */
+function resolvesToPrivate(read: TopicRead, event: TopicEvent): boolean {
+  if (event.kind === TOPIC_UNDO_KIND) return false;
+  const home = read.fold.canonical(event.topic);
+  return home !== null && read.fold.topics.get(home)?.private === true;
+}
+
 /** Whether an event changes an item that has a record in `private`. */
 function touchesPrivateItem(read: TopicRead, event: TopicEvent): boolean {
   const body = event.body;
@@ -223,6 +244,9 @@ export function writeTopicEvents(
 ): AppendResult[] {
   if (events.length === 0) return [];
   assertStoreNativeWrite(options);
+  if (typeof options.servedVault === "string") {
+    assertStoreNativeWrite({ ...options, vault: options.servedVault });
+  }
   const records = events.map(recordOf);
   // The writer judges privacy from every partition this machine holds,
   // whatever the caller's reach: a remote caller's event for a private
@@ -252,6 +276,7 @@ export function writeTopicEvents(
     options.private === true ||
     (options.private === undefined && personal) ||
     named.some((id) => read.fold.topics.get(id)?.private === true) ||
+    (!privateWithheld() && events.some((e) => resolvesToPrivate(read, e))) ||
     events.some((e) => e.kind === TOPIC_UNDO_KIND && undoesPrivate(read, e)) ||
     events.some((e) => touchesPrivateItem(read, e)) ||
     events.some((e) => movesPrivateRecord(read, e));

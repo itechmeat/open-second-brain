@@ -6,7 +6,7 @@ The door also exports `WRITE_REFUSAL_NEXT_COMMAND`, the command a write refusal 
 
 It holds the scan of a text for hardcoded home paths, `scanHardcodedPaths` with `HYGIENE_ALLOW_MARKER`, that the hygiene check of the installer and the advisory of a note write share.
 
-It holds the pure detector of the context guard, `maskPromptInjection` with `CONTEXT_GUARD_PLACEHOLDER`: it replaces each match of a prompt injection pattern in a text and names the reasons found in the text and in the fields of its source. The guard of the policy module composes it with the fence of untrusted content, and the preview of a knowledge pack reads it directly, so no caller of either supplies a detector.
+It holds the pure detector of the context guard, `maskPromptInjection` with `CONTEXT_GUARD_PLACEHOLDER`: it returns the text unchanged when no prompt injection pattern matches, and the placeholder in place of the whole text when one matches in the text or in the fields of its source, with every reason found. The guard of the policy module composes it with the fence of untrusted content, and the preview of a knowledge pack reads it directly, so no caller of either supplies a detector.
 
 Beside the plain-text pass it holds `describe`, the short name of a value a validation message shows, lowered from the field checks of the policy module, whose blocks and the dream module read it here.
 

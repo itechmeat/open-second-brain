@@ -11,7 +11,7 @@
  * under after a merge).
  */
 
-import type { TopicFold } from "../topics/fold.ts";
+import type { TopicFold } from "../topics/index.ts";
 import type { BoardCard } from "./fold-types.ts";
 import {
   COLUMN_DONE,

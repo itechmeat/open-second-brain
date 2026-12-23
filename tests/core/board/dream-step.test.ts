@@ -43,6 +43,7 @@ import {
 } from "./fixtures/dream.ts";
 import { writeClaudeTranscript } from "./fixtures/intake.ts";
 import { card, pledge, writeSource } from "./fixtures/projection.ts";
+import { BOARD_FOLD, BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 let env: DreamEnv | undefined;
 const restores: Array<() => void> = [];
@@ -69,6 +70,7 @@ const step = (
   over: Partial<Parameters<typeof runBoardDreamStep>[0]> = {},
 ) =>
   runBoardDreamStep({
+    topics: BOARD_TOPICS,
     dream: TEST_DREAM,
     boardHost: BOARD_HOST,
     place: testPlace(),
@@ -80,13 +82,13 @@ const step = (
   });
 
 const stateOf = (d: DreamEnv, identity: string): string | null => {
-  const read = readBoardFold(d.e.vault, { store: d.store() });
+  const read = readBoardFold(d.e.vault, { ...BOARD_FOLD, store: d.store() });
   if ("refused" in read) throw new Error("refused");
   return [...read.fold.cards.values()].find((c) => c.identity === identity)?.state ?? null;
 };
 
 const cardIdOf = (d: DreamEnv, identity: string): string => {
-  const read = readBoardFold(d.e.vault, { store: d.store() });
+  const read = readBoardFold(d.e.vault, { ...BOARD_FOLD, store: d.store() });
   if ("refused" in read) throw new Error("refused");
   return [...read.fold.cards.values()].find((c) => c.identity === identity)!.id;
 };
@@ -229,7 +231,7 @@ describe("the step works on this device's board only (design L7)", () => {
     rmSync(own, { recursive: true });
     step(d, 31, { reads });
     expect(proposals(d.e)).toEqual([]);
-    const read = readBoardFold(d.e.vault, { store: d.store() });
+    const read = readBoardFold(d.e.vault, { ...BOARD_FOLD, store: d.store() });
     if ("refused" in read) throw new Error("refused");
     expect(read.fold.cards.size).toBe(0);
   });
@@ -248,7 +250,7 @@ describe("relayed quotes are checked against the session's log (design D6.7 item
     expect(proposals(d.e)).toEqual([[cardIdOf(d, missing), "quote-missing"]]);
     expect([stateOf(d, missing), stateOf(d, found)]).toEqual(["todo", "todo"]);
     // The found quote stays relayed: no record of it.
-    const read = readBoardFold(d.e.vault, { store: d.store() });
+    const read = readBoardFold(d.e.vault, { ...BOARD_FOLD, store: d.store() });
     if ("refused" in read) throw new Error("refused");
     const foundCard = [...read.fold.cards.values()].find((c) => c.identity === found)!;
     expect(foundCard.evidence.map((ev) => ev.entry.checked)).toEqual([false]);

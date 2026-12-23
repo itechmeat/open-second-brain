@@ -19,7 +19,7 @@ import { runTopicAction } from "../../../src/core/topics/actions.ts";
 import type { TopicCandidate } from "../../../src/core/topics/candidates.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
 import { planTopics } from "../../../src/core/topics/plan.ts";
-import { describeTopicPlanning } from "../../../src/core/topics/planning.ts";
+import { describeTopicPlanning } from "../../../src/core/topics/dream-topic-step.ts";
 import { emptyTopicVerdicts, topicGroupKey } from "../../../src/core/topics/verdicts.ts";
 import type { MCPServer } from "../../../src/mcp/server.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";

@@ -25,6 +25,7 @@ import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { ok } from "../../board/fixtures/actions.ts";
 import { card, pledge, treeState, writeSource } from "../../board/fixtures/projection.ts";
 import { BOARD_MARKER, briefThrough, verbOutput } from "../fixtures/board-briefs.ts";
+import { BOARD_TOPICS } from "../../../helpers/board-topics.ts";
 
 const mkTemp = tempDirs();
 
@@ -199,6 +200,7 @@ describe("the weekly board field (task-board 11.2)", () => {
     const slug = pledge(e.vault, "Send the signed form", "2026-11-18");
     expect(
       completeItem(e.vault, `pledge:${slug}`, {
+        topics: BOARD_TOPICS,
         source: OWN_STORE,
         actor: "human",
         boardHost: BOARD_HOST,

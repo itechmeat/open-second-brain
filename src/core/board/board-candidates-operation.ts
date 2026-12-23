@@ -68,18 +68,28 @@ import { lstatSync } from "node:fs";
 
 import { readLineageLedger } from "../audit/lineage/ledger.ts";
 import { resolveSessionLineage } from "../audit/lineage/resolve.ts";
-import { requireBoardHost, requireSessionHost, type SessionHost } from "../paths/index.ts";
+import {
+  requireBoardHost,
+  requirePolicyOperations,
+  requireSessionHost,
+  type SessionHost,
+} from "../paths/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import {
   BOARD_CANDIDATES_OPERATION,
+  BOARD_TOPIC_READS,
   boardItemSpec,
   PRODUCE_DREAM,
   produceBoardItem,
   requireBoardDream,
+  boardTopicsOf,
+  requireBoardWorkDeps,
   requireDreamWork,
   servedTurns,
   type BoardDreamFunctions,
+  type BoardTopicReads,
+  type BoardWorkDeps,
 } from "./board-item-spec.ts";
 import { BOARD_TITLE_MAX_CHARS, type ProjectVia } from "./constants.ts";
 import {
@@ -302,12 +312,14 @@ export function offerSessionLogs(input: {
   readonly logs: ReadonlyArray<BoardOfferLog>;
   readonly pointed?: ReadonlyMap<string, boolean>;
   readonly dream: Pick<BoardDreamFunctions, (typeof OFFER_DREAM)[number]>;
+  readonly topics: BoardTopicReads;
 }): {
   readonly produced: number;
   readonly warnings: ReadonlyArray<{ code: string; message: string }>;
 } {
   const dream = requireBoardDream(input.dream, "offerSessionLogs", OFFER_DREAM);
-  const { vault, place, store, logs } = input;
+  const { vault, place, store, logs, topics } = input;
+  requirePolicyOperations(topics, BOARD_TOPIC_READS, "offerSessionLogs");
   const warnings: Array<{ code: string; message: string }> = [];
   const before = readScanLedger(store.storeId);
   const queued = dream.readDreamWork(store);
@@ -365,6 +377,7 @@ export function offerSessionLogs(input: {
         vault,
         place,
         dream,
+        topics,
         operation: BOARD_CANDIDATES_OPERATION,
         subject: key,
         offer: {
@@ -414,7 +427,12 @@ export function offerSessionLogs(input: {
   if (accepted.length > 0) {
     const owner = dream.readDreamOwner(store).owner;
     if (owner !== null && owner.device === store.device) {
-      const queue = dream.dreamQueueForPass(store, owner, { vault, place, writer: "o2b" });
+      const queue = dream.dreamQueueForPass(store, owner, {
+        vault,
+        place,
+        writer: "o2b",
+        boardTopics: topics,
+      });
       dream.recheckAccepted(queue, accepted);
     }
   }
@@ -543,9 +561,8 @@ function retryOf(item: DreamWorkItem, candidate: ParsedCandidate): string {
 }
 
 /** The `board-candidates` operation, its terminal effect spelled by `rejected`. */
-export function boardCandidatesOperation(deps: {
-  readonly rejected: (reason: string) => string;
-}): DreamWorkOperation {
+export function boardCandidatesOperation(deps: BoardWorkDeps): DreamWorkOperation {
+  requireBoardWorkDeps(deps, "boardCandidatesOperation");
   return {
     name: BOARD_CANDIDATES_OPERATION,
     closedPredecessor: "release",
@@ -556,6 +573,7 @@ export function boardCandidatesOperation(deps: {
     validate: () => null,
     currentInput(item: DreamWorkItem, context: DreamWorkContext): DreamWorkInput | null {
       const { dreamWorkInputHash } = requireDreamWork(context.work, "board-candidates input");
+      const topics = boardTopicsOf(context, "board-candidates input");
       const payload = item.body.payload;
       if (payload["device"] !== context.store.device) return null;
       // A read that cannot be made now is no subject gone (review of WP14, ruling 8).
@@ -569,11 +587,17 @@ export function boardCandidatesOperation(deps: {
       if (entry?.outstanding?.item === item.id && (entry.unread ?? 0) >= OFFER_UNREAD_PASSES) {
         return null;
       }
-      const built = boardItemSpec(context.store, BOARD_CANDIDATES_OPERATION, item.body.subject, {
-        from: Number(payload["from"]),
-        to: Number(payload["to"]),
-        size: Number(payload["size"]),
-      });
+      const built = boardItemSpec(
+        context.store,
+        BOARD_CANDIDATES_OPERATION,
+        item.body.subject,
+        topics,
+        {
+          from: Number(payload["from"]),
+          to: Number(payload["to"]),
+          size: Number(payload["size"]),
+        },
+      );
       if (built === null) return null;
       if ("unavailable" in built) return { unavailable: true, input_hash: item.body.input_hash };
       return dreamWorkInputHash(built.input) === item.body.input_hash
@@ -585,6 +609,7 @@ export function boardCandidatesOperation(deps: {
         "sessions.detectAdapterFromHead",
         "view.configuredViewTargetDir",
       ]);
+      const { foldTopics } = boardTopicsOf(context, "board-candidates apply");
       const payload = item.body.payload;
       if (payload["device"] !== context.store.device) {
         return [deps.rejected(CANDIDATES_REJECT.otherDevice)];
@@ -643,6 +668,7 @@ export function boardCandidatesOperation(deps: {
           store: context.store,
           boardHost,
           configPath: context.place.configPath,
+          foldTopics,
         },
       );
       if (intake.refused !== null && intake.written.length === 0) {

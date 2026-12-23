@@ -1,4 +1,4 @@
-import { boardStoreSource } from "../../../core/runtime/board-store.ts";
+import { boardStoreSource } from "../../../core/maintenance/board-store.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { captureReportDelta, renderReportDelta } from "../../../core/brain/report-snapshot.ts";
 import { buildTimelineIndex } from "../../../core/brain/temporal/build-index.ts";
@@ -49,7 +49,7 @@ export async function cmdBrainWeekly(argv: string[]): Promise<number> {
   const board = weeklyBoard(vault, {
     windowStart: synth.windowStart,
     windowEnd: synth.windowEnd,
-    source: boardStoreSource(config),
+    source: await boardStoreSource(config),
   });
   if (flags["json"]) {
     process.stdout.write(

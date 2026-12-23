@@ -36,7 +36,7 @@ git grep -n '"core/board/' -- 'src/**/module.json'
 
 | Earlier statement | Now |
 | --- | --- |
-| Nine earlier changes merge first, topics among them | The base holds the kernel and storage work. Topics is needed by nothing here: whichever of the two is declared second turns the edges to the door of the first (Decision 8) |
+| Nine earlier changes merge first, topics among them | The base holds the kernel and storage work and the door of topics. The board is declared second, so its edges to topics go through that door (Decision 8) |
 | The door exports about 68 values, with a ceiling of 75 added files and a fallback loader | The light door of rules, link graph and search is the accepted form. No route needs an allowance (Decision 6) |
 | The builder returns values for the host under the name `BoardHost` | That name exists: `BoardHost` in the `core/paths` door, filled by `BOARD_HOST` in `src/core/install/board-host.ts`. It is extended instead of doubled |
 | No board file names a configuration path | Functions of storage and of the view target take one. The board hands on the path it received and resolves nothing itself (Decision 4) |
@@ -144,7 +144,7 @@ After this `constants.ts` imports nothing, and no `inner` or `shim` line is left
 
 The three functions stay apart because each has an answer the others cannot give. A handle looked up before the call would inspect the store below local reach, where the board answers before anything is resolved. The check that a store holds the board stays in the board.
 
-`src/core/runtime/board-store.ts`, new, builds the source with the code `read.ts`, `write.ts` and `actions.ts` have today. It imports no board file. `configuredBoardStore` and `lookAtConfiguredBoardStore` keep their names and take the source. The type and its checks stand in `read.ts`, because a file of their own would arrive at the hooks and at the pulse board.
+`src/core/maintenance/board-store.ts`, new, builds the source with the code `read.ts`, `write.ts` and `actions.ts` have today. It imports no board file. `configuredBoardStore` and `lookAtConfiguredBoardStore` keep their names and take the source. The type and its checks stand in `read.ts`, because a file of their own would arrive at the hooks and at the pulse board.
 
 A function that a pass or a writer calls with the handle it already holds takes the handle in place of the source. Where the function hands the path on, the handle comes with the key `configPath`, checked as the one of the source is; a render of the pages, which takes no path, names `undefined`. The today and morning briefs take the source as the request for their board section, and none for a brief without one. The notice of the digest takes the source or the board the session hook has read; at local reach it refuses the absence of both by name.
 
@@ -208,7 +208,7 @@ Every other catch stands behind an entry that has checked. The catches of the qu
 
 ## Decision 6. Loads
 
-No pin is raised, and a pin with slack is lowered. D: `index.ts` and `open.ts` of the module. S: `src/core/runtime/board-store.ts`. W: `src/core/upkeep/maintenance/board-dream-work.ts`, which arrives where `dream-operations.ts` of the board leaves. Traced in fresh processes on a brain with a card; the base holds the modules of the dream and of search and the corrections of topics and of the freeze:
+No pin is raised, and a pin with slack is lowered. D: `index.ts` and `open.ts` of the module. S: `src/core/maintenance/board-store.ts`. W: `src/core/upkeep/maintenance/board-dream-work.ts`, which arrives where `dream-operations.ts` of the board leaves. Traced in fresh processes on a brain with a card; the base holds the modules of the dream and of search and the corrections of topics and of the freeze:
 
 | Point | Base (M) | After (M) | Arrives |
 | --- | --- | --- | --- |
@@ -283,7 +283,16 @@ A group exists only for a caller that moves now. The briefs, the pulse board, th
 
 Layer `domain`, tier 1, level declared. `allow` and `exceptions` are the lines the measurement prints after the slices. No exception names a shim, a host file or a file of a later module. Unmet conditions of graduation: 2 (exceptions), 3 (recorded edges) and 5 (the exceptions to Review rules). The exception of the sessions module for `regular-file.ts` ends with the file, and the one for `machine-settings.ts` with the setting that moves to the paths door.
 
-**Topics.** If topics has its door when this change lands, its edges become imports of that door where the names are read at load, and values of its groups through the inputs of Decision 4 elsewhere; a synchronous fold that cannot wait keeps a recorded edge. If it has none, the edges are exceptions, and the declaration of topics settles them. Neither order changes the board's door.
+**Topics.** Topics has its door on this base, and between two declared modules no inner edge may be recorded, so none of the ten files that imported topics keeps one. The names of the stream and of the completed milestone stand in `constants.ts` with the types of the topics door, so a changed value there does not compile and no reader of the board loads that door for a name. Functions arrive as values:
+
+| Function | Carrier | Who loads it |
+| --- | --- | --- |
+| `foldTopics` | `BoardStoreSource`, or beside an open store | `boardStoreSource` of `src/core/maintenance/board-store.ts`, asynchronous now, through the group `fold`; `boardStoreWith` for a caller that holds the fold; the loader of the board page step; the view |
+| `readTopicsOf`, `readViewWriter` | `BoardDreamInputs.topics` | `boardDreamInputs`, through the groups `fold`, `reads` and `viewWriter` |
+| `foldTopics`, `readTopicsOf` for the queue | `boardTopics` of the queue and of the context of a work operation, beside `boardHost` | the host record of a pass, the closed questions, the planning of topics, the command of the queue, the server of a dream session, and the board where it makes a queue itself |
+| `readTopics`, `readTopicsOf`, `topicBodyRejection`, `topicsUnreadable`, `writeTopicEvents` | `BoardActionContext.topics` and the options of `completeItem` | the command and the tool, through the groups `reads` and `writes` |
+
+An entry refuses a missing one by name before its first read, and so does a work operation whose queue was made without them. The dream does not know the types of the topics, which lie above it: the member of its queue is opaque, and the operation checks it by name. The capture of a session needs only the look at the store, which `boardStoreLook` gives without the topics. The instructions of the server are built synchronously, so the server hands them the source. One fold of the records of a read serves the cards and the topics; a record of another kind changes nothing in it, so the filter by kind that two callers applied first is gone.
 
 **The remainder of storage.** Three rows of `docs/module-store-remainder.md` name the board: its setting names, `partition-leave.ts`, and the page paths in `store-paths.ts`. They stay; a leave of the partition must work without loading the board.
 

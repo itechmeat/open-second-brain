@@ -81,6 +81,12 @@ export interface GitState {
   readonly repoPath: string;
   readonly lastSha: string;
   readonly lastIngestedAt: string;
+  /**
+   * The state of the store in which no commit up to `lastSha` was found
+   * missing above a stored one (`storeCheck` in `ingest.ts`). Absent when
+   * nothing was proven, and in a file an earlier version wrote.
+   */
+  readonly checkedStore?: string;
 }
 
 export interface GitStateProbe {
@@ -521,6 +527,7 @@ export function writeGitState(vault: string, repoKey: string, state: GitState): 
         repo_path: state.repoPath,
         last_sha: state.lastSha,
         last_ingested_at: state.lastIngestedAt,
+        checked_store: state.checkedStore,
       },
       null,
       2,
@@ -558,6 +565,7 @@ export function readGitState(vault: string, repoKey: string): GitStateProbe {
       repoPath: typeof rec["repo_path"] === "string" ? rec["repo_path"] : "",
       lastSha,
       lastIngestedAt: typeof rec["last_ingested_at"] === "string" ? rec["last_ingested_at"] : "",
+      ...(typeof rec["checked_store"] === "string" ? { checkedStore: rec["checked_store"] } : {}),
     }),
     error: null,
   });

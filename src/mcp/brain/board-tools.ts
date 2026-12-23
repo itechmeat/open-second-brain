@@ -1,4 +1,5 @@
-import { boardStoreSource } from "../../core/runtime/board-store.ts";
+import { boardStoreSource } from "../../core/maintenance/board-store.ts";
+import { openTopics } from "../../core/topics/index.ts";
 /**
  * `brain_board` (change task-board, WP7; design D9.1, D9.9, L2, L3, D27.5,
  * D27.6, D26 `BOARD_TOOLS`, `BOARD_LOCAL_REACH_ONLY`, `boardCallContext`):
@@ -49,6 +50,7 @@ import {
 } from "../../core/board/index.ts";
 import { boardPages } from "../../core/pages/html-state.ts";
 import { resolveAgentName } from "../../core/config.ts";
+import type { BoardStoreSource } from "../../core/board/index.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
@@ -169,13 +171,14 @@ export function boardCallContext(
   resolveBoardProject: BoardProjectGroup["resolveBoardProject"],
   ctx: ServerContext,
   request: { readonly workspace?: string; readonly session?: string },
+  source: BoardStoreSource,
 ): BoardCallContext {
   const workspace = boardCallWorkspace(request);
   const options = {
     reach: TRANSPORT_REACH.local,
     homeDir: boardHomeDir(),
     boardHost: BOARD_HOST,
-    source: boardStoreSource(ctx.configPath ?? undefined),
+    source,
   };
   const vault = contextVault(ctx);
   if (workspace !== null) {
@@ -295,8 +298,9 @@ async function toolBrainBoard(
   }
   const request = requestOf(args, action as BoardAction);
   const board = await openBoard().groups("actions", "project");
+  const topics = await openTopics().groups("reads", "writes");
   // Without the private partition: the refusal before the workspace is resolved (L2).
-  const source = boardStoreSource(ctx.configPath ?? undefined);
+  const source = await boardStoreSource(ctx.configPath ?? undefined);
   if (!board.boardHeldHere(source, BOARD_HOST.view)) {
     return serializeBoardAnswer(board.boardNotHeldAnswer(request.action));
   }
@@ -306,7 +310,7 @@ async function toolBrainBoard(
     call =
       request.action === "capture"
         ? { workspace: boardCallWorkspace(request), project: null, captureProject: null }
-        : boardCallContext(board.resolveBoardProject, ctx, request);
+        : boardCallContext(board.resolveBoardProject, ctx, request, source);
   } catch (err) {
     if (!(err instanceof BoardWorkspaceError)) throw err;
     return serializeBoardAnswer({
@@ -329,6 +333,13 @@ async function toolBrainBoard(
     directory: call.workspace,
     homeDir: boardHomeDir(),
     boardHost: BOARD_HOST,
+    topics: {
+      readTopics: topics.readTopics,
+      readTopicsOf: topics.readTopicsOf,
+      topicBodyRejection: topics.topicBodyRejection,
+      topicsUnreadable: topics.topicsUnreadable,
+      writeTopicEvents: topics.writeTopicEvents,
+    },
     pages: boardPages(),
     source,
     ...(session !== undefined && session !== "" ? { session } : {}),

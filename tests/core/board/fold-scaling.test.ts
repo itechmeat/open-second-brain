@@ -18,6 +18,7 @@ import { ProposalBook } from "../../../src/core/board/fold-index.ts";
 import { foldBoard } from "../../../src/core/board/fold.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { at, createBody, placed, ulidAt, T0, MINUTE } from "./fixtures/records.ts";
+import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 
 const restores: Array<() => void> = [];
 afterEach(() => {
@@ -25,7 +26,7 @@ afterEach(() => {
 });
 
 const fold = (records: ReadonlyArray<StoreRecord>) =>
-  foldBoard(placed(records), { device: "dev-a", inboxExpiryDays: 14 });
+  foldBoard(placed(records), { ...BOARD_FOLD, device: "dev-a", inboxExpiryDays: 14 });
 
 /** The reviewer's sequence over `n` cards. */
 function proposalsGivenBack(n: number): StoreRecord[] {

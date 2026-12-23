@@ -5,6 +5,7 @@
  * `## Topics` section of the digest, the digest resource and the brief
  * view, and a milestone completion through the board.
  */
+import { runTopicPlanning } from "../helpers/topic-operations.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -14,7 +15,7 @@ import { BOARD_HOST } from "../../src/core/install/board-host.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";
 import { shellWord } from "../../src/core/shell-quote.ts";
 import { runTopicAction } from "../../src/core/topics/actions.ts";
-import { runTopicPlanning, type TopicPlanningReport } from "../../src/core/topics/planning.ts";
+import type { TopicPlanningReport } from "../../src/core/topics/planning.ts";
 import { readTopicsOf } from "../../src/core/topics/read.ts";
 import { completeItem } from "../../src/core/board/route-completion.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
@@ -34,6 +35,7 @@ import {
   writeSource,
 } from "../core/board/fixtures/projection.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
+import { BOARD_TOPICS } from "../helpers/board-topics.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 const mkTemp = tempDirs();
@@ -313,6 +315,7 @@ describe("a milestone completion through the board", () => {
     const identity = `milestone:${topic}/m1`;
     expect(
       completeItem(env.vault, identity, {
+        topics: BOARD_TOPICS,
         source: OWN_STORE,
         actor: "human",
         boardHost: BOARD_HOST,

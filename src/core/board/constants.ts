@@ -9,9 +9,10 @@
  * equal to a column, a history state or a column label in any other board
  * module: they use the named constants below.
  *
- * A leaf module: it imports nothing, so a command or tool table and a
+ * A leaf module: it loads no other file, so a command or tool table and a
  * hook read these names without the actions, the slices or the renderers.
  */
+import type * as topics from "../topics/index.ts";
 
 /** The store stream every board record is written to (design D1). */
 export const BOARD_STREAM = "board";
@@ -454,3 +455,12 @@ export const BOARD_READY_HEADING = "## Ready on the board";
 export const BOARD_READY_ORIGIN = "board-ready";
 /** The session block's own bound, heading and fence included. */
 export const SESSION_BLOCK_MAX_CHARS = 480;
+
+/**
+ * The stream of the topic records and the kind of a completed milestone.
+ * Their types are the ones the topics door declares, so a changed value
+ * there does not compile here; the values are written out because most
+ * readers of the board never open the topics.
+ */
+export const TOPIC_STREAM: typeof topics.TOPIC_STREAM = "topics";
+export const TOPIC_MILESTONE_DONE_KIND: typeof topics.TOPIC_MILESTONE_DONE_KIND = "milestone-done";

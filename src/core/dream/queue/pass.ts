@@ -9,10 +9,10 @@
  * warning, and the next pass tries again.
  */
 
-import { MissingOperationError, type BoardHost } from "../../paths/index.ts";
+import { MissingOperationError } from "../../paths/index.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
 import type { DreamOwner } from "../owner/fold.ts";
-import type { DreamOptions, DreamQueuePass, DreamRunSummary } from "../dream-types.ts";
+import type { DreamHost, DreamOptions, DreamQueuePass, DreamRunSummary } from "../dream-types.ts";
 import type { RollupLadderPlan } from "../rollup-ladder.ts";
 import { applyAccepted, dreamQueueForPass, readDreamWork } from "./queue.ts";
 import { produceRollupWork } from "./rollup-work.ts";
@@ -29,7 +29,7 @@ export function openQueuePass(
   store: StoreHandle,
   owner: DreamOwner,
   opts: DreamOptions,
-  boardHost: BoardHost,
+  { boardHost, boardTopics }: Pick<DreamHost, "boardHost" | "boardTopics">,
 ): DreamQueuePass {
   const front = opts.closedQuestions;
   const writer = opts.agentName?.trim() || "o2b";
@@ -38,6 +38,7 @@ export function openQueuePass(
       vault,
       writer,
       boardHost,
+      boardTopics,
       place: opts.place,
       preferencePageProse: opts.operations.preferencePageProse,
     }),

@@ -21,7 +21,9 @@ import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { openPortability } from "../../src/core/brain/portability/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { withOperationPrivacy } from "../../src/core/store/operation-scope.ts";
+import { initStore } from "../../src/core/store/store-init.ts";
 import { compress, expand } from "../../src/core/text/index.ts";
 import { switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv } from "../core/store/fixtures/store-env.ts";
@@ -66,6 +68,44 @@ function place(): Place {
   mkdirSync(join(vault, "Brain", "log"), { recursive: true });
   writeFileSync(configPath, `vault: ${vault}\nagent_name: fixture-agent\n`, "utf8");
   return { root, vault, configPath };
+}
+
+/** A place whose machine switched: its rules live in a store of its own. */
+interface SwitchedPlace extends Place {
+  readonly storeRoot: string;
+}
+
+const DEVICE = "dev-a";
+
+function switchedPlace(): SwitchedPlace {
+  const root = mkTemp("o2b-portability-store-");
+  const vault = join(root, VAULT_NAME);
+  const configPath = join(root, "config.yaml");
+  const storeRoot = join(root, "store");
+  mkdirSync(vault);
+  writeFileSync(configPath, `vault: ${vault}\nagent_name: fixture-agent\n`, "utf8");
+  initStore({ root: storeRoot, partitions: ["shared", "private"] });
+  switchDevice(storeRoot, DEVICE);
+  return { root, vault, configPath, storeRoot };
+}
+
+/** Run `run` with the store and the configuration of `p`, restoring the environment after. */
+function inStoreOf<T>(p: SwitchedPlace, run: () => T): T {
+  const values = {
+    [STORE_ROOT_ENV]: p.storeRoot,
+    OPEN_SECOND_BRAIN_CONFIG: p.configPath,
+    O2B_DEVICE_ID: DEVICE,
+  };
+  const saved = Object.keys(values).map((key) => [key, process.env[key]] as const);
+  Object.assign(process.env, values);
+  try {
+    return run();
+  } finally {
+    for (const [key, value] of saved) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
 }
 
 function put({ vault }: Place, rel: string, text: string): void {
@@ -163,7 +203,13 @@ const install = (p: Place, dir: string) =>
   );
 
 const uninstall = (p: Place, name: string, confirm: boolean) =>
-  portability.uninstallKnowledgePack(p.vault, name, SNAPSHOT_GATE, { policy, confirm, now: NOW });
+  portability.uninstallKnowledgePack(p.vault, name, SNAPSHOT_GATE, {
+    policy,
+    platformDirsEnv: processDirsEnv(),
+    configPath: p.configPath,
+    confirm,
+    now: NOW,
+  });
 
 const installed = (p: Place) =>
   portability
@@ -449,6 +495,9 @@ describe("promise 5: an import refuses damaged input and stages untrusted pages"
     const to = place();
     put(to, "Notes/A.md", "The live text.\n");
     const result = portability.importOkfBundle(to.vault, portability.readOkfBundle(dir), {
+      policy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: to.configPath,
       now: NOW,
     });
     expect(result.mode).toBe("review");
@@ -553,6 +602,31 @@ describe("promise 7: vaults do not affect each other", () => {
     expect([installed(a).length, installed(b).length]).toEqual([1, 0]);
     expect(exportBank(a).preferences).toEqual([]);
     expect(exportBank(b).preferences.map((row) => row.id)).toEqual(["pref-alpha"]);
+  });
+
+  test("operations on two switched vaults in the order A, B, A keep each store its own", () => {
+    const bundleOf = (slug: string) => {
+      const source = place();
+      rule(source, slug);
+      return exportBank(source);
+    };
+    const bundles = [bundleOf("alpha"), bundleOf("beta"), bundleOf("gamma")] as const;
+    const [a, b] = [switchedPlace(), switchedPlace()];
+    const ids = (p: SwitchedPlace) =>
+      inStoreOf(p, () => exportBank(p).preferences.map((row) => row.id));
+
+    inStoreOf(a, () => importBank(a, bundles[0]));
+    const afterA = digestVaultTree(a.root);
+    inStoreOf(b, () => importBank(b, bundles[1]));
+    expect(ids(b)).toEqual(["pref-beta"]);
+    expect(digestVaultTree(a.root)).toBe(afterA);
+    const afterB = digestVaultTree(b.root);
+    inStoreOf(a, () => importBank(a, bundles[2]));
+    expect(ids(a)).toEqual(["pref-alpha", "pref-gamma"]);
+    expect(ids(b)).toEqual(["pref-beta"]);
+    expect(digestVaultTree(b.root)).toBe(afterB);
+    // The rules are records of the stores, not pages of the vaults.
+    expect([has(a, "Brain"), has(b, "Brain")]).toEqual([false, false]);
   });
 
   test("two configuration files in one directory share their registries", () => {

@@ -11,9 +11,9 @@
  * `openClaims` of `core/claims`, `openNotes` of `core/brain/notes`,
  * `openPortability` of `core/brain/portability`, `openDecisionModel` of
  * `core/decision-model`, `openSearch` of `core/search`, `openDream` of
- * `core/dream`, `openBoard` of `core/board`). The caller names the doors it
- * follows and every rule below holds for each; the examples show the rules
- * door.
+ * `core/dream`, `openTopics` of `core/topics`, `openBoard` of `core/board`).
+ * The caller names the doors it follows and every rule below holds for each;
+ * the examples show the rules door.
  *
  * Followed:
  *

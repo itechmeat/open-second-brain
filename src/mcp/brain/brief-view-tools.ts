@@ -1,4 +1,4 @@
-import { boardStoreSource } from "../../core/runtime/board-store.ts";
+import { boardStoreSource } from "../../core/maintenance/board-store.ts";
 import { MissingOperationError } from "../../core/paths/index.ts";
 import { openDream } from "../../core/dream/index.ts";
 import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
@@ -114,7 +114,7 @@ export async function toolBrainMorningBrief(
       // The board's quiet questions at local reach only (change task-board, design L4.4).
       privateBoard:
         contextReach(ctx) === TRANSPORT_REACH.local
-          ? boardStoreSource(ctx.configPath ?? undefined)
+          ? await boardStoreSource(ctx.configPath ?? undefined)
           : null,
       lookbackDays,
       ...(maxCharsPerMemory !== undefined ? { maxCharsPerMemory } : {}),
@@ -244,12 +244,16 @@ export async function toolBrainDigest(
     defaultConfigPath(),
     policy,
   ).enforcedScope;
+  const { digestTopicReview } = await import("../rule-claims-operations.ts");
+  const topicReview = await digestTopicReview();
+  const boardStore = await boardStoreSource(ctx.configPath ?? undefined);
   const renderFor = (renderFormat: DigestFormat, readable?: (rel: string) => boolean) =>
     renderDigest(
       ctx.vault,
       {
         policy,
         storePagesIn,
+        topicReview,
         ...(since ? { since } : {}),
         until: effectiveUntil,
         format: renderFormat,
@@ -258,7 +262,7 @@ export async function toolBrainDigest(
         ...(readable !== undefined ? { readable } : {}),
         ...(restricted ? { withholdsPrivate: true } : {}),
         ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
-        boardStore: boardStoreSource(ctx.configPath ?? undefined),
+        boardStore,
       },
       defaultConfigPath(),
     );
@@ -483,7 +487,7 @@ export async function toolBrainWeeklySynthesis(
       ? weeklyBoard(ctx.vault, {
           windowStart: synth.windowStart,
           windowEnd: synth.windowEnd,
-          source: boardStoreSource(ctx.configPath ?? undefined),
+          source: await boardStoreSource(ctx.configPath ?? undefined),
         })
       : null;
   return {
@@ -718,7 +722,7 @@ export async function toolBrainToday(
     // The board section at local reach only (task-board WP11, design L4).
     board:
       contextReach(ctx) === TRANSPORT_REACH.local
-        ? boardStoreSource(ctx.configPath ?? undefined)
+        ? await boardStoreSource(ctx.configPath ?? undefined)
         : null,
     ...(refs.filtersNothing ? {} : { eventAtReach: (ev) => eventAtReach(refs, ev) }),
     ...(readable === undefined ? {} : { readable }),

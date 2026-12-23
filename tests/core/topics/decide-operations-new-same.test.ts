@@ -2,16 +2,15 @@
  * The `topic-new` and `topic-same` operations (change
  * `dream-closed-questions`, design D3, task 2.1).
  */
+import { closedProduceSpec, readTopicQuestionState } from "../../helpers/topic-operations.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { dreamWorkOperation } from "../../../src/core/dream/queue/operations.ts";
 import { produceWork } from "../../../src/core/dream/queue/queue.ts";
 import {
-  closedProduceSpec,
   closedQuestion,
   closedQuestions,
-  readTopicQuestionState,
   type ClosedOperation,
 } from "../../../src/core/topics/decide-operations.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";

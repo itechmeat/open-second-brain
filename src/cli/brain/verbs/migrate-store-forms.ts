@@ -13,6 +13,7 @@ import { forceReleaseGate, MigrationGateBusyError } from "../../../core/store-mi
 import type { SilenceReport } from "../../../core/store-migration/removal.ts";
 import { describeBytes } from "../../../core/store-migration/sizes.ts";
 import { RollbackRefusedError } from "../../../core/store-migration/rollback.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { failWith, writeJson } from "../helpers.ts";
 
 /** Release a migration gate a run that is gone left on this machine. */
@@ -54,7 +55,7 @@ export function runRemoveLegacy(
 ): number {
   let result;
   try {
-    result = removeLegacy(vault, { configPath, force });
+    result = removeLegacy(vault, { configPath, force, protectToOwner: restrictToOwner });
   } catch (exc) {
     return failWith("remove the legacy tree", exc);
   }
@@ -126,6 +127,24 @@ function ledgerWarning(kept: Readonly<Record<string, number>>): string[] {
   ];
 }
 
+/** The records a rollback could only name: another process wrote them after its last read. */
+export function onlyInStoreWarning(
+  records: ReadonlyArray<{ readonly id: string; readonly kind: string }> | null,
+): string[] {
+  if (records === null) {
+    return [
+      "warning: the store could not be read once more to look for records written while the " +
+        "rollback finished; one written then is in the brain store only",
+    ];
+  }
+  if (records.length === 0) return [];
+  return [
+    `warning: ${records.length} record(s) written while the rollback finished are in the brain ` +
+      `store only: ${summariseList(records.map((r) => `${r.id} ${r.kind}`))}. Write them again, ` +
+      "or run `o2b brain migrate-store`, which reads the brain from the store again",
+  ];
+}
+
 type KeptResult = Extract<ReturnType<typeof removeLegacy>, { readonly removed: false }>;
 
 /** Why the legacy tree stayed, one sentence per reason; a new reason fails the type check. */
@@ -148,7 +167,10 @@ function keptBecause(result: KeptResult): string {
         `${result.held_back} legacy item(s) belong to the ${result.missing.join(", ")} ` +
         "partition of the brain store, which this machine does not hold, and the legacy tree " +
         "is their only copy; nothing was moved, even with --force. Bring that partition here, " +
-        "or remove the tree on a machine that holds it"
+        "or remove the tree on a machine that holds it" +
+        (result.replaced === undefined
+          ? ""
+          : `. Versions of files an interrupted removal replaced are kept in ${result.replaced}`)
       );
     case "not-switched":
       return "this machine has not switched to the brain store; run the migration first";
@@ -164,7 +186,7 @@ function keptBecause(result: KeptResult): string {
 export function runRollback(vault: string, configPath: string, json: boolean): number {
   let result;
   try {
-    result = rollback(vault, { configPath });
+    result = rollback(vault, { configPath, protectToOwner: restrictToOwner });
   } catch (exc) {
     if (exc instanceof RollbackRefusedError) {
       process.stderr.write(`error: ${exc.message}\n`);
@@ -188,6 +210,22 @@ export function runRollback(vault: string, configPath: string, json: boolean): n
       `refused (a path that leaves the brain tree): ${result.refused.length} record(s)`,
       ...result.refused.map((r) => `  ${r.id} ${r.kind}: ${r.reason}`),
       ...ledgerWarning(result.ledger_rows_kept),
+      ...onlyInStoreWarning(result.only_in_store),
+      ...(result.device_tokens_aside === null
+        ? []
+        : [
+            "warning: the MCP token map changed in the vault and on this machine since the " +
+              `switch; the vault's counts again, this machine's is kept at ${result.device_tokens_aside}. ` +
+              "Revoke again any token you revoked on this machine since then",
+          ]),
+      ...(result.legacy_tree_kept === null
+        ? []
+        : [
+            "warning: some legacy files could not be read, an interrupted rollback had left " +
+              "them cut short, or they were changed since; what stood there is " +
+              `kept in ${result.legacy_tree_kept} ` +
+              "(a later copy, if one was needed, is beside it with a number added)",
+          ]),
     ].join("\n") + "\n",
   );
   return 0;
@@ -220,6 +258,12 @@ export function removedLines(result: RemovedResult): string[] {
       : "Nothing was deleted: everything was moved into the archive.",
     `late legacy writes imported first: ${result.imported}`,
   ];
+  if (result.replaced !== undefined) {
+    lines.push(
+      "warning: the archive already held other versions of some files; they are kept in " +
+        `${result.replaced}, and what only they say may not be in the brain store`,
+    );
+  }
   lines.push(...cohortLines(result));
   if (result.forced && result.stopped.length > 0) {
     lines.push(

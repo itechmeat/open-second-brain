@@ -33,7 +33,7 @@ import {
 import { dirname, join, relative } from "node:path";
 import ts from "typescript";
 
-import { boardStoreSource } from "../../../src/core/runtime/board-store.ts";
+import { boardStoreWith } from "../../../src/core/maintenance/board-store.ts";
 import { OWN_STORE } from "../../helpers/own-store.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { readLocal, seenFor } from "../../../src/core/board/action-writes.ts";
@@ -74,6 +74,7 @@ import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { clockForward, DAY } from "./fixtures/actions.ts";
 import { evidenceEntry } from "./fixtures/records.ts";
+import { BOARD_FOLD, BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 const REPO = join(import.meta.dir, "..", "..", "..");
 
@@ -317,6 +318,7 @@ describe("a store that exists and cannot be inspected is not 'no store' (finding
     const identity = `c-${card.slice(-8).toLowerCase()}`;
     expect(() =>
       completeItem(env!.vault, identity, {
+        topics: BOARD_TOPICS,
         source: OWN_STORE,
         actor: "human",
         boardHost: BOARD_HOST,
@@ -324,6 +326,7 @@ describe("a store that exists and cannot be inspected is not 'no store' (finding
     ).toThrow(StoreIdentityError);
     expect(() =>
       completeItem(env!.vault, "pledge:renew-the-policy", {
+        topics: BOARD_TOPICS,
         source: OWN_STORE,
         actor: "human",
         boardHost: BOARD_HOST,
@@ -427,7 +430,10 @@ describe("the store handle a caller gives (findings 6 and 7)", () => {
 function candidate(e: StoreEnv) {
   const id = newCardId(Date.now());
   written(cli(e.vault, [create(id, { column: "inbox", origin: "candidate" })]));
-  const local = readLocal(configuredBoardStore(boardStoreSource(e.configPath))!);
+  const local = readLocal(
+    configuredBoardStore(boardStoreWith(e.configPath, BOARD_FOLD))!,
+    BOARD_TOPICS.foldTopics,
+  );
   const held = local.fold.cards.get(id)!;
   const expiry: BoardWrite = {
     kind: CARD_EXPIRE_KIND,

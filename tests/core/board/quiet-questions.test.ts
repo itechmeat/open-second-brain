@@ -34,7 +34,7 @@ import {
   pendingDreamDigest,
   withQuietQuestions,
 } from "../../../src/core/delivery/digest-brief.ts";
-import { renderDigest } from "../../../src/core/delivery/digest.ts";
+import { renderDigest } from "../../helpers/topic-review.ts";
 import { buildMorningBrief } from "../../../src/core/brain/temporal/morning-brief.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { recordNoticeDelivered } from "../../../hooks/lib/board-session.ts";
@@ -45,6 +45,7 @@ import { humanContext, ok } from "./fixtures/actions.ts";
 import { DAY, DREAM_MARKER, dreamEnv, onDay, T0, type DreamEnv } from "./fixtures/dream.ts";
 import { card, writeSource } from "./fixtures/projection.ts";
 import { storePagesIn } from "../../../src/core/rules/memory-pages.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 let env: DreamEnv | undefined;
 let sandbox: GitSandbox | undefined;
@@ -77,6 +78,7 @@ function twelveQuiet(prefix: string): { d: DreamEnv; ids: string[]; longestFirst
     ok(d.e.vault, { action: "move", id: ids[i - 1]!, column: "doing" }, humanContext());
   }
   runBoardDreamStep({
+    topics: BOARD_TOPICS,
     dream: TEST_DREAM,
     boardHost: BOARD_HOST,
     place: testPlace(),
@@ -148,6 +150,7 @@ describe("how many quiet questions are named (lead ruling on the report of WP12,
     writeSource(d.e.vault);
     const ids = [1, 2].map((i) => card(d.e.vault, `Quiet ${DREAM_MARKER} card ${i}`));
     runBoardDreamStep({
+      topics: BOARD_TOPICS,
       dream: TEST_DREAM,
       boardHost: BOARD_HOST,
       place: testPlace(),
@@ -301,6 +304,7 @@ describe("the command the count line names (lead ruling on the report of WP12, i
     const deferred = card(d.e.vault, "Fix the fence");
     ok(d.e.vault, { action: "defer", id: deferred, condition: "the parts arrive" }, humanContext());
     runBoardDreamStep({
+      topics: BOARD_TOPICS,
       dream: TEST_DREAM,
       boardHost: BOARD_HOST,
       place: testPlace(),
@@ -349,6 +353,7 @@ describe("the command the count line names (lead ruling on the report of WP12, i
         );
       }
       runBoardDreamStep({
+        topics: BOARD_TOPICS,
         dream: TEST_DREAM,
         boardHost: BOARD_HOST,
         place: testPlace(),
@@ -408,6 +413,7 @@ function oneQuiet(prefix: string): { d: DreamEnv; storeId: string } {
   writeSource(d.e.vault);
   card(d.e.vault, `Quiet ${DREAM_MARKER} card`);
   runBoardDreamStep({
+    topics: BOARD_TOPICS,
     dream: TEST_DREAM,
     boardHost: BOARD_HOST,
     place: testPlace(),

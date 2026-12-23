@@ -31,6 +31,7 @@ import {
   boardHeld,
   boardShardsUnread,
   boardStoreOf,
+  boardTopicFoldOf,
   readBoardRecords,
   requireBoardStoreChoice,
 } from "../../board/read.ts";
@@ -105,6 +106,7 @@ export function weeklyBoard(
   void vault;
   const read = readBoardRecords(store);
   const fold = foldBoard(read.placed, {
+    foldTopics: boardTopicFoldOf(options),
     inboxExpiryDays: read.inboxExpiryDays,
     device: store.device,
   });

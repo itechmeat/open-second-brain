@@ -114,6 +114,7 @@ import {
   boardConfigPath,
   boardHeld,
   boardStoreOf,
+  boardTopicFoldOf,
   boardTargetOf,
   configPathOption,
   requireBoardStoreTarget,
@@ -543,6 +544,7 @@ export function intakeCandidates(
   // on a machine without the private partition. A store that exists and
   // cannot be inspected throws its own error.
   const store = boardStoreOf(context);
+  const foldTopics = boardTopicFoldOf(context);
   if (store === null || !boardHeld(store)) {
     return refusedWith(REFUSAL_NEEDS_PRIVATE, BOARD_NEEDS_PRIVATE);
   }
@@ -611,7 +613,7 @@ export function intakeCandidates(
   }
   if (verified.length === 0) return nothing();
 
-  const before = readLocal(store);
+  const before = readLocal(store, foldTopics);
   // An echo is refused per candidate (review of WP8, finding 4): named in
   // `skipped`, and the others are placed as if it were absent. Under a
   // model's authority only a checked quote of the user's turn exempts one.
@@ -662,7 +664,7 @@ export function intakeCandidates(
   // What was done is read from the fold after the writes, never from the
   // records this call meant to write; each placed entry names the card's
   // state (lead rulings 2 and 4 on the review of the WP8 fixes).
-  const settled = settlePlacements(readLocal(store).fold, pending, records);
+  const settled = settlePlacements(readLocal(store, foldTopics).fold, pending, records);
   for (const { item, reason } of settled.notApplied) {
     skipped.push({
       item,
@@ -696,7 +698,7 @@ function promote(
   cards: ReadonlyArray<string>,
   options: BoardWriterName & BoardStoreTarget,
 ): BoardWriteRefused | null {
-  const local: LocalRead = readLocal(store);
+  const local: LocalRead = readLocal(store, boardTopicFoldOf(options));
   const moves: BoardWrite[] = [];
   for (const id of new Set(cards)) {
     const card = local.fold.cards.get(id);

@@ -30,6 +30,7 @@ import {
   type BoardHostMember,
 } from "../../../src/core/paths/index.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
+import { BOARD_FOLD, BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 let env: StoreEnv;
 beforeEach(() => {
@@ -116,6 +117,7 @@ const ENTRIES: ReadonlyArray<
     ["agentName"],
     (boardHost) =>
       completeItem(env.vault, "pledge:a", {
+        topics: BOARD_TOPICS,
         source: OWN_STORE,
         actor: "human",
         boardHost,
@@ -162,6 +164,7 @@ const ENTRIES: ReadonlyArray<
     ["agentName"],
     (boardHost) =>
       runBoardDreamStep({
+        topics: BOARD_TOPICS,
         dream: TEST_DREAM,
         vault: env.vault,
         store: untouched,
@@ -186,6 +189,7 @@ const ENTRIES: ReadonlyArray<
     ],
     (boardHost) =>
       readBoardDreamLogs(env.vault, {
+        ...BOARD_FOLD,
         boardHost,
         store: untouched,
         configPath: undefined,
@@ -204,6 +208,7 @@ const ENTRIES: ReadonlyArray<
     ],
     (boardHost) =>
       enumerateSessionLogs({
+        ...BOARD_FOLD,
         vault: env.vault,
         store: untouched,
         host: { home: env.parent, env: {} },

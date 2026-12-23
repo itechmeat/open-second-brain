@@ -61,7 +61,7 @@ import {
 } from "../brain/policy/config-exports.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../brain/config-template.ts";
 import { renderBrainManual } from "../brain/manifest.ts";
-import { ensureBrainStore, type EnsureBrainStoreResult } from "../upkeep/init-store.ts";
+import { ensureBrainStore, type EnsureBrainStoreResult } from "./init-store.ts";
 import { recordFreshInstallSwitch, type FreshSwitchOutcome } from "../store/fresh-switch.ts";
 import { storeOnlyMode } from "../store/store-only.ts";
 import { stampBaseTemplates } from "../vault-adapter/index.ts";

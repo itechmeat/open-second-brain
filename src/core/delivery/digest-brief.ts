@@ -252,6 +252,7 @@ function quietPart(
       reach: TRANSPORT_REACH.local,
       now,
       store,
+      ...("source" in board ? { source: board.source } : { foldTopics: board.foldTopics }),
       ...(read !== undefined ? { board: read } : {}),
     });
     if (questions.length > 0) return { questions, storeId: store.storeId };

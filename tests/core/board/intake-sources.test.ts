@@ -22,7 +22,7 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { boardStoreSource } from "../../../src/core/runtime/board-store.ts";
+import { boardStoreWith } from "../../../src/core/maintenance/board-store.ts";
 import { OWN_STORE } from "../../helpers/own-store.ts";
 import { CARD_MOVE_KIND } from "../../../src/core/board/constants.ts";
 import {
@@ -56,6 +56,7 @@ import {
 } from "./fixtures/intake.ts";
 import { boardRecords, treeState } from "./fixtures/projection.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -407,7 +408,7 @@ describe("a note is judged by its real path and by the Windows spellings of its 
       symlinkSync(page, join(e.vault, "notes", "plan.md"));
       expectRefused(e, { kind: "note", note: "notes/plan.md" }, renew, INTAKE_GENERATED_SOURCE);
       const html = join(
-        configuredBoardStore(boardStoreSource(e.configPath))!.deviceStateDir,
+        configuredBoardStore(boardStoreWith(e.configPath, BOARD_FOLD))!.deviceStateDir,
         "board",
         "board.html",
       );

@@ -1,42 +1,42 @@
 {
-  "hooks/active-inject.ts": ["src/core/board/open.ts", "src/core/runtime/board-store.ts"],
-  "hooks/session-capture.ts": ["src/core/runtime/board-store.ts"],
-  "src/cli/brain/verbs/board.ts": ["src/core/board/open.ts", "src/core/runtime/board-store.ts"],
+  "hooks/active-inject.ts": ["src/core/board/open.ts", "src/core/maintenance/board-store.ts"],
+  "hooks/session-capture.ts": ["src/core/maintenance/board-store.ts"],
+  "src/cli/brain/verbs/board.ts": ["src/core/board/open.ts", "src/core/maintenance/board-store.ts"],
   "src/cli/brain/verbs/digest.ts": [
-    "src/core/runtime/board-store.ts",
+    "src/core/maintenance/board-store.ts",
     "src/core/upkeep/maintenance/board-dream-work.ts"
   ],
   "src/cli/brain/verbs/doctor.ts": [
-    "src/core/runtime/board-store.ts",
+    "src/core/maintenance/board-store.ts",
     "src/core/upkeep/maintenance/board-dream-work.ts"
   ],
   "src/cli/brain/verbs/dream.ts": [
     "src/core/board/open.ts",
-    "src/core/runtime/board-store.ts",
+    "src/core/maintenance/board-store.ts",
     "src/core/upkeep/maintenance/board-dream-work.ts"
   ],
   "src/cli/brain/verbs/explorer.ts": ["src/core/upkeep/maintenance/board-dream-work.ts"],
   "src/cli/brain/verbs/health.ts": [
-    "src/core/runtime/board-store.ts",
+    "src/core/maintenance/board-store.ts",
     "src/core/upkeep/maintenance/board-dream-work.ts"
   ],
   "src/cli/brain/verbs/maintenance.ts": [
     "src/core/board/open.ts",
-    "src/core/runtime/board-store.ts",
+    "src/core/maintenance/board-store.ts",
     "src/core/upkeep/maintenance/board-dream-work.ts"
   ],
-  "src/cli/brain/verbs/morning-brief.ts": ["src/core/runtime/board-store.ts"],
+  "src/cli/brain/verbs/morning-brief.ts": ["src/core/maintenance/board-store.ts"],
   "src/cli/brain/verbs/note.ts": ["src/core/upkeep/maintenance/board-dream-work.ts"],
-  "src/cli/brain/verbs/session-hook.ts": ["src/core/runtime/board-store.ts"],
+  "src/cli/brain/verbs/session-hook.ts": ["src/core/maintenance/board-store.ts"],
   "src/cli/brain/verbs/status.ts": ["src/core/upkeep/maintenance/board-dream-work.ts"],
   "src/cli/brain/verbs/summary.ts": ["src/core/upkeep/maintenance/board-dream-work.ts"],
-  "src/cli/brain/verbs/temporal-weekly.ts": ["src/core/runtime/board-store.ts"],
-  "src/cli/brain/verbs/today.ts": ["src/core/runtime/board-store.ts"],
+  "src/cli/brain/verbs/temporal-weekly.ts": ["src/core/maintenance/board-store.ts"],
+  "src/cli/brain/verbs/today.ts": ["src/core/maintenance/board-store.ts"],
   "src/cli/brain/verbs/trigger.ts": ["src/core/upkeep/maintenance/board-dream-work.ts"],
   "src/cli/brain/verbs/vitals.ts": ["src/core/upkeep/maintenance/board-dream-work.ts"],
   "src/cli/dream/owner.ts": [
     "src/core/board/open.ts",
-    "src/core/runtime/board-store.ts",
+    "src/core/maintenance/board-store.ts",
     "src/core/upkeep/maintenance/board-dream-work.ts"
   ],
   "src/cli/topic.ts": ["src/core/upkeep/maintenance/board-dream-work.ts"],
@@ -47,17 +47,17 @@
   ],
   "src/mcp/index.ts": [
     "src/core/board/open.ts",
-    "src/core/runtime/board-store.ts",
+    "src/core/maintenance/board-store.ts",
     "src/core/upkeep/maintenance/board-dream-work.ts"
   ],
   "src/mcp/server.ts": [
     "src/core/board/open.ts",
-    "src/core/runtime/board-store.ts",
+    "src/core/maintenance/board-store.ts",
     "src/core/upkeep/maintenance/board-dream-work.ts"
   ],
   "src/mcp/tools.ts": [
     "src/core/board/open.ts",
-    "src/core/runtime/board-store.ts",
+    "src/core/maintenance/board-store.ts",
     "src/core/upkeep/maintenance/board-dream-work.ts"
   ]
 }

@@ -21,6 +21,7 @@ import { DreamNotOwnerError } from "../../../src/core/dream/owner/gate.ts";
 import { claimDreamOwner } from "../../../src/core/dream/owner/owner.ts";
 import { readDreamWork } from "../../../src/core/dream/queue/queue.ts";
 import * as dreamModule from "../../../src/core/dream/dream.ts";
+import { testTopicStep } from "../../helpers/topic-operations.ts";
 import { TEST_BOARD, TEST_DREAM } from "../../helpers/board-dream.ts";
 import { loadedBoardPageStep } from "../../helpers/board-page-step.ts";
 import { dream } from "../../helpers/dream.ts";
@@ -29,7 +30,7 @@ import { dreamPassHost } from "../../../src/core/upkeep/maintenance/dream-pass-s
 import { runCli } from "../../helpers/run-cli.ts";
 import { readTriggers } from "../../../src/core/commitments/triggers/store.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
-import { readTopicPlanOutcome } from "../../../src/core/topics/plan-outcome.ts";
+import { readTopicPlanOutcome } from "../../helpers/topic-plan-outcome.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";
 import {
   DREAM_MARKER,
@@ -235,7 +236,7 @@ describe("the step in a live pass on the dream owner's device (12.2)", () => {
     const summary = dream(
       d.e.vault,
       { platformDirsEnv: processDirsEnv(), now: at, configPath: defaultConfigPath() },
-      dreamPassHost(board, PULSE_VIEW_OPERATIONS, loadedBoardPageStep()),
+      dreamPassHost(board, PULSE_VIEW_OPERATIONS, loadedBoardPageStep(), testTopicStep),
     );
     expect(summary.board?.warnings).toEqual([]);
     expect(proposals(d.e).map(([, kind]) => kind)).toEqual(["quiet"]);

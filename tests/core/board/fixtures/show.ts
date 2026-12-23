@@ -10,7 +10,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 
-import { boardStoreSource } from "../../../../src/core/runtime/board-store.ts";
+import { boardStoreWith } from "../../../../src/core/maintenance/board-store.ts";
 import { runBoardAction, type BoardActionRequest } from "../../../../src/core/board/actions.ts";
 import { setBrainSetting } from "../../../../src/core/brain/policy/settings-write.ts";
 import { boardFamilyNames, projectPageName } from "../../../../src/core/view/board-names.ts";
@@ -19,6 +19,7 @@ import { bytesSum, writeRender } from "../../../../src/core/view/view-records.ts
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { humanContext } from "./actions.ts";
 import { handle, pagePaths } from "./html-publish.ts";
+import { BOARD_FOLD } from "../../../helpers/board-topics.ts";
 
 /** Every variable the show helpers touch. */
 const KEYS = [
@@ -224,7 +225,7 @@ export function open(m: ShowMachine, request: Partial<BoardActionRequest> = {}) 
   return runBoardAction(
     m.e.vault,
     { action: "open", ...request },
-    humanContext({ source: boardStoreSource(m.e.configPath) }),
+    humanContext({ source: boardStoreWith(m.e.configPath, BOARD_FOLD) }),
   );
 }
 

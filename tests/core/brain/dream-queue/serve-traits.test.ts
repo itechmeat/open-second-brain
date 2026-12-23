@@ -52,6 +52,7 @@ import {
   testDreamOperations,
   testDreamStatus,
 } from "../../../helpers/dream-operations.ts";
+import { BOARD_TOPICS } from "../../../helpers/board-topics.ts";
 
 const SERVED = "fixture-served";
 const BOUND = "fixture-bound";
@@ -171,6 +172,7 @@ function server(
   const opened = openDreamExecutor({
     dream: testDreamExecutor,
     preferencePageProse: testDreamOperations.preferencePageProse,
+    boardTopics: BOARD_TOPICS,
     env: { [DREAM_RUN_ENV]: run.record.run, [DREAM_TOKEN_ENV]: run.token },
     configPath: f.configPath,
     vault: null,
@@ -280,6 +282,7 @@ describe("serve: called right before an item is handed to an agent (conditions 1
     const owner = readDreamOwner(f.a).owner!;
     const queue = dreamQueueForPass(f.a, owner, {
       preferencePageProse: testDreamOperations.preferencePageProse,
+      boardTopics: BOARD_TOPICS,
       place: testPlace(),
       vault: null,
       writer: "o2b",
@@ -346,6 +349,7 @@ describe("deviceBound: another device's item is left to it (conditions 3 and 4)"
     const owner = readDreamOwner(f.a).owner!;
     const queue = dreamQueueForPass(f.a, owner, {
       preferencePageProse: testDreamOperations.preferencePageProse,
+      boardTopics: BOARD_TOPICS,
       place: testPlace(),
       vault: null,
       writer: "o2b",

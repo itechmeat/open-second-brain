@@ -25,7 +25,6 @@ import {
   buildOkfBundle,
   buildOkfSubsetBundle,
   collectOkfPages,
-  importOkfBundle,
   readOkfBundle,
   writeOkfBundle,
   type OkfPage,
@@ -38,6 +37,7 @@ import {
   sealKnowledgePack,
 } from "../../../../src/core/brain/portability/knowledge-pack.ts";
 import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
+import { importOkfBundleGuarded as importOkfBundle } from "../../../helpers/view-guard.ts";
 
 let vault: string;
 beforeEach(() => {

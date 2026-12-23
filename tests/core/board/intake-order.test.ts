@@ -14,7 +14,7 @@ import * as fs from "node:fs";
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { boardStoreSource } from "../../../src/core/runtime/board-store.ts";
+import { boardStoreWith } from "../../../src/core/maintenance/board-store.ts";
 import { OWN_STORE } from "../../helpers/own-store.ts";
 import { BOARD_NEEDS_PRIVATE } from "../../../src/core/board/constants.ts";
 import { expireInbox } from "../../../src/core/board/expire.ts";
@@ -37,6 +37,7 @@ import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { item, quote, transcriptPath, writeClaudeTranscript } from "./fixtures/intake.ts";
 import { treeState } from "./fixtures/projection.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 
 let env: StoreEnv | undefined;
 let lockedDir: string | null = null;
@@ -140,7 +141,7 @@ describe("the intake (review finding 5)", () => {
     const { note, session, paths } = sources(e);
     const before = treeState(e.storeRoot);
     // This device's state folder of the store, where the board's HTML page lives.
-    const look = boardRead.lookAtConfiguredBoardStore(boardStoreSource(e.configPath));
+    const look = boardRead.lookAtConfiguredBoardStore(boardStoreWith(e.configPath, BOARD_FOLD));
     const deviceState = "store" in look ? look.store?.deviceStateDir : undefined;
     expect(typeof deviceState).toBe("string");
     const readers = [
@@ -181,12 +182,13 @@ describe("the intake (review finding 5)", () => {
     env = makeStoreEnv("o2b-intake-order-view-");
     const e = env;
     const { note } = sources(e);
-    const store = boardRead.configuredBoardStore(boardStoreSource(e.configPath))!;
+    const store = boardRead.configuredBoardStore(boardStoreWith(e.configPath, BOARD_FOLD))!;
     // A machine config that is a folder cannot be read (`discoverConfig` refuses it).
     const unreadable = join(e.parent, "config-folder");
     mkdirSync(unreadable);
     const before = treeState(e.storeRoot);
     const answer = intakeCandidates(e.vault, note, renewFrom(note), {
+      ...BOARD_FOLD,
       ...queue,
       store,
       source: undefined,
@@ -314,7 +316,7 @@ describe("a withheld note and an unresolvable device (ruling 8)", () => {
       chmodSync(e.parent, 0o555);
       lockedDir = e.parent;
       expect(
-        Object.keys(boardRead.lookAtConfiguredBoardStore(boardStoreSource(e.configPath))),
+        Object.keys(boardRead.lookAtConfiguredBoardStore(boardStoreWith(e.configPath, BOARD_FOLD))),
       ).toEqual(["error"]);
       expect(() => intakeCandidates(e.vault, note, renewFrom(note), queue)).toThrow();
       expect(() =>

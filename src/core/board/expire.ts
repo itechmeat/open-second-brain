@@ -36,6 +36,7 @@ import {
   boardHeld,
   boardShardsUnread,
   boardStoreOf,
+  boardTopicFoldOf,
   boardTargetOf,
   readBoardRecords,
   requireBoardStoreTarget,
@@ -76,11 +77,12 @@ export function expireInbox(
   // that exists and cannot be inspected throws its own error, never the
   // needs-private answer (lead ruling on the review of WP2, finding 3).
   const store = boardStoreOf(options);
+  const foldTopics = boardTopicFoldOf(options);
   if (store === null || !boardHeld(store)) return answer([], [], REFUSAL_NEEDS_PRIVATE);
   const read = readBoardRecords(store);
   const unread = boardShardsUnread(read.unreadable);
   if (unread.length > 0) return answer([], unread, null);
-  const local = readLocal(store);
+  const local = readLocal(store, foldTopics);
   // The fold of the second read may have met a shard the first read whole.
   if (local.incomplete.length > 0) return answer([], local.incomplete, null);
   const threshold = read.inboxExpiryDays * DAY_MS;
@@ -105,7 +107,7 @@ export function expireInbox(
   // list of records this call meant to write (lead ruling 2 on the review
   // of the WP8 fixes): a record the appender stamped behind a later one is
   // written and not applied, and its card is not named.
-  const after = readLocal(store).fold;
+  const after = readLocal(store, foldTopics).fold;
   return answer(
     expired.filter(({ id }) => after.cards.get(id)?.state === STATE_EXPIRED).map((c) => c.identity),
     [],

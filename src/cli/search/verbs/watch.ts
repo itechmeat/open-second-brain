@@ -7,7 +7,6 @@
  * command runs until SIGINT/SIGTERM and shuts the watcher down cleanly.
  */
 
-import { MissingOperationError } from "../../../core/paths/index.ts";
 import { watch, type FSWatcher } from "node:fs";
 
 import { SafeguardAbortError } from "../../../core/brain/policy/index.ts";
@@ -79,7 +78,6 @@ export async function cmdSearchWatch(argv: ReadonlyArray<string>): Promise<numbe
             "\n",
         );
       } catch (e) {
-        if (e instanceof MissingOperationError) throw e;
         // An abort is the expected stop on shutdown - let the runner
         // observe it. Any other failure must not kill the watcher.
         if (e instanceof SafeguardAbortError) throw e;
