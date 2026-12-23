@@ -289,7 +289,9 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
           // M6: nothing to fix, nothing to approve - a prompt over an
           // empty preview asks consent for a no-op. Skip straight to the
           // apply, which reports the needs-review and unfixable classes
-          // honestly and records `unchanged` as the verdict.
+          // honestly and records `unchanged` as the verdict. The pin holds
+          // there too: what no preview showed, nobody approved.
+          approvedTargets = preview.applied.map((f) => f.target);
           if (preview.applied.length === 0) {
             consent = "unchanged";
           } else {
@@ -301,7 +303,6 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
               return 1;
             }
             consent = "interactive-yes";
-            approvedTargets = preview.applied.map((f) => f.target);
           }
         }
       }
