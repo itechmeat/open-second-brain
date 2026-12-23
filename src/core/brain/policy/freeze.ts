@@ -36,7 +36,7 @@
  * `logError`: the freeze stands or is lifted, and the entry is missing.
  */
 
-import { existsSync, lchownSync, lstatSync, statSync, unlinkSync } from "node:fs";
+import { existsSync, statSync, unlinkSync } from "node:fs";
 import { dirname } from "node:path";
 
 import { atomicWriteFileSync, type FileOwner } from "../../fs-atomic.ts";
@@ -54,7 +54,7 @@ import {
 } from "../freeze-marker.ts";
 import { appendLogEvent, type BrainLogEntry } from "../log.ts";
 import { isoSecondAt } from "../../paths/index.ts";
-import { isMachineStateRelocated } from "../../state/machine-state.ts";
+import { isMachineStateRelocated, machineStateRoot } from "../../state/machine-state.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../types.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 
@@ -117,22 +117,18 @@ function logAfterChange(vault: string, entry: BrainLogEntry): string | null {
   }
 }
 
-/** The nearest folder above `path` that is there. */
-function standingFolder(path: string): string {
-  let folder = dirname(path);
+/**
+ * Whose the marker is when the administrator sets it (`sudo` with the owner's
+ * home): the owner of the machine's state folder, or of the nearest folder
+ * above it that is there. Not of a folder below it, which an earlier freeze by
+ * the administrator may have made. The folders made for the marker stay the
+ * administrator's: they could be given only by their path, and the owner may
+ * have put a link to somebody else's folder there meanwhile.
+ */
+function ownerOfState(vault: string): FileOwner {
+  let folder = machineStateRoot(vault);
   while (!existsSync(folder) && dirname(folder) !== folder) folder = dirname(folder);
-  return folder;
-}
-
-/** Give `owner` the folders the administrator made for `path` below `standing`. */
-function giveFolders(path: string, standing: string, owner: FileOwner): void {
-  try {
-    for (let at = dirname(path); at !== standing && at !== dirname(at); at = dirname(at)) {
-      if (lstatSync(at).uid === 0) lchownSync(at, owner.uid, owner.gid);
-    }
-  } catch {
-    // The freeze stands; a file system without owners has none to give.
-  }
+  return statSync(folder);
 }
 
 /**
@@ -174,15 +170,10 @@ export function freezeVault(vault: string, opts: FreezeVaultOptions): FreezeVaul
   });
   // The vault's marker is for everyone the vault is for, a switched machine's for its owner.
   const closed = isMachineStateRelocated(vault) ? { mode: 0o600 } : {};
-  // Of the owner of the folder, also when the administrator sets it (`sudo` with the owner's
-  // home): else the owner could not read who froze the brain, nor lift the freeze.
-  const standing = standingFolder(path);
-  const ownerForAdministrator = statSync(standing);
   atomicWriteFileSync(path, `${JSON.stringify(marker, null, 2)}\n`, {
     ...closed,
-    ownerForAdministrator,
+    ownerForAdministrator: ownerOfState(vault),
   });
-  giveFolders(path, standing, ownerForAdministrator);
 
   const entry: BrainLogEntry = {
     timestamp: marker.frozen_at,

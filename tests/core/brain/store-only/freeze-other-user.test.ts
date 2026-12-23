@@ -1,12 +1,14 @@
 /**
  * A freeze set by another user of the machine, as `sudo o2b brain freeze`
- * with the owner's home does: the marker and the folders made for it belong
- * to the owner of the state folder, so the owner can read who froze the
- * brain and lift it. The marker stays closed to everyone else.
+ * with the owner's home does: the marker belongs to the owner of the state
+ * folder, so the owner can read who froze the brain. The marker stays closed to
+ * everyone else. Nothing but the marker is given away, and it by its open
+ * descriptor: the owner may put a link in the place of any folder on the way,
+ * and what is given by its path would then be somebody else's.
  *
  * The test cannot change its own user, so it reports files made by the
- * administrator and another owner of the state folder, and records what is asked of the
- * system.
+ * administrator and another owner of the state folder, and records what is
+ * asked of the system.
  */
 import { afterEach, expect, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
@@ -35,7 +37,11 @@ afterEach(() => {
 });
 
 /** Freeze a switched brain as `runner`; what is given away while `uid` owns the state folder. */
-async function freezeAs(runner: number, uid: number) {
+async function freezeAs(
+  runner: number,
+  uid: number,
+  meanwhile: { before?: (root: string) => void; written?: (root: string) => void } = {},
+) {
   env = makeStoreEnv("o2b-freeze-other-user-", { dualWrite: false });
   switchDevice(env.storeRoot);
   forgetMachineStateCache();
@@ -47,8 +53,9 @@ async function freezeAs(runner: number, uid: number) {
   });
   const { freezeVault } = await policy.freeze();
   fs.mkdirSync(root, { recursive: true });
+  meanwhile.before?.(root);
   const given: Array<[string, number, number]> = [];
-  const { statSync, fstatSync, lstatSync } = fs;
+  const { statSync, fstatSync, lstatSync, renameSync } = fs;
   const spies = [
     spyOn(fs, "fstatSync").mockImplementation(((fd: number, options) =>
       Object.assign(fstatSync(fd, options as never), { uid: runner })) as typeof fs.fstatSync),
@@ -65,8 +72,14 @@ async function freezeAs(runner: number, uid: number) {
     spyOn(fs, "fchownSync").mockImplementation((_fd, to, group) => {
       given.push(["marker", to, group]);
     }),
-    spyOn(fs, "lchownSync").mockImplementation((path, to, group) => {
-      given.push([String(path), to, group]);
+    ...(["lchownSync", "chownSync"] as const).map((name) =>
+      spyOn(fs, name).mockImplementation((path, to, group) => {
+        given.push([String(path), to, group]);
+      }),
+    ),
+    spyOn(fs, "renameSync").mockImplementation((from, to) => {
+      renameSync(from, to);
+      if (dirname(String(to)) === join(root, "Brain", ".state")) meanwhile.written?.(root);
     }),
   ];
   try {
@@ -81,19 +94,37 @@ async function freezeAs(runner: number, uid: number) {
   }
 }
 
+test.skipIf(IS_WINDOWS)("the marker alone is given to the owner of the state", async () => {
+  const { path, given } = await freezeAs(0, 4321);
+  expect(given).toEqual([["marker", 4321, 4321]]);
+  expect(fs.statSync(path).mode & 0o777).toBe(0o600);
+});
+
 test.skipIf(IS_WINDOWS)(
-  "the marker and its new folders are given to the owner of the state",
+  "a folder swapped for a link gives nothing of its target away",
   async () => {
-    const { root, path, given } = await freezeAs(0, 4321);
-    const uid = 4321;
-    expect(given.toSorted()).toEqual(
-      [
-        ["marker", uid, uid],
-        [dirname(path), uid, uid],
-        [join(root, "Brain"), uid, uid],
-      ].toSorted() as never,
-    );
-    expect(fs.statSync(path).mode & 0o777).toBe(0o600);
+    let swapped = false;
+    const { given } = await freezeAs(0, 4321, {
+      written: (root) => {
+        const victim = join(root, "..", "administrator");
+        fs.mkdirSync(join(victim, ".state"), { recursive: true });
+        fs.rmSync(join(root, "Brain"), { recursive: true });
+        fs.symlinkSync(victim, join(root, "Brain"));
+        swapped = true;
+      },
+    });
+    expect(swapped).toBe(true);
+    expect(given).toEqual([["marker", 4321, 4321]]);
+  },
+);
+
+test.skipIf(IS_WINDOWS)(
+  "the owner can read a freeze in a folder an earlier one left to the administrator",
+  async () => {
+    const { given } = await freezeAs(0, 4321, {
+      before: (root) => fs.mkdirSync(join(root, "Brain", ".state"), { recursive: true }),
+    });
+    expect(given).toEqual([["marker", 4321, 4321]]);
   },
 );
 
