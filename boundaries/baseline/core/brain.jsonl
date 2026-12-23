@@ -222,8 +222,6 @@
 {"rule":"R4","file":"tests/core/brain/dream-cross-topic.test.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"tests/core/brain/dream-run-id.test.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"tests/core/brain/sessions/import-event-time.test.ts","target":"src/core/brain/time.ts"}
-{"rule":"R4","file":"tests/core/brain/staleness.test.ts","target":"src/core/brain/time.ts"}
-{"rule":"R4","file":"tests/core/brain/time.test.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"tests/core/brain/truth/events-window.test.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"tests/core/trust-conventions.test.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"tests/e2e/dream-auto-store-in-vault.test.ts","target":"src/core/brain/time.ts"}

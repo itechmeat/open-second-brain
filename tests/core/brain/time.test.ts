@@ -16,7 +16,7 @@ import { chmodSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { fileAgeMs, msToWholeDays, MS_PER_DAY } from "../../../src/core/brain/time.ts";
+import { fileAgeMs, msToWholeDays, MS_PER_DAY } from "../../../src/core/paths/index.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 
 /** Pinned clock; every expectation below is relative to this instant. */
