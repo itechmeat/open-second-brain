@@ -527,7 +527,7 @@ describe("the door of core/brain/policy", () => {
     await expect(handle.groups("scope")).rejects.toThrow(/closed/);
   });
 
-  test("the setting reads answer what the settings file declares and refuse one that does not parse", async () => {
+  test("the setting reads answer what the settings file declares and refuse one with an invalid value", async () => {
     const reads = await openPolicy({ vault: null, configPath: "unused" }).groups("settingReads");
     const vault = mkTemp("o2b-policy-door-reads-");
     const config = join(vault, "config.yaml");
@@ -543,5 +543,6 @@ describe("the door of core/brain/policy", () => {
 
     writeFileSync(settings, "schema_version: 1\ninstall:\n  hook_timeout_seconds: 0\n");
     expect(() => reads.loadInstallBlockSafe(vault, config)).toThrow(/hook_timeout_seconds/);
+    expect(() => reads.loadBrainConfig(vault, config)).toThrow(/hook_timeout_seconds/);
   });
 });

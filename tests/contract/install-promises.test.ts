@@ -133,9 +133,10 @@ describe("what the install adapters promise", () => {
     test(`${adapter.target}: a configuration that does not parse is refused and kept`, () => {
       const broken = '{ "mcpServers": { broken\n';
       const file = seedHome(run, user.path, broken);
+      const before = treeOf(run.home);
       expect(() => install(adapter, run)).toThrow(JsonMergeError);
       expect(readFileSync(file, "utf8")).toBe(broken);
-      expect(Object.keys(treeOf(run.home))).toEqual([user.path]);
+      expect(treeOf(run.home)).toEqual(before);
       expect(existsSync(manifestPath(run.vault))).toBe(false);
     });
   }

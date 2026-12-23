@@ -455,7 +455,6 @@ describe("the drain's ingest route under a capacity cap", () => {
     });
     writeCaptureNote(vault, {
       ...testMarkerGrammar,
-      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "a standalone atomic idea",
       provenance: prov(2),
@@ -515,7 +514,6 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
 
   function seedIdea(): void {
     writeCaptureNote(vault, {
-      ...testMarkerGrammar,
       ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "a standalone atomic idea",

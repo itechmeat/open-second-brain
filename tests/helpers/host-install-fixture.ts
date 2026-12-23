@@ -3,7 +3,7 @@
  * configuration file for each run, built as the install command builds
  * them, and the bytes under a folder before and after.
  */
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, readlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { Writable } from "node:stream";
 
@@ -56,8 +56,15 @@ export interface HostRun {
   readonly payload: McpPayload;
 }
 
-/** A vault, a home and the environment of an install over them, all inside `root`. */
-export function hostRun(root: string, config: ReadonlyArray<string> = []): HostRun {
+/**
+ * A vault, a home and the environment of an install over them, all inside
+ * `root`. `inherited` stands for the variables the command was started with.
+ */
+export function hostRun(
+  root: string,
+  config: ReadonlyArray<string> = [],
+  inherited: Readonly<Record<string, string>> = {},
+): HostRun {
   const vault = join(root, "vault");
   const home = join(root, "home");
   mkdirSync(join(vault, "Brain"), { recursive: true });
@@ -71,7 +78,7 @@ export function hostRun(root: string, config: ReadonlyArray<string> = []): HostR
     configPath,
     home,
     cwd: home,
-    env: {},
+    env: inherited,
     now: new Date("2026-05-20T12:00:00.000Z"),
   });
   const payload = buildPayload({
@@ -106,13 +113,15 @@ export function seedHome(run: HostRun, path: string, text: string): string {
   return file;
 }
 
-/** Every file under `root` with its bytes, by path relative to `root`. */
+/** Everything under `root`, by path relative to it: a file's bytes, a link's target, a folder's mark. */
 export function treeOf(root: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
-    if (!entry.isFile()) continue;
     const path = join(entry.parentPath, entry.name);
-    out[relative(root, path).split("\\").join("/")] = readFileSync(path, "utf8");
+    const key = relative(root, path).split("\\").join("/");
+    if (entry.isSymbolicLink()) out[key] = `link: ${readlinkSync(path)}`;
+    else if (entry.isDirectory()) out[`${key}/`] = "folder";
+    else if (entry.isFile()) out[key] = readFileSync(path, "utf8");
   }
   return out;
 }
