@@ -12,6 +12,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -19,6 +20,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { acquireLogLock } from "../../src/core/brain/log.ts";
 import { acquireLockSync } from "../../src/core/brain/sync-lockfile.ts";
 import { preferencePath } from "../../src/core/brain/paths.ts";
 import { openInstall } from "../../src/core/install/index.ts";
@@ -126,5 +128,57 @@ test.skipIf(CHMOD_CANNOT_DENY)(
     expect(JSON.parse(later.stdout).applied.map((f: { target: string }) => f.target)).toEqual([
       TARGETS[0],
     ]);
+  },
+);
+
+/** The log entries of the repairs that the day files hold. */
+const logged = (ending: string): number => {
+  const log = join(vault, "Brain", "log");
+  return readdirSync(log)
+    .filter((name) => name.endsWith(ending))
+    .map((name) => readFileSync(join(log, name), "utf8").split("doctor-repair").length - 1)
+    .reduce((sum, n) => sum + n, 0);
+};
+
+test("a log another process holds loses no fix: each is made, listed and named as not logged", async () => {
+  const release = acquireLogLock(join(vault, "Brain", "log"));
+  let json: Awaited<ReturnType<typeof repair>>;
+  try {
+    json = await repair("--apply", "--yes", "--json");
+  } finally {
+    release();
+  }
+  expect(json.returncode).toBe(0);
+  const outcome = JSON.parse(json.stdout);
+  expect(outcome.applied.map((f: { target: string }) => f.target)).toEqual(TARGETS);
+  for (const fix of outcome.applied) {
+    expect(fix.logError).toStartWith("the log has no entry of it: log lock busy");
+    expect(fix.logPath).toBeUndefined();
+  }
+  expect(outcome.leftForLater).toBeUndefined();
+  expect(readFileSync(pages[1]!, "utf8")).not.toContain(DEAD);
+  expect(logged(".jsonl")).toBe(0);
+});
+
+test.skipIf(CHMOD_CANNOT_DENY)(
+  "a day page that takes no line is named, and the log entry stands",
+  async () => {
+    const day = (await repair("--apply", "--yes", "--json")).stdout;
+    const page = JSON.parse(day).applied[0].logPath as string;
+    expect(page).toEndWith(".md");
+    const before = logged(".jsonl");
+    writeFileSync(
+      preferencePath(vault, "tabs"),
+      preferencePage("pref-tabs").replace("tags: []", `tags: []\n_evidenced_by: ["[[${DEAD}]]"]`),
+    );
+    chmodSync(page, 0o400);
+    const json = await repair("--apply", "--yes", "--json");
+    chmodSync(page, 0o600);
+    const [fix] = JSON.parse(json.stdout).applied;
+    expect(fix.target).toBe(TARGETS[1]);
+    expect(fix.logError).toStartWith(
+      "the log has its entry, the Markdown page of the day has not: ",
+    );
+    expect(logged(".jsonl")).toBe(before + 1);
   },
 );
