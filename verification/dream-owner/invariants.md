@@ -65,7 +65,9 @@ and `traces/gate-exclusive-request-race.json`. The follow-up change
 
 In `handoverContinuity` the forced half and in `quiescentAgreement` the
 agreement half hold by construction and have no control of their own
-(`decisions.md`, "Controls and witnesses").
+(`decisions.md`, "Controls and witnesses"). In `releaseSound` the row explores
+no newer request between the two reads, so the words "with that request
+pending" are not exercised by it.
 
 ## Pairs worked by hand
 

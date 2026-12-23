@@ -49,7 +49,7 @@ The correction is a pull request of its own and merges first, for a safety reaso
 
 A second correction, `dream-release-coverage`, repairs F4 and F5 of Decision 2 and merges before this change for the same reason. Recorded reports and records are taken after both, so no slice of this change alters a result.
 
-The deltas for policy, rules, search and store migration modify or extend requirements that the neighbouring changes add. They are archived after those changes. Of these four capabilities none is in `openspec/specs/` today (M); one that is still missing at the archive is carried there first. The number of groups in the rules delta counts the read groups of both neighbours; task 0.2 counts them again.
+The deltas for policy, rules and the kernel doors modify or extend requirements that the neighbouring changes add. They are archived after those changes. Of these three capabilities only the kernel doors are in `openspec/specs/` today (M); one that is still missing at the archive is carried there first. The number of groups in the rules delta counts the read groups of both neighbours; task 0.2 counts them again.
 
 The ten steps of `docs/module-graduation.md` and where each is decided:
 
@@ -346,7 +346,7 @@ The composers are a group of their own, because a status, the doctor and the que
 | Under `src/core/board/`: `board-candidates-operation.ts`, `board-item-spec.ts`, `board-questions-operations.ts`, `dream-operations.ts`, `dream-reads.ts`, `dream-step.ts` | Work of undeclared units inside a pass, and registration at load | 3, the door when its own module is declared |
 | Under `src/core/brain/doctor/`: the four dream checks, `inbox-archive-check.ts`, `preference-hygiene.ts`, `repair.ts`, `run.ts`, `store-integrity.ts`, `store-side-pass.ts` | Synchronous checks | 3 |
 | `src/core/brain/index.ts`; under `src/core/delivery/`: `digest-brief.ts`, `inject-governor.ts`, `pin.ts` | Forwarded names and pure rules read at load | 3 |
-| `src/core/upkeep/init-store.ts` | A synchronous claim inside the creation of a store | 3 |
+| `src/core/install/init-store.ts` | A synchronous claim inside the creation of a store | 3 |
 | `src/cli/store-migration-host.ts` | It hands `claimDreamOwner` to the synchronous finish of a migration, whose operations the declaration of `core/store-migration` makes a value of its caller | 3, the door with that declaration |
 | `src/core/maintenance/ensure-current.ts` | One synchronous call on a path with no file to spare | 3 |
 | `hooks/active-inject.ts`, the look and its notice code | A synchronous read at the start of a session, in a hook that no module will own | 5, open question 4 |
