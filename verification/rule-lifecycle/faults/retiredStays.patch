@@ -1,6 +1,6 @@
 --- a/src/core/rules/merge.ts
 +++ b/src/core/rules/merge.ts
-@@ -147,7 +147,7 @@
+@@ -148,7 +148,7 @@
  
    // The pages on an unswitched machine, the store's fold once switched.
    const keepPresence = preferencePresence(vault, keepSlug);
@@ -9,7 +9,7 @@
      if (keepPresence === "retired") {
        throw new BrainMergeError(
          "keep-not-found",
-@@ -170,7 +170,31 @@
+@@ -171,7 +171,31 @@
    const load = (slug: string, path: string, code: "keep-not-found" | "drop-not-found") => {
      const loaded = loadPreference(vault, slug);
      if (loaded !== null) return loaded;

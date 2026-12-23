@@ -1,6 +1,6 @@
 --- a/src/core/store-migration/journal.ts
 +++ b/src/core/store-migration/journal.ts
-@@ -455,7 +455,7 @@
+@@ -456,7 +456,7 @@
      journal: out,
      fold: (partition, record) => {
        const mark = migratedMark(record);

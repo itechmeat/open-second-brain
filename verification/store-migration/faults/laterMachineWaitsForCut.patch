@@ -1,6 +1,6 @@
 --- a/src/core/store-migration/later.ts
 +++ b/src/core/store-migration/later.ts
-@@ -198,7 +198,7 @@
+@@ -199,7 +199,7 @@
      const shards = shardsOf(partition);
      for (const entry of cut) {
        const held = shards.get(entry.shard);
