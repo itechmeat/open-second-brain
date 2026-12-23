@@ -50,6 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A long run of spaces in the frontmatter of a page no longer holds up its reading.** A value with 64 KB of spaces in it took more than two seconds each time the page was read, and one that also held a line separator could take without end. Such a line is now read in one pass, with the same result.
 - **A private name padded to a great length stays withheld.** Where a pledge, a tension or another entry names its source, a private note's name between thousands of dots, dashes or invisible characters was taken for plain text and shown to a reader who may not see that note. It is now withheld, as the name alone is.
 - **A session also survives a shared server that ends right after it welcomed it again.** With the shared MCP server on, a session that had reconnected and lost the new connection before its start was repeated ended with an error. It now goes on to the next shared server, within the time a start may take, and to a server of its own after that.
+- **An update keeps the files of a shared server it cannot see.** Where the path of the runtime folder is very long, a shared server that handed over closes its socket, and the next `o2b update` took it for a dead one and removed its lock and log while it still served its sessions. The files now stay, and the update says why.
 
 ## [2.6.4] - 2026-12-12
 

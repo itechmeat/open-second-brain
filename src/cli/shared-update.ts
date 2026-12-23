@@ -24,10 +24,12 @@
 
 import {
   findHandedOverProcesses,
+  handedOverSocketPath,
   HANDED_OVER_SOCKET_NAME,
   loadSharedLock,
   pathsBeside,
   sharedSocketDir,
+  SOCKET_PATH_MAX_BYTES,
 } from "../core/serving/index.ts";
 import { existsSync, readdirSync, unlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -105,6 +107,19 @@ async function holdIdleKey(lockPath: string, startPath: string): Promise<(() => 
     if (start !== "absent") start.release();
     if (lock !== "absent") lock.release();
   };
+}
+
+/** The longest process id a supported system gives (Linux: 4194304). */
+const LONGEST_PID = 4_194_304;
+
+/**
+ * Whether a process that handed over from the key of `socket` may serve
+ * unseen: the name it would answer on is too long to bind, so it closed its
+ * listener instead (`../core/serving/shared/server.ts`), and silence does not
+ * say that it is gone.
+ */
+function mayServeUnseen(socket: string): boolean {
+  return Buffer.byteLength(handedOverSocketPath(socket, LONGEST_PID)) > SOCKET_PATH_MAX_BYTES;
 }
 
 function remove(path: string, removed: string[]): void {
@@ -185,6 +200,8 @@ export async function sharedUpdateStep(
       .map((n) => n.slice(0, n.lastIndexOf("."))),
   );
   let watchStopped = false;
+  // Keys whose lock and log stay because a process may still serve from them.
+  let unseen = 0;
   for (const stem of [...stems].toSorted()) {
     const paths = pathsBeside(join(dir, `${stem}.sock`));
     const start = join(dir, `${stem}.start`);
@@ -210,6 +227,10 @@ export async function sharedUpdateStep(
             connections: 0,
             watch: "off",
           });
+        }
+        if (mayServeUnseen(paths.socket)) {
+          unseen += 1;
+          continue;
         }
         remove(paths.lock, removed);
         remove(start, removed);
@@ -298,7 +319,7 @@ export async function sharedUpdateStep(
     processes,
     watch_started: watchStarted,
     removed,
-    detail: detailOf(processes, watchStarted, removed, input.uninstall === true),
+    detail: detailOf(processes, watchStarted, removed, unseen, input.uninstall === true),
   };
 }
 
@@ -306,6 +327,7 @@ function detailOf(
   processes: readonly SharedProcessOutcome[],
   watchStarted: number | null,
   removed: readonly string[],
+  unseen: number,
   uninstall: boolean,
 ): string {
   const words: string[] = [];
@@ -322,6 +344,12 @@ function detailOf(
   }
   if (watchStarted !== null) words.push(`the watch service started again (pid ${watchStarted})`);
   if (removed.length > 0) words.push(`removed ${removed.length} file(s) no process holds`);
+  if (unseen > 0) {
+    words.push(
+      `kept the lock and log of ${unseen} key(s): the runtime folder's path is too long to tell ` +
+        "whether a process that handed over still serves",
+    );
+  }
   if (words.length === 0) {
     return uninstall ? "no shared MCP process of this install" : "no older shared MCP process";
   }

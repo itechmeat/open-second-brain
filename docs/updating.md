@@ -40,7 +40,9 @@ over without ending a session:
    whose lock and start lock no process holds (a forwarder starting a
    process holds the start lock) and no handed-over process still serves;
    it removes them while it holds both locks. `o2b doctor` names a socket
-   that is left (`shared_mcp`).
+   that is left (`shared_mcp`). In a runtime folder whose path is so long
+   that a handed-over process cannot bind a name of its own, nobody can tell
+   whether one still serves: the lock and log stay there, and the run says so.
 
 `o2b uninstall --apply-local` drains every shared process of this install
 (its watch module with it), those that handed over and still serve

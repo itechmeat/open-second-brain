@@ -115,6 +115,9 @@ async function startAt(
   return { handle, socket };
 }
 
+/** What a key's socket adds to the runtime folder. */
+const KEY_SOCKET = "/open-second-brain/s-9999999999999999.sock";
+
 const config = (): string => process.env["OPEN_SECOND_BRAIN_CONFIG"] ?? "";
 
 describe.skipIf(!posix)("o2b update and the shared MCP process", () => {
@@ -260,6 +263,45 @@ describe.skipIf(!posix)("o2b update and the shared MCP process", () => {
     expect(await old.handle.done).toBe("drained");
     servers.splice(0);
     expect(readdirSync(dir)).toEqual([]);
+  });
+
+  test("a process that handed over where its own socket name is too long to bind keeps its files", async () => {
+    const base = runtimeDir();
+    // The key's socket is bound; the longer name of a hand-over is not.
+    const run = join(base, "r".repeat(100 - base.length - 1 - KEY_SOCKET.length));
+    const dir = join(run, "open-second-brain");
+    mkdirSync(dir, { recursive: true });
+    chmodSync(dir, 0o700);
+    const old = await startAt(run, "9999999999999999", "0.0.1");
+    expect(old.socket.length).toBe(100);
+    const files = ["lock", "log"].map((ext) => join(dir, `s-9999999999999999.${ext}`));
+    writeFileSync(files[1]!, "a log\n");
+    const session = await openShared(
+      old.socket,
+      helloFor({
+        root: SHARED_CODE_ROOT,
+        version: "0.0.1",
+        cwd: mkTemp("o2b-shared-update-cwd-"),
+        env: { ...process.env },
+      }),
+    );
+    clients.push(session);
+    await old.handle.handOver();
+    locks.splice(0);
+    const update = await sharedUpdateStep(
+      {
+        configPath: config(),
+        env: { XDG_RUNTIME_DIR: run },
+        running: SERVER_VERSION,
+        dryRun: false,
+        startWatch: async () => null,
+      },
+      SHARED_OPS,
+    );
+    expect((await session.request("still/here"))["result"]).toEqual({ method: "still/here" });
+    expect(update.removed).toEqual([]);
+    expect(files.map((file) => existsSync(file))).toEqual([true, true]);
+    expect(update.detail).toContain("too long");
   });
 
   test("a start lock a forwarder holds keeps its key's files while its process starts", async () => {
