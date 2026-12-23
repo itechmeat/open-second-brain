@@ -15,6 +15,8 @@ export type {
   DreamStepGroup,
   DreamStagedGroup,
   DreamOwnerGroup,
+  DreamOwnerStepGroup,
+  DreamRegistryGroup,
   DreamCreationGroup,
   DreamRunGroup,
   DreamDayLookGroup,

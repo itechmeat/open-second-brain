@@ -40,6 +40,8 @@ interface Route {
   readonly vault?: false;
   /** False for a command that takes no operation of the dream from its door. */
   readonly opens?: false;
+  /** The files of the dream the command may load, for one that takes a single light group. */
+  readonly dreamFiles?: ReadonlyArray<string>;
   /** True for a command that runs a pass, or may run one. */
   readonly pass?: true;
   readonly pin: number;
@@ -47,43 +49,50 @@ interface Route {
 }
 
 const ROUTES: ReadonlyArray<Route> = [
-  { args: ["brain", "dream"], exitCode: 0, pass: true, pin: 788, base: 829 },
-  { args: ["brain", "dream", "--dry-run"], exitCode: 0, pass: true, pin: 759, base: 829 },
-  { args: ["brain", "dream", "--step", "scan"], exitCode: 0, pass: true, pin: 640, base: 829 },
-  { args: ["brain", "dream", "list"], exitCode: 0, pass: true, pin: 663, base: 829 },
-  { args: ["brain", "dream", "stage"], exitCode: 0, pass: true, pin: 663, base: 829 },
+  { args: ["brain", "dream"], exitCode: 0, pass: true, pin: 784, base: 829 },
+  { args: ["brain", "dream", "--dry-run"], exitCode: 0, pass: true, pin: 755, base: 829 },
+  { args: ["brain", "dream", "--step", "scan"], exitCode: 0, pass: true, pin: 639, base: 829 },
+  { args: ["brain", "dream", "list"], exitCode: 0, pass: true, pin: 662, base: 829 },
+  { args: ["brain", "dream", "stage"], exitCode: 0, pass: true, pin: 662, base: 829 },
   // A flag the command does not know: refused before the pass is loaded.
-  { args: ["brain", "dream", "--list-staged"], exitCode: 1, pin: 450, base: 809 },
-  { args: ["dream", "run"], exitCode: 0, pass: true, pin: 782, base: 824 },
-  { args: ["dream", "status"], exitCode: 0, pin: 494, base: 804 },
-  { args: ["dream", "owner"], exitCode: 0, pin: 493, base: 804 },
-  { args: ["dream", "owner", "--here", "--agent", "route-pin"], exitCode: 0, pin: 462, base: 795 },
-  { args: ["dream", "queue"], exitCode: 0, pin: 486, base: 804 },
-  { args: ["dream", "agent"], exitCode: 0, vault: false, pin: 457, base: 795 },
+  { args: ["brain", "dream", "--list-staged"], exitCode: 1, pin: 449, base: 809 },
+  { args: ["dream", "run"], exitCode: 0, pass: true, pin: 778, base: 824 },
+  { args: ["dream", "status"], exitCode: 0, pin: 493, base: 804 },
+  { args: ["dream", "owner"], exitCode: 0, pin: 492, base: 804 },
+  { args: ["dream", "owner", "--here", "--agent", "route-pin"], exitCode: 0, pin: 461, base: 795 },
+  { args: ["dream", "queue"], exitCode: 0, pin: 485, base: 804 },
+  { args: ["dream", "agent"], exitCode: 0, vault: false, pin: 456, base: 795 },
   {
     args: ["brain", "reject", "--id", CONCISE_PREFERENCE_ID, "--reason", "x"],
     exitCode: 0,
-    pin: 438,
+    pin: 432,
     base: 452,
   },
-  { args: ["brain", "set-primary", "x"], exitCode: 0, pin: 350, base: 407 },
-  { args: ["brain", "settings", "list"], exitCode: 0, opens: false, pin: 333, base: 360 },
-  { args: ["brain", "summary"], exitCode: 0, pass: true, pin: 936, base: 1003 },
-  { args: ["brain", "doctor"], exitCode: 0, pin: 906, base: 993 },
-  { args: ["brain", "status"], exitCode: 0, pass: true, pin: 972, base: 1038 },
-  { args: ["brain", "maintenance", "status"], exitCode: 0, opens: false, pin: 381, base: 860 },
-  { args: ["brain", "note", "x"], exitCode: 0, opens: false, pin: 333, base: 409 },
-  { args: ["brain", "health"], exitCode: 0, pin: 877, base: 958 },
+  { args: ["brain", "set-primary", "x"], exitCode: 0, pin: 344, base: 407 },
+  { args: ["brain", "settings", "list"], exitCode: 0, opens: false, pin: 327, base: 360 },
+  { args: ["brain", "summary"], exitCode: 0, pass: true, pin: 934, base: 1003 },
+  { args: ["brain", "doctor"], exitCode: 0, pin: 904, base: 993 },
+  { args: ["brain", "status"], exitCode: 0, pass: true, pin: 970, base: 1038 },
+  { args: ["brain", "maintenance", "status"], exitCode: 0, opens: false, pin: 379, base: 860 },
+  {
+    args: ["brain", "note", "x"],
+    exitCode: 0,
+    // It registers the operations of the board in the shared queue and takes nothing else.
+    dreamFiles: ["index.ts", "open.ts", "queue/operations.ts"],
+    pin: 331,
+    base: 409,
+  },
+  { args: ["brain", "health"], exitCode: 0, pin: 875, base: 958 },
   // The store exists already: refused after the group of a creation is loaded.
-  { args: ["store", "init"], exitCode: 1, vault: false, pin: 308, base: 529 },
+  { args: ["store", "init"], exitCode: 1, vault: false, pin: 302, base: 529 },
   {
     args: ["brain", "migrate-store", "--dry-run"],
     exitCode: 0,
     opens: false,
-    pin: 543,
+    pin: 534,
     base: 730,
   },
-  { args: ["status"], exitCode: 0, opens: false, pin: 459, base: 576 },
+  { args: ["status"], exitCode: 0, opens: false, pin: 452, base: 576 },
 ];
 
 let template: Fixture;
@@ -115,6 +124,10 @@ describe("the commands around the daily pass", () => {
       expect(trace.exitCode).toBe(route.exitCode);
       expect(trace.files.includes(OPENER)).toBe(route.opens ?? true);
       expect(trace.files.includes(PASS)).toBe(route.pass ?? false);
+      if (route.dreamFiles !== undefined) {
+        const dream = trace.files.filter((file) => file.startsWith("src/core/dream/"));
+        expect(dream.toSorted()).toEqual(route.dreamFiles.map((file) => `src/core/dream/${file}`));
+      }
       console.log(
         `${route.args.join(" ")} loads ${trace.files.length} src files (before ${route.base})`,
       );

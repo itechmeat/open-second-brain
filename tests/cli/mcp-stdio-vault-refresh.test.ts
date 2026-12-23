@@ -33,6 +33,9 @@ const BUN = process.execPath;
 /** Every worker the child starts is recorded, never run. */
 const PRELOAD_SPAWNS = join(REPO_ROOT, "tests/hooks/fixtures/record-spawns-preload.ts");
 
+/** The refresh is refused for an operation its caller left out. */
+const PRELOAD_REFUSED = join(REPO_ROOT, "tests/hooks/fixtures/refused-refresh-preload.ts");
+
 const temps: string[] = [];
 
 afterEach(() => {
@@ -127,6 +130,44 @@ describe("o2b mcp on stdio: the vault refresh of a server that ends before eithe
         workers.filter((argv) => argv.includes("upgrade") && argv.includes("--self-heal")),
       ).toHaveLength(1);
       expect(workers.flat().join(" ")).toContain(vault);
+    },
+    IS_WINDOWS ? 60_000 : 30_000,
+  );
+
+  test(
+    "a refresh refused for a missing operation: the server answers and names the member",
+    async () => {
+      const { vault, env } = staleVault();
+      const proc = Bun.spawn([BUN, "--preload", PRELOAD_REFUSED, CLI, "mcp", "--vault", vault], {
+        cwd: REPO_ROOT,
+        env,
+        stdin: "pipe",
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      const answers = Promise.all([
+        new Response(proc.stdout).text(),
+        new Response(proc.stderr).text(),
+        proc.exited,
+      ]);
+      proc.stdin.write(
+        `${JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "initialize",
+          params: {
+            protocolVersion: "2025-06-18",
+            capabilities: {},
+            clientInfo: { name: "probe", version: "0" },
+          },
+        })}\n`,
+      );
+      await proc.stdin.end();
+      const [stdout, stderr, code] = await answers;
+      expect(JSON.parse(stdout.trim())).toMatchObject({ id: 1, result: expect.any(Object) });
+      expect(stderr).toContain("vault refresh: ");
+      expect(stderr).toContain("resolveVaultScope");
+      expect(code).toBe(0);
     },
     IS_WINDOWS ? 60_000 : 30_000,
   );

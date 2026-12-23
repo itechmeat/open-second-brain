@@ -81,26 +81,39 @@ async function installStore() {
 
 /** The record every host and entry route hands the migration. */
 export async function storeMigrationHost(): Promise<StoreMigrationHost> {
-  const [copies, settings, preferenceText, { ensureBrainStore }, { claimViewWriter }, role] =
-    await Promise.all([
-      ownerCopies(),
-      settingsImport(),
-      openRules().preferenceText(),
-      installStore(),
-      openView().writer(),
-      openTopics().viewWriter(),
-    ]);
+  const [
+    copies,
+    settings,
+    preferenceText,
+    { ensureBrainStore },
+    { claimViewWriter },
+    role,
+    tokenPaths,
+    { loadBrainConfig },
+  ] = await Promise.all([
+    ownerCopies(),
+    settingsImport(),
+    openRules().preferenceText(),
+    installStore(),
+    openView().writer(),
+    openTopics().viewWriter(),
+    import("../core/brain/secrets/index.ts"),
+    import("../core/brain/policy/index.ts").then(({ openPolicy }) =>
+      openPolicy({ vault: null, configPath: "" }).settingReads(),
+    ),
+  ]);
   return {
     ...copies,
     settings,
     preferenceText,
     writeDeviceSettings,
-    placeDeviceTokens,
+    placeDeviceTokens: (vault, configPath, migrationDir) =>
+      placeDeviceTokens(vault, configPath, migrationDir, tokenPaths),
     permissionWarningSink: permissionWarningSinkFor,
     createStore: (options) => {
       ensureBrainStore({ ...options, claimViewWriter, viewWriterRole: role });
     },
-    runUpgrade: (vault, options) => runSelfHealUpgrade(vault, options),
+    runUpgrade: (vault, options) => runSelfHealUpgrade(vault, { ...options, loadBrainConfig }),
     claimViewWriter: (store, options) => claimViewWriter(store, { ...options, role }),
     readViewWriter: (store) => role.readViewWriter(store),
     // The claim takes no operation from a caller, so its check has nothing to miss.

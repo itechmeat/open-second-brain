@@ -453,7 +453,8 @@ async function toolBrainNoteHistory(
   }
   const gapHours = positiveIntArg(args, "gap_hours");
   const maxCount = positiveIntArg(args, "max_count");
-  const { decomposeNoteHistory } = await import("../../core/project-history/note-history.ts");
+  const { openProjectHistory } = await import("../../core/project-history/index.ts");
+  const { decomposeNoteHistory } = await openProjectHistory().noteHistory();
   const result = decomposeNoteHistory(ctx.vault, pathRaw.trim(), {
     ...(gapHours !== undefined ? { gapHours } : {}),
     ...(maxCount !== undefined ? { maxCount } : {}),

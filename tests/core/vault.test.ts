@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { renderExcerptSection } from "../../src/core/sources/provenance/capture-scope.ts";
+import { KEY_VALUE_RE } from "../../src/core/paths/index.ts";
 import { LINEAR_CEILING_MS } from "../helpers/linear-time.ts";
 import { DEGRADATION_CODE, type DegradationNotice } from "../../src/core/integrity/degradation.ts";
 import {
@@ -160,6 +161,42 @@ describe("parseFrontmatterText after a byte-order mark", () => {
       { visibility: "private" },
       "body",
     ]);
+  });
+});
+
+describe("parseFrontmatterText on a long run of spaces inside a line", () => {
+  const RUN = 64 * 1024;
+  for (const [name, line, value] of [
+    ["a value", `source: a${" ".repeat(RUN)}b`, `a${" ".repeat(RUN)}b`],
+    ["a list", `source: [a${" ".repeat(RUN)}b, c]`, [`a${" ".repeat(RUN)}b`, "c"]],
+    ["a value after the run", `source:${" ".repeat(RUN)}b`, "b"],
+  ] as const) {
+    test(`${name} is read as it stands, in linear time`, () => {
+      const started = performance.now();
+      const [meta] = parseFrontmatterText(`---\n${line}\n---\nbody`);
+      expect(performance.now() - started).toBeLessThan(1000);
+      expect(meta).toEqual({ source: value });
+    });
+  }
+
+  test("a line that is no key line after such a run is refused in linear time", () => {
+    const started = performance.now();
+    KEY_VALUE_RE.exec(`source:${" ".repeat(RUN)}a\rb`);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  test("the key line keeps its reading", () => {
+    for (const [line, value] of [
+      ["k: v", "v"],
+      ["k:", ""],
+      ["k:   ", ""],
+      ["k : a b  ", "a b"],
+      ["k: v\r", "v"],
+      ["k: : x", ": x"],
+    ] as const) {
+      expect([line, KEY_VALUE_RE.exec(line)?.slice(1)]).toEqual([line, ["k", value]]);
+    }
+    for (const line of ["k: a\rb", "1k: v", "k v"]) expect(KEY_VALUE_RE.exec(line)).toBeNull();
   });
 });
 

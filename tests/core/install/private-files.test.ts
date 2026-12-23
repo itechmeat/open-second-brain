@@ -29,7 +29,7 @@ import {
   removeRulesBlock,
   writeRulesBlock,
 } from "../../../src/core/install/rules-block.ts";
-import { applyUpgrade } from "../../../src/core/maintenance/upgrade.ts";
+import { applyUpgrade } from "../../helpers/upgrade.ts";
 import { restoreSnapshot } from "../../../src/core/snapshots/snapshot.ts";
 import { writeDeviceSettings } from "../../../src/core/runtime/device-config.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";

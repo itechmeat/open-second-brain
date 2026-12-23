@@ -39,7 +39,9 @@ export {
   resolveLinks,
 } from "./path-inside.ts";
 export {
+  READ_NO_FOLLOW_FLAGS,
   compareFiles,
+  derivedDirIsSymlinked,
   hashRegularFile,
   hashRegularPrefix,
   isOwnDirectory,
@@ -47,10 +49,11 @@ export {
   isRegularFile,
   readOwnRegularBytes,
   readOwnRegularFile,
+  readRegularFileNoFollow,
   readRegularHead,
   readRegularHeadBytes,
   readRegularText,
 } from "./regular-file.ts";
-export type { BoundedHash, RegularHeadRead } from "./regular-file.ts";
+export type { BoundedHash, NoFollowReadResult, RegularHeadRead } from "./regular-file.ts";
 export { repositoryRoot, repositoryRootName, repositoryRootNameBefore } from "./repository-root.ts";
 export type { RepositoryRoot } from "./repository-root.ts";

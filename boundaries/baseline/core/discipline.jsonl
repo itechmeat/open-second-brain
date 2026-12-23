@@ -1,4 +1,7 @@
 {"rule":"D1","file":"src/core/discipline/report.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/core/discipline/report.ts","target":"src/core/brain/policy/load.ts"}
+{"rule":"D1","file":"src/core/discipline/transcripts/claude-code.ts","target":"src/core/runtime/host-facts.ts"}
+{"rule":"D1","file":"src/core/discipline/transcripts/codex.ts","target":"src/core/runtime/host-facts.ts"}
+{"rule":"D1","file":"src/core/discipline/transcripts/cursor.ts","target":"src/core/runtime/host-facts.ts"}
 {"rule":"D1","file":"src/core/discipline/vault-delta.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"L1","file":"src/core/discipline/transcripts/cursor.ts","count":1}

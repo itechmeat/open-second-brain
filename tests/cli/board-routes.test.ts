@@ -19,7 +19,7 @@ import { traceCliRoute } from "../helpers/route-load-trace.ts";
 setDefaultTimeout(2 * CLI_SPAWN_BUDGET_MS);
 
 const OPENER = "src/core/board/open.ts";
-/** The step of the pass: no command of the board loads it. */
+/** The step of the pass: no command of the board loads it, only the two briefs that read its quiet questions. */
 const STEP = "src/core/board/dream-step.ts";
 
 interface Route {
@@ -27,6 +27,8 @@ interface Route {
   readonly args: ReadonlyArray<string>;
   /** True for a command that takes its operation from the board door. */
   readonly opens: boolean;
+  /** True for a brief that prints the quiet questions, which the file of the step holds. */
+  readonly step?: true;
   readonly pin: number;
   readonly base: number;
   /** Remove the private partition first, as a leave of a lost one meets it. */
@@ -48,24 +50,24 @@ const CAPTURE = [
 ];
 
 const ROUTES: ReadonlyArray<Route> = [
-  { args: ["brain", "board", "show"], opens: true, pin: 457, base: 484 },
-  { args: ["brain", "board", "check", "--session", "s-1"], opens: true, pin: 457, base: 484 },
-  { args: ["brain", "board", "export", "--format", "csv"], opens: true, pin: 457, base: 484 },
-  { args: ["brain", "board", "open", "--surface", "text"], opens: true, pin: 457, base: 484 },
-  { args: ["brain", "board", "why", "ID"], opens: true, pin: 457, base: 484 },
-  { args: CAPTURE, opens: true, pin: 457, base: 484 },
-  { args: ["brain", "board", "close", "ID", "--reason", "done"], opens: true, pin: 457, base: 484 },
-  { args: ["brain", "today"], opens: false, pin: 424, base: 449 },
-  { args: ["brain", "weekly"], opens: false, pin: 361, base: 383 },
-  { args: ["brain", "morning-brief"], opens: false, pin: 462, base: 512 },
-  { args: ["brain", "digest"], opens: false, pin: 507, base: 546 },
-  { args: ["brain", "pulse", "list"], opens: false, pin: 375, base: 468 },
-  { args: ["topic", "list"], opens: false, pin: 327, base: 396 },
-  { args: ["view", "render"], opens: true, pin: 406, base: 433 },
+  { args: ["brain", "board", "show"], opens: true, pin: 452, base: 484 },
+  { args: ["brain", "board", "check", "--session", "s-1"], opens: true, pin: 452, base: 484 },
+  { args: ["brain", "board", "export", "--format", "csv"], opens: true, pin: 452, base: 484 },
+  { args: ["brain", "board", "open", "--surface", "text"], opens: true, pin: 452, base: 484 },
+  { args: ["brain", "board", "why", "ID"], opens: true, pin: 452, base: 484 },
+  { args: CAPTURE, opens: true, pin: 452, base: 484 },
+  { args: ["brain", "board", "close", "ID", "--reason", "done"], opens: true, pin: 452, base: 484 },
+  { args: ["brain", "today"], opens: false, pin: 418, base: 449 },
+  { args: ["brain", "weekly"], opens: false, pin: 355, base: 383 },
+  { args: ["brain", "morning-brief"], opens: false, step: true, pin: 456, base: 512 },
+  { args: ["brain", "digest"], opens: true, step: true, pin: 503, base: 546 },
+  { args: ["brain", "pulse", "list"], opens: true, pin: 372, base: 468 },
+  { args: ["topic", "list"], opens: true, pin: 325, base: 396 },
+  { args: ["view", "render"], opens: true, pin: 402, base: 433 },
   {
     args: ["store", "partition", "leave", "private", "--force"],
     opens: false,
-    pin: 295,
+    pin: 289,
     base: 522,
     lost: true,
   },
@@ -104,9 +106,7 @@ describe("the commands around the task board", () => {
       );
       expect([trace.exitCode, trace.exitCode === 0 ? "" : trace.stdout]).toEqual([0, ""]);
       expect(trace.files.includes(OPENER)).toBe(route.opens);
-      if (route.opens) {
-        expect(trace.files.includes(STEP)).toBe(false);
-      }
+      expect(trace.files.includes(STEP)).toBe(route.step ?? false);
       console.log(
         `${route.args.join(" ")} loads ${trace.files.length} src files (before ${route.base})`,
       );

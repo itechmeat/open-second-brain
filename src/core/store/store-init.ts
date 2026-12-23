@@ -19,12 +19,13 @@
 import {
   initPreflight,
   initStore as initStoreEngine,
+  isUlid,
   StoreInitRefusal,
   type StoreInitRefusalReason,
 } from "../store-engine/index.ts";
 import { STORE_PARTITIONS, type StorePartition } from "./constants.ts";
 import { nativeStorePath, storesStateDir, type StateDirs } from "./store-paths.ts";
-import { isUlid, newUlid } from "./ulid.ts";
+import { newUlid } from "./ulid.ts";
 
 /** The store engine's error class, re-exported by name so both interfaces share one constructor. */
 export { StoreInitRefusal };

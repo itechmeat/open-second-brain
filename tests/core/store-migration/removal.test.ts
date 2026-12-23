@@ -7,7 +7,8 @@
  */
 import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
-import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import { spawn } from "node:child_process";
 import {
   chmodSync,
@@ -572,7 +573,10 @@ describe("a removal with late items held back for a partition this machine lacks
 });
 
 describe("a legacy writer still appending into the moved tree", () => {
-  test("the removal puts the tree back and records nothing", () => {
+  test.each([
+    ["", false],
+    [", also when the empty archive cannot be removed", true],
+  ])("the removal puts the tree back and records nothing%s", (_when, stays) => {
     fleet = makeFleet(["dev-a"]);
     const a = fleet.machine("dev-a");
     a.use();
@@ -599,9 +603,21 @@ describe("a legacy writer still appending into the moved tree", () => {
       },
     };
 
-    expect(() =>
-      removeLegacyTree(a.vault, a.store(), { agent: "t", force: true, archiveImportHooks }),
-    ).toThrow(/kept changing .* put back/);
+    const { rmSync } = fs;
+    const spy = spyOn(fs, "rmSync").mockImplementation((path, options) => {
+      if (!stays || path !== archive) rmSync(path, options);
+    });
+    try {
+      expect(() =>
+        removeLegacyTree(a.vault, a.store(), { agent: "t", force: true, archiveImportHooks }),
+      ).toThrow(
+        stays
+          ? /kept changing .* put back.*are quiet\n.* was not removed whole/
+          : /kept changing .* put back.*are quiet$/,
+      );
+    } finally {
+      spy.mockRestore();
+    }
     expect(existsSync(join(a.vault, "Brain", "inbox", `2026-11-08-late-${written}.md`))).toBe(true);
     expect(readRemovalInProgress(a.store())).toBeNull();
     expect(readRemovalMarker(a.store(), a.vault)).toBeNull();

@@ -16,11 +16,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
-import {
-  applyUpgrade,
-  mergeBrainYaml,
-  planUpgrade,
-} from "../../../src/core/maintenance/upgrade.ts";
+import { mergeBrainYaml } from "../../../src/core/maintenance/upgrade.ts";
+import { applyUpgrade, planUpgrade } from "../../helpers/upgrade.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { digestVerifies } from "../../../src/core/integrity/digest.ts";
 import { brainConfigPath, brainManualPath } from "../../../src/core/brain/paths.ts";

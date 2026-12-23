@@ -7,7 +7,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  */
 import { loadedBoardPageStep } from "../../helpers/board-page-step.ts";
 import { boardPageStep } from "../../../src/core/maintenance/pulse-operations.ts";
-import { boardHtmlPath } from "../../../src/core/pages/html-paths.ts";
+import { boardHtmlPath } from "../../../src/core/pages/load-pages.ts";
 import { dirname } from "node:path";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";

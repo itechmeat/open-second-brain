@@ -49,11 +49,11 @@ import { isAbsolute, resolve } from "node:path";
 
 import { writerSessionKey } from "../../delivery/agent-context/session-identity.ts";
 import {
+  type ConnectionContext,
   connectionFrom,
   installConnectionScopedProcess,
   runInConnection,
-  type ConnectionContext,
-} from "../../runtime/connection-context.ts";
+} from "../../runtime/index.ts";
 import {
   ReadSlots,
   SHARED_READ_CONCURRENCY,

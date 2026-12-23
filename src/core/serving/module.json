@@ -4,9 +4,13 @@
   "allow": [
     "core/brain/secrets",
     "core/install",
+    "core/maintenance",
+    "core/pages",
     "core/paths",
+    "core/project-history",
     "core/pulse",
     "core/rules",
+    "core/runtime",
     "core/text"
   ],
   "exceptions": [
@@ -35,60 +39,8 @@
       "until": "core/graph claims this file and the import uses its door"
     },
     {
-      "imports": "core/maintenance/pulse-operations.ts",
-      "until": "core/maintenance claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/maintenance/self-heal-upgrade-state.ts",
-      "until": "core/maintenance claims this file and the import uses its door"
-    },
-    {
       "imports": "core/origin-channel.ts",
       "until": "core/paths claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/pages/pulse/watch-unit.ts",
-      "until": "core/pages claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/pages/pulse/watch.ts",
-      "until": "core/pages claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/pages/pulse/web-settings.ts",
-      "until": "core/pages claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/project-history/git/reader.ts",
-      "until": "core/project-history claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/runtime/connection-context.ts",
-      "until": "core/runtime claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/runtime/host-facts.ts",
-      "until": "core/runtime claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/runtime/owner-acl.ts",
-      "until": "core/runtime claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/runtime/permission-warnings.ts",
-      "until": "core/runtime claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/runtime/platform-dirs.ts",
-      "until": "core/runtime claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/runtime/process-identity.ts",
-      "until": "core/runtime claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/runtime/session-only-env.ts",
-      "until": "core/runtime claims this file and the import uses its door"
     },
     {
       "imports": "core/state/machine-state.ts",

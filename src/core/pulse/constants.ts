@@ -355,13 +355,3 @@ export const PULSE_WAKE_FILE = "wake";
  * one `<pid>.json` per server.
  */
 export const PULSE_OUTDATED_SERVERS_DIR = "outdated-servers";
-/** Which watch service runs and what it last found, inside {@link PULSE_STATE_DIR} (design D10). */
-export const PULSE_WATCH_STATE_FILE = "watch-state.json";
-/** The watch service's log, inside {@link PULSE_STATE_DIR} (design D10.4). */
-export const PULSE_WATCH_LOG_FILE = "watch.log";
-/** The error output of a watch service `o2b brain pulse open` started, inside {@link PULSE_STATE_DIR}. */
-export const PULSE_WATCH_ERRORS_FILE = "watch-run.log";
-/** The lock of the watch service's start: one service per store and machine. */
-export const PULSE_WATCH_LOCK = "watch";
-/** The watch service's log keeps this many lines. */
-export const PULSE_WATCH_LOG_LINES = 200;

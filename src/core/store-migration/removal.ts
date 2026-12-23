@@ -66,7 +66,12 @@ import {
 } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 
-import { atomicWriteFileSync, renameWithRetry, unlinkWithRetry } from "../fs-atomic.ts";
+import {
+  atomicWriteFileSync,
+  removeTreeSync,
+  renameWithRetry,
+  unlinkWithRetry,
+} from "../fs-atomic.ts";
 import { readVaultIdentity } from "../brain/vault-identity.ts";
 import { appendRecord } from "../store/appender.ts";
 import { compareRecords } from "../store/envelope.ts";
@@ -276,7 +281,7 @@ function dropRebuildable(
       const claimed = locators.some((l) => claims(l, asInVault, name));
       if (claimed) {
         const bytes = treeBytes(path);
-        rmSync(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+        removeTreeSync(path);
         skipped.push({ path: rel, bytes });
       } else if (stat.isDirectory()) {
         walk(path);
@@ -589,6 +594,8 @@ function heldBackRefusal(
  * archive goes back into the vault, and the removal journal is cleared.
  * A root the vault holds again (sync recreated it) cannot go back; then
  * the journal stays, so the archive is named and a rollback still refuses.
+ * An emptied archive that cannot be removed is told to `archiveStays`, for a
+ * caller with a refusal of its own: the tree is back all the same.
  */
 function putBack(
   vault: string,
@@ -596,6 +603,7 @@ function putBack(
   journal: string,
   catalogue: ReturnType<typeof migrationCatalogue>,
   owner: OwnerCopies,
+  archiveStays?: (error: unknown) => void,
 ): void {
   const blocked: string[] = [];
   const staging = putBackStaging(vault, archive);
@@ -616,7 +624,12 @@ function putBack(
     );
   }
   rmSync(journal, { force: true });
-  rmSync(archive, { recursive: true, force: true });
+  try {
+    removeTreeSync(archive);
+  } catch (error) {
+    if (archiveStays === undefined) throw error;
+    archiveStays(error);
+  }
 }
 
 /** Prefix of the migration gate run id a removal holds. */
@@ -1027,11 +1040,16 @@ function removeUnderGate(
   // the removal now would leave what it wrote after the last pass only in
   // this machine's archive: the tree goes back, and the next run retries.
   if (!final.converged) {
-    putBack(vault, archive, journal, catalogue, options);
+    let left: unknown;
+    putBack(vault, archive, journal, catalogue, options, (error) => {
+      left = error;
+    });
     throw new RemovalStoppedError(
       `the moved legacy tree kept changing through ${final.passes} import passes; it was put ` +
-        "back. Run the removal again once the machines on the old release are quiet",
+        "back. Run the removal again once the machines on the old release are quiet" +
+        (left === undefined ? "" : `\n${errorMessage(left)}`),
       replacedKept(vault, archive, catalogue),
+      left,
     );
   }
   const skipped = dropRebuildable(vault, archive, catalogue);

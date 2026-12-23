@@ -66,7 +66,7 @@ export function createWindowContext<Evidence = WindowEvidence>(
 /** What the evidence of a window is read and matched with. */
 type EvidenceOperations = Pick<
   RulesDreamPassGroup,
-  "matchEvidenceForSlug" | "privateEvidenceCounts" | "readEvidenceDays"
+  "matchEvidenceForSlug" | "privateEvidenceCounts" | "readEvidenceDays" | "storePreferenceEntries"
 >;
 
 export function readWindowEvidence(
@@ -90,11 +90,16 @@ export function readWindowEvidence(
     }
   }
 
+  // One look at the store for every rule this read asks about. A rule asked about
+  // later may be one the pass has written since, so it gets a look of its own.
+  let reading = true;
+  let entries: ReturnType<EvidenceOperations["storePreferenceEntries"]> | undefined;
+  const entryOf = (slug: string) => (entries ??= operations.storePreferenceEntries()).get(slug);
   const privateCounts = new Map<string, boolean>();
   const isPrivate = (slug: string): boolean => {
     let value = privateCounts.get(slug);
     if (value === undefined) {
-      value = operations.privateEvidenceCounts(slug);
+      value = operations.privateEvidenceCounts(slug, ...(reading ? [entryOf] : []));
       privateCounts.set(slug, value);
     }
     return value;
@@ -115,6 +120,9 @@ export function readWindowEvidence(
       isPrivate(resolveMergeAlias(target.slice("pref-".length), mergeAliases));
     }
   }
+
+  reading = false;
+  entries = undefined;
 
   const eventsBySlug = new Map<string, BrainLogEntry[]>();
   for (const event of events) {

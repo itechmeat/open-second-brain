@@ -49,7 +49,7 @@
 import { posix } from "node:path";
 
 import { redactRawOutput } from "../redactor.ts";
-import { buildReconciliationReport, type ReconciliationReport } from "../reconciliation-report.ts";
+import { buildReconciliationReport, type ReconciliationReport } from "../store-engine/index.ts";
 import {
   buildCaptureBoundary,
   type CaptureBoundary,

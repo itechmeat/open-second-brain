@@ -29,11 +29,10 @@
  * reports no drift.
  */
 
-import { deriveRuntimeAgentName } from "../paths/index.ts";
+import { INSTALL_TARGET_ID, type InstallTargetId, deriveRuntimeAgentName } from "../paths/index.ts";
 import { buildPayload } from "./payload.ts";
 import { installSettingsSource, resolveInstallToolProfile } from "./settings.ts";
 import type { InstallEnv, McpPayload, McpServerEntry } from "./types.ts";
-import { INSTALL_TARGET_ID, type InstallTargetId } from "../runtime/host-facts.ts";
 import type { ResolvedInstallSetting } from "./settings.ts";
 
 /** Names the runtime the generated entry was written for. */

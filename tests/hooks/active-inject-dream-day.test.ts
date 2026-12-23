@@ -89,6 +89,19 @@ function context(stdout: string): string {
 
 const MINE = { device: "dev-a", agent: "claude", revision: null, mine: true };
 
+test("a refresh of the vault refused for a missing operation is named, and the hook goes on", async () => {
+  const vault = join(f.tmp, "vault");
+  mkdirSync(join(vault, "Brain"), { recursive: true });
+  writeFileSync(f.configPath, `vault: ${vault}\nagent_name: claude\n`);
+  const plain = await runHook("false");
+  const refused = await runHook("false", [
+    join(import.meta.dir, "fixtures/refused-refresh-preload.ts"),
+  ]);
+  expect(refused.stderr).toContain("vault refresh: ");
+  expect(refused.stderr).toContain("resolveVaultScope");
+  expect(refused.stdout).toBe(plain.stdout);
+});
+
 describe("the dream day check at session start", () => {
   test("the output is unchanged when nothing is due", async () => {
     const off = await runHook("false");

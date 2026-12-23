@@ -58,7 +58,14 @@ import {
   type RejectedRecord,
 } from "../store/fold.ts";
 import type { Authority } from "../store/constants.ts";
-import { compareHlc, formatHlc, maxHlc, parseHlc, type Hlc } from "../store-engine/index.ts";
+import {
+  compareHlc,
+  formatHlc,
+  isUlid,
+  maxHlc,
+  parseHlc,
+  type Hlc,
+} from "../store-engine/index.ts";
 import {
   TOPIC_ASSIGN_KIND,
   TOPIC_CREATE_KIND,
@@ -84,7 +91,6 @@ import {
   type TopicStatus,
 } from "./constants.ts";
 import { scopedRuleKey } from "../text/index.ts";
-import { isUlid } from "../store/ulid.ts";
 import {
   canonicalTopicScope,
   isTopicItemKind,

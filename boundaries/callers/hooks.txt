@@ -7,12 +7,10 @@ src/core/brain/project-identity.ts
 src/core/brain/runtime-notices.ts
 src/core/brain/scope-identity.ts
 src/core/brain/session-lifecycle.ts
-src/core/brain/session-scope.ts
 src/core/brain/sync-lockfile.ts
 src/core/brain/tool-outcome.ts
 src/core/brain/types.ts
 src/core/config.ts
-src/core/derived-store-guard.ts
 src/core/fs-atomic.ts
 src/core/lock-wait-allowance.ts
 src/core/migration-gate.ts

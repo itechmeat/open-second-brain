@@ -50,7 +50,7 @@ import type { BoardPageStep } from "../../core/pulse/index.ts";
 import "../../core/maintenance/board-dream-work.ts";
 import { resolveVault, defaultConfigPath, machinePlace } from "../../core/config.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
-import { collectBetweenSteps } from "../../core/runtime/collect-garbage.ts";
+import { collectBetweenSteps } from "../../core/runtime/process-alive.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
 import { isLockContention, withBackgroundLockWait } from "../../core/store/local-lock.ts";
 import {

@@ -15,7 +15,7 @@
  *     pointer in a folder step 4 refuses (the home folder, a root, a temp
  *     root, inside the vault): the home folder's name is the account's.
  *  2. **The repository's remote.** The repository the folder is in, found
- *     by reading files (`git/repo-root.ts`, no process is started): its
+ *     by reading files (`core/fs`, no process is started): its
  *     common directory, so every linked worktree is the main repository,
  *     and from that directory's `config` the remote `origin` (else the
  *     only remote) reduced to the repository's name: no scheme, host,

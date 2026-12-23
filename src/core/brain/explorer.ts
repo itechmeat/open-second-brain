@@ -56,7 +56,7 @@ import {
 } from "./temporal/operator-snapshot.ts";
 import { redactRawOutput } from "../redactor.ts";
 import { sortedDistinctLiterals } from "./secrets/secret-ref.ts";
-import type { OwnerProtection } from "./secrets/owner-protection.ts";
+import type { OwnerProtection } from "../paths/index.ts";
 import { requirePolicyOperations, type PlatformDirsEnv } from "../paths/index.ts";
 
 export const EXPLORER_SCHEMA_VERSION = 1 as const;

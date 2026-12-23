@@ -13,7 +13,7 @@
  */
 
 import type { PermissionWarningSink } from "./permissions/document.ts";
-import type { StoreHandle } from "../../store/store-open.ts";
+import type { StoreDescriptor } from "../../store-engine/index.ts";
 import type { PolicyReadMemo } from "./read-memo.ts";
 import type { BrainSettingError } from "./settings-names.ts";
 import type { PermissionsDocumentError } from "./permissions/document.ts";
@@ -27,7 +27,7 @@ export interface PolicyContext {
   /** The machine configuration path the caller resolved. */
   readonly configPath: string;
   /** A lent store handle; absent resolves the configured store when an operation runs. */
-  readonly store?: StoreHandle;
+  readonly store?: StoreDescriptor;
   /** Returns the device id for a new freeze marker, or the empty string. */
   readonly deviceProvider?: () => string;
   /** The home directory the codex protection target writes under. */

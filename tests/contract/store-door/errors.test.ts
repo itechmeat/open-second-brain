@@ -96,13 +96,18 @@ const CLASSES: ReadonlyArray<{
 ];
 
 describe("the door's error classes", () => {
-  test("the list covers every error export of the door, the engine's own two aside", () => {
+  test("the list covers every error export of the door, the engine's own three aside", () => {
     const errors = Object.entries(door)
       .filter(([, value]) => typeof value === "function" && value.prototype instanceof Error)
       .map(([name]) => name)
       .toSorted();
     expect(errors).toEqual(
-      [...CLASSES.map((c) => c.name), "StoreClockDamagedError", "StoreClosedError"].toSorted(),
+      [
+        ...CLASSES.map((c) => c.name),
+        "ReconciliationReportError",
+        "StoreClockDamagedError",
+        "StoreClosedError",
+      ].toSorted(),
     );
   });
 

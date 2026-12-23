@@ -15,7 +15,7 @@
  * the process, so they lie below both in `src/core/serving/shared-socket.ts`.
  */
 
-import { SHARED_SESSION_ONLY_ENV } from "../../runtime/session-only-env.ts";
+import { SHARED_SESSION_ONLY_ENV } from "../../runtime/index.ts";
 
 /** The hello's protocol number; a hello of another is refused. */
 export const SHARED_PROTOCOL = 1;
@@ -109,7 +109,7 @@ export const PROCESS_PRIVATE_ENV: readonly string[] = Object.freeze([
   "OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE",
 ]);
 
-/** Variables the shared process never starts with (`core/runtime/session-only-env.ts`). */
+/** Variables the shared process never starts with (`core/runtime/connection-context.ts`). */
 export { SHARED_SESSION_ONLY_ENV };
 
 /**

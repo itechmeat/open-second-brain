@@ -367,17 +367,17 @@ describe("one writer (design D29 I5)", () => {
     const rel = (path: string): string => relative(REPO, path).split("\\").join("/");
     expect(naming.map(rel).toSorted()).toEqual([
       "src/core/install/ownership.ts",
-      "src/core/pages/html-paths.ts",
       "src/core/pages/html-state.ts",
+      "src/core/pages/load-pages.ts",
       "src/core/store/partition-leave.ts",
       "src/core/store/store-paths.ts",
     ]);
     // The leave and the purge remove the files, the ownership table names them, and the
-    // view pass looks the page up through html-paths.ts before it loads the publisher: none writes.
+    // view pass looks the page up through load-pages.ts before it loads the publisher: none writes.
     for (const named of [
       "src/core/store/partition-leave.ts",
       "src/core/install/ownership.ts",
-      "src/core/pages/html-paths.ts",
+      "src/core/pages/load-pages.ts",
     ]) {
       expect(readFileSync(join(REPO, named), "utf8")).not.toMatch(
         /writeFileSync|writeSync|openSync|renameSync|renameWithRetry|atomicWrite|appendFileSync|copyFileSync/u,

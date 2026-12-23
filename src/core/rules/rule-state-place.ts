@@ -39,7 +39,7 @@
 
 import { PREFERENCE_REMOVE_KIND, PREFERENCE_SET_KIND } from "../store/constants.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
-import type { StoreRecord } from "../store/envelope.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import {
   foldPreferences,
   isStateOnlyRecord,

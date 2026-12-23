@@ -22,7 +22,7 @@ Two pull requests.
 
 **The second** follows the changes that still add files to the runtime, or whose units pages and maintenance import:
 
-- `core/runtime`, `core/pages`, `core/project-history` and `core/maintenance` are declared in place: the runtime behind one static door over six files, pages behind a door of two files, the other two behind light doors. Maintenance is declared only if a measurement shows that its hooks have room;
+- `core/runtime`, `core/pages`, `core/project-history` and `core/maintenance` are declared in place: the runtime behind one static door over seven light files, pages behind a door of two files, the other two behind light doors;
 - pages and maintenance take the doors of the board, the pulse board, the dream, the view and the store migration;
 - the declared host modules, the sessions module included, take the runtime door;
 - the rows of the store remainder inventory that wait for the runtime are resolved.
@@ -37,7 +37,7 @@ Commands, tools, answers, exit codes, hook results, the content written into hos
 
 ### Modified Capabilities
 
-- `kernel-doors`: the `core/paths` door holds the install vocabulary, the pure checks of a secret reference, the two errors of a closed secret store and the name of the state folder of the pulse board.
+- `kernel-doors`: the `core/paths` door holds the install vocabulary, the pure checks of a secret reference, and the two errors of a closed secret store.
 - `policy-module`: the group `settingReads` gains the two readers the host modules receive.
 
 ## Impact

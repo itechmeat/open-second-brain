@@ -20,7 +20,7 @@
  * store. The watch service gives the listener the writer.
  */
 
-import { isUlid } from "../../store/ulid.ts";
+import { isUlid } from "../../store-engine/index.ts";
 
 /** The largest body the seen route reads, in bytes: the largest valid one is under 400. */
 export const PULSE_WEB_SEEN_MAX_BYTES = 1024;

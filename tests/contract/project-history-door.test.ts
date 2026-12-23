@@ -4,6 +4,7 @@
  * group loads and the values it takes of each, every member the identical
  * binding its file declares. Loading the door loads the door and the
  * opener, so a tool that opens one group loads that group alone.
+ * `HOLDERS` are the load points that hold the door by their static imports.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -26,6 +27,7 @@ const MEMBERS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<str
   repository: {
     "./git/reader.ts": [
       "GIT_PROBE_TIMEOUT_MS",
+      "derivedStoreGitState",
       "readGitRepositoryLayout",
       "readGitWorkspaceIdentity",
     ],
@@ -66,8 +68,25 @@ const TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
   "./partner/codegraph-report.ts": ["CodegraphReport"],
 };
 
-/** The tool file that reaches the project history through the door alone. */
-const HANDLER = "src/mcp/brain/knowledge-truth-tools.ts";
+/** The tool files that reach the project history through the door alone. */
+const HANDLERS = ["src/mcp/brain/knowledge-truth-tools.ts", "src/mcp/brain/synthesis-tools.ts"];
+
+/**
+ * The load points that hold the door: the host of the task board reads the
+ * place of a repository synchronously and opens the group while it loads.
+ */
+const HOLDERS = [
+  "src/cli/brain/verbs/board.ts",
+  "src/cli/brain/verbs/dream.ts",
+  "src/cli/dream/owner.ts",
+  "src/core/install/board-host.ts",
+  "src/core/project-history/index.ts",
+  "src/core/serving/diagnostic-host.ts",
+  "src/mcp/dream-executor.ts",
+  "src/mcp/index.ts",
+  "src/mcp/server.ts",
+  "src/mcp/tools.ts",
+];
 
 const sorted = (names: Iterable<string>): string[] => [...names].toSorted();
 
@@ -137,7 +156,7 @@ describe("the door of core/project-history", () => {
     );
   });
 
-  test("loading the door loads the door and the opener, and no other load point holds it", () => {
+  test("loading the door loads the door and the opener, and the listed load points hold it", () => {
     const measured = measureTree(REPO);
     if ("errors" in measured) throw new Error(measured.errors.join("\n"));
     const { loads } = measured.measurement;
@@ -145,7 +164,7 @@ describe("the door of core/project-history", () => {
     if (door === undefined) throw new Error("the door is no load point");
     expect(sorted(door.files)).toEqual([DOOR, OPEN]);
     const holders = [...loads].filter(([, load]) => [...load.files].includes(DOOR));
-    expect(holders.map(([point]) => point)).toEqual([DOOR]);
+    expect(sorted(holders.map(([point]) => point))).toEqual(HOLDERS);
   });
 
   test("each group method imports exactly its files, literally, and the opener nothing else", () => {
@@ -159,7 +178,7 @@ describe("the door of core/project-history", () => {
     }
   });
 
-  test("the codegraph report tool reaches the project history only through the door", () => {
+  test.each(HANDLERS)("%s reaches the project history only through the door", (handler) => {
     const reached = new Set<string>();
     const visit = (node: ts.Node): void => {
       const specifier = ts.isImportDeclaration(node)
@@ -176,7 +195,7 @@ describe("the door of core/project-history", () => {
       }
       ts.forEachChild(node, visit);
     };
-    visit(parsed(HANDLER));
+    visit(parsed(handler));
     expect([...reached]).toEqual(["../../core/project-history/index.ts"]);
   });
 });

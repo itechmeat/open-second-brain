@@ -660,9 +660,8 @@ describe("the query cache key grows for kind", () => {
 });
 
 describe("the MCP and CLI surfaces", () => {
-  test("brain_search advertises the kind enum", () => {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { buildToolTable, findTool } = require("../../../src/mcp/tools.ts") as {
+  test("brain_search advertises the kind enum", async () => {
+    const { buildToolTable, findTool } = (await import("../../../src/mcp/tools.ts")) as unknown as {
       buildToolTable(scope: string): ReturnType<typeof findTool>[];
       findTool(
         tools: unknown[],
@@ -679,8 +678,7 @@ describe("the MCP and CLI surfaces", () => {
 
   test("brain_search maps the kind argument onto the search options", async () => {
     await seedVault();
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { buildToolTable, findTool } = require("../../../src/mcp/tools.ts") as {
+    const { buildToolTable, findTool } = (await import("../../../src/mcp/tools.ts")) as unknown as {
       buildToolTable(scope: string): { name: string; handler: unknown }[];
       findTool(
         tools: unknown[],
@@ -704,8 +702,7 @@ describe("the MCP and CLI surfaces", () => {
   });
 
   test("brain_search refuses an unknown kind before any store I/O", async () => {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { buildToolTable, findTool } = require("../../../src/mcp/tools.ts") as {
+    const { buildToolTable, findTool } = (await import("../../../src/mcp/tools.ts")) as unknown as {
       buildToolTable(scope: string): unknown[];
       findTool(
         tools: unknown[],

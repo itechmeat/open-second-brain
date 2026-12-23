@@ -33,7 +33,7 @@ const mkTemp = tempDirs();
 /** The five board page files the combined relocation moves. */
 const BOARD_PAGE_FILES: ReadonlyArray<string> = [
   "src/core/pages/desktop.ts",
-  "src/core/pages/html-paths.ts",
+  "src/core/pages/load-pages.ts",
   "src/core/pages/html-state.ts",
   "src/core/pages/opener.ts",
   "src/core/pages/render-html.ts",

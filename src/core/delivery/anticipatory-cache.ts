@@ -41,7 +41,7 @@ import {
 import { loadBrainConfig, loadIntegrityConfigSafe } from "../brain/policy/config-exports.ts";
 import { machineStatePath } from "../state/machine-state.ts";
 import { withLocalLock } from "../store/local-lock.ts";
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import type { OwnerProtection } from "../paths/index.ts";
 import {
   MissingOperationError,
   requirePolicyOperations,

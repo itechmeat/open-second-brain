@@ -41,9 +41,8 @@ const OPENER_TYPES = [
 /**
  * The shipped files that reach an inner file of the module, by the reason
  * of the edge: `table` reads a value while it loads, `synchronous` is
- * called from synchronous code, `room` lies on the routes of the tool
- * server, which have room for one file and not for the two of the door,
- * and `host` turns to the door when its own module is declared.
+ * called from synchronous code, and `room` lies on the routes of the tool
+ * server, which have room for one file and not for the two of the door.
  */
 const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<string>>>>> = {
   // recorded:start
@@ -81,31 +80,6 @@ const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<st
       "replace-plan.ts",
     ],
   },
-  host: {
-    "src/core/pages/pulse/watch-state.ts": [
-      "constants.ts",
-      "outdated-facts.ts",
-      "outdated-marks.ts",
-    ],
-    "src/core/pages/pulse/watch.ts": [
-      "constants.ts",
-      "handler.ts",
-      "outdated-marks.ts",
-      "project-order.ts",
-      "seen.ts",
-      "snapshot.ts",
-      "view-operations.ts",
-    ],
-    "src/core/pages/pulse/web-board.ts": [
-      "constants.ts",
-      "group-order.ts",
-      "i18n.ts",
-      "listing.ts",
-      "name-rule.ts",
-    ],
-    "src/core/pages/pulse/web-port.ts": ["constants.ts"],
-    "src/core/pages/pulse/web-wake.ts": ["constants.ts", "wake-signal.ts"],
-  },
   // recorded:end
 };
 
@@ -114,12 +88,25 @@ const HOLDERS: string[] = [
   "hooks/active-inject.ts",
   "hooks/pulse-reply.ts",
   "hooks/pulse-session-end.ts",
+  "hooks/view-render.ts",
+  "src/cli/brain/verbs/dream.ts",
+  "src/cli/brain/verbs/maintenance.ts",
+  "src/cli/brain/verbs/migrate-store.ts",
   "src/cli/brain/verbs/pulse.ts",
+  "src/cli/brain/verbs/repair.ts",
+  "src/cli/dream/owner.ts",
   "src/cli/install/install.ts",
   "src/cli/install/pulse-watch-unit.ts",
   "src/cli/install/uninstall-target.ts",
   "src/cli/setup.ts",
   "src/cli/update.ts",
+  "src/cli/view.ts",
+  "src/core/maintenance/pulse-operations.ts",
+  "src/core/pages/index.ts",
+  "src/core/pages/pulse/watch.ts",
+  "src/mcp/index.ts",
+  "src/mcp/server.ts",
+  "src/mcp/tools.ts",
 ];
 
 interface DoorStatements {

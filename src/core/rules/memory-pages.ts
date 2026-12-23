@@ -45,13 +45,12 @@ import { basename, isAbsolute, join, posix, relative, sep } from "node:path";
 
 import { isRecordRelPath } from "../record-path.ts";
 import { signalRawShape } from "../store/dual-write-records.ts";
-import type { StoreRecord } from "../store/envelope.ts";
 import {
   LIVE_SIGNAL_STATES,
   SIGNAL_STATE_KIND,
   type SignalLifecycle,
 } from "../store/fold-signals.ts";
-import { parseHlc } from "../store-engine/index.ts";
+import { parseHlc, type StoreRecord } from "../store-engine/index.ts";
 import { memoryEntities, memorySource, SIGNAL_FOLDER } from "../store/read/memory-ids.ts";
 import type { ReadContext } from "../store/read/read-context.ts";
 import type { StorePreference, StoreSignal } from "../store/read/store-entities.ts";

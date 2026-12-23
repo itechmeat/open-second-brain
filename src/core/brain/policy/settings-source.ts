@@ -44,8 +44,7 @@ import { protectionStore, StoreUnavailableError } from "../../store/read/protect
 import { readStreamRecords } from "../../store/read/stream-read.ts";
 import { quarantineStamp } from "../../store/shard-quarantine.ts";
 import { listShards } from "../../store/shard-list.ts";
-import { partitionDir } from "../../store/store-paths.ts";
-import type { StoreInspection } from "../../store/store-open.ts";
+import { partitionDir, type StoreInspection } from "../../store-engine/index.ts";
 import type { BrainConfig } from "../types.ts";
 import type { BrainConfigLoadWarning } from "../../paths/index.ts";
 import { BRAIN_YAML_KEYS, brainConfigKey, brainKeyHome } from "./settings-keys.ts";

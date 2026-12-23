@@ -56,6 +56,32 @@ export interface StoreMigrationWorkerGroup
     Pick<typeof import("./auto-state.ts"), "autoMigrationWorkerLogPath">,
     Pick<typeof import("./worker-log.ts"), "boundStderrToLog"> {}
 
+/**
+ * What a session start does about the migration and its workers: the
+ * decision, the claim of the automatic worker, its log and the start of the
+ * automatic removal. No import, rollback or removal is loaded with it.
+ */
+export interface StoreMigrationStartGroup
+  extends
+    Pick<
+      typeof import("./auto-state.ts"),
+      | "AUTO_MIGRATION_LOCK_JUDGE"
+      | "AUTO_MIGRATION_SELF_CLAIM"
+      | "autoMigrationClaimUndecided"
+      | "autoMigrationWorkerLogPath"
+      | "claimAutoMigrationLock"
+      | "claimMutexBudgetMs"
+      | "handAutoMigrationLock"
+      | "recordAutoMigrationSpawnFailure"
+      | "recordLostAutoMigrationWorker"
+      | "releaseAutoMigrationLock"
+      | "settleExitedAutoMigrationWorker"
+      | "underOwnAutoMigrationClaim"
+    >,
+    Pick<typeof import("./gate-state.ts"), "gatherGate">,
+    Pick<typeof import("./auto-removal-notice.ts"), "startAutoLegacyRemoval">,
+    Pick<typeof import("./worker-log.ts"), "beginWorkerLogAttempt" | "workerLogAttemptHeader"> {}
+
 /** The attempts in the log of a detached worker, as the start of a worker writes them. */
 export interface StoreMigrationWorkerLogGroup extends Pick<
   typeof import("./worker-log.ts"),
@@ -141,6 +167,30 @@ export interface StoreMigrationSizesGroup extends Pick<
   "describeBytes" | "treeBytes"
 > {}
 
+/**
+ * The record of the managed-file upgrade, which the migration and the upgrade
+ * both keep: its lock, its failure and the waits they mean.
+ */
+export interface StoreMigrationUpgradeRecordGroup extends Pick<
+  typeof import("./upgrade-state.ts"),
+  | "SELF_HEAL_UPGRADE_BASE_COOLDOWN_MS"
+  | "SELF_HEAL_UPGRADE_HANDOVER_GRACE_MS"
+  | "SELF_HEAL_UPGRADE_LOCK_FILE"
+  | "SELF_HEAL_UPGRADE_LOCK_STALE_MS"
+  | "SELF_HEAL_UPGRADE_MARKER_FILE"
+  | "SELF_HEAL_UPGRADE_MAX_COOLDOWN_MS"
+  | "SELF_HEAL_UPGRADE_NEXT_COMMAND"
+  | "SELF_HEAL_UPGRADE_OUTCOME"
+  | "describeSelfHealUpgradeFailure"
+  | "describeSelfHealUpgradeLock"
+  | "lockRecordText"
+  | "parseLockRecord"
+  | "readSelfHealUpgradeFailure"
+  | "readSelfHealUpgradeLock"
+  | "selfHealUpgradeCooldownMs"
+  | "selfHealUpgradeLockPath"
+> {}
+
 /** The groups of the handle by name. */
 export interface StoreMigrationGroups {
   readonly run: StoreMigrationRunGroup;
@@ -149,6 +199,7 @@ export interface StoreMigrationGroups {
   readonly removal: StoreMigrationRemovalGroup;
   readonly gate: StoreMigrationGateGroup;
   readonly worker: StoreMigrationWorkerGroup;
+  readonly start: StoreMigrationStartGroup;
   readonly workerLog: StoreMigrationWorkerLogGroup;
   readonly removalWorker: StoreMigrationRemovalWorkerGroup;
   readonly update: StoreMigrationUpdateGroup;
@@ -159,6 +210,7 @@ export interface StoreMigrationGroups {
   readonly report: StoreMigrationReportGroup;
   readonly diagnostics: StoreMigrationDiagnosticsGroup;
   readonly sizes: StoreMigrationSizesGroup;
+  readonly upgradeRecord: StoreMigrationUpgradeRecordGroup;
 }
 
 /** The name of a group of the handle. */
@@ -181,6 +233,7 @@ export interface StoreMigrationHandle {
   removal(): Promise<StoreMigrationRemovalGroup>;
   gate(): Promise<StoreMigrationGateGroup>;
   worker(): Promise<StoreMigrationWorkerGroup>;
+  start(): Promise<StoreMigrationStartGroup>;
   workerLog(): Promise<StoreMigrationWorkerLogGroup>;
   removalWorker(): Promise<StoreMigrationRemovalWorkerGroup>;
   update(): Promise<StoreMigrationUpdateGroup>;
@@ -191,6 +244,7 @@ export interface StoreMigrationHandle {
   report(): Promise<StoreMigrationReportGroup>;
   diagnostics(): Promise<StoreMigrationDiagnosticsGroup>;
   sizes(): Promise<StoreMigrationSizesGroup>;
+  upgradeRecord(): Promise<StoreMigrationUpgradeRecordGroup>;
   /** Load the named groups together and return their members in one object. */
   groups<K extends StoreMigrationGroupName>(
     ...names: ReadonlyArray<K>
@@ -252,6 +306,32 @@ export function openStoreMigration(): StoreMigrationHandle {
         runAutoStoreMigration: autoWorker.runAutoStoreMigration,
         autoMigrationWorkerLogPath: autoState.autoMigrationWorkerLogPath,
         boundStderrToLog: workerLog.boundStderrToLog,
+      };
+    },
+    async start(): Promise<StoreMigrationStartGroup> {
+      const [autoState, gateState, removalNotice, workerLog] = await Promise.all([
+        import("./auto-state.ts"),
+        import("./gate-state.ts"),
+        import("./auto-removal-notice.ts"),
+        import("./worker-log.ts"),
+      ]);
+      return {
+        AUTO_MIGRATION_LOCK_JUDGE: autoState.AUTO_MIGRATION_LOCK_JUDGE,
+        AUTO_MIGRATION_SELF_CLAIM: autoState.AUTO_MIGRATION_SELF_CLAIM,
+        autoMigrationClaimUndecided: autoState.autoMigrationClaimUndecided,
+        autoMigrationWorkerLogPath: autoState.autoMigrationWorkerLogPath,
+        claimAutoMigrationLock: autoState.claimAutoMigrationLock,
+        claimMutexBudgetMs: autoState.claimMutexBudgetMs,
+        handAutoMigrationLock: autoState.handAutoMigrationLock,
+        recordAutoMigrationSpawnFailure: autoState.recordAutoMigrationSpawnFailure,
+        recordLostAutoMigrationWorker: autoState.recordLostAutoMigrationWorker,
+        releaseAutoMigrationLock: autoState.releaseAutoMigrationLock,
+        settleExitedAutoMigrationWorker: autoState.settleExitedAutoMigrationWorker,
+        underOwnAutoMigrationClaim: autoState.underOwnAutoMigrationClaim,
+        gatherGate: gateState.gatherGate,
+        startAutoLegacyRemoval: removalNotice.startAutoLegacyRemoval,
+        beginWorkerLogAttempt: workerLog.beginWorkerLogAttempt,
+        workerLogAttemptHeader: workerLog.workerLogAttemptHeader,
       };
     },
     async workerLog(): Promise<StoreMigrationWorkerLogGroup> {
@@ -359,6 +439,27 @@ export function openStoreMigration(): StoreMigrationHandle {
       return {
         describeBytes: sizes.describeBytes,
         treeBytes: sizes.treeBytes,
+      };
+    },
+    async upgradeRecord(): Promise<StoreMigrationUpgradeRecordGroup> {
+      const upgradeState = await import("./upgrade-state.ts");
+      return {
+        SELF_HEAL_UPGRADE_BASE_COOLDOWN_MS: upgradeState.SELF_HEAL_UPGRADE_BASE_COOLDOWN_MS,
+        SELF_HEAL_UPGRADE_HANDOVER_GRACE_MS: upgradeState.SELF_HEAL_UPGRADE_HANDOVER_GRACE_MS,
+        SELF_HEAL_UPGRADE_LOCK_FILE: upgradeState.SELF_HEAL_UPGRADE_LOCK_FILE,
+        SELF_HEAL_UPGRADE_LOCK_STALE_MS: upgradeState.SELF_HEAL_UPGRADE_LOCK_STALE_MS,
+        SELF_HEAL_UPGRADE_MARKER_FILE: upgradeState.SELF_HEAL_UPGRADE_MARKER_FILE,
+        SELF_HEAL_UPGRADE_MAX_COOLDOWN_MS: upgradeState.SELF_HEAL_UPGRADE_MAX_COOLDOWN_MS,
+        SELF_HEAL_UPGRADE_NEXT_COMMAND: upgradeState.SELF_HEAL_UPGRADE_NEXT_COMMAND,
+        SELF_HEAL_UPGRADE_OUTCOME: upgradeState.SELF_HEAL_UPGRADE_OUTCOME,
+        describeSelfHealUpgradeFailure: upgradeState.describeSelfHealUpgradeFailure,
+        describeSelfHealUpgradeLock: upgradeState.describeSelfHealUpgradeLock,
+        lockRecordText: upgradeState.lockRecordText,
+        parseLockRecord: upgradeState.parseLockRecord,
+        readSelfHealUpgradeFailure: upgradeState.readSelfHealUpgradeFailure,
+        readSelfHealUpgradeLock: upgradeState.readSelfHealUpgradeLock,
+        selfHealUpgradeCooldownMs: upgradeState.selfHealUpgradeCooldownMs,
+        selfHealUpgradeLockPath: upgradeState.selfHealUpgradeLockPath,
       };
     },
     async groups<K extends StoreMigrationGroupName>(

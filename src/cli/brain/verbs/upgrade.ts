@@ -23,6 +23,7 @@ import {
   type AutoMigrationReport,
   type StoreMigrationGroupsOf,
 } from "../../../core/store-migration/index.ts";
+import { openPolicy } from "../../../core/brain/policy/index.ts";
 import { runSelfHealUpgrade } from "../../../core/maintenance/self-heal-upgrade.ts";
 import {
   clearSelfHealUpgradeFailure,
@@ -120,6 +121,7 @@ export async function cmdBrainUpgrade(argv: string[]): Promise<number> {
   const selfHealToken = flags["self-heal"] as string | undefined;
   if (selfHealToken !== undefined) {
     runSelfHealUpgrade(vault, {
+      ...(await openPolicy({ vault, configPath: config }).settingReads()),
       lockToken: selfHealToken,
       configPath: config,
     });
@@ -171,9 +173,10 @@ export async function cmdBrainUpgrade(argv: string[]): Promise<number> {
     return refused ? 1 : 0;
   }
 
+  const reads = await openPolicy({ vault, configPath: config }).settingReads();
   let plan: UpgradePlan;
   try {
-    plan = planUpgrade(vault, config);
+    plan = planUpgrade(vault, config, reads);
   } catch (exc) {
     return fail(`upgrade plan failed: ${(exc as Error).message ?? exc}`);
   }

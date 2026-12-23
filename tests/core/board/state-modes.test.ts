@@ -7,20 +7,25 @@
  * the quiet-notice day, the HTML page's stamp, and the HTML page's lock,
  * a directory holding nothing whose holder record lies beside it.
  */
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { publishBoardHtml } from "../../../src/core/pages/html-state.ts";
 import { quietNoticeDayPath } from "../../../src/core/board/quiet-notice-day.ts";
 import { scanLedgerPath, writeScanLedger } from "../../../src/core/board/scan-ledger.ts";
-import * as showAnswer from "../../../src/core/board/show-answer.ts";
 import { LOCK_HOLDER_SUFFIX } from "../../../src/core/store/local-lock.ts";
 import { BOARD_HTML_LOCK_MARK } from "../../../src/core/store/partition-leave.ts";
 import { recordQuietNoticeDay } from "../../../src/core/board/quiet-notice-day.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
-import { handle, pagePaths, stampAt, writeAlways } from "./fixtures/html-publish.ts";
+import {
+  handle,
+  pagePaths,
+  spyPublisherReads,
+  stampAt,
+  writeAlways,
+} from "./fixtures/html-publish.ts";
 import { card, writeSource } from "./fixtures/projection.ts";
 
 let env: StoreEnv | undefined;
@@ -70,9 +75,8 @@ describe.skipIf(IS_WINDOWS)("modes of this device's board state (POSIX only)", (
   test("the HTML page's lock, while held: a directory holding only the publisher's mark (0600, review of WP18, finding 6) in the 0700 folder, its holder record 0600", () => {
     const { e, store, dir } = wideFolder("o2b-modes-lock-");
     const { lock } = pagePaths(store);
-    const real = showAnswer.showBoardAnswer;
     let seen: { dir: number; entries: string[]; mark: number; holder: number } | undefined;
-    const spy = spyOn(showAnswer, "showBoardAnswer").mockImplementation((...args) => {
+    const restore = spyPublisherReads((_n, read) => {
       const holder = `${lock.slice(0, -".lock".length)}${LOCK_HOLDER_SUFFIX}`;
       seen = {
         dir: mode(dir),
@@ -80,12 +84,12 @@ describe.skipIf(IS_WINDOWS)("modes of this device's board state (POSIX only)", (
         mark: mode(join(lock, BOARD_HTML_LOCK_MARK)),
         holder: existsSync(holder) ? mode(holder) : -1,
       };
-      return real(...args);
+      return read();
     });
     try {
       publishBoardHtml(store, e.vault, writeAlways(stampAt("2026-06-19T10:00:00.000Z")));
     } finally {
-      spy.mockRestore();
+      restore();
     }
     expect(seen).toEqual({
       dir: 0o700,

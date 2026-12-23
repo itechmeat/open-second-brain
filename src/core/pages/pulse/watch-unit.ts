@@ -24,9 +24,8 @@ import { statSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 
 import { DEVICE_ID_ENV } from "../../config.ts";
-import type { PlatformDirsEnv } from "../../runtime/platform-dirs.ts";
 import { STORE_ROOT_ENV } from "../../store/constants.ts";
-import { VIEW_TARGET_ENV } from "../../paths/index.ts";
+import { type PlatformDirsEnv, VIEW_TARGET_ENV } from "../../paths/index.ts";
 
 /** The machine switch: `false` keeps the watch service from starting by itself here. */
 export const PULSE_WATCH_AUTO_ENV = "OPEN_SECOND_BRAIN_PULSE_WATCH_AUTO";

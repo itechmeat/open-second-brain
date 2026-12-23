@@ -57,15 +57,14 @@ import { platform as nodePlatform } from "node:process";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { pathIsInsideOn } from "../../path-safety.ts";
 import {
-  resolveSessionRootsFor,
-  isSessionRuntimeId,
-  realPathKeyLookup,
-  realPathOf,
-  SESSION_RUNTIME_IDS,
   type HostContext,
   type ResolvedSessionRoot,
+  SESSION_RUNTIME_IDS,
   type SessionRuntimeId,
-} from "../../runtime/host-facts.ts";
+  isSessionRuntimeId,
+  resolveSessionRootsFor,
+} from "../../runtime/index.ts";
+import { realPathKeyLookup, realPathOf } from "../../fs/index.ts";
 import { hashFile } from "../../sources/ingest/content-manifest.ts";
 import { DERIVED_STORE_DIR } from "../path-constants.ts";
 import { progressCounter, type ProgressSink } from "../progress.ts";

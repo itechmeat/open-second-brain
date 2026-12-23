@@ -153,10 +153,6 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
-      "imports": "core/store/constants.ts",
-      "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
       "imports": "core/store/dual-write-records.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },

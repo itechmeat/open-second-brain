@@ -94,8 +94,8 @@ File names without a top folder are relative to `src/core/`. Every slice also ca
 - [x] 2.5 Move the install vocabulary and the line of the primary agent into `paths/policy-vocabulary.ts`, and add `BRAIN_CONFIG_SCHEMA_VERSION`, from which the default configuration of policy is built.
 - [x] 2.6 Move the checks of a secret reference and the two errors into `paths/secret-reference.ts`. A test proves that both doors export the same class.
 - [x] 2.7 The importers in install and `runtime/vault-path-field.ts` take the names from the `core/paths` door. Widen the pinned names of the door and its contract page.
-- [ ] 2.8 Move the type importers of `brain/secrets/owner-protection.ts`, then remove it and `brain/policy/errors.ts` if `upkeep-and-diagnostics-doors` has not. A file whose value importers are still there waits for that change. `upkeep-and-diagnostics-doors` removed `brain/policy/errors.ts` and moved the value importers of `owner-protection.ts`. That file stays, with type importers only, in the units that have no door yet.
-- [ ] 2.9 The files Decision 6 names for room take their names from the kernel doors. Remove `project-history/git/repo-root.ts`; `pulse/identity.ts` takes the `core/fs` door, and so does the test of the removed file. The importers of policy, custody, claims, commitments and search are done. `pulse/identity.ts` and `project-history/git/repo-root.ts` stay: `pulse-board-door` changes their lines.
+- [x] 2.8 Move the type importers of `brain/secrets/owner-protection.ts`, then remove it and `brain/policy/errors.ts` if `upkeep-and-diagnostics-doors` has not. A file whose value importers are still there waits for that change. `upkeep-and-diagnostics-doors` removed `brain/policy/errors.ts` and moved the value importers of `owner-protection.ts`. The second pull request moved the last type importers and removed that file.
+- [x] 2.9 The files Decision 6 names for room take their names from the kernel doors. Remove `project-history/git/repo-root.ts`; `pulse/identity.ts` takes the `core/fs` door, and so does the test of the removed file. The importers of policy, custody, claims, commitments and search are done. The second pull request moved `pulse/identity.ts` and removed `project-history/git/repo-root.ts`.
 - [x] 2.10 After each removed or added file run `bun run scripts/pack-manifest.ts --write`.
 
 ## 3. Operations of the first pull request
@@ -115,7 +115,7 @@ File names without a top folder are relative to `src/core/`. Every slice also ca
 
 ## 5. Declarations of the first pull request
 
-- [ ] 5.1 The three launcher files take the pure functions of `core/paths` and the file readers of `core/fs`. `checkLauncher` requires `dirs`; its one caller, `src/core/doctor.ts`, passes them with the home folder the environment names, as the default does today. 1.2 stays green. `launcher-check.ts` and `checkLauncher` are done. `launcher-entry-state.ts` and `launcher-layout.ts` wait for `task-board-door`, which changes their import lines.
+- [x] 5.1 The three launcher files take the pure functions of `core/paths` and the file readers of `core/fs`. `checkLauncher` requires `dirs`; its one caller, `src/core/doctor.ts`, passes them with the home folder the environment names, as the default does today. 1.2 stays green. `launcher-check.ts` and `checkLauncher` are done. The second pull request moved the other two.
 - [x] 5.2 Confirm that `install/init-store.ts` has no edge into the view and none into the dream (3.6). If the file has not moved yet, install is declared in the second pull request and 5.3 moves with it.
 - [x] 5.3 Door test of install first; then `index.ts`, `open.ts`, `module.json`.
 - [x] 5.4 `serving/module.json`; the test of its door pins the names it has today.
@@ -126,37 +126,37 @@ File names without a top folder are relative to `src/core/`. Every slice also ca
 - [x] 6.1 Run `--compare` against `$T/base1` with `--declared 2`, write `accepted-loads.json` from its `added` lines, and check each file against the table of Decision 6. A file the table lacks is removed from the load, not added to the table.
 - [x] 6.2 No `inner` line for the two modules; `bun run boundaries:check -- --base origin/main` reports no finding; `--compare` with `--accept` reports none.
 - [x] 6.3 Repeat 0.4 and compare: bytes, modes, links and printed text are equal, or differ only by the merged correction.
-- [ ] 6.4 The violations of Decision 1 for this pull request, each seen to fail and restored. The checks of `CLAUDE.md` and the package list: type check, lint, catalogue, mirrors, OpenClaw bundle when its bytes change, the whole suite in four shards. Everything but the whole suite is run.
+- [x] 6.4 The violations of Decision 1 for this pull request, each seen to fail and restored. The checks of `CLAUDE.md` and the package list: type check, lint, catalogue, mirrors, OpenClaw bundle when its bytes change, the whole suite in four shards. The whole suite ran once, for both pull requests together, on the state of 10.4.
 
 ## 7. Before the second pull request
 
-- [ ] 7.1 Confirm that the first and the six neighbours are merged. Read the edges they added into the four units and the edges of these units into theirs; correct the tables of Decisions 1 and 7.
-- [ ] 7.2 Confirm that no file of `runtime/` imports sessions, maintenance, install or project history, and that `src/mcp/diagnostic-host.ts` takes install through its door.
-- [ ] 7.3 Measure the two last rows of the table of edges in Decision 7 in a throw-away tree: the hooks active inject, pulse reply, session end and view render, with the openers they would gain and the files that would leave. Write the result into the design. If a hook grows, maintenance is not declared, and 9.6 and the maintenance parts of 9.8 and 10 fall away.
+- [x] 7.1 Confirm that the first and the six neighbours are merged. Read the edges they added into the four units and the edges of these units into theirs; correct the tables of Decisions 1 and 7.
+- [x] 7.2 Confirm that no file of `runtime/` imports sessions, maintenance, install or project history, and that `src/mcp/diagnostic-host.ts` takes install through its door.
+- [x] 7.3 Measure the two last rows of the table of edges in Decision 7 in a throw-away tree: the hooks active inject, pulse reply, session end and view render, with the openers they would gain and the files that would leave. Write the result into the design. If a hook grows, maintenance is not declared, and 9.6 and the maintenance parts of 9.8 and 10 fall away.
 
 ## 8. Safety, names and operations of the second pull request
 
-- [ ] 8.1 Repeat 0.1 and 0.2 on the new base, saved in `$T/base2`.
-- [ ] 8.2 Repeat 0.3 for runtime, maintenance and project history.
-- [ ] 8.3 Tests of G10 and the remaining parts of G7 and G8. Then `quote-check-modes.ts` takes its two reads from the hooks, and `device-config.ts` the two token paths from the composer of the migration and from the rollback form.
-- [ ] 8.4 The quote check hook and its library take the names of `session-scope.ts` and `time.ts` from their owners, for the room of Decision 6.
-- [ ] 8.5 `planUpgrade`, `applyUpgrade` and `runSelfHealUpgrade` take `loadBrainConfig`. `upgrade.ts` leaves the shim of the time functions and the default configuration.
-- [ ] 8.6 Entry checks and catches of the table of Decision 5 in maintenance, `dispatch.ts` and `mcp-shared.ts`; the table test of 4.1 gains their rows. The server still starts when the refresh of the vault is refused, and names the member on standard error.
+- [x] 8.1 Repeat 0.1 and 0.2 on the new base, saved in `$T/base2`.
+- [x] 8.2 Repeat 0.3 for runtime, maintenance and project history.
+- [x] 8.3 Tests of G10 and the remaining parts of G7 and G8. Then `quote-check-modes.ts` takes its two reads from the hooks, and `device-config.ts` the two token paths from the composer of the migration and from the rollback form. The tests of G10 and of G8 for the project history are done.
+- [x] 8.4 The quote check hook and its library take the names of `session-scope.ts` and `time.ts` from their owners, for the room of Decision 6. The hook loads 263 files instead of 265; its pin stays the limit for the door of policy.
+- [x] 8.5 `planUpgrade`, `applyUpgrade` and `runSelfHealUpgrade` take `loadBrainConfig`. `upgrade.ts` leaves the shim of the time functions and the default configuration.
+- [x] 8.6 Entry checks and catches of the table of Decision 5 in maintenance, `dispatch.ts` and `mcp-shared.ts`; the table test of 4.1 gains their rows. The server still starts when the refresh of the vault is refused, and names the member on standard error.
 
 ## 9. Declarations of the second pull request
 
-- [ ] 9.1 Fold `session-only-env.ts` into `connection-context.ts`. Door test of the runtime first; then `index.ts` and `module.json`.
-- [ ] 9.2 Every declared module that lists a runtime file takes the door and drops the exception: sessions, install, serving. The launcher files of install keep the kernel names of 5.1.
-- [ ] 9.3 Door test of project history first; then its `index.ts`, `open.ts`, `module.json`. The two MCP tool files take the door. The door test, `index.ts`, `open.ts` and `knowledge-truth-tools.ts` are done; `synthesis-tools.ts`, which `task-board-door` changes as well, and `module.json` remain.
-- [ ] 9.4 End the edges of pages by the table of Decision 7, with the stated additions to the doors of the board and the pulse board and to `core/paths`. `web-board.ts` takes `scopedRuleKey` from the `core/text` door.
-- [ ] 9.5 Move the pages row in both forms of the catalogue and drop maintenance from its intended dependencies. Door test of pages first; then `index.ts`, `load-pages.ts` with the content of `html-paths.ts`, and `module.json`. No server file is in the closure of the door. `watch-module.ts` and `pulse-operations.ts` take the door.
-- [ ] 9.6 End the edges of maintenance by the same table. A test calls `ensureVaultCurrent` in the background without awaiting it, lets one turn of the event loop pass and requires the recorded starts. Then its door test, `index.ts`, `open.ts`, `module.json`; `watch-module.ts` opens this door.
-- [ ] 9.7 Resolve the five rows of the inventory that wait for the runtime, as Decision 8 says.
-- [ ] 9.8 The contract pages, recorded edges, forms of `until`, `bun run boundaries:update -- --base origin/main`, `bun run boundaries:catalogue`, `bun run scripts/pack-manifest.ts --write`.
+- [x] 9.1 Fold `session-only-env.ts` into `connection-context.ts`. Door test of the runtime first; then `index.ts` and `module.json`.
+- [x] 9.2 Every declared module that lists a runtime file takes the door and drops the exception: sessions, install, serving. The launcher files of install keep the kernel names of 5.1.
+- [x] 9.3 Door test of project history first; then its `index.ts`, `open.ts`, `module.json`. The two MCP tool files take the door. Its promise test is `tests/contract/project-history-promises.test.ts`.
+- [x] 9.4 End the edges of pages by the table of Decision 7, with the stated additions to the doors of the board and the pulse board and to `core/paths`. `web-board.ts` takes `scopedRuleKey` from the `core/text` door. `web-board.ts` is done.
+- [x] 9.5 Move the pages row in both forms of the catalogue and drop maintenance from its intended dependencies. Door test of pages first; then `index.ts`, `load-pages.ts` with the content of `html-paths.ts`, and `module.json`. No server file is in the closure of the door. `watch-module.ts` and `pulse-operations.ts` take the door.
+- [x] 9.6 End the edges of maintenance by the same table. A test calls `ensureVaultCurrent` in the background without awaiting it, lets one turn of the event loop pass and requires the recorded starts. Then its door test, `index.ts`, `open.ts`, `module.json`; `watch-module.ts` opens this door.
+- [x] 9.7 Resolve the five rows of the inventory that wait for the runtime, as Decision 8 says.
+- [x] 9.8 The contract pages, recorded edges, forms of `until`, `bun run boundaries:update -- --base origin/main`, `bun run boundaries:catalogue`, `bun run scripts/pack-manifest.ts --write`.
 
 ## 10. Acceptance of the second pull request
 
-- [ ] 10.1 As 6.1 and 6.2 against `$T/base2`, with the number of modules declared here. No `inner`, `later` or `shim` line for any of them.
-- [ ] 10.2 The load test green on every route of Decision 6, with limits equal to the figures of the head and none above those of 8.1 in `evidence.md`.
-- [ ] 10.3 The violations of Decision 1 and one disabled-behaviour run for each promise, recorded in `evidence.md`.
-- [ ] 10.4 The checks of 6.4. Archive after the changes that create `policy-module`.
+- [x] 10.1 As 6.1 and 6.2 against `$T/base2`, with the number of modules declared here. No `inner`, `later` or `shim` line for any of them.
+- [x] 10.2 The load test green on every route of Decision 6, with limits equal to the figures of the head and none above those of 8.1 in `evidence.md`.
+- [x] 10.3 The violations of Decision 1 and one disabled-behaviour run for each promise, recorded in `evidence.md`.
+- [ ] 10.4 The checks of 6.4. Archive after the changes that create `policy-module`. The checks are run, the whole suite included; the archive is open.

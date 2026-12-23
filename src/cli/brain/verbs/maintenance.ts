@@ -427,7 +427,7 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
       );
       await import("../../../core/maintenance/board-dream-work.ts");
       const { BOARD_HOST } = await import("../../../core/install/board-host.ts");
-      const { collectBetweenSteps } = await import("../../../core/runtime/collect-garbage.ts");
+      const { collectBetweenSteps } = await import("../../../core/runtime/process-alive.ts");
       const lane = buildLaneTasks(
         {
           ...(await laneTaskOperations(config)),

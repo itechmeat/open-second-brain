@@ -45,7 +45,7 @@ import type { CaptureBoundary, MinedTurnMaterial, SessionMiningEntry } from "../
 import type { Safeguard } from "../policy/index.ts";
 import { buildSessionTurnIndex, type SessionTurnIndex } from "../session-recall.ts";
 import { readSessionLedger } from "./discover.ts";
-import type { SessionRuntimeId } from "../../runtime/host-facts.ts";
+import type { SessionRuntimeId } from "../../runtime/index.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 /** Where an imported session stands with respect to distillation. */

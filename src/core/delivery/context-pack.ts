@@ -90,7 +90,7 @@ import { buildEntityIndex } from "../claims/entities/index-builder.ts";
 import type { BrainEntity } from "../claims/entities/types.ts";
 import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "../claims/entities/status-scope.ts";
 import { resolveEntityLexicon } from "../claims/entities/lexicon.ts";
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import type { OwnerProtection } from "../paths/index.ts";
 import {
   chainVerdict,
   PAGE_TIER,

@@ -33,7 +33,7 @@ import { cohortStatusHere } from "../store-migration/cohort-here.ts";
 import { relocationSurface } from "../store-migration/relocation-surface.ts";
 import { readTopicPlanOutcome, topicPlanOutcomeAtReach } from "../topics/plan-outcome.ts";
 import { describeViewTarget } from "./store-location.ts";
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import type { OwnerProtection } from "../paths/index.ts";
 import { MissingOperationError, type PlatformDirsEnv } from "../paths/index.ts";
 import { storeMachinePlace } from "../config.ts";
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";

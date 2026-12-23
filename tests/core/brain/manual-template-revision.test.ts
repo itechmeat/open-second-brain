@@ -33,12 +33,9 @@ import {
   renderTemplate,
   templateRevisionOf,
 } from "../../../src/core/brain/manifest.ts";
-import { planUpgrade } from "../../../src/core/maintenance/upgrade.ts";
+import { planUpgrade, runSelfHealUpgrade } from "../../helpers/upgrade.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import {
-  runSelfHealUpgrade,
-  SELF_HEAL_UPGRADE_OUTCOME,
-} from "../../../src/core/maintenance/self-heal-upgrade.ts";
+import { SELF_HEAL_UPGRADE_OUTCOME } from "../../../src/core/maintenance/self-heal-upgrade.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 

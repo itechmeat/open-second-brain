@@ -151,4 +151,4 @@ One row per file that lies directly in `src/core` or `src/core/brain` and stays 
 
 ## Files that leave before this change
 
-`derived-store-guard.ts` and `reconciliation-report.ts` enter the engine with the change `store-engine-release`.
+`derived-store-guard.ts` enters `core/fs` and `reconciliation-report.ts` the engine with the change `store-engine-release`.

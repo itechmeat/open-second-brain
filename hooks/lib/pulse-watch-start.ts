@@ -123,10 +123,9 @@ export async function startPulseWatchAtSessionStart(
     }
     if (runningPulseWatch(store) !== null) return answer("running");
     // Loaded only now: the service's modules are needed once per start, not on every session.
-    const watch = require("../../src/core/pages/pulse/watch.ts") as WatchModule;
+    const watch = (await import("../../src/core/pages/pulse/watch.ts")) as WatchModule;
     try {
-      const { HOST_PULSE_LAUNCH } =
-        require("../../src/core/maintenance/detached-launcher.ts") as typeof import("../../src/core/maintenance/detached-launcher.ts");
+      const { HOST_PULSE_LAUNCH } = await import("../../src/core/maintenance/detached-launcher.ts");
       const pid = watch.spawnPulseWatch(store, configPath, HOST_PULSE_LAUNCH);
       watch.appendPulseWatchLog(
         store,

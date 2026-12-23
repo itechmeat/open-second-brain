@@ -27,27 +27,27 @@ interface Pin {
 }
 
 const PINS: Readonly<Record<string, Pin>> = {
-  "migrate-store --dry-run": { pin: 543, base: 720, operations: ["dry-run.ts"] },
-  "migrate-store": { pin: 578, base: 713, operations: ["dry-run.ts", "migrate.ts"] },
-  "migrate-store --resume": { pin: 578, base: 713, operations: ["dry-run.ts", "migrate.ts"] },
-  "migrate-store --rollback": { pin: 562, base: 713, operations: ["removal.ts", "rollback.ts"] },
-  "migrate-store --remove-legacy": { pin: 558, base: 713, operations: ["removal.ts"] },
-  "migrate-store --force-release-gate": { pin: 514, base: 713, operations: [] },
+  "migrate-store --dry-run": { pin: 534, base: 720, operations: ["dry-run.ts"] },
+  "migrate-store": { pin: 577, base: 713, operations: ["dry-run.ts", "migrate.ts"] },
+  "migrate-store --resume": { pin: 577, base: 713, operations: ["dry-run.ts", "migrate.ts"] },
+  "migrate-store --rollback": { pin: 559, base: 713, operations: ["removal.ts", "rollback.ts"] },
+  "migrate-store --remove-legacy": { pin: 555, base: 713, operations: ["removal.ts"] },
+  "migrate-store --force-release-gate": { pin: 504, base: 713, operations: [] },
   "migrate-store --auto": {
-    pin: 690,
+    pin: 685,
     base: 713,
     operations: ["dry-run.ts", "migrate.ts", "removal.ts"],
   },
   "migrate-store --auto-remove-legacy": {
-    pin: 669,
+    pin: 662,
     base: 713,
     operations: ["dry-run.ts", "migrate.ts", "removal.ts"],
   },
-  "store move-into-vault --dry-run": { pin: 322, base: 529, operations: [] },
-  "store move-into-vault": { pin: 322, base: 529, operations: [] },
-  "state migrate": { pin: 239, base: 300, operations: [] },
-  "state migrate --apply": { pin: 294, base: 300, operations: [] },
-  "state rollback --apply": { pin: 288, base: 300, operations: [] },
+  "store move-into-vault --dry-run": { pin: 316, base: 529, operations: [] },
+  "store move-into-vault": { pin: 316, base: 529, operations: [] },
+  "state migrate": { pin: 233, base: 300, operations: [] },
+  "state migrate --apply": { pin: 288, base: 300, operations: [] },
+  "state rollback --apply": { pin: 282, base: 300, operations: [] },
 };
 
 let box: MigrationSandbox;

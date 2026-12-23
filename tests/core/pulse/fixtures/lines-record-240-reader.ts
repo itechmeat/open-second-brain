@@ -11,7 +11,7 @@
  * not change what this reader of 2.4.0 accepts. Never change it.
  */
 
-import { isUlid } from "../../../../src/core/store/ulid.ts";
+import { isUlid } from "../../../../src/core/store-engine/index.ts";
 
 type Body = Readonly<Record<string, unknown>>;
 

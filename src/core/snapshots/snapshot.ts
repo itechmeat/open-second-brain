@@ -117,6 +117,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import {
   FileAlreadyExistsError,
   isAtomicWriteTemp,
+  removeTreeSync,
   renameWithRetry,
   unlinkWithRetry,
 } from "../fs-atomic.ts";
@@ -3115,7 +3116,7 @@ function stageBrainTree(
   const cleanup = (): void => {
     if (kept) return;
     try {
-      rmSync(root, { recursive: true, force: true });
+      removeTreeSync(root);
     } catch (err) {
       console.error(
         `warning: could not remove the restore staging directory ${root}: ${errorText(err)}`,
@@ -3290,7 +3291,7 @@ function swapBrainTree(
   return {
     finish: () => {
       try {
-        rmSync(outgoing, { recursive: true, force: true });
+        removeTreeSync(outgoing);
       } catch (err) {
         // The restore itself is complete; what is left is the discarded
         // tree, which the staging cleanup retries.

@@ -16,7 +16,7 @@
 import { fenceUntrustedContent, neutralizeSingleLine } from "../brain/policy/untrusted-source.ts";
 import type { GraphStats } from "../brain/link-graph/index.ts";
 import { SearchError, type SearchConfigOperations, type Store } from "../search/index.ts";
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import type { OwnerProtection } from "../paths/index.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 
 /** Default number of hubs surfaced in the navmap. */

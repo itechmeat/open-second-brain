@@ -25,12 +25,12 @@
  * words - see the note that used to be blanket in `_json-mcp.ts`.
  */
 
-import { callerSpawnEnv } from "../../runtime/connection-context.ts";
+import { callerSpawnEnv } from "../../runtime/index.ts";
+import { INSTALL_TARGET_ID } from "../../paths/index.ts";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { HOST_FILE_WRITE, atomicWriteFileSync, hostFileExists } from "../../fs-atomic.ts";
-import { INSTALL_TARGET_ID } from "../../runtime/host-facts.ts";
 import {
   handshakeNote,
   hostProbeEnvironment,

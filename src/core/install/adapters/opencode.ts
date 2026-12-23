@@ -43,7 +43,12 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { HOST_FILE_WRITE, atomicWriteFileSync, hostFileExists } from "../../fs-atomic.ts";
+import {
+  HOST_FILE_WRITE,
+  atomicWriteFileSync,
+  hostFileExists,
+  removeTreeSync,
+} from "../../fs-atomic.ts";
 import { createJsonMcpAdapter } from "./_json-mcp.ts";
 import {
   JsoncEditError,
@@ -866,7 +871,7 @@ export const opencodeAdapter = {
     const plugin = pluginPath(env);
     if (existsSync(plugin)) {
       try {
-        if (!opts.dryRun) rmSync(plugin, { recursive: true, force: true });
+        if (!opts.dryRun) removeTreeSync(plugin);
         return { ...result, removed_paths: [...result.removed_paths, plugin] };
       } catch (e) {
         return {

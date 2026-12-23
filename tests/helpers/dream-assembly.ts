@@ -22,7 +22,7 @@ import { boardStoreWith } from "../../src/core/maintenance/board-store.ts";
 import { testBoard } from "./board-dream.ts";
 import { dreamPassHost } from "../../src/core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
-import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
+import { collectBetweenSteps } from "../../src/core/runtime/process-alive.ts";
 import { hostDetachedLauncher } from "../../src/core/maintenance/detached-launcher.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { o2bCommand } from "../../src/core/maintenance/o2b-command.ts";

@@ -63,7 +63,10 @@ import { defaultConfigPath } from "../src/core/config.ts";
  * and `tests/hooks/active-inject.test.ts` asserts it.
  */
 
-import { resolveAnswerQuoteCheckModes } from "../src/core/runtime/quote-check-modes.ts";
+import {
+  resolveAnswerQuoteCheckModes,
+  type AnswerQuoteCheckReads,
+} from "../src/core/runtime/quote-check-modes.ts";
 import {
   resolveQuoteCheckEnabled,
   resolveRecallInjectEnabled,
@@ -131,7 +134,8 @@ import { isContextEventName } from "./lib/context-events.ts";
 import { emitContextReceipt } from "../src/core/audit/context-receipts.ts";
 import { estimateTokens } from "../src/core/brain/text/tokenizer.ts";
 import type { InjectContextSource } from "../src/core/delivery/inject-failopen.ts";
-import { resolveHookTarget, searchConfigOperations } from "./lib/hook-vault.ts";
+import { quoteCheckReads, resolveHookTarget, searchConfigOperations } from "./lib/hook-vault.ts";
+import { MissingOperationError } from "../src/core/paths/index.ts";
 import { withWholeLogReadPass } from "../src/core/brain/log-days.ts";
 import { trustVerifiedPrefixes } from "../src/core/store/verified-prefixes.ts";
 import { dreamDayLook } from "../src/core/dream/trigger/check.ts";
@@ -362,8 +366,12 @@ async function main(): Promise<void> {
         background: true,
         configPath: defaultConfigPath(),
         searchOperations,
-      }).catch(() => {
-        // opportunistic; must never disrupt the session
+      }).catch((error: unknown) => {
+        // opportunistic; must never disrupt the session. A fault of this
+        // hook's own composition is named, for no later run repairs it.
+        if (error instanceof MissingOperationError) {
+          process.stderr.write(`open-second-brain: vault refresh: ${error.message}\n`);
+        }
       });
     }
 
@@ -653,6 +661,7 @@ async function main(): Promise<void> {
     // injects unsplit and leaves the ledger alone.
     const epochInput: RecordInjectionEpochInput = {
       sessionId: payload.session_id,
+      quoteCheckReads: startsEpoch ? await ledgerSettingReads() : null,
       startSource: payload.source,
       loaderSource: source,
       memoryContext,
@@ -758,6 +767,8 @@ async function main(): Promise<void> {
 
 interface RecordInjectionEpochInput {
   readonly sessionId: unknown;
+  /** The reads of the quote check's modes; null for an event that starts no epoch, and when they could not be had. */
+  readonly quoteCheckReads: AnswerQuoteCheckReads | null;
   /** The SessionStart `source` (startup, resume, clear, compact), when sent. */
   readonly startSource: unknown;
   readonly loaderSource: InjectContextSource;
@@ -767,6 +778,23 @@ interface RecordInjectionEpochInput {
   /** Separators and unbudgeted cut note after the memory lanes. */
   readonly tailAfterMemoryChars: number;
   readonly meter: InjectionMeter;
+}
+
+/**
+ * The reads of the quote check's modes, which only the ledger takes. They are
+ * put together before stdout, so a fault there must not cost the injection: it
+ * is named on standard error, and the ledger entry is skipped. A settings file
+ * that cannot be loaded at all is not covered: the injection takes its budgets
+ * from the same files, and the hook loads them when it starts.
+ */
+async function ledgerSettingReads(): Promise<AnswerQuoteCheckReads | null> {
+  try {
+    return await quoteCheckReads();
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    process.stderr.write(`open-second-brain: injection ledger: ${reason}\n`);
+    return null;
+  }
 }
 
 /**
@@ -780,7 +808,8 @@ interface RecordInjectionEpochInput {
  * Written only when a consumer exists (`recall_inject_enabled`,
  * `reground_parts_enabled`, or the answer-time quote check with its
  * `active` phase not `off` - on by default, so a default install writes
- * it) and the host sent a real session id. Returns whether it was written.
+ * it), the reads of its settings could be had and the host sent a real session id.
+ * Returns whether it was written.
  *
  * FAIL-SOFT. Never throws; nothing here can change the exit code.
  */
@@ -790,8 +819,8 @@ function recordInjectionEpoch(
   delivery: Delivery,
 ): boolean {
   try {
-    if (!isRealSessionId(input.sessionId)) return false;
-    if (!ledgerHasConsumer(vault)) return false;
+    if (input.quoteCheckReads === null || !isRealSessionId(input.sessionId)) return false;
+    if (!ledgerHasConsumer(vault, input.quoteCheckReads)) return false;
     const startSource = startSourceOf(input.startSource);
     const committed = delivery.parts.join(BLOCK_SEPARATOR);
     return beginInjectionEpoch(vault, input.sessionId, {
@@ -805,9 +834,13 @@ function recordInjectionEpoch(
       regroundParts: delivery.parts.slice(1),
       partCeilingChars: delivery.partCeilingChars,
     });
-  } catch {
+  } catch (error) {
     // The ledger is an optimisation for later hooks. A failure to record
-    // must never disturb an injection.
+    // must never disturb an injection; a fault of this hook's own
+    // composition is named, for no later run repairs it.
+    if (error instanceof MissingOperationError) {
+      process.stderr.write(`open-second-brain: injection ledger: ${error.message}\n`);
+    }
     return false;
   }
 }
@@ -820,12 +853,13 @@ function recordInjectionEpoch(
  * be read count as a consumer: the quote check raises on them by name, and
  * a missing ledger would only add a silent second failure.
  */
-function ledgerHasConsumer(vault: string): boolean {
+function ledgerHasConsumer(vault: string, reads: AnswerQuoteCheckReads): boolean {
   if (resolveRecallInjectEnabled() || resolveRegroundPartsEnabled()) return true;
   if (!resolveQuoteCheckEnabled()) return false;
   try {
-    return resolveAnswerQuoteCheckModes(vault, defaultConfigPath()).active !== "off";
-  } catch {
+    return resolveAnswerQuoteCheckModes(vault, defaultConfigPath(), reads).active !== "off";
+  } catch (error) {
+    if (error instanceof MissingOperationError) throw error;
     return true;
   }
 }

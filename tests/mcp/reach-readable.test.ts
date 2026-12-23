@@ -30,6 +30,7 @@ import { requestRefView, sourceRefShown } from "../../src/mcp/brain/reach-events
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../helpers/platform.ts";
 import { pinHome, tempDirs } from "../helpers/temp-dir.ts";
+import { codePointsMatching } from "../helpers/unicode-samples.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
@@ -122,6 +123,28 @@ describe("readableAtContextReach", () => {
   });
 });
 
+/**
+ * What may be put around a name: marks, characters nobody sees (a space of no
+ * width, a tag, a variation selector, a joiner, a filler that counts as a letter),
+ * a control character, a picture and a mark that joins the character before it.
+ */
+const PADDING = [
+  ".",
+  "-",
+  "*",
+  "\u200b",
+  "\u00ad",
+  "\u{e0020}",
+  "\ufe0f",
+  "\u034f",
+  // A letter by its class that nobody sees.
+  ...codePointsMatching(/(?=\p{L})\p{Default_Ignorable_Code_Point}/u, 1),
+  "\u0001",
+  "\u{1f600}",
+  "\u0336",
+  "\ue000",
+];
+
 describe("recordedRefShown", () => {
   const shownAt = (reach: ServerContext["reach"]): ((ref: string) => boolean) => {
     const context = ctx(reach);
@@ -205,10 +228,104 @@ describe("recordedRefShown", () => {
       sourceReach(context),
     );
     expect(spelledShown(named)).toBe(false);
-    for (const nothing of [words, `https://example.com/?q=${"a".repeat(5000)}`]) {
+    // A name padded to that length is still a name, whatever pads it.
+    for (const pad of PADDING) {
+      const padded = `${pad.repeat(5000)}theirs${pad.repeat(5000)}`;
+      expect([pad, shownAt(TRANSPORT_REACH.local)(padded)]).toEqual([pad, false]);
+      expect([pad, spelledShown(padded)]).toEqual([pad, false]);
+    }
+    for (const nothing of [
+      words,
+      `https://example.com/?q=${"a".repeat(5000)}`,
+      // A line of marks, and a text that is short once they are gone.
+      "-".repeat(5000),
+      "- ".repeat(2500),
+      `${"a".repeat(4090)}${".".repeat(10)}`,
+      `${".".repeat(5000)}plain`,
+    ]) {
       expect(shownAt(TRANSPORT_REACH.local)(nothing)).toBe(true);
       expect(spelledShown(nothing)).toBe(true);
     }
+  });
+
+  test("a private name is withheld whatever stands around it, at any length", () => {
+    for (const name of ["C++", "plan \u{1f525}", "\u2605"]) {
+      writeFileSync(join(vault, "Notes", `${name}.md`), "---\nvisibility: private\n---\nbody\n");
+    }
+    const shown = shownAt(TRANSPORT_REACH.remote);
+    for (const pad of PADDING) {
+      for (const name of ["secret", "Notes/secret", "C++", "plan \u{1f525}", "\u2605"]) {
+        for (const times of [3, 1500, 5000]) {
+          const source = `${pad.repeat(times)}${name}${pad.repeat(times)}`;
+          expect([pad, name, times, shown(source)]).toEqual([pad, name, times, false]);
+        }
+      }
+    }
+    // What only shares its letters with such a name, or is no more than marks, is not it.
+    for (const other of ["C", "C#", "plan", "a plan", "secret too", "---", "\u{1f525}", "\u2606"]) {
+      expect([other, shown(other)]).toEqual([other, true]);
+    }
+    for (const open of PADDING.map((pad) => `${pad.repeat(3)}open${pad.repeat(3)}`)) {
+      expect([open, shown(open)]).toEqual([open, true]);
+    }
+  });
+
+  test("padding with slashes or with marks of the last letter leaves a private name withheld", () => {
+    for (const name of ["C++", "\u2605", "caf\u00e9", "(draft) x"]) {
+      writeFileSync(join(vault, "Notes", `${name}.md`), "---\nvisibility: private\n---\nbody\n");
+    }
+    const shown = shownAt(TRANSPORT_REACH.remote);
+    for (const name of ["secret", "C++", "\u2605", "caf\u00e9", "cafe\u0301", "(draft) x"]) {
+      for (const [before, after] of [
+        ["...//", "//..."],
+        ["-/-", "-/-"],
+        ["- / ", " / -"],
+        ["", "\u0308\u0301"],
+        ["", "\u0316\u0301"],
+        ["-".repeat(5000), `${"\u0301\u0316".repeat(2500)}`],
+        [".../".repeat(1500), "/...".repeat(1500)],
+      ] as const) {
+        const source = `${before}${name}${after}`;
+        expect([name, before.length, after, shown(source)]).toEqual([
+          name,
+          before.length,
+          after,
+          false,
+        ]);
+      }
+    }
+    for (const open of [".../C/...", ".../open/...", "-/-\u2606-/-", "(draft) x\u0308"]) {
+      expect([open, shown(open)]).toEqual([open, true]);
+    }
+  });
+
+  test("a long run of combining marks is judged without normalising it", () => {
+    const longest: number[] = [];
+    const { normalize } = String.prototype;
+    const spy = spyOn(String.prototype, "normalize").mockImplementation(function (
+      this: string,
+      form?: string,
+    ) {
+      longest.push(this.length);
+      return normalize.call(this, form);
+    });
+    try {
+      const shown = shownAt(TRANSPORT_REACH.remote);
+      const marks = "\u0301\u0316".repeat(50_000);
+      for (const source of [`a${marks}`, `${marks}a`, marks]) {
+        expect(shown(source)).toBe(true);
+      }
+      expect(shown(`a${marks}a`)).toBe(true);
+      // The form of a path, too long to be looked at.
+      expect(shown(`a/${marks}/a`)).toBe(false);
+      expect(shown(`secret${marks}`)).toBe(false);
+      expect(shown(`${marks}/secret/${marks}`)).toBe(false);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(longest.length).toBeGreaterThan(0);
+    // The longest source that is looked at, by the work it takes and not by a clock.
+    expect(Math.max(...longest)).toBeLessThanOrEqual(4096);
   });
 
   test("the links of the sources of one request are bounded, a source with one link is not", () => {

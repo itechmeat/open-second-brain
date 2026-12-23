@@ -105,7 +105,10 @@ import {
   type AnswerQuoteVerdict,
 } from "../src/core/sources/answer-quotes/check.ts";
 import { findQuoteSpans } from "../src/core/sources/distill/quote-spans.ts";
-import { resolveAnswerQuoteCheckModes } from "../src/core/runtime/quote-check-modes.ts";
+import {
+  resolveAnswerQuoteCheckModes,
+  type AnswerQuoteCheckReads,
+} from "../src/core/runtime/quote-check-modes.ts";
 import { compiledDigestPath } from "../src/core/rules/compiled-digest-path.ts";
 import { insideBrain, lanePagesInStore } from "../src/core/store/lane-entry-store.ts";
 import {
@@ -115,7 +118,7 @@ import {
 } from "../src/core/brain/policy/untrusted-source.ts";
 import { appendLogEvent } from "../src/core/brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../src/core/brain/types.ts";
-import { isoSecond } from "../src/core/brain/time.ts";
+import { isoSecondAt } from "../src/core/paths/index.ts";
 import { appendContinuityRecord } from "../src/core/audit/continuity/store.ts";
 import { CONTINUITY_SESSION_ID_KEY } from "../src/core/audit/continuity/types.ts";
 import { ensureInsideVault } from "../src/core/path-safety.ts";
@@ -132,7 +135,7 @@ import {
   readSubagentDeliveredPaths,
 } from "./lib/injection-ledger.ts";
 import { readHookStamp } from "./lib/session-state.ts";
-import { resolveHookTarget } from "./lib/hook-vault.ts";
+import { quoteCheckReads, resolveHookTarget } from "./lib/hook-vault.ts";
 import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
 import {
   flushVerifiedPrefixes,
@@ -1124,7 +1127,7 @@ async function main(): Promise<void> {
   const handsOver = await stopAdvisoryHandsOver(payload);
   let text: string | null = null;
   try {
-    text = checkTurn(payload, handsOver);
+    text = checkTurn(payload, handsOver, await quoteCheckReads());
   } finally {
     // What this run verified is kept now, not at exit: a hook killed at
     // the host's time limit keeps it.
@@ -1149,7 +1152,11 @@ async function main(): Promise<void> {
  * `enforce` Brain-log event. Returns the annotation, worded for the next
  * turn when `deferred`, or null when there is nothing to report.
  */
-function checkTurn(payload: HookPayloadBase, deferred: boolean): string | null {
+function checkTurn(
+  payload: HookPayloadBase,
+  deferred: boolean,
+  reads: AnswerQuoteCheckReads,
+): string | null {
   const transcriptPath = payload.transcript_path;
   if (typeof transcriptPath !== "string" || transcriptPath.length === 0) return null;
   // A transcript the host has not created yet is a fresh session, not an
@@ -1168,7 +1175,7 @@ function checkTurn(payload: HookPayloadBase, deferred: boolean): string | null {
   // the shared settings records on one that has (its `Brain/` tree may be
   // gone after `--remove-legacy`).
   const modes: Readonly<Record<AnswerQuoteCheckPhase, AnswerQuoteCheckMode>> =
-    resolveAnswerQuoteCheckModes(vault, defaultConfigPath());
+    resolveAnswerQuoteCheckModes(vault, defaultConfigPath(), reads);
   // Every phase `off` reports nothing and enforces nothing, so the run
   // pays no ledger read at all: the injection ledgers - whose member
   // strings are prose that gets path-scanned - stay unopened.
@@ -1281,7 +1288,7 @@ function checkTurn(payload: HookPayloadBase, deferred: boolean): string | null {
     try {
       appendContinuityRecord(vault, {
         kind: "reply_presence",
-        createdAt: isoSecond(new Date()),
+        createdAt: isoSecondAt({ nowMs: Date.now() }),
         payload: {
           [CONTINUITY_SESSION_ID_KEY]: sessionId,
           checked,
@@ -1316,7 +1323,7 @@ function checkTurn(payload: HookPayloadBase, deferred: boolean): string | null {
     // findings - the ones a running `enforce` phase's evidence decided.
     try {
       appendLogEvent(vault, {
-        timestamp: isoSecond(new Date()),
+        timestamp: isoSecondAt({ nowMs: Date.now() }),
         // The `note` kind is the Brain log's designated audit-line home;
         // the pinned `session-lifecycle` shape belongs to the lifecycle
         // capture and is not this event's shape to borrow.

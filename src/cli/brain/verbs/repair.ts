@@ -26,6 +26,7 @@ import {
   viewRenderPulse,
 } from "../../../core/maintenance/pulse-operations.ts";
 import { defaultConfigPath, resolveVault } from "../../../core/config.ts";
+import { MissingOperationError } from "../../../core/paths/index.ts";
 import { repairsOff } from "../../../core/repairs/kill-switch.ts";
 import { readBackoffs, readJournal } from "../../../core/repairs/local-state.ts";
 import { REPAIR_RULES } from "../../../core/repairs/registry.ts";
@@ -52,32 +53,52 @@ const USAGE =
   "       o2b brain repair withdraw <rule> [--json]";
 
 /**
- * The render of the pages after a repair pass, with everything it takes
- * loaded: the pass is synchronous and loads nothing itself. Best effort: an
- * operation this command left out of the pass is named on standard error,
- * and the repairs go on.
+ * The render of the pages around a repair pass, with everything it takes
+ * loaded: the pass is synchronous and loads nothing itself. An operation this
+ * command left out is refused here, by name and before the first repair
+ * writes, as far as the check of the pass sees it. Any other failure, of the
+ * load or of a render, is named on standard error, and the repairs go on.
  */
 async function pageRender(configPath: string): Promise<() => void> {
-  const { openRules } = await import("../../../core/rules/index.ts");
-  const { openTopics } = await import("../../../core/topics/index.ts");
-  const { openView } = await import("../../../core/view/index.ts");
-  const ports = {
-    host: VIEW_PASS_HOST,
-    steps: await viewSteps(),
-    pulse: await viewRenderPulse(),
-    board: await viewRenderBoard(),
-    rules: await openRules().personRules(),
-    topics: await openTopics().groups("fold", "pages", "viewWriter"),
-  };
-  const boardPage = await ports.pulse.boardPage.load(configPath);
-  const view = await openView().auto();
+  let pass: () => void;
+  try {
+    const { openRules } = await import("../../../core/rules/index.ts");
+    const { openTopics } = await import("../../../core/topics/index.ts");
+    const { openView } = await import("../../../core/view/index.ts");
+    const ports = {
+      host: VIEW_PASS_HOST,
+      steps: await viewSteps(),
+      pulse: await viewRenderPulse(),
+      board: await viewRenderBoard(),
+      rules: await openRules().personRules(),
+      topics: await openTopics().groups("fold", "pages", "viewWriter"),
+    };
+    const boardPage = await ports.pulse.boardPage.load(configPath);
+    const view = await openView().auto();
+    const options = { ...ports, trigger: "worker", configPath, boardPage } as const;
+    view.requireAutoViewPass(options);
+    pass = () => {
+      // The pass reports an error of its render instead of throwing it.
+      const result = view.runAutoViewPass(options);
+      if (result?.status === "error") sayNotRendered(result.error);
+    };
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
+    sayNotRendered(err);
+    return () => {};
+  }
   return () => {
     try {
-      view.runAutoViewPass({ ...ports, trigger: "worker", configPath, boardPage });
+      pass();
     } catch (err) {
-      process.stderr.write(`the human view could not be rendered: ${(err as Error).message}\n`);
+      sayNotRendered(err);
     }
   };
+}
+
+function sayNotRendered(err: unknown): void {
+  const reason = err instanceof Error ? err.message : String(err);
+  process.stderr.write(`the human view could not be rendered: ${reason}\n`);
 }
 
 function printReport(report: RunReport): void {
@@ -174,7 +195,8 @@ export async function cmdBrainRepair(argv: string[]): Promise<number> {
     case "run": {
       const dry = flags["dry-run"] === true;
       if (flags["worker"] === true) {
-        // The detached worker a session start runs; quiet, never fails.
+        // The detached worker a session start runs: quiet, and it fails only
+        // for an operation left out of this command.
         const render = await pageRender(config);
         runRepairWorker({
           configPath: config,

@@ -60,7 +60,8 @@
  * `tests/core/architecture/import-cycles.test.ts` gates.
  */
 
-import { RUNTIME_FACTS, type HostProbeSpec, type InstallTargetId } from "../runtime/host-facts.ts";
+import { type HostProbeSpec, RUNTIME_FACTS } from "../runtime/index.ts";
+import type { InstallTargetId } from "../paths/index.ts";
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "./json-merge.ts";
 import type { InstallEnv, VerifyStatus } from "./types.ts";
 

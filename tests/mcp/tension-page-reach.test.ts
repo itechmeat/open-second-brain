@@ -12,8 +12,7 @@ import { join } from "node:path";
 import { openSearch } from "../../src/core/search/index.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { listVaultPages } from "../../src/core/vault.ts";
-import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { processDirsEnv, restrictToOwner } from "../../src/core/runtime/index.ts";
 import {
   PRIVATE_LINE,
   type PrivateEntryPair,

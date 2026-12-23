@@ -4,7 +4,34 @@
 
 ## State
 
-Conformant and gated, by the evidence of `tests/contract/store-door/` and `tests/verification/store-append/` (the append-model replay, the generated properties and the seeded faults). The remaining work is reconciliation, not conformance: the legacy adapters below retire subject by subject, the recorded boundaries settle when this change's pull request merges, and the production compositions bind the door's lock services to the legacy locking (the one lock implementation, kept whole in `local-lock.ts` and `process-lock.ts`).
+Conformant and gated, by the evidence of `tests/contract/store-door/` and `tests/verification/store-append/` (the append-model replay, the generated properties and the seeded faults). The remaining work is reconciliation, not conformance: the legacy adapters retire subject by subject, and the production compositions bind the door's lock services to the legacy locking (the one lock implementation, kept whole in `local-lock.ts` and `process-lock.ts`).
+
+## Level
+
+The module is **declared**, not graduated. 135 files of its catalogue row still lie outside `src/core/store-engine/`, and the declaration holds two exceptions, both owned by `core/store-engine` and both ended by the change that removes the forwarding files:
+
+1. `core/store/constants.ts`, the format numbers and names, shared with the legacy files
+2. `core/store/format-doc-text.ts`, the text of the shipped format document
+
+The engine takes no further exception.
+
+## Names of the door
+
+| Operation | Names |
+| --- | --- |
+| Open, inspect and create a store | `inspectStore`, `openStore`, `openStoreReadOnly`, `initStore`, `StoreInspection`, `StoreDescriptor`, `StoreHandle`, `ReadOnlyStoreHandle`, `StoreContext`, `ReadOnlyStoreContext`, `StoreLocation`, `StoreLockServices`, `StoreReadServices`, `InitStoreOptions`, `InitStoreResult` |
+| Explicit resources of a location | `createStoreResources`, `flushVerifiedPrefixes`, `verifiedPrefixStats`, `noteObservedClock`, `observedClockFloor`, `appendedByThisProcess`, `ownAppendCount`, `StoreResources`, `PrefixTrustMode`, `VerifiedPrefixStats` |
+| Append | `appendRecord`, `appendRecords`, `appendedBeforeFailure`, `AppendInput`, `AppendResult`, `AppendStamp`, `WriteAdmission` |
+| Read shards and streams | `listShards`, `listShardFiles`, `readShard`, `readShardFile`, `scanShard`, `scanShardFile`, `readStreamRecords`, `isTornObjectPrefix`, `ShardEntry`, `ShardRead`, `ShardScan`, `ShardDiagnostic`, `ShardDiagnosticKind`, `ReadRecord`, `BodyState`, `Compaction`, `ReadShardOptions`, `ShardFileOptions`, `ShardFileTrust`, `StreamRead`, `StreamReadOptions` |
+| Records: check, order, prepare | `verifyEnvelope`, `compareRecords`, `prepareRecords`, `latestRetirements`, `isUlid`, `ENVELOPE_RULES_VERSION`, `StoreRecord`, `RecordBody`, `EnvelopeCheck`, `PreparedRecords`, `IdConflict` |
+| Clock stamps | `compareHlc`, `formatHlc`, `parseHlc`, `maxHlc`, `sendHlc`, `receiveHlc`, `receiveRaises`, `unusableStamp`, `readSavedClock`, `HLC_ZERO`, `HLC_MAX_DRIFT_MS`, `Hlc` |
+| Names of folders and files | `partitionDir`, `shardRelPath`, `StorePartition`, `StoreStream`, `StreamRef` |
+| Layout of the prefix memory | `VERIFIED_PREFIXES_BLOCK_BYTES`, `VERIFIED_PREFIXES_EAGER_LINES`, `VERIFIED_PREFIXES_LAYOUT`, `VERIFIED_PREFIXES_VERIFIER` |
+| Values the legacy adapters share | `buildRecord`, `initPreflight`, `createFileOnce`, `writeBlob` |
+| Refusals | `StoreOpenError`, `NoStoreError`, `StoreIdentityError`, `StoreFormatError`, `StoreInitRefusal`, `StoreInitRefusalReason`, `HeldPartitionLostError`, `PartitionUnavailableError`, `LinkedVaultStoreFolderError`, `RelocatedStoreUnavailableError`, `RelocationRefused`, `LockBusyError`, `RecordTooLargeError`, `EnvelopeError`, `StoreUnsafePathError`, `StoreClockDamagedError`, `StoreClosedError` |
+| Reconciliation report: accounting of a lane, not storage | `buildReconciliationReport`, `deriveReconciliationOutcome`, `isReconciliationOutcome`, `RECONCILIATION_OUTCOME`, `RECONCILIATION_OUTCOMES`, `ReconciliationReportError`, `ReconciliationReport`, `ReconciliationOutcome` |
+
+The descriptor is the plain object the legacy opener returns; it proves nothing, and the compiler refuses it where a live handle is asked for.
 
 ## Promises
 
@@ -33,4 +60,4 @@ Conformant and gated, by the evidence of `tests/contract/store-door/` and `tests
 | The production admission is the one factory, passed at every source open | `storeWriteAdmission` (`src/core/store/appender.ts`) | the admission census (`store-admission-census.test.ts`) |
 | Dead or stolen holders are detected by the one lock rule, in both directions | the bound lock services over `local-lock.ts` / `process-lock.ts` | `writes.test.ts`, `appender-release.test.ts` |
 
-The engine reaches only `node:` built-ins, the `core/fs` and `core/integrity` kernel doors, and the two declared store leaves (`constants.ts` for the format numbers, `format-doc-text.ts` for the shipped format document). Everything else host-side, locking, configuration, the vault, test isolation, the freeze and requirement gates, enters through the bound context: `StoreLockServices` and `WriteAdmission` for writes, compose the writable context; the read services carry only the clock, the prefix trust and the collection hint. The engine files are `index.ts` (the door), `types.ts` and `resources.ts` (types and explicit state), `errors.ts`, `location.ts`, `layout.ts` and `ids.ts` (refusals, paths, naming, grammars), `identity.ts`, `relocation.ts`, `envelope.ts`, `prepare.ts` and `retirement.ts` (identity, relocation, verification, folding, retirement), `open.ts` and `init.ts` with `format.ts` (opens, creation, refresh), `clock.ts`, `record-build.ts`, `blob-write.ts` and `append.ts` (reservation, record building, blobs, appends), `reads.ts`, `scan.ts`, `blob-read.ts`, `quarantine-read.ts`, `stream.ts` and `seen.ts` (listing, scans, blob and quarantine reads, stream reads, the seen ledger), `hlc.ts`, `torn-line.ts`, `prefix-format.ts` and `prefix-trust.ts` (clock rules, torn lines, prefix memory), `safe-fs.ts`, `write-fs.ts` and `atomic.ts` (symlink-safe access and atomic publish), and `module.json` (tier 2, the two kernel doors, the two claimed leaves).
+The engine reaches only `node:` built-ins, the `core/fs` and `core/integrity` kernel doors, and the two declared store leaves (`constants.ts` for the format numbers, `format-doc-text.ts` for the shipped format document). Everything else host-side, locking, configuration, the vault, test isolation, the freeze and requirement gates, enters through the bound context: `StoreLockServices` and `WriteAdmission` for writes, compose the writable context; the read services carry only the clock, the prefix trust and the collection hint. The engine files are `index.ts` (the door), `types.ts` and `resources.ts` (types and explicit state), `errors.ts`, `location.ts`, `layout.ts` and `ids.ts` (refusals, paths, naming, grammars), `identity.ts`, `relocation.ts`, `envelope.ts`, `prepare.ts` and `retirement.ts` (identity, relocation, verification, folding with the reconciliation report, retirement), `open.ts` and `init.ts` with `format.ts` (opens, creation, refresh), `clock.ts`, `record-build.ts`, `blob-write.ts` and `append.ts` (reservation, record building, blobs, appends), `reads.ts`, `scan.ts`, `blob-read.ts`, `quarantine-read.ts`, `stream.ts` and `seen.ts` (listing, scans, blob and quarantine reads, stream reads, the seen ledger), `hlc.ts`, `torn-line.ts`, `prefix-format.ts` and `prefix-trust.ts` (clock rules, torn lines, prefix memory), `safe-fs.ts`, `write-fs.ts` and `atomic.ts` (symlink-safe access and atomic publish), and `module.json` (tier 2, the two kernel doors, the two claimed leaves).

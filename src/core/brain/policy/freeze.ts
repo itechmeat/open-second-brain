@@ -36,9 +36,10 @@
  * `logError`: the freeze stands or is lifted, and the entry is missing.
  */
 
-import { unlinkSync } from "node:fs";
+import { existsSync, statSync, unlinkSync } from "node:fs";
+import { dirname } from "node:path";
 
-import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { atomicWriteFileSync, type FileOwner } from "../../fs-atomic.ts";
 import {
   FREEZE_MARKER_SCHEMA_VERSION,
   VaultFrozenError,
@@ -53,7 +54,7 @@ import {
 } from "../freeze-marker.ts";
 import { appendLogEvent, type BrainLogEntry } from "../log.ts";
 import { isoSecondAt } from "../../paths/index.ts";
-import { isMachineStateRelocated } from "../../state/machine-state.ts";
+import { isMachineStateRelocated, machineStateRoot } from "../../state/machine-state.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../types.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 
@@ -117,6 +118,20 @@ function logAfterChange(vault: string, entry: BrainLogEntry): string | null {
 }
 
 /**
+ * Whose the marker is when the administrator sets it (run from the owner's
+ * home): the owner of the machine's state folder, or of the nearest folder
+ * above it that is there. Not of a folder below it, which an earlier freeze by
+ * the administrator may have made. The folders made for the marker stay the
+ * administrator's: they could be given only by their path, and the owner may
+ * have put a link to somebody else's folder there meanwhile.
+ */
+function ownerOfState(vault: string): FileOwner {
+  let folder = machineStateRoot(vault);
+  while (!existsSync(folder) && dirname(folder) !== folder) folder = dirname(folder);
+  return statSync(folder);
+}
+
+/**
  * Stop every content writer on every device that syncs this vault.
  *
  * Idempotent: a vault that is already frozen keeps the freeze it has and
@@ -155,7 +170,10 @@ export function freezeVault(vault: string, opts: FreezeVaultOptions): FreezeVaul
   });
   // The vault's marker is for everyone the vault is for, a switched machine's for its owner.
   const closed = isMachineStateRelocated(vault) ? { mode: 0o600 } : {};
-  atomicWriteFileSync(path, `${JSON.stringify(marker, null, 2)}\n`, closed);
+  atomicWriteFileSync(path, `${JSON.stringify(marker, null, 2)}\n`, {
+    ...closed,
+    ownerForAdministrator: ownerOfState(vault),
+  });
 
   const entry: BrainLogEntry = {
     timestamp: marker.frozen_at,
@@ -196,6 +214,15 @@ export function unfreezeVault(vault: string, opts: UnfreezeVaultOptions): Unfree
     // link has no such refusal: its own way out is this command.
     if (marker !== null && freezeMarkerUnexamined(marker) && !freezeMarkerBrokenLink(marker)) {
       throw new VaultFrozenError(vaultFrozenNotice(vault, marker), marker, { cause: err });
+    }
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === "EACCES" || code === "EPERM") {
+      throw new Error(
+        `this user may not remove ${frozenMarkerPath(vault)}: its folder belongs to another ` +
+          "user, as after a freeze set by the administrator. Ask that user to lift the freeze " +
+          "with `o2b brain unfreeze`",
+        { cause: err },
+      );
     }
     throw err;
   }

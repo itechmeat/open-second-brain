@@ -8,7 +8,9 @@
  * one value and the child's environment is host business.
  */
 
-import type { OwnerProtection } from "./owner-protection.ts";
+import type { OwnerProtection } from "../../paths/index.ts";
+
+export type { OwnerProtection };
 
 /** What one invocation returns: both captured streams and the status, unredacted. */
 export type SecretInvocationResult = {

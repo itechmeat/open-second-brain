@@ -45,7 +45,7 @@ import {
   censusSessionSignals,
   serializeImportCensus,
 } from "../../../src/core/brain/import-census.ts";
-import { RECONCILIATION_OUTCOME } from "../../../src/core/reconciliation-report.ts";
+import { RECONCILIATION_OUTCOME } from "../../../src/core/store-engine/index.ts";
 
 let vault: string;
 

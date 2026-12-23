@@ -42,7 +42,7 @@
  * capability is `o2b search check`'s job).
  */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -56,6 +56,7 @@ import {
   type SearchConfigOperations,
   type Store,
 } from "../search/index.ts";
+import { removeTreeSync } from "../fs-atomic.ts";
 import { MissingOperationError } from "../paths/index.ts";
 import type { OwnerProtection, PlatformDirsEnv } from "../paths/index.ts";
 
@@ -844,7 +845,7 @@ export async function runDoctorSelftest(opts: SelftestRunOptions): Promise<Selft
     }
     if (ctx.tempRoot !== "") {
       try {
-        rmSync(ctx.tempRoot, { recursive: true, force: true });
+        removeTreeSync(ctx.tempRoot);
         tempRemoved = true;
       } catch (exc) {
         cleanupFault = `temp vault could not be removed (${describeFault(exc)}): ${ctx.tempRoot}`;

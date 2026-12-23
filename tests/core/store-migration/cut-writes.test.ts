@@ -18,6 +18,7 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
+import * as custody from "../../../src/core/brain/secrets/index.ts";
 import { renderMigration } from "../../../src/cli/brain/verbs/migrate-store.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { placeDeviceTokens } from "../../../src/core/runtime/device-config.ts";
@@ -107,7 +108,7 @@ const names = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir) : [
 
 /** Copy the vault's token map to the device config; returns the copy's path. */
 function placedAt(a: Machine, config: string, dir: string): string {
-  const placed = placeDeviceTokens(a.vault, config, dir);
+  const placed = placeDeviceTokens(a.vault, config, dir, custody);
   if (placed.status !== "copied") throw new Error(`the token map was not copied: ${placed.status}`);
   return placed.path;
 }
@@ -240,7 +241,7 @@ describe("a copy the disk cut part way", () => {
     const config = defaultConfigPath();
     const target = placedAt(a, config, dir);
     writeFileSync(target, body.slice(0, 100));
-    const placed = placeDeviceTokens(a.vault, config, dir);
+    const placed = placeDeviceTokens(a.vault, config, dir, custody);
     expect(placed).toEqual({ status: "copied", path: target, set_aside: `${target}.unreadable` });
     expect(readFileSync(target, "utf8")).toBe(body);
     expect(readFileSync(`${target}.unreadable`, "utf8")).toBe(body.slice(0, 100));
@@ -264,7 +265,10 @@ describe("a copy the disk cut part way", () => {
       return real(...args);
     }) as never);
     try {
-      expect(placeDeviceTokens(a.vault, config, dir)).toEqual({ status: "copied", path: target });
+      expect(placeDeviceTokens(a.vault, config, dir, custody)).toEqual({
+        status: "copied",
+        path: target,
+      });
     } finally {
       spy.mockRestore();
     }
@@ -302,7 +306,7 @@ describe("a copy the disk cut part way", () => {
     const config = defaultConfigPath();
     const target = placedAt(a, config, dir);
     writeFileSync(target, JSON.stringify({ t: "device" }));
-    expect(placeDeviceTokens(a.vault, config, dir).status).toBe("kept");
+    expect(placeDeviceTokens(a.vault, config, dir, custody).status).toBe("kept");
     expect(JSON.parse(readFileSync(target, "utf8"))).toEqual({ t: "device" });
   });
 

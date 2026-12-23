@@ -119,9 +119,8 @@ describe("the bundle import wildcard-allowlist warning", () => {
  * carry the same named warning, and this test fails first.
  */
 describe("the MCP secret surface has no import for the warning to cover", () => {
-  test("brain_secrets exposes list and run only - no bundle import", () => {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { buildToolTable } = require("../../../src/mcp/tools.ts") as {
+  test("brain_secrets exposes list and run only - no bundle import", async () => {
+    const { buildToolTable } = (await import("../../../src/mcp/tools.ts")) as unknown as {
       buildToolTable(scope?: string): ReadonlyArray<{
         name: string;
         inputSchema: { properties: { operation?: { enum?: string[] } } };

@@ -19,7 +19,7 @@ import type { ArtifactStore } from "./artifact-store.ts";
 import type { ProgressSink } from "../core/brain/progress.ts";
 import type { ToolCeilingKind } from "../core/runtime/host-facts.ts";
 import type { HarnessId } from "../core/rules/scoped-rules.ts";
-import type { OwnerProtection } from "../core/brain/secrets/owner-protection.ts";
+import type { OwnerProtection } from "../core/paths/index.ts";
 import type { ReindexStartInput } from "../core/search/index.ts";
 import type { RuleCallerPort } from "../core/rules/index.ts";
 

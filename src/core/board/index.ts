@@ -21,11 +21,15 @@ export type {
   BoardNamesGroup,
   BoardHealthGroup,
   BoardViewGroup,
+  BoardDreamWorkGroup,
+  BoardPageGroup,
 } from "./open.ts";
 export {
   BOARD_ACTIONS,
+  BOARD_COLUMNS,
   BOARD_FENCE_ORIGIN,
   BOARD_NEEDS_PRIVATE,
+  BOARD_OPEN_TARGET,
   BOARD_READY_HEADING,
   BOARD_READY_ORIGIN,
   BOARD_SLICES,
@@ -33,12 +37,15 @@ export {
   COLUMN_DOING,
   COLUMN_TODO,
   COLUMN_WAITING,
+  NEVER_OPENED,
   ORIGIN_KINDS,
+  REFUSAL_HTML_REFUSED,
   REFUSAL_LOCAL_ONLY,
   REFUSAL_NEEDS_PRIVATE,
   SESSION_BLOCK_MAX_CHARS,
   VIEW_RENDER_KIND,
   WAITING_ON,
+  columnLabel,
 } from "./constants.ts";
 export type { BoardActionAnswer, BoardActionContext, BoardActionRequest } from "./actions.ts";
 export type { BoardDreamFunctions, BoardTopicReads } from "./board-item-spec.ts";

@@ -20,6 +20,8 @@
  * is named in `problems`, so the answer can say it was ignored.
  */
 
+import { BOARD_OPEN_TARGET } from "./constants.ts";
+
 /** The surfaces "show the board" can use (design D11). */
 export const BOARD_SURFACES = Object.freeze(["auto", "vault", "html", "text"] as const);
 export type BoardSurface = (typeof BOARD_SURFACES)[number];
@@ -27,9 +29,6 @@ export type BoardSurface = (typeof BOARD_SURFACES)[number];
 /** The pages Obsidian may be asked to open for the common board (design D11.3). */
 export const BOARD_OBSIDIAN_PAGES = Object.freeze(["auto", "board", "base"] as const);
 export type BoardObsidianPage = (typeof BOARD_OBSIDIAN_PAGES)[number];
-
-/** The placeholder of `board_open_command` the target replaces. */
-export const BOARD_OPEN_TARGET = "{target}";
 
 /** Each key's environment twin and machine config name, in the pair the catalog reads. */
 const SURFACE_KEY = ["OPEN_SECOND_BRAIN_BOARD_SURFACE", "board_surface"] as const;

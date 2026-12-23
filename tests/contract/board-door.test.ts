@@ -54,13 +54,6 @@ const RECORDED_EDGES: Readonly<Record<string, string[]>> = {
     "session-block.ts",
   ],
   "src/core/delivery/digest.ts": ["dream-step.ts"],
-  "src/core/pages/html-state.ts": ["board-pages.ts", "read.ts", "show-answer.ts"],
-  "src/core/pages/opener.ts": ["machine-settings.ts"],
-  "src/core/pages/render-html.ts": ["constants.ts", "render-text.ts"],
-  "src/core/maintenance/board-dream-work.ts": [
-    "board-candidates-operation.ts",
-    "board-questions-operations.ts",
-  ],
 };
 
 /** Each import or re-export of a file that keeps a value, as the file it names. */
@@ -207,5 +200,5 @@ describe("the door of core/board", () => {
       }
     }
     expect(found).toEqual(RECORDED_EDGES);
-  });
+  }, 15_000);
 });

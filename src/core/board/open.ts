@@ -101,6 +101,25 @@ export interface BoardViewGroup
     Pick<typeof import("./projection-rows.ts"), "MARK_CONFLICT" | "MARK_LOOKS_DONE">,
     Pick<typeof import("./projection.ts"), "buildBoard"> {}
 
+/** The operations of the board in the work queue of the dream, built for the host file that registers them. */
+export interface BoardDreamWorkGroup
+  extends
+    Pick<typeof import("./board-candidates-operation.ts"), "boardCandidatesOperation">,
+    Pick<
+      typeof import("./board-questions-operations.ts"),
+      "boardRouteOperation" | "boardSameOperation"
+    > {}
+
+/** What the page of this device reads of the board: its slices, the parser of a level and the marks. */
+export interface BoardPageGroup
+  extends
+    Pick<typeof import("./read.ts"), "boardHeld" | "boardTopicFoldOf">,
+    Pick<typeof import("./render-text.ts"), "CAPTURE_HEALTH_PLACEHOLDER" | "facts">,
+    Pick<
+      typeof import("./show-answer.ts"),
+      "levelSelector" | "parseBoardLevel" | "showBoardAnswer"
+    > {}
+
 /** The groups of the handle by name. */
 export interface BoardGroups {
   readonly actions: BoardActionsGroup;
@@ -115,6 +134,8 @@ export interface BoardGroups {
   readonly names: BoardNamesGroup;
   readonly health: BoardHealthGroup;
   readonly view: BoardViewGroup;
+  readonly dreamWork: BoardDreamWorkGroup;
+  readonly page: BoardPageGroup;
 }
 
 /** The name of a group of the handle. */
@@ -141,6 +162,8 @@ export interface BoardHandle {
   names(): Promise<BoardNamesGroup>;
   health(): Promise<BoardHealthGroup>;
   view(): Promise<BoardViewGroup>;
+  dreamWork(): Promise<BoardDreamWorkGroup>;
+  page(): Promise<BoardPageGroup>;
   /** Load the named groups together and return their members in one object. */
   groups<K extends BoardGroupName>(...names: ReadonlyArray<K>): Promise<BoardGroupsOf<K>>;
 }
@@ -252,6 +275,33 @@ export function openBoard(): BoardHandle {
         MARK_CONFLICT: projectionRows.MARK_CONFLICT,
         MARK_LOOKS_DONE: projectionRows.MARK_LOOKS_DONE,
         buildBoard: projection.buildBoard,
+      };
+    },
+    async dreamWork(): Promise<BoardDreamWorkGroup> {
+      const [candidates, questions] = await Promise.all([
+        import("./board-candidates-operation.ts"),
+        import("./board-questions-operations.ts"),
+      ]);
+      return {
+        boardCandidatesOperation: candidates.boardCandidatesOperation,
+        boardRouteOperation: questions.boardRouteOperation,
+        boardSameOperation: questions.boardSameOperation,
+      };
+    },
+    async page(): Promise<BoardPageGroup> {
+      const [read, renderText, showAnswer] = await Promise.all([
+        import("./read.ts"),
+        import("./render-text.ts"),
+        import("./show-answer.ts"),
+      ]);
+      return {
+        boardHeld: read.boardHeld,
+        boardTopicFoldOf: read.boardTopicFoldOf,
+        CAPTURE_HEALTH_PLACEHOLDER: renderText.CAPTURE_HEALTH_PLACEHOLDER,
+        facts: renderText.facts,
+        levelSelector: showAnswer.levelSelector,
+        parseBoardLevel: showAnswer.parseBoardLevel,
+        showBoardAnswer: showAnswer.showBoardAnswer,
       };
     },
     async groups<K extends BoardGroupName>(...names: ReadonlyArray<K>): Promise<BoardGroupsOf<K>> {

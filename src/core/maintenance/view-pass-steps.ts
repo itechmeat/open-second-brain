@@ -6,9 +6,7 @@
  */
 
 import { requireMembers } from "../paths/index.ts";
-import { collectBetweenSteps } from "../runtime/collect-garbage.ts";
-import { processDirsEnv } from "../runtime/platform-dirs.ts";
-import { processFacts } from "../runtime/process-identity.ts";
+import { collectBetweenSteps, processDirsEnv, processFacts } from "../runtime/index.ts";
 import type { PreferenceBodies, StoreMigrationGroupsOf } from "../store-migration/index.ts";
 import type { ViewPassSteps } from "../view/index.ts";
 

@@ -14,7 +14,8 @@
 import { VAULT_ID_FIELD } from "../store/constants.ts";
 import { isAuthority } from "../store/fold.ts";
 import type { RecordBody } from "../store/envelope.ts";
-import { isUlid, newUlid } from "../store/ulid.ts";
+import { isUlid } from "../store-engine/index.ts";
+import { newUlid } from "../store/ulid.ts";
 import {
   BOARD_FIELD_GROUPS,
   BOARD_LINE_MAX_CHARS,

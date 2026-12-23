@@ -14,7 +14,7 @@ import { VaultFrozenError } from "../../../src/core/brain/freeze-marker.ts";
 import { brainManualPath } from "../../../src/core/brain/paths.ts";
 import { openPolicy, type PolicyHandle } from "../../../src/core/brain/policy/index.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
-import { applyUpgrade } from "../../../src/core/maintenance/upgrade.ts";
+import { applyUpgrade } from "../../helpers/upgrade.ts";
 import {
   holdMigrationGate,
   MigrationInProgressError,

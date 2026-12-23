@@ -55,7 +55,8 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { HOST_FILE_WRITE, atomicWriteFileSync, readHostFile } from "../../fs-atomic.ts";
-import { codexHome as resolveCodexHome, INSTALL_TARGET_ID } from "../../runtime/host-facts.ts";
+import { codexHome as resolveCodexHome } from "../../runtime/index.ts";
+import { INSTALL_TARGET_ID } from "../../paths/index.ts";
 import { hasMcpServers, removeMcpServers, upsertMcpServers } from "../grok-config.ts";
 import type { GrokMcpEntry } from "../grok-config.ts";
 import {

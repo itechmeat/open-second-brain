@@ -9,7 +9,7 @@ import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 
 import { openPulse, type PulseFold } from "../../../src/core/pulse/index.ts";
-import { isUlid } from "../../../src/core/store/ulid.ts";
+import { isUlid } from "../../../src/core/store-engine/index.ts";
 import { DEVICE } from "./dictionary.ts";
 import { PULSE_ROWS, WRONG_RESULTS } from "./matrix.ts";
 import { PROPERTY_RUNS, PROPERTY_SEED, historyArb, rowProperty } from "./properties.ts";

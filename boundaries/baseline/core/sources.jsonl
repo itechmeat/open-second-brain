@@ -22,7 +22,6 @@
 {"rule":"D1","file":"src/core/sources/provenance/capture-scope.ts","target":"src/core/rules/trust/untrusted-provenance.ts"}
 {"rule":"D1","file":"src/core/sources/provenance/page-origin.ts","target":"src/core/rules/trust/untrusted-provenance.ts"}
 {"rule":"D1","file":"src/core/sources/provenance/reach-read.ts","target":"src/core/rules/memory-pages.ts"}
-{"rule":"D1","file":"src/core/sources/research/research.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/sources/research/research.ts","target":"src/core/brain/secrets/secret-resolver.ts"}
 {"rule":"D1","file":"src/core/sources/source-cleanup-reach.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/core/sources/source-cleanup.ts","target":"src/core/brain/policy/write-gate.ts"}

@@ -173,7 +173,8 @@ describe("the leave removes the page", () => {
       expect(during.length).toBeGreaterThanOrEqual(1);
       for (const answer of during) expect(answer).toEqual({ busy: true });
       expect(heldLedger.isHeldPartitionMarked(e.storeRoot, "private")).toBe(true);
-      expect(existsSync(paths.page)).toBe(true);
+      // The private page does not wait for the staging folder.
+      expect(existsSync(paths.page)).toBe(false);
     },
   );
 });

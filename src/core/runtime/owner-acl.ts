@@ -22,11 +22,7 @@
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { resolve, win32 } from "node:path";
 
-import type {
-  OwnerProtection,
-  OwnerRestriction,
-  OwnerWarning,
-} from "../brain/secrets/owner-protection.ts";
+import type { OwnerProtection, OwnerRestriction, OwnerWarning } from "../paths/index.ts";
 
 /** How long `icacls` or `whoami` may take before the protection is reported as failed. */
 const TOOL_TIMEOUT_MS = 10_000;

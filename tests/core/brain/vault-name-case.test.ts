@@ -30,7 +30,7 @@ import { join } from "node:path";
 
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { brainManualPath } from "../../../src/core/brain/paths.ts";
-import { planUpgrade } from "../../../src/core/maintenance/upgrade.ts";
+import { planUpgrade } from "../../helpers/upgrade.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 
 let root: string;

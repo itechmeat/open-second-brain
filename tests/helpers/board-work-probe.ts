@@ -70,7 +70,8 @@ async function digestCall(): Promise<() => unknown> {
 if (import.meta.main) {
   const call = process.argv[2] === "digest" ? await digestCall() : await inputsCall();
   const before = await answerOf(call);
-  await import("../../src/core/maintenance/board-dream-work.ts");
+  const { openMaintenance } = await import("../../src/core/maintenance/index.ts");
+  await openMaintenance().board();
   const after = await answerOf(call);
   process.stdout.write(JSON.stringify({ before, after } satisfies BoardWorkAnswers));
 }

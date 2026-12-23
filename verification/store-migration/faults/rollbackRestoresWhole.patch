@@ -1,6 +1,6 @@
 --- a/src/core/store-migration/rollback.ts
 +++ b/src/core/store-migration/rollback.ts
-@@ -1207,7 +1207,7 @@
+@@ -1208,7 +1208,7 @@
          .filter((p) => !p.startsWith(`${BRAIN_ROOT_REL}/`) || p.split(/[\\/]/).includes("..")),
      ]);
      const journal = replayJournal(dir);

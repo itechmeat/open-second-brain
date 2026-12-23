@@ -1,4 +1,16 @@
 {"rule":"C2","file":"src/core/store/local-lock.ts","count":2}
 {"rule":"C2","file":"src/core/store/store-location.ts","count":2}
 {"rule":"C2","file":"src/core/store/test-isolation.ts","count":3}
+{"rule":"D1","file":"src/core/store/content-write-gates.ts","target":"src/core/runtime/platform-dirs.ts"}
+{"rule":"D1","file":"src/core/store/held-ledger.ts","target":"src/core/runtime/platform-dirs.ts"}
+{"rule":"D1","file":"src/core/store/lane-pages.ts","target":"src/core/runtime/platform-dirs.ts"}
+{"rule":"D1","file":"src/core/store/process-lock.ts","target":"src/core/runtime/process-alive.ts"}
+{"rule":"D1","file":"src/core/store/process-lock.ts","target":"src/core/runtime/process-identity.ts"}
+{"rule":"D1","file":"src/core/store/reference-privacy.ts","target":"src/core/runtime/platform-dirs.ts"}
+{"rule":"D1","file":"src/core/store/store-identity.ts","target":"src/core/runtime/platform-dirs.ts"}
+{"rule":"D1","file":"src/core/store/store-only.ts","target":"src/core/runtime/platform-dirs.ts"}
+{"rule":"D1","file":"src/core/store/store-open.ts","target":"src/core/runtime/platform-dirs.ts"}
+{"rule":"D1","file":"src/core/store/store-paths.ts","target":"src/core/runtime/platform-dirs.ts"}
+{"rule":"D1","file":"src/core/store/store-write.ts","target":"src/core/runtime/platform-dirs.ts"}
+{"rule":"D1","file":"src/core/store/vault-of-store.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"L1","file":"src/core/store/seen-shards.ts","count":1}

@@ -3,7 +3,7 @@ import { TRANSITION_IMPORT } from "./store-migration-operations.ts";
 import { testTopicStep } from "./topic-operations.ts";
 import { DREAM_GROUPS } from "./view-ports.ts";
 import { VIEW_PASS_HOST } from "../../src/core/maintenance/pulse-operations.ts";
-import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
+import { collectBetweenSteps } from "../../src/core/runtime/process-alive.ts";
 import type { DreamHost } from "../../src/core/dream/dream-types.ts";
 import { TEST_BOARD } from "./board-dream.ts";
 import { VIEW_BOARD, VIEW_PULSE } from "./pulse-operations.ts";

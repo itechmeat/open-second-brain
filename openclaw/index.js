@@ -82,11 +82,20 @@ function callerCwd() {
   const connection = storage.getStore();
   return connection === undefined ? realCwd() : connection.cwd;
 }
-var storage, realEnv, realCwd;
+var storage, realEnv, realCwd, SHARED_SESSION_ONLY_ENV;
 var init_connection_context = __esm(() => {
   storage = new AsyncLocalStorage;
   realEnv = process.env;
   realCwd = process.cwd.bind(process);
+  SHARED_SESSION_ONLY_ENV = Object.freeze([
+    "OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE",
+    "OPEN_SECOND_BRAIN_SESSION_ID",
+    "CLAUDE_CODE_SESSION_ID",
+    "OPEN_SECOND_BRAIN_SESSION_ROLE",
+    "OPEN_SECOND_BRAIN_LANE_ID",
+    "OPEN_SECOND_BRAIN_WORK_ID",
+    "VAULT_AGENT_NAME"
+  ]);
 });
 
 // src/core/fs-atomic.ts
@@ -110,6 +119,7 @@ import {
   readSync,
   realpathSync,
   renameSync,
+  rmSync,
   statSync,
   unlinkSync,
   writeSync
@@ -219,6 +229,44 @@ function withWindowsSharingRetry(op, seams, beforeAttempt) {
     }
   }
 }
+function removeTreeSync(path, seams = {}) {
+  const remove = seams.remove ?? ((p) => rmSync(p, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
+  const now = seams.now ?? (() => performance.now());
+  const deadline = now() + REMOVE_TREE_BUDGET_MS;
+  const windows = (seams.platform ?? process.platform) === "win32";
+  let delay = 10;
+  try {
+    for (;; ) {
+      let cause;
+      let held = false;
+      try {
+        remove(path);
+        if (lstatSync(path, { throwIfNoEntry: false }) === undefined)
+          return;
+      } catch (err) {
+        const code = err?.code ?? "";
+        held = windows && WINDOWS_TRANSIENT_RENAME_CODES.has(code);
+        if (code !== "ENOTEMPTY" && !held)
+          throw err;
+        cause = err;
+      }
+      if (now() + delay > deadline) {
+        if (held)
+          throw cause;
+        throw Object.assign(new Error(`${path} was not removed whole: another process keeps changing it`, { cause }), { code: "ENOTEMPTY" });
+      }
+      (seams.sleep ?? sleepSync)(delay);
+      delay = Math.min(delay * 2, 250);
+    }
+  } catch (err) {
+    if (seams.after === undefined)
+      throw err;
+    if (!(seams.after instanceof Error))
+      return;
+    seams.after.message += `
+${err instanceof Error ? err.message : String(err)}`;
+  }
+}
 function isViewPageText(text) {
   if (!VIEW_PAGE_LINE_RE.test(text))
     return false;
@@ -268,7 +316,12 @@ function atomicWriteFileSync(path, contents, opts = {}) {
   if (opts.skipIfUnchanged && isUnchanged(target, contents))
     return false;
   assertNotViewPage(target, opts.retry);
-  withTempFile(target, contents, (tmpPath) => {
+  withTempFile(target, (fd) => {
+    writeAll(fd, typeof contents === "string" ? Buffer.from(contents, "utf8") : contents);
+    const owner = opts.ownerForAdministrator;
+    if (owner !== undefined && fstatSync(fd).uid === 0)
+      tryChown(fd, owner.uid, owner.gid);
+  }, (tmpPath) => {
     if (expected !== undefined)
       assertExpectedBefore(target, expected);
     renameWithRetry(tmpPath, target, opts.retry, opts.beforeRename);
@@ -424,7 +477,7 @@ function withTempFile(target, contents, commit, access, flushDir, exactMode = fa
     throw err;
   }
 }
-var HOST_FILE_WRITE, PRIVATE_MODE = 384, LINK_CHAIN_LIMIT = 40, LINK_SEPARATOR, WINDOWS_TRANSIENT_RENAME_CODES, WINDOWS_RENAME_RETRY_BUDGET_MS = 2000, VIEW_PAGE_LINE_RE, FENCE_LINE_RE, ViewPageWriteError, NO_PAGE_CODES, COPY_CHUNK_BYTES, FILE_DRIFT_CODE = "FILE_DRIFT", FileDriftError, FILE_EXISTS_CODE = "EEXIST", NAME_MAX_BYTES = 255;
+var HOST_FILE_WRITE, PRIVATE_MODE = 384, LINK_CHAIN_LIMIT = 40, LINK_SEPARATOR, WINDOWS_TRANSIENT_RENAME_CODES, WINDOWS_RENAME_RETRY_BUDGET_MS = 2000, REMOVE_TREE_BUDGET_MS = 2000, VIEW_PAGE_LINE_RE, FENCE_LINE_RE, ViewPageWriteError, NO_PAGE_CODES, COPY_CHUNK_BYTES, FILE_DRIFT_CODE = "FILE_DRIFT", FileDriftError, FILE_EXISTS_CODE = "EEXIST", NAME_MAX_BYTES = 255;
 var init_fs_atomic = __esm(() => {
   HOST_FILE_WRITE = Object.freeze({
     followLink: true,
@@ -719,7 +772,7 @@ var init_frontmatter_block = __esm(() => {
   FRONTMATTER_RE = /^---[^\S\n]*\n([\s\S]*?)\n---\s*\n?/;
   EMPTY_FRONTMATTER_RE = /^---[^\S\n]*\n---[^\S\n]*(?:\n|$)(?=$|[^\S\n]*(?:\n|$))/;
   FRONTMATTER_KEY_RE = new RegExp(`^${FRONTMATTER_KEY_PATTERN}$`);
-  KEY_VALUE_RE = new RegExp(`^(${FRONTMATTER_KEY_PATTERN})\\s*:\\s*(.*?)\\s*$`);
+  KEY_VALUE_RE = new RegExp(`^(${FRONTMATTER_KEY_PATTERN})\\s*:\\s*(?!\\s)((?:\\S|\\S.*\\S)?)\\s*$`);
 });
 
 // src/core/paths/transport-reach.ts
@@ -1189,12 +1242,13 @@ function compareFiles(found, whole) {
     closeSync2(one);
   }
 }
-var NONBLOCK, NOFOLLOW, CHUNK_BYTES, COMPARE_CHUNK_BYTES;
+var NONBLOCK, NOFOLLOW, CHUNK_BYTES, COMPARE_CHUNK_BYTES, READ_NO_FOLLOW_FLAGS;
 var init_regular_file = __esm(() => {
   NONBLOCK = constants3.O_NONBLOCK ?? 0;
   NOFOLLOW = constants3.O_NOFOLLOW ?? 0;
   CHUNK_BYTES = 1024 * 1024;
   COMPARE_CHUNK_BYTES = 1024 * 1024;
+  READ_NO_FOLLOW_FLAGS = constants3.O_RDONLY | (constants3.O_NOFOLLOW ?? 0);
 });
 
 // src/core/fs/repository-root.ts
@@ -1681,14 +1735,9 @@ var init_normalize = __esm(() => {
 // src/core/text/iso-time.ts
 var init_iso_time = () => {};
 
-// src/core/text/scoped-key.ts
-var init_scoped_key = () => {};
-
 // src/core/text/slug.ts
 var SLUG_FALLBACK_PREFIX = "unnamed", SLUG_FALLBACK_HASH_LEN = 8;
-var init_slug = __esm(() => {
-  init_scoped_key();
-});
+var init_slug = () => {};
 
 // src/core/text/plain-text.ts
 var WIKI_LINK_FORMATS, PLACEHOLDER_SEGMENTS, CODEC_ESC = "", CODEC_ESC_LITERAL, MARKER_RE;
@@ -1729,9 +1778,6 @@ var init_plain_text = __esm(() => {
 // src/core/text/session-stamp.ts
 var init_session_stamp = () => {};
 
-// src/core/text/session-scope.ts
-var init_session_scope = () => {};
-
 // src/core/text/tags.ts
 var TAG_VALUE_CLASS = "\\p{L}\\p{N}_\\-/", TAG_VALUE_SOURCE, TAG_VALUE_GUARDS, TAG_RE, TAG_VALUE_RE;
 var init_tags = __esm(() => {
@@ -1739,11 +1785,6 @@ var init_tags = __esm(() => {
   TAG_VALUE_GUARDS = `(?!/)(?!\\p{Nd}+(?![${TAG_VALUE_CLASS}]))`;
   TAG_RE = new RegExp(`(^|[^\\w/])#${TAG_VALUE_GUARDS}(${TAG_VALUE_SOURCE})`, "gu");
   TAG_VALUE_RE = new RegExp(`^${TAG_VALUE_GUARDS}${TAG_VALUE_SOURCE}$`, "u");
-});
-
-// src/core/text/tag-value.ts
-var init_tag_value = __esm(() => {
-  init_tags();
 });
 
 // src/core/text/chunk-tokens.ts
@@ -1860,6 +1901,7 @@ var TOKEN_STOPWORDS;
 var init_similarity = __esm(() => {
   TOKEN_STOPWORDS = new Set;
 });
+
 // src/core/text/index.ts
 var init_text = __esm(() => {
   init_citation_markers();
@@ -1867,13 +1909,10 @@ var init_text = __esm(() => {
   init_nearest_name();
   init_normalize();
   init_iso_time();
-  init_scoped_key();
   init_slug();
   init_plain_text();
   init_session_stamp();
-  init_session_scope();
   init_tags();
-  init_tag_value();
   init_chunk_tokens();
   init_semver();
   init_untrusted_source();
@@ -8049,9 +8088,16 @@ function prepareRecords(input) {
   const conflicts = [...delivered.entries()].filter(([, texts]) => texts.size > 1).map(([id, texts]) => ({ id, versions: texts.size })).toSorted((a, b) => compareKeys(a.id, b.id));
   return { records, duplicates, conflicts, pending };
 }
+var RECONCILIATION_OUTCOME, RECONCILIATION_OUTCOMES;
 var init_prepare = __esm(() => {
   init_integrity();
   init_envelope();
+  RECONCILIATION_OUTCOME = Object.freeze({
+    complete: "complete",
+    partial: "partial",
+    contradicted: "contradicted"
+  });
+  RECONCILIATION_OUTCOMES = Object.freeze(Object.values(RECONCILIATION_OUTCOME));
 });
 
 // src/core/store-engine/blob-read.ts
@@ -9326,7 +9372,6 @@ function newUlid(nowMs = Date.now()) {
 }
 var ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ", TIME_CHARS = 10, RANDOM_CHARS = 16, MAX_TIME, lastTime = -1, lastRandom;
 var init_ulid = __esm(() => {
-  init_store_engine();
   MAX_TIME = 2 ** 48 - 1;
   lastRandom = [];
 });
@@ -9604,7 +9649,7 @@ function identityAt2(path) {
 }
 var init_relocation_target = __esm(() => {
   init_constants();
-  init_ulid();
+  init_store_engine();
 });
 
 // src/core/store/store-paths.ts
@@ -9780,9 +9825,6 @@ function nativeStorePath(path) {
   const plain = !path.split(/[\\/]/).some((part) => part === "." || part === "..");
   return isAbsolute8(path) && normalize(path) === path && fullyQualified && plain ? path : resolve16(path);
 }
-function partitionDir2(root, partition) {
-  return join25(root, partition);
-}
 function blobPath2(partitionRoot, sha) {
   if (!SHA256_RE3.test(sha))
     throw new Error(`"${sha}" is not a sha256 hex digest`);
@@ -9807,7 +9849,7 @@ function pendingBlobStampLines(root, identities) {
     const slashAt = identity.indexOf("/");
     const partition = identity.slice(0, slashAt);
     const sha = identity.slice(slashAt + 1);
-    const stamp = blobStamp(partitionDir2(root, partition), sha);
+    const stamp = blobStamp(partitionDir(root, partition), sha);
     if (stamp === "absent")
       lines += `blob ${identity}=absent
 `;
@@ -9824,7 +9866,6 @@ var init_store_paths = __esm(() => {
   init_constants();
   init_store_engine();
   init_relocation_target();
-  init_ulid();
   StoreRootInsideVaultError = class StoreRootInsideVaultError extends Error {
     root;
     vault;
@@ -10060,7 +10101,7 @@ function readStoreId2(dir) {
   return id;
 }
 function heldPartitions2(root) {
-  const linked = firstLinkedFolder2(vaultStoreFolders2(root, STORE_PARTITIONS.map((partition) => partitionDir2(root, partition))));
+  const linked = firstLinkedFolder2(vaultStoreFolders2(root, STORE_PARTITIONS.map((partition) => partitionDir(root, partition))));
   if (linked !== null)
     throw new LinkedVaultStoreFolderError(linked);
   if (statSync13(root, { throwIfNoEntry: false })?.isDirectory() === false) {
@@ -10068,7 +10109,7 @@ function heldPartitions2(root) {
   }
   const ids = new Map;
   for (const partition of STORE_PARTITIONS) {
-    const id = readStoreId2(partitionDir2(root, partition));
+    const id = readStoreId2(partitionDir(root, partition));
     if (id !== null)
       ids.set(partition, id);
   }
@@ -10089,7 +10130,6 @@ var init_store_inspect = __esm(() => {
   init_constants();
   init_safe_fs2();
   init_store_paths();
-  init_ulid();
 });
 
 // src/core/lock-wait-allowance.ts
@@ -10580,7 +10620,7 @@ function monthOf2(rel) {
   return rel.slice(rel.lastIndexOf("/") + 1).slice(0, 7);
 }
 function retiredDevices2(storeRoot, dirs) {
-  const sharedRoot = partitionDir2(storeRoot, "shared");
+  const sharedRoot = partitionDir(storeRoot, "shared");
   const records = [];
   try {
     for (const shard of listShards2(sharedRoot, { stream: "settings" })) {
@@ -10852,7 +10892,7 @@ function streamPrefix2(ref) {
   return ref.ledger !== undefined ? `${ref.stream}/${ref.ledger}` : ref.stream;
 }
 function readStreamRecordsEngineAdapter(root, partition, ref, options) {
-  const partitionRoot = partitionDir2(root, partition);
+  const partitionRoot = partitionDir(root, partition);
   let listed;
   try {
     listed = listShards2(partitionRoot, ref);
@@ -10958,7 +10998,7 @@ function readStreamRecords2(root, partition, ref, options = {}) {
     if (delegated !== null)
       return delegated;
   }
-  const partitionRoot = partitionDir2(root, partition);
+  const partitionRoot = partitionDir(root, partition);
   const records = [];
   const unreadable = [];
   const pendingBlobs = [];
@@ -11301,7 +11341,7 @@ function storeAt(root) {
   if (known !== null && storeIdentityStands(known))
     return known;
   const files = STORE_PARTITIONS.map((partition) => {
-    const file = join31(partitionDir2(root, partition), STORE_IDENTITY_FILE);
+    const file = join31(partitionDir(root, partition), STORE_IDENTITY_FILE);
     return { partition, file, stamp: fileStampNow(file) };
   });
   try {
@@ -11977,9 +12017,10 @@ function processAlive(pid) {
     return error.code === "EPERM";
   }
 }
-var RUNNING_PROCESS;
+var RUNNING_PROCESS, STEP_COLLECT_MIN_RSS_BYTES;
 var init_process_alive = __esm(() => {
   RUNNING_PROCESS = Object.freeze({ pid: process.pid, processAlive });
+  STEP_COLLECT_MIN_RSS_BYTES = 256 * 1024 * 1024;
 });
 
 // src/core/runtime/process-identity.ts
@@ -13584,7 +13625,7 @@ ${options.cacheKey}`, view.token, () => readStreamRecords2(root, partition, ref,
   const pendingBlobs = [...below.pendingBlobs];
   const pendingKinds = new Map(below.pendingKinds);
   const seen = new Set(below.records.map((record) => record.id));
-  const partitionRoot = partitionDir2(root, partition);
+  const partitionRoot = partitionDir(root, partition);
   const offsets = boundaryOf(view, partition, folder);
   let shards;
   try {
@@ -13720,7 +13761,7 @@ function fingerprintOf(store) {
   for (const partition of [...store.partitions].toSorted()) {
     let shards;
     try {
-      shards = listShards2(partitionDir2(store.root, partition), EVENTS);
+      shards = listShards2(partitionDir(store.root, partition), EVENTS);
     } catch {
       parts.push(`${partition}=unlisted:${Date.now()}:${Math.random()}`);
       continue;
@@ -14677,7 +14718,7 @@ function laneFingerprintOf(store, partitions) {
   for (const partition of [...store.partitions].toSorted()) {
     if (!partitions.includes(partition))
       continue;
-    for (const shard of listShards2(partitionDir2(store.root, partition), { stream: "events" })) {
+    for (const shard of listShards2(partitionDir(store.root, partition), { stream: "events" })) {
       let stamp = "missing";
       try {
         const stat = statSync27(shard.path);
@@ -14798,7 +14839,7 @@ function incompleteFingerprint(store, shardStamp, unreadable, pendingBlobs, reco
     const slashAt = identity.indexOf("/");
     const partition = identity.slice(0, slashAt);
     const sha = identity.slice(slashAt + 1);
-    parts.push(`blob ${identity}=${blobStamp(partitionDir2(store.root, partition), sha)}`);
+    parts.push(`blob ${identity}=${blobStamp(partitionDir(store.root, partition), sha)}`);
   }
   return parts.join(`
 `);
@@ -15678,7 +15719,7 @@ function storeFor(device, context) {
   const key = `${root}\x00${device}`;
   const cached = handles.get(key);
   if (cached !== undefined && STORE_PARTITIONS.every((p) => {
-    const id = readStoreId2(partitionDir2(root, p));
+    const id = readStoreId2(partitionDir(root, p));
     return cached.partitions.has(p) ? id === cached.storeId : id === null;
   })) {
     return cached;
@@ -16954,7 +16995,6 @@ import {
   readdirSync as readdirSync8,
   readFileSync as readFileSync34,
   renameSync as renameSync4,
-  rmSync,
   statSync as statSync31,
   writeFileSync as writeFileSync8
 } from "node:fs";
@@ -16973,7 +17013,8 @@ function adoptVaultSecrets(legacy, dir, protectToOwner) {
   if (names.length === 0)
     return;
   const staging = `${dir}.adopt-${randomBytes9(8).toString("hex")}`;
-  rmSync(staging, { recursive: true, force: true });
+  removeTreeSync(staging);
+  let failure;
   try {
     ensureOwnerOnlyRoot(staging, protectToOwner);
     for (const name of names)
@@ -16984,8 +17025,11 @@ function adoptVaultSecrets(legacy, dir, protectToOwner) {
       if (!existsSync13(dir))
         throw err;
     }
+  } catch (err) {
+    failure = err;
+    throw err;
   } finally {
-    rmSync(staging, { recursive: true, force: true });
+    removeTreeSync(staging, { after: failure });
   }
 }
 function storePath(vault, protectToOwner) {
@@ -17938,7 +17982,7 @@ function machineEntry(record) {
 init_paths();
 
 // src/core/install/launcher-layout.ts
-init_platform_dirs2();
+init_paths();
 init_fs();
 import { existsSync as existsSync15, lstatSync as lstatSync15, realpathSync as realpathSync11 } from "node:fs";
 import { join as join51, relative as relative16, resolve as resolve31 } from "node:path";
@@ -17969,14 +18013,14 @@ function holdsCachePair(path) {
   return underPluginCache(path);
 }
 function launcherDir(dirs) {
-  const dir = join51(dataBaseDir2(dirs), APP_DIR_NAME, LAUNCHER_DIR_NAME);
+  const dir = join51(dataBaseDir(dirs), APP_DIR_NAME, LAUNCHER_DIR_NAME);
   return holdsCachePair(dir) ? null : dir;
 }
 function scriptOf(root, name, platform) {
   return join51(root, "scripts", launcherFileName(name, platform));
 }
 function launcherFileName(name, platform) {
-  return isWindows2({ platform }) ? `${name}.cmd` : name;
+  return isWindows({ platform }) ? `${name}.cmd` : name;
 }
 var POSIX_LINE = "Open Second Brain: the version this launcher names is not installed (%s); " + "start a session of the installed version or run its scripts/o2b install-cli";
 var WINDOWS_LINE = "Open Second Brain: the version this launcher names is not installed; " + "start a session of the installed version or run its scripts\\o2b.cmd install-cli";
@@ -17984,7 +18028,7 @@ var POSIX_UNSAFE_LINE = "Open Second Brain: this launcher's folder or pointer co
 function pointerProblem(text, platform) {
   if (Buffer.byteLength(text) > POINTER_MAX_BYTES)
     return `is longer than ${POINTER_MAX_BYTES} bytes`;
-  const windows = isWindows2({ platform });
+  const windows = isWindows({ platform });
   let line;
   if (windows) {
     const end = /\r\n|\n/.exec(text);
@@ -18014,7 +18058,7 @@ function pointerPath(text, platform) {
   return pointerProblem(text, platform) === null ? text.replace(/\r?\n$/, "") : null;
 }
 function header(platform) {
-  const lead = isWindows2({ platform }) ? "rem" : "#";
+  const lead = isWindows({ platform }) ? "rem" : "#";
   return `${lead} open-second-brain launcher format ${LAUNCHER_FORMAT}. Written by o2b install-cli and the session start; edits are overwritten.`;
 }
 var POSIX_SAY = `say() { printf '%s\\n' "$1" >&2; }`;
@@ -18123,7 +18167,7 @@ function windowsBody(name) {
 `);
 }
 function launcherScriptBody(name, platform) {
-  return isWindows2({ platform }) ? windowsBody(name) : posixBody(name);
+  return isWindows({ platform }) ? windowsBody(name) : posixBody(name);
 }
 function readLauncherFormat(dir, platform) {
   const text = readOwnRegularFile(join51(dir, launcherFileName("o2b", platform)), LAUNCHER_FILE_MAX_BYTES, { whole: true });
@@ -18152,7 +18196,7 @@ function pointerWorks(root, platform) {
 
 // src/core/install/launcher-entry-state.ts
 init_fs();
-init_platform_dirs2();
+init_paths();
 import { existsSync as existsSync16, lstatSync as lstatSync16, readlinkSync as readlinkSync6, realpathSync as realpathSync12 } from "node:fs";
 import { dirname as dirname38, join as join52, resolve as resolve32, sep as sep12 } from "node:path";
 var LAUNCHER_MARKER = "rem open-second-brain launcher -> ";
@@ -18220,7 +18264,7 @@ function windowsEntryState(file, name, launcherDir) {
   return state(o2b && underPluginCache(target) ? "cache-script" : "other");
 }
 function entryState(bindir, name, launcherDir, platform) {
-  return isWindows2({ platform }) ? windowsEntryState(join52(bindir, launcherFileName(name, "win32")), name, launcherDir) : posixEntryState(join52(bindir, name), name, launcherDir);
+  return isWindows({ platform }) ? windowsEntryState(join52(bindir, launcherFileName(name, "win32")), name, launcherDir) : posixEntryState(join52(bindir, name), name, launcherDir);
 }
 
 // src/core/install/launcher-check.ts

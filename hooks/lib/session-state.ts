@@ -26,20 +26,14 @@ import {
   type LockHandle,
   removeStaleLockSync,
 } from "../../src/core/brain/sync-lockfile.ts";
-import {
-  resolveSessionScope,
-  SESSION_SCOPE_MAX_LENGTH,
-} from "../../src/core/brain/session-scope.ts";
-import {
-  derivedDirIsSymlinked,
-  readRegularFileNoFollow,
-} from "../../src/core/derived-store-guard.ts";
+import { derivedDirIsSymlinked, readRegularFileNoFollow } from "../../src/core/fs/index.ts";
 import { atomicWriteText } from "../../src/core/fs-atomic.ts";
 import {
   assertNoMigrationInProgress,
   migrationGateRefuses,
 } from "../../src/core/migration-gate.ts";
 import { machineStateRoot } from "../../src/core/state/machine-state.ts";
+import { resolveSessionScope, SESSION_SCOPE_MAX_LENGTH } from "../../src/core/text/index.ts";
 
 /** The vault's hook-surface directory. */
 const O2B_DIR = ".open-second-brain";

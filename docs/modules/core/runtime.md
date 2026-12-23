@@ -1,0 +1,19 @@
+# Module `core/runtime`
+
+The host module of Open Second Brain that knows the process it runs in and the programs around it: the folder and environment of the caller it works for, the published facts of each supported host, the base folders of this process, the liveness and start identity of a process, the restriction of a file to its owner, and the start of programs with a deadline. It is used through its door, `src/core/runtime/index.ts`, a static door over seven light files. The names are pinned in `tests/contract/runtime-door.test.ts`, which also holds that loading the door starts no program and reads no configuration. The writer of permission warnings loads at its point of use, through the loader `loadPermissionWarnings`.
+
+The files that start a program, read the configuration or serve one command stay behind the door: `run-program.ts`, `custom-task-host.ts`, `pulse-command.ts`, `secret-invocation.ts`, `device-config.ts`, `quote-check-modes.ts`, `vault-path-field.ts` and `markdown-neutralize-mode.ts`. Commands, hooks and units that are no declared module reach them by the imports recorded in `boundaries/baseline/`; a declared module does not.
+
+Two operations arrive from the caller. The modes of the answer quote check take the two reads of the settings from the policy door, and the placing of the token map takes the two paths of that map from the door of `core/brain/secrets`. A missing one is refused with a `MissingOperationError` that names it, before anything is read or written (`tests/core/runtime/garbage-and-quote-modes.test.ts`, `tests/core/store-migration/device-config.test.ts`).
+
+## State
+
+The module owns the values that describe this process: the connection a call belongs to in `connection-context.ts`, the identity of the owner and the paths restricted already in `owner-acl.ts`, the warnings told already in `permission-warnings.ts`, and the start identity in `process-identity.ts`. None of them depends on a vault. The device configuration and the token map are files it writes for the migration of the store; their content belongs to the policy and to the secrets.
+
+## Promises
+
+1. A program gets its arguments unchanged and without a shell (`tests/core/process/run-program.test.ts`).
+2. The deadline of a program ends everything it started (`tests/core/process/run-program.test.ts`, `tests/core/runtime/custom-task-host.test.ts`).
+3. A program that cannot start is reported as not started (`tests/core/process/run-program.test.ts`).
+4. Inside a connection the folder and the environment are those of that connection, also while others are served at the same time (`tests/contract/runtime-promises.test.ts`).
+5. A limit a host does not publish is unknown, with the reason, and never unlimited (`tests/contract/runtime-promises.test.ts`).

@@ -6,7 +6,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  */
 
 import { packContext } from "../../core/delivery/context-pack.ts";
-import type { OwnerProtection } from "../../core/brain/secrets/owner-protection.ts";
+import type { OwnerProtection } from "../../core/paths/index.ts";
 import type { PlatformDirsEnv } from "../../core/paths/index.ts";
 import type { SearchGroupsOf } from "../../core/search/index.ts";
 

@@ -37,7 +37,6 @@ export {
 export { copyOwnerOnly, ensureOwnerOnlyRoot } from "./owner-copy.ts";
 export { DEVICE_TOKEN_FILE, deviceTokenStorePath } from "./device-token-path.ts";
 export { resolveMergedValue, resolveNamedSecret } from "./secret-resolver.ts";
-export type { OwnerProtection } from "./owner-protection.ts";
 export {
   mintAgentToken,
   rotateAgentToken,
@@ -53,4 +52,4 @@ export {
   McpTokenStoreError,
   ROTATION_GRACE_MS,
 } from "./token-store.ts";
-export type { SecretContext, SecretInvocation } from "./context.ts";
+export type { OwnerProtection, SecretContext, SecretInvocation } from "./context.ts";

@@ -38,9 +38,9 @@ import type { FlagsSchema } from "../../argparse.ts";
 import { CliError, fail, ok, okJson, parse, usageError } from "../helpers.ts";
 
 /** The members of the board the owner's commands use, loaded once their words are read. */
-type OwnerBoard = PulseGroupsOf<"call" | "board" | "fold" | "listing" | "owner">;
+type OwnerBoard = PulseGroupsOf<"call" | "board" | "fold" | "listing" | "owner" | "order">;
 const ownerBoard = (): Promise<OwnerBoard> =>
-  openPulse().groups("call", "board", "fold", "listing", "owner");
+  openPulse().groups("call", "board", "fold", "listing", "owner", "order");
 
 /** The fixed names of the groups an argument can name. */
 type GroupNames = Pick<

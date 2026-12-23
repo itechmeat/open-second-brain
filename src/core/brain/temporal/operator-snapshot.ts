@@ -36,7 +36,7 @@ import { buildReviewCandidates } from "../review-candidates.ts";
 import { describeManualRevisionAhead, manualRevisionAhead } from "../manifest.ts";
 import { buildTimelineIndex, type LogEntryAtReach } from "./build-index.ts";
 import { findStaleEntries } from "./stale-watch.ts";
-import type { OwnerProtection } from "../secrets/owner-protection.ts";
+import type { OwnerProtection } from "../../paths/index.ts";
 import {
   MissingOperationError,
   requirePolicyOperations,

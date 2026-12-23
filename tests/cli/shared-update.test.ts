@@ -13,7 +13,16 @@
 
 import { pathsBeside } from "../../src/core/serving/index.ts";
 import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 import { resolveMcpLaunch } from "../../src/cli/dispatch.ts";
@@ -47,10 +56,24 @@ afterEach(async () => {
   // oxlint-disable-next-line no-await-in-loop -- each in turn
   for (const s of servers.splice(0)) await s.drain();
   for (const l of locks.splice(0)) l.release();
+  for (const folder of long.splice(0)) rmSync(folder, { recursive: true, force: true });
 });
 
+/** The root of the short temporary folders; the runtime folder's length decides a hand-over socket. */
+const SHORT_TEMP_ROOT = "/tmp/o2b-";
+
+/** Folders a test made outside the temporary folder of the run. */
+const long: string[] = [];
+
+/** A short folder under `SHORT_TEMP_ROOT`, removed after the test. */
+function shortTempDir(suffix: string): string {
+  const dir = realpathSync(mkdtempSync(`${SHORT_TEMP_ROOT}${suffix}`));
+  long.push(dir);
+  return dir;
+}
+
 function runtimeDir(): string {
-  const run = join(mkTemp("o2b-shared-update-"), "run");
+  const run = join(shortTempDir("shared-update-"), "run");
   const dir = join(run, "open-second-brain");
   mkdirSync(dir, { recursive: true });
   chmodSync(dir, 0o700);
@@ -114,6 +137,9 @@ async function startAt(
   servers.push(handle);
   return { handle, socket };
 }
+
+/** What a key's socket adds to the runtime folder. */
+const KEY_SOCKET = "/open-second-brain/s-9999999999999999.sock";
 
 const config = (): string => process.env["OPEN_SECOND_BRAIN_CONFIG"] ?? "";
 
@@ -260,6 +286,77 @@ describe.skipIf(!posix)("o2b update and the shared MCP process", () => {
     expect(await old.handle.done).toBe("drained");
     servers.splice(0);
     expect(readdirSync(dir)).toEqual([]);
+  });
+
+  test("a process that handed over where its own socket name is too long to bind keeps its files", async () => {
+    // A short folder of its own: a temporary folder may be too long for this alone (macOS).
+    const base = shortTempDir("");
+    // The key's socket is bound; the longer name of a hand-over is not.
+    const run = join(base, "r".repeat(100 - base.length - 1 - KEY_SOCKET.length));
+    const dir = join(run, "open-second-brain");
+    mkdirSync(dir, { recursive: true });
+    chmodSync(dir, 0o700);
+    const old = await startAt(run, "9999999999999999", "0.0.1");
+    expect(old.socket.length).toBe(100);
+    const files = ["lock", "log"].map((ext) => join(dir, `s-9999999999999999.${ext}`));
+    writeFileSync(files[1]!, "a log\n");
+    const session = await openShared(
+      old.socket,
+      helloFor({
+        root: SHARED_CODE_ROOT,
+        version: "0.0.1",
+        cwd: mkTemp("o2b-shared-update-cwd-"),
+        env: { ...process.env },
+      }),
+    );
+    clients.push(session);
+    await old.handle.handOver();
+    locks.splice(0);
+    const update = await sharedUpdateStep(
+      {
+        configPath: config(),
+        env: { XDG_RUNTIME_DIR: run },
+        running: SERVER_VERSION,
+        dryRun: false,
+        startWatch: async () => null,
+      },
+      SHARED_OPS,
+    );
+    expect((await session.request("still/here"))["result"]).toEqual({ method: "still/here" });
+    expect(update.removed).toEqual([]);
+    expect(files.map((file) => existsSync(file))).toEqual([true, true]);
+    expect(update.detail).toContain("too long");
+  });
+
+  test("a process id is taken as long as its system gives one, no longer", async () => {
+    // The usual temporary folder of macOS for a user id of four digits: a
+    // hand-over with a process id of five digits can be bound, one of seven not.
+    const base = shortTempDir("");
+    const rest = 102 - base.length - 1 - KEY_SOCKET.length - ".h12345".length;
+    const run = join(base, "r".repeat(rest));
+    const dir = join(run, "open-second-brain");
+    mkdirSync(dir, { recursive: true });
+    chmodSync(dir, 0o700);
+    const lock = join(dir, "s-9999999999999999.lock");
+    for (const [platform, kept] of [
+      ["linux", true],
+      ["darwin", false],
+    ] as const) {
+      writeFileSync(lock, "");
+      // oxlint-disable-next-line no-await-in-loop -- one system after the other
+      await sharedUpdateStep(
+        {
+          configPath: config(),
+          env: { XDG_RUNTIME_DIR: run },
+          running: SERVER_VERSION,
+          dryRun: false,
+          startWatch: async () => null,
+          platform,
+        },
+        SHARED_OPS,
+      );
+      expect([platform, existsSync(lock)]).toEqual([platform, kept]);
+    }
   });
 
   test("a start lock a forwarder holds keeps its key's files while its process starts", async () => {

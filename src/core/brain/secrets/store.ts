@@ -19,14 +19,13 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
-  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 
-import { renameWithRetry } from "../../fs-atomic.ts";
+import { removeTreeSync, renameWithRetry } from "../../fs-atomic.ts";
 import { appendAuditRecord } from "../../reliability/audit.ts";
 import { SECRET_CUSTODY_AUDIT_DIR } from "../audit-dirs.ts";
 import { brainDirsForWrite } from "../paths.ts";
@@ -121,7 +120,8 @@ function adoptVaultSecrets(legacy: string, dir: string, protectToOwner: OwnerPro
   const names = readdirSync(legacy).filter((name) => statSync(join(legacy, name)).isFile());
   if (names.length === 0) return;
   const staging = `${dir}.adopt-${randomBytes(8).toString("hex")}`;
-  rmSync(staging, { recursive: true, force: true });
+  removeTreeSync(staging);
+  let failure: unknown;
   try {
     ensureOwnerOnlyRoot(staging, protectToOwner);
     for (const name of names)
@@ -131,8 +131,11 @@ function adoptVaultSecrets(legacy: string, dir: string, protectToOwner: OwnerPro
     } catch (err) {
       if (!existsSync(dir)) throw err;
     }
+  } catch (err) {
+    failure = err;
+    throw err;
   } finally {
-    rmSync(staging, { recursive: true, force: true });
+    removeTreeSync(staging, { after: failure });
   }
 }
 

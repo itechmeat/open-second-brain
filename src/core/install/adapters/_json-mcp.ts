@@ -27,7 +27,7 @@ import {
 } from "../../fs-atomic.ts";
 import { renderUnifiedDiff } from "../../diff.ts";
 import { redactStructured } from "../../redactor.ts";
-import type { InstallTargetId } from "../../runtime/host-facts.ts";
+import type { InstallTargetId } from "../../paths/index.ts";
 import { handshakeNote, probeHost, probeRefutedVerdict, probeRefutes } from "../host-probe.ts";
 import {
   mergeMcpServers,

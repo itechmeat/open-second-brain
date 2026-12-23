@@ -12,7 +12,12 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 
-import { boardHtmlPath, BOARD_HTML_REFRESH_MIN_MS } from "../pages/html-paths.ts";
+import {
+  BOARD_HTML_REFRESH_MIN_MS,
+  boardHtmlPath,
+  openPages,
+  pulsePageHost,
+} from "../pages/index.ts";
 import {
   discoverConfig,
   PULSE_COMMAND_TIMEOUT_MS,
@@ -37,9 +42,8 @@ import type {
   PulseSettingsOperations,
   PulseViewOperations,
 } from "../pulse/index.ts";
-import { pulsePageHost } from "../pages/pulse/watch-state.ts";
 import { MissingOperationError } from "../paths/index.ts";
-import { processAlive } from "../runtime/process-alive.ts";
+import { processAlive } from "../runtime/index.ts";
 import { inspectStore, type StoreHandle } from "../store/store-open.ts";
 import { deviceStateDirFor, resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import type {
@@ -83,9 +87,11 @@ export function boardPageStep(refreshBoardHtml: BoardPageRefresh): BoardPageStep
  * page: a pass without a page loads nothing. The fold of the topics the
  * page is drawn with is loaded beside it.
  *
- * The loader never rejects: what fails here, the store's look or the load,
- * is rethrown by the step's own refresh, inside the guard of the pass, which
- * reports the error it reports for a publisher that fails.
+ * What fails here, the store's look or the load, is rethrown by the step's
+ * own refresh, inside the guard of the pass, which reports the error it
+ * reports for a publisher that fails. An operation left out is the one
+ * rejection of the loader: no pass repairs it, so the caller hears its name
+ * before the pass.
  */
 const BOARD_PAGE_LOADER: BoardPageStepLoader = {
   load: async (configPath) => {
@@ -95,7 +101,7 @@ const BOARD_PAGE_LOADER: BoardPageStepLoader = {
       if (found === null || readDeviceId(configPath) === null) return null;
       const page = boardHtmlPath({ deviceStateDir: deviceStateDirFor(found.storeId) });
       if (!existsSync(page)) return null;
-      const { boardPages } = await import("../pages/html-state.ts");
+      const { boardPages } = await openPages().boardPage();
       const { openTopics } = await import("../topics/index.ts");
       const topics = await openTopics().fold();
       const { refreshBoardHtml } = boardPages();
@@ -106,6 +112,7 @@ const BOARD_PAGE_LOADER: BoardPageStepLoader = {
         }),
       );
     } catch (error) {
+      if (error instanceof MissingOperationError) throw error;
       const failure = error instanceof Error ? error : new Error(String(error));
       return boardPageStep(() => {
         throw failure;
@@ -149,7 +156,7 @@ export const PULSE_HOST_FACTS: PulseHostFacts = Object.freeze({
   repositoryRootNameBefore,
   // Loaded when a transcript is looked for: no hook that renders the board needs it.
   claudeSessionRoots: async (input) => {
-    const { resolveSessionRootsFor, SESSION_RUNTIME_ID } = await import("../runtime/host-facts.ts");
+    const { resolveSessionRootsFor, SESSION_RUNTIME_ID } = await import("../runtime/index.ts");
     return resolveSessionRootsFor(SESSION_RUNTIME_ID.claudeCode, input).map((root) => root.path);
   },
   alive: processAlive,

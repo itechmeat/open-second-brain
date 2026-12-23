@@ -45,7 +45,7 @@ import {
 } from "../../audit/attestation/store-facts.ts";
 import { acquireLockSyncWithRetry, ingestLockRemedy } from "../../brain/sync-lockfile.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
-import { processDirsEnv } from "../../runtime/platform-dirs.ts";
+import { processDirsEnv } from "../../runtime/index.ts";
 import { machineStatePath } from "../../state/machine-state.ts";
 import { dualWrite, type DualWriteRecord } from "../../store/dual-write.ts";
 import { withLocalLock } from "../../store/local-lock.ts";

@@ -41,16 +41,16 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { deviceTokenStorePath } from "../brain/secrets/device-token-path.ts";
-import type { OwnerProtection } from "../paths/index.ts";
+import type { deviceTokenStorePath, tokenStorePath } from "../brain/secrets/index.ts";
+import { requireMembers, type OwnerProtection } from "../paths/index.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { restrictToOwner } from "./owner-acl.ts";
-import { tokenStorePath } from "../brain/secrets/store.ts";
 import { discoverConfig, privateConfigMode } from "../config.ts";
 import {
   atomicCopyFileSync,
   atomicWriteFileSync,
   isFileAlreadyExists,
+  removeTreeSync,
   renameWithRetry,
 } from "../fs-atomic.ts";
 
@@ -58,6 +58,12 @@ const TOKEN_COPY_NOTE = "device-tokens.json";
 
 const sha256 = (path: string): string =>
   createHash("sha256").update(readFileSync(path)).digest("hex");
+
+/** Where the token map of a vault and its copy on this device lie, from the door of the secrets. */
+export interface TokenMapPaths {
+  readonly tokenStorePath: typeof tokenStorePath;
+  readonly deviceTokenStorePath: typeof deviceTokenStorePath;
+}
 
 /** What became of the vault's MCP token map. */
 export type DeviceTokenPlacement =
@@ -93,6 +99,7 @@ export function createOwnerOnly(
 ): boolean {
   if (existsSync(target)) return false;
   const staging = `${target}.place-${randomBytes(6).toString("hex")}`;
+  let failure: unknown;
   try {
     mkdirSync(staging, { recursive: true, mode: 0o700 });
     const staged = join(staging, "map.json");
@@ -118,8 +125,11 @@ export function createOwnerOnly(
         return true;
       });
     }
+  } catch (error) {
+    failure = error;
+    throw error;
   } finally {
-    rmSync(staging, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    removeTreeSync(staging, { after: failure });
   }
   return true;
 }
@@ -183,10 +193,16 @@ export function placeDeviceTokens(
   vault: string,
   configPath: string,
   migrationDir: string,
+  paths: TokenMapPaths,
 ): DeviceTokenPlacement {
-  const source = tokenStorePath(vault, restrictToOwner);
+  requireMembers(
+    paths,
+    ["tokenStorePath", "deviceTokenStorePath"],
+    "the placing of the MCP token map",
+  );
+  const source = paths.tokenStorePath(vault, restrictToOwner);
   if (!existsSync(source)) return { status: "none" };
-  const target = deviceTokenStorePath(configPath);
+  const target = paths.deviceTokenStorePath(configPath);
   const noted = readTokenNote(migrationDir);
   let aside: string | null = null;
   if (existsSync(target)) {
@@ -254,8 +270,8 @@ export function placeDeviceTokens(
 /** Replace `target` with the bytes of `source`, owner-only, through a temp name. */
 function writeOwnerOnlyOver(source: string, target: string): void {
   const temp = `${target}.rollback-${randomBytes(6).toString("hex")}`;
-  createOwnerOnly(source, temp, restrictToOwner);
   try {
+    createOwnerOnly(source, temp, restrictToOwner);
     renameWithRetry(temp, target);
   } finally {
     rmSync(temp, { force: true });

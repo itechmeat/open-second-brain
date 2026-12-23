@@ -449,10 +449,11 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
   "src/core/fs-atomic.ts": {
     categories: [C.sharedWriterItself],
-    calls: ["linkSync", "renameSync", "unlinkSync", "writeSync"],
+    calls: ["linkSync", "renameSync", "rmSync", "unlinkSync", "writeSync"],
     reason:
       "this module IS the atomic-write pipeline every other site routes through; " +
-      "the raw calls are its implementation of temp-file plus link(2)/rename(2).",
+      "the raw calls are its implementation of temp-file plus link(2)/rename(2), " +
+      "and of the recursive removal that looks whether the folder is gone.",
   },
   "src/core/vault.ts": {
     categories: [C.sharedWriterItself],
@@ -1398,12 +1399,14 @@ interface FsImports {
  * `renameWithRetry` from `src/core/fs-atomic.ts` is `renameSync` retried
  * through transient Windows sharing violations: the same lifecycle move,
  * so it is counted under the `node:fs` name it wraps. `unlinkWithRetry`
- * is `unlinkSync` under the same retry.
+ * is `unlinkSync` under the same retry, and `removeTreeSync` is a recursive
+ * `rmSync` that looks whether it worked.
  */
 const FS_WRAPPER_IMPORT_RE = /import\s*\{([^}]*)\}\s*from\s*["'][^"']*\/fs-atomic(?:\.ts)?["']/g;
 const FS_WRAPPER_ALIASES: ReadonlyMap<string, string> = new Map([
   ["renameWithRetry", "renameSync"],
   ["unlinkWithRetry", "unlinkSync"],
+  ["removeTreeSync", "rmSync"],
 ]);
 
 /** What this module actually imported from `node:fs` / `node:fs/promises`. */

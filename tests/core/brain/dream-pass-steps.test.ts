@@ -28,7 +28,7 @@ import {
 } from "../../../src/core/dream/dream-types.ts";
 import { MissingOperationError } from "../../../src/core/paths/index.ts";
 import { dreamPassHost } from "../../../src/core/upkeep/maintenance/dream-pass-steps.ts";
-import { collectBetweenSteps } from "../../../src/core/runtime/collect-garbage.ts";
+import { collectBetweenSteps } from "../../../src/core/runtime/process-alive.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import * as queuePass from "../../../src/core/dream/queue/pass.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";

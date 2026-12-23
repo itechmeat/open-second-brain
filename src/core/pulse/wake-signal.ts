@@ -17,9 +17,14 @@ const IS_WINDOWS = process.platform === "win32";
 /** The byte a poke writes. */
 const WAKE_BYTE = Buffer.from([1]);
 
+/** The board's own folder inside the device-local state `deviceStateDir`. */
+export function pulseStateFolder(deviceStateDir: string): string {
+  return join(deviceStateDir, PULSE_STATE_DIR);
+}
+
 /** The channel of the board whose device-local state is `deviceStateDir`. */
 export function pulseWakePath(deviceStateDir: string): string {
-  if (!IS_WINDOWS) return join(deviceStateDir, PULSE_STATE_DIR, PULSE_WAKE_FILE);
+  if (!IS_WINDOWS) return join(pulseStateFolder(deviceStateDir), PULSE_WAKE_FILE);
   const id = createHash("sha256").update(deviceStateDir, "utf8").digest("hex").slice(0, 24);
   return `\\\\.\\pipe\\open-second-brain-pulse-wake-${id}`;
 }

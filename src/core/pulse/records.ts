@@ -24,7 +24,7 @@
  */
 
 import { scopedRuleKey } from "../text/index.ts";
-import { isUlid } from "../store/ulid.ts";
+import { isUlid } from "../store-engine/index.ts";
 import {
   PULSE_ADOPT_KIND,
   PULSE_ANSWER_KIND,

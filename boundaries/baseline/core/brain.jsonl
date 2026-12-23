@@ -8,6 +8,7 @@
 {"rule":"D1","file":"src/core/brain/authored-at-backfill.ts","target":"src/core/rules/signal-state.ts"}
 {"rule":"D1","file":"src/core/brain/config-template.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/core/brain/config-template.ts","target":"src/core/rules/scoped-rules.ts"}
+{"rule":"D1","file":"src/core/brain/dedup-index-cache.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"src/core/brain/deep-synthesis.ts","target":"src/core/claims/entities/index-builder.ts"}
 {"rule":"D1","file":"src/core/brain/deep-synthesis.ts","target":"src/core/claims/truth/contamination.ts"}
 {"rule":"D1","file":"src/core/brain/delivery-shaping.ts","target":"src/core/brain/policy/untrusted-source.ts"}
@@ -18,7 +19,6 @@
 {"rule":"D1","file":"src/core/brain/document-retire.ts","target":"src/core/brain/policy/write-gate.ts"}
 {"rule":"D1","file":"src/core/brain/document-retire.ts","target":"src/core/rules/write-disposition.ts"}
 {"rule":"D1","file":"src/core/brain/explorer.ts","target":"src/core/brain/portability/export.ts"}
-{"rule":"D1","file":"src/core/brain/explorer.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/brain/explorer.ts","target":"src/core/brain/secrets/secret-ref.ts"}
 {"rule":"D1","file":"src/core/brain/explorer.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/core/brain/explorer.ts","target":"src/core/rules/preference.ts"}
@@ -29,6 +29,7 @@
 {"rule":"D1","file":"src/core/brain/export-transcripts.ts","target":"src/core/brain/sessions/types.ts"}
 {"rule":"D1","file":"src/core/brain/gitignore-guard.ts","target":"src/core/install/managed-block.ts"}
 {"rule":"D1","file":"src/core/brain/idea-discovery.ts","target":"src/core/rules/memory-pages.ts"}
+{"rule":"D1","file":"src/core/brain/idempotency-ledger.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"src/core/brain/import-claude-memory.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/core/brain/import-claude-memory.ts","target":"src/core/brain/policy/defaults.ts"}
 {"rule":"D1","file":"src/core/brain/import-claude-memory.ts","target":"src/core/rules/preference-page-write.ts"}
@@ -64,7 +65,7 @@
 {"rule":"D1","file":"src/core/brain/review-candidates.ts","target":"src/core/rules/retire-siblings.ts"}
 {"rule":"D1","file":"src/core/brain/review-candidates.ts","target":"src/core/upkeep/page-lint.ts"}
 {"rule":"D1","file":"src/core/brain/runtime-notices.ts","target":"src/core/brain/policy/config-exports.ts"}
-{"rule":"D1","file":"src/core/brain/runtime-notices.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/brain/runtime-notices.ts","target":"src/core/runtime/process-identity.ts"}
 {"rule":"D1","file":"src/core/brain/runtime-notices.ts","target":"src/core/store-migration/auto-removal-notice.ts"}
 {"rule":"D1","file":"src/core/brain/runtime-notices.ts","target":"src/core/store-migration/auto-report.ts"}
 {"rule":"D1","file":"src/core/brain/runtime-notices.ts","target":"src/core/store-migration/auto-state.ts"}
@@ -75,18 +76,22 @@
 {"rule":"D1","file":"src/core/brain/sdk.ts","target":"src/core/brain/portability/export.ts"}
 {"rule":"D1","file":"src/core/brain/sdk.ts","target":"src/core/brain/portability/graph.ts"}
 {"rule":"D1","file":"src/core/brain/sdk.ts","target":"src/core/brain/portability/okf.ts"}
+{"rule":"D1","file":"src/core/brain/sdk.ts","target":"src/core/runtime/markdown-neutralize-mode.ts"}
+{"rule":"D1","file":"src/core/brain/sdk.ts","target":"src/core/runtime/permission-warnings.ts"}
+{"rule":"D1","file":"src/core/brain/sdk.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"src/core/brain/semantics-backfill.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/core/brain/semantics-backfill.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"src/core/brain/session-checkpoint.ts","target":"src/core/rules/signal.ts"}
 {"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/board/read.ts"}
 {"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/board/session-paths.ts"}
-{"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/brain/sessions/dream-transcript.ts"}
 {"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/brain/sessions/head.ts"}
 {"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/brain/sessions/registry.ts"}
 {"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/brain/sessions/types.ts"}
 {"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/brain/sessions/validate-feedback.ts"}
 {"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/claims/fact-extract.ts"}
+{"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/maintenance/board-store.ts"}
+{"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/project-history/git/reader.ts"}
 {"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/rules/capture-boundary.ts"}
 {"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/rules/signal.ts"}
 {"rule":"D1","file":"src/core/brain/session-recall.ts","target":"src/core/brain/policy/config-exports.ts"}
@@ -202,7 +207,6 @@
 {"rule":"L4","file":"src/core/brain/vault-seed.ts","count":1}
 {"rule":"L4","file":"src/core/brain/wikilink.ts","count":1}
 {"rule":"L4","file":"src/core/brain/yaml-parse.ts","count":1}
-{"rule":"R4","file":"hooks/answer-quote-check.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/deep-synthesis.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/document-retire.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/idea-discovery.ts","target":"src/core/brain/time.ts"}

@@ -9,10 +9,13 @@
  * receives its repository folder and its vault as parameters.
  */
 
-/** The repository group: the bounded reads of a repository's place and layout. */
+/** The repository group: the bounded reads of a repository's place, its layout and the state of a store kept in it. */
 export interface ProjectHistoryRepositoryGroup extends Pick<
   typeof import("./git/reader.ts"),
-  "GIT_PROBE_TIMEOUT_MS" | "readGitRepositoryLayout" | "readGitWorkspaceIdentity"
+  | "GIT_PROBE_TIMEOUT_MS"
+  | "derivedStoreGitState"
+  | "readGitRepositoryLayout"
+  | "readGitWorkspaceIdentity"
 > {}
 
 /** The history group: the ingest of commits and tags, their records and the decisions they state. */
@@ -88,6 +91,7 @@ export function openProjectHistory(): ProjectHistoryHandle {
       const reader = await import("./git/reader.ts");
       return {
         GIT_PROBE_TIMEOUT_MS: reader.GIT_PROBE_TIMEOUT_MS,
+        derivedStoreGitState: reader.derivedStoreGitState,
         readGitRepositoryLayout: reader.readGitRepositoryLayout,
         readGitWorkspaceIdentity: reader.readGitWorkspaceIdentity,
       };

@@ -74,6 +74,7 @@ import { forgetMachineStateCache } from "../src/core/state/machine-state.ts";
 import { dualWriteStatusPath } from "../src/core/store/store-paths.ts";
 import { storeWriteStatusPath } from "../src/core/store/store-write.ts";
 import { TEST_PRELOAD_ENV } from "../src/core/store/test-isolation.ts";
+import { removeCompileCache } from "./helpers/compile-cache-removal.ts";
 import { installInflightRecorder } from "./helpers/inflight-recorder.ts";
 import { envLeak, guardedEnv } from "./helpers/env-leak-guard.ts";
 import { handOff } from "./helpers/preload-handoff.ts";
@@ -396,13 +397,20 @@ if (process.platform === "win32") {
 // a machine with copilot installed (none on CI, where the probe skips as
 // binary-missing) the run then failed blaming a temp entry no test minted.
 // The foreign runtime honors Node's own variable, so the suite points the
-// cache at a root of its own with the same teardown: the write lands where
-// the leftover guard does not look, and the guard itself stays as strict as
-// it was - every other leftover still fails the run.
+// cache at a root of its own: the write lands where the leftover guard does
+// not look, and the guard itself stays as strict as it was - every other
+// leftover still fails the run.
+//
+// Bun honors the variable too and writes its cache while a process ends, so a
+// detached child can write into this root after its test, during the removal.
+// The removal waits for that a short time (`tests/helpers/compile-cache-removal.ts`).
+// The roots above hold what the product writes: a late write there is a fault
+// of the test that did not wait for it. It fails the run where `rmSync` reports
+// a folder it left, as Bun 1.5 does and Bun 1.4 does not.
 if (process.env["NODE_COMPILE_CACHE"] === undefined) {
   const nodeCacheRoot = mkdtempSync(join(tmpdir(), "o2b-test-node-compile-cache-"));
   realHomeGuard.attributeTo([nodeCacheRoot]);
-  afterAll(() => rmSync(nodeCacheRoot, REMOVE_TREE));
+  afterAll(async () => void (await removeCompileCache(nodeCacheRoot)));
   process.env["NODE_COMPILE_CACHE"] = nodeCacheRoot;
 }
 

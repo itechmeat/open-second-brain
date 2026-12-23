@@ -18,9 +18,12 @@ import { execPath } from "node:process";
 
 import { discoverConfig, resolveAgentName, VIEW_TARGET_HOST } from "../config.ts";
 import type { BoardHost, SessionHost, SessionRootsContext } from "../paths/index.ts";
-import { readGitRepositoryLayout } from "../project-history/git/reader.ts";
-import { callerEnv } from "../runtime/connection-context.ts";
-import { resolveSessionRootsFor, SESSION_RUNTIME_IDS } from "../runtime/host-facts.ts";
+import { openProjectHistory } from "../project-history/index.ts";
+import { SESSION_RUNTIME_IDS, callerEnv, resolveSessionRootsFor } from "../runtime/index.ts";
+
+// The record is read by synchronous code, so its reader of a repository is
+// loaded with this file, through the door of its module.
+const { readGitRepositoryLayout } = await openProjectHistory().repository();
 
 /** The session facts the board receives from the host. */
 export const SESSION_HOST: SessionHost = Object.freeze({
