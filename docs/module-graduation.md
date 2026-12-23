@@ -59,7 +59,7 @@ The program decides, not a forecast. One command measures a module and the load 
 ```sh
 bun run boundaries:measure -- --module <name> [--json]
 bun run boundaries:measure -- --save <dir> [--base <ref>]
-bun run boundaries:measure -- --compare <dir> [--module <name>] [--accept <file>] [--declared <n>] [--plan <moves.json>] [--raw]
+bun run boundaries:measure -- --compare <dir> [--module <name>] [--accept <file>] [--declared <n>] [--plan <moves.json>] [--raw] [--ceiling <numbers.json>]
 ```
 
 `--module` prints, for one row:
@@ -72,9 +72,11 @@ bun run boundaries:measure -- --compare <dir> [--module <name>] [--accept <file>
 - `door <file> <name> value|type` for the names that `eligible` importers take;
 - `level` with the level of a declared module and one `unmet <n> <count>` line per unmet condition of G2, or `level undeclared` for a row no declaration holds.
 
-`--save <dir>` writes the load listing (each load point of D6 with its sorted file set and its dynamic importers), the import graph with the validated shims, the report, the cycles form and the entries of `boundaries/cycle-cuts.jsonl`. With `--base <ref>` it measures the tracked files of that revision, written to a temporary tree, with the current code, and leaves the working tree untouched.
+`--save <dir>` writes the load listing (each load point of D6 with its sorted file set and its dynamic importers), the number of files of each load point and of each route in `numbers.json`, the import graph with the validated shims, the report, the cycles form and the entries of `boundaries/cycle-cuts.jsonl`. With `--base <ref>` it measures the tracked files of that revision, written to a temporary tree, with the current code, and leaves the working tree untouched.
 
 `--compare <dir>` compares the tree with a saved one. It prints an `added <point> <file>` line for each file added at an existing load point that D6 does not admit and the accept file does not list, `surplus` and `unknown` lines for what the accept file lists beyond that, a `route <point> <count> <files>` line for every load point that is new or gains a dynamic importer (only the module's own points with `--module`), the three `figure` lines, and `load points N added A removed R findings F`. Its figures are computed for both trees with the catalogue of the later one: the declared count changed by exactly `--declared` (0 by default), else a `declared changed by` line; the unlisted proposals and the proposals of the cycles form grew by none, else a `grown` line and a `new proposal` line for each proposal the saved tree lacks; and in each edge set no planned module joined a module cycle, else a `new cycle member <set> <module>` line. Before the catalogue assigns owners, every saved path that a later path succeeds (a validated shim the later tree holds at the saved path and the saved tree did not, or the move plan given with `--plan`) is read at that later path, in the saved graph and cut list too. With `--raw` nothing is admitted at an existing load point: a door and a kernel file added there are findings like any other file, a moved file counts at its later path only, and an accept file is a usage error. Exit 0 without a finding, 1 on a finding, 2 on a usage error, a saved directory it cannot read or a malformed accept file.
+
+`--ceiling <numbers.json>` also holds the counts to a file of numbers: an `above point` or `above route` line for every load point and route that loads more files than its number there, or, without a number, than in the saved tree, and the line `figure ceiling <n> above`. A route is what a command, a tool or a hook loads on the way: the files its program starts with, its own file, and what its code opens on demand, of the handle behind a door only the groups it names. The count is an upper bound, since every branch of the code is in it.
 
 The accept file is `openspec/changes/<change>/accepted-loads.json`, committed with the change: an object from load point paths to sorted lists of unique file paths. Each list equals the additions D6 does not admit at that point, exactly; an unknown point, a surplus file and a missing file are findings. The design gives the reason for every accepted set. A new load point is stated in the design from its `route` line, never in the accept file. A load point that existed and gains a dynamic importer is stated from its `route` line as well, and the files added at it that D6 does not admit are listed in the accept file like those of any other existing point.
 
@@ -90,13 +92,13 @@ The files of a row are claimed into its root by direct relocation before the row
 
 Every entry of `exceptions` takes the form M1 gives for its target, with the owner the catalogue plans for the file; the gate checks it. The rows are tested in order:
 
-| Target | `until` |
-| --- | --- |
-| A validated shim | the form the rows below give for the shim's target |
-| A file planned into this module | `this file is claimed into this module` |
-| A file planned for a module this one may import by layers and order | `<owner> claims this file and the import uses its door` |
-| A file planned for a module this one may not import by layers or order | `the import is removed` |
-| A file planned for no module | `a module claims this file and the import uses its door` |
+| Target                                                                 | `until`                                                  |
+| ---------------------------------------------------------------------- | -------------------------------------------------------- |
+| A validated shim                                                       | the form the rows below give for the shim's target       |
+| A file planned into this module                                        | `this file is claimed into this module`                  |
+| A file planned for a module this one may import by layers and order    | `<owner> claims this file and the import uses its door`  |
+| A file planned for a module this one may not import by layers or order | `the import is removed`                                  |
+| A file planned for no module                                           | `a module claims this file and the import uses its door` |
 
 A declaring part carries no entry that names a shim and none of the form `the import is removed`; `bun run boundaries:check -- --base <ref>` refuses them for a module the base does not record as declared. A file whose intended owner differs from the catalogue's is moved or re-planned first.
 
