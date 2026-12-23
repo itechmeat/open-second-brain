@@ -9881,25 +9881,10 @@ var init_ulid = __esm(() => {
 });
 
 // src/core/store/envelope.ts
-function labelProblem3(value) {
-  if (typeof value !== "string" || value.trim() === "" || value.length > MAX_LABEL_LENGTH3) {
-    return `must be a non-empty string of at most ${MAX_LABEL_LENGTH3} characters`;
-  }
-  if (/[\r\n]/.test(value))
-    return "must be one line";
-  return null;
-}
-function isRecordLabel2(value) {
-  return labelProblem3(value) === null;
-}
-var MAX_LABEL_LENGTH3 = 200, BODY_TOO_DEEP_REASON2;
 var init_envelope2 = __esm(() => {
-  init_integrity();
-  init_store_engine();
   init_store_engine();
   init_ulid();
   init_store_engine();
-  BODY_TOO_DEEP_REASON2 = `body nests deeper than ${STORE_BODY_MAX_DEPTH} levels`;
 });
 
 // src/core/store/verified-prefixes.ts
@@ -16163,7 +16148,7 @@ function appendAuditRecord(auditRoot, record, vault, options = {}) {
     store: () => {
       const written = JSON.parse(line);
       const row = { audit_dir: basename18(auditRoot), record: written };
-      const agent = isRecordLabel2(written.actor) ? written.actor : undefined;
+      const agent = isRecordLabel(written.actor) ? written.actor : undefined;
       if (options.attestsShared === true) {
         return ledgerRowRecord(DUAL_WRITE_LEDGERS.reliabilityAudit, row, "shared", agent);
       }
@@ -19213,10 +19198,19 @@ function doctor(opts) {
 }
 
 // src/openclaw/identity-reminder.ts
-import { readFileSync as readFileSync38 } from "node:fs";
+import { existsSync as existsSync19, readFileSync as readFileSync38 } from "node:fs";
 import { dirname as dirname41, resolve as resolve34 } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
-var TEMPLATE_PATH = resolve34(dirname41(fileURLToPath3(import.meta.url)), "..", "..", "templates", "identity-reminder.txt");
+var COMMON_TEMPLATE = "identity-reminder.txt";
+function templatesDir() {
+  const here = dirname41(fileURLToPath3(import.meta.url));
+  const besideBundle = resolve34(here, "..", "templates");
+  if (existsSync19(resolve34(besideBundle, COMMON_TEMPLATE)))
+    return besideBundle;
+  return resolve34(here, "..", "..", "templates");
+}
+var TEMPLATES_DIR = templatesDir();
+var TEMPLATE_PATH = resolve34(TEMPLATES_DIR, COMMON_TEMPLATE);
 var RUNTIME_TARGET = Object.freeze({
   hermes: "hermes",
   openclaw: "openclaw"
@@ -19242,7 +19236,6 @@ function loadReminderTemplate() {
     });
   }
 }
-var TEMPLATES_DIR = resolve34(dirname41(fileURLToPath3(import.meta.url)), "..", "..", "templates");
 var PER_TARGET_PATHS = Object.freeze(Object.fromEntries(KNOWN_RUNTIME_TARGETS.map((t) => [t, resolve34(TEMPLATES_DIR, `identity-reminder.${t}.txt`)])));
 var TEMPLATE_CACHE = new Map;
 function tryReadTargetTemplate(target) {

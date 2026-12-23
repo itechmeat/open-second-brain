@@ -52,13 +52,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A session also survives a shared server that ends right after it welcomed it again.** With the shared MCP server on, a session that had reconnected and lost the new connection before its start was repeated ended with an error. It now goes on to the next shared server, within the time a start may take, and to a server of its own after that.
 - **An update keeps the files of a shared server it cannot see.** Where the path of the runtime folder is very long, a shared server that handed over closes its socket, and the next `o2b update` took it for a dead one and removed its lock and log while it still served its sessions. The files now stay, and the update says why.
 - **What is reported as removed is gone.** When another program, such as a sync client, took a file out of a folder while Open Second Brain removed it, the removal could stop there without an error on Bun 1.4 and leave the rest: `o2b uninstall --apply-local` named the configuration folder as removed, and the leave of the private part or a move of the store could leave copies behind. Such a removal is now repeated for up to two seconds, and a folder that still stays is an error that names it.
+- **OpenClaw gets the reminder of the agent's name.** With an agent name set, the plugin looked for the text of the reminder one folder above the installed package. The step before each prompt failed with `Failed to load identity reminder template`, and the model was not told under which name to record. This was so in every release since 0.7.0, the first with that reminder. The plugin now finds the text in its own package.
 
 ### Changed
 
 - **Source files moved, and old forwarding paths are gone.** Commands, tools, answers and stored data do not change. Code that imports files of the package by path needs the new paths below. A process that started before the update can still ask for a file at its old path, and such a read fails or mixes old and new files until the process is restarted. After the update:
   1. Restart the agent sessions that are open.
   2. If the shared MCP server is on, run `o2b mcp shared drain`. Restarting a session alone does not replace that server while the version is the same.
-  3. If the pulse watch service runs, restart it: `systemctl --user restart open-second-brain-pulse-watch.service`.
+  3. If the pulse watch service runs, restart it: `systemctl --user restart open-second-brain-pulse-watch.service` on Linux, `launchctl kickstart -k gui/$(id -u)/open-second-brain.pulse-watch` on macOS.
+
+  `o2b update` does steps 2 and 3 itself for a shared server and a watch service of an older version. Do them by hand after an update made another way, such as a pull of a checkout, or when the update says that it left one as it is.
 
   These 40 files moved:
 
@@ -139,7 +142,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   | `src/mcp/stdio.ts` | `src/core/serving/stdio.ts` |
   | `src/mcp/token-source.ts` | `src/core/serving/token-source.ts` |
 
-  Some files that stay no longer pass on names of another module. Such a name is offered by the `index.ts` of the module that declares it.
+  Some files that stay no longer pass on names of another module. Such a name is offered by the `index.ts` of the module that declares it, with two exceptions: `FOLD_RECORD_KINDS` is now in `src/core/store/format-doc.ts`, and the type `EnvelopeField` is only in `src/core/store-engine/layout.ts`.
 
 ## [2.6.4] - 2026-12-12
 

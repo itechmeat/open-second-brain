@@ -14,17 +14,28 @@
  * Stop guardrail) instead of this template — see `hooks/README.md`.
  */
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const TEMPLATE_PATH = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  "..",
-  "..",
-  "templates",
-  "identity-reminder.txt",
-);
+const COMMON_TEMPLATE = "identity-reminder.txt";
+
+/**
+ * The shipped `templates/` folder, as seen from where this code runs. The
+ * OpenClaw bundle (`openclaw/index.js`) lies one folder below the package
+ * root, this source file two, so the nearer place is asked first. When
+ * neither holds the common template, the source's place is named in the
+ * error a reader gets.
+ */
+function templatesDir(): string {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const besideBundle = resolve(here, "..", "templates");
+  if (existsSync(resolve(besideBundle, COMMON_TEMPLATE))) return besideBundle;
+  return resolve(here, "..", "..", "templates");
+}
+
+const TEMPLATES_DIR = templatesDir();
+const TEMPLATE_PATH = resolve(TEMPLATES_DIR, COMMON_TEMPLATE);
 
 /**
  * Closed enumeration of runtime targets the resolver knows about.
@@ -81,8 +92,6 @@ export function loadReminderTemplate(): string {
     });
   }
 }
-
-const TEMPLATES_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "templates");
 
 const PER_TARGET_PATHS: Readonly<Record<RuntimeTarget, string>> = Object.freeze(
   Object.fromEntries(
