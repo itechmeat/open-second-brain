@@ -46,6 +46,7 @@ import {
   readableAtContextReach,
   readableAtContextReachOrUndefined,
   recordedRefShown,
+  vaultSpelling,
 } from "./reach-readable.ts";
 
 export { eventAtReach, recordRefs };
@@ -73,13 +74,16 @@ export function requestRefView(ctx: ServerContext): ArtifactRefView {
 export function sourceRefShown(ctx: ServerContext): (ref: string) => boolean {
   const refs = requestRefView(ctx);
   const shown = recordedRefShown(ctx.vault, readableAtContextReach(ctx), refs);
-  return (ref) => shown(ref) && refs.row(...recordRefs(preferenceIdOf(ref)));
+  return (ref) => shown(ref) && refs.row(...recordRefs(preferenceIdOf(ctx.vault, ref)));
 }
 
 /** The preference id a source names bare, as a link or by its `Brain/` page, if any. */
-function preferenceIdOf(ref: string): string | undefined {
-  const path = posixRel(bareReference(ref));
-  return extractId(path.startsWith(`${BRAIN_ROOT_REL}/`) ? posix.basename(path, ".md") : path);
+function preferenceIdOf(vault: string, ref: string): string | undefined {
+  const spelled = vaultSpelling(vault, bareReference(ref));
+  if (spelled === null) return undefined;
+  const path = posixRel(spelled);
+  if (path.startsWith(`${BRAIN_ROOT_REL}/`)) return extractId(posix.basename(path, ".md"));
+  return extractId(ref) ?? extractId(path);
 }
 
 /**

@@ -33,8 +33,8 @@ import { defaultConfigPath } from "../../core/config.ts";
  * vault file.
  */
 
-import { lstatSync } from "node:fs";
-import { join, posix, relative, resolve, sep } from "node:path";
+import { lstatSync, realpathSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
 
 import { isOwnerVisible, pageOwner } from "../../core/graph/agent-scope.ts";
 import { remoteDenyVisibilityTokens } from "../../core/graph/privacy-markers.ts";
@@ -55,8 +55,8 @@ import {
   storeLaneEntryAt,
 } from "../../core/brain/artifact-ref-resolve.ts";
 import { lanePlaceOf } from "../../core/store/lane-paths.ts";
-import { pathIsInside, posixRel } from "../../core/path-safety.ts";
-import { stripWikilinkDecoration } from "../../core/brain/wikilink.ts";
+import { landingPath, pathIsInside, posixRel } from "../../core/path-safety.ts";
+import { ANCHORED_WIKILINK_RE, stripWikilinkDecoration } from "../../core/brain/wikilink.ts";
 import { memorySource, storeMemoryRel } from "../../core/store/read/memory-ids.ts";
 import { resolveOwnerScopeDelivery } from "../../core/rules/preferences-collect.ts";
 import {
@@ -126,13 +126,14 @@ export function recordedRefShown(
   refs: Pick<ArtifactRefView, "visible">,
 ): (ref: string) => boolean {
   const judged = new Map<string, boolean>();
-  const shown = (ref: string): boolean => {
+  const shown = (spelled: string): boolean => {
+    const ref = vaultSpelling(vault, spelled);
+    // A path outside the vault names no page of it.
+    if (ref === null) return true;
     let answer = judged.get(ref);
     if (answer === undefined) {
       answer =
-        readable(ref) ||
-        namesNoPage(vault, ref) ||
-        (spelledPathIsGone(vault, ref) && refs.visible(ref));
+        readable(ref) || namesNoPage(vault, ref) || (noFileAt(vault, ref) && refs.visible(ref));
       judged.set(ref, answer);
     }
     return answer;
@@ -142,25 +143,71 @@ export function recordedRefShown(
 
 /** What a reference names, without the brackets, the label and the anchor of a link. */
 export function bareReference(ref: string): string {
-  return stripWikilinkDecoration(ref.trim().replace(/^\[\[(.*)\]\]$/su, "$1"));
+  const link = ANCHORED_WIKILINK_RE.exec(ref.trim());
+  return stripWikilinkDecoration(link === null ? ref : link[1]!);
 }
 
 /**
  * The note files a reference without an extension may stand for beside what
  * it resolves to: a bare name is taken for an id, which a note at the root
- * of the vault has none of.
+ * of the vault has none of. An absolute path in a link resolves to nothing, so
+ * its file is judged as well.
  */
 function notePathsOf(ref: string): string[] {
   const bare = bareReference(ref);
   return [...new Set([ref, bare])]
-    .filter((name) => name !== "" && !name.startsWith("[[") && !name.endsWith(".md"))
-    .map((name) => `${name}.md`);
+    .filter((name) => name !== "" && !name.startsWith("[["))
+    .filter((name) => isAbsolute(name) || !name.endsWith(".md"))
+    .map((name) => (name.endsWith(".md") ? name : `${name}.md`));
 }
 
-/** {@link pathIsGone}, answering no for a path that cannot be asked about. */
-function spelledPathIsGone(vault: string, rel: string): boolean {
+/**
+ * How the vault spells what `ref` names: a path that is absolute or climbs is
+ * the relative one of the same page, and `null` when it leaves the vault, such
+ * as a file of a repository. Links are followed, so another name of the
+ * vault's own folder does not leave it. Any other reference stays as it is.
+ */
+export function vaultSpelling(vault: string, ref: string): string | null {
+  const root = resolve(vault);
+  const path = resolve(root, ref);
+  if (pathIsInside(path, root)) {
+    return isAbsolute(ref) || /^\.\.[\\/]/u.test(ref) ? relativeTo(root, path) : ref;
+  }
+  const realRoot = canonicalPath(root);
+  const real = canonicalPath(path);
+  return pathIsInside(real, realRoot) ? relativeTo(realRoot, real) : null;
+}
+
+function relativeTo(root: string, path: string): string {
+  return posixRel(relative(root, path)) || ".";
+}
+
+/**
+ * The path `path` lands on, spelled as the disk spells it, with the part that
+ * does not exist appended: two spellings of one folder compare as one.
+ */
+function canonicalPath(path: string): string {
+  const landed = landingPath(path);
+  const missing: string[] = [];
+  for (let head = landed; ; head = dirname(head)) {
+    try {
+      return join(realpathSync.native(head), ...missing.toReversed());
+    } catch {
+      // The root of a drive that is not there is its own parent.
+      if (dirname(head) === head) return landed;
+      missing.push(basename(head));
+    }
+  }
+}
+
+/**
+ * Whether the path `rel` inside the vault holds no file: it is gone or it is a
+ * folder. No for a path that cannot be asked about.
+ */
+function noFileAt(vault: string, rel: string): boolean {
   try {
-    return pathIsGone(vault, rel);
+    const entry = lstatSync(resolve(vault, rel), { throwIfNoEntry: false });
+    return entry?.isDirectory() === true || pathIsGone(vault, rel);
   } catch {
     return false;
   }

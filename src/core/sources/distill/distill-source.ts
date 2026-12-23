@@ -504,7 +504,7 @@ export function distillSource(
       existed
         ? withHeldFields(vault, absPath, meta, (held) => [
             ...DISTILLATION_CONDITIONAL_KEYS,
-            ...retiredPageKeys(held),
+            ...retiredPageKeys(held, opts.now),
           ])
         : meta,
       body,
