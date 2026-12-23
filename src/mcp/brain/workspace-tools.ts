@@ -265,6 +265,7 @@ async function toolBrainTrigger(
           defaultConfigPath(),
         ),
       ...(readable !== undefined ? { readable } : {}),
+      ...(view.filtersNothing ? {} : { claimVisible: view.visible }),
     });
     return {
       operation,

@@ -945,7 +945,8 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     category: C.covered,
     reason:
       "scan runs scanTriggers handed readableAtContextReach(ctx), so its semantic-health and " +
-      "retention sources read only the records the caller may read: the candidates total counts " +
+      "retention sources read only the records the caller may read, and its collision source only " +
+      "the claims whose source passes the row view below: the candidates total counts " +
       "none it may not, and a scan from a remote caller writes no trigger about a withheld " +
       "record. Every trigger row - created, skipped, list, history - is kept only when each " +
       "artifact it names (source_artifacts, the wikilinks in its reason, the cooldown key " +

@@ -11,13 +11,20 @@ import { defaultConfigPath } from "../../core/config.ts";
  * O2B runs no model on either path.
  */
 
+import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
+import { reachView } from "../../core/brain/reach-view.ts";
 import { ResponseCheckError } from "../../core/brain/response-checks.ts";
 import { ResponseShapeError } from "../../core/brain/response-shape.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import { coerceStr } from "../coerce.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
-import { openRulePolicy, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
+import {
+  contextReach,
+  openRulePolicy,
+  type ServerContext,
+  type ToolDefinition,
+} from "../tool-contract.ts";
 import { wrapToolErrors } from "./shared.ts";
 import { readableAtContextReach } from "./reach-readable.ts";
 import { lanePath, laneVault } from "./lane-vault.ts";
@@ -50,11 +57,13 @@ async function toolBrainDesignNote(
     if (args["note"] === undefined) {
       const policy = await openRulePolicy();
       const ownerView = gatedOwnerScopeView(vault, ctx.agentName, defaultConfigPath(), policy);
+      const claimView = everyArtifactRefView(ownerView, reachView(vault, contextReach(ctx)));
       const report = planDesignNote(vault, topic, {
         now: new Date(),
         reads: DESIGN_NOTE_READS,
         ownerVisible: ownerView.visible,
         readable: readableAtContextReach(ctx),
+        ...(claimView.filtersNothing ? {} : { claimVisible: claimView.visible }),
       });
       const g = report.grounding;
       return {
