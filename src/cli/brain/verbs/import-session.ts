@@ -29,7 +29,6 @@ import {
   resolveAgentName,
   resolveSessionCaptureRoles,
 } from "../../../core/config.ts";
-import { buildCaptureBoundary } from "../../../core/rules/capture-boundary.ts";
 import { type DedupIndexEntry } from "../../../core/brain/dedup-hash.ts";
 import { loadDedupIndex } from "../../../core/audit/dedup-index-cache.ts";
 import {
@@ -59,10 +58,7 @@ import type {
   SessionMiningCensus,
   SessionResumeDiscard,
 } from "../../../core/brain/sessions/index.ts";
-import { buildMiningStep } from "../../../core/rules/extract-signals.ts";
-import { recordMiningSurvey } from "../../../core/rules/session-mining-surveys.ts";
 import type { NeedsLlmStep } from "../../../core/answers/llm-step.ts";
-import { minedTurnsHash } from "../../../core/rules/session-mining-ledger.ts";
 import {
   buildSessionTurnIndex,
   type SessionTurnIndex,
@@ -494,6 +490,11 @@ async function proposeBacklogEnvelope(req: ProposeBacklogRequest): Promise<numbe
     return fail(`session mining census failed: ${(exc as Error).message ?? exc}`);
   }
 
+  const { buildCaptureBoundary, buildMiningStep, minedTurnsHash, recordMiningSurvey } = await (
+    await import("../../../core/rules/index.ts")
+  )
+    .openRules()
+    .groups("capture", "extraction");
   const boundary = buildCaptureBoundary(
     req.vault,
     { platformDirsEnv: processDirsEnv(), policy: await openRulePolicy() },

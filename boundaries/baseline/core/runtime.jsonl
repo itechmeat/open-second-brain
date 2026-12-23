@@ -1,6 +1,5 @@
 {"rule":"D1","file":"hooks/active-inject.ts","target":"src/core/runtime/quote-check-modes.ts"}
 {"rule":"D1","file":"hooks/answer-quote-check.ts","target":"src/core/runtime/quote-check-modes.ts"}
-{"rule":"D1","file":"hooks/backlog-nudge.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"hooks/gap-promote.ts","target":"src/core/runtime/owner-acl.ts"}
 {"rule":"D1","file":"hooks/gap-promote.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"hooks/hygiene-digest.ts","target":"src/core/runtime/owner-acl.ts"}

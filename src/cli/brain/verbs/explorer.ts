@@ -1,7 +1,5 @@
 import { defaultConfigPath } from "../../../core/config.ts";
 import { searchConfigOperations } from "../../helpers.ts";
-import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
-import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import { existsSync } from "node:fs";
 import { atomicWriteFileSync } from "../../../core/fs-atomic.ts";
 import {
@@ -157,6 +155,10 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
   let server: LiveServerHandle;
   const policy = { ...(await openRulePolicy()), ...(await doctorReadOperations()) };
   const diagnosticHost = await loadDiagnosticHost();
+  const { loadMarkdownNeutralizeMode, loadPermissionWarnings } =
+    await import("../../../core/runtime/index.ts");
+  const { resolveMarkdownNeutralizeModeForProcess } = await loadMarkdownNeutralizeMode();
+  const { permissionWarningSinkFor } = await loadPermissionWarnings();
   const { attestationIndexStampReader } = await (
     await import("../../../core/search/index.ts")
   )

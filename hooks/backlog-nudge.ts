@@ -81,7 +81,7 @@ async function main(): Promise<void> {
     // are the one heavy import, and a flag-off session start pays nothing
     // for them (the hygiene-digest hook's lazy-load precedent).
     const { buildMiningCensus } = await import("../src/core/brain/sessions/mining-census.ts");
-    const { processDirsEnv } = await import("../src/core/runtime/platform-dirs.ts");
+    const { processDirsEnv } = await import("../src/core/runtime/index.ts");
     const { openPolicy } = await import("../src/core/brain/policy/index.ts");
     const policyHandle = openPolicy({ vault, configPath: defaultConfigPath() });
     let count: number;
