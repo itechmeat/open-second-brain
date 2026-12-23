@@ -38,11 +38,6 @@ const KERNEL_DOORS: AboveReleased = {
   reason: "the configuration loads the paths, text and fs doors whole",
 };
 
-const FS_DOOR: AboveReleased = {
-  through: "src/core/fs/index.ts",
-  reason: "the store constants take the vault layout through the fs door, which loads whole",
-};
-
 /** The hook entries by the label of `tests/hooks/hook-load-pins.test.ts`. */
 export const RELEASED_HOOK_LOADS: Readonly<Record<string, ReleasedLoad>> = {
   "session-capture": { released: 900 },
@@ -55,12 +50,12 @@ export const RELEASED_HOOK_LOADS: Readonly<Record<string, ReleasedLoad>> = {
   "counterparty-brief": { released: 173 },
   "pulse-reply": { released: 470 },
   "reground-deliver": { released: 69, above: KERNEL_DOORS },
-  "post-write-reminder": { released: 13, above: FS_DOOR },
+  "post-write-reminder": { released: 13 },
   "subagent-inject": { released: 872 },
   "subagent-inject (sub-agent delivery)": { released: 872 },
   "pretool-orient": { released: 136 },
   "pretool-host-backup": { released: 6 },
-  "pulse-gate": { released: 7, above: FS_DOOR },
+  "pulse-gate": { released: 7 },
   "active-inject": { released: 1004 },
   "gap-agenda": { released: 161 },
   "backlog-nudge": { released: 108 },
