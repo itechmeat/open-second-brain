@@ -77,7 +77,7 @@ import { acquireLockSync } from "../sync-lockfile.ts";
 import { memoryEntities, memoryFoldGap } from "../../store/read/memory-ids.ts";
 import { authorityFromOrigin } from "../../store/dual-write.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
-import { routeWrite } from "../../store/store-write.ts";
+import { routeWrite, StoreWriteError } from "../../store/store-write.ts";
 import {
   MissingOperationError,
   isoSecondAt,
@@ -104,6 +104,8 @@ export interface RepairItem {
   readonly detail: string;
   /** Why the instance is needs-review, or why its fix is left for a later run. */
   readonly reason?: string;
+  /** The write of the fix failed: it is left for a later run, and that is a failure. */
+  readonly failed?: true;
 }
 
 /** A detected issue class with no fixer, aggregated for the preview. */
@@ -203,6 +205,22 @@ type FixResult = AppliedFix | typeof LEFT_FOR_LATER | null;
  */
 const LEFT_FOR_LATER_REASON =
   "its page was in use or its records could not be read whole; run the repair again";
+
+/**
+ * What a write that failed says, or `null` for an error that is no failed
+ * write: a fault of the program, or an operation the caller did not hand in,
+ * ends the run by its own name.
+ */
+function failedWrite(error: unknown): string | null {
+  if (error instanceof StoreWriteError) {
+    return error.cause instanceof MissingOperationError ? null : error.message;
+  }
+  // The errors of the file system carry the call that failed.
+  return error instanceof Error && "syscall" in error ? error.message : null;
+}
+
+/** The reason of a failed fix for a caller that is not told which file refused it. */
+const WRITE_FAILED_REASON = "its write failed; run the repair on the machine that holds the brain";
 
 /** Doctor field name for the evidence list; its raw key is `_evidenced_by`. */
 const DOCTOR_EVIDENCE_FIELD = "evidenced_by";
@@ -765,6 +783,8 @@ export interface AppliedFix {
   readonly detail: string;
   /** Absolute path of the log file the typed event landed in (apply only). */
   readonly logPath?: string;
+  /** The fix is made and its log entry is missing, for this reason (apply only). */
+  readonly logError?: string;
   /**
    * Unified diff of the fix, rendered by the shared core leaf against
    * the fixer's consent preview (t_b6bcd984). Dry-run only: it shows
@@ -781,8 +801,9 @@ export interface RepairOutcome {
   readonly needsReview: ReadonlyArray<RepairItem>;
   /**
    * Fixes of the plan this apply did not make, each with its reason: the
-   * page was in use, or its records could not be read whole. The finding
-   * stands and a later run repairs it. Absent when there is none.
+   * page was in use, its records could not be read whole, or its write
+   * failed (`failed`). The finding stands and a later run repairs it. Absent
+   * when there is none.
    */
   readonly leftForLater?: ReadonlyArray<RepairItem>;
   /** Detected classes no fixer addresses. */
@@ -1003,6 +1024,16 @@ function repairUnderConfig(vault: string, opts: ApplyRepairOptions): RepairOutco
   const approved = opts.approvedTargets === undefined ? null : new Set(opts.approvedTargets);
   const applied: AppliedFix[] = [];
   const leftForLater: RepairItem[] = [];
+  // A failed write ends neither the run nor the list of what was done.
+  const written = <T>(write: () => T): T | { readonly failure: string } => {
+    try {
+      return write();
+    } catch (error) {
+      const failure = failedWrite(error);
+      if (failure === null) throw error;
+      return { failure: view.withholdsPrivate === true ? WRITE_FAILED_REASON : failure };
+    }
+  };
   for (const item of applicable) {
     // The approved-preview pin (M6): a fix the consent preview did not
     // show is skipped, never written. It stays a finding for the next
@@ -1019,25 +1050,34 @@ function repairUnderConfig(vault: string, opts: ApplyRepairOptions): RepairOutco
     requireMechanicalRepair(item.code);
     const fixer = fixerOf(opts.policy, item.code);
     if (fixer === undefined) throw new UnclassifiedRepairCodeError(item.code);
-    const result = fixer.apply(vault, item, opts.platformDirsEnv, opts.policy);
+    const result = written(() => fixer.apply(vault, item, opts.platformDirsEnv, opts.policy));
+    if (result !== null && typeof result === "object" && "failure" in result) {
+      leftForLater.push({ ...item, reason: result.failure, failed: true });
+      continue;
+    }
     if (result === LEFT_FOR_LATER) {
       leftForLater.push({ ...item, reason: LEFT_FOR_LATER_REASON });
       continue;
     }
     if (result === null) continue; // idempotent no-op: nothing changed, no event
-    const res = appendLogEvent(vault, {
-      timestamp,
-      eventType: BRAIN_LOG_EVENT_KIND.doctorRepair,
-      body: {
-        code: result.code,
-        target: result.target,
-        detail: result.detail,
-        agent,
-        // t_b6bcd984: the receipt names how the write was authorised.
-        ...(opts.consent === undefined ? {} : { consent: opts.consent }),
-      },
+    const res = written(() =>
+      appendLogEvent(vault, {
+        timestamp,
+        eventType: BRAIN_LOG_EVENT_KIND.doctorRepair,
+        body: {
+          code: result.code,
+          target: result.target,
+          detail: result.detail,
+          agent,
+          // t_b6bcd984: the receipt names how the write was authorised.
+          ...(opts.consent === undefined ? {} : { consent: opts.consent }),
+        },
+      }),
+    );
+    applied.push({
+      ...result,
+      ...("failure" in res ? { logError: res.failure } : { logPath: res.logPath }),
     });
-    applied.push({ ...result, logPath: res.logPath });
   }
 
   return Object.freeze({

@@ -326,6 +326,25 @@ describe("dream replay below local reach", () => {
     expect(doctorAtReach(fx, true)).not.toContain("dream-replay-rebased");
   });
 
+  test("an inventory that took a private signal in gives no count below local reach", () => {
+    fx = makeDreamReplayFixture();
+    for (const [n, partition] of (["shared", "shared", "shared", "private"] as const).entries()) {
+      const id = `sig-${dateOf(1)}-u${n}-0c0c0c`;
+      const page = { kind: "brain-signal", id, created_at: at(1, 9), topic: "lost" };
+      const signal = { id, path: `Brain/inbox/${id}.md`, frontmatter: page, raw: null };
+      fx.append("signal", { ...signal, staged: false }, "events", partition);
+      const state = { authority: "agent", signal: id, state: "archived" };
+      fx.append("signal-state", state, "events", partition);
+    }
+    dream(fx.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: end(3),
+      configPath: defaultConfigPath(),
+    });
+    expect(doctorAtReach(fx, false)).toContain("4 signal(s) were archived");
+    expect(doctorAtReach(fx, true)).not.toContain("signal(s) were archived");
+  });
+
   test("the next window of the inbox count does not move with a private shard", () => {
     fx = makeDreamReplayFixture();
     fx.cover(dateOf(0));

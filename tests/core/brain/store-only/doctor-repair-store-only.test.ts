@@ -15,10 +15,15 @@
 import { doctorRulePolicy as testRulePolicy } from "../../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { chmodSync, type Dirent, existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { join, relative, sep } from "node:path";
 
-import { applyRepair } from "../../../../src/core/brain/doctor/repair.ts";
+import { applyRepair, type RepairOutcome } from "../../../../src/core/brain/doctor/repair.ts";
+import {
+  TRANSPORT_REACH,
+  type TransportReach,
+} from "../../../../src/core/graph/transport-reach.ts";
+import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { REPAIR_CODE } from "../../../../src/core/brain/policy/signals/codes.ts";
 import {
   clearOriginChannel,
@@ -190,6 +195,102 @@ test("a held private preference stays private when its evidence is pruned", () =
   expect(after.length).toBeGreaterThan(before);
   expect(after.every((r) => r.partition === "private")).toBe(true);
 });
+
+/** Three rules with a dead link; the private part of the store holds the middle one. */
+function threeRules(): { vault: string; repair: (reach: TransportReach) => RepairOutcome } {
+  bench = makeMigrationBench("o2b-doctor-repair-failed-");
+  const { vault } = bench;
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
+  for (const slug of ["alpha", "delta", "zeta"]) {
+    writePreference(
+      vault,
+      {
+        slug,
+        topic: slug,
+        principle: slug === "delta" ? "rule <private>home address</private>" : "rule",
+        created_at: "2026-05-14T10:00:00Z",
+        unconfirmed_until: "2026-05-28T10:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: ["[[sig-never-existed]]"],
+      },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
+    );
+  }
+  const repair = (reach: TransportReach): RepairOutcome =>
+    applyRepair(vault, {
+      searchOperations,
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
+      protectToOwner: restrictToOwner,
+      env: process.env,
+      dryRun: false,
+      now: new Date("2026-07-18T12:00:00Z"),
+      configPath: defaultConfigPath(),
+      consent: "caller-apply",
+      reach,
+    });
+  return { vault, repair };
+}
+
+const pruneOf = (slug: string): string =>
+  `Brain/preferences/pref-${slug}.md::_evidenced_by::sig-never-existed`;
+
+/** The files of one part of the store. */
+function filesOf(partition: "private" | "shared"): string[] {
+  const root = bench!.storeRoot;
+  return (readdirSync(root, { recursive: true, withFileTypes: true }) as Dirent[])
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name))
+    .filter((path) => relative(root, path).split(sep).includes(partition));
+}
+
+test.skipIf(CHMOD_CANNOT_DENY)(
+  "a fix whose write fails is named as failed, and the others are made and listed",
+  () => {
+    const { vault, repair } = threeRules();
+    const shards = filesOf("private").filter((path) => path.endsWith(".jsonl"));
+    expect(shards.length).toBeGreaterThan(0);
+    for (const shard of shards) chmodSync(shard, 0o400);
+    const out = repair(TRANSPORT_REACH.local);
+    for (const shard of shards) chmodSync(shard, 0o600);
+    expect(out.applied.map((f) => f.target)).toEqual([pruneOf("alpha"), pruneOf("zeta")]);
+    expect(out.applied.every((f) => f.logPath !== undefined)).toBe(true);
+    expect(out.leftForLater?.map((f) => [f.target, f.failed])).toEqual([[pruneOf("delta"), true]]);
+    expect(out.leftForLater?.[0]?.reason).toContain("the brain store write failed");
+    expect(out.consent).toBe("caller-apply");
+    expect(loadPreference(vault, "delta")?.evidenced_by).toEqual(["[[sig-never-existed]]"]);
+
+    const later = repair(TRANSPORT_REACH.local);
+    expect(later.applied.map((f) => f.target)).toEqual([pruneOf("delta")]);
+    expect(later.leftForLater).toBeUndefined();
+  },
+);
+
+test.skipIf(CHMOD_CANNOT_DENY)(
+  "below local reach a failed write names no file, and a private rule is not mentioned",
+  () => {
+    const { repair } = threeRules();
+    const shards = filesOf("shared").filter((path) => path.endsWith(".jsonl"));
+    for (const shard of shards) chmodSync(shard, 0o400);
+    const out = repair(TRANSPORT_REACH.remote);
+    for (const shard of shards) chmodSync(shard, 0o600);
+    expect(out.applied).toEqual([]);
+    expect(out.leftForLater?.map((f) => [f.target, f.failed])).toEqual([
+      [pruneOf("alpha"), true],
+      [pruneOf("zeta"), true],
+    ]);
+    const told = JSON.stringify(out);
+    expect(told).not.toContain("delta");
+    expect(told).not.toContain(bench!.storeRoot);
+    expect(told).not.toContain("EACCES");
+  },
+);
 
 test("the prune writes nothing while the fold it reads may miss a record", () => {
   bench = makeMigrationBench("o2b-doctor-repair-gap-");

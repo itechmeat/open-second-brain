@@ -636,24 +636,31 @@ function runRemediate(
  * do, with the unified diff of each fixable file under its line
  * (t_b6bcd984); apply lists what was done. Needs-review instances and
  * unfixable classes always print with their next-command hint (supplied
- * by the diagnostics-signal definition, never hardcoded here).
+ * by the diagnostics-signal definition, never hardcoded here). A fix whose
+ * write failed makes the command fail, after the whole outcome is told.
  */
 function renderRepair(outcome: RepairOutcome, json: boolean): number {
+  const left = outcome.leftForLater ?? [];
+  const failed = left.filter((l) => l.failed === true).length;
+  const code = failed === 0 ? 0 : 1;
   if (json) {
     process.stdout.write(JSON.stringify(outcome, null, 2) + "\n");
-    return 0;
+    return code;
   }
 
   const verb = outcome.dryRun ? "would fix" : "fixed";
   for (const f of outcome.applied) {
     process.stdout.write(`[${verb}] ${f.code}: ${f.detail}\n`);
+    if (f.logError !== undefined) {
+      process.stdout.write(`  its log entry could not be written: ${f.logError}\n`);
+    }
     if (f.diff) {
       for (const d of f.diff.split("\n")) process.stdout.write(`  ${d}\n`);
     }
   }
-  const left = outcome.leftForLater ?? [];
   for (const l of left) {
-    process.stdout.write(`[left for a later run] ${l.code}: ${l.detail} (${l.reason})\n`);
+    const what = l.failed === true ? "failed, left for a later run" : "left for a later run";
+    process.stdout.write(`[${what}] ${l.code}: ${l.detail} (${l.reason})\n`);
   }
   for (const r of outcome.needsReview) {
     process.stdout.write(
@@ -672,11 +679,11 @@ function renderRepair(outcome: RepairOutcome, json: boolean): number {
     ok("brain doctor --repair: nothing to fix");
     return 0;
   }
-  ok(
-    `repair ${outcome.dryRun ? "dry-run" : "complete"}: ` +
-      `${outcome.applied.length} ${verb}, ${outcome.needsReview.length} needs-review, ` +
-      `${outcome.unfixable.length} not auto-repairable` +
-      (left.length === 0 ? "" : `, ${left.length} left for a later run`),
-  );
-  return 0;
+  const counts =
+    `${outcome.applied.length} ${verb}, ${outcome.needsReview.length} needs-review, ` +
+    `${outcome.unfixable.length} not auto-repairable` +
+    (left.length === 0 ? "" : `, ${left.length} left for a later run`);
+  if (failed > 0) return fail(`repair failed in part: ${counts}, ${failed} of them failed`);
+  ok(`repair ${outcome.dryRun ? "dry-run" : "complete"}: ${counts}`);
+  return code;
 }
