@@ -129,7 +129,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: ["brain", "note-lifecycle", "rename", "Notes/a.md", "Notes/b.md", "--json"],
     answer: { ok: true, action: "rename", from: "Notes/a.md", to: "Notes/b.md", applied: false },
     opens: true,
-    pin: 503,
+    pin: 502,
     base: 695,
   },
   {
@@ -138,7 +138,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: ["brain", "scaffold-stub", "list", "--json"],
     answer: { ok: true, state: "index_missing", targets: [] },
     opens: false,
-    pin: 386,
+    pin: 385,
     base: 650,
   },
   {
@@ -187,7 +187,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: ["brain", "import-session", "--propose-backlog", "--json"],
     answer: { ok: true, undistilled: 0, proposals: [] },
     opens: true,
-    pin: 439,
+    pin: 438,
     base: 491,
   },
   {
@@ -195,7 +195,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: ["search", "zzzqqq", "--json"],
     answer: { results: [], total: 0 },
     opens: true,
-    pin: 607,
+    pin: 605,
     base: 894,
   },
 ];

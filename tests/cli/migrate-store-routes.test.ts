@@ -34,12 +34,12 @@ const PINS: Readonly<Record<string, Pin>> = {
   "migrate-store --remove-legacy": { pin: 555, base: 713, operations: ["removal.ts"] },
   "migrate-store --force-release-gate": { pin: 504, base: 713, operations: [] },
   "migrate-store --auto": {
-    pin: 686,
+    pin: 685,
     base: 713,
     operations: ["dry-run.ts", "migrate.ts", "removal.ts"],
   },
   "migrate-store --auto-remove-legacy": {
-    pin: 663,
+    pin: 662,
     base: 713,
     operations: ["dry-run.ts", "migrate.ts", "removal.ts"],
   },

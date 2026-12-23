@@ -180,6 +180,8 @@ The comparison of the load points against that base reports four more declared m
 
 Traced later: `o2b doctor`, `o2b brain status` and the other 15 routes of the diagnosis load exactly the figure of the base or fewer after `brain/doctor/review-obligation-exit.ts` got its file back. It had been folded into its check for room; the comparison showed that the exit table then gained 140 files at its own load point, most of them of the store.
 
+Joined with the release of the store engine and the later corrections of the store migration: `bun run boundaries:measure -- --compare <dir> --raw` against this change before the join reports no added file at any load point, doors and kernel files counted, and 77 points load fewer files. The pages take the store descriptor and the path of a partition from the door of the store engine, which ends one exception of the module. The limits of the load tests were measured again and lowered in 200 places, none was raised, so the figures of the head above are upper bounds for the joined tree.
+
 Not traced: the shared server and its clients, the installed watch service, the migration workers on a second machine.
 
 ## Promises and the tests that hold them

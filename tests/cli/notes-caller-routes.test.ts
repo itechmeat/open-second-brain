@@ -155,7 +155,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["summary", "--skip-dream", "--json"],
     opens: true,
-    pin: 884,
+    pin: 882,
     base: 1088,
     answer: { ok: true },
   },
@@ -177,7 +177,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["doctor", "--json"],
     opens: true,
-    pin: 906,
+    pin: 904,
     base: 1068,
     answer: {},
     exitCode: 1,
@@ -185,14 +185,14 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["doctor", "--repair", "--json"],
     opens: true,
-    pin: 900,
+    pin: 898,
     base: 1068,
     answer: {},
   },
   {
     args: ["health"],
     opens: true,
-    pin: 877,
+    pin: 875,
     base: 1038,
     exitCode: 1,
     says: "[ERROR]",
@@ -200,7 +200,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["status", "--json"],
     opens: true,
-    pin: 972,
+    pin: 970,
     base: 1114,
     answer: {},
   },
@@ -216,7 +216,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["trigger", "scan", "--json"],
     opens: true,
-    pin: 888,
+    pin: 886,
     base: 1046,
     answer: {},
   },
@@ -246,7 +246,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["vitals", "--json"],
     opens: false,
-    pin: 525,
+    pin: 523,
     // The scorecard reads the semantic report, not a pass.
     without: /^src\/core\/brain\/doctor\/(?:run|repair|installation-checks)\.ts$/u,
     base: 1015,
@@ -262,7 +262,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["dead-letters", "--json"],
     opens: true,
-    pin: 403,
+    pin: 402,
     base: 440,
     answer: {},
   },
@@ -270,14 +270,14 @@ const ROUTES: ReadonlyArray<Route> = [
     args: ["dead-letters", "recover", "--json"],
     seed: recoverableLetter,
     opens: true,
-    pin: 403,
+    pin: 402,
     base: 440,
     answer: { ok: true, mode: "dry-run", items: [{ topic: "route-pin", verdict: "write" }] },
   },
   {
     args: ["doctor", "--repair", "--apply", "--yes", "--json"],
     opens: true,
-    pin: 900,
+    pin: 898,
     base: 1068,
     answer: {},
   },
@@ -285,7 +285,7 @@ const ROUTES: ReadonlyArray<Route> = [
     // Without a payload the event is unknown: the capture still takes its operations.
     args: ["session-hook", "--json"],
     opens: true,
-    pin: 552,
+    pin: 550,
     base: 743,
     answer: { ok: true, event: "unknown" },
   },

@@ -115,7 +115,7 @@ export const RELEASED_LIGHT_COMMANDS: ReadonlyArray<CommandLoad> = [
   },
   { args: ["brain", "note", "A milestone."], released: 401 },
   { args: ["brain", "pulse", "list"], released: 399 },
-  { args: ["brain", "board", "show"], released: 371, pin: 453, above: KERNEL_DOORS },
+  { args: ["brain", "board", "show"], released: 371, pin: 452, above: KERNEL_DOORS },
   { args: ["brain", "today"], released: 345, pin: 418, above: KERNEL_DOORS },
   { args: ["brain", "digest"], released: 468, pin: 503, above: KERNEL_DOORS },
 ];

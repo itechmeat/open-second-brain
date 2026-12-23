@@ -45,12 +45,12 @@ interface Route {
 const COMMANDS: ReadonlyArray<Route> = [
   { args: ["view", "writer"], pin: 254, base: 418 },
   { args: ["view", "recover", "about-me.md"], pin: 283, base: 418 },
-  { args: ["view", "render"], pin: 403, base: 418, renders: true },
+  { args: ["view", "render"], pin: 402, base: 418, renders: true },
   { args: ["store", "path"], pin: 289, base: 523 },
   { args: ["topic", "list"], pin: 325, base: 407 },
-  { args: ["brain", "dream", "--dry-run"], pin: 757, base: 814, renders: true },
+  { args: ["brain", "dream", "--dry-run"], pin: 755, base: 814, renders: true },
   { args: ["brain", "migrate-store", "--status"], pin: 503, base: 708 },
-  { args: ["brain", "doctor"], pin: 906, base: 979 },
+  { args: ["brain", "doctor"], pin: 904, base: 979 },
   { args: ["brain", "pulse", "--json"], pin: 372, base: 456 },
 ];
 
