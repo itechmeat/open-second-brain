@@ -1,6 +1,6 @@
 # Forwarding paths
 
-This register names every path below `src/` that `bun scripts/relocate.ts doors --dry-run --json` lists as a `shim`, a `forwarder` or a `mixed forwarder`. It is a live document, not a historical record: a change that removes a registered path deletes its row, and the test of this file fails for a listed path that has no row. A file inside a declared module that hands on names of that module's own files, as its opener groups do, is not listed with one of these kinds and has no row. A mixed forwarder is listed while it forwards a name from the door.
+This register names every path below `src/` that `bun scripts/relocate.ts doors --dry-run --json`, without `--by-load-points`, lists as a `shim`, a `forwarder` or a `mixed forwarder`. It is a live document, not a historical record: a change that removes a registered path deletes its row, and the test of this file fails for a listed path that has no row. A file inside a declared module that hands on names of that module's own files, as its opener groups do, is not listed with one of these kinds and has no row. A mixed forwarder is listed while it forwards a name from the door.
 
 The table has one row per path, sorted by path. The columns are:
 

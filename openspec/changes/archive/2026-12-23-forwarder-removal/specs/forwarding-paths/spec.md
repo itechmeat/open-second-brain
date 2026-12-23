@@ -4,7 +4,7 @@
 
 ### Requirement: Only named forwarding paths remain
 
-Every path below `src/` that the `doors` command of the relocation tool lists as a `shim`, a `forwarder` or a `mixed forwarder` SHALL have a row in `docs/modules/forwarding-paths.md` with its measured reasons and an end condition. The register test SHALL refuse a listed path without a row. The clean-up SHALL leave 17 such paths, each a `mixed forwarder`.
+Every path below `src/` that the `doors` command of the relocation tool, run without `--by-load-points`, lists as a `shim`, a `forwarder` or a `mixed forwarder` SHALL have a row in `docs/modules/forwarding-paths.md` with its measured reasons and an end condition. The register test SHALL refuse a listed path without a row. The clean-up SHALL leave 17 such paths, each a `mixed forwarder`.
 
 #### Scenario: A path that stays
 
@@ -23,7 +23,7 @@ Every path below `src/` that the `doors` command of the relocation tool lists as
 
 ### Requirement: A module's own opener groups are no forwarding paths
 
-A file of a declared module that hands names to that module's own opener groups SHALL NOT count as a forwarding path, which shows in that the `doors` command gives it none of the kinds `shim`, `forwarder` and `mixed forwarder`.
+A file of a declared module that hands names to that module's own opener groups SHALL NOT count as a forwarding path, which shows in that the same run gives it none of the kinds `shim`, `forwarder` and `mixed forwarder`.
 
 #### Scenario: A forward for the module's own opener
 

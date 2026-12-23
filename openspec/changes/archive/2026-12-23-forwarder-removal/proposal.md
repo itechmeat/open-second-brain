@@ -30,6 +30,6 @@ None.
 
 - About 130 files, an estimate. Needs `flat-file-owner-cuts` and `import-path-rewrite` merged.
 - Nine drained shims and `store/torn-line.ts` were kept for an open pull request. The two open pull requests from outside change no TypeScript file, so the ten end with the others.
-- About 80 further files forward names in a form the `doors` command does not list. The design names them as open work.
+- About 140 further files forward names in a form the register does not cover. The design names them as open work.
 - The package has no `exports` map, so an outside program can import a path below `src/`. The changelog lists the removed paths.
 - Processes of a checkout that started before the pull have to be restarted. This and `settled-file-move` are best merged one after the other, directly before a release, so that there is one restart.

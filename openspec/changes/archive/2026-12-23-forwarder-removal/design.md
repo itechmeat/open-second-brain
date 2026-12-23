@@ -27,9 +27,14 @@ The barrel `src/core/brain/index.ts` ends too; its two test importers left it in
 
 **The result.** 29 files are removed. Four files of the table stay beside the three above, because the rewrite kept a statement that needs them: `brain/policy/permissions/resolve`, `brain/sessions/head` and `rules/gates/recoverability` for one import across a boundary each, `rules/scoped-rule-key` for five imports that would load more.
 
-**What the register holds.** The register `docs/modules/forwarding-paths.md` has a row for each path the `doors` command lists as a shim, a forwarder or a mixed forwarder: 17 rows, all of them files with code of their own. The command lists a file outside every declared module that forwards a name from a door. A file of a declared module that hands names to the opener groups of that module is part of how the module is built, not a detour for an importer, so it needs no row.
+**What the register holds.** The register `docs/modules/forwarding-paths.md` has a row for each path the `doors` command, run without `--by-load-points`, lists as a shim, a forwarder or a mixed forwarder: 17 rows, all of them files with code of their own. That run lists a file outside every declared module that forwards a name from a door. With `--by-load-points` the command uses the same words more widely, for any such file that passes on a name, also without a door. A file of a declared module that hands names to the opener groups of that module is part of how the module is built, not a detour for an importer, so it needs no row.
 
-**Open work, without a promise.** 83 further files forward names in a form the command does not list (measured on the tree after the rewrite). Some hand names on for their own module's opener groups. Others forward a name of another module: from inside a declared module, or from a file behind a door. The seven files above that stay are among them. Nobody has judged them one by one, no change is planned for them, and the register says nothing about them.
+**Open work, without a promise.** Further files forward names and have no row, in two groups measured on the tree after the removal:
+
+- 83 files, among them the seven above that stay. Some hand names on for the opener groups of their own module. Others forward a name of another module, from inside a declared module or from a file behind a door.
+- 58 more files outside every declared module, such as `src/cli/helpers.ts`, that pass on a name with no door in between. Only the run with `--by-load-points` shows them.
+
+Nobody has judged them one by one, no change is planned for them, and the register says nothing about them.
 
 **A path that came back.** Work that merges after the rewrite can take an old path again. So the preview of the rewrite runs first on the tree the removal starts from and has to propose nothing. If it proposes something, the rewrite runs again in a commit of its own.
 
