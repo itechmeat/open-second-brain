@@ -61,7 +61,7 @@ import { UnclassifiedRepairCodeError, requireMechanicalRepair } from "../applier
 
 import type { RepairConsent } from "../policy/index.ts";
 import type { DoctorRepairPolicy, DoctorWorkPort } from "./check.ts";
-import { requireDoctorHost, requireDoctorPolicy, runDoctor } from "./run.ts";
+import { requireDoctorHost, requireDoctorMembers, requireDoctorPolicy, runDoctor } from "./run.ts";
 import { MARKDOWN_NEUTRALIZE_MODE } from "../text/neutralize-markdown.ts";
 import {
   extractWikilinkRichBodies,
@@ -667,6 +667,7 @@ function requireRepairSignals(policy: DoctorRepairPolicy, consumer: string): voi
  * the same findings, each with its next-command hint.
  */
 export function planRepair(vault: string, opts: PlanRepairOptions): RepairPlan {
+  requireDoctorMembers(opts?.policy, "planRepair");
   requireRepairSignals(opts?.policy, "planRepair");
   requireDoctorPolicy(opts.policy, "planRepair");
   const issues =
@@ -904,6 +905,7 @@ const REPAIR_WORK_MEMBERS = Object.freeze([
  * changed disk. Idempotent: a second non-dry-run call finds nothing to do.
  */
 export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutcome {
+  requireDoctorMembers(opts?.policy, "applyRepair");
   requireRepairSignals(opts?.policy, "applyRepair");
   requirePolicyOperations(opts.policy, REPAIR_WORK_MEMBERS, "applyRepair");
   requireDoctorPolicy(opts.policy, "applyRepair");
