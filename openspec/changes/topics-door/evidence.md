@@ -16,8 +16,9 @@ Each guard was removed once in a disposable copy of the tree, the named test ran
 | G10 | the early return of the topic step on a dry run | `planning-refusals.test.ts` | the summary is another object |
 | G11 | the refusal of a record no topic can hold | `assign-lane-entry.test.ts`, four cases | the assign is written |
 | T7 | the check of the operations in the review action, in the read of the digest, in the merge hints and in `renderDigest`, one at a time | `topics-operations.test.ts`, two cases each | the call was not refused |
-| G13 | the check of the topic a change resolves to in `write.ts` | `merged-into-private.test.ts`, four cases | the record lies in the shared partition |
-| G13 | the same in `route-completion.ts` | the same, a store the caller opened | the same |
+| G13 | the body of `resolvesToPrivate`, which the action and the writer both ask | `merged-into-private.test.ts`, four cases | the record lies in the shared partition |
+| G13 | the writer's own call of it | `write.test.ts`, the topic merged into a private one | the same |
+| G13 | the same in `route-completion.ts` | `merged-into-private.test.ts`, a store the caller opened | the same |
 | G13 | the exception of an undo; the limit to local reach | the same, one case each | the undo, or the remote change, lies in the private partition |
 | G12 | the cut of an undo cycle | `fold-undo-cycle.test.ts` | the fold does not end |
 | T1 | the check of the owner protection and of the three host operations in `prepareClosedQuestions` | `questions-host-facts.test.ts`, eight cases | the call resolves, or answers no refusal |
