@@ -87,6 +87,45 @@ const CASES: ReadonlyArray<Case> = [
     localNames: ["Notes/plan-3.md"],
   },
   {
+    detector: "slug-collisions",
+    title: "a private note whose name holds a character that ends a reference",
+    shared: { "Notes/C# plan.md": notePage("One."), "Notes/C# plan-2.md": notePage("Two.") },
+    reserved: { "Notes/C# plan-3.md": notePage("Three.", { reserved }) },
+    remoteFindings: 1,
+    localNames: ["Notes/C# plan-3.md"],
+  },
+  {
+    detector: "tags",
+    title: "a private note of such a name that spells a tag its own way",
+    shared: { "Notes/a.md": notePage("#Launch"), "Notes/b.md": notePage("#launch") },
+    reserved: { "Notes/C# hidden.md": notePage("#LAUNCH", { reserved }) },
+    remoteFindings: 1,
+    localNames: ["#LAUNCH"],
+  },
+  {
+    detector: "frontmatter-tags",
+    title: "a private note of such a name with the malformed tag of a readable one",
+    shared: { "Notes/a.md": '---\ntags: ["two words"]\n---\n\nText.\n' },
+    reserved: {
+      "Notes/C# hidden.md": '---\nvisibility: [private]\ntags: ["two words"]\n---\n\nText.\n',
+    },
+    remoteFindings: 1,
+    localNames: ["Notes/C# hidden.md"],
+  },
+  {
+    detector: "usefulness",
+    title: "an unused private file with the id of a readable preference",
+    shared: { "Brain/preferences/pref-aa.md": preferencePage("pref-aa") },
+    reserved: {
+      "Brain/preferences/pref-hidden.md": preferencePage("pref-aa", { reserved }).replace(
+        "_applied_count: 1",
+        "_applied_count: 0",
+      ),
+    },
+    remoteFindings: 0,
+    localNames: ["Preference pref-aa has no recall"],
+  },
+  {
     detector: "tags",
     title: "a private note that spells a tag its own way",
     shared: { "Notes/a.md": notePage("#Launch"), "Notes/b.md": notePage("#launch") },

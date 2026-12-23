@@ -49,7 +49,7 @@ import { join } from "node:path";
 
 import { listVaultNotePaths, titleKeySlug } from "../../../vault.ts";
 import { pathStem } from "../../../fs-utils.ts";
-import { hygieneFindingId } from "./id.ts";
+import { hygieneFindingId, walkedPageShown } from "./id.ts";
 import type { HygieneDetectorContext, HygieneFinding } from "../types.ts";
 
 /** A group smaller than this is one page under one stem - no collision. */
@@ -149,11 +149,11 @@ function collectStemGroups(notes: ReadonlyArray<string>): SlugStemGroup[] {
  */
 export function detectSlugCollisions(
   vault: string,
-  visible: HygieneDetectorContext["visible"] = undefined,
+  ctx: Pick<HygieneDetectorContext, "readable" | "visible"> = {},
 ): ReadonlyArray<HygieneFinding> {
   // A finding names every page of its group, so one the caller may not read
   // is left out before the pages are grouped.
-  const notes = listVaultNotePaths(vault).filter((path) => visible?.(path) ?? true);
+  const notes = listVaultNotePaths(vault).filter((path) => walkedPageShown(ctx, path));
   const findings: HygieneFinding[] = [];
   for (const group of collectStemGroups(notes)) {
     if (group.members.length < COLLISION_GROUP_MIN_SIZE) continue;
