@@ -27,7 +27,7 @@ import { recordRefs } from "../../core/brain/log-events-at-reach.ts";
 import { pageSlice } from "../../core/brain/offset-cursor.ts";
 import { deliveryView, recordReadable, requestRefView } from "./reach-events.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
-import { readableAtContextReach } from "./reach-readable.ts";
+import { pageKeepAtContextReach } from "./reach-readable.ts";
 import { cursorOffsetArg } from "./pagination.ts";
 import { shapeContribution } from "./query-serialize.ts";
 import { preferenceOwner } from "../../core/paths/index.ts";
@@ -260,7 +260,9 @@ export async function toolBrainSources(
   const report = aggregateSources(
     ctx.vault,
     await sourceReadOperations(),
-    contextReach(ctx) === TRANSPORT_REACH.local ? undefined : readableAtContextReach(ctx),
+    contextReach(ctx) === TRANSPORT_REACH.local
+      ? undefined
+      : pageKeepAtContextReach(ctx, ctx.vault),
   );
   return {
     sources: report.sources,

@@ -10,7 +10,6 @@
  * read-only dashboard ships.)
  */
 
-import { vaultRelative } from "../../path-safety.ts";
 import { requirePolicyOperations } from "../../paths/index.ts";
 import type { RulesPagesGroup, RulesSignalsGroup } from "../../rules/index.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "../types.ts";
@@ -64,11 +63,11 @@ function scanFolder(
   kind: SignalDirKind,
   buckets: Map<string, Bucket>,
   policy: SourceReadPort,
-  readable: ((rel: string) => boolean) | undefined,
+  keep: ((page: { readonly path: string }) => boolean) | undefined,
 ): void {
   for (const page of policy.memoryFolderPages(vault, folder)) {
     if (!page.name.endsWith(".md")) continue;
-    if (readable !== undefined && !readable(vaultRelative(page.path, vault))) continue;
+    if (keep !== undefined && !keep(page)) continue;
     let sig;
     try {
       const [meta, body] = page.read();
@@ -100,20 +99,20 @@ function scanFolder(
 
 /**
  * Aggregate the brain's signals into a per-source dashboard. Read-only.
- * `readable`: the vault-relative paths the reader may read; a signal page
- * outside it is counted in no row, topic or total. Absent: every page.
+ * `keep`: whether the reader may read a signal page; a page it refuses
+ * is counted in no row, topic or total. Absent: every page.
  */
 export function aggregateSources(
   vault: string,
   policy: SourceReadPort,
-  readable?: (rel: string) => boolean,
+  keep?: (page: { readonly path: string }) => boolean,
 ): SourcesReport {
   // Before the per-page `try` below, which leaves an unreadable page out.
   requirePolicyOperations(policy, SOURCE_READ_MEMBERS, "aggregateSources");
   const buckets = new Map<string, Bucket>();
-  scanFolder(vault, "inbox", "active", buckets, policy, readable);
-  scanFolder(vault, "processed", "processed", buckets, policy, readable);
-  scanFolder(vault, "archived", "archived", buckets, policy, readable);
+  scanFolder(vault, "inbox", "active", buckets, policy, keep);
+  scanFolder(vault, "processed", "processed", buckets, policy, keep);
+  scanFolder(vault, "archived", "archived", buckets, policy, keep);
 
   const sources = [...buckets.values()]
     .map((b) => ({
