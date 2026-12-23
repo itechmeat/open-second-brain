@@ -37,19 +37,19 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS * 3);
 
 /** The resolved files each route loads in a fresh process on this head. */
 const HEAD_PINS = {
-  noteMove: 601,
-  sessionSubmit: 381,
-  sessionApprove: 377,
-  panelSubmit: 377,
-  scanInline: 432,
-  applyMarkers: 380,
-  pendingList: 380,
-  pendingListNotes: 359,
-  pendingApply: 371,
-  pendingPreview: 366,
-  pendingReject: 364,
-  pendingSignal: 385,
-  dedupApply: 359,
+  noteMove: 593,
+  sessionSubmit: 378,
+  sessionApprove: 374,
+  panelSubmit: 374,
+  scanInline: 428,
+  applyMarkers: 377,
+  pendingList: 378,
+  pendingListNotes: 357,
+  pendingApply: 369,
+  pendingPreview: 364,
+  pendingReject: 362,
+  pendingSignal: 383,
+  dedupApply: 354,
 } as const;
 
 /**
@@ -78,6 +78,7 @@ const SIGNAL_READER = "src/core/rules/signal.ts";
 const DECISION_LEDGER = "src/core/brain/policy/permissions/ledger.ts";
 
 function expectWithinPin(name: keyof typeof HEAD_PINS, files: number): void {
+  console.log(`${name} loads ${files} src files (before ${BASE_FIGURES[name]})`);
   expect(files).toBeLessThanOrEqual(HEAD_PINS[name]);
   expect(HEAD_PINS[name]).toBeLessThanOrEqual(BASE_FIGURES[name]);
 }

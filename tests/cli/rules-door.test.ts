@@ -36,19 +36,19 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 /** The resolved files each command loads in a fresh process on this head. */
 const HEAD_PINS: Readonly<Record<string, number>> = {
-  feedback: 429,
-  "apply-evidence": 319,
-  retention: 345,
-  reject: 432,
-  merge: 416,
-  audit: 319,
-  lifecycle: 418,
-  expire: 411,
-  rules: 291,
-  "standing-rules": 364,
-  "extract-signals": 413,
-  signal: 349,
-  lessons: 411,
+  feedback: 423,
+  "apply-evidence": 313,
+  retention: 339,
+  reject: 425,
+  merge: 411,
+  audit: 313,
+  lifecycle: 413,
+  expire: 407,
+  rules: 284,
+  "standing-rules": 360,
+  "extract-signals": 410,
+  signal: 342,
+  lessons: 405,
 };
 
 /** The resolved files each command loaded on the base, before the door. */
@@ -127,6 +127,7 @@ describe("the command routes of the rules door", () => {
       expect(trace.exitCode).toBe(captured.returncode);
       const files = trace.files;
       const pin = HEAD_PINS[command.name];
+      console.log(`${command.name} loads ${files.length} src files (pin ${pin})`);
       expect(pin).toBeGreaterThan(0);
       expect(files.length).toBeLessThanOrEqual(pin!);
       expect(files.length).toBeLessThanOrEqual((BASE_PINS[command.name] ?? 0) + 600);
