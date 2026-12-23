@@ -29,6 +29,7 @@ import { makeChunkHoldsCheck } from "../../src/core/brain/doctor/chunk-holds-che
 import { makeEmbeddingSunsetCheck } from "../../src/core/brain/doctor/embedding-sunset-check.ts";
 import { makeEmbeddingsHealthCheck } from "../../src/core/brain/doctor/embeddings-health-check.ts";
 import { makeRerankHealthCheck } from "../../src/core/brain/doctor/rerank-health-check.ts";
+import { buildStoreStatusBlock } from "../../src/core/delivery/store-status.ts";
 import { collectRuntimeNotices } from "../../src/core/brain/runtime-notices.ts";
 import { scoreSignalNovelty } from "../../src/core/brain/surprisal.ts";
 import { probeEmbeddingProvider } from "../../src/core/install/doctor-readiness.ts";
@@ -211,6 +212,22 @@ const PLACES: ReadonlyArray<Place> = [
         searchMembers,
       ),
     absorbed: (answer: unknown[]) => expect(Array.isArray(answer)).toBe(true),
+  },
+  {
+    // The other blocks of the status are shown beside the one that failed.
+    name: "the index block of a store status",
+    call: (error) =>
+      buildStoreStatusBlock(
+        { vault: env.vault, configPath },
+        { ...host, searchOperations: failingPort(error) },
+        configPath,
+        searchMembers,
+      ),
+    absorbed: (answer: { index: unknown; migration: { available: unknown }; error: unknown }) => {
+      expect(answer.index).toEqual({ error: "unreadable" });
+      expect(answer.migration.available).toBe(false);
+      expect(answer.error).toBeNull();
+    },
   },
   {
     name: "the novelty of signals",
@@ -700,10 +717,11 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/core/search/search-config.ts": 1,
   "src/core/search/search.ts": 1,
   "src/core/search/self-heal.ts": 1,
-  "src/core/store-migration/auto-removal.ts": 2,
+  "src/core/store-migration/auto-removal.ts": 4,
   "src/core/store-migration/auto-worker.ts": 3,
   "src/core/store-migration/backup.ts": 1,
   "src/core/store-migration/migrate.ts": 1,
+  "src/core/store-migration/removal.ts": 1,
   "src/core/store-migration/retire-adopted.ts": 1,
   "src/core/upkeep/hygiene/detectors/dedup.ts": 1,
   "src/core/upkeep/hygiene/detectors/document-dedup.ts": 1,

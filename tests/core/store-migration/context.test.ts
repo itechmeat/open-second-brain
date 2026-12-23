@@ -248,6 +248,10 @@ describe("the machine the caller names, not the one of the environment", () => {
     mkdirSync(join(index, ".."), { recursive: true });
     writeFileSync(index, "index-bytes");
     const destination = join(given.root, "moved-state");
+    // A gate for this very vault, held on the machine of the environment only.
+    rmSync(migrationGatePath());
+    holdMigrationGate(bench.vault, DECOY_RUN, null);
+    before = digestVaultTree(decoy, { mtime: true });
     const plan = planStateMigration({
       vault: bench.vault,
       destination,
