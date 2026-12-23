@@ -194,7 +194,9 @@ describe("a private shard that cannot be read is told of at local reach alone", 
           damage(fx);
           const after = await answers(fx, vault);
           for (const [index, answer] of after.entries()) expect(answer).toBe(before[index]!);
-          expect((await answers(fx, vault, true))[0]).toMatch(/private\/(events|log)\//);
+          expect((await answers(fx, vault, true))[0]).toMatch(
+            /private(?:\/|\\+)(events|log)(?:\/|\\+)/,
+          );
         },
         60_000,
       );
