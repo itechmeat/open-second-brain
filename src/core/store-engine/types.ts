@@ -25,6 +25,23 @@ export interface StoreInspection {
 }
 
 /**
+ * An opened store, as one device sees it: a plain object that names the
+ * store and proves nothing. A live handle is a {@link StoreHandle}.
+ */
+export interface StoreDescriptor {
+  /** The store root. */
+  readonly root: string;
+  /** The store id shared by every partition. */
+  readonly storeId: string;
+  /** This device's id; it names every shard this device writes. */
+  readonly device: string;
+  /** Device-local state directory: locks, the persisted clock. Never synced. */
+  readonly deviceStateDir: string;
+  /** Partitions this machine holds. */
+  readonly partitions: ReadonlySet<StorePartition>;
+}
+
+/**
  * The volatile facts shared across handles: receive floors and the
  * verified-prefix memory. Reached only through the resource operations
  * of the door; `close()` drops them.

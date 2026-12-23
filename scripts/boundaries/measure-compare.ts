@@ -43,6 +43,8 @@ export interface CompareOptions {
   readonly plan: string | null;
   /** Equality with no admission: every added or removed file, point or importer is a finding. */
   readonly exact?: boolean;
+  /** No admission at an existing point: a door or a kernel file added there is a finding. */
+  readonly raw?: boolean;
 }
 
 export interface CompareResult {
@@ -289,6 +291,7 @@ export function compareMeasurement(
   const saved = readSaved(options.saved);
   if ("usage" in saved) return saved;
   const exact = options.exact ?? false;
+  const strict = exact || (options.raw ?? false);
   const accept = exact || options.accept === null ? new Map() : readAccept(options.accept);
   if ("usage" in accept) return accept;
   const successors = successorMap(measurement, saved, options.plan);
@@ -307,12 +310,14 @@ export function compareMeasurement(
   const base = new Map<string, { files: Set<string>; dynamic: Set<string> }>();
   // Under --exact the saved loads are read at their successors alone, so a
   // file the plan moves that stays, or loads beside its successor, differs.
-  const readAt = (path: string): ReadonlyArray<string> =>
-    exact ? [succ(path)] : [...new Set([path, succ(path)])];
+  // Under --raw the files are read so, and the points at both places.
+  const both = (path: string): ReadonlyArray<string> => [...new Set([path, succ(path)])];
+  const pointAt = (path: string): ReadonlyArray<string> => (exact ? [succ(path)] : both(path));
+  const fileAt = (path: string): ReadonlyArray<string> => (strict ? [succ(path)] : both(path));
   for (const [point, set] of saved.points) {
-    for (const at of readAt(point)) {
+    for (const at of pointAt(point)) {
       const entry = base.get(at) ?? { files: new Set<string>(), dynamic: new Set<string>() };
-      for (const file of set.files) for (const path of readAt(file)) entry.files.add(path);
+      for (const file of set.files) for (const path of fileAt(file)) entry.files.add(path);
       for (const importer of set.dynamicImporters) entry.dynamic.add(succ(importer));
       base.set(at, entry);
     }
@@ -339,7 +344,7 @@ export function compareMeasurement(
     }
     if (before === undefined) continue;
     const additions = set.files.filter(
-      (path) => !before.files.has(path) && (exact || !admitted(path)),
+      (path) => !before.files.has(path) && (strict || !admitted(path)),
     );
     const listed = accept.get(point) ?? [];
     for (const path of additions) if (!listed.includes(path)) added.push(`added ${point} ${path}`);

@@ -8,6 +8,7 @@
     "core/paths",
     "core/pulse",
     "core/runtime",
+    "core/store-engine",
     "core/text"
   ],
   "exceptions": [
@@ -73,10 +74,6 @@
     },
     {
       "imports": "core/store/store-write.ts",
-      "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/store/ulid.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {

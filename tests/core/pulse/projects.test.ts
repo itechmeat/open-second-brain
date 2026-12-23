@@ -17,7 +17,7 @@ import type { PulseProject } from "../../../src/core/pulse/identity.ts";
 import { proposeLetters } from "../../../src/core/pulse/projects.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
-import { isUlid } from "../../../src/core/store/ulid.ts";
+import { isUlid } from "../../../src/core/store-engine/index.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { at, projectRec, raiseRec, ref } from "./fixtures/records.ts";

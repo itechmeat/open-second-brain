@@ -50,7 +50,7 @@ import { commitExtractedSignals } from "../../../src/core/rules/extract-signals.
 import { computeDedupHash } from "../../../src/core/brain/dedup-hash.ts";
 import { importSessionRecall } from "../../../src/core/brain/session-recall.ts";
 import { DERIVED_STORE_DIR } from "../../../src/core/brain/path-constants.ts";
-import { buildReconciliationReport } from "../../../src/core/reconciliation-report.ts";
+import { buildReconciliationReport } from "../../../src/core/store-engine/index.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 
 const mkTemp = tempDirs();

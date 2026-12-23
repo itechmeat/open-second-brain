@@ -1,7 +1,7 @@
 {
   "layer": "domain",
   "tier": 1,
-  "allow": ["core/fs", "core/integrity", "core/paths", "core/text"],
+  "allow": ["core/fs", "core/integrity", "core/paths", "core/store-engine", "core/text"],
   "exceptions": [
     {
       "imports": "core/brain/freeze-marker.ts",
@@ -68,10 +68,6 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
-      "imports": "core/store/dual-write.ts",
-      "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
       "imports": "core/store/fold-setting-lists.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
@@ -121,14 +117,6 @@
     },
     {
       "imports": "core/store/store-only.ts",
-      "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/store/store-open.ts",
-      "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/store/store-paths.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {

@@ -30,7 +30,7 @@
  * hashes files it is already reporting on and writes nothing.
  */
 
-import type { ReconciliationOutcome } from "../../reconciliation-report.ts";
+import type { ReconciliationOutcome } from "../../store-engine/index.ts";
 import type { BatchPlan } from "./batch-plan.ts";
 import { readCheckpoint } from "./checkpoint.ts";
 

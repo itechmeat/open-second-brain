@@ -31,9 +31,7 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/brain/sync-lockfile.ts | host | * | core/runtime | file-gone | Lockfile primitive below the host-side locking; reads the wait budget from the environment, probes processes and remembers held locks |
 | src/core/brain/vault-identity.ts | portable | * | core/store-engine | file-gone | Vault identity marker and write guard; reads the freeze, migration and identity facts below it |
 | src/core/brain/vault-seed.ts | portable | * | core/paths | file-gone | The legacy log datum a vault identity is minted from; joins vault identity |
-| src/core/derived-store-guard.ts | portable | * | core/store-engine | file-gone | No-follow reads of derived state inside a vault, safe layout that storage retains |
 | src/core/migration-gate.ts | portable | * | core/store-engine | file-gone | Device-local migration gate that every writer of storage reads; the migration takes and releases it; caches the gate file and probes its holder |
-| src/core/reconciliation-report.ts | portable | * | core/store-engine | file-gone | Generic accounting of attempted and written items that storage retains |
 | src/core/reliability/audit.ts | domain | * | core/audit | unit-declared:core/audit | Weekly audit rows; reads the configured device |
 | src/core/reliability/command-bridge.ts | host | * | core/runtime | file-gone | Runs external commands and reads the environment; its move is a separate relocation |
 | src/core/reliability/lock.ts | portable | * | core/store-engine | file-gone | Generic directory file lock that storage retains with locking |
@@ -167,7 +165,7 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/switch-facts.ts | portable | * | core/store-engine | file-gone | Recorded switch and device facts |
 | src/core/store/test-isolation.ts | compatibility | * | core/store-engine | file-gone | Test isolation check of the mandatory write checks; reads the environment |
 | src/core/store/torn-line.ts | compatibility | * | core/store-engine | file-gone | Named torn-line re-export from the door |
-| src/core/store/ulid.ts | compatibility | * | core/store-engine | file-gone | Identifier generation and the shared identifier predicate |
+| src/core/store/ulid.ts | compatibility | * | core/store-engine | file-gone | Identifier generation without the engine; the check of an identifier is asked of the door |
 | src/core/store/vault-of-store.ts | portable | * | core/store-engine | file-gone | Vault association of a store write, and whether a path is the machine's no-vault root; reads the home directory for that root through the host platform directories under the recorded storage exception, also for its caller src/core/brain/no-vault.ts |
 | src/core/store/verified-prefixes.ts | compatibility | * | core/store-engine | file-gone | Legacy verified-prefix memory over the default resource object with its process mode flags |
 | src/core/vault-adapter/bases.ts | domain | * | core/store-engine | file-gone | Bundled Bases view templates, template content of notes; storage reads the file itself |

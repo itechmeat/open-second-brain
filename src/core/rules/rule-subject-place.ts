@@ -44,7 +44,7 @@ import {
   PREFERENCE_SET_KIND,
   type StorePartition,
 } from "../store/constants.ts";
-import type { StoreRecord } from "../store/envelope.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import { foldPreferences, type PreferenceState } from "../store/fold-preferences.ts";
 import { REPAIR_UNDO_KIND } from "../store/repair-records.ts";
 import { isShownVersion, shownNow } from "./rule-state-place.ts";

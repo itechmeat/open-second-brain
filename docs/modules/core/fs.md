@@ -8,6 +8,8 @@ The module owns no state. It keeps no cache, no handle, no registry and no value
 
 Seven functions follow the links of the paths they get: `resolveLinks`, `isPathInsideResolved` and `inVault` as far as a path exists, so a missing path is spelled the way its nearest existing parent is; `realPathOf`, `realPathResolver` and `realPathKeyLookup` only for a path that exists, so a missing path comes back as it was given. `landingPath` follows a link whose target is not there yet to that target, because a plain write through the link creates it. `inVault` also makes both of its paths absolute and answers in POSIX form. A resolver of `realPathResolver` and a lookup of `realPathKeyLookup` remember the real paths they took; that memory belongs to the returned function, and its caller decides how long to keep it.
 
+Derived state kept inside a vault is read through two functions, because a vault can arrive from elsewhere with a link in it. `derivedDirIsSymlinked` says whether a directory on the way from a root is a symbolic link, and its caller then neither reads nor writes there. `readRegularFileNoFollow` reads a regular file whole and never follows a link in its last segment. `READ_NO_FOLLOW_FLAGS` are the open flags of such a read.
+
 ## Promises
 
 1. Identity is exact, and unknown never proves equality. Two files are the same only when both identities are known and their device and inode are equal as `bigint` values. A file with an inode of zero, or a missing or unreadable path, has no identity, and two missing identities are never the same file. Inode numbers that differ only beyond the precision of a number stay different.

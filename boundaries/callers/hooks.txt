@@ -11,7 +11,6 @@ src/core/brain/sync-lockfile.ts
 src/core/brain/tool-outcome.ts
 src/core/brain/types.ts
 src/core/config.ts
-src/core/derived-store-guard.ts
 src/core/fs-atomic.ts
 src/core/lock-wait-allowance.ts
 src/core/migration-gate.ts

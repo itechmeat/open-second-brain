@@ -98,9 +98,7 @@
         "core/state"
       ],
       "groups": [
-        "core/derived-store-guard.ts",
         "core/migration-gate.ts",
-        "core/reconciliation-report.ts",
         "core/brain/freeze-marker.ts",
         "core/brain/no-vault.ts",
         "core/brain/paths.ts",
@@ -123,7 +121,7 @@
       "units": ["core/brain/policy"],
       "groups": [],
       "hypothesis": false,
-      "allow": ["core/fs", "core/integrity", "core/paths", "core/text"]
+      "allow": ["core/fs", "core/integrity", "core/paths", "core/store-engine", "core/text"]
     },
     {
       "name": "core/brain/secrets",
@@ -177,6 +175,7 @@
         "core/fs",
         "core/integrity",
         "core/paths",
+        "core/store-engine",
         "core/text"
       ]
     },
@@ -690,9 +689,10 @@
         "core/paths",
         "core/pulse",
         "core/runtime",
+        "core/store-engine",
         "core/text"
       ],
-      "intended": ["core/integrity", "core/store-engine", "core/store-migration", "core/view"]
+      "intended": ["core/integrity", "core/store-migration", "core/view"]
     },
     {
       "name": "core/maintenance",

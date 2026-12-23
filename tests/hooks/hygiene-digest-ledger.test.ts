@@ -135,7 +135,7 @@ describe("writeHygieneDigestHash", () => {
   /**
    * A vault received from elsewhere could point its derived-state
    * directory, or the ledger leaf itself, at any location on disk.
-   * The documented contract (derived-store-guard): a symlinked
+   * The documented contract (readRegularFileNoFollow): a symlinked
    * directory refuses the write outright; a symlinked LEAF is swapped
    * out by the atomic rename - the write lands in a fresh regular
    * file inside the vault and never travels through the link.

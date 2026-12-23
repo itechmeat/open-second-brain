@@ -18,7 +18,7 @@ import {
   BOARD_TITLE_MAX_CHARS,
 } from "../../../src/core/board/constants.ts";
 import { newCardId, shortCardId, validateBoardRecord } from "../../../src/core/board/records.ts";
-import { isUlid } from "../../../src/core/store/ulid.ts";
+import { isUlid } from "../../../src/core/store-engine/index.ts";
 import { createBody, evidenceEntry, T0, ulidAt } from "./fixtures/records.ts";
 
 const CARD = ulidAt(T0);

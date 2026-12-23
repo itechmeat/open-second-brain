@@ -66,7 +66,7 @@ import { DURABILITY_DENYLIST_ENV_KEY } from "../../../src/core/rules/gates/durab
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../../src/core/brain/config-template.ts";
 import { brainConfigPath, brainDirs } from "../../../src/core/brain/paths.ts";
 import { importSessionRecall } from "../../../src/core/brain/session-recall.ts";
-import { buildReconciliationReport } from "../../../src/core/reconciliation-report.ts";
+import { buildReconciliationReport } from "../../../src/core/store-engine/index.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 
 const NOW = new Date("2026-08-23T10:15:00Z");

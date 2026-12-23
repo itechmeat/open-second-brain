@@ -76,7 +76,7 @@ import {
 import { listSessionRawTurns } from "../../../../src/core/brain/session-recall.ts";
 import { SESSION_ADAPTER_ID } from "../../../../src/core/brain/sessions/types.ts";
 import { SESSION_DETECT_HEAD_BYTES } from "../../../../src/core/brain/sessions/registry.ts";
-import { RECONCILIATION_OUTCOME } from "../../../../src/core/reconciliation-report.ts";
+import { RECONCILIATION_OUTCOME } from "../../../../src/core/store-engine/index.ts";
 
 let vault: string;
 

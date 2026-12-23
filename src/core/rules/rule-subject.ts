@@ -41,11 +41,16 @@
  * is a name the store holds, and the shapes are those of machine text.
  */
 
-import { compareRecords, type StoreRecord } from "../store/envelope.ts";
 import { prepareRecords, recordAuthority, RegisterSet } from "../store/fold.ts";
 import { PRODUCT_AUTHORITY, repairOf, withoutVoidedRepairs } from "../store/repair-records.ts";
 import { DAY_MS } from "../store/constants.ts";
-import { compareHlc, parseHlc, type Hlc } from "../store-engine/index.ts";
+import {
+  compareHlc,
+  compareRecords,
+  parseHlc,
+  type Hlc,
+  type StoreRecord,
+} from "../store-engine/index.ts";
 
 /** Events stream: whom a rule is about. */
 export const RULE_SUBJECT_KIND = "rule-subject";

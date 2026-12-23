@@ -22,7 +22,7 @@
  * A record answers "what did this lane try, what landed, and what did
  * not" in the wave's SHARED reconciliation vocabulary - `attempted`,
  * `found`, `missing` with the missing keys NAMED (see
- * `src/core/reconciliation-report.ts`). No dialect: the same three words
+ * `src/core/store-engine/index.ts`). No dialect: the same three words
  * the import read-back census and the embedder audit use. Beside them it
  * carries the lane, the envelope identity the payload answered, and the
  * first real error, so an operator reading the file knows which payload
@@ -75,7 +75,7 @@ import {
   isReconciliationOutcome,
   type ReconciliationOutcome,
   type ReconciliationReport,
-} from "../reconciliation-report.ts";
+} from "../store-engine/index.ts";
 import { DERIVED_STORE_DIR } from "../brain/path-constants.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { machineStatePath } from "../state/machine-state.ts";

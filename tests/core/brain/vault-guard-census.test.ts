@@ -256,8 +256,6 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "writes and clears evaluation tuning marks in the decision-model state directory, which is device-local and outside every vault.",
   "src/core/decision-model/thresholds.ts":
     "writes the decision threshold table beside the machine configuration file, outside every vault and without building a vault path.",
-  "src/core/derived-store-guard.ts":
-    "never writes. It opens a derived store file read-only without following links to guard its read shape.",
   "src/core/install/doctor-selftest.ts":
     "writes a throwaway vault, config and store root under a fresh temporary directory and never opens the configured vault.",
   "src/core/doctor.ts":
@@ -547,7 +545,6 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
   "src/core/config.ts": "writes only the machine configuration outside the vault",
   "src/core/decision-model/eval/mark.ts": "writes only decision-model state outside the vault",
   "src/core/decision-model/thresholds.ts": "writes only the config directory outside the vault",
-  "src/core/derived-store-guard.ts": "never writes; its open is read-only",
   "src/core/install/doctor-selftest.ts": "writes only a temporary directory outside the vault",
   "src/core/doctor.ts": "writes only its transient writability probe and temporary config",
   "src/core/fs-atomic.ts":

@@ -10,7 +10,7 @@
  *
  * This module is that second look. It re-reads the vault through the keys the
  * import ALREADY uses, and reports `attempted / found / missing` in the wave's
- * shared reconciliation vocabulary ({@link ../reconciliation-report.ts}) -
+ * shared reconciliation vocabulary (the door of the store engine, {@link ../store-engine/index.ts}) -
  * which is what makes `missing` a list of NAMED keys rather than a number.
  * A count on its own is the misleading no-op this unit removes: "40 attempted,
  * 38 found" reads as accounted for while nobody can say which two vanished.
@@ -47,10 +47,7 @@
 import { canonicalNotePath } from "../path-safety.ts";
 import { buildDedupIndex } from "../audit/dedup-telemetry.ts";
 import { classifyPaths, readManifest } from "../sources/ingest/content-manifest.ts";
-import {
-  buildReconciliationReport,
-  deriveReconciliationOutcome,
-} from "../reconciliation-report.ts";
+import { buildReconciliationReport, deriveReconciliationOutcome } from "../store-engine/index.ts";
 
 // The census shape is a fact the batch reconciliation of the sources
 // reads as well; it lives in `ingest/reconcile.ts` and is re-exported here

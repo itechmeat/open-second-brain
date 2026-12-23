@@ -39,7 +39,7 @@ import {
 } from "../store/read/store-entities.ts";
 import { protectionStore, StoreUnavailableError } from "../store/read/protection-store.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
-import type { StoreInspection } from "../store/store-open.ts";
+import type { StoreInspection } from "../store-engine/index.ts";
 import { isStoreOnly } from "../store/store-only.ts";
 import { routeWrite, storeWrite, StoreWriteError, type RoutedWrite } from "../store/store-write.ts";
 

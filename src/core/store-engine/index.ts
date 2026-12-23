@@ -38,7 +38,7 @@ export {
 export { isUlid } from "./ids.ts";
 export { initPreflight, initStore } from "./init.ts";
 export { buildRecord } from "./record-build.ts";
-export { shardRelPath } from "./layout.ts";
+export { partitionDir, shardRelPath } from "./layout.ts";
 export { inspectStore, openStore, openStoreReadOnly } from "./open.ts";
 export {
   VERIFIED_PREFIXES_BLOCK_BYTES,
@@ -46,7 +46,15 @@ export {
   VERIFIED_PREFIXES_LAYOUT,
   VERIFIED_PREFIXES_VERIFIER,
 } from "./prefix-format.ts";
-export { prepareRecords } from "./prepare.ts";
+export {
+  buildReconciliationReport,
+  deriveReconciliationOutcome,
+  isReconciliationOutcome,
+  prepareRecords,
+  RECONCILIATION_OUTCOME,
+  RECONCILIATION_OUTCOMES,
+  ReconciliationReportError,
+} from "./prepare.ts";
 export {
   listShardFiles,
   listShards,
@@ -72,7 +80,12 @@ export type { EnvelopeCheck, RecordBody, StoreRecord } from "./envelope.ts";
 export type { StoreInitRefusalReason } from "./errors.ts";
 export type { Hlc } from "./hlc.ts";
 export type { StorePartition, StoreStream, StreamRef } from "./layout.ts";
-export type { IdConflict, PreparedRecords } from "./prepare.ts";
+export type {
+  IdConflict,
+  PreparedRecords,
+  ReconciliationOutcome,
+  ReconciliationReport,
+} from "./prepare.ts";
 export type { ShardEntry } from "./reads.ts";
 export type { RelocationRefused } from "./relocation.ts";
 export type {
@@ -94,6 +107,7 @@ export type {
   ShardFileOptions,
   ShardFileTrust,
   StoreContext,
+  StoreDescriptor,
   StoreHandle,
   StoreInspection,
   StoreLocation,

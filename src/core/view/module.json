@@ -27,10 +27,6 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
-      "imports": "core/derived-store-guard.ts",
-      "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
       "imports": "core/fs-atomic.ts",
       "until": "core/fs claims this file and the import uses its door"
     },

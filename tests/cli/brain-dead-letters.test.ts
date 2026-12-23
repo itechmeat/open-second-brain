@@ -55,7 +55,7 @@ import {
   commitExtractedSignals,
   type ExtractedSignalItem,
 } from "../../src/core/rules/extract-signals.ts";
-import { buildReconciliationReport } from "../../src/core/reconciliation-report.ts";
+import { buildReconciliationReport } from "../../src/core/store-engine/index.ts";
 import { sessionMiningLedgerPath } from "../../src/core/rules/session-mining-ledger.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
