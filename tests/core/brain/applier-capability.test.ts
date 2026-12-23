@@ -14,7 +14,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * fail on any disagreement in either direction.
  */
 
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -33,7 +33,7 @@ import {
 import { REPAIR_FIXER_CODES, applyRepair } from "../../../src/core/brain/doctor/repair.ts";
 import { REPAIR_CODE } from "../../../src/core/brain/policy/signals/codes.ts";
 import { PRIVACY_MARKER_UNSTAMPED_CODE } from "../../../src/core/brain/doctor/privacy-marker-check.ts";
-import { LINT_CONSOLIDATE_KIND } from "../../../src/core/brain/policy/signals/lint-kinds.ts";
+import { LINT_CONSOLIDATE_KIND } from "../../../src/core/paths/index.ts";
 import { applyHygienePlan } from "../../../src/core/upkeep/hygiene/apply.ts";
 import {
   UNATTENDED_EXCLUDED_ACTIONS,
@@ -63,6 +63,7 @@ import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { hygieneGate } from "../../helpers/upkeep-ports.ts";
 
 /** Codes whose surface is one of the appliers, per the table. */
 function codesForSurface(surface: string): string[] {
@@ -280,6 +281,7 @@ describe("write-guard placement is identical across the three appliers", () => {
     expect(
       (
         await applyHygienePlan(vault, emptyHygienePlan, {
+          snapshotGate: hygieneGate(defaultConfigPath()),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           resolveDeviceId,
@@ -315,6 +317,7 @@ describe("write-guard placement is identical across the three appliers", () => {
     ).toThrow(VaultIdentityMismatchError);
     await expect(
       applyHygienePlan(vault, emptyHygienePlan, {
+        snapshotGate: hygieneGate(defaultConfigPath()),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         resolveDeviceId,

@@ -75,6 +75,7 @@ export const payloadRegistryCheck: DoctorCheck = {
     const inventory = buildPayloadInventory(
       ctx.vault,
       ctx.configPath,
+      ctx.policy,
       [],
       true,
       local ? undefined : { readable: ctx.readable ?? (() => true), withholdsPrivate: true },

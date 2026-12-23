@@ -21,7 +21,7 @@
  * This module is the PUBLIC SURFACE only. The implementation lives under
  * `./policy/`, split so each part has one reason to change:
  *
- *   - `policy/errors.ts`       — the diagnostic vocabulary
+ *   - the `core/paths` door    — the diagnostic vocabulary
  *   - `policy/field-checks.ts` — the scalar/shape constraints
  *   - `policy/key-index.ts`    — the by-construction key vocabulary
  *   - `policy/defaults.ts`     — the `_brain.yaml` a fresh vault gets
@@ -33,17 +33,9 @@
  *   - `policy/load.ts`         — the disk read and its fallback policy
  */
 
-export {
-  BrainConfigError,
-  BrainSettingsUnreadableError,
-  type BrainConfigLoadWarning,
-} from "./errors.ts";
+export type { BrainConfigLoadWarning } from "../../paths/index.ts";
 export { type BrainConfigKeyIndex } from "./key-index.ts";
-export {
-  BRAIN_CONFIG_SUPPORTED_VERSIONS,
-  DEFAULT_BRAIN_CONFIG,
-  DERIVED_STORE_MAX_BYTES_DEFAULT,
-} from "./defaults.ts";
+export { DEFAULT_BRAIN_CONFIG, DERIVED_STORE_MAX_BYTES_DEFAULT } from "./defaults.ts";
 export { formatPrimaryAgentYamlValue } from "./primary-agent.ts";
 export {
   brainConfigKnownKeys,
@@ -95,6 +87,13 @@ export {
   STANDING_RULES_MAX_CHARS_DEFAULT,
   STANDING_RULES_MAX_CHARS_MAX,
   STANDING_RULES_MAX_CHARS_MIN,
+  STORAGE_CRITICAL_DAYS_DEFAULT,
+  STORAGE_CRITICAL_PERCENT_DEFAULT,
+  STORAGE_WARN_DAYS_DEFAULT,
+  STORAGE_WARN_PERCENT_DEFAULT,
+  BRAIN_CONFIG_SUPPORTED_VERSIONS,
+  BrainConfigError,
+  BrainSettingsUnreadableError,
 } from "../../paths/index.ts";
 export {
   LESSONS_CORROBORATION_MIN_DEFAULT,
@@ -114,12 +113,6 @@ export {
   STORAGE_PERCENT_MAX,
   STORAGE_PERCENT_MIN,
   resolveStorage,
-} from "./blocks/storage.ts";
-export {
-  STORAGE_CRITICAL_DAYS_DEFAULT,
-  STORAGE_CRITICAL_PERCENT_DEFAULT,
-  STORAGE_WARN_DAYS_DEFAULT,
-  STORAGE_WARN_PERCENT_DEFAULT,
 } from "./blocks/storage.ts";
 export {
   BRAIN_MAINTENANCE_DEFAULTS,

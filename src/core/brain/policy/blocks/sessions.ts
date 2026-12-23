@@ -17,10 +17,13 @@ import type {
   ResolvedBrainSessionsConfig,
   ResolvedSessionPayloadPolicy,
 } from "../../types.ts";
-import { BrainConfigError } from "../errors.ts";
 import { describe, requireArrayField, requirePositiveInteger } from "../field-checks.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
-import { BRAIN_SESSIONS_DEFAULTS, resolveSessions } from "../../../paths/index.ts";
+import {
+  BRAIN_SESSIONS_DEFAULTS,
+  resolveSessions,
+  BrainConfigError,
+} from "../../../paths/index.ts";
 
 const BLOCK = "sessions";
 

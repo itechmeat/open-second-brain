@@ -49,6 +49,7 @@ import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
+import { machinePlaces } from "../../../helpers/upkeep-ports.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -176,7 +177,7 @@ describe("o2b brain storage", () => {
     writePage("AA-page.md", 50_000);
     // No writes happen between this measure and the verb's own census,
     // so the totals must agree exactly.
-    const expected = measureStorageUsage(vault);
+    const expected = measureStorageUsage(vault, { ...machinePlaces() });
 
     const { code, report } = await runJsonReport();
 
@@ -210,7 +211,7 @@ describe("o2b brain storage", () => {
     // the bootstrap config template, which would otherwise shift the
     // census between the measure and the verb's own.
     configureCap(1_000_000);
-    const total = measureStorageUsage(vault).totalBytes;
+    const total = measureStorageUsage(vault, { ...machinePlaces() }).totalBytes;
     // Cap at twice the stable total: the fresh reading sits around half
     // the cap (never near the 80/95 percent bands), so the tier comes
     // from the horizon. A day-based trend needs three distinct days and

@@ -73,7 +73,7 @@ export function collectDigestData(
 ): DigestData {
   requirePolicyOperations(
     policy,
-    ["buildBacklinkIndex", ...MERGED_LINK_POLICY_MEMBERS],
+    ["buildBacklinkIndex", "memoryFolderPages", ...MERGED_LINK_POLICY_MEMBERS],
     "collectDigestData",
   );
   requirePolicyOperations({ storePagesIn }, ["storePagesIn"], "collectDigestData");

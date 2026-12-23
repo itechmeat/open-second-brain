@@ -33,13 +33,15 @@ import { join } from "node:path";
 
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
-import { STORAGE_ERROR_CODES } from "../../src/core/upkeep/storage/capacity-error.ts";
+import { STORAGE_ERROR_CODES } from "../../src/core/paths/index.ts";
 import { STORAGE_USAGE_METRIC_SURFACE } from "../../src/core/upkeep/storage/forecast.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import { INVALID_PARAMS } from "../../src/core/serving/index.ts";
 import { isToolErrorCode } from "../../src/mcp/tool-error-codes.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { openUpkeep } from "../../src/core/upkeep/index.ts";
+import { refuseWhenVaultExhausted } from "../../src/mcp/brain/ingest-source-tools.ts";
 import { INGEST_TOOLS } from "../../src/mcp/brain/ingest-tools.ts";
 import { MCPServer } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
@@ -307,4 +309,32 @@ describe("the admission refusal at the caller's reach", () => {
     }
     expect(listMetrics(f.vault, { surface: STORAGE_USAGE_SURFACE })).toEqual([]);
   });
+});
+
+test("one configuration decides the limits and the store they are measured in", async () => {
+  const { CAPACITY_GATE_DECISION } = await openUpkeep().admission();
+  const asked: Array<readonly [string, string | null]> = [];
+  const figures = { cap_bytes: 1, warn_percent: 80, critical_percent: 95 };
+  refuseWhenVaultExhausted(
+    "/vault",
+    TRANSPORT_REACH.local,
+    new Date(0),
+    "/given.yaml",
+    {} as never,
+    {
+      CAPACITY_GATE_DECISION,
+      loadGateStorageConfig: (_vault, configPath) => {
+        asked.push(["limits", configPath]);
+        return figures as never;
+      },
+      evaluateCapacityGate: (_vault, opts) => {
+        asked.push(["measurement", opts.configPath]);
+        return { decision: CAPACITY_GATE_DECISION.run } as never;
+      },
+    },
+  );
+  expect(asked).toEqual([
+    ["limits", "/given.yaml"],
+    ["measurement", "/given.yaml"],
+  ]);
 });

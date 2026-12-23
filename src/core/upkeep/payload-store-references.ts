@@ -22,7 +22,7 @@
 
 import { dirname, join } from "node:path";
 
-import { resolveVault } from "../config.ts";
+import { requirePolicyOperations } from "../paths/index.ts";
 import { peekStateLayout } from "../state/layout.ts";
 import type { StorePartition } from "../store/constants.ts";
 import { lostHeldPartitions } from "../store/held-ledger.ts";
@@ -68,7 +68,7 @@ export interface OutsideReferences {
 const reasonOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
 /** The store roots `vault` may use on this machine: the configured one, and the vault's own. */
-function storeRoots(vault: string, configPath: string | undefined, gaps: OutsideGap[]): string[] {
+function storeRoots(vault: string, configPath: string, gaps: OutsideGap[]): string[] {
   const roots = new Set<string>([vaultStoreRoot(vault)]);
   try {
     roots.add(resolveConfiguredStoreRoot(configPath).root);
@@ -104,7 +104,13 @@ function partitionGaps(partition: StorePartition, dir: string, gaps: OutsideGap[
  * The folders outside `vault` whose files may name one of its payloads,
  * and what is known to be missing from them. Writes nothing.
  */
-export function outsideReferences(vault: string, configPath?: string): OutsideReferences {
+export function outsideReferences(
+  vault: string,
+  configPath: string,
+  port: { readonly resolveVault: (configPath: string) => string | null },
+): OutsideReferences {
+  requirePolicyOperations(port, ["resolveVault"], "outsideReferences");
+  const { resolveVault } = port;
   return withoutSeenRecording(() => {
     const folders: ReferenceFolder[] = [];
     const gaps: OutsideGap[] = [];

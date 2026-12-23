@@ -83,6 +83,7 @@ import {
 } from "../helpers/search-ports.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { searchMembers } from "../helpers/search-members.ts";
+import { hygieneScanPort } from "../helpers/upkeep-ports.ts";
 
 /** A setting that names a stored value; no value stands in a test. */
 const NAMED_REFERENCE = "$secret:example-name";
@@ -499,7 +500,11 @@ describe("operations of a search configuration", () => {
       }),
     );
     await each((port) =>
-      detectSemanticDedup(env.vault, { ...host, searchOperations: port }, configPath),
+      detectSemanticDedup(
+        env.vault,
+        { operations: hygieneScanPort, ...host, searchOperations: port },
+        configPath,
+      ),
     );
     await each((port) =>
       detectSemanticDocumentDedup(env.vault, { ...host, searchOperations: port }, configPath),
@@ -562,6 +567,9 @@ describe("operations of a search configuration", () => {
       searchOperations,
     );
     expect(evidence.state).toBe("unreadable");
-    expect((await detectSemanticDedup(env.vault, host, configPath)).method).toBe("lexical");
+    expect(
+      (await detectSemanticDedup(env.vault, { ...host, operations: hygieneScanPort }, configPath))
+        .method,
+    ).toBe("lexical");
   });
 });

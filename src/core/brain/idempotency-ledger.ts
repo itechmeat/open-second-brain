@@ -50,7 +50,7 @@ import {
 import { withConfigFile } from "../paths/index.ts";
 import { BRAIN_ROOT_REL, ensureInsideVault } from "./paths.ts";
 import { acquireLockSync } from "./sync-lockfile.ts";
-import { isoSecond } from "./time.ts";
+import { isoSecondAt } from "../paths/index.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 import { receiptMatchAtReach } from "./idempotency-reach.ts";
 import { processDirsEnv } from "../runtime/platform-dirs.ts";
@@ -147,7 +147,7 @@ export interface RememberKeyInput {
   /** See {@link IdempotencyRecord.namespace}. Absent keeps the shared key space. */
   readonly namespace?: string;
   readonly contentHash: string;
-  /** Canonical UTC ISO-8601; defaults to `isoSecond(new Date())`. Drives the
+  /** Canonical UTC ISO-8601; defaults to `isoSecondAt({ nowMs: Date.now() })`. Drives the
    * month shard, so a backfilled write lands in its real month. */
   readonly createdAt?: string;
   readonly ref?: Readonly<Record<string, unknown>>;
@@ -307,7 +307,7 @@ export function rememberKey(
 function rememberUnderConfig(vault: string | null, input: RememberKeyInput): RememberKeyResult {
   const key = normaliseKey(input.key);
   const contentHash = requireHash(input.contentHash);
-  const createdAt = input.createdAt ?? isoSecond(new Date());
+  const createdAt = input.createdAt ?? isoSecondAt({ nowMs: Date.now() });
   const month = monthOf(createdAt);
   const candidate: IdempotencyRecord = Object.freeze({
     key,

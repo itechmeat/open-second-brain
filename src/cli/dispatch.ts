@@ -20,7 +20,7 @@
  * command. A type-only import costs nothing and stays static.
  */
 
-import { MissingOperationError } from "../core/paths/index.ts";
+import { MissingOperationError, BrainConfigError } from "../core/paths/index.ts";
 import {
   type HttpTransport,
   isToolScope,
@@ -60,7 +60,6 @@ import {
   withCommandLineConfig,
   withConfigFile,
 } from "../core/paths/index.ts";
-import { BrainConfigError } from "../core/brain/policy/errors.ts";
 import { EGRESS_OUTCOME, redactForEgress } from "../core/egress/guard.ts";
 // The named-secret resolver fills `config.ts`'s port
 // (`installNamedSecretResolver`), which `resolveInstallationSecret` and

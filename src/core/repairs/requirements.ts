@@ -78,14 +78,13 @@ import {
   STORE_REQUIREMENT_KIND,
 } from "./records.ts";
 import { readJsonObject, REQUIREMENTS_FILE, repairsPath, writeJsonObject } from "./local-state.ts";
-import { blockedFor, NEVER_GATED_KINDS } from "./requirement-gate.ts";
-
+import { blockedFor, NEVER_GATED_KINDS } from "../store/requirement-gate.ts";
 export {
   assertKindsAllowed,
   NEVER_GATED_KINDS,
   readBlockedKinds,
   StoreRequirementError,
-} from "./requirement-gate.ts";
+} from "../store/requirement-gate.ts";
 
 /** One requirement as the store holds it, validated. */
 export interface StoreRequirement {

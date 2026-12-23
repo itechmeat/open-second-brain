@@ -88,7 +88,7 @@ import {
   sourceIdentityHash,
   type Provenance,
 } from "../provenance/provenance.ts";
-import { isoSecond } from "../../brain/time.ts";
+import { isoSecondAt } from "../../paths/index.ts";
 import {
   MARKDOWN_NEUTRALIZED_FRONTMATTER_KEY,
   MARKDOWN_NEUTRALIZE_MODE,
@@ -426,7 +426,7 @@ export function distillSource(
   const target = locate(opts.readable);
   const absPath = distillationPagePath(vault, target.stem);
   const existed = !target.withheld && lanePageExists(vault, absPath);
-  const stamp = isoSecond(opts.now);
+  const stamp = isoSecondAt({ nowMs: opts.now.getTime() });
   const createdAt = existed ? readCreatedAt(vault, absPath, stamp) : stamp;
   const priorUpdatedAt = existed ? readUpdatedAt(vault, absPath, stamp) : stamp;
 

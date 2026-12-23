@@ -16,8 +16,10 @@
 import { statSync } from "node:fs";
 
 import { compositeScopeKey, scopeFromFrontmatter } from "../scope-key.ts";
-import { memoryFolderPages, type MemoryPage, type StoreMemoryPage } from "../rules/memory-pages.ts";
+import type { MemoryPage, StoreMemoryPage } from "../rules/index.ts";
+import type { PageDuplicatesPort } from "./ports.ts";
 import {
+  MissingOperationError,
   isMergeResolved,
   mergePointerLookup,
   readMergedInto,
@@ -73,7 +75,7 @@ export interface DedupReport {
  * one ({@link memoryFolderPages}), so the dedup scan sees the same pages
  * in both modes.
  */
-function readPageRecords(vault: string): PageRecord[] {
+function readPageRecords(vault: string, { memoryFolderPages }: PageDuplicatesPort): PageRecord[] {
   const out: PageRecord[] = [];
   const sources: Array<{ folder: "preferences" | "retired"; prefix: string }> = [
     { folder: "preferences", prefix: "pref-" },
@@ -87,7 +89,8 @@ function readPageRecords(vault: string): PageRecord[] {
       let meta: Record<string, unknown>;
       try {
         [meta] = page.read();
-      } catch {
+      } catch (error) {
+        if (error instanceof MissingOperationError) throw error;
         continue;
       }
       const id = typeof meta["id"] === "string" ? meta["id"] : name.replace(/\.md$/, "");
@@ -147,9 +150,11 @@ function pageMtimeMs(page: MemoryPage): number {
  */
 export function findDuplicateCandidates(
   vault: string,
+  operations: PageDuplicatesPort,
   keep?: (path: string) => boolean,
 ): DedupReport {
-  const pages = readPageRecords(vault);
+  requirePolicyOperations(operations, ["memoryFolderPages"], "findDuplicateCandidates");
+  const pages = readPageRecords(vault, operations);
   const records = keep === undefined ? pages : pages.filter((page) => keep(page.path));
   const pointerOf = mergePointerLookup(records.map((r) => [r.id, r.mergedInto] as const));
   const byKey = new Map<string, PageRecord[]>();

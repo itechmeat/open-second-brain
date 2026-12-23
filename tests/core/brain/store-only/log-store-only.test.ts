@@ -6,7 +6,7 @@
  * legacy day files plus the dual write; the log reader facade returns the
  * event either way.
  */
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -185,7 +185,9 @@ describe("the forget plan over store log days", () => {
       eventType: "note",
       body: { text: `read ${source}`, agent: "@t" },
     });
-    const kinds = buildForgetPlan(env.vault, { source }).entries.map((e) => e.kind);
+    const kinds = buildForgetPlan(env.vault, { operations: testRulePolicy, source }).entries.map(
+      (e) => e.kind,
+    );
     expect(kinds).toContain("log");
   });
 });

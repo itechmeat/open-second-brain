@@ -3,7 +3,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, sep } from "node:path";
 
 import { listLaneTree, parseLanePage, readLaneText } from "../../store/lane-pages.ts";
-import { memoryFromStore, storeRecordPages } from "../../rules/memory-pages.ts";
+import { requirePolicyOperations } from "../../paths/index.ts";
+import type { ForgetPlanPort } from "../ports.ts";
 import { parseFrontmatter } from "../../vault.ts";
 import { storeLogDays } from "../../brain/log-days.ts";
 import { brainDirs, vaultRelative } from "../../brain/paths.ts";
@@ -34,7 +35,15 @@ export interface ForgetPlan {
   };
 }
 
-export function buildForgetPlan(vault: string, opts: { readonly source: string }): ForgetPlan {
+export function buildForgetPlan(
+  vault: string,
+  opts: { readonly source: string; readonly operations: ForgetPlanPort },
+): ForgetPlan {
+  requirePolicyOperations(
+    opts?.operations,
+    ["memoryFromStore", "storeRecordPages"],
+    "buildForgetPlan",
+  );
   const source = opts.source.trim();
   if (!source) {
     return Object.freeze({
@@ -46,7 +55,7 @@ export function buildForgetPlan(vault: string, opts: { readonly source: string }
   }
 
   const entries: ForgetPlanEntry[] = [];
-  for (const { path, read, id, idOf } of brainMarkdown(vault)) {
+  for (const { path, read, id, idOf } of brainMarkdown(vault, opts.operations)) {
     let text: string;
     try {
       text = read();
@@ -63,7 +72,7 @@ export function buildForgetPlan(vault: string, opts: { readonly source: string }
     });
   }
   entries.sort((a, b) => a.path.localeCompare(b.path));
-  const unreachable = storeUnreachable(vault);
+  const unreachable = storeUnreachable(vault, opts.operations);
 
   return Object.freeze({
     mode: "dry-run",
@@ -94,7 +103,10 @@ interface BrainMarkdown {
  * compiled digests are rendered on demand there, not written to the vault,
  * so they are no document to plan.
  */
-function brainMarkdown(vault: string): BrainMarkdown[] {
+function brainMarkdown(
+  vault: string,
+  { memoryFromStore, storeRecordPages }: ForgetPlanPort,
+): BrainMarkdown[] {
   if (!memoryFromStore(vault)) {
     return walkBrainMarkdown(vault).map((path) => ({
       path,

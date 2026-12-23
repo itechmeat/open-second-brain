@@ -31,7 +31,7 @@ import {
   type LintContext,
   type NearDuplicateCandidate,
 } from "../../../src/core/upkeep/page-lint.ts";
-import { LINT_CONSOLIDATE_KIND } from "../../../src/core/brain/policy/signals/lint-kinds.ts";
+import { LINT_CONSOLIDATE_KIND } from "../../../src/core/paths/index.ts";
 import {
   NEAR_DUPLICATE_MIN_TOKENS,
   NEAR_DUPLICATE_THRESHOLDS,

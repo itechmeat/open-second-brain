@@ -104,7 +104,7 @@ export interface SearchStoreGroup extends Pick<typeof import("./store.ts"), "Sto
 /** The reads of the indexed brain store. */
 export interface SearchStoreRecordsGroup
   extends
-    Pick<typeof import("./brain-store/location.ts"), "probeIndexedStore" | "storeIndexPath">,
+    Pick<typeof import("../store/index-location.ts"), "probeIndexedStore" | "storeIndexPath">,
     Pick<
       typeof import("./brain-store/constants.ts"),
       "SEARCH_SOURCES" | "STORE_INDEX_GENERATION_KEY" | "isSearchSource"
@@ -466,6 +466,33 @@ export interface SearchWeightsGroup
     >,
     Pick<typeof import("./feedback-capture.ts"), "captureRecallFeedback"> {}
 
+/** The diagnostics read group: what the checks of a brain read of the index and the endpoints. */
+export interface SearchDiagnosticsGroup
+  extends
+    Pick<typeof import("./embedding-spend.ts"), "chunkHoldExclusion">,
+    Pick<typeof import("./embeddings/http-util.ts"), "assertHttpEgressEndpoint">,
+    Pick<typeof import("./embeddings/signature.ts"), "LOCAL_EMBEDDING_MODEL">,
+    Pick<
+      typeof import("./embeddings/sunset.ts"),
+      | "EMBEDDING_SUNSET"
+      | "EMBEDDING_SUNSET_SOURCE"
+      | "EMBEDDING_SUNSET_SURVEY"
+      | "EMBEDDING_SUNSET_SURVEY_HORIZON_DAYS"
+      | "EMBEDDING_SUNSET_UNDETERMINED_REASON"
+      | "classifyEmbeddingSunset"
+    >,
+    Pick<typeof import("./entities.ts"), "extractEntities">,
+    Pick<typeof import("./freshen.ts"), "readFreshenState">,
+    Pick<typeof import("./indexer.ts"), "readPendingVectorCensus">,
+    Pick<typeof import("./recall-telemetry.ts"), "summarizeRecallTelemetry">,
+    Pick<typeof import("./rerank/registry.ts"), "loadRerankRegistry">,
+    Pick<typeof import("./rerank/sunset.ts"), "RERANK_SUNSET_SURVEY" | "classifyRerankSunset">,
+    Pick<typeof import("./search-config.ts"), "resolveSearchConfig">,
+    Pick<typeof import("./store/chunks.ts"), "heldChunkDocCensus">,
+    Pick<typeof import("./store/counts.ts"), "staleBaseline">,
+    Pick<typeof import("./store/state.ts"), "LAST_INDEXED_AT_STATE_KEY" | "withReadonlyIndex">,
+    Pick<typeof import("./store/vectors.ts"), "staleEmbeddings"> {}
+
 /** The groups of the search handle by name. */
 export interface SearchGroups {
   config: SearchConfigGroup;
@@ -512,6 +539,7 @@ export interface SearchGroups {
   eventBackfill: SearchEventBackfillGroup;
   registries: SearchRegistriesGroup;
   weights: SearchWeightsGroup;
+  diagnostics: SearchDiagnosticsGroup;
 }
 
 /** The name of a group of the search handle. */
@@ -570,6 +598,7 @@ export interface SearchHandle {
   eventBackfill(): Promise<SearchEventBackfillGroup>;
   registries(): Promise<SearchRegistriesGroup>;
   weights(): Promise<SearchWeightsGroup>;
+  diagnostics(): Promise<SearchDiagnosticsGroup>;
   /** Load the named groups together and return their members in one object. */
   groups<K extends SearchGroupName>(...names: ReadonlyArray<K>): Promise<SearchGroupsOf<K>>;
 }
@@ -685,7 +714,7 @@ export function openSearch(): SearchHandle {
     },
     async storeRecords(): Promise<SearchStoreRecordsGroup> {
       const [location, constants, state, brainRecords] = await Promise.all([
-        import("./brain-store/location.ts"),
+        import("../store/index-location.ts"),
         import("./brain-store/constants.ts"),
         import("./store/state.ts"),
         import("./store/brain-records.ts"),
@@ -1143,6 +1172,65 @@ export function openSearch(): SearchHandle {
         readLearnedWeights: feedback.readLearnedWeights,
         resetLearnedWeights: feedback.resetLearnedWeights,
         captureRecallFeedback: feedbackCapture.captureRecallFeedback,
+      };
+    },
+    async diagnostics(): Promise<SearchDiagnosticsGroup> {
+      const [
+        embeddingSpend,
+        embeddingsHttpUtil,
+        embeddingsSignature,
+        embeddingsSunset,
+        entities,
+        freshen,
+        indexer,
+        recallTelemetry,
+        rerankRegistry,
+        rerankSunset,
+        searchConfig,
+        storeChunks,
+        storeCounts,
+        storeState,
+        storeVectors,
+      ] = await Promise.all([
+        import("./embedding-spend.ts"),
+        import("./embeddings/http-util.ts"),
+        import("./embeddings/signature.ts"),
+        import("./embeddings/sunset.ts"),
+        import("./entities.ts"),
+        import("./freshen.ts"),
+        import("./indexer.ts"),
+        import("./recall-telemetry.ts"),
+        import("./rerank/registry.ts"),
+        import("./rerank/sunset.ts"),
+        import("./search-config.ts"),
+        import("./store/chunks.ts"),
+        import("./store/counts.ts"),
+        import("./store/state.ts"),
+        import("./store/vectors.ts"),
+      ]);
+      return {
+        chunkHoldExclusion: embeddingSpend.chunkHoldExclusion,
+        assertHttpEgressEndpoint: embeddingsHttpUtil.assertHttpEgressEndpoint,
+        LOCAL_EMBEDDING_MODEL: embeddingsSignature.LOCAL_EMBEDDING_MODEL,
+        EMBEDDING_SUNSET: embeddingsSunset.EMBEDDING_SUNSET,
+        EMBEDDING_SUNSET_SOURCE: embeddingsSunset.EMBEDDING_SUNSET_SOURCE,
+        EMBEDDING_SUNSET_SURVEY: embeddingsSunset.EMBEDDING_SUNSET_SURVEY,
+        EMBEDDING_SUNSET_SURVEY_HORIZON_DAYS: embeddingsSunset.EMBEDDING_SUNSET_SURVEY_HORIZON_DAYS,
+        EMBEDDING_SUNSET_UNDETERMINED_REASON: embeddingsSunset.EMBEDDING_SUNSET_UNDETERMINED_REASON,
+        classifyEmbeddingSunset: embeddingsSunset.classifyEmbeddingSunset,
+        extractEntities: entities.extractEntities,
+        readFreshenState: freshen.readFreshenState,
+        readPendingVectorCensus: indexer.readPendingVectorCensus,
+        summarizeRecallTelemetry: recallTelemetry.summarizeRecallTelemetry,
+        loadRerankRegistry: rerankRegistry.loadRerankRegistry,
+        RERANK_SUNSET_SURVEY: rerankSunset.RERANK_SUNSET_SURVEY,
+        classifyRerankSunset: rerankSunset.classifyRerankSunset,
+        resolveSearchConfig: searchConfig.resolveSearchConfig,
+        heldChunkDocCensus: storeChunks.heldChunkDocCensus,
+        staleBaseline: storeCounts.staleBaseline,
+        LAST_INDEXED_AT_STATE_KEY: storeState.LAST_INDEXED_AT_STATE_KEY,
+        withReadonlyIndex: storeState.withReadonlyIndex,
+        staleEmbeddings: storeVectors.staleEmbeddings,
       };
     },
     async groups<K extends SearchGroupName>(

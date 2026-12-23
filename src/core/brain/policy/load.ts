@@ -32,11 +32,8 @@ import { isRegularFile, readRegularText } from "../../fs/index.ts";
 import type { BrainConfig, BrainInstallConfig, ResolvedBrainIntegrityConfig } from "../types.ts";
 import { parseBrainYaml, type ParsedBlock } from "../yaml-parse.ts";
 import { brainConfigPath } from "../paths.ts";
-import {
-  BrainConfigError,
-  BrainSettingsUnreadableError,
-  type BrainConfigLoadWarning,
-} from "./errors.ts";
+import { BrainConfigError, BrainSettingsUnreadableError } from "../../paths/index.ts";
+import type { BrainConfigLoadWarning } from "../../paths/index.ts";
 import { validateBrainConfigDetailed } from "./validate.ts";
 import { DEFAULT_BRAIN_CONFIG } from "./defaults.ts";
 import { readBrainSettingsFromStore, requireConfigPath } from "./settings-source.ts";

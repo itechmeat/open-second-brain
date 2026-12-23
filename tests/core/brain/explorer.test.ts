@@ -14,7 +14,7 @@
  */
 
 import { searchConfigOperations } from "../../../src/cli/helpers.ts";
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -45,6 +45,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { snapshotHygieneScan } from "../../helpers/upkeep-ports.ts";
 
 const { buildBacklinkIndex } = await openLinkGraph().backlinks();
 
@@ -515,6 +516,7 @@ describe("buildLiveServer JSON routes", () => {
       searchOperations: () => searchConfigOperations(configPath),
       policy: testRulePolicy,
       ...hostInputs(),
+      hygieneScan: snapshotHygieneScan,
       configPath,
       doctorPass: () => ({ warnings: [], errors: [] }),
     });
@@ -540,6 +542,7 @@ describe("buildLiveServer JSON routes", () => {
       topArtifacts: [{ id: "pref-seed" }],
     });
     const server = buildLiveServer(vault, 0, {
+      hygieneScan: snapshotHygieneScan,
       searchOperations: async () => searchOperations,
       policy: testRulePolicy,
       ...hostInputs(),
@@ -605,6 +608,7 @@ describe("buildLiveServer JSON routes", () => {
       JSON.stringify({ active: "work", profiles: { work: { vault } } }),
     );
     const server = buildLiveServer(vault, 0, {
+      hygieneScan: snapshotHygieneScan,
       searchOperations: async () => searchOperations,
       policy: testRulePolicy,
       ...hostInputs(),
@@ -641,6 +645,7 @@ describe("buildLiveServer JSON routes", () => {
     // The default machine config names no profile, so the profile lookup
     // reads as none.
     const bare = buildLiveServer(vault, 0, {
+      hygieneScan: snapshotHygieneScan,
       searchOperations: async () => searchOperations,
       policy: testRulePolicy,
       ...hostInputs(),
@@ -671,6 +676,7 @@ describe("buildLiveServer JSON routes", () => {
 
   test("unknown routes still answer 404", async () => {
     const server = buildLiveServer(vault, 0, {
+      hygieneScan: snapshotHygieneScan,
       searchOperations: async () => searchOperations,
       policy: testRulePolicy,
       ...hostInputs(),
@@ -706,6 +712,7 @@ describe("buildLiveServer JSON routes", () => {
     mkdirSync(join(vault, "Brain"), { recursive: true });
     writeFileSync(join(vault, "Brain", "reports"), "not a directory");
     const server = buildLiveServer(vault, 0, {
+      hygieneScan: snapshotHygieneScan,
       searchOperations: async () => searchOperations,
       policy: testRulePolicy,
       ...hostInputs(),
@@ -742,6 +749,7 @@ describe("buildLiveServer JSON routes", () => {
     // carrying that hostname. The server itself must refuse it, on the
     // graph route and the new JSON routes alike.
     const server = buildLiveServer(vault, 0, {
+      hygieneScan: snapshotHygieneScan,
       searchOperations: async () => searchOperations,
       policy: testRulePolicy,
       ...hostInputs(),
@@ -791,6 +799,7 @@ describe("buildLiveServer JSON routes", () => {
     // own site in Sec-Fetch-Site and Origin; it must not make the server
     // build the operator snapshot.
     const server = buildLiveServer(vault, 0, {
+      hygieneScan: snapshotHygieneScan,
       searchOperations: async () => searchOperations,
       policy: testRulePolicy,
       ...hostInputs(),
@@ -837,6 +846,7 @@ describe("buildLiveServer JSON routes", () => {
       configPath: defaultConfigPath(),
     });
     const server = buildLiveServer(vault, 0, {
+      hygieneScan: snapshotHygieneScan,
       searchOperations: async () => searchOperations,
       policy: testRulePolicy,
       ...hostInputs(),

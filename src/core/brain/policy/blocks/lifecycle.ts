@@ -15,7 +15,7 @@ import type {
   BrainRetireConfig,
   BrainSnapshotsConfig,
 } from "../../types.ts";
-import { BrainConfigError } from "../errors.ts";
+import { BrainConfigError } from "../../../paths/index.ts";
 import {
   requireNonNegativeInteger,
   requirePositiveInteger,

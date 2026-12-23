@@ -29,7 +29,6 @@ import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { storePagesIn } from "../../../core/rules/memory-pages.ts";
-import { operatorSummaryMaintenance } from "../../../core/upkeep/maintenance/collect.ts";
 
 export async function cmdBrainSummary(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
@@ -78,6 +77,11 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
   )
     .openSearch()
     .stamp();
+  const { operatorSummaryMaintenance } = await (
+    await import("../../../core/upkeep/index.ts")
+  )
+    .openUpkeep()
+    .actions();
   const summary = buildOperatorSummary(vault, {
     storePagesIn,
     maintenance: operatorSummaryMaintenance(await mergedLinkOperations()),

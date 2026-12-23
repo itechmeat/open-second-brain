@@ -5,7 +5,7 @@
  * the threshold; once nothing is pending, advice that the legacy tree can
  * leave the vault with the command. Advice, never a warning.
  */
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import {
   afterEach,

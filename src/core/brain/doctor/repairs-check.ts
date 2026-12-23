@@ -20,7 +20,7 @@
 
 import { repairsOff } from "../../repairs/kill-switch.ts";
 import { readBackoffs, readJournal } from "../../repairs/local-state.ts";
-import { readBlockedKinds } from "../../repairs/requirement-gate.ts";
+import { readBlockedKinds } from "../../store/requirement-gate.ts";
 import { keptIgnoredRequirements } from "../../repairs/requirements.ts";
 import { readRepairSummary } from "../../repairs/summary.ts";
 import { configuredStore } from "../../store/read/store-entities.ts";

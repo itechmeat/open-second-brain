@@ -38,7 +38,7 @@ import { join } from "node:path";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { DREAM_STEP } from "../helpers/dream-assembly.ts";
 import type { MaintenanceSpendReceipt } from "../../src/core/upkeep/maintenance/journal.ts";
-import { LANE_TASKS } from "../../src/core/upkeep/maintenance/lane.ts";
+import { LANE_TASKS } from "../../src/core/paths/index.ts";
 import { MAINTENANCE_EMBEDDINGS_CONFIG_KEY } from "../../src/core/config.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";

@@ -50,7 +50,7 @@ import type { VerificationDeltaEntry } from "../../core/rules/trust/compute-veri
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { doctorIssueRefs } from "../../core/brain/temporal/render/finding-refs.ts";
 import { type DoctorIssueNaming } from "../../core/brain/policy/signals/naming.ts";
-import type { ActionItem } from "../../core/upkeep/maintenance/action-scorer.ts";
+import type { ActionItem } from "../../core/rules/index.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import { isoDate } from "../../core/brain/time.ts";
@@ -79,7 +79,6 @@ import {
 import type { ProgressSink } from "../../core/brain/progress.ts";
 import { OPERATION } from "../../core/brain/policy/index.ts";
 import { storePagesIn } from "../../core/rules/memory-pages.ts";
-import { operatorSummaryMaintenance } from "../../core/upkeep/maintenance/collect.ts";
 
 export const NO_TRIGGER_QUEUE_FAILURES: TriggerQueueFailures = Object.freeze({
   unreadable: Object.freeze([]),
@@ -622,6 +621,11 @@ export async function toolBrainOperatorSummary(
     gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
     reachView(ctx.vault, contextReach(ctx)),
   );
+  const { operatorSummaryMaintenance } = await (
+    await import("../../core/upkeep/index.ts")
+  )
+    .openUpkeep()
+    .actions();
   const summary = buildOperatorSummary(ctx.vault, {
     storePagesIn,
     maintenance: operatorSummaryMaintenance(

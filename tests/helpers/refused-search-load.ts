@@ -1,5 +1,5 @@
 /**
- * A child process whose search door refuses the load of named groups: the
+ * A child process whose search or upkeep door refuses the load of named groups: the
  * opener is the real one, and a request for a refused group rejects the
  * way a file that cannot be loaded does. The child writes down which
  * groups it asked for, how many process ceilings it armed and cancelled,
@@ -11,20 +11,21 @@ import { join, resolve } from "node:path";
 
 import { CLI_SPAWN_BUDGET_MS } from "./cli-timeout.ts";
 import type { SearchGroupName } from "../../src/core/search/index.ts";
+import type { UpkeepGroupName } from "../../src/core/upkeep/index.ts";
 
 const ROOT = resolve(import.meta.dir, "..", "..");
 /** The preload that refuses the groups; a file of the tree, so what a run launches can be read from its text. */
 const PRELOAD = join(ROOT, "tests", "helpers", "refused-search-preload.ts");
 
 /** The message a refused load carries. */
-export const REFUSED_LOAD = "the search group could not be loaded";
+export const REFUSED_LOAD = "the group could not be loaded";
 
 /** A ceiling no other timer of the child uses, so its timers are told apart. */
 const CEILING_MS = 54_321;
 
 /** What the child wrote down about itself. */
 interface Observation {
-  /** Every group the child asked the door for, in order. */
+  /** Every search group the child asked for, and every refused upkeep group (`upkeep.<name>`), in order. */
   readonly asked: ReadonlyArray<string>;
   readonly ceilings: number;
   readonly ceilingsLeft: number;
@@ -38,14 +39,14 @@ export interface RefusedLoadRun extends Observation {
 }
 
 /**
- * Run `script` with the named groups refused; `"*"` refuses every one.
+ * Run `script` with the named groups refused; `"*"` refuses every search group.
  * Callers name the script by a literal path, so the test selection can tell
  * which entry a test launches.
  */
 export async function runWithRefusedLoad(
   script: string,
   args: ReadonlyArray<string>,
-  refused: ReadonlyArray<SearchGroupName | "*">,
+  refused: ReadonlyArray<SearchGroupName | "*" | `upkeep.${UpkeepGroupName}`>,
   options: { readonly env: Record<string, string>; readonly cwd: string; readonly input?: string },
 ): Promise<RefusedLoadRun> {
   const dir = mkdtempSync(join(tmpdir(), "o2b-refused-load-"));

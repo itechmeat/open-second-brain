@@ -14,18 +14,20 @@
  * `brain_truth` leaves it out.
  */
 
-import { computeTruthStateWithConflicts } from "../../../claims/truth/conflicts.ts";
-import { readClaimEvents } from "../../../claims/truth/store.ts";
 import { hygieneFindingId } from "./id.ts";
+import type { HygieneScanPort } from "../../ports.ts";
 import type { HygieneDetectorContext, HygieneFinding } from "../types.ts";
 
 export function detectConflicts(
   vault: string,
+  operations: Pick<HygieneScanPort, "computeTruthStateWithConflicts" | "readClaimEvents">,
   visible: HygieneDetectorContext["visible"] = undefined,
 ): ReadonlyArray<HygieneFinding> {
-  const events = readClaimEvents(vault).events.filter((event) => visible?.(event.source) ?? true);
+  const events = operations
+    .readClaimEvents(vault)
+    .events.filter((event) => visible?.(event.source) ?? true);
   if (events.length === 0) return Object.freeze([]);
-  const state = computeTruthStateWithConflicts(events);
+  const state = operations.computeTruthStateWithConflicts(events);
   return Object.freeze(
     state.conflicts.map((conflict) => {
       const slot = `${conflict.entity}#${conflict.aspect}`;

@@ -12,10 +12,21 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * of itself.
  */
 
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
@@ -32,6 +43,42 @@ import { appendPrefAudit } from "../../../src/core/rules/pref-audit.ts";
 import { restoreSnapshot } from "../../../src/core/snapshots/snapshot.ts";
 import { applyWriteBatch } from "../../../src/core/brain/notes/write-batch.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
+import { resolveDeviceId } from "../../../src/core/config.ts";
+import { applyRepair } from "../../../src/core/brain/doctor/repair.ts";
+import {
+  applyRemediation,
+  collectWidePermissions,
+  planRemediation,
+} from "../../../src/core/brain/doctor/health/remediation.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { PAYLOAD_GC_GRACE_MS, PayloadRegistry } from "../../../src/core/brain/payload-registry.ts";
+import { payloadPath } from "../../../src/core/state/machine-state-paths.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { runHealEnrichment } from "../../../src/core/upkeep/heal-run.ts";
+import { writeHealthBaseline } from "../../../src/core/upkeep/health-baseline.ts";
+import { applyHygienePlan } from "../../../src/core/upkeep/hygiene/apply.ts";
+import { buildHygienePlan } from "../../../src/core/upkeep/hygiene/plan.ts";
+import { runHygieneScan } from "../../../src/core/upkeep/hygiene/scan.ts";
+import { lintConsolidate } from "../../../src/core/upkeep/lint-consolidate.ts";
+import { runMaintenance } from "../../../src/core/upkeep/maintenance/lane.ts";
+import { runRelinkAnchors } from "../../../src/core/upkeep/maintenance/relink-anchors-task.ts";
+import { mergePage } from "../../../src/core/upkeep/page-dedup.ts";
+import { collectPayloadGarbage } from "../../../src/core/upkeep/payload-inventory.ts";
+import { runBrainWatchdog } from "../../../src/core/upkeep/watchdog.ts";
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { IS_WINDOWS } from "../../helpers/platform.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
+import { changedPaths, treeEntries } from "../../helpers/vault-digest.ts";
+import {
+  hygieneScanPort,
+  hygieneGate,
+  healthBaselinePort,
+  laneRunPlaces,
+  machinePlaces,
+  settingsPort,
+  relinkPort,
+  payloadPort,
+} from "../../helpers/upkeep-ports.ts";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
 
@@ -230,5 +277,285 @@ describe("the audit lane's blast radius", () => {
 
   test("the lane vocabulary is what the pin is written against", () => {
     expect(WRITE_LANE.audit).toBe("audit");
+  });
+});
+
+/** One entry of upkeep or the doctor that writes content, and a vault that gives it work. */
+interface ContentWriter {
+  readonly name: string;
+  /** The start of a path the writer changes; its audit record alone is not its work. */
+  readonly changes: string;
+  readonly arrange: () => void;
+  readonly run: () => unknown;
+}
+
+const UPKEEP_NOW = new Date("2026-06-10T12:00:00Z");
+
+function page(rel: string, lines: ReadonlyArray<string>): void {
+  const path = join(vault, rel);
+  mkdirSync(join(path, ".."), { recursive: true });
+  writeFileSync(path, [...lines, ""].join("\n"));
+}
+
+function rule(slug: string, ...extra: string[]): void {
+  page(`Brain/preferences/pref-${slug}.md`, [
+    "---",
+    "kind: brain-preference",
+    `id: pref-${slug}`,
+    "tags: [brain, brain/preference]",
+    "topic: same-topic",
+    "_status: confirmed",
+    "principle: collect metrics before optimizing the code",
+    "created_at: 2026-01-01T00:00:00Z",
+    "unconfirmed_until: 2026-01-15T00:00:00Z",
+    ...extra,
+    "---",
+  ]);
+}
+
+function twoAlikeRules(): void {
+  rule("dup-a");
+  rule("dup-b");
+}
+
+const CONTENT_WRITERS: ReadonlyArray<ContentWriter> = [
+  {
+    name: "the enrichment of pages",
+    changes: "notes/untitled.md",
+    arrange: () => page("notes/untitled.md", ["# A heading", "", "Text."]),
+    run: () => runHealEnrichment(vault),
+  },
+  {
+    name: "the merge of two pages",
+    changes: "Brain/preferences/pref-dup-",
+    arrange: twoAlikeRules,
+    run: () => mergePage(vault, "pref-dup-b", "pref-dup-a", defaultConfigPath(), testRulePolicy),
+  },
+  {
+    name: "the consolidation of links and stale rules",
+    changes: "Brain/preferences/pref-old.md",
+    arrange: () => rule("old", "_lifecycle: stable"),
+    run: () =>
+      lintConsolidate(vault, {
+        apply: true,
+        now: UPKEEP_NOW,
+        staleDays: 30,
+        policy: testRulePolicy,
+      }),
+  },
+  {
+    name: "the relinking of signals",
+    changes: "Brain/inbox/sig-2026-01-02-depot.md",
+    arrange: () => {
+      page("Brain/entities/people/ent-people-ada-lovelace.md", [
+        "---",
+        "kind: brain-entity",
+        "entity_id: ent-people-ada-lovelace",
+        "category: people",
+        "name: Ada Lovelace",
+        "status: active",
+        "created_at: 2026-01-01T00:00:00Z",
+        "updated_at: 2026-01-01T00:00:00Z",
+        "tags: [brain, brain/entity]",
+        "---",
+        "# Ada Lovelace",
+      ]);
+      page("notes/meeting.md", ["# Meeting", "", "- [[ent-people-ada-lovelace]] joined."]);
+      page("Brain/inbox/sig-2026-01-02-depot.md", [
+        "---",
+        "kind: brain-signal",
+        "id: sig-2026-01-02-depot",
+        "tags: [brain, brain/signal]",
+        "topic: depot",
+        "signal: positive",
+        "agent: tester",
+        "principle: The depot got five units",
+        "created_at: 2026-01-02T00:00:00Z",
+        "source_type: extracted",
+        'source: ["[[notes/meeting.md]]"]',
+        "---",
+        "## Raw",
+        "",
+        "_(not provided)_",
+      ]);
+    },
+    run: () => runRelinkAnchors(vault, { operations: relinkPort, now: UPKEEP_NOW, apply: true }),
+  },
+  {
+    name: "the collection of unused payloads",
+    changes: "Brain/.payloads/",
+    arrange: () => {
+      const stored = new PayloadRegistry({ vault, maxInlineChars: 10 }).externalizeOversized(
+        `b ${"QkNE".repeat(300)}`,
+      ).payloads[0]!;
+      const old = (Date.now() - PAYLOAD_GC_GRACE_MS - 60_000) / 1000;
+      utimesSync(payloadPath(vault, stored.ref.slice("osb-payload://".length)), old, old);
+    },
+    run: () =>
+      collectPayloadGarbage(vault, {
+        operations: payloadPort,
+        apply: true,
+        configPath: defaultConfigPath(),
+      }),
+  },
+  {
+    name: "the watchdog that repairs",
+    changes: "Brain/inbox",
+    arrange: () => rmSync(brainDirs(vault).inbox, { recursive: true }),
+    run: () =>
+      runBrainWatchdog(vault, defaultConfigPath(), {
+        policy: settingsPort,
+        ...machinePlaces(),
+        now: UPKEEP_NOW,
+        remediate: true,
+      }),
+  },
+  {
+    name: "the health baseline",
+    changes: "Brain/_brain.yaml",
+    arrange: () => {},
+    run: () => writeHealthBaseline(vault, defaultConfigPath(), "2026-05-01", healthBaselinePort),
+  },
+  {
+    name: "the application of a hygiene plan",
+    changes: "Brain/preferences/pref-dup-",
+    arrange: twoAlikeRules,
+    run: () =>
+      applyHygienePlan(
+        vault,
+        buildHygienePlan(
+          runHygieneScan(vault, {
+            operations: hygieneScanPort,
+            detectors: ["dedup"],
+            now: UPKEEP_NOW,
+            configPath: defaultConfigPath(),
+          }),
+        ),
+        {
+          snapshotGate: hygieneGate(defaultConfigPath()),
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          resolveDeviceId,
+          agent: "tester",
+          now: UPKEEP_NOW,
+          configPath: defaultConfigPath(),
+        },
+      ),
+  },
+  {
+    name: "the repair of the doctor",
+    changes: "Brain/preferences/pref-cited.md",
+    arrange: () => rule("cited", '_evidenced_by: ["[[sig-never-existed]]"]'),
+    run: () =>
+      applyRepair(vault, {
+        searchOperations,
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        protectToOwner: restrictToOwner,
+        env: process.env,
+        dryRun: false,
+        configPath: defaultConfigPath(),
+        now: UPKEEP_NOW,
+      }),
+  },
+];
+
+const content = () => treeEntries(vault);
+
+describe("the content writers of upkeep and the doctor", () => {
+  for (const writer of CONTENT_WRITERS) {
+    test(`${writer.name}: writes on a free vault, refused with no byte on a frozen one`, async () => {
+      const arrange = (): void => {
+        rmSync(vault, { recursive: true, force: true });
+        mkdirSync(vault);
+        resetVaultIdentityPins();
+        resetFreezeMarkerCache();
+        bootstrapBrain(vault);
+        writer.arrange();
+      };
+      arrange();
+      const free = content();
+      await writer.run();
+      expect(changedPaths(free, content()).filter((p) => p.startsWith(writer.changes))).not.toEqual(
+        [],
+      );
+
+      arrange();
+      freeze();
+      const frozen = content();
+      // An entry may answer with a promise or throw at once.
+      const refusal = await (async () => writer.run())().then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+      expect(refusal).toBeInstanceOf(VaultFrozenError);
+      expect(content()).toEqual(frozen);
+    });
+  }
+
+  test.skipIf(IS_WINDOWS)("the narrowing of permissions keeps every mode on a frozen one", () => {
+    const wide = join(brainDirs(vault).brain, "wide.md");
+    const narrow = () => {
+      const plan = planRemediation(
+        {
+          driftedSlugs: [],
+          contradictions: [],
+          staleClaims: [],
+          conceptGaps: [],
+          widePermissions: collectWidePermissions(vault),
+        },
+        { stepCap: 100 },
+      );
+      expect(plan.steps.map((step) => step.target)).toContain("Brain/wide.md");
+      return applyRemediation(vault, plan, {
+        platformDirsEnv: processDirsEnv(),
+        dryRun: false,
+      });
+    };
+    const mode = () => statSync(wide).mode & 0o777;
+    const widen = () => {
+      writeFileSync(wide, "text\n");
+      chmodSync(wide, 0o644);
+    };
+    widen();
+    narrow();
+    expect(mode()).toBe(0o600);
+    widen();
+    freeze();
+    expect(narrow).toThrow(VaultFrozenError);
+    expect(mode()).toBe(0o644);
+  });
+});
+
+/** Every entry of the vault but the state folder of this machine, where the lane keeps its lease and journal. */
+const shared = () => [...content()].filter(([rel]) => !rel.startsWith(".open-second-brain"));
+
+describe("the lane while frozen", () => {
+  test("a forced lane is refused, and nothing outside the state of the machine changes", async () => {
+    bootstrapBrain(vault);
+    page("notes/untitled.md", ["# A heading", "", "Text."]);
+    freeze();
+    const frozen = shared();
+    const lane = runMaintenance(
+      vault,
+      {
+        ...laneRunPlaces(),
+        now: UPKEEP_NOW,
+        holder: "lane",
+        force: true,
+        tasks: [
+          {
+            name: "clusters",
+            run: async () => {
+              runHealEnrichment(vault);
+            },
+          },
+        ],
+      },
+      defaultConfigPath(),
+    );
+    await expect(lane).rejects.toThrow(VaultFrozenError);
+    expect(shared()).toEqual(frozen);
   });
 });

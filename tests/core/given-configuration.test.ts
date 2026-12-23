@@ -37,7 +37,6 @@ import { repairLaneEntryIds } from "../../src/core/store-migration/lane-id-repai
 import { logNoteOperation } from "../../src/mcp/rule-claims-operations.ts";
 import { applyDreamPlan } from "../../src/core/dream/dream-apply.ts";
 import { emptyPlan } from "../../src/core/dream/dream-plan.ts";
-import { runHealEnrichment } from "../../src/core/upkeep/heal-run.ts";
 import { makeTestDreamWindow } from "../helpers/dream-window.ts";
 import { dream } from "../helpers/dream.ts";
 import { loadBrainConfig } from "../helpers/policy-capabilities.ts";
@@ -339,7 +338,10 @@ describe("the repairs", () => {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         vault: b.given.vault,
-        healEnrichment: (v, o) => runHealEnrichment(v, o),
+        // Switched off below, so the plan never asks for it.
+        healEnrichment: () => {
+          throw new Error("heal enrichment is off");
+        },
         cfg,
         window,
         plan,

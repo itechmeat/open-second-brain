@@ -21,6 +21,7 @@
 
 import { closeSync, existsSync, fstatSync, openSync, readSync } from "node:fs";
 import {
+  isoSecondAt,
   LIFECYCLE_STAMP_KEYS,
   requirePlatformDirsEnv,
   type PlatformDirsEnv,
@@ -34,7 +35,6 @@ import { normToken, REMOTE_DENY_VISIBILITY_TOKEN } from "../../graph/visibility.
 import { canonicalNotePath, ensureInsideVault } from "../../path-safety.ts";
 import { assertCheckpointId } from "../../brain/checkpoint-store.ts";
 import { formatFrontmatter, locateSuffixedTitleStem } from "../../vault.ts";
-import { isoSecond } from "../../brain/time.ts";
 import { sourcePagePath } from "../../brain/paths.ts";
 import { originChannelStamp } from "../../origin-channel.ts";
 import { CONTENT_CLASS_FIELD, contentClassCreationStamp } from "../provenance/content-class.ts";
@@ -501,7 +501,7 @@ export function ingestSource(
   const pageExists = lanePageExists(vault, absPath);
   const withheld = target.withheld || (pageExists && opts.readable?.(summaryPath) === false);
   const existed = !withheld && pageExists;
-  const stamp = isoSecond(opts.now);
+  const stamp = isoSecondAt({ nowMs: opts.now.getTime() });
   // Preserve the original created_at and an operator-set visibility on a
   // re-ingest; bump updated_at.
   const kept: KeptFrontmatter = existed
@@ -745,7 +745,7 @@ export function ingestSource(
             : {}),
           fingerprint: computeExtractionContractFingerprint(vault),
           extracted_bytes: manifestStamp.bytes,
-          extracted_at: isoSecond(opts.now),
+          extracted_at: isoSecondAt({ nowMs: opts.now.getTime() }),
         },
       });
     } else if (stampFullSize) {
@@ -760,7 +760,7 @@ export function ingestSource(
         [canonicalSource],
         {},
         {
-          watermarks: { [canonicalSource]: { at: isoSecond(opts.now) } },
+          watermarks: { [canonicalSource]: { at: isoSecondAt({ nowMs: opts.now.getTime() }) } },
         },
       );
     }

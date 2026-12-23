@@ -28,14 +28,12 @@ import {
 import { BrainParseError } from "../../src/core/brain/parse-error.ts";
 import { BrainStatusFolderMismatchError } from "../../src/core/rules/preference.ts";
 import { PinnedBatchError } from "../../src/core/delivery/pinned.ts";
-import { BrainConfigError } from "../../src/core/brain/policy/errors.ts";
 import { SHAPE_VIOLATION_CODES } from "../../src/core/brain/response-shape.ts";
 import { SEMANTIC_VIOLATION_CODES } from "../../src/core/brain/response-checks.ts";
 import {
   SafeguardAbortError,
   SafeguardTimeoutError,
 } from "../../src/core/brain/policy/safeguard.ts";
-import { STORAGE_ERROR_CODES } from "../../src/core/upkeep/storage/capacity-error.ts";
 import { WriteBatchError } from "../../src/core/brain/notes/write-batch.ts";
 import { ConfigReadError } from "../../src/core/config.ts";
 import { SEARCH_ERROR_CODES, SearchError } from "../../src/core/search/search-error.ts";
@@ -48,7 +46,11 @@ import {
   VaultBindingsUnreadableError,
 } from "../../src/core/vault-adapter/index.ts";
 import { PENDING_STAGE_CONFLICT_CODE } from "../../src/core/brain/notes/pending/pending-lanes.ts";
-import { WRITE_REFUSAL_CODES } from "../../src/core/paths/index.ts";
+import {
+  WRITE_REFUSAL_CODES,
+  STORAGE_ERROR_CODES,
+  BrainConfigError,
+} from "../../src/core/paths/index.ts";
 import {
   MIGRATION_IN_PROGRESS_REFUSAL,
   VAULT_FROZEN_REFUSAL,

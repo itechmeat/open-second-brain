@@ -2,7 +2,6 @@
 {"rule":"C2","file":"src/core/audit/lineage/identity.ts","count":1}
 {"rule":"D1","file":"src/core/audit/attestation/signing.ts","target":"src/core/brain/secrets/attestation-paths.ts"}
 {"rule":"D1","file":"src/core/audit/attestation/signing.ts","target":"src/core/brain/secrets/envelope.ts"}
-{"rule":"D1","file":"src/core/audit/attestation/signing.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/audit/attestation/signing.ts","target":"src/core/brain/secrets/secret-resolver.ts"}
 {"rule":"D1","file":"src/core/audit/context-receipts-verify.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/core/audit/context-receipts-verify.ts","target":"src/core/brain/policy/safety/context-guard.ts"}

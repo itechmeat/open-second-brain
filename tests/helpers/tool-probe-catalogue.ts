@@ -22,7 +22,7 @@
  * file's suite twice.
  */
 
-import { testRulePolicy } from "./rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "./doctor-policy.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { runHygieneScan } from "../../src/core/upkeep/hygiene/scan.ts";
 import { scanTriggers } from "../../src/core/commitments/triggers/scan.ts";
@@ -34,6 +34,7 @@ import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "./host-inputs.ts";
 import { searchOperations } from "./search-ports.ts";
+import { hygieneScanPort } from "./upkeep-ports.ts";
 
 export const OWNER_A = "agent-a";
 export const OWNER_B = "agent-b";
@@ -390,9 +391,11 @@ export function triggerQueueArgs(
 export function hygieneApplyArgs(vault: string): Record<string, unknown> {
   return {
     mode: "apply",
-    ids: runHygieneScan(vault, { now: new Date(), configPath: defaultConfigPath() }).findings.map(
-      (f) => f.id,
-    ),
+    ids: runHygieneScan(vault, {
+      operations: hygieneScanPort,
+      now: new Date(),
+      configPath: defaultConfigPath(),
+    }).findings.map((f) => f.id),
   };
 }
 

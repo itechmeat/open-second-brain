@@ -10,8 +10,6 @@
  * the vault; remediation lives in `apply.ts`.
  */
 
-import { readRuleSubjects } from "../../rules/rule-subject-store.ts";
-import { ruleSummaryOf } from "../../rules/rule-subject-summary.ts";
 import { detectCaptureScope } from "./detectors/capture-scope.ts";
 import { detectConflicts } from "./detectors/conflicts.ts";
 import { detectDedup } from "./detectors/dedup.ts";
@@ -24,15 +22,21 @@ import { detectUsefulness } from "./detectors/usefulness.ts";
 import {
   DEFAULT_SCAN_IDS,
   HYGIENE_DETECTOR_IDS,
+  MissingOperationError,
+  requireOperationFacts,
+  requirePolicyOperations,
+} from "../../paths/index.ts";
+import type { HygieneScanPort } from "../ports.ts";
+import type { HygieneDetectorId } from "../../paths/index.ts";
+import {
   type HygieneDetector,
-  type HygieneDetectorId,
   type HygieneFinding,
   type HygieneScanError,
   type HygieneScanReport,
 } from "./types.ts";
 
 const DETECTORS: Readonly<Record<HygieneDetectorId, HygieneDetector>> = Object.freeze({
-  conflicts: (vault, ctx) => detectConflicts(vault, ctx.visible),
+  conflicts: (vault, ctx) => detectConflicts(vault, ctx.operations, ctx.visible),
   dedup: (vault, ctx) => detectDedup(vault, ctx),
   "document-dedup": (vault, ctx) => detectDocumentDedup(vault, ctx, { configPath: ctx.configPath }),
   freshness: (vault) => detectFreshness(vault),
@@ -40,10 +44,33 @@ const DETECTORS: Readonly<Record<HygieneDetectorId, HygieneDetector>> = Object.f
   "slug-collisions": (vault, ctx) => detectSlugCollisions(vault, ctx.visible),
   tags: (vault, ctx) => detectTags(vault, ctx.visible),
   "frontmatter-tags": (vault, ctx) => detectFrontmatterTags(vault, ctx.visible),
-  "capture-scope": (vault, ctx) => detectCaptureScope(vault, ctx.readable),
+  "capture-scope": (vault, ctx) => detectCaptureScope(vault, ctx.operations, ctx.readable),
 });
 
+/** The operations every scan needs, whichever detectors it runs. */
+export const HYGIENE_SCAN_OPERATIONS = Object.freeze([
+  "classifyRetrievalTrust",
+  "computeTruthStateWithConflicts",
+  "entityStatusInScope",
+  "findMergeCandidates",
+  "memoryFromStore",
+  "parsePreference",
+  "parsePreferenceMeta",
+  "readClaimEvents",
+  "readRuleSubjects",
+  "ruleSummaryOf",
+  "storePagesIn",
+] as const satisfies ReadonlyArray<keyof HygieneScanPort>);
+
+/** The constants a scan reads beside them. */
+export const HYGIENE_SCAN_FACTS = Object.freeze([
+  "BRAIN_ENTITY_KIND",
+  "ENTITY_STATUS_SCOPE",
+] as const satisfies ReadonlyArray<keyof HygieneScanPort>);
+
 export interface RunHygieneScanOptions {
+  /** The rule and claim operations the detectors call. */
+  readonly operations: HygieneScanPort;
   /**
    * Detector subset to run; defaults to the `DEFAULT_SCAN_IDS` sweep. An
    * explicit subset filters over ALL registered ids, so a registered
@@ -61,6 +88,9 @@ export interface RunHygieneScanOptions {
 }
 
 export function runHygieneScan(vault: string, opts: RunHygieneScanOptions): HygieneScanReport {
+  // The loop below is fail-soft: a missing operation refuses the whole scan instead.
+  requirePolicyOperations(opts?.operations, HYGIENE_SCAN_OPERATIONS, "runHygieneScan");
+  requireOperationFacts(opts.operations, HYGIENE_SCAN_FACTS, "runHygieneScan");
   const requested =
     opts.detectors !== undefined && opts.detectors.length > 0
       ? HYGIENE_DETECTOR_IDS.filter((id) => opts.detectors!.includes(id))
@@ -75,12 +105,14 @@ export function runHygieneScan(vault: string, opts: RunHygieneScanOptions): Hygi
       const detected = DETECTORS[id](vault, {
         now: opts.now,
         configPath: opts.configPath,
+        operations: opts.operations,
         ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
         ...(opts.visible !== undefined ? { visible: opts.visible } : {}),
       });
       counts[id] = detected.length;
       findings.push(...detected);
     } catch (error) {
+      if (error instanceof MissingOperationError) throw error;
       counts[id] = 0;
       errors.push(
         Object.freeze({
@@ -91,7 +123,7 @@ export function runHygieneScan(vault: string, opts: RunHygieneScanOptions): Hygi
     }
   }
 
-  const subjects = ruleSubjectsOfScan(opts.now, opts.configPath);
+  const subjects = ruleSubjectsOfScan(opts);
   return Object.freeze({
     generated_at: opts.now.toISOString(),
     detectors_run: Object.freeze([...requested]),
@@ -104,13 +136,12 @@ export function runHygieneScan(vault: string, opts: RunHygieneScanOptions): Hygi
 
 /** The rule subjects' counts for the report; `null` with no store or nothing to say. */
 function ruleSubjectsOfScan(
-  now: Date,
-  configPath?: string,
+  opts: Pick<RunHygieneScanOptions, "now" | "configPath" | "operations">,
 ): HygieneScanReport["rule_subjects"] | null {
   try {
-    const read = readRuleSubjects(configPath);
+    const read = opts.operations.readRuleSubjects(opts.configPath);
     if (read === null) return null;
-    const summary = ruleSummaryOf(read, now);
+    const summary = opts.operations.ruleSummaryOf(read, opts.now);
     if (
       summary.unclassified === 0 &&
       summary.held_back === 0 &&
@@ -124,7 +155,8 @@ function ruleSubjectsOfScan(
       strikes: Object.freeze({ ...summary.strikes }),
       limit: summary.limit,
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof MissingOperationError) throw error;
     return null;
   }
 }

@@ -14,7 +14,7 @@
  * (c, pending again at once while the tree is in the vault, is in
  * cohort-status.test.ts, cohort-doctor.test.ts and removal-silence.test.ts.)
  */
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import {
   afterEach,
