@@ -318,7 +318,7 @@ Loads, traced on `origin/main` and on this change with the same fixture:
 | `o2b view writer` | 424 | 311 |
 | `o2b view recover` | 424 | 314 |
 | `o2b view render` | 424 | 415 |
-| `o2b store path` | 529 | 509 |
+| `o2b store path` | 529 | 507 |
 | `o2b topic list` | 413 | 358 |
 | `o2b brain dream --dry-run` | 820 | 803 |
 | `o2b brain migrate-store --status` | 713 | 622 |

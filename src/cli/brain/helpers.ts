@@ -25,7 +25,7 @@
  * file because they are tiny and called by every verb.
  */
 
-import type { DoctorViewWriterReads } from "../../core/brain/doctor/check.ts";
+import type { TopicsViewWriterGroup } from "../../core/topics/index.ts";
 import type { DreamStatusOperations } from "../../core/dream/index.ts";
 import {
   defaultConfigPath,
@@ -467,7 +467,7 @@ export async function doctorReadOperations(): Promise<
     RulesDreamScanGroup &
     DreamStatusOperations["decisions"] &
     DreamStatusOperations["settings"] &
-    DoctorViewWriterReads
+    Pick<TopicsViewWriterGroup, "VIEW_WRITER_KINDS" | "foldViewWriter">
 > {
   const { openDream } = await import("../../core/dream/index.ts");
   const { openTopics } = await import("../../core/topics/index.ts");

@@ -6,7 +6,7 @@
  */
 
 import { openDream, type DreamStatusOperations } from "../core/dream/index.ts";
-import type { DoctorViewWriterReads } from "../core/brain/doctor/check.ts";
+import type { TopicsViewWriterGroup } from "../core/topics/index.ts";
 import type { PolicyGroupName, PolicyGroupsOf } from "../core/brain/policy/index.ts";
 import type {
   BasenameReadPolicy,
@@ -194,7 +194,7 @@ export async function doctorReadOperations(): Promise<
     RulesDreamScanGroup &
     DreamStatusOperations["decisions"] &
     DreamStatusOperations["settings"] &
-    DoctorViewWriterReads
+    Pick<TopicsViewWriterGroup, "VIEW_WRITER_KINDS" | "foldViewWriter">
 > {
   // The doctor reads the work queue, and reads from the registry who answers
   // each item: the topics register first and the board after them.

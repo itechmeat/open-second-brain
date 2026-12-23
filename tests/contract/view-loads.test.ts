@@ -46,7 +46,7 @@ const COMMANDS: ReadonlyArray<Route> = [
   { args: ["view", "writer"], pin: 311, base: 418 },
   { args: ["view", "recover", "about-me.md"], pin: 314, base: 418 },
   { args: ["view", "render"], pin: 415, base: 418, renders: true },
-  { args: ["store", "path"], pin: 509, base: 523 },
+  { args: ["store", "path"], pin: 507, base: 523 },
   { args: ["topic", "list"], pin: 358, base: 407 },
   { args: ["brain", "dream", "--dry-run"], pin: 803, base: 814, renders: true },
   { args: ["brain", "migrate-store", "--status"], pin: 622, base: 708 },
