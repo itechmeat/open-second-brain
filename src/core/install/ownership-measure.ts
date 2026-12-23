@@ -26,15 +26,8 @@
 import { existsSync } from "node:fs";
 
 import { BRAVE_API_KEY_ENV, TAVILY_API_KEY_ENV } from "../sources/research/research.ts";
-import { keyPath, listSecrets, storeLockedForThisProcess } from "../brain/secrets/store.ts";
 import { resolveTelegramBotToken } from "../config.ts";
 import { pathIsInside, realpathInsideVault } from "../path-safety.ts";
-import {
-  invalidSecretReferenceBody,
-  isSecretReferenceValue,
-  parseSecretReference,
-  storeSecretName,
-} from "../brain/secrets/secret-ref.ts";
 import type {
   ResolvedSearchConfig,
   SearchConfigOperations,
@@ -50,8 +43,15 @@ import {
   type OutboundServiceId,
   type SearchIndexVerdict,
 } from "./ownership.ts";
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
-import { MissingOperationError, type PlatformDirsEnv } from "../paths/index.ts";
+import type { OwnerProtection } from "../paths/index.ts";
+import {
+  MissingOperationError,
+  invalidSecretReferenceBody,
+  isSecretReferenceValue,
+  parseSecretReference,
+  storeSecretName,
+  type PlatformDirsEnv,
+} from "../paths/index.ts";
 
 export interface MeasureDataOwnershipOptions {
   readonly protectToOwner: OwnerProtection;
@@ -134,11 +134,11 @@ function measureSearchIndex(vault: string, dbPath: string): SearchIndexVerdict {
  * research call site itself remains open (PR #248 review M12); this
  * measurement never decrypts (PR #248 review M11).
  */
-function researchKeyPresence(
+async function researchKeyPresence(
   envValue: string | undefined,
   vault: string,
   protectToOwner: OwnerProtection,
-): { readonly present: boolean; readonly refusal: string | null } {
+): Promise<{ readonly present: boolean; readonly refusal: string | null }> {
   const trimmed = envValue?.trim();
   if (trimmed === undefined || trimmed.length === 0) return { present: false, refusal: null };
   if (!isSecretReferenceValue(trimmed)) return { present: true, refusal: null };
@@ -150,6 +150,9 @@ function researchKeyPresence(
       refusal: `the research key reference "$secret:${body}" is not a spellable reference and resolves to an error at use time`,
     };
   }
+  // Only a reference asks the store, so a machine without one loads no custody.
+  const { keyPath, listSecrets, storeLockedForThisProcess } =
+    await import("../brain/secrets/index.ts");
   const storeHolds = listSecrets(vault, protectToOwner).some(
     (meta) => meta.name === storeSecretName(ref.name),
   );
@@ -226,10 +229,10 @@ function searchOutbound(search: ResolvedSearchConfig): {
  * path, so one failure to resolve it leaves three facts unestablished -
  * all three are reported as such rather than defaulted.
  */
-export function measureDataOwnership(
+export async function measureDataOwnership(
   opts: MeasureDataOwnershipOptions,
   { resolveSearchConfig }: Pick<SearchGroupsOf<"config">, "resolveSearchConfig">,
-): DataOwnership {
+): Promise<DataOwnership> {
   let search: ResolvedSearchConfig | null = null;
   let searchFailure = "";
   try {
@@ -275,12 +278,12 @@ export function measureDataOwnership(
   // as `unchecked` with that reason instead of aborting the statement.
   let researchRow: OutboundMeasurement;
   try {
-    const brave = researchKeyPresence(
+    const brave = await researchKeyPresence(
       process.env[BRAVE_API_KEY_ENV],
       opts.vault,
       opts.protectToOwner,
     );
-    const tavily = researchKeyPresence(
+    const tavily = await researchKeyPresence(
       process.env[TAVILY_API_KEY_ENV],
       opts.vault,
       opts.protectToOwner,

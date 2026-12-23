@@ -6,7 +6,7 @@
  */
 
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
-import "../../../core/board/dream-operations.ts";
+import "../../../core/maintenance/board-dream-work.ts";
 import { recordOriginOf } from "../../../core/brain/record-origin.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import type { NoteTopicOutcome } from "../../../core/topics/index.ts";

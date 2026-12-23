@@ -21,7 +21,7 @@ import { dirname, join, resolve as pathResolve } from "node:path";
 import { defaultConfigPath, validateTimezoneName } from "../../core/config.ts";
 import { hasLegacyTree } from "../../core/store/store-only.ts";
 import { defaultRegistry } from "../../core/install/registry.ts";
-import { buildInstallEnv } from "../../core/install/env.ts";
+import { buildInstallEnv, openInstallBlockReader } from "../../core/install/env.ts";
 import { parseFlags } from "../argparse.ts";
 import "../../core/install/adapters/aider.ts";
 import "../../core/install/adapters/codex.ts";
@@ -221,6 +221,7 @@ export async function runWizard(opts: WizardOpts): Promise<WizardResult> {
       VAULT_AGENT_NAME: agentName,
       VAULT_TIMEZONE: tz,
     },
+    loadInstallBlockSafe: await openInstallBlockReader(),
   });
   const detected = defaultRegistry.detectAll(env);
   opts.stdout.write("\nKnown runtimes:\n");

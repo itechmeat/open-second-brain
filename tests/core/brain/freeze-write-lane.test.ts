@@ -50,7 +50,7 @@ import {
   collectWidePermissions,
   planRemediation,
 } from "../../../src/core/brain/doctor/health/remediation.ts";
-import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { PAYLOAD_GC_GRACE_MS, PayloadRegistry } from "../../../src/core/brain/payload-registry.ts";
 import { payloadPath } from "../../../src/core/state/machine-state-paths.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
@@ -79,6 +79,8 @@ import {
   relinkPort,
   payloadPort,
 } from "../../helpers/upkeep-ports.ts";
+
+const { bootstrapBrain } = await openInstall().brain();
 
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
 

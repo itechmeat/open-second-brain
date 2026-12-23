@@ -51,7 +51,7 @@ import {
 } from "../../src/core/dream/trigger/record.ts";
 import { discoverConfig } from "../../src/core/config.ts";
 import { hostDetachedLauncher } from "../../src/core/maintenance/detached-launcher.ts";
-import { BOARD_HOST } from "../../src/core/install/board-host.ts";
+import { openInstall } from "../../src/core/install/index.ts";
 import { openDreamExecutor } from "../../src/mcp/dream-executor.ts";
 import { testTopicOperations } from "../helpers/topic-operations.ts";
 import { prepareClosedQuestions } from "../../src/core/topics/decide-auto.ts";
@@ -64,6 +64,8 @@ import { openStore } from "../../src/core/store/store-open.ts";
 import { testPlace } from "../helpers/dream-place.ts";
 import { brainEntries, makeTwoBrains, type TwoBrains } from "../helpers/two-brains.ts";
 import { testDreamStatus, testDreamOperations } from "../helpers/dream-operations.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 let brains: TwoBrains;
 

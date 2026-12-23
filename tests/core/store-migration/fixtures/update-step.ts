@@ -6,6 +6,7 @@ import type {
   UpdateStoreMigrationOutcome,
 } from "../../../../src/core/store-migration/update-step.ts";
 import { storeMigrationHost } from "../../../../src/cli/store-migration-host.ts";
+import { VIEW_WRITER_ROLE } from "../../../helpers/view-writer.ts";
 
 export const { UPDATE_STORE_MIGRATION, dryRunOf, describeUpdateStoreMigration } = real;
 export type { UpdateStoreMigration, UpdateStoreMigrationOutcome };
@@ -17,6 +18,6 @@ export function updateStoreMigration(
 ): UpdateStoreMigration {
   return real.updateStoreMigration(vault, {
     ...options,
-    host: options.host ?? storeMigrationHost(),
+    host: options.host ?? storeMigrationHost(VIEW_WRITER_ROLE),
   });
 }

@@ -1297,7 +1297,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "non-empty directory, so the empty shell goes and a directory holding anything else " +
       "stays. The page moves and removals go through the lane page store.",
   },
-  "src/core/brain/policy/trust.ts": {
+  "src/core/install/pretool-host-backup.ts": {
     categories: [C.metadataOnly],
     calls: ["writeFileSync"],
     reason:

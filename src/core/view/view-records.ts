@@ -46,7 +46,7 @@ import {
   type AppendInput,
 } from "../store/appender.ts";
 import { writeBlob } from "../store/blobs.ts";
-import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
+import { assertStoreContentWrite, assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import { DAY_MS, STORE_TMP_DIR, type StorePartition } from "../store/constants.ts";
 import { canonicalBodyText, compareRecords, type StoreRecord } from "../store/envelope.ts";
 import { callerInput, opaqueFields, operationPrivacy } from "../store/operation-privacy.ts";
@@ -57,9 +57,11 @@ import { readBlobBody } from "../store/reader.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { partitionDir } from "../store/store-paths.ts";
 import {
+  VIEW_HELD_EDITS_DIR,
   VIEW_INTENT_DIR,
   VIEW_PASS_INTERVAL_MS,
   VIEW_PASS_KIND,
+  VIEW_RECOVER_DAYS,
   VIEW_FIXED_WORDS,
   VIEW_RENDER_KIND,
   VIEW_REPLACED_KIND,
@@ -144,17 +146,24 @@ export function ingestedSinceLastRender(
 /** How long the same bytes met again after one render count as the version already kept. */
 const SAME_VERSION_MS = DAY_MS;
 
+/** Whether recover still lists `version` at `nowMs`. */
+export function recoverable(version: PlacedRecord, nowMs: number): boolean {
+  return parseHlc(version.record.hlc)!.physical >= nowMs - VIEW_RECOVER_DAYS * DAY_MS;
+}
+
 /**
  * Whether the bytes of checksum `sum`, met on `page` now, are the version
- * of it already kept: it is the newest kept version, and no render stood
- * since, or one did and the version is less than a day old (a second
- * delivery around one render). The same bytes met later, or after another
- * version, are the owner's again: they are kept again, so recover lists
- * them for its full time and the newest version is the last one made.
+ * of it already kept: it is the newest kept version, recover still lists
+ * it, and no render stood since, or one did and the version is less than a
+ * day old (a second delivery around one render). The same bytes met later,
+ * or after another version, are the owner's again: they are kept again, so
+ * recover lists them for its full time and the newest version is the last
+ * one made.
  */
 export function keptAlready(read: ViewCatchUp, page: string, sum: string, nowMs: number): boolean {
   const newest = replacedVersions(read, page).at(-1);
   if (newest === undefined || newest.record.body["sum"] !== sum) return false;
+  if (!recoverable(newest, nowMs)) return false;
   const renders = rendersOf(read, page).filter(
     (r) => compareRecords(r.record, newest.record) > 0,
   ).length;
@@ -264,6 +273,57 @@ export function assertEditsAdmitted(options: RecordOptions): void {
   });
 }
 
+/**
+ * Refuse an edit saved while its page was replaced, before a render is
+ * recorded over it, when this machine may not take it: any while the brain
+ * is stopped, since the page can still go back, and a private one without
+ * the private partition.
+ */
+export function assertVersionAdmitted(
+  store: StoreHandle,
+  text: string,
+  options: RecordOptions,
+): void {
+  assertEditsAdmitted(options);
+  assertStoreContentWrite(options.vault, options.configPath);
+  partitionFor(store, text, options);
+}
+
+/** The partition a version holding `text` goes to; {@link PartitionUnavailableError} where this machine lacks it. */
+export function partitionFor(
+  store: StoreHandle,
+  text: string,
+  options: RecordOptions,
+): StorePartition {
+  const partition: StorePartition = editIsPrivate(text, options.vault) ? "private" : "shared";
+  if (!store.partitions.has(partition)) throw new PartitionUnavailableError(partition, store.root);
+  return partition;
+}
+
+/** Whether this machine can store no version of `text`; one that cannot be judged counts as such. */
+export function cannotStore(store: StoreHandle, text: string, options: RecordOptions): boolean {
+  try {
+    partitionFor(store, text, options);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+/** The device-local folder of the edits {@link cannotStore} names, once their page cannot hold them. */
+export function heldEditsDir(store: StoreHandle): string {
+  return join(store.deviceStateDir, VIEW_STATE_DIR, VIEW_HELD_EDITS_DIR);
+}
+
+/** What the person is told, once, of an edit kept in {@link heldEditsDir}. */
+export function heldEditNotice(page: string, file: string): string {
+  return (
+    `A private edit of ${page} could not be stored, because this machine does not hold the ` +
+    `private part of the store. Its text is in ${file}, on this machine only; save it again on ` +
+    "a machine that holds the private part."
+  );
+}
+
 /** Whether an edited text must stay out of `shared`. */
 export function editIsPrivate(text: string, vault: string | null): boolean {
   if (vault === null) return textCarriesPrivateRegion(text);
@@ -294,12 +354,14 @@ export function ingestVersion(
   options: RecordOptions,
 ): { readonly partition: StorePartition; readonly records: number } {
   const edits = "read" in outcome ? outcome.read : [];
-  const isPrivate = editIsPrivate(text, options.vault);
-  const partition: StorePartition = isPrivate ? "private" : "shared";
-  if (!store.partitions.has(partition)) throw new PartitionUnavailableError(partition, store.root);
+  const partition = partitionFor(store, text, options);
+  const isPrivate = partition === "private";
   // A stopped brain takes no edit: the page keeps it for the first pass
   // after the stop. A version kept for recovery is no content write.
-  if (edits.length > 0) assertEditsAdmitted(options);
+  if (edits.length > 0) {
+    assertEditsAdmitted(options);
+    assertStoreContentWrite(options.vault, options.configPath);
+  }
   const now = options.now !== undefined ? { now: options.now } : {};
   return withOperationPrivacy(isPrivate, () => {
     const blob = writeBlob(

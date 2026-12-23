@@ -1,3 +1,4 @@
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The session lifecycle keeps the transcript path its hook was handed
@@ -55,7 +56,7 @@ function handed(session: string, transcriptPath: string) {
 function switchedEnv(prefix: string) {
   const e = (env = makeStoreEnv(prefix));
   switchDevice(e.storeRoot);
-  const store = configuredBoardStore()!;
+  const store = configuredBoardStore(OWN_STORE)!;
   return {
     e,
     store,

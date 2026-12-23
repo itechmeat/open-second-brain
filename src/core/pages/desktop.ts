@@ -10,7 +10,7 @@
  * passed in; nothing here reads the process's own.
  */
 
-import type { NoDesktopReason } from "../board/board-pages.ts";
+import type { NoDesktopReason } from "../board/index.ts";
 
 export type { NoDesktopReason };
 

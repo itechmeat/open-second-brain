@@ -23,7 +23,11 @@
  * failed or found a verification gap, 2 for a usage error.
  */
 
-import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
+import {
+  VIEW_PASS_HOST,
+  viewRenderBoard,
+  viewRenderPulse,
+} from "../../../core/maintenance/pulse-operations.ts";
 import type { SearchGroupsOf } from "../../../core/search/index.ts";
 import { PERMISSIONS_DOCUMENT_REL } from "../../../core/brain/policy/permissions/document.ts";
 import {
@@ -37,7 +41,8 @@ import {
 } from "../../../core/store-migration/migrate.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { migrateStore, type MigrateStoreOutcome } from "../../../core/store-migration/outcome.ts";
-import { storeMigrationHost } from "../../store-migration-host.ts";
+import { storeMigrationHost, viewWriterRole } from "../../store-migration-host.ts";
+import type { ViewWriterRole } from "../../../core/view/index.ts";
 import type { SyncCopyReport } from "../../../core/store-migration/sync-leftovers.ts";
 import {
   clearAutoMigrationState,
@@ -55,7 +60,6 @@ import {
   AUTO_LEGACY_REMOVAL_FLAG,
   runAutoLegacyRemoval,
 } from "../../../core/store-migration/auto-removal.ts";
-import { describeAutoView, runAutoViewPass } from "../../../core/view/auto-render.ts";
 import { brainVerbContext, failWith, parse, usageError, writeJson } from "../helpers.ts";
 import {
   cohortLines,
@@ -63,6 +67,14 @@ import {
   runRemoveLegacy,
   runRollback,
 } from "./migrate-store-forms.ts";
+import { collectBetweenSteps } from "../../../core/runtime/collect-garbage.ts";
+import { runAutoTransition } from "../../../core/store-migration/auto-transition.ts";
+
+/** What an automatic pass of the human view takes beside the operations of the other modules. */
+const VIEW_PORTS = {
+  host: VIEW_PASS_HOST,
+  steps: { importLateWrites: runAutoTransition, collectGarbage: collectBetweenSteps },
+};
 
 /** The usage error of two forms given together. */
 export const MIGRATE_STORE_ONE_FORM =
@@ -138,7 +150,7 @@ export async function cmdBrainMigrateStore(argv: string[]): Promise<number> {
       `the automatic store migration worker (process ${process.pid}) starts for ${vault}`,
     );
     const outcome = runAutoStoreMigration(vault, {
-      host: storeMigrationHost(),
+      host: storeMigrationHost(await viewWriterRole()),
       lockToken: autoToken,
       configPath: config,
       progress: workerLogLine,
@@ -168,7 +180,7 @@ export async function cmdBrainMigrateStore(argv: string[]): Promise<number> {
       return 1;
     }
     const waitMs = waitRaw === undefined ? 0 : Number(waitRaw) * 1000;
-    return migrate(vault, config, flags["resume"] === true, waitMs, json);
+    return migrate(vault, config, flags["resume"] === true, waitMs, json, await viewWriterRole());
   }
 
   let plan: MigrationDryRun;
@@ -200,10 +212,11 @@ function migrate(
   resume: boolean,
   waitMs: number,
   json: boolean,
+  role: ViewWriterRole,
 ): number {
   let outcome: MigrateStoreOutcome;
   try {
-    outcome = migrateStore(vault, { host: storeMigrationHost(), resume, configPath, waitMs });
+    outcome = migrateStore(vault, { host: storeMigrationHost(role), resume, configPath, waitMs });
   } catch (exc) {
     if (exc instanceof MigrationRefusedError) {
       process.stderr.write(`error: ${exc.message}\n`);
@@ -556,16 +569,29 @@ async function afterSwitch(
 ): Promise<void> {
   // The board page step is loaded before the first pass, which renders
   // synchronously; the pass itself loads nothing.
-  const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(configPath);
+  const pulse = await viewRenderPulse();
+  const board = await viewRenderBoard();
+  const boardPage = await pulse.boardPage.load(configPath);
+  const rules = await (await import("../../../core/rules/index.ts")).openRules().personRules();
+  const topics = await (
+    await import("../../../core/topics/index.ts")
+  )
+    .openTopics()
+    .groups("fold", "pages", "viewWriter");
+  const pages = await (await import("../../../core/view/index.ts")).openView().auto();
   const view = (): void => {
     try {
-      const result = runAutoViewPass({
-        pulse: PULSE_VIEW_OPERATIONS,
+      const result = pages.runAutoViewPass({
+        ...VIEW_PORTS,
+        pulse,
+        board,
+        rules,
+        topics,
         trigger: "worker",
         configPath,
         boardPage,
       });
-      if (result !== null) log(`the human view: ${describeAutoView(result)}`);
+      if (result !== null) log(`the human view: ${pages.describeAutoView(result)}`);
     } catch (err) {
       log(`the human view could not be rendered: ${String(err)}`);
     }

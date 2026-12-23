@@ -28,7 +28,11 @@
 
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { searchConfigOperations } from "../../helpers.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
+import {
+  VIEW_PASS_HOST,
+  viewRenderBoard,
+  viewRenderPulse,
+} from "../../../core/maintenance/pulse-operations.ts";
 import {
   createSafeguard,
   OPERATION,
@@ -52,7 +56,7 @@ import {
 } from "../../../core/paths/index.ts";
 import type { LaneTask } from "../../../core/paths/index.ts";
 import { o2bCommand } from "../../../core/maintenance/o2b-command.ts";
-import { BOARD_HOST } from "../../../core/install/board-host.ts";
+import { boardStoreSource } from "../../../core/maintenance/board-store.ts";
 import { resolveAgentName, defaultConfigPath } from "../../../core/config.ts";
 import { CronTemplateError, parseRecipeFormat } from "../../cron-recipe.ts";
 import {
@@ -421,6 +425,8 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
         "dreamSteps",
         "lane",
       );
+      await import("../../../core/maintenance/board-dream-work.ts");
+      const { BOARD_HOST } = await import("../../../core/install/board-host.ts");
       const { collectBetweenSteps } = await import("../../../core/runtime/collect-garbage.ts");
       const lane = buildLaneTasks(
         {
@@ -429,9 +435,13 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
           env: process.env,
           o2bCommand,
           boardHost: BOARD_HOST,
+          boardSource: await boardStoreSource(config),
           dreamHost: dreamPassHostAtStart(
             BOARD_HOST,
-            PULSE_VIEW_OPERATIONS,
+            await boardStoreSource(config),
+            await viewRenderPulse(),
+            await viewRenderBoard(),
+            VIEW_PASS_HOST,
             config,
             collectBetweenSteps,
           ),

@@ -10,6 +10,7 @@ import type { MigrationOptions } from "../../../../src/core/store-migration/migr
 import { storeMigrationHost } from "../../../../src/cli/store-migration-host.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { VIEW_WRITER_ROLE } from "../../../helpers/view-writer.ts";
 
 export const { MigrationSwitchedError } = real;
 
@@ -50,6 +51,6 @@ export function migrateStore(
   return real.migrateStore(vault, {
     ...options,
     configPath: options.configPath ?? defaultConfigPath(),
-    host: options.host ?? storeMigrationHost(),
+    host: options.host ?? storeMigrationHost(VIEW_WRITER_ROLE),
   } as MigrationOptions);
 }

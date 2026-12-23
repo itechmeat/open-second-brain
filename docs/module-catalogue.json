@@ -192,6 +192,7 @@
         "core/brain/secrets",
         "core/claims",
         "core/decision-model",
+        "core/fs",
         "core/integrity",
         "core/paths",
         "core/store-engine",
@@ -412,18 +413,14 @@
       "groups": [],
       "hypothesis": false,
       "allow": [
-        "core/audit",
-        "core/brain/policy",
-        "core/commitments",
         "core/dream",
         "core/fs",
-        "core/graph",
         "core/paths",
-        "core/rules",
-        "core/sources",
         "core/store-engine",
+        "core/text",
         "core/topics"
-      ]
+      ],
+      "intended": ["core/audit", "core/commitments", "core/graph", "core/sources"]
     },
     {
       "name": "core/pulse",
@@ -435,17 +432,14 @@
       "allow": [
         "core/board",
         "core/brain/policy",
-        "core/brain/secrets",
         "core/decision-model",
-        "core/egress",
         "core/fs",
         "core/integrity",
         "core/paths",
-        "core/rules",
         "core/store-engine",
-        "core/text",
-        "core/topics"
-      ]
+        "core/text"
+      ],
+      "intended": ["core/egress"]
     },
     {
       "name": "core/view",
@@ -463,7 +457,6 @@
         "core/pulse",
         "core/rules",
         "core/store-engine",
-        "core/store-migration",
         "core/text",
         "core/topics"
       ]
@@ -498,6 +491,7 @@
       "groups": [],
       "hypothesis": false,
       "allow": [
+        "core/board",
         "core/brain/link-graph",
         "core/brain/notes",
         "core/brain/policy",
@@ -506,23 +500,23 @@
         "core/dream",
         "core/fs",
         "core/paths",
+        "core/pulse",
         "core/rules",
         "core/search",
         "core/text",
-        "core/topics"
+        "core/topics",
+        "core/view"
       ],
       "intended": [
         "core/audit",
-        "core/board",
         "core/commitments",
         "core/egress",
         "core/graph",
         "core/integrity",
-        "core/pulse",
         "core/snapshots",
         "core/sources",
         "core/store-engine",
-        "core/view"
+        "core/store-migration"
       ]
     },
     {
@@ -600,8 +594,7 @@
         "core/surface",
         "core/text",
         "core/topics",
-        "core/upkeep",
-        "core/view"
+        "core/upkeep"
       ]
     },
     {
@@ -719,6 +712,7 @@
         "core/store-engine",
         "core/store-migration",
         "core/text",
+        "core/topics",
         "core/view"
       ]
     },
@@ -748,24 +742,27 @@
       "groups": ["core/doctor*.ts"],
       "hypothesis": false,
       "allow": [
-        "core/board",
         "core/brain/notes",
         "core/brain/policy",
         "core/brain/secrets",
         "core/brain/sessions",
         "core/decision-model",
-        "core/delivery",
-        "core/dream",
-        "core/egress",
         "core/fs",
         "core/integrity",
         "core/paths",
+        "core/search",
+        "core/text",
+        "core/topics"
+      ],
+      "intended": [
+        "core/board",
+        "core/delivery",
+        "core/dream",
+        "core/egress",
         "core/project-history",
         "core/runtime",
-        "core/search",
         "core/sources",
         "core/store-engine",
-        "core/text",
         "core/view"
       ]
     },
@@ -778,6 +775,7 @@
       "hypothesis": true,
       "allow": [
         "core/board",
+        "core/brain/policy",
         "core/fs",
         "core/paths",
         "core/pulse",
@@ -794,18 +792,8 @@
       "hypothesis": false,
       "units": ["core/serving"],
       "groups": [],
-      "allow": [
-        "core/brain/secrets",
-        "core/delivery",
-        "core/graph",
-        "core/maintenance",
-        "core/pages",
-        "core/paths",
-        "core/pulse",
-        "core/rules",
-        "core/runtime",
-        "core/text"
-      ]
+      "allow": ["core/brain/secrets", "core/paths", "core/pulse", "core/rules", "core/text"],
+      "intended": ["core/delivery", "core/graph", "core/maintenance", "core/pages", "core/runtime"]
     },
     {
       "name": "cli",

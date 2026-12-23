@@ -1,7 +1,5 @@
 {"rule":"D1","file":"hooks/lib/agent-context-blocks.ts","target":"src/core/decision-model/config.ts"}
 {"rule":"D1","file":"hooks/lib/agent-context-blocks.ts","target":"src/core/decision-model/contract.ts"}
-{"rule":"D1","file":"hooks/lib/pulse-ask-check.ts","target":"src/core/decision-model/config.ts"}
-{"rule":"D1","file":"hooks/lib/pulse-ask-check.ts","target":"src/core/decision-model/contract.ts"}
 {"rule":"D1","file":"hooks/neighbour-updates.ts","target":"src/core/decision-model/config.ts"}
 {"rule":"D1","file":"hooks/recall-inject.ts","target":"src/core/decision-model/config.ts"}
 {"rule":"D1","file":"hooks/recall-inject.ts","target":"src/core/decision-model/contract.ts"}

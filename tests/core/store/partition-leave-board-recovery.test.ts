@@ -12,7 +12,6 @@
  *     is removed by the next board command, view pass or dream gate.
  */
 import { testPlace } from "../../helpers/dream-place.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -41,6 +40,7 @@ import { card, writeSource } from "../board/fixtures/projection.ts";
 import { switchDevice } from "../brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
 import { VIEW_TARGET_HOST } from "../../../src/core/config.ts";
+import { VIEW_PORTS } from "../../helpers/view-ports.ts";
 
 const LOCK_WAIT = "OPEN_SECOND_BRAIN_LOCK_WAIT_MS";
 const savedWait = process.env[LOCK_WAIT];
@@ -163,7 +163,7 @@ describe("a page left while the private partition is not held here goes first (c
         expect(run(e.vault, { action: "show" }).refusal?.code).toBe("needs-private");
       } else if (entry === "view pass") {
         runAutoViewPass({
-          pulse: PULSE_VIEW_OPERATIONS,
+          ...VIEW_PORTS,
           trigger: "session-start",
           configPath: e.configPath,
         });

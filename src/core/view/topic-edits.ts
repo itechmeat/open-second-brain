@@ -31,8 +31,8 @@
  */
 
 import { sha256Hex } from "../integrity/index.ts";
-import { TOPIC_DORMANT_STATUS } from "../topics/constants.ts";
-import { topicBodyRejection } from "../topics/records.ts";
+import { TOPIC_DORMANT_STATUS } from "../topics/index.ts";
+import type { ViewTopicOperations } from "./ports.ts";
 import type { TopicItemKind, TopicShownStatus, TopicStatus } from "../topics/index.ts";
 import type { EditRecord } from "./edit-record.ts";
 import { VIEW_STRINGS } from "./i18n.ts";
@@ -74,9 +74,17 @@ const GOAL_PROPOSAL_RE = new RegExp(
   `^${template(S.goalProposal("\u0001", "\u0002"), [".+?", "(.+)"])}$`,
 );
 
-function human(topic: string, kind: string, body: Record<string, unknown>): EditRecord | null {
+/** The check of the topics module a record an edit makes must pass. */
+export type TopicEditCheck = Pick<ViewTopicOperations, "topicBodyRejection">;
+
+function human(
+  topics: TopicEditCheck,
+  topic: string,
+  kind: string,
+  body: Record<string, unknown>,
+): EditRecord | null {
   const full = { authority: "human", ...body };
-  return topicBodyRejection(kind, topic, full) === null
+  return topics.topicBodyRejection(kind, topic, full) === null
     ? { stream: "topics", kind, topic, body: full }
     : null;
 }
@@ -180,6 +188,7 @@ function itemCorrection(
   rest: string,
   before: string,
   after: string | null,
+  topics: TopicEditCheck,
 ): EditRecord[] | null {
   const parts = rest.split(":");
   const item = parts.at(-1)!;
@@ -187,13 +196,13 @@ function itemCorrection(
   // `mx:<done record>:<item>`: a done milestone, and the record that completed it.
   const doneRecord = kind === "milestone" && parts.length === 2 ? parts[0] : undefined;
   if (after === null)
-    return [human(topic, kind, { item, removed: true })].filter((r) => r !== null);
+    return [human(topics, topic, kind, { item, removed: true })].filter((r) => r !== null);
   const now = itemText(kind, after);
   const was = itemText(kind, before);
   const out: Array<EditRecord | null> = [];
   if (now.text !== was.text || now.reason !== was.reason) {
     out.push(
-      human(topic, kind, {
+      human(topics, topic, kind, {
         item,
         text: now.text,
         ...(logClass !== undefined ? { class: logClass } : {}),
@@ -204,10 +213,10 @@ function itemCorrection(
   if (kind === "milestone") {
     const wasDone = milestoneParts(before).checked;
     const isDone = milestoneParts(after).checked;
-    if (isDone && !wasDone) out.push(human(topic, "milestone-done", { milestone: item }));
+    if (isDone && !wasDone) out.push(human(topics, topic, "milestone-done", { milestone: item }));
     // Unticked: the user takes the completion back.
     if (wasDone && !isDone && doneRecord !== undefined) {
-      out.push(human(topic, "undo", { record: doneRecord }));
+      out.push(human(topics, topic, "undo", { record: doneRecord }));
     }
   }
   if (out.some((r) => r === null)) return null;
@@ -224,7 +233,12 @@ function one(record: EditRecord | null): EditRecord[] | null {
  * line this module maps, or the new text does not make a valid record; a
  * refusal for a status line that names no status.
  */
-export function topicCorrection(key: string, before: string, after: string | null): TopicEdit {
+export function topicCorrection(
+  key: string,
+  before: string,
+  after: string | null,
+  topics: TopicEditCheck,
+): TopicEdit {
   const match = KEY_RE.exec(key);
   if (match === null) return null;
   const [, topic, what] = match as unknown as [string, string, string];
@@ -234,32 +248,36 @@ export function topicCorrection(key: string, before: string, after: string | nul
     case "title": {
       // A deleted title is rendered again; the topic keeps its name.
       if (after === null) return [];
-      return one(human(topic, "topic-rename", { title: after.replace(/^#+\s*/, "").trim() }));
+      return one(
+        human(topics, topic, "topic-rename", { title: after.replace(/^#+\s*/, "").trim() }),
+      );
     }
     case "desc": {
-      if (after === null) return one(human(topic, "topic-rename", { description: null }));
+      if (after === null) return one(human(topics, topic, "topic-rename", { description: null }));
       const text = after.trim();
       if (S.topicNoDescription === text) return [];
-      return one(human(topic, "topic-rename", { description: text }));
+      return one(human(topics, topic, "topic-rename", { description: text }));
     }
     case "status": {
       if (after === null) return [];
       // A status the view does not name is refused, never kept as a line
       // that shows one status while the topic holds another.
       const parsed = parseStatus(after);
-      return parsed === null ? STATUS_REFUSAL : one(human(topic, "topic-status", parsed));
+      return parsed === null ? STATUS_REFUSAL : one(human(topics, topic, "topic-status", parsed));
     }
     case "goal":
-      return one(human(topic, "topic-goal", { goal: after === null ? null : after.trim() }));
+      return one(
+        human(topics, topic, "topic-goal", { goal: after === null ? null : after.trim() }),
+      );
     case "gp": {
-      if (after === null) return one(human(topic, "undo", { record: rest }));
+      if (after === null) return one(human(topics, topic, "undo", { record: rest }));
       const proposal = GOAL_PROPOSAL_RE.exec(bare(after));
       const goal = proposal === null ? bare(after) : proposal.slice(1).find(Boolean)!.trim();
-      return one(human(topic, "topic-goal", { goal }));
+      return one(human(topics, topic, "topic-goal", { goal }));
     }
     default: {
       const kind = ITEM_KEYS[head!];
-      return kind === undefined ? null : itemCorrection(topic, kind, rest, before, after);
+      return kind === undefined ? null : itemCorrection(topic, kind, rest, before, after, topics);
     }
   }
 }
@@ -296,7 +314,11 @@ function additionId(topic: string, kind: TopicItemKind, text: string): string {
  * `anchor`; `null` when the anchor is not inside an item section of a
  * topic page.
  */
-export function topicAddition(anchor: string | null, line: string): EditRecord[] | null {
+export function topicAddition(
+  anchor: string | null,
+  line: string,
+  topics: TopicEditCheck,
+): EditRecord[] | null {
   const match = anchor === null ? null : KEY_RE.exec(anchor);
   if (match === null) return null;
   const [, topic, what] = match as unknown as [string, string, string];
@@ -306,13 +328,13 @@ export function topicAddition(anchor: string | null, line: string): EditRecord[]
     const { checked, text } = milestoneParts(line);
     const item = additionId(topic, kind, text);
     const records = [
-      human(topic, kind, { item, text }),
-      ...(checked ? [human(topic, "milestone-done", { milestone: item })] : []),
+      human(topics, topic, kind, { item, text }),
+      ...(checked ? [human(topics, topic, "milestone-done", { milestone: item })] : []),
     ];
     return records.some((r) => r === null) ? null : (records as EditRecord[]);
   }
   const { text, reason } = itemText(kind, line);
-  const record = human(topic, kind, {
+  const record = human(topics, topic, kind, {
     item: additionId(topic, kind, text),
     text,
     ...(kind === "log-entry" ? { class: "note" } : {}),

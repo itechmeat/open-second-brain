@@ -32,6 +32,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     values: ["openPolicy"],
     types: [
       "PolicyBindingGroup",
+      "PolicyBoardSettingsGroup",
       "PolicyCheckpointGroup",
       "PolicyDiagnosticSettingsGroup",
       "PolicyContext",
@@ -84,7 +85,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
 };
 
 const VALUE_COUNT = 9;
-const TYPE_COUNT = 34;
+const TYPE_COUNT = 35;
 
 /** A name an inner file of the module exports and the door keeps out. */
 const PRIVATE_NAME = "loadPermissionsDocument";
@@ -161,9 +162,22 @@ const GROUPS: Readonly<Record<string, ReadonlyArray<string>>> = {
     "resolveWriteBinding",
     "writeBindingAdmits",
   ],
-  settingReads: ["loadIntegrityConfigSafe", "readBrainSettingsFromStore", "readSettingsInStore"],
+  settingReads: [
+    "loadBrainConfig",
+    "loadInstallBlockSafe",
+    "loadIntegrityConfigSafe",
+    "readBrainSettingsFromStore",
+    "readSettingsInStore",
+  ],
   checkpoint: ["throwIfAborted"],
   dreamSettings: ["loadBrainConfig", "resolveGuardrails"],
+  boardSettings: [
+    "BrainSettingError",
+    "setBrainSetting",
+    "storeSettingEntriesPrivate",
+    "unsetBrainSetting",
+    "writeStoreSettingEntries",
+  ],
   upkeepSettings: [
     "BRAIN_STORAGE_DEFAULTS",
     "KeyIndexCollector",
@@ -472,7 +486,7 @@ describe("the door of core/brain/policy", () => {
     handle.close();
   });
 
-  test("the handle has twelve promise groups, close and the exact group members", async () => {
+  test("the handle has thirteen promise groups, close and the exact group members", async () => {
     const handle = openPolicy({ vault: null, configPath: "/nonexistent/config.yaml" });
     expect(sorted(Object.keys(handle))).toEqual(
       sorted([
@@ -486,6 +500,7 @@ describe("the door of core/brain/policy", () => {
         "settingReads",
         "checkpoint",
         "dreamSettings",
+        "boardSettings",
         "upkeepSettings",
         "diagnosticSettings",
         "rulePolicy",
@@ -517,5 +532,24 @@ describe("the door of core/brain/policy", () => {
     ).toBe("defaults");
     handle.close();
     await expect(handle.groups("scope")).rejects.toThrow(/closed/);
+  });
+
+  test("the setting reads answer what the settings file declares and refuse one with an invalid value", async () => {
+    const reads = await openPolicy({ vault: null, configPath: "unused" }).groups("settingReads");
+    const vault = mkTemp("o2b-policy-door-reads-");
+    const config = join(vault, "config.yaml");
+    writeFileSync(config, `vault: "${vault}"\n`);
+    expect(reads.loadInstallBlockSafe(vault, config)).toBeUndefined();
+    expect(reads.loadBrainConfig(vault, config)).not.toHaveProperty("install");
+
+    mkdirSync(join(vault, "Brain"));
+    const settings = join(vault, "Brain", "_brain.yaml");
+    writeFileSync(settings, "schema_version: 1\ninstall:\n  hook_timeout_seconds: 25\n");
+    expect(reads.loadInstallBlockSafe(vault, config)).toEqual({ hook_timeout_seconds: 25 });
+    expect(reads.loadBrainConfig(vault, config).install).toEqual({ hook_timeout_seconds: 25 });
+
+    writeFileSync(settings, "schema_version: 1\ninstall:\n  hook_timeout_seconds: 0\n");
+    expect(() => reads.loadInstallBlockSafe(vault, config)).toThrow(/hook_timeout_seconds/);
+    expect(() => reads.loadBrainConfig(vault, config)).toThrow(/hook_timeout_seconds/);
   });
 });

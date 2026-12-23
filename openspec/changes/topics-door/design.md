@@ -296,12 +296,16 @@ The door brings two files to a route, `index.ts` and `open.ts`; `constants.ts` i
 | `questions` | `prepareClosedQuestions`, `decideBudgetWithin`, `loadTopicPassOperations` | `brain dream`, `dream run`, `brain_dream`, the lane, `dreamPassHostFor` |
 | `step` | `topicDreamPassStep` | `dreamPassHostFor`, `dream run` |
 | `work` | `registerTopicWork` | every surface that reads the queue |
+| `fold` | `foldTopics` | the store source of the task board, the rewrite of its page, the board's step of a pass, the server of a dream session |
+| `reads` | `readTopics`, `readTopicsOf` | the command and the tool of the task board, the board's step of a pass, the server of a dream session, the command of the queue |
+| `writes` | `topicBodyRejection`, `topicsUnreadable`, `writeTopicEvents` | the command and the tool of the task board |
+| `viewWriter` | `readViewWriter` | the board's step of a pass |
 
 The opener forwards members and composes nothing, because the two censuses that follow a handle read it that way. So the composer of part 1 becomes three loaders, `loadTopicPassOperations`, `registerTopicWork` and `loadTopicReviewOperations`, each in the file that declares the set it returns. They are the only places of the unit that open the doors of the dream and the decision model. `loadTopicReviewOperations` is a member of two groups, since `topic review` never loads `review.ts` and the digest never loads `actions.ts`.
 
 `dreamPassHost` takes the topic step as a value, so it stays synchronous. `dreamPassHostFor` loads the group `step` itself.
 
-A group exists when a consumer of this change uses it. The board, the pulse board and the view add the groups of folds, pages and the writer role in their own changes, where their loads are measured.
+A group exists when a consumer of this change uses it. The groups `fold`, `reads`, `writes` and `viewWriter` came with the declaration of the task board, whose loads were measured with them. The view adds the groups of pages in its own change.
 
 **The digest.** `renderDigest` is synchronous. Its callers are the command, the brief view and the reader of the digest resource. The first two are asynchronous; the third is called by `readResource`, which is. They await `review` and the review operations and pass the members. A digest without them is refused by name.
 
@@ -311,9 +315,6 @@ A group exists when a consumer of this change uses it. The board, the pulse boar
 
 | Importers | Values |
 | --- | --- |
-| 10 files of `src/core/board/` | reads, folds, `writeTopicEvents`, the writer role, constants |
-| 12 files of `src/core/view/` | the same, the held records and `runTopicShow` |
-| `src/core/pulse/snapshot.ts` | `foldViewWriter` |
 | 3 files of `src/core/repairs/` | constants and the fold |
 | `heads.ts`, `topic-tail.ts` and `store-status.ts` of `src/core/delivery/` | constants, the outcome of the last planning |
 | `src/core/brain/doctor/review-obligation-check.ts` | the titles of decisions |

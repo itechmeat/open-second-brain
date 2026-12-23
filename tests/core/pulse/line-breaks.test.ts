@@ -22,12 +22,16 @@ import {
 } from "../../../src/core/pulse/text-shape.ts";
 import { boardForBrowser } from "../../../src/core/pages/pulse/web-board.ts";
 import { readPulseIndex, readPulseSnapshot } from "../../../src/core/pulse/snapshot.ts";
-import { renderPulsePage } from "../../../src/core/view/pulse-page.ts";
-import { renderPulseText } from "../../../src/core/view/pulse-render.ts";
 import { utf8Bytes } from "../../../hooks/lib/host-context-ceiling.ts";
 import { boardStore } from "./fixtures/board-store.ts";
 import { at, linesRec, projectRec, raiseRec, ref } from "./fixtures/records.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../helpers/pulse-operations.ts";
+import { pulseTextRenderer } from "../../../src/core/view/pulse-render.ts";
+import { VIEW_PULSE } from "../../helpers/pulse-operations.ts";
+import { renderPulsePage } from "../../helpers/pulse-page.ts";
+
+/** A field a record holds, as the page shows it. */
+const renderPulseText = pulseTextRenderer(VIEW_PULSE);
 
 /** Every character the rule reads as a line break. */
 const BREAKS: ReadonlyArray<readonly [string, string]> = [

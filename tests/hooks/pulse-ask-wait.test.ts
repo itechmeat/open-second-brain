@@ -26,7 +26,7 @@ import {
 import { HONEST_CLOSINGS, WAITING_CLOSINGS } from "./fixtures/pulse-ask-closings.ts";
 import type { ToolCall, ToolResult } from "../../hooks/lib/transcript.ts";
 import * as askVerdict from "../../src/core/pulse/ask-verdict.ts";
-import { closingProse } from "../../src/core/pulse/ask-verdict.ts";
+import { closingProse, PULSE_ASK_MODEL } from "../helpers/pulse-ask-model.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { CLI_TRANSPORT_REACH } from "../../src/cli/transport-reach.ts";
 import { setSecret } from "../../src/core/brain/secrets/store.ts";
@@ -50,7 +50,8 @@ import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../src/core/store/local-
 import { PULSE_REFRESH_LOCK, PULSE_STATE_DIR } from "../../src/core/pulse/constants.ts";
 import { LOCK_WAIT_BUDGET_ENV } from "../../src/core/brain/sync-lockfile.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_HOST_FACTS } from "../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../helpers/pulse-operations.ts";
 
 const KEY_VAR = "O2B_TEST_PULSE_ASK_KEY";
 const HOST_SESSION = "host-session-of-the-check";
@@ -261,7 +262,7 @@ describe("the model path over the fixture, with a stubbed verdict", () => {
     cwd = join(dir, "alpha");
     mkdirSync(cwd, { recursive: true });
     // The board's snapshot, as the prompt hook leaves it before a Stop.
-    const opened = openPulseStore(config);
+    const opened = openPulseStore(config, PULSE_HOST_FACTS);
     refreshPulse(opened.store!, { view: PULSE_VIEW_OPERATIONS, now: Date.now });
   });
   afterEach(() => store.cleanup());
@@ -600,7 +601,7 @@ describe("the model path over the fixture, with a stubbed verdict", () => {
       withSpokenText({ changes: [{ action: "rename", letters: "be" }] } as never),
     );
     expect(renamed).toMatchObject({ status: "ok" });
-    const snapshot = readPulseSnapshot(openPulseStore(config).store!);
+    const snapshot = readPulseSnapshot(openPulseStore(config, PULSE_HOST_FACTS).store!);
     expect(
       snapshot?.groups.flatMap((g) => g.items.map((i) => [i.number, i.former_numbers])),
     ).toEqual([["be1", [token]]]);
@@ -623,7 +624,7 @@ describe("the model path over the fixture, with a stubbed verdict", () => {
   });
 
   test("an ask the turn raised while the snapshot could not be rebuilt leaves the check silent", async () => {
-    const opened = openPulseStore(config).store!;
+    const opened = openPulseStore(config, PULSE_HOST_FACTS).store!;
     const lock = join(opened.deviceStateDir, PULSE_STATE_DIR, PULSE_REFRESH_LOCK);
     mkdirSync(join(opened.deviceStateDir, PULSE_STATE_DIR), { recursive: true });
     const release = acquireDirLock(lock, {
@@ -678,7 +679,7 @@ describe("the model path over the fixture, with a stubbed verdict", () => {
     // Its own open ask: the gate holds.
     raiseAsk(agent, "Which channel takes it?");
     // The snapshot names the raising session of each open ask.
-    const opened = openPulseStore(config);
+    const opened = openPulseStore(config, PULSE_HOST_FACTS);
     expect(opened.store).not.toBeNull();
     const snapshot = readPulseSnapshot(opened.store!);
     expect(
@@ -760,7 +761,7 @@ describe("the real verdict function with a fake provider", () => {
     cwd = join(dir, "alpha");
     mkdirSync(cwd, { recursive: true });
     // The board's snapshot, as the prompt hook leaves it before a Stop.
-    const opened = openPulseStore(config);
+    const opened = openPulseStore(config, PULSE_HOST_FACTS);
     refreshPulse(opened.store!, { view: PULSE_VIEW_OPERATIONS, now: Date.now });
   });
   afterEach(() => store.cleanup());
@@ -851,7 +852,10 @@ describe("the vault's opt-out and a provider that outlives its budget", () => {
     writeFileSync(config, configWith(vault, true));
     const cwd = join(dir, "alpha");
     mkdirSync(cwd, { recursive: true });
-    refreshPulse(openPulseStore(config).store!, { view: PULSE_VIEW_OPERATIONS, now: Date.now });
+    refreshPulse(openPulseStore(config, PULSE_HOST_FACTS).store!, {
+      view: PULSE_VIEW_OPERATIONS,
+      now: Date.now,
+    });
     return { config, vault, cwd };
   }
 
@@ -925,7 +929,7 @@ describe("the vault's opt-out and a provider that outlives its budget", () => {
         configuredUses: { pulse_ask: "enforce" } as never,
       });
       const started = performance.now();
-      const verdict = await askVerdict.runAskVerdict(cfg, {
+      const verdict = await askVerdict.runAskVerdict(PULSE_ASK_MODEL, cfg, {
         protectToOwner: restrictToOwner,
         closing: "Waiting for your word.",
         prompt: null,
@@ -977,7 +981,10 @@ describe("a stored key", () => {
       );
       const cwd = join(dir, "alpha");
       mkdirSync(cwd, { recursive: true });
-      refreshPulse(openPulseStore(config).store!, { view: PULSE_VIEW_OPERATIONS, now: Date.now });
+      refreshPulse(openPulseStore(config, PULSE_HOST_FACTS).store!, {
+        view: PULSE_VIEW_OPERATIONS,
+        now: Date.now,
+      });
       const stopWithKey = (key: string) =>
         pulseAskVerdict(
           { hook_event_name: "Stop", cwd, last_assistant_message: "Waiting for your word." },

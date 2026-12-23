@@ -10,13 +10,15 @@ import { join } from "node:path";
 
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
-import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { openInstall } from "../../src/core/install/index.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { openTopics } from "../../src/core/topics/index.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
+
+const { bootstrapBrain } = await openInstall().brain();
 
 const TITLE = "Sync engine rewrite";
 

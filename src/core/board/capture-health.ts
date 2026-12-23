@@ -60,9 +60,13 @@ import {
   boardCaptureOn,
   boardHeld,
   boardShardsUnread,
-  configuredBoardStore,
+  boardConfigPath,
+  boardStoreOf,
+  boardTopicFoldOf,
   readBoardFold,
+  requireBoardStoreTarget,
   type BoardRead,
+  type BoardStoreTarget,
 } from "./read.ts";
 
 /** The window in which sessions count as seen lately. */
@@ -86,20 +90,16 @@ export interface CaptureHealth {
   readonly line: string | null;
 }
 
-export interface CaptureHealthOptions {
+export type CaptureHealthOptions = BoardStoreTarget & {
   readonly reach: TransportReach;
   readonly now: Date;
-  /** The store handle to read instead of the configured store. */
-  readonly store?: StoreHandle;
-  /** The machine config the configured store is resolved from. */
-  readonly configPath?: string;
   /**
    * This device's board as the caller already read it from `store`
    * (`buildBoard`), so the call makes no second read of the store; read
    * through `readBoardFold` when absent.
    */
   readonly board?: BoardRead;
-}
+};
 
 const NOTHING: CaptureHealth = Object.freeze({
   lastCapture: null,
@@ -311,20 +311,23 @@ function lineOf(
  * module docblock). `vault` may be `null` (a machine with no vault).
  */
 export function captureHealth(vault: string | null, options: CaptureHealthOptions): CaptureHealth {
+  requireBoardStoreTarget(options, "captureHealth");
   if (options.reach !== TRANSPORT_REACH.local || privateWithheld()) return NOTHING;
-  const store = options.store ?? configuredBoardStore(options.configPath);
+  const store = boardStoreOf(options);
+  const configPath = boardConfigPath(options);
   if (store === null || !boardHeld(store)) return NOTHING;
-  const read = options.board ?? readBoardFold(vault, { store });
+  const read =
+    options.board ?? readBoardFold(vault, { store, foldTopics: boardTopicFoldOf(options) });
   if ("refused" in read) return NOTHING;
   const now = options.now.getTime();
   const partial = boardShardsUnread(read.unreadable).length > 0;
   const on = boardCaptureOn(store);
   const sinceMs = now - CAPTURE_HEALTH_SESSION_DAYS * DAY_MS;
-  const hooked = hookedSessions(vault, options.configPath, store, sinceMs);
+  const hooked = hookedSessions(vault, configPath, store, sinceMs);
   const seen = new Set(hooked);
   const hosts = new Set<string>();
   const others = new Set<string>();
-  for (const digest of deviceDigests(vault, options.configPath, store, sinceMs)) {
+  for (const digest of deviceDigests(vault, configPath, store, sinceMs)) {
     seen.add(digest.session);
     const host = digest.host?.trim().toLowerCase();
     if (host === undefined || host === "" || hooked.has(digest.session)) continue;

@@ -1,3 +1,4 @@
+import { boardStoreSource } from "../../../core/maintenance/board-store.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain today` - today operator surface (today-operator-surface,
@@ -64,7 +65,7 @@ export async function cmdBrainToday(argv: string[]): Promise<number> {
     configPath: defaultConfigPath(),
     platformDirsEnv: processDirsEnv(),
     now: new Date(),
-    board: true,
+    board: await boardStoreSource(config),
     ...(lookbackFlag.value !== null ? { activityLookbackDays: lookbackFlag.value } : {}),
     ...(limitFlag.value !== null ? { activityLimit: limitFlag.value } : {}),
   });

@@ -25,8 +25,6 @@
 import { TRANSPORT_REACH } from "../graph/transport-reach.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { foldTopics } from "../topics/fold.ts";
-import { isTopicRecordKind } from "../topics/records.ts";
 import type { TopicFold } from "../topics/index.ts";
 import { captureHealth, type CaptureHealth } from "./capture-health.ts";
 import {
@@ -41,7 +39,7 @@ import {
   type ProjectVia,
   type WaitingOn,
 } from "./constants.ts";
-import { foldBoard } from "./fold.ts";
+import { foldBoard, topicsOfPlaced, type BoardTopicFold } from "./fold.ts";
 import type { BoardClaim, BoardFold } from "./fold-types.ts";
 import { boardProjectKey, sameProject } from "./project.ts";
 import {
@@ -60,7 +58,15 @@ import {
   vaultProjectedSources,
   type ProjectedSources,
 } from "./projection-sources.ts";
-import { boardHeld, configuredBoardStore, readBoardRecords } from "./read.ts";
+import {
+  boardConfigPath,
+  boardHeld,
+  boardStoreOf,
+  boardTopicFoldOf,
+  readBoardRecords,
+  requireBoardStoreTarget,
+  type BoardStoreTarget,
+} from "./read.ts";
 import { isReady, readyOrder } from "./ready.ts";
 
 export type { BoardItemKind } from "./projection-rows.ts";
@@ -87,9 +93,7 @@ export interface BoardCaptureProject {
 
 export type BoardAudience = "local" | "vault";
 
-export interface BuildBoardOptions {
-  /** The store handle to read; the configured store when absent. */
-  readonly store?: StoreHandle;
+export type BuildBoardOptions = BoardStoreTarget & {
   readonly audience: BoardAudience;
   /** The caller's predicate over vault-relative paths (its owner scope). */
   readonly readable: (rel: string) => boolean;
@@ -109,7 +113,7 @@ export interface BuildBoardOptions {
     readonly topics: TopicFold;
     readonly unreadable: ReadonlyArray<string>;
   };
-}
+};
 
 /** "Also due that day": the other accepted items of the same debtor due the same date. */
 export interface BoardConflictNote {
@@ -323,19 +327,18 @@ function projectedRows(
 }
 
 /** This device's board and topics folded from one read of `store`. */
-function foldedRead(store: StoreHandle): NonNullable<BuildBoardOptions["read"]> {
+function foldedRead(
+  store: StoreHandle,
+  foldTopics: BoardTopicFold["foldTopics"],
+): NonNullable<BuildBoardOptions["read"]> {
   const read = readBoardRecords(store);
-  const topicRecords = read.placed.filter((p) => isTopicRecordKind(p.record.kind));
   return {
-    fold: foldBoard(read.placed, { inboxExpiryDays: read.inboxExpiryDays, device: store.device }),
-    topics: foldTopics(
-      topicRecords.map((p) => p.record),
-      {
-        privateIds: new Set(
-          topicRecords.filter((p) => p.partition === "private").map((p) => p.record.id),
-        ),
-      },
-    ),
+    fold: foldBoard(read.placed, {
+      foldTopics,
+      inboxExpiryDays: read.inboxExpiryDays,
+      device: store.device,
+    }),
+    topics: topicsOfPlaced(read.placed, foldTopics),
     unreadable: read.unreadable,
   };
 }
@@ -347,10 +350,15 @@ function localBoard(
   options: BuildBoardOptions,
 ): BoardAnswer {
   const today = options.now.toISOString().slice(0, 10);
-  const read = options.read ?? foldedRead(store);
+  const read = options.read ?? foldedRead(store, boardTopicFoldOf(options));
   const { fold, topics } = read;
   const windows = projectionWindows(store);
-  const sources = localProjectedSources(vault, options.now, options.readable);
+  const sources = localProjectedSources(
+    vault,
+    options.now,
+    options.readable,
+    boardConfigPath(options),
+  );
   const partial = [...sources.partial];
   for (const rel of read.unreadable) {
     partial.push(rel.split("/")[1] === "board" ? BOARD_SOURCE : TOPICS_SOURCE);
@@ -368,6 +376,8 @@ function localBoard(
       reach: TRANSPORT_REACH.local,
       now: options.now,
       store,
+      configPath: boardConfigPath(options),
+      foldTopics: boardTopicFoldOf(options),
       board: { fold, unreadable: read.unreadable },
     }),
   };
@@ -376,10 +386,10 @@ function localBoard(
 /** The shared projected items the view's lane rule admits on the handle in use (L5). */
 function vaultBoard(vault: string | null, options: BuildBoardOptions): BoardAnswer {
   const today = options.now.toISOString().slice(0, 10);
-  const store = options.store ?? configuredBoardStore();
+  const store = boardStoreOf(options);
   const windows = projectionWindows(store);
-  const sources = vaultProjectedSources(vault, store, options.readable);
-  const topics = sharedTopics(store);
+  const sources = vaultProjectedSources(vault, store, options.readable, boardConfigPath(options));
+  const topics = sharedTopics(store, boardTopicFoldOf(options));
   const rows = projectedRows(sources, topics.fold, today, windows, true);
   const answer = answerOf(rows, topics.fold, options, today, [
     ...sources.partial,
@@ -431,9 +441,10 @@ function vaultDetails(
  * pages are store records.
  */
 export function buildBoard(vault: string | null, options: BuildBoardOptions): BuildBoardAnswer {
+  requireBoardStoreTarget(options, "buildBoard");
   if (options.audience === "vault") return vaultBoard(vault, options);
   if (privateWithheld()) return { refused: REFUSAL_LOCAL_ONLY };
-  const store = options.store ?? configuredBoardStore();
+  const store = boardStoreOf(options);
   if (store === null || !boardHeld(store)) return { refused: REFUSAL_NEEDS_PRIVATE };
   return localBoard(vault, store, options);
 }

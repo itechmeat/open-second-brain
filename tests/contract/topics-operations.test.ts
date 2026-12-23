@@ -9,10 +9,12 @@ import { join } from "node:path";
 
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { renderDigest } from "../../src/core/delivery/digest.ts";
+import { openDream } from "../../src/core/dream/index.ts";
 import { readDreamWorkAt } from "../../src/core/dream/queue/queue.ts";
 import { MissingOperationError } from "../../src/core/paths/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
 import { runTopicAction } from "../../src/core/topics/actions.ts";
+import { boardStoreWith } from "../../src/core/maintenance/board-store.ts";
 import { openTopics } from "../../src/core/topics/index.ts";
 import { readTopicReview } from "../../src/core/topics/review.ts";
 import {
@@ -26,13 +28,15 @@ import { fileContents } from "../core/topics/fixtures/store-files.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { FakeDecisionProvider } from "../helpers/fake-decision-provider.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { BOARD_FOLD } from "../helpers/board-topics.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const CLI = join(import.meta.dir, "..", "..", "src", "cli", "main.ts");
 const topics = await openTopics().review();
 const review = await topics.loadTopicReviewOperations();
-const sections = await openTopics().review();
+const { dreamWorkOperation } = await openDream().queue();
+const sections = { ...(await openTopics().review()), dreamWorkOperation };
 const { storePagesIn } = await openRules().groups("pages");
 
 let f: ClosedFixture;
@@ -65,6 +69,7 @@ describe.each([...TOPIC_REVIEW_MEMBERS])("without %s", (member) => {
             policy: testRulePolicy,
             storePagesIn,
             topicReview: { ...sections, ...partial },
+            boardStore: boardStoreWith(configPath, BOARD_FOLD),
             configPath,
           },
           defaultConfigPath(),
@@ -79,6 +84,7 @@ describe.each([...TOPIC_REVIEW_MEMBERS])("without %s", (member) => {
             policy: testRulePolicy,
             storePagesIn,
             topicReview: { ...sections, ...partial },
+            boardStore: boardStoreWith(configPath, BOARD_FOLD),
             configPath,
             format: "json",
           },

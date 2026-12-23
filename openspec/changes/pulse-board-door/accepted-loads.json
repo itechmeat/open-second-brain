@@ -1,0 +1,5 @@
+{
+  "hooks/pulse-reply.ts": ["src/core/pulse/open.ts"],
+  "hooks/pulse-session-end.ts": ["src/core/pulse/open.ts"],
+  "src/cli/brain/verbs/pulse.ts": ["src/core/pulse/open.ts"]
+}

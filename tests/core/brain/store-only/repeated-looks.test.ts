@@ -11,17 +11,18 @@ import { join } from "node:path";
 
 import { scanFreshness } from "../../../../src/core/brain/freshness.ts";
 import { openPolicy } from "../../../../src/core/brain/policy/index.ts";
-import { renderDigest } from "../../../../src/core/delivery/digest.ts";
+import { boardStoreWith } from "../../../../src/core/maintenance/board-store.ts";
 import { openRules } from "../../../../src/core/rules/index.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { AUTHORITY_FIELD, SETTING_SET_KIND } from "../../../../src/core/store/constants.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
+import { BOARD_FOLD } from "../../../helpers/board-topics.ts";
 import { dream } from "../../../helpers/dream.ts";
 import { testDreamOperations } from "../../../helpers/dream-operations.ts";
 import { countOpens, countReads, RACY_WINDOW_PASSED_MS } from "../../../helpers/read-counter.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
-import { topicReview } from "../../../helpers/topic-review.ts";
+import { renderDigest } from "../../../helpers/topic-review.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { switchDevice } from "./fixtures.ts";
 
@@ -202,7 +203,13 @@ test("a digest folds the settings once, and the next one sees a change", () => {
     JSON.parse(
       renderDigest(
         env.vault,
-        { policy: testRulePolicy, topicReview, storePagesIn: () => [], format: "json", now: NOW },
+        {
+          boardStore: boardStoreWith(env.configPath, BOARD_FOLD),
+          policy: testRulePolicy,
+          storePagesIn: () => [],
+          format: "json",
+          now: NOW,
+        },
         env.configPath,
       ).content,
     ).most_applied.window_days;

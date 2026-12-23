@@ -13,7 +13,6 @@
  * admission lookup itself moves no file: a freeze marker still only in the
  * migration backup refuses an append and is not restored from inside it.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -49,7 +48,7 @@ import {
 import type { EditRecord } from "../../../../src/core/view/edit-record.ts";
 import { runViewPass, type ViewPassReport } from "../../../../src/core/view/render.ts";
 import { ingestVersion } from "../../../../src/core/view/view-records.ts";
-import { claimViewWriter } from "../../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../../helpers/view-writer.ts";
 import { migrationDir } from "../../../../src/core/store-migration/journal.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
@@ -58,6 +57,8 @@ import { openStore } from "../../../../src/core/store/store-open.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { seedPreference } from "../../view/fixtures/seed.ts";
 import { partitionRecords, switchDevice } from "./fixtures.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../../helpers/pulse-operations.ts";
 
 let env: StoreEnv | undefined;
 
@@ -332,7 +333,10 @@ describe("a view pass on a frozen switched machine", () => {
     const view = join(env.parent, "view");
     const pass = (): ViewPassReport =>
       runViewPass(descriptor(env!), {
-        pulse: PULSE_VIEW_OPERATIONS,
+        pulse: VIEW_PULSE,
+        board: VIEW_BOARD,
+        rules: VIEW_RULES,
+        topics: VIEW_TOPICS,
         target: view,
         vault: env!.vault,
         agent: "t",

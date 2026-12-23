@@ -45,7 +45,6 @@ src/core/brain/runtime-notices.ts
 src/core/brain/scope-identity.ts
 src/core/brain/session-checkpoint.ts
 src/core/brain/session-recall.ts
-src/core/brain/session-scope.ts
 src/core/brain/session-summary.ts
 src/core/brain/types.ts
 src/core/brain/vault-identity.ts

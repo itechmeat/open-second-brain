@@ -38,7 +38,6 @@
  * what it shows, so an edit maps back to a topic record (`topic-edits.ts`).
  */
 
-import { heldRecordCounts, heldRecordIds } from "../topics/held-records.ts";
 import { isUlid, ulidTime } from "../store/ulid.ts";
 import { compareCodeUnits } from "../store/compare.ts";
 import {
@@ -46,23 +45,9 @@ import {
   TOPIC_PAGE_BUDGET,
   TOPIC_PERSONAL_SCOPE,
   TOPIC_PROJECT_SCOPE_PREFIX,
-} from "../topics/constants.ts";
+} from "../topics/index.ts";
 import type { TopicFold, TopicItem, TopicRuleView, TopicState } from "../topics/index.ts";
-import {
-  renderedTopics,
-  topicArchivePath,
-  topicFolders,
-  topicPagePath,
-} from "../topics/topic-names.ts";
-export {
-  projectHubNames,
-  renderedTopics,
-  topicArchivePath,
-  topicFolders,
-  topicPagePath,
-  topicSlug,
-} from "../topics/topic-names.ts";
-export type { TopicRuleView } from "../topics/topic-names.ts";
+import type { ViewTopicPages } from "./ports.ts";
 import type { EarnedLogClass, ViewStrings } from "./i18n.ts";
 import {
   FIXED_LINE_KEY_PREFIX,
@@ -231,6 +216,7 @@ function hasArchive(s: Sections): boolean {
 }
 
 interface LineContext {
+  readonly topics: ViewTopicPages;
   readonly includePrivate: boolean;
   readonly topic: TopicState;
   readonly strings: ViewStrings;
@@ -267,7 +253,8 @@ function heldListing(c: LineContext, fold: TopicFold): HeldListing | null {
   if (c.records === undefined) return null;
   const onPage = new Set(c.topic.items.map((i) => i.id));
   // Rules are counted, never listed (`rulesLearned`).
-  const listable = heldRecordIds(fold, c.topic.id)
+  const listable = c.topics
+    .heldRecordIds(fold, c.topic.id)
     .filter((id) => !onPage.has(id))
     .flatMap((id) => {
       const record = c.records!.get(id);
@@ -389,7 +376,7 @@ function relatedLines(
     if (folder === undefined || other === undefined) continue;
     out.push({
       key: `${FIXED_LINE_KEY_PREFIX}${topic.id}:link:${id}`,
-      text: `- [${linkLabel(plainText(other.title))}](${relativeLink(c.page, topicPagePath(folder))})`,
+      text: `- [${linkLabel(plainText(other.title))}](${relativeLink(c.page, c.topics.topicPagePath(folder))})`,
     });
   }
   for (const merged of [...fold.topics.values()]
@@ -447,6 +434,7 @@ function weekLines(c: LineContext): PageLine[] {
 }
 
 function topicPage(
+  topics: ViewTopicPages,
   storeId: string,
   fold: TopicFold,
   topic: TopicState,
@@ -460,10 +448,11 @@ function topicPage(
   hub: string | null,
 ): PageModel[] {
   const folder = folders.get(topic.id)!;
-  const page = topicPagePath(folder);
+  const page = topics.topicPagePath(folder);
   const c: LineContext = {
+    topics,
     page,
-    archivePage: topicArchivePath(folder),
+    archivePage: topics.topicArchivePath(folder),
     weeks,
     hub,
     includePrivate,
@@ -588,26 +577,30 @@ export function topicPages(
   storeId: string,
   fold: TopicFold,
   strings: ViewStrings,
+  topics: ViewTopicPages,
   options: TopicPageOptions = {},
 ): PageModel[] {
-  const folders = topicFolders(fold, options);
+  const folders = topics.topicFolders(fold, options);
   const includePrivate = options.includePrivate === true;
-  const held = heldRecordCounts(fold);
-  return renderedTopics(fold, options).flatMap((topic) =>
-    topicPage(
-      storeId,
-      fold,
-      topic,
-      folders,
-      strings,
-      includePrivate,
-      held,
-      options.records,
-      options.rules,
-      options.weeks?.get(topic.id) ?? [],
-      topic.scope.startsWith(TOPIC_PROJECT_SCOPE_PREFIX)
-        ? (options.hubs?.get(topic.scope.slice(TOPIC_PROJECT_SCOPE_PREFIX.length)) ?? null)
-        : null,
-    ),
-  );
+  const held = topics.heldRecordCounts(fold);
+  return topics
+    .renderedTopics(fold, options)
+    .flatMap((topic) =>
+      topicPage(
+        topics,
+        storeId,
+        fold,
+        topic,
+        folders,
+        strings,
+        includePrivate,
+        held,
+        options.records,
+        options.rules,
+        options.weeks?.get(topic.id) ?? [],
+        topic.scope.startsWith(TOPIC_PROJECT_SCOPE_PREFIX)
+          ? (options.hubs?.get(topic.scope.slice(TOPIC_PROJECT_SCOPE_PREFIX.length)) ?? null)
+          : null,
+      ),
+    );
 }

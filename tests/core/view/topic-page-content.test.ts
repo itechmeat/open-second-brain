@@ -6,7 +6,6 @@
  * line for a personal topic; long text cut at a word with an ellipsis; and
  * days taken from when things happened, not from when a pass filed them.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -21,9 +20,11 @@ import { partitionDir } from "../../../src/core/store/store-paths.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
 import { TOPIC_HELD_SHOWN } from "../../../src/core/view/topic-pages.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedTopicRecord } from "./fixtures/seed.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 const DAY = 86_400_000;
 const T0 = Date.UTC(2026, 10, 2, 9, 0, 0);
@@ -107,7 +108,10 @@ function render(): string {
   for (let i = 0; i < 2; i++) {
     clock += 1000;
     runViewPass(a, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
+      rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -436,7 +440,10 @@ describe("topic page content", () => {
     writeFileSync(page, text.replace(line, "- 7 rules, I counted them myself"));
     clock += 1000;
     runViewPass(a, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
+      rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -451,7 +458,10 @@ describe("topic page content", () => {
     writeFileSync(page, text.replace(`${line}\n`, ""));
     clock += 1000;
     runViewPass(a, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
+      rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",

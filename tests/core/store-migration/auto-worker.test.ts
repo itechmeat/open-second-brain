@@ -46,7 +46,7 @@ import {
   vaultBindingPath,
   vaultBindingStatus,
 } from "../../../src/core/vault-adapter/vault-binding.ts";
-import { readViewWriter } from "../../../src/core/view/writer.ts";
+import { readViewWriter } from "../../helpers/view-writer.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { deviceSwitchedHere } from "../../../src/core/store/store-only.ts";

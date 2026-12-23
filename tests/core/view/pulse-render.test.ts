@@ -11,8 +11,6 @@
 import { describe, expect, test } from "bun:test";
 
 import { pulseDetailsBlocks } from "../../../src/core/pulse/details-blocks.ts";
-import { renderPulsePage } from "../../../src/core/view/pulse-page.ts";
-import { renderPulseText } from "../../../src/core/view/pulse-render.ts";
 import {
   A8_CONSTRUCTS,
   A8_SUMMARY,
@@ -40,6 +38,12 @@ import {
 } from "../../fixtures/pulse-render-cases.ts";
 import type { PulseSnapshot } from "../../../src/core/pulse/types.ts";
 import { DETAILS_CASES, OWNER_SHAPE, generatedDetails } from "../pulse/fixtures/details-cases.ts";
+import { pulseTextRenderer } from "../../../src/core/view/pulse-render.ts";
+import { VIEW_PULSE } from "../../helpers/pulse-operations.ts";
+import { renderPulsePage } from "../../helpers/pulse-page.ts";
+
+/** A field a record holds, as the page shows it. */
+const renderPulseText = pulseTextRenderer(VIEW_PULSE);
 
 /** Each case as its own row, so a tuple case arrives as one argument. */
 const rows = (cases: ReadonlyArray<RenderCase>): ReadonlyArray<readonly [RenderCase]> =>

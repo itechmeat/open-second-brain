@@ -35,11 +35,10 @@
  * retired entries, the log, or the snapshots.
  */
 
-import "../board/dream-operations.ts";
 import { quietCardQuestions, renderQuietQuestions } from "../board/dream-step.ts";
 import { TRANSPORT_REACH } from "../graph/transport-reach.ts";
 import { withPrivateWithheld } from "../store/caller-reach.ts";
-import { requireOperationFacts } from "../paths/index.ts";
+import { MissingOperationError, requireOperationFacts } from "../paths/index.ts";
 import { readerRefView } from "../brain/artifact-ref-view.ts";
 import { closedCollectError } from "../upkeep/maintenance/collect.ts";
 import { renderPrefLink, type LinkOutputFormat } from "../brain/wikilink.ts";
@@ -78,6 +77,7 @@ const DIGEST_TOPIC_MEMBERS = Object.freeze([
   "readDreamWorkAt",
   "readTopicReview",
   "renderTopicReview",
+  "dreamWorkOperation",
 ] as const satisfies ReadonlyArray<keyof DigestTopicReview>);
 
 // ----- Entry point ----------------------------------------------------------
@@ -88,6 +88,12 @@ export function renderDigest(
   configPath: string,
 ): RenderDigestResult {
   requireOperationFacts(opts.topicReview, DIGEST_TOPIC_MEMBERS, "renderDigest");
+  // The caller registers the work of the board where it starts; without it
+  // the digest would fold a board item with the traits of no operation.
+  if (opts.topicReview.dreamWorkOperation("board-same") === undefined)
+    throw new MissingOperationError(
+      "renderDigest: the work operations of the board must be registered by the caller",
+    );
   const format = opts.format ?? "markdown";
   const now = opts.now ?? new Date();
   const until = opts.until ?? now;
@@ -190,6 +196,7 @@ export function renderDigest(
     quietCardQuestions(vault, {
       reach: opts.withholdsPrivate === true ? TRANSPORT_REACH.remote : TRANSPORT_REACH.local,
       now,
+      source: opts.boardStore,
     }),
     opts.boardReader,
   );

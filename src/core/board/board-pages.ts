@@ -7,6 +7,7 @@
 
 import type { ViewTargetHost } from "../paths/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
+import type { BoardTopicFold } from "./fold-types.ts";
 import type { REFUSAL_LOCAL_ONLY, REFUSAL_NEEDS_PRIVATE } from "./constants.ts";
 import type { BoardOpenCommand } from "./machine-settings.ts";
 import type { BoardReadContext, BoardShowRequest, BoardShown } from "./show-answer.ts";
@@ -103,10 +104,11 @@ export interface BoardPages {
     store: StoreHandle,
     vault: string | null,
     nowMs: number,
-    options: BoardHtmlPublishOptions & {
-      readonly configPath?: string;
-      readonly view: ViewTargetHost;
-    },
+    options: BoardHtmlPublishOptions &
+      BoardTopicFold & {
+        readonly configPath?: string;
+        readonly view: ViewTargetHost;
+      },
   ) => BoardHtmlPublication | null;
   /** A show's answer, and the page rewritten while it exists. */
   readonly showWithPage: (

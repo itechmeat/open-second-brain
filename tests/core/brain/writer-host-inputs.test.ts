@@ -34,12 +34,11 @@ import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import { testPortabilityPolicy } from "../../helpers/portability-policy.ts";
 
+const { REPAIR_CONFIRM_PHRASE, runRepairLane } = await openLinkGraph().repairLane();
 const { importOkfBundle, uninstallKnowledgePack } = await openPortability().groups(
   "knowledgePack",
   "okf",
 );
-
-const { REPAIR_CONFIRM_PHRASE, runRepairLane } = await openLinkGraph().repairLane();
 
 const mkTemp = tempDirs();
 

@@ -28,7 +28,6 @@ import {
   atomicWriteText,
   ViewPageWriteError,
 } from "../../../src/core/fs-atomic.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { CreateNoteError, NOTE_LIFECYCLE_ACTION } from "../../../src/core/paths/index.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
@@ -38,8 +37,8 @@ import { DAY_MS } from "../../../src/core/store/constants.ts";
 import { VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
 import { VIEW_TARGET_CONFIG_KEY } from "../../../src/core/paths/index.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
-import { isInViewFolder } from "../../../src/core/view/vault-guard.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { openRules } from "../../../src/core/rules/index.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { NOTE_LIFECYCLE_EFFECTS, SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { testRulePolicy, testViewGuard } from "../../helpers/rule-policy.ts";
@@ -49,6 +48,10 @@ import { viewGuardInputs } from "../../helpers/view-guard.ts";
 import { partitionRecords, switchDevice } from "../brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { seedLogEvent, seedPreference } from "./fixtures/seed.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
+
+const { isInViewFolder } = await openRules().gates();
 
 const {
   applyMarkerWritebacks,
@@ -102,7 +105,10 @@ afterEach(() => {
 function pass() {
   clock += 1000;
   return runViewPass(openStore({ root: env.storeRoot, device: "dev-a" }), {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
+    rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: env.vault,
     vault: env.vault,
     agent: "t",
@@ -384,6 +390,38 @@ describe("a page named by its path", () => {
 });
 
 describe("a page reached another way", () => {
+  test("an ordinary note that quotes the id line of a page stays writable", () => {
+    const line = "<!-- open-second-brain-view store=S page=rules.md -->";
+    const note = join(env.vault, "How the view works.md");
+    for (const quoted of [
+      `# The view\n\n\`\`\`markdown\n${line}\n\n# Rules\n\`\`\`\n\nThat is a page.\n`,
+      `~~~~\n~~~\n${line}\n~~~~\n`,
+      `\`\`\`\`\n\`\`\`markdown\n${line}\n\`\`\`\n\`\`\`\`\n`,
+      `The line \`${line}\` names it.\n`,
+      `# The view\n\n    ${line}\n\n    # Rules\n`,
+      `# The view\n\n\t${line}\n`,
+      "<!-- open-second-brain-view store=S page=\n",
+    ]) {
+      writeFileSync(note, quoted);
+      atomicWriteFileSync(note, `${quoted}More.\n`);
+      expect(readFileSync(note, "utf8")).toBe(`${quoted}More.\n`);
+    }
+    for (const page of [
+      `\uFEFF${line}\r\n\r\n# Rules\r\n`,
+      `---\ntags: [mine]\n---\n# My title\n\n${line}\n`,
+      `\`\`\`\nmine\n\`\`\`\n${line}\n`,
+      // A block an edit left open, or whose end is no closing line, quotes nothing.
+      `\`\`\`info\n${line}\n\n# Rules\n`,
+      `\`\`\`\n${line}\n\n# Rules\n\`\`\`info\nmine\n`,
+      `\`\`\`\n${line}\n\n# Rules\n\n\`\`\`js\nmine\n\`\`\`\n`,
+      `\`\`\`\`\n${line}\n\`\`\`\n`,
+      `~~~\n${line}\n\`\`\`\n`,
+    ]) {
+      writeFileSync(note, page);
+      expect(() => atomicWriteFileSync(note, "- forged\n")).toThrow(ViewPageWriteError);
+    }
+  });
+
   test("the shared writers refuse every page, with any configuration and through a link", () => {
     delete process.env[VIEW_TARGET_ENV];
     for (const rel of viewPages()) {
@@ -557,7 +595,7 @@ describe("a page reached another way", () => {
       ["rules.md", "Uses.md"].map((source) => ({
         source,
         target: "Target.md",
-        strength: "explicit_reference",
+        strength: "explicit_reference" as const,
         confidence: 1,
         reason: "named",
       })),

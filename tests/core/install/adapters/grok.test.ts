@@ -22,6 +22,7 @@ import { hasMcpServers } from "../../../../src/core/install/grok-config.ts";
 import { buildPayload } from "../../../../src/core/install/payload.ts";
 import { payloadForHost } from "../../../../src/core/install/payload-host.ts";
 import { readManifest } from "../../../../src/core/install/manifest.ts";
+import { loadInstallBlockSafe } from "../../../helpers/install-settings.ts";
 
 let vault: string;
 let home: string;
@@ -45,6 +46,7 @@ function env(extraEnv: Record<string, string> = {}) {
     cwd: home,
     env: { VAULT_AGENT_NAME: "claude-dev-agent", VAULT_TIMEZONE: "UTC", ...extraEnv },
     now: new Date("2026-06-12T12:00:00.000Z"),
+    loadInstallBlockSafe,
   };
 }
 

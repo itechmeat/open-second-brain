@@ -69,8 +69,8 @@ const SYNC_EXCLUSION_CONTENT = "*\n!.gitignore\n";
  * secrets directory can pre-date brain init (an operator may store a
  * secret long before the first `o2b brain init`). One further writer
  * exists by design outside that pair: `ensureBackupRootIgnored` in
- * `../../trust.ts` writes its own `.gitignore` into the `.o2b-backups/`
- * root, covering the backups it owns, not Brain state. This marker and
+ * `src/core/install/pretool-host-backup.ts` writes its own `.gitignore`
+ * into the `.o2b-backups/` root, covering the backups it owns, not Brain state. This marker and
  * that seeder are the whole guarantee that the keyfile and the
  * ciphertext do not ride a git commit to another machine; every other
  * reference in the tree is a reader.

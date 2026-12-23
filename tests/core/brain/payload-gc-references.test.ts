@@ -118,11 +118,11 @@ function doctor(opts: { withholdsPrivate?: true; reach?: "remote" } = {}) {
   const report = runDoctor(
     env.vault,
     {
-      searchOperations,
       policy: testRulePolicy,
       configPath: env.configPath,
       env: process.env,
       platformDirsEnv: processDirsEnv(),
+      searchOperations,
       readIndexStamp: attestationIndexStamp,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       protectToOwner: restrictToOwner,

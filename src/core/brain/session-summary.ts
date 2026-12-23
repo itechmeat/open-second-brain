@@ -40,7 +40,7 @@ import type { ContinuityRecord, ContinuitySourceRef } from "../audit/continuity/
 import { withConfigFile } from "../paths/index.ts";
 import { sessionIdOf } from "./session-recall.ts";
 import { scopedRuleKey } from "../rules/scoped-rule-key.ts";
-import { resolveSessionScope, SessionScopeError } from "./session-scope.ts";
+import { resolveSessionScope, SessionScopeError } from "../text/index.ts";
 
 export class SessionSummaryError extends Error {
   constructor(message: string) {

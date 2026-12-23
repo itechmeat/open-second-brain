@@ -24,7 +24,7 @@
 
 import { machinePlace } from "../src/core/config.ts";
 import { permissionWarningSinkFor } from "../src/core/runtime/permission-warnings.ts";
-import { PULSE_VIEW_OPERATIONS } from "../src/core/maintenance/pulse-operations.ts";
+import { viewRenderBoard, viewRenderPulse } from "../src/core/maintenance/pulse-operations.ts";
 import { defaultConfigSnapshotGate } from "../src/core/snapshots/snapshot-gate.ts";
 import { forgetDreamOwnerCheck } from "../src/core/dream/trigger/forget.ts";
 import { setSystemTime } from "bun:test";
@@ -271,6 +271,12 @@ async function scenario(
   const { recordDeadEnd } = await import("../src/core/claims/dead-ends.ts");
   const { claimViewWriter } = await import("../src/core/view/writer.ts");
   const { runViewPass } = await import("../src/core/view/render.ts");
+  const topics = await (
+    await import("../src/core/topics/index.ts")
+  )
+    .openTopics()
+    .groups("fold", "pages", "viewWriter");
+  const rules = await (await import("../src/core/rules/index.ts")).openRules().personRules();
 
   mkdirSync(places.vault, { recursive: true });
   mkdirSync(join(places.config, ".."), { recursive: true });
@@ -375,13 +381,18 @@ async function scenario(
 
   // Step 3: the view, claimed by this device and rendered on the second pass.
   if (claim) {
-    const claimed = claimViewWriter(store, { agent: GOLDEN_AGENT });
+    const claimed = claimViewWriter(store, { agent: GOLDEN_AGENT, role: topics });
     if (!claimed.claimed) throw new Error(`store golden: the view writer claim was refused`);
   }
   const viewStatuses: string[] = [];
+  const pulse = await viewRenderPulse();
+  const board = await viewRenderBoard();
   for (const expected of ["waiting-for-claim", "rendered"] as const) {
     const report = runViewPass(store, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse,
+      board,
+      rules,
+      topics,
       target: places.view,
       vault,
       agent: GOLDEN_AGENT,

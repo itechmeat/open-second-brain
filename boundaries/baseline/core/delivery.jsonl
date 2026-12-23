@@ -48,6 +48,10 @@
 {"rule":"D1","file":"src/core/delivery/context-pack.ts","target":"src/core/rules/preferences-collect.ts"}
 {"rule":"D1","file":"src/core/delivery/digest-agent-summary.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/core/delivery/digest-analysis.ts","target":"src/core/rules/memory-pages.ts"}
+{"rule":"D1","file":"src/core/delivery/digest-brief.ts","target":"src/core/board/dream-step.ts"}
+{"rule":"D1","file":"src/core/delivery/digest-brief.ts","target":"src/core/board/quiet-notice-day.ts"}
+{"rule":"D1","file":"src/core/delivery/digest-brief.ts","target":"src/core/board/read.ts"}
+{"rule":"D1","file":"src/core/delivery/digest-brief.ts","target":"src/core/board/session-block.ts"}
 {"rule":"D1","file":"src/core/delivery/digest-brief.ts","target":"src/core/brain/policy/untrusted-source.ts"}
 {"rule":"D1","file":"src/core/delivery/digest-brief.ts","target":"src/core/dream/dream-workrun.ts"}
 {"rule":"D1","file":"src/core/delivery/digest-collect.ts","target":"src/core/brain/policy/config-exports.ts"}
@@ -58,6 +62,7 @@
 {"rule":"D1","file":"src/core/delivery/digest-collect.ts","target":"src/core/rules/preferences-collect.ts"}
 {"rule":"D1","file":"src/core/delivery/digest-collect.ts","target":"src/core/upkeep/lint-consolidate.ts"}
 {"rule":"D1","file":"src/core/delivery/digest-collect.ts","target":"src/core/upkeep/maintenance/collect.ts"}
+{"rule":"D1","file":"src/core/delivery/digest.ts","target":"src/core/board/dream-step.ts"}
 {"rule":"D1","file":"src/core/delivery/digest.ts","target":"src/core/upkeep/maintenance/collect.ts"}
 {"rule":"D1","file":"src/core/delivery/inject-governor.ts","target":"src/core/dream/decay.ts"}
 {"rule":"D1","file":"src/core/delivery/navmap.ts","target":"src/core/brain/policy/untrusted-source.ts"}

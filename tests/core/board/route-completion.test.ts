@@ -12,6 +12,8 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { BOARD_TEXT_MAX_CHARS } from "../../../src/core/board/constants.ts";
 import { buildBoard } from "../../../src/core/board/projection.ts";
 import { readBoardFold } from "../../../src/core/board/read.ts";
@@ -19,6 +21,7 @@ import { completeItem } from "../../../src/core/board/route-completion.ts";
 import { completeObligation, showObligation } from "../../../src/core/commitments/obligations.ts";
 import { showPledge } from "../../../src/core/commitments/pledges.ts";
 import { isoDate } from "../../../src/core/brain/time.ts";
+import { MissingOperationError } from "../../../src/core/paths/index.ts";
 import {
   clearOriginChannel,
   ORIGIN_CHANNEL,
@@ -56,6 +59,9 @@ import {
   writeBoard,
   writeSource,
 } from "./fixtures/projection.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -82,9 +88,17 @@ function switchedMachine(prefix: string): StoreEnv {
   return made;
 }
 
-const human = { actor: "human" } as const;
+const human = {
+  actor: "human",
+  boardHost: BOARD_HOST,
+  source: OWN_STORE,
+  topics: BOARD_TOPICS,
+} as const;
 const agentWith = (over: Record<string, string>) => ({
   actor: "agent" as const,
+  source: OWN_STORE,
+  boardHost: BOARD_HOST,
+  topics: BOARD_TOPICS,
   agent: "helper",
   ...over,
 });
@@ -177,9 +191,13 @@ describe("an obligation occurrence", () => {
       script,
       [
         `import { completeItem } from ${JSON.stringify(modulePath)};`,
+        `import { BOARD_HOST } from ${JSON.stringify(join(import.meta.dir, "../../../src/core/install/board-host.ts"))};`,
+        `import { boardStoreWith } from ${JSON.stringify(join(import.meta.dir, "../../../src/core/maintenance/board-store.ts"))};`,
+        `import { openTopics } from ${JSON.stringify(join(import.meta.dir, "../../../src/core/topics/index.ts"))};`,
+        'const topics = await openTopics().groups("fold", "reads", "writes");',
         "const [vault, identity, startAt] = process.argv.slice(2);",
         "while (Date.now() < Number(startAt)) Bun.sleepSync(1);",
-        'console.log(JSON.stringify(completeItem(vault, identity, { actor: "human" })));',
+        'console.log(JSON.stringify(completeItem(vault, identity, { actor: "human", boardHost: BOARD_HOST, source: boardStoreWith(undefined, topics), topics })));',
       ].join("\n"),
       "utf8",
     );
@@ -279,6 +297,23 @@ describe("a card", () => {
 });
 
 describe("the completion grounds", () => {
+  test("an operation missing while the grounds are written is refused by name, never answered as done without grounds", () => {
+    const e = setup("o2b-route-grounds-missing-");
+    const p = pledge(e.vault, "Send the draft", shift(5));
+    const o = obligation(e.vault, "Water plants", "weekly", TODAY);
+    const source = {
+      ...OWN_STORE,
+      openWriter: () => {
+        throw new MissingOperationError("openWriter requires the clock of the store");
+      },
+    };
+    for (const identity of [`pledge:${p}`, `obligation:${o}@${TODAY}`]) {
+      expect(() => completeItem(e.vault, identity, { ...human, source })).toThrow(
+        MissingOperationError,
+      );
+    }
+  });
+
   test("a routed completion writes one private board-done; the pages gain no line from the board", () => {
     const e = setup("o2b-route-grounds-");
     const p = pledge(e.vault, "Send the draft", shift(5));
@@ -311,7 +346,7 @@ describe("the completion grounds", () => {
       },
     ]);
     expect(boardRecords(e.storeRoot, "shared")).toEqual([]);
-    const read = readBoardFold(e.vault);
+    const read = readBoardFold(e.vault, { source: OWN_STORE });
     if ("refused" in read) throw new Error("refused");
     expect(read.fold.completions.get(`pledge:${p}`)).toHaveLength(1);
     expect(read.fold.completions.get(`obligation:${o}@${TODAY}`)).toHaveLength(1);
@@ -574,6 +609,7 @@ describe("a store handle that no machine config names (design L8, Limits 22)", (
     expect(grounds(e.storeRoot)).toEqual([]);
     expect(treeState(e.storeRoot)).toEqual(before.configured);
     const shown = buildBoard(e.vault, {
+      source: OWN_STORE,
       store: handle,
       audience: "vault",
       readable: () => true,

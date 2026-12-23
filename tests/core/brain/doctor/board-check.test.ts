@@ -8,6 +8,7 @@
  * anything (a spy shows `captureHealth` was not called). Each test opens one
  * store environment of its own.
  */
+import { OWN_STORE } from "../../../helpers/own-store.ts";
 import { doctorRulePolicy as testRulePolicy } from "../../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import {
@@ -128,6 +129,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         configPath: e.configPath,
+        board: OWN_STORE,
       },
       defaultConfigPath(),
     );
@@ -157,6 +159,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
             env: process.env,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             configPath: e.configPath,
+            board: OWN_STORE,
           },
           defaultConfigPath(),
         ),
@@ -178,6 +181,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
             env: process.env,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             configPath: e.configPath,
+            board: OWN_STORE,
           },
           defaultConfigPath(),
         ),
@@ -202,6 +206,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
             env: process.env,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             configPath: e.configPath,
+            board: OWN_STORE,
           },
           defaultConfigPath(),
         ),
@@ -228,6 +233,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
             env: process.env,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             configPath: e.configPath,
+            board: OWN_STORE,
           },
           defaultConfigPath(),
         ),
@@ -252,6 +258,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
             configPath: defaultConfigPath(),
+            board: OWN_STORE,
             env: process.env,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           },
@@ -284,6 +291,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
               env: process.env,
               readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
               configPath: e.configPath,
+              board: OWN_STORE,
             },
             defaultConfigPath(),
           ),
@@ -309,6 +317,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
             env: process.env,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             configPath: e.configPath,
+            board: OWN_STORE,
             reach: TRANSPORT_REACH.remote,
           },
           defaultConfigPath(),
@@ -324,6 +333,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
             env: process.env,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             configPath: e.configPath,
+            board: OWN_STORE,
             withholdsPrivate: true,
           },
           defaultConfigPath(),

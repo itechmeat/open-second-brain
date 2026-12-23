@@ -28,7 +28,7 @@ import {
 import { buildLaneTasks } from "../../helpers/dream-assembly.ts";
 import { LANE_TASK } from "../../../src/core/upkeep/maintenance/lane.ts";
 import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
-import { claimSettled, claimViewWriter, readViewWriter } from "../../../src/core/view/writer.ts";
+import { claimSettled, claimViewWriter, readViewWriter } from "../../helpers/view-writer.ts";
 import {
   claimDreamOwner,
   claimSettled as claimOwnerSettled,

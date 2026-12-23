@@ -8,11 +8,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { brainDirs } from "../../src/core/brain/paths.ts";
-import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { openInstall } from "../../src/core/install/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { testRulePolicy } from "./rule-policy.ts";
 import { treeEntries } from "./vault-digest.ts";
+
+const { bootstrapBrain } = await openInstall().brain();
 
 const { writeSignal } = await openRules().signals();
 

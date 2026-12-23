@@ -11,7 +11,7 @@ import { Database } from "bun:sqlite";
 
 import { SearchError } from "./types.ts";
 import { keepWriterLeasesFresh, WRITER_LEASE_BLOCKING_BUDGET_MS } from "./store/writer-lock.ts";
-import { hasPrivacyMarkerKey, remoteDenyVisibilityTokens } from "../graph/privacy-markers.ts";
+import { hasPrivacyMarkerKey, remoteDenyVisibilityTokens } from "../paths/index.ts";
 import { parseFrontmatterText } from "../vault.ts";
 import { closeDatabase } from "../sqlite-close.ts";
 import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";

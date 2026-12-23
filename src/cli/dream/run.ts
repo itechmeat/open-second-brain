@@ -30,6 +30,7 @@ import {
   openDream,
   type DreamDecisionReads,
   type DreamGroupsOf,
+  type DreamHost,
   type DreamOutcomeRecording,
   type DreamPlace,
   type DreamRunGroup,
@@ -40,8 +41,13 @@ import {
 import { AGENT_PROGRAMS } from "../../core/runtime/run-program.ts";
 import { RUNNING_PROCESS } from "../../core/runtime/process-alive.ts";
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../core/maintenance/pulse-operations.ts";
-import "../../core/board/dream-operations.ts";
+import {
+  VIEW_PASS_HOST,
+  viewRenderBoard,
+  viewRenderPulse,
+} from "../../core/maintenance/pulse-operations.ts";
+import type { BoardPageStep } from "../../core/pulse/index.ts";
+import "../../core/maintenance/board-dream-work.ts";
 import { resolveVault, defaultConfigPath, machinePlace } from "../../core/config.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
 import { collectBetweenSteps } from "../../core/runtime/collect-garbage.ts";
@@ -53,7 +59,8 @@ import {
   resolveSafeguardTimeoutMs,
 } from "../../core/brain/policy/index.ts";
 import { openTopics } from "../../core/topics/index.ts";
-import { readBoardDreamLogs } from "../../core/board/dream-reads.ts";
+import { openBoard } from "../../core/board/index.ts";
+import { boardStoreSource } from "../../core/maintenance/board-store.ts";
 import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
 import { withConfigFile } from "../../core/paths/index.ts";
 import { describeErrorChain, openRulePolicy } from "../brain/helpers.ts";
@@ -435,23 +442,32 @@ async function runOnePass(
   // front door writes to the work queue already.
   const operations = await dream.loadDreamOperations();
   const pass = await openDream().pass();
+  const { readBoardDreamLogs } = await openBoard().dreamLogs();
   const topics = await openTopics().groups("questions", "step");
   const topicOperations = await topics.loadTopicPassOperations();
   const topicStep = topics.topicDreamPassStep(topicOperations);
-  const { dreamPassHost } = await (
+  const { boardDreamInputs, dreamPassHost, openDreamPassGroups } = await (
     await import("../../core/upkeep/index.ts")
   )
     .openUpkeep()
     .dreamSteps();
+  const board = await boardDreamInputs(BOARD_HOST, await boardStoreSource(place.configPath));
   const policy = await openRulePolicy();
-  pass.requireDreamPass(
-    {
-      operations,
-      place,
-      host: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null, topicStep, collectBetweenSteps),
-    },
-    "dream run",
-  );
+  const opened = await openDreamPassGroups();
+  const pulse = await viewRenderPulse();
+  const viewBoard = await viewRenderBoard();
+  const hostWith = (boardPage: BoardPageStep | null): DreamHost =>
+    dreamPassHost(
+      board,
+      pulse,
+      viewBoard,
+      VIEW_PASS_HOST,
+      boardPage,
+      opened,
+      topicStep,
+      collectBetweenSteps,
+    );
+  pass.requireDreamPass({ operations, place, host: hostWith(null) }, "dream run");
   // One deadline for the whole run: the safeguard starts before the
   // model work, which spends the deadline first, never more than its own
   // budget, and the pass gets what is left. A catch-up pass gives the
@@ -479,7 +495,7 @@ async function runOnePass(
           ...(catchUpLeftMs !== undefined ? { agentBudgetMs: catchUpLeftMs } : {}),
         });
   // The board's reads of this machine's session logs (bounded, never throws; change task-board).
-  const boardReads = (await readBoardDreamLogs(vault, { boardHost: BOARD_HOST })) ?? undefined;
+  const boardReads = (await readBoardDreamLogs(vault, board)) ?? undefined;
   const safeguard = runSafeguard ?? createSafeguard({ operation: OPERATION.dream, timeoutMs });
   const agentAnswered = closedQuestions?.agent?.answered ?? 0;
   const report = {
@@ -496,7 +512,7 @@ async function runOnePass(
   };
   // The board page step of the pass, its publisher loaded while the page
   // exists (the pass itself loads nothing).
-  const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(place.configPath);
+  const boardPage = await pulse.boardPage.load(place.configPath);
   let summary: DreamRunSummary;
   try {
     // The pass's own store work is a long background operation: its
@@ -516,7 +532,7 @@ async function runOnePass(
           ...(boardReads !== undefined ? { boardReads } : {}),
           safeguard,
         },
-        dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, boardPage, topicStep, collectBetweenSteps),
+        hostWith(boardPage),
       ),
     );
   } catch (err) {

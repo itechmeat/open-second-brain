@@ -2,6 +2,7 @@
   "layer": "domain",
   "tier": 1,
   "allow": [
+    "core/board",
     "core/brain/link-graph",
     "core/brain/notes",
     "core/brain/policy",
@@ -10,10 +11,12 @@
     "core/dream",
     "core/fs",
     "core/paths",
+    "core/pulse",
     "core/rules",
     "core/search",
     "core/text",
-    "core/topics"
+    "core/topics",
+    "core/view"
   ],
   "exceptions": [
     {
@@ -47,18 +50,6 @@
     {
       "imports": "core/audit/token-footprint.ts",
       "until": "core/audit claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/board/dream-operations.ts",
-      "until": "core/board claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/board/dream-reads.ts",
-      "until": "core/board claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/board/dream-step.ts",
-      "until": "core/board claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/applier-capability.ts",
@@ -185,10 +176,6 @@
       "until": "core/fs claims this file and the import uses its door"
     },
     {
-      "imports": "core/pulse/view-operations.ts",
-      "until": "core/pulse claims this file and the import uses its door"
-    },
-    {
       "imports": "core/redactor.ts",
       "until": "core/egress claims this file and the import uses its door"
     },
@@ -281,6 +268,10 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
+      "imports": "core/store-migration/auto-transition.ts",
+      "until": "core/store-migration claims this file and the import uses its door"
+    },
+    {
       "imports": "core/store/caller-reach.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
@@ -367,10 +358,6 @@
     {
       "imports": "core/vault.ts",
       "until": "core/paths claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/view/dream-view-step.ts",
-      "until": "core/view claims this file and the import uses its door"
     }
   ]
 }

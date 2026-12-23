@@ -8,11 +8,14 @@
  *
  * Each test that needs a store has one store environment.
  */
+import { OWN_STORE } from "../../helpers/own-store.ts";
+import { TEST_DREAM } from "../../helpers/board-dream.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
+import { openInstall } from "../../../src/core/install/index.ts";
 import {
   BOARD_SCAN_LEDGER_UNREADABLE,
   runBoardDreamStep,
@@ -29,6 +32,9 @@ import {
 import { deviceStateDirFor } from "../../../src/core/store/store-paths.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 let env: StoreEnv | undefined;
 let locked: string[] = [];
@@ -44,7 +50,7 @@ const ENTRY = { "/logs/a.jsonl": { completed: 1, outstanding: null } };
 
 function setup(prefix: string) {
   const e = (env = makeStoreEnv(prefix));
-  const store = configuredBoardStore()!;
+  const store = configuredBoardStore(OWN_STORE)!;
   const path = scanLedgerPath(store.storeId);
   return { e, store, path, folder: dirname(path) };
 }
@@ -115,6 +121,9 @@ describe("a ledger that is present and cannot be read (review of WP12, ruling 8)
     mkdirSync(folder, { recursive: true });
     writeFileSync(path, "{ torn", "utf8");
     const result = runBoardDreamStep({
+      topics: BOARD_TOPICS,
+      dream: TEST_DREAM,
+      boardHost: BOARD_HOST,
       place: testPlace(),
       vault: e.vault,
       store,

@@ -5,16 +5,20 @@
 
 import { DELIVERY_TREATMENT, shapeStoredTextForDelivery } from "../brain/delivery-shaping.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
-import { runTopicShow } from "../topics/actions.ts";
-import { TOPIC_TEXT_ORIGIN } from "../topics/constants.ts";
+import { TOPIC_TEXT_ORIGIN } from "../topics/index.ts";
 import type { TopicActionContext, TopicActionInput, TopicShowPage } from "../topics/index.ts";
 import { VIEW_STRINGS } from "./i18n.ts";
-import { isTopicMainPage } from "./page-path.ts";
+import { isTopicMainPage } from "../paths/index.ts";
+import {
+  requireTopicPageOperations,
+  type ViewTopicPageOperations,
+  type ViewTopicPages,
+} from "./ports.ts";
 import { topicPages } from "./topic-pages.ts";
 
 /** The Markdown of one topic's page, delivered as the caller's reach allows. */
-export function renderTopicShowPage(page: TopicShowPage): string {
-  const pages = topicPages(page.storeId, page.read.fold, VIEW_STRINGS, {
+export function renderTopicShowPage(page: TopicShowPage, topics: ViewTopicPages): string {
+  const pages = topicPages(page.storeId, page.read.fold, VIEW_STRINGS, topics, {
     includePrivate: page.includePrivate,
     ...(page.rules !== undefined ? { rules: page.rules } : {}),
   });
@@ -29,11 +33,13 @@ export function renderTopicShowPage(page: TopicShowPage): string {
   }).text;
 }
 
-/** A `show` answer with its page rendered by the view. */
+/** A `show` answer with its page rendered by the view; `topics` is refused by name before the read. */
 export function runTopicShowWithPage(
   input: TopicActionInput,
-  context: TopicActionContext = {},
+  context: TopicActionContext,
+  topics: ViewTopicPageOperations,
 ): Record<string, unknown> {
-  const shown = runTopicShow(input, context);
-  return { ...shown.answer, page: renderTopicShowPage(shown.page) };
+  requireTopicPageOperations(topics, "runTopicShowWithPage");
+  const shown = topics.runTopicShow(input, context);
+  return { ...shown.answer, page: renderTopicShowPage(shown.page, topics) };
 }

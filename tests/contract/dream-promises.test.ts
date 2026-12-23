@@ -5,6 +5,7 @@
  * agent is asked. The seventh, that brains do not affect each other, is
  * `dream-two-vaults.test.ts`.
  */
+import { TEST_BOARD } from "../helpers/board-dream.ts";
 import { testTopicStep } from "../helpers/topic-operations.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -14,9 +15,9 @@ import type { Safeguard } from "../../src/core/brain/policy/index.ts";
 import { brainDirs } from "../../src/core/brain/paths.ts";
 import { machinePlace } from "../../src/core/config.ts";
 import { openDream, type DreamOptions, type DreamRunSummary } from "../../src/core/dream/index.ts";
-import { BOARD_HOST } from "../../src/core/install/board-host.ts";
+import { openInstall } from "../../src/core/install/index.ts";
+import { VIEW_PASS_HOST } from "../../src/core/maintenance/pulse-operations.ts";
 import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
@@ -33,10 +34,14 @@ import {
   PASS_AT,
   type TreeBrain,
 } from "../helpers/dream-tree-brain.ts";
+import { DREAM_GROUPS } from "../helpers/view-ports.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { brainEntries, makeTwoBrains } from "../helpers/two-brains.ts";
 import { changedPaths } from "../helpers/vault-digest.ts";
 import { withDeviceId } from "../helpers/device-id.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../helpers/pulse-operations.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 setDefaultTimeout(60_000);
 
@@ -48,9 +53,12 @@ const { replayStatus } = await openDream().replayStatus();
 const operations = await loadDreamOperations();
 const { dreamPassHost } = await openUpkeep().dreamSteps();
 const host = dreamPassHost(
-  BOARD_HOST,
-  PULSE_VIEW_OPERATIONS,
+  TEST_BOARD,
+  VIEW_PULSE,
+  VIEW_BOARD,
+  VIEW_PASS_HOST,
   loadedBoardPageStep(),
+  DREAM_GROUPS,
   testTopicStep,
   collectBetweenSteps,
 );

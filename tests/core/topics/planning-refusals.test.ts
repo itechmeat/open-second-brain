@@ -14,9 +14,8 @@ import {
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import type { DreamRunSummary } from "../../../src/core/dream/dream-types.ts";
-import type { DreamWorkItem } from "../../../src/core/dream/queue/fold.ts";
-import { dreamWorkOperation } from "../../../src/core/dream/queue/operations.ts";
+import type { DreamRunSummary, DreamWorkItem } from "../../../src/core/dream/index.ts";
+import { dreamWorkOperation } from "../../helpers/dream-queue-fixtures.ts";
 import * as dreamQueue from "../../../src/core/dream/queue/queue.ts";
 import { readTopics } from "../../../src/core/topics/read.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";

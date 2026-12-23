@@ -15,9 +15,9 @@
  * Text only: `board-family.ts` writes it and passes every value in.
  */
 
-import { BOARD_COLUMNS } from "../board/constants.ts";
 import { boardYamlString } from "./board-escape.ts";
 import { VIEW_STRINGS } from "./i18n.ts";
+import type { ViewBoardOperations } from "./ports.ts";
 
 /** The properties a kanban card shows, in order (design D18). */
 const CARD_ORDER = ["title", "due", "waiting_for", "project", "topic"];
@@ -44,9 +44,13 @@ function kanbanView(name: string, labels: ReadonlyArray<string>, project: string
  * The text of `board.base` for the store `storeId` and the project keys
  * of the selection (sorted by the caller).
  */
-export function renderBoardBase(storeId: string, projects: ReadonlyArray<string>): string {
+export function renderBoardBase(
+  storeId: string,
+  projects: ReadonlyArray<string>,
+  board: Pick<ViewBoardOperations, "BOARD_COLUMNS" | "columnLabel">,
+): string {
   const strings = VIEW_STRINGS;
-  const labels = BOARD_COLUMNS.map((column) => strings.boardColumn(column));
+  const labels = board.BOARD_COLUMNS.map((column) => board.columnLabel(column));
   const lines = [
     `# ${strings.boardAbout}`,
     "filters:",

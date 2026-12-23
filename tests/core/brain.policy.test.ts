@@ -16,6 +16,7 @@ import {
   validateBrainConfigDetailed,
 } from "../../src/core/brain/policy/config-exports.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../src/core/brain/config-template.ts";
+import { BRAIN_CONFIG_SCHEMA_VERSION } from "../../src/core/paths/index.ts";
 import { resolveSchemaVocabulary } from "../../src/core/claims/schema-vocab.ts";
 
 let tmp: string;
@@ -299,6 +300,29 @@ describe("validateBrainConfig — feedback block", () => {
 });
 
 describe("validateBrainConfig — primary_agent", () => {
+  test("the writer and the reader refuse the same values with the same words", () => {
+    const refusal = (run: () => unknown): string => {
+      try {
+        run();
+      } catch (error) {
+        return (error as Error).message;
+      }
+      return "accepted";
+    };
+    for (const value of ["", "  ", 'a"b', "a\\b", "a\nb", "a\rb"]) {
+      const written = refusal(() => formatPrimaryAgentYamlValue(value, "<test>"));
+      expect(written).toContain("primary_agent");
+      expect([
+        value,
+        refusal(() => validateBrainConfig({ schema_version: 1, primary_agent: value }, "<test>")),
+      ]).toEqual([value, written]);
+    }
+  });
+
+  test("the default settings carry the schema version the manual page is written with", () => {
+    expect(DEFAULT_BRAIN_CONFIG.schema_version).toBe(BRAIN_CONFIG_SCHEMA_VERSION);
+  });
+
   test("absent → null (default)", () => {
     const cfg = validateBrainConfig({ schema_version: 1 }, "<test>");
     expect(cfg.primary_agent).toBeNull();

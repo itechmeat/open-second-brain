@@ -4,6 +4,8 @@
  * the policy module's implementation leaves.
  */
 
+import { BrainConfigError } from "./policy-errors.ts";
+
 // ----- Rule character caps --------------------------------------------------
 
 /** Default character cap of the standing-rules file. */
@@ -533,6 +535,138 @@ export const LOCAL_ORIGIN = "local";
 
 /** Shipped days a new preference stays on trial (`dream.unconfirmed_window_days`). */
 export const UNCONFIRMED_WINDOW_DAYS_DEFAULT = 14;
+
+// ----- Generated install output ----------------------------------------------
+
+/**
+ * Seconds a generated lifecycle hook entry may run before the host kills
+ * it. Ten, because that is the value the shipped hook set
+ * (`hooks/hooks.json`) and the grok generator both carried before this
+ * block existed - so a vault that declares nothing regenerates exactly
+ * the bytes it already has on disk.
+ */
+export const INSTALL_HOOK_TIMEOUT_SECONDS_DEFAULT = 10;
+
+/**
+ * One second is the floor. Zero is not "no timeout" in any host that
+ * reads these entries - it is a hook that is killed before it can run -
+ * and a negative number is not a duration at all.
+ */
+export const INSTALL_HOOK_TIMEOUT_SECONDS_MIN = 1;
+
+/**
+ * Ten minutes is the ceiling. Every hook in this tree runs inside a
+ * session turn the operator is waiting on, so a larger number is a unit
+ * error (milliseconds written where seconds belong) rather than an
+ * intent, and accepting it would hang the host instead of the hook.
+ */
+export const INSTALL_HOOK_TIMEOUT_SECONDS_MAX = 600;
+
+/**
+ * The MCP tool-surface profile generated install content selects. `full`
+ * is every tool advertised, which is what generated content selected
+ * before this key existed.
+ */
+export const INSTALL_TOOL_PROFILE_DEFAULT = "full";
+
+/**
+ * The profile names `tool_profile` accepts.
+ *
+ * A second declaration of the `TOOL_SURFACE_PROFILES` key set, and
+ * deliberately so: that table lives in `src/mcp/profiles.ts` and carries
+ * the scope and window of each profile, which is an MCP concern, and
+ * nothing under `src/core/` imports `src/mcp/`. What travels down here is
+ * only the NAME vocabulary, and
+ * `tests/core/brain/policy/install-block.test.ts` requires the two lists
+ * to be equal so the copy cannot drift.
+ */
+export const INSTALL_TOOL_PROFILE_NAMES: ReadonlyArray<string> = Object.freeze([
+  "full",
+  "writer",
+  "catalog",
+  "recall",
+  "minimal",
+]);
+
+/** The `install:` block of the brain settings with every field decided. */
+export interface ResolvedBrainInstallConfig {
+  readonly hook_timeout_seconds: number;
+  readonly tool_profile: string;
+}
+
+/**
+ * Defaults of an absent `install:` block: the output every vault generated before
+ * the block existed.
+ */
+export const BRAIN_INSTALL_DEFAULTS: ResolvedBrainInstallConfig = Object.freeze({
+  hook_timeout_seconds: INSTALL_HOOK_TIMEOUT_SECONDS_DEFAULT,
+  tool_profile: INSTALL_TOOL_PROFILE_DEFAULT,
+}) as ResolvedBrainInstallConfig;
+
+// ----- Written brain settings --------------------------------------------------
+
+/** The schema version `brain init` writes into the settings and the manual page. */
+export const BRAIN_CONFIG_SCHEMA_VERSION = 1;
+
+/**
+ * Bytes the small `_brain.yaml` subset cannot round-trip: the writer
+ * quotes strings but implements no escape sequences, so a value carrying
+ * one of these could be written and then read back as something else.
+ */
+const YAML_STRING_REJECTED_CHARS = ['"', "\\", "\n", "\r"] as const;
+
+/**
+ * Reject a string that the `_brain.yaml` writer could not emit verbatim.
+ * `hint` names the shape the field does accept and is appended to the
+ * message, so a path field and an agent-id field each point at their own
+ * remedy.
+ */
+export function assertNoYamlUnsafeChars(
+  value: string,
+  field: string,
+  source: string | null,
+  hint: string,
+): void {
+  for (const bad of YAML_STRING_REJECTED_CHARS) {
+    if (value.includes(bad)) {
+      throw new BrainConfigError(
+        `contains a disallowed character ${JSON.stringify(bad)}; ${hint}`,
+        field,
+        source,
+      );
+    }
+  }
+}
+
+const PRIMARY_AGENT_FIELD = "primary_agent";
+
+/**
+ * Format a `primary_agent` value for the small `_brain.yaml` subset.
+ *
+ * We quote non-null values so spaces / `#` / `:` round-trip as data
+ * instead of being interpreted as comments or YAML structure. Since the
+ * parser intentionally does not implement escape sequences, reject bytes
+ * that would require escaping rather than writing a value that cannot
+ * be read back exactly. The reader (`parsePrimaryAgent` of the policy
+ * module) holds a hand-edited value to the same constraints.
+ */
+export function formatPrimaryAgentYamlValue(
+  value: string | null,
+  source: string | null = null,
+): string {
+  if (value === null) return "null";
+  const trimmed = value.trim();
+  if (trimmed.length === 0) {
+    throw new BrainConfigError(
+      "must be either null or a non-empty string",
+      PRIMARY_AGENT_FIELD,
+      source,
+    );
+  }
+  assertNoYamlUnsafeChars(trimmed, PRIMARY_AGENT_FIELD, source, "use a simple one-line agent id");
+  return `"${trimmed}"`;
+}
+
 // ----- Session mining --------------------------------------------------------
 
 /**
@@ -546,6 +680,42 @@ export const MINED_KEY_MAX_LENGTH = 200;
 
 /** The refusal code every vault-adapter surface uses without a vault. */
 export const VAULT_ADAPTER_REQUIRED_CODE = "vault_required";
+
+// ----- Settings of the task board -------------------------------------------
+
+// The board, the settings registry of policy and the settings tool read this
+// table. An integer setting without a stated range is a positive integer.
+
+/** One shared setting of the board. */
+export interface BoardSetting {
+  readonly key: string;
+  readonly default: string | number;
+  /** The allowed values of a switch. */
+  readonly values?: ReadonlyArray<string>;
+  /** The inclusive range of an integer. */
+  readonly min?: number;
+  readonly max?: number;
+}
+
+const BOARD_SWITCH = Object.freeze(["on", "off"]);
+
+/** The eleven shared settings of design D14 with their defaults and ranges. */
+export const BOARD_SETTINGS: ReadonlyArray<BoardSetting> = Object.freeze([
+  { key: "board.capture", default: "on", values: BOARD_SWITCH },
+  { key: "board.session_cards", default: 3, min: 0, max: 3 },
+  { key: "board.vault_board", default: "off", values: BOARD_SWITCH },
+  { key: "board.vault_notes", default: "on", values: BOARD_SWITCH },
+  { key: "board.vault_cap", default: 300, min: 50, max: 1000 },
+  { key: "board.obligation_lead_days", default: 7, min: 1 },
+  { key: "board.due_soon_days", default: 3, min: 1 },
+  { key: "board.inbox_expiry_days", default: 30, min: 1 },
+  { key: "board.quiet_days", default: 30, min: 1 },
+  { key: "board.done_window_days", default: 14, min: 1 },
+  { key: "board.trigger_daily_cap", default: 3, min: 1 },
+]);
+
+/** The default of `board.inbox_expiry_days`, the fold's expiry threshold when none is given. */
+export const BOARD_INBOX_EXPIRY_DAYS_DEFAULT = 30;
 
 // ----- Daily pass ------------------------------------------------------------
 

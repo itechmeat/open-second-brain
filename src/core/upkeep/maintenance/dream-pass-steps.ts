@@ -6,32 +6,162 @@
  */
 
 import { runHealEnrichment } from "../heal-run.ts";
-import { boardDreamPassStep } from "../../board/dream-step.ts";
+import {
+  openBoard,
+  type BoardDreamInputs,
+  type BoardPassStepGroup,
+  type BoardStoreSource,
+} from "../../board/index.ts";
 import { openReceiptBatch } from "../../commitments/decisions/receipts.ts";
-import type { BoardHost } from "../../paths/index.ts";
-import type { BoardPageStep, PulseViewOperations } from "../../pulse/view-operations.ts";
-import { viewDreamPassStep } from "../../view/dream-view-step.ts";
+import { MissingOperationError, type BoardHost } from "../../paths/index.ts";
+import type { BoardPageStep } from "../../pulse/index.ts";
+import { openRules } from "../../rules/index.ts";
+import { runAutoTransition } from "../../store-migration/auto-transition.ts";
 import { openTopics, type TopicPlanningOperations } from "../../topics/index.ts";
-import type { DreamHost, DreamPassStep } from "../../dream/index.ts";
+import type {
+  ViewBoardOperations,
+  ViewDreamPorts,
+  ViewDreamStepGroup,
+  ViewPassHost,
+  ViewPulseOperations,
+} from "../../view/index.ts";
+import { openDream, type DreamHost, type DreamPassStep } from "../../dream/index.ts";
+
+/**
+ * What the board takes part in a pass with: the host, the store of the one
+ * configuration of the pass, and the functions of the pass, loaded here so
+ * that an entry has them before its first write.
+ */
+export async function boardDreamInputs(
+  boardHost: BoardHost,
+  source: BoardStoreSource,
+): Promise<BoardDreamInputs> {
+  const queue = await openDream().groups("queue", "owner");
+  const folds = await openTopics().groups("fold", "reads", "viewWriter");
+  // The caller registers the work of the board where it starts; without it
+  // the queue would fold a board item with the traits of no operation.
+  if (queue.dreamWorkOperation("board-same") === undefined)
+    throw new MissingOperationError(
+      "boardDreamInputs: the work operations of the board must be registered by the caller",
+    );
+  const {
+    dreamQueueForPass,
+    dreamWorkItemBody,
+    produceWork,
+    readDreamOwner,
+    readDreamWork,
+    recheckAccepted,
+    withDreamPassLock,
+  } = queue;
+  return {
+    boardHost,
+    source,
+    dream: {
+      dreamQueueForPass,
+      dreamWorkItemBody,
+      produceWork,
+      readDreamOwner,
+      readDreamWork,
+      recheckAccepted,
+      withDreamPassLock,
+    },
+    topics: {
+      foldTopics: folds.foldTopics,
+      readTopicsOf: folds.readTopicsOf,
+      readViewWriter: folds.readViewWriter,
+    },
+  };
+}
+
+/** The groups of the rules, the topics, the task board and the human view the steps of a dream pass run. */
+export interface DreamPassGroups {
+  readonly board: BoardPassStepGroup;
+  readonly rules: ViewDreamPorts["rules"];
+  readonly topics: ViewDreamPorts["topics"];
+  readonly view: ViewDreamStepGroup;
+}
+
+/** Opens the groups {@link dreamPassHost} takes, at the start of a dream pass. */
+export async function openDreamPassGroups(): Promise<DreamPassGroups> {
+  const rules = await openRules().subjects();
+  const topicGroups = await openTopics().groups("fold", "pages", "viewWriter");
+  const { viewDreamPassStep } = await (await import("../../view/index.ts")).openView().dreamStep();
+  const { boardDreamPassStep } = await openBoard().passStep();
+  return {
+    board: { boardDreamPassStep },
+    // Named one by one: the censuses of what a tool reaches follow members, not a group.
+    rules: {
+      PERSON_FACETS: rules.PERSON_FACETS,
+      foldRuleSubjects: rules.foldRuleSubjects,
+      heldBackFromAboutMe: rules.heldBackFromAboutMe,
+      holdBackMisfiled: rules.holdBackMisfiled,
+      writeRuleSummary: rules.writeRuleSummary,
+    },
+    topics: {
+      foldTopics: topicGroups.foldTopics,
+      topicCandidates: topicGroups.topicCandidates,
+      decisionEventTitle: topicGroups.decisionEventTitle,
+      decisionTitlesOfCatchUp: topicGroups.decisionTitlesOfCatchUp,
+      isDecisionEvent: topicGroups.isDecisionEvent,
+      withHeldDecisions: topicGroups.withHeldDecisions,
+      heldRecordCounts: topicGroups.heldRecordCounts,
+      heldRecordIds: topicGroups.heldRecordIds,
+      isTopicRecordKind: topicGroups.isTopicRecordKind,
+      topicBodyRejection: topicGroups.topicBodyRejection,
+      projectHubNames: topicGroups.projectHubNames,
+      renderedTopics: topicGroups.renderedTopics,
+      topicArchivePath: topicGroups.topicArchivePath,
+      topicFolders: topicGroups.topicFolders,
+      topicPagePath: topicGroups.topicPagePath,
+      claimSettled: topicGroups.claimSettled,
+      foldViewWriter: topicGroups.foldViewWriter,
+      releaseIfRequested: topicGroups.releaseIfRequested,
+      renderLockTarget: topicGroups.renderLockTarget,
+    },
+    view: { viewDreamPassStep },
+  };
+}
 
 /**
  * The host record of a live dream pass: topic, board and view steps, heal
- * enrichment, the receipts, the collection between steps and the warnings. `boardPage` is the board page step as the entry loaded
- * it (`PulseViewOperations.boardPage`), or `null` when the store has no page.
- * `topicStep` is the topic step (`topicDreamPassStep` of the topics door),
- * and `collectBetweenSteps` the collection of the host between two steps.
+ * enrichment, the receipts, the collection between steps and the warnings.
+ * `pulse` and `viewBoard` are what the pages of the two boards take, and
+ * `viewHost` resolves the values of the host the view reads; `boardPage` is
+ * the board page step as the entry loaded it (`PulseViewOperations.boardPage`),
+ * or `null` when the store has no page; `opened` holds the groups of the rules,
+ * the task board and the view the steps run, opened by the entry
+ * ({@link openDreamPassGroups}), because a pass is synchronous. `topicStep` is
+ * the topic step (`topicDreamPassStep` of the topics door), and
+ * `collectBetweenSteps` the collection of the host between two steps. A member
+ * the view step lacks is refused by name here.
  */
 export function dreamPassHost(
-  boardHost: BoardHost,
-  pulse: PulseViewOperations,
+  board: BoardDreamInputs,
+  pulse: ViewPulseOperations,
+  viewBoard: ViewBoardOperations,
+  viewHost: ViewPassHost,
   boardPage: BoardPageStep | null,
+  opened: DreamPassGroups,
   topicStep: DreamPassStep,
   collectBetweenSteps: DreamHost["collectBetweenSteps"],
 ): DreamHost {
+  const view: ViewDreamPorts = {
+    pulse,
+    board: viewBoard,
+    host: viewHost,
+    steps: { importLateWrites: runAutoTransition, collectGarbage: collectBetweenSteps },
+    rules: opened.rules,
+    topics: opened.topics,
+  };
   return {
-    passSteps: [topicStep, boardDreamPassStep(), viewDreamPassStep(pulse, boardPage)],
+    passSteps: [
+      topicStep,
+      opened.board.boardDreamPassStep(board),
+      opened.view.viewDreamPassStep(view, boardPage),
+    ],
     healEnrichment: runHealEnrichment,
-    boardHost,
+    boardHost: board.boardHost,
+    boardTopics: board.topics,
     openReceiptBatch,
     collectBetweenSteps,
     writeWarning: (line) => void process.stderr.write(line),
@@ -51,8 +181,10 @@ export interface DreamHostAtStart {
  * `topics` is what the topic step plans with (`loadTopicPassOperations`).
  */
 export async function dreamPassHostFor(
-  boardHost: BoardHost,
-  pulse: PulseViewOperations,
+  board: BoardDreamInputs,
+  pulse: ViewPulseOperations,
+  viewBoard: ViewBoardOperations,
+  viewHost: ViewPassHost,
   configPath: string,
   writes: boolean,
   topics: TopicPlanningOperations,
@@ -60,9 +192,12 @@ export async function dreamPassHostFor(
 ): Promise<DreamHost> {
   const { topicDreamPassStep } = await openTopics().step();
   return dreamPassHost(
-    boardHost,
+    board,
     pulse,
+    viewBoard,
+    viewHost,
     writes ? await pulse.boardPage.load(configPath) : null,
+    await openDreamPassGroups(),
     topicDreamPassStep(topics),
     collectBetweenSteps,
   );
@@ -77,14 +212,26 @@ export async function dreamPassHostFor(
  */
 export function dreamPassHostAtStart(
   boardHost: BoardHost,
-  pulse: PulseViewOperations,
+  source: BoardStoreSource,
+  pulse: ViewPulseOperations,
+  viewBoard: ViewBoardOperations,
+  viewHost: ViewPassHost,
   configPath: string,
   collectBetweenSteps: DreamHost["collectBetweenSteps"],
 ): DreamHostAtStart {
+  const host = async (writes: boolean, topics: TopicPlanningOperations): Promise<DreamHost> =>
+    dreamPassHostFor(
+      await boardDreamInputs(boardHost, source),
+      pulse,
+      viewBoard,
+      viewHost,
+      configPath,
+      writes,
+      topics,
+      collectBetweenSteps,
+    );
   return {
-    checked: (topics) =>
-      dreamPassHostFor(boardHost, pulse, configPath, false, topics, collectBetweenSteps),
-    load: (topics) =>
-      dreamPassHostFor(boardHost, pulse, configPath, true, topics, collectBetweenSteps),
+    checked: (topics) => host(false, topics),
+    load: (topics) => host(true, topics),
   };
 }

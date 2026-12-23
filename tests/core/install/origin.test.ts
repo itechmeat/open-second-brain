@@ -77,6 +77,7 @@ describe("classifyOrigin", () => {
 
   test("buildInstallEnv carries the current package origin", () => {
     const env = buildInstallEnv({
+      loadInstallBlockSafe: null,
       vault: "",
       configPath: join(fixtureRoot, "config.yaml"),
       home: fixtureRoot,

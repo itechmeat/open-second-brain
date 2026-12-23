@@ -15,8 +15,9 @@ import { foldBoard, type BoardFold, type FoldBoardOptions } from "../../../src/c
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { seededRandom } from "../store/fixtures/fold-records.ts";
 import { at, createBody, evidenceEntry, idsOf, placed, T0, ulidAt } from "./fixtures/records.ts";
+import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 
-const OPTIONS: FoldBoardOptions = { device: "dev-a" };
+const OPTIONS: FoldBoardOptions = { ...BOARD_FOLD, device: "dev-a" };
 
 function snapshot(f: BoardFold): unknown {
   return {

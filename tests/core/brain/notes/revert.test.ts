@@ -50,7 +50,7 @@ import {
   applyNoteRevert,
   planNoteRevert,
 } from "../../../../src/core/brain/notes/revert.ts";
-import { VIEW_TARGET_ENV } from "../../../../src/core/view/constants.ts";
+import { VIEW_TARGET_ENV } from "../../../../src/core/paths/index.ts";
 import { writeImagePath } from "../../../../src/core/state/machine-state-paths.ts";
 import { listSnapshots } from "../../../../src/core/snapshots/snapshot.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";

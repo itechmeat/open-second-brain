@@ -6,9 +6,10 @@
  * runs in this process on a clock the test moves; the machine config is
  * the test's own, made unreadable by a folder at its path.
  */
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 
+import * as policyModule from "../../../src/core/brain/policy/index.ts";
 import {
   appendPulseWatchLog,
   pulseWatchStatus,
@@ -24,7 +25,7 @@ import {
   until,
   watchedMachine,
 } from "./fixtures/watch.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../helpers/pulse-operations.ts";
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];
@@ -83,17 +84,46 @@ describe("a machine config that cannot be read while the service runs", () => {
   });
 });
 
+test("a start whose settings writes cannot be loaded leaves no claim, and the next start runs", async () => {
+  const w = watchedMachine(stores, mkTemp, "dev-a", { keys: { pulse_web: "off" } });
+  leave.push(enterMachine(w));
+  const start = () =>
+    startPulseWatch(w.store, {
+      view: PULSE_VIEW_OPERATIONS,
+      configPath: w.config,
+      clock: new TestClock(),
+    });
+  const load = spyOn(policyModule, "openPolicy").mockImplementation(() => {
+    throw new Error("the settings writes cannot be loaded");
+  });
+  let failure: unknown = null;
+  try {
+    await start();
+  } catch (err) {
+    failure = err;
+  } finally {
+    load.mockRestore();
+  }
+  expect(String(failure)).toContain("cannot be loaded");
+  expect(pulseWatchStatus(w.store, w.config, PULSE_VIEW_OPERATIONS)).toMatchObject({
+    running: false,
+  });
+  const started = await start();
+  expect(started.kind).toBe("started");
+  if (started.kind === "started") services.push(started.service);
+});
+
 describe("watch status and the log", () => {
   test("watch status gives the default interval when the config cannot be read, and names why", () => {
     const w = watchedMachine(stores, mkTemp, "dev-a", { keys: { pulse_watch_interval_s: "30" } });
     leave.push(enterMachine(w));
-    expect(pulseWatchStatus(w.store, w.config)).toMatchObject({
+    expect(pulseWatchStatus(w.store, w.config, PULSE_VIEW_OPERATIONS)).toMatchObject({
       interval_s: 30,
       config_problem: null,
     });
     renameSync(w.config, `${w.config}.aside`);
     mkdirSync(w.config);
-    const status = pulseWatchStatus(w.store, w.config);
+    const status = pulseWatchStatus(w.store, w.config, PULSE_VIEW_OPERATIONS);
     expect(status.interval_s).toBe(60);
     expect(status.config_problem).toContain("not a regular file");
   });

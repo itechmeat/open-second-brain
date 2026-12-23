@@ -105,18 +105,25 @@ describe("the loader of the pulse faults", () => {
     expect(readFileSync(target, "utf8")).toBe("outside\n");
   });
 
-  test("refuses a patch that changes nothing and one whose import resolves to no checkout file", () => {
+  test("refuses a patch that changes nothing", () => {
     const root = mkTemp("o2b-pulse-stage-");
     const same = replacing(PREPARE, PREPARE);
     expect(() => stageFold(root, same)).toThrow("changes nothing");
-    const importLine = 'import { parseHlc } from "../store-engine/index.ts";';
-    expect(() =>
-      stageFold(
-        mkTemp("o2b-pulse-stage-"),
-        replacing(importLine, 'import { parseHlc } from "../store/gone.ts";'),
-      ),
-    ).toThrow("resolves to no checkout file");
   });
+
+  test(
+    "refuses a copy whose import resolves to no file",
+    async () => {
+      const importLine = 'import { parseHlc } from "../store-engine/index.ts";';
+      await expect(
+        proveFault(
+          "closeRank",
+          replacing(importLine, 'import { parseHlc } from "../store/gone.ts";'),
+        ),
+      ).rejects.toThrow("could not load or run its copy");
+    },
+    CHILDREN_TIMEOUT_MS,
+  );
 
   test(
     "refuses a copy that does not load",

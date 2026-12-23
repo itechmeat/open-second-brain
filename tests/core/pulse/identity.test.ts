@@ -8,6 +8,7 @@
  * else outside projects; a folder name alone is never a project, and no
  * working directory is no group at all.
  */
+import { PULSE_HOST_FACTS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { describe, expect, test } from "bun:test";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -48,7 +49,7 @@ describe("pulseProjectOf", () => {
     const project = join(root, "Research Notes");
     mkdirSync(join(project, "drafts"), { recursive: true });
     writeVaultPointer(project, vault);
-    expect(pulseProjectOf(join(project, "drafts"), vault)).toEqual({
+    expect(pulseProjectOf(join(project, "drafts"), vault, PULSE_HOST_FACTS)).toEqual({
       origin: "association",
       name: "Research Notes",
       key: "research-notes",
@@ -62,7 +63,7 @@ describe("pulseProjectOf", () => {
     const project = join(repo, "packages", "Alpha");
     mkdirSync(join(project, "src"), { recursive: true });
     writeVaultPointer(project, vault);
-    expect(pulseProjectOf(join(project, "src"), vault)).toEqual({
+    expect(pulseProjectOf(join(project, "src"), vault, PULSE_HOST_FACTS)).toEqual({
       origin: "association",
       name: "Alpha",
       key: "alpha",
@@ -78,7 +79,7 @@ describe("pulseProjectOf", () => {
     const project = join(repo, "Gamma");
     mkdirSync(project, { recursive: true });
     writeVaultPointer(project, other);
-    expect(pulseProjectOf(project, vault)).toEqual({
+    expect(pulseProjectOf(project, vault, PULSE_HOST_FACTS)).toEqual({
       origin: "repository",
       name: "Outer Repo",
       key: "outer-repo",
@@ -91,14 +92,14 @@ describe("pulseProjectOf", () => {
     mkdirSync(join(repo, ".git"), { recursive: true });
     mkdirSync(join(repo, "src"), { recursive: true });
     const expected = { origin: "repository", name: "Beta Tools", key: "beta-tools" } as const;
-    expect(pulseProjectOf(join(repo, "src"), vault)).toEqual(expected);
-    expect(pulseProjectOf(join(repo, "src"), null)).toEqual(expected);
+    expect(pulseProjectOf(join(repo, "src"), vault, PULSE_HOST_FACTS)).toEqual(expected);
+    expect(pulseProjectOf(join(repo, "src"), null, PULSE_HOST_FACTS)).toEqual(expected);
   });
 
   test("a linked worktree counts as its main repository, never by its own folder", () => {
     const { root, vault } = setup("o2b-project-worktree-");
     const wt = worktree(root, join(root, "Beta Tools"), "feature-x");
-    expect(pulseProjectOf(wt, vault)).toEqual({
+    expect(pulseProjectOf(wt, vault, PULSE_HOST_FACTS)).toEqual({
       origin: "repository",
       name: "Beta Tools",
       key: "beta-tools",
@@ -110,8 +111,8 @@ describe("pulseProjectOf", () => {
     for (const name of ["My Notes", "o2b", "--- !!"]) {
       const folder = join(root, name);
       mkdirSync(folder, { recursive: true });
-      expect(pulseProjectOf(folder, vault)).toBe("outside");
-      expect(pulseProjectOf(folder, null)).toBe("outside");
+      expect(pulseProjectOf(folder, vault, PULSE_HOST_FACTS)).toBe("outside");
+      expect(pulseProjectOf(folder, null, PULSE_HOST_FACTS)).toBe("outside");
     }
   });
 
@@ -121,7 +122,7 @@ describe("pulseProjectOf", () => {
     mkdirSync(join(repo, ".git"), { recursive: true });
     const sub = join(repo, "Delta");
     mkdirSync(sub, { recursive: true });
-    expect(pulseProjectOf(sub, vault)).toBe("outside");
+    expect(pulseProjectOf(sub, vault, PULSE_HOST_FACTS)).toBe("outside");
   });
 
   // The working folder is resolved from its real path, once: a link to a
@@ -135,9 +136,9 @@ describe("pulseProjectOf", () => {
     const alias = join(root, "alias");
     symlinkSync(join(repo, "src"), alias, "junction");
     const expected = { origin: "repository", name: "alpha", key: "alpha" } as const;
-    expect(pulseProjectOf(join(repo, "src"), null)).toEqual(expected);
-    expect(pulseProjectOf(alias, null)).toEqual(expected);
-    expect(pulseGroupOf(alias, null)).toBe("alpha");
+    expect(pulseProjectOf(join(repo, "src"), null, PULSE_HOST_FACTS)).toEqual(expected);
+    expect(pulseProjectOf(alias, null, PULSE_HOST_FACTS)).toEqual(expected);
+    expect(pulseGroupOf(alias, null, PULSE_HOST_FACTS)).toBe("alpha");
   });
 
   test("a link into a linked worktree counts as its main repository", () => {
@@ -146,7 +147,7 @@ describe("pulseProjectOf", () => {
     mkdirSync(join(wt, "src"), { recursive: true });
     const alias = join(root, "elsewhere");
     symlinkSync(join(wt, "src"), alias, "junction");
-    expect(pulseProjectOf(alias, vault)).toEqual({
+    expect(pulseProjectOf(alias, vault, PULSE_HOST_FACTS)).toEqual({
       origin: "repository",
       name: "Beta Tools",
       key: "beta-tools",
@@ -160,7 +161,7 @@ describe("pulseProjectOf", () => {
     writeVaultPointer(project, vault);
     const alias = join(root, "drafts-link");
     symlinkSync(join(project, "drafts"), alias, "junction");
-    expect(pulseProjectOf(alias, vault)).toEqual({
+    expect(pulseProjectOf(alias, vault, PULSE_HOST_FACTS)).toEqual({
       origin: "association",
       name: "Research Notes",
       key: "research-notes",
@@ -171,19 +172,19 @@ describe("pulseProjectOf", () => {
     const { root } = setup("o2b-project-link-missing-");
     const repo = join(root, "alpha");
     mkdirSync(join(repo, ".git"), { recursive: true });
-    expect(pulseProjectOf(join(repo, "not-yet-made"), null)).toEqual({
+    expect(pulseProjectOf(join(repo, "not-yet-made"), null, PULSE_HOST_FACTS)).toEqual({
       origin: "repository",
       name: "alpha",
       key: "alpha",
     });
-    expect(pulseProjectOf(join(root, "nowhere"), null)).toBe("outside");
+    expect(pulseProjectOf(join(root, "nowhere"), null, PULSE_HOST_FACTS)).toBe("outside");
   });
 
   test("no working directory is no group", () => {
     const { vault } = setup("o2b-project-none-");
-    expect(pulseProjectOf(null, vault)).toBeNull();
-    expect(pulseProjectOf("", vault)).toBeNull();
-    expect(pulseProjectOf("   ", null)).toBeNull();
+    expect(pulseProjectOf(null, vault, PULSE_HOST_FACTS)).toBeNull();
+    expect(pulseProjectOf("", vault, PULSE_HOST_FACTS)).toBeNull();
+    expect(pulseProjectOf("   ", null, PULSE_HOST_FACTS)).toBeNull();
   });
 });
 
@@ -194,14 +195,14 @@ describe("pulseGroupOf", () => {
     mkdirSync(join(repo, ".git"), { recursive: true });
     const notes = join(root, "Outside");
     mkdirSync(notes, { recursive: true });
-    expect(pulseGroupOf(repo, vault)).toBe("beta-tools");
-    expect(pulseGroupOf(notes, vault)).toBe(PULSE_OUTSIDE_GROUP);
+    expect(pulseGroupOf(repo, vault, PULSE_HOST_FACTS)).toBe("beta-tools");
+    expect(pulseGroupOf(notes, vault, PULSE_HOST_FACTS)).toBe(PULSE_OUTSIDE_GROUP);
     // A repository named like the group still keys apart from it.
     const named = join(root, "outside-repo", "Outside");
     mkdirSync(join(named, ".git"), { recursive: true });
-    expect(pulseGroupOf(named, vault)).toBe("outside");
-    expect(pulseGroupOf(named, vault)).not.toBe(PULSE_OUTSIDE_GROUP);
-    expect(pulseGroupOf(null, vault)).toBeNull();
+    expect(pulseGroupOf(named, vault, PULSE_HOST_FACTS)).toBe("outside");
+    expect(pulseGroupOf(named, vault, PULSE_HOST_FACTS)).not.toBe(PULSE_OUTSIDE_GROUP);
+    expect(pulseGroupOf(null, vault, PULSE_HOST_FACTS)).toBeNull();
   });
 });
 
@@ -219,17 +220,19 @@ describe("the keys earlier releases gave", () => {
     mkdirSync(wt, { recursive: true });
     writeFileSync(join(wt, ".git"), `gitdir: ${gitdir}\n`);
     // Today the suffix goes in any case; the earlier releases kept `.GIT`.
-    expect(pulseProjectOf(wt, vault)).toMatchObject({ key: "atlas" });
-    expect(pulseEarlierProjectOf(wt, vault)).toEqual({
+    expect(pulseProjectOf(wt, vault, PULSE_HOST_FACTS)).toMatchObject({ key: "atlas" });
+    expect(pulseEarlierProjectOf(wt, vault, PULSE_HOST_FACTS)).toEqual({
       origin: "repository",
       name: "Atlas.GIT",
       key: "atlas-git",
     });
-    expect(pulseFolderKeyOf(wt, vault)).toBe("atlas-git");
+    expect(pulseFolderKeyOf(wt, vault, PULSE_HOST_FACTS)).toBe("atlas-git");
     // A board that holds the earlier project keeps the worktree in it.
-    expect(pulseProjectOf(wt, vault, (key) => key === "atlas-git")).toMatchObject({
-      key: "atlas-git",
-    });
+    expect(pulseProjectOf(wt, vault, PULSE_HOST_FACTS, (key) => key === "atlas-git")).toMatchObject(
+      {
+        key: "atlas-git",
+      },
+    );
     // A lower-case suffix was stripped then too: the keys agree and nothing is kept.
     const lower = join(root, "Zephyr.git");
     const lowerGitdir = join(lower, "worktrees", "wt2");
@@ -239,7 +242,7 @@ describe("the keys earlier releases gave", () => {
     const wt2 = join(root, "trees", "wt2");
     mkdirSync(wt2, { recursive: true });
     writeFileSync(join(wt2, ".git"), `gitdir: ${lowerGitdir}\n`);
-    expect(pulseEarlierProjectOf(wt2, vault)).toBeNull();
-    expect(pulseFolderKeyOf(wt2, vault)).toBe("zephyr");
+    expect(pulseEarlierProjectOf(wt2, vault, PULSE_HOST_FACTS)).toBeNull();
+    expect(pulseFolderKeyOf(wt2, vault, PULSE_HOST_FACTS)).toBe("zephyr");
   });
 });

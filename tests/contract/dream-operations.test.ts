@@ -32,7 +32,7 @@ import {
   loadDreamOperations,
   loadDreamScanOperations,
 } from "../../src/core/dream/pass-operations.ts";
-import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { openInstall } from "../../src/core/install/index.ts";
 import { MissingOperationError } from "../../src/core/paths/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
@@ -43,6 +43,8 @@ import { makeTestDreamWindow } from "../helpers/dream-window.ts";
 import { testDreamOperations } from "../helpers/dream-operations.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { treeSnapshot } from "../helpers/vault-digest.ts";
+
+const { bootstrapBrain } = await openInstall().brain();
 
 const NOW = new Date("2026-05-14T20:00:00Z");
 const LATER = new Date("2026-08-14T20:00:00Z");

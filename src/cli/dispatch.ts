@@ -38,7 +38,12 @@ import {
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import type { EnsureBrainStoreResult } from "../core/install/init-store.ts";
+import type {
+  EnsureBrainStoreResult,
+  ReadinessReport,
+  ReadinessStatus,
+  SelftestReport,
+} from "../core/install/index.ts";
 import type { HarnessId } from "../core/rules/scoped-rules.ts";
 
 import {
@@ -77,12 +82,9 @@ import {
 } from "../core/brain/secrets/secret-resolver.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import { listSecretReferences } from "../core/brain/secrets/secret-ref.ts";
-import type { ReadinessReport, ReadinessStatus } from "../core/install/doctor-readiness.ts";
-import type { SelftestReport } from "../core/install/doctor-selftest.ts";
 import { CliError, parseFlags, readRoutedConfigFrom } from "./argparse.ts";
 import { describeErrorChain } from "./output.ts";
 import type { McpSignalDrainHandle } from "./mcp-drain.ts";
-import { installMcpFaultGuard } from "./mcp-fault-guard.ts";
 import { callerCwd } from "../core/runtime/connection-context.ts";
 import {
   assertDestinationOutsideView,
@@ -98,12 +100,8 @@ import { VaultUnexaminableError } from "../core/vault-unexaminable.ts";
 import type { AdvisoryStream } from "./advisory-rail.ts";
 import { renderHelp, renderUsage } from "./help-render.ts";
 import { ownsInternalJson, wantsJsonFlag } from "./json-helpers.ts";
-import { windowsPathHint } from "./windows-path-hint.ts";
 import { cmdVersion } from "./version.ts";
-import { planUninstall, renderPlan } from "./uninstall.ts";
 import { CLI_COMMAND_MANIFEST, manifestForJson } from "./command-manifest.ts";
-import { COMPLETION_SHELLS, isCompletionShell, renderCompletions } from "./completions.ts";
-import { CLI_TRANSPORT_REACH } from "./transport-reach.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
 import {
   INSTALL_TARGET_IDS,
@@ -249,42 +247,63 @@ async function cmdStatus(argv: string[]): Promise<number> {
   return 0;
 }
 
+/** Creates the brain store unless it exists and prints the outcome; `null` after printing the failure. */
+type StoreCreation = (configPath: string, vault: string | null) => EnsureBrainStoreResult | null;
+
 /**
- * Create the brain store unless it exists, and print the outcome (and the
- * view writer line); `null` after printing the failure.
+ * The creation of the brain store with the claims it needs. An operation
+ * that is missing is refused here by its name, so `o2b init` asks for the
+ * creation before it writes the machine config.
  */
-async function ensureStoreAndReport(
-  configPath: string,
-  vault: string | null,
-): Promise<EnsureBrainStoreResult | null> {
-  const { ensureBrainStore } = await import("../core/install/init-store.ts");
-  let store: EnsureBrainStoreResult;
-  try {
-    // A store created here is a new brain unless the vault holds a legacy
-    // tree: it claims the dream owner role for this device.
-    store = ensureBrainStore({ configPath, dreamOwnerFor: { vault } });
-  } catch (exc) {
-    process.stderr.write(
-      `error: failed to create the brain store: ${(exc as Error).message ?? exc}\n`,
+async function openStoreCreation(): Promise<StoreCreation> {
+  const { openInstall } = await import("../core/install/index.ts");
+  const { ensureBrainStore, requireNewBrainClaims } = await openInstall().store();
+  const { openView } = await import("../core/view/index.ts");
+  const { claimViewWriter } = await openView().writer();
+  const { openTopics } = await import("../core/topics/index.ts");
+  const viewWriterRole = await openTopics().viewWriter();
+  const { openDream } = await import("../core/dream/index.ts");
+  const { claimDreamOwnerOnCreate } = await openDream().creation();
+  requireNewBrainClaims({ claimViewWriter, viewWriterRole, claimDreamOwnerOnCreate }, "o2b init");
+  return (configPath, vault) => {
+    let store: EnsureBrainStoreResult;
+    try {
+      // A store created here is a new brain unless the vault holds a legacy
+      // tree: it claims the dream owner role for this device.
+      store = ensureBrainStore({
+        configPath,
+        claimViewWriter,
+        viewWriterRole,
+        dreamOwnerFor: { vault, claimDreamOwnerOnCreate },
+      });
+    } catch (exc) {
+      if (exc instanceof MissingOperationError) throw exc;
+      process.stderr.write(
+        `error: failed to create the brain store: ${(exc as Error).message ?? exc}\n`,
+      );
+      return null;
+    }
+    process.stdout.write(
+      store.status === "created"
+        ? `initialized the brain store: ${store.root}\n`
+        : `the brain store already exists: ${store.root}\n`,
     );
-    return null;
-  }
-  process.stdout.write(
-    store.status === "created"
-      ? `initialized the brain store: ${store.root}\n`
-      : `the brain store already exists: ${store.root}\n`,
-  );
-  if (store.viewWriter !== null) process.stdout.write(`${store.viewWriter.message}\n`);
-  if (store.dreamOwner !== null) process.stdout.write(`${store.dreamOwner.message}\n`);
-  return store;
+    if (store.viewWriter !== null) process.stdout.write(`${store.viewWriter.message}\n`);
+    if (store.dreamOwner !== null) process.stdout.write(`${store.dreamOwner.message}\n`);
+    return store;
+  };
 }
 
 /**
  * The store step of `o2b init --vault`: create the store unless it exists
  * and bind the vault to it. Prints the outcome; false on a failure.
  */
-async function initBrainStoreForVault(vault: string, configPath: string): Promise<boolean> {
-  const store = await ensureStoreAndReport(configPath, vault);
+async function initBrainStoreForVault(
+  createStore: StoreCreation,
+  vault: string,
+  configPath: string,
+): Promise<boolean> {
+  const store = createStore(configPath, vault);
   if (store === null) return false;
   try {
     const { bindVaultToStore } = await import("../core/vault-adapter/vault-binding.ts");
@@ -308,6 +327,7 @@ async function initWithoutVault(
   timezone: string | null,
   requestedConfigPath = defaultConfigPath(),
 ): Promise<number> {
+  const createStore = await openStoreCreation();
   let configPath = requestedConfigPath;
   try {
     if (agentName) configPath = setConfigValue("agent_name", agentName, configPath);
@@ -318,7 +338,7 @@ async function initWithoutVault(
     );
     return 1;
   }
-  if ((await ensureStoreAndReport(configPath, null)) === null) return 1;
+  if (createStore(configPath, null) === null) return 1;
   await recordFreshSwitchQuietly(null, configPath);
   // The onboarding checklist below names the optional vault step and its
   // command, so this line does not repeat it.
@@ -425,6 +445,14 @@ export async function cmdInit(
   void flags["force"]; // accepted for backward CLI compat; unused
   void flags["name"]; // accepted for backward CLI compat; unused
   const resolvedVault = resolve(vault).replace(/\\/g, "/");
+  // On a fresh vault (no legacy `Brain/` tree) `o2b init` runs `o2b store
+  // init` (design D14 item 1) and binds the vault to the store in the
+  // device-local state, so the vault is store-only from its first write
+  // and the note tools can tell it from a swapped one without a marker
+  // file in the vault. A legacy vault gets no store here: a store moves
+  // its search index (design D5), and the migration is its way in.
+  const { holdsLegacyBrain } = await import("../core/store/legacy-tree.ts");
+  const createStore = holdsLegacyBrain(resolvedVault) ? null : await openStoreCreation();
   let configPath: string;
   try {
     configPath = setConfigValue("vault", resolvedVault, requestedConfigPath);
@@ -438,16 +466,9 @@ export async function cmdInit(
   }
   process.stdout.write(`initialized vault: ${resolvedVault}\n`);
   process.stdout.write(`vault path persisted to: ${configPath}\n`);
-  // On a fresh vault (no legacy `Brain/` tree) `o2b init` runs `o2b store
-  // init` (design D14 item 1) and binds the vault to the store in the
-  // device-local state, so the vault is store-only from its first write
-  // and the note tools can tell it from a swapped one without a marker
-  // file in the vault. A legacy vault gets no store here: a store moves
-  // its search index (design D5), and the migration is its way in.
-  const { holdsLegacyBrain } = await import("../core/store/legacy-tree.ts");
   if (
-    !holdsLegacyBrain(resolvedVault) &&
-    !(await initBrainStoreForVault(resolvedVault, configPath))
+    createStore !== null &&
+    !(await initBrainStoreForVault(createStore, resolvedVault, configPath))
   ) {
     return 1;
   }
@@ -646,7 +667,7 @@ async function cmdDoctor(argv: string[]): Promise<number> {
   // the store): loaded here, so no other command pays for them.
   const [{ doctor }, { checkHermesResolverParity }, { checkSelfHealUpgrade }] = await Promise.all([
     import("../core/doctor.ts"),
-    import("../core/install/doctor-hermes-parity.ts"),
+    import("../core/install/index.ts").then(({ openInstall }) => openInstall().resolverParity()),
     import("../core/maintenance/self-heal-upgrade-state.ts"),
   ]);
   let results;
@@ -691,8 +712,11 @@ async function cmdDoctor(argv: string[]): Promise<number> {
   if (flags["readiness"]) {
     // The probes (and their status vocabulary) are opt-in: loaded only when
     // asked for.
-    const { runReadinessProbes, READINESS_STATUS } =
-      await import("../core/install/doctor-readiness.ts");
+    const { runReadinessProbes, READINESS_STATUS } = await (
+      await import("../core/install/index.ts")
+    )
+      .openInstall()
+      .readiness();
     readinessTag = {
       [READINESS_STATUS.pass]: "PASS",
       [READINESS_STATUS.fail]: "FAIL",
@@ -846,8 +870,11 @@ const DOCTOR_SELFTEST_VERB = "selftest";
 async function cmdDoctorSelftest(json: boolean): Promise<number> {
   // The harness opens a real store; only this verb needs it, so only this
   // verb loads it.
-  const { runDoctorSelftest, selftestJsonPayload, SELFTEST_STAGE_NAMES } =
-    await import("../core/install/doctor-selftest.ts");
+  const { runDoctorSelftest, selftestJsonPayload, SELFTEST_STAGE_NAMES } = await (
+    await import("../core/install/index.ts")
+  )
+    .openInstall()
+    .selftest();
   let report: SelftestReport;
   try {
     report = await runDoctorSelftest({
@@ -1088,11 +1115,13 @@ async function cmdIndex(argv: string[]): Promise<number> {
     { BRAIN_INDEX_REL },
     { pathIsInside, vaultRelative },
     { assertVaultIdentityForWrite },
+    { CLI_TRANSPORT_REACH },
   ] = await Promise.all([
     import("../core/vault.ts"),
     import("../core/brain/paths.ts"),
     import("../core/path-safety.ts"),
     import("../core/brain/vault-identity.ts"),
+    import("./transport-reach.ts"),
   ]);
   let pages;
   try {
@@ -1415,7 +1444,7 @@ async function cmdMcp(argv: string[]): Promise<number> {
   // is dispatched through the same switch-case-visible `mcp` command, so
   // the manifest census stays untouched.
   if (argv[0] === "token") {
-    const { handleMcpTokenCommand } = await import("./bootstrap/index.ts");
+    const { handleMcpTokenCommand } = await import("./bootstrap/token-cli.ts");
     return await handleMcpTokenCommand(argv.slice(1));
   }
   // The shared MCP process's own verbs (`serve`, `status`, `drain`):
@@ -1453,6 +1482,7 @@ async function cmdMcp(argv: string[]): Promise<number> {
   // before the verb returns, so the top-level `main().catch` still fails
   // loudly once the server stops. The probe above returns before this
   // point: a one-shot check should crash loudly. See `mcp-fault-guard.ts`.
+  const { installMcpFaultGuard } = await import("./mcp-fault-guard.ts");
   const faults = installMcpFaultGuard();
   try {
     // A served transport's own modules: the signal drain, and - per
@@ -1483,12 +1513,14 @@ async function cmdMcp(argv: string[]): Promise<number> {
       // before its triggers waits for the hand-off before it returns.
       vaultRefresh = Promise.all([
         import("../core/maintenance/ensure-current.ts"),
-        import("./store-migration-host.ts"),
+        import("./store-migration-host.ts").then(async (host) =>
+          host.storeMigrationHost(await host.viewWriterRole()),
+        ),
         searchConfigOperations(config),
       ])
-        .then(([maintenance, host, searchOperations]) =>
+        .then(([maintenance, storeMigrationHost, searchOperations]) =>
           maintenance.ensureVaultCurrent(vault, {
-            storeMigrationHost: host.storeMigrationHost(),
+            storeMigrationHost,
             platformDirsEnv: processDirsEnv(),
             protectToOwner: restrictToOwner,
             searchOperations,
@@ -1722,6 +1754,7 @@ export async function runMcpProbe(args: {
 async function cmdInstallCli(argv: string[]): Promise<number> {
   const { flags } = parseFlags(argv, { bindir: { type: "string" } });
   const { installCli, renderInstallResult } = await import("./install-cli.ts");
+  const { windowsPathHint } = await import("./windows-path-hint.ts");
   const result = await installCli({ bindir: flags["bindir"] as string | undefined });
   process.stdout.write(renderInstallResult(result));
   const pathHint = windowsPathHint(result.bindir);
@@ -1743,6 +1776,8 @@ async function cmdUninstall(argv: string[]): Promise<number> {
     "remove-cli": { type: "boolean" },
   });
   const config = (flags["config"] as string | undefined) ?? defaultConfigPath();
+  // Loaded before the first removal, so a run that removed a service can report it.
+  const { planUninstall, renderPlan } = await import("./uninstall.ts");
   // The shared MCP processes of this install go first, with their sockets,
   // locks and logs (`./shared-update.ts`): drained, their watch module with
   // them, so the watch step below finds no service of theirs.
@@ -1837,6 +1872,7 @@ async function cmdToolCall(argv: string[]): Promise<number> {
   // CLI: loaded once the arguments are known to be well-formed, so a usage
   // error never pays for it.
   const { MCPServer } = await import("../mcp/server.ts");
+  const { CLI_TRANSPORT_REACH } = await import("./transport-reach.ts");
   // The CLI tool-call bridge runs in the operator's own shell against
   // the operator's own vault, so it establishes the same reach stdio
   // does - and for the same reason: filesystem-equivalent access is
@@ -1882,7 +1918,7 @@ function cmdHelp(argv: ReadonlyArray<string>): number {
   return 0;
 }
 
-function cmdCompletions(argv: ReadonlyArray<string>): number {
+async function cmdCompletions(argv: ReadonlyArray<string>): Promise<number> {
   // The shell is named either way: `--shell zsh`, the form the manifest
   // declares and the reference shows, or the positional `zsh`.
   // A list, so a second `--shell` is counted and refused rather than
@@ -1890,6 +1926,8 @@ function cmdCompletions(argv: ReadonlyArray<string>): number {
   const { flags, positional } = parseFlags(argv, { shell: { type: "string-array" } });
   const named = Array.isArray(flags["shell"]) ? flags["shell"] : [];
   const shells = [...named, ...positional];
+  const { COMPLETION_SHELLS, isCompletionShell, renderCompletions } =
+    await import("./completions.ts");
   if (shells.length !== 1) {
     process.stderr.write(
       `error: completions requires one shell, as --shell <name> or a positional name (${COMPLETION_SHELLS.join("|")})\n`,
@@ -2110,7 +2148,7 @@ async function routeCommand(command: string, rest: string[]): Promise<number> {
       case "install":
         return await (await import("./install/install.ts")).cmdInstall(rest);
       case "bootstrap":
-        return await (await import("./bootstrap/index.ts")).cmdBootstrap(rest);
+        return await (await import("./bootstrap/run.ts")).cmdBootstrap(rest);
       case "update":
         return await (await import("./update.ts")).cmdUpdate(rest);
       case "uninstall":
@@ -2122,7 +2160,7 @@ async function routeCommand(command: string, rest: string[]): Promise<number> {
       case "help":
         return cmdHelp(rest);
       case "completions":
-        return cmdCompletions(rest);
+        return await cmdCompletions(rest);
       // A string literal like every sibling case, and not the constant
       // the entry point matches the root flag's synonym through
       // (`main.ts`): `tests/cli/manifest-completeness.test.ts` reads this

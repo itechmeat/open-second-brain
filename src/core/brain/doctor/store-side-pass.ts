@@ -23,14 +23,14 @@ import { deviceStateCheck } from "./device-state-check.ts";
 import { legacyLocalFilesCheck } from "./migration-check.ts";
 import type { RunDoctorOptions, RunDoctorResult } from "./report.ts";
 import { storeCheck } from "./store-check.ts";
-import { viewWriterCheck } from "./view-writer-check.ts";
+import { requireViewWriterReads, viewWriterCheck } from "./view-writer-check.ts";
 import { dreamOwnerCheck } from "./dream-owner-check.ts";
 import { dreamQueueCheck } from "./dream-queue-check.ts";
 import { dreamReplayCheck } from "./dream-replay-check.ts";
 import { dreamTriggerCheck } from "./dream-trigger-check.ts";
 import { installationChecks } from "./installation-checks.ts";
 import { reviewObligationSharedCheck } from "./review-obligation-check.ts";
-import { boardCheck } from "./board-check.ts";
+import { boardCheck, requireBoardNames } from "./board-check.ts";
 import { ruleSubjectsCheck } from "./rule-subjects-check.ts";
 import { repairsCheck } from "./repairs-check.ts";
 import { mcpTokenAgentCheck } from "./mcp-token-agent-check.ts";
@@ -78,6 +78,8 @@ export function runStoreSideDoctor(
   vault: string | null = null,
 ): RunDoctorResult {
   requireDecisionReads(opts.policy, "runStoreSideDoctor");
+  requireViewWriterReads(opts.policy, "runStoreSideDoctor");
+  requireBoardNames(opts.policy, "runStoreSideDoctor");
   requirePolicyOperations(opts.policy, ["loadBrainConfig"], "runStoreSideDoctor");
   const findings: DoctorFindings = { issues: [], uncertain: [] };
   const ctx = {
@@ -86,6 +88,7 @@ export function runStoreSideDoctor(
     now: opts.now ?? new Date(),
     dbPath: opts.dbPath,
     configPath: opts.configPath,
+    ...(opts.board !== undefined ? { board: opts.board } : {}),
     env: opts.env,
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(opts.reach !== undefined ? { reach: opts.reach } : {}),

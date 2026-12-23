@@ -14,6 +14,7 @@ import { initStore } from "../../../src/core/store/store-init.ts";
 import { StoreWriteError, storeWrite } from "../../../src/core/store/store-write.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { VIEW_WRITER_ON_CREATE } from "../../helpers/view-writer.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -117,7 +118,7 @@ describe("store identity check", () => {
     write(env);
     remakeStore(env);
     expect(reasonOf(() => write(env!))).toBe("store-identity");
-    ensureBrainStore({ configPath: env.configPath });
+    ensureBrainStore({ ...VIEW_WRITER_ON_CREATE, configPath: env.configPath });
     expect(reasonOf(() => write(env!))).toBeNull();
   });
 

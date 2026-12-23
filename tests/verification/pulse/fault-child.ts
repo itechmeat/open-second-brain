@@ -1,16 +1,17 @@
 /**
- * The child of a fault proof (`faults.ts`): loads the staged copy of
- * `fold.ts` named by its first argument, checks that its `foldPulse` is not
- * the checkout's, runs the generated property of the row named by its
+ * The child of a fault proof (`faults.ts`): opens the group `fold` of the
+ * door beside the staged `fold.ts` named by its first argument, checks that
+ * its `foldPulse` is the one of that file and not the checkout's, runs the generated property of the row named by its
  * second argument against it and replays the row's kept traces against
  * it, and prints one JSON report. It changes no file.
  *
  *   bun tests/verification/pulse/fault-child.ts <staged fold.ts> <row>
  */
 import fc from "fast-check";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { foldPulse as checkoutFold } from "../../../src/core/pulse/fold.ts";
+import { openPulse } from "../../../src/core/pulse/index.ts";
 import { PULSE_ROWS, type PulseRow } from "./matrix.ts";
 import { PROPERTY_RUNS, PROPERTY_SEED, rowProperty } from "./properties.ts";
 import { replayTrace, type Fold } from "./replay.ts";
@@ -25,7 +26,18 @@ if (
   console.error("usage: fault-child.ts <staged fold.ts> <row>");
   process.exit(2);
 }
-const staged = (await import(pathToFileURL(file).href)) as { readonly foldPulse: Fold };
+/** The binding a fold file declares. */
+interface FoldFile {
+  readonly foldPulse: Fold;
+}
+const door = (await import(pathToFileURL(join(dirname(file), "index.ts")).href)) as {
+  readonly openPulse: () => { readonly fold: () => Promise<FoldFile> };
+};
+const [staged, stagedFile, checkout] = await Promise.all([
+  door.openPulse().fold(),
+  import(pathToFileURL(file).href) as Promise<FoldFile>,
+  openPulse().fold(),
+]);
 const result = fc.check(rowProperty(row as PulseRow, staged.foldPulse), {
   seed: PROPERTY_SEED,
   numRuns: PROPERTY_RUNS,
@@ -36,7 +48,7 @@ const replay = [...readTraces(KEPT_DIR)]
 console.log(
   JSON.stringify({
     loaded: file,
-    distinct: staged.foldPulse !== checkoutFold,
+    distinct: staged.foldPulse === stagedFile.foldPulse && staged.foldPulse !== checkout.foldPulse,
     property: {
       failed: result.failed,
       message: result.errorInstance instanceof Error ? result.errorInstance.message : null,

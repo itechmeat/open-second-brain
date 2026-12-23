@@ -80,6 +80,7 @@ import * as removalModule from "../../../src/core/store-migration/removal.ts";
 import * as autoTransitionModule from "../../../src/core/store-migration/auto-transition.ts";
 import type { MigrationOptions } from "../../../src/core/store-migration/migrate.ts";
 import type { Trace, Json } from "./trace-files.ts";
+import { VIEW_WRITER_ROLE } from "../../helpers/view-writer.ts";
 
 export { migrateModule, outcomeModule, rollbackModule, removalModule, autoTransitionModule };
 
@@ -111,7 +112,7 @@ export function migrationOptions(
     ...FAST,
     configPath,
     agent: "t",
-    host: storeMigrationHost(),
+    host: storeMigrationHost(VIEW_WRITER_ROLE),
     ...extra,
   };
 }
@@ -826,7 +827,7 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
                 migrationCatalogue(b.vault),
                 dir,
                 null,
-                storeMigrationHost().protectToOwner,
+                storeMigrationHost(VIEW_WRITER_ROLE).protectToOwner,
               );
               context["verified"] = true;
               context["refused"] = false;
@@ -1594,7 +1595,8 @@ export function scenarioFor(trace: Trace): TraceScenario {
 }
 
 /** The host record the command line builds, exported for tests that inspect it. */
-export const productionHost = storeMigrationHost;
+export const productionHost = (): ReturnType<typeof storeMigrationHost> =>
+  storeMigrationHost(VIEW_WRITER_ROLE);
 
 /** Re-exported for property tests that build a synthetic switched store. */
 export { appendRecord, initStore, isDeviceSwitched, MIGRATION_COHORT_KIND, MIGRATION_STREAM };

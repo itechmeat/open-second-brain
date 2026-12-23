@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from
 import { join } from "node:path";
 
 import { AGENT_PROGRAMS } from "../../src/core/runtime/run-program.ts";
-import { BOARD_HOST } from "../../src/core/install/board-host.ts";
+import { openInstall } from "../../src/core/install/index.ts";
 import { o2bCommand } from "../../src/core/maintenance/o2b-command.ts";
 import { openDecisionModel } from "../../src/core/decision-model/index.ts";
 import { openDream } from "../../src/core/dream/index.ts";
@@ -38,6 +38,8 @@ import { testDreamOperations } from "../helpers/dream-operations.ts";
 import { testPlace } from "../helpers/dream-place.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { testTopicOperations } from "../helpers/topic-operations.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 

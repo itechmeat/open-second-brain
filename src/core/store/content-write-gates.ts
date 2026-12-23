@@ -50,9 +50,13 @@ import { configuredStoreId, deviceStateDir, freshVaultRel } from "../state/layou
 import { deviceSwitchedHere, namedVault, storeOnlyMode } from "./store-only.ts";
 import type { StoreHandle } from "./store-handle.ts";
 
-/** Refuse a store-only content write while this machine is frozen (`VaultFrozenError`). */
-export function assertStoreContentWrite(vault: string | null): void {
-  assertVaultNotFrozen(vault ?? noVaultRoot());
+/**
+ * Refuse a store-only content write while this machine is frozen
+ * (`VaultFrozenError`). The state that holds the marker is the one of the
+ * brain `configPath` names (none: of the running operation's).
+ */
+export function assertStoreContentWrite(vault: string | null, configPath?: string): void {
+  withConfigFile(configPath, () => assertVaultNotFrozen(vault ?? noVaultRoot()));
 }
 
 /**
@@ -84,18 +88,16 @@ export function assertStoreNativeWrite(
   ) {
     assertNoMigrationInProgress(root);
   }
-  // The full check finds this machine's state by the default config: the one
-  // the caller named has to be that for its time.
-  const assertNotFrozen = (): void =>
-    withConfigFile(context.configPath, () => assertStoreContentWrite(root));
   if (mayBeAt(root, join(root, BRAIN_ROOT_REL))) {
-    if (freezeMarkerMayStandAt(markerIn(root))) assertNotFrozen();
+    if (freezeMarkerMayStandAt(markerIn(root))) assertStoreContentWrite(root, context.configPath);
     return;
   }
   // The state of a vault with no pages, kept before its store existed or since.
   const fresh = freshVaultRel(root);
   const kept = [deviceStateDir(configuredStoreId(context.configPath)), deviceStateDir(null)];
-  if (kept.some((dir) => freezeMarkerMayStandAt(markerIn(join(dir, fresh))))) assertNotFrozen();
+  if (kept.some((dir) => freezeMarkerMayStandAt(markerIn(join(dir, fresh))))) {
+    assertStoreContentWrite(root, context.configPath);
+  }
 }
 
 /**
@@ -122,7 +124,7 @@ export function assertVaultOfStoreNotStopped(store: StoreHandle, vault: string):
  * Whether `err`, or the failure a store write wrapped, is the refusal of a
  * stopped brain: a freeze or a migration, which ends without a repair.
  */
-export function isContentStop(err: unknown): boolean {
+export function isContentStop(err: unknown): err is Error {
   const cause = err instanceof Error ? err.cause : undefined;
   return [err, cause].some(
     (e) => e instanceof VaultFrozenError || e instanceof MigrationInProgressError,

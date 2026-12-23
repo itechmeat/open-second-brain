@@ -45,7 +45,7 @@ import {
   type Watched,
 } from "../../core/pulse/fixtures/watch.ts";
 import { MCP_ASSEMBLY } from "../../../src/mcp/server.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../helpers/pulse-operations.ts";
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];

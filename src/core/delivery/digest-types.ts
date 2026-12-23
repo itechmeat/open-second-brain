@@ -11,7 +11,8 @@ import { type AgentSummaryEntry } from "./digest-agent-summary.ts";
 import { type MaintenanceCollectError, type MaintenanceCollectSignal } from "../rules/index.ts";
 import type { ActionItem } from "../rules/index.ts";
 import { type LinkOutputFormat } from "../brain/wikilink.ts";
-import type { QuietReader } from "../board/dream-step.ts";
+import type { QuietReader, BoardStoreSource } from "../board/index.ts";
+import type { DreamQueueGroup } from "../dream/index.ts";
 import type { BrainConfidence, TrustVerdict } from "../brain/types.ts";
 import type { TopicReviewOperations, TopicsReviewGroup } from "../topics/index.ts";
 
@@ -19,9 +20,15 @@ import type { TopicReviewOperations, TopicsReviewGroup } from "../topics/index.t
 
 export type DigestFormat = "markdown" | "json";
 
-/** The two functions of the topic section with the operations its read takes. */
+/**
+ * The two functions of the topic section with the operations its read
+ * takes, and the lookup of the registered work operations of the dream.
+ */
 export interface DigestTopicReview
-  extends Pick<TopicsReviewGroup, "readTopicReview" | "renderTopicReview">, TopicReviewOperations {}
+  extends
+    Pick<TopicsReviewGroup, "readTopicReview" | "renderTopicReview">,
+    TopicReviewOperations,
+    Pick<DreamQueueGroup, "dreamWorkOperation"> {}
 
 export interface RenderDigestOptions {
   /** The policy operations the module reads from its caller. */
@@ -87,6 +94,8 @@ export interface RenderDigestOptions {
    * task-board, review of WP12, ruling 4).
    */
   readonly boardReader?: QuietReader;
+  /** The store the Markdown form reads the board's quiet questions from. */
+  readonly boardStore: BoardStoreSource;
 }
 
 export interface RenderDigestResult {

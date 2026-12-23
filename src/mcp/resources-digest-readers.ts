@@ -1,3 +1,5 @@
+import { boardStoreSource } from "../core/maintenance/board-store.ts";
+import "../core/maintenance/board-dream-work.ts";
 import { defaultConfigPath } from "../core/config.ts";
 /**
  * The compiled-digest readers of the `o2b://` surface (task 3.19): the
@@ -157,12 +159,12 @@ export function readLessons(ctx: ResourceContext, uri: string, view: RequestView
   return { uri, mimeType: MIME_MARKDOWN, text: delivery.shape(text, LESSONS_REL) };
 }
 
-export function readDigestLatest(
+export async function readDigestLatest(
   ctx: ResourceContext,
   uri: string,
   view: RequestView,
   topicReview: RenderDigestOptions["topicReview"],
-): ResourceContent {
+): Promise<ResourceContent> {
   const { buildBacklinkIndex, storePagesIn } = requireBacklinkIndex(ctx, "readDigestLatest");
   const mergedLinks = Object.fromEntries(
     MAINTENANCE_COLLECT_POLICY_MEMBERS.map((member) => [member, ctx.policy[member]]),
@@ -183,6 +185,7 @@ export function readDigestLatest(
       // vault-wide sections (the maintenance actions) are scoped by the
       // render itself rather than by which rows an id happens to name.
       ...(view.ownerScope !== null ? { agentScope: view.ownerScope } : {}),
+      boardStore: await boardStoreSource(ctx.configPath ?? undefined),
     },
     defaultConfigPath(),
   );

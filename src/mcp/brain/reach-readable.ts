@@ -57,7 +57,8 @@ import {
   withReferenceFold,
 } from "../../core/brain/artifact-ref-resolve.ts";
 import { lanePlaceOf } from "../../core/store/lane-paths.ts";
-import { landingPath, pathIsInside, posixRel } from "../../core/path-safety.ts";
+import { landingPath } from "../../core/fs/index.ts";
+import { pathIsInside, posixRel } from "../../core/path-safety.ts";
 import { recordRefs } from "../../core/brain/log-events-at-reach.ts";
 import { RICH_WIKILINK_RE, extractId, stripWikilinkDecoration } from "../../core/brain/wikilink.ts";
 import { memoryRelOf, memorySource } from "../../core/store/read/memory-ids.ts";

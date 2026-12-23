@@ -24,15 +24,27 @@
  * this very process, while it is registered here.
  */
 
-import { readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, realpathSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
 
-import type { StoreHandle } from "../../store/store-open.ts";
+import { resolveAgentName, resolveVault } from "../../config.ts";
+import { ConfigReadError, MissingOperationError } from "../../paths/index.ts";
+import { inspectStore, readStoreId, type StoreHandle } from "../../store/store-open.ts";
+import { partitionDir, resolveConfiguredStoreRoot } from "../../store/store-paths.ts";
 import { processDirsEnv } from "../../runtime/platform-dirs.ts";
 import { processAlive } from "../../runtime/process-alive.ts";
-import { processStartIdentity } from "../../runtime/process-identity.ts";
+import {
+  ownAccount,
+  processStartIdentity,
+  readProcessFacts,
+} from "../../runtime/process-identity.ts";
 import { holderLiveness, type HolderProbes } from "../../store/holder-liveness.ts";
-import { processServerFacts } from "../../pulse/outdated-facts.ts";
+import type {
+  PulseCommandSettings,
+  PulsePlaceHost,
+  PulseViewOperations,
+} from "../../pulse/index.ts";
+import { namedServerFacts } from "../../pulse/outdated-facts.ts";
 import {
   countOutdatedServers,
   type OutdatedCountOptions,
@@ -218,28 +230,28 @@ export function pulseWatchServiceRuns(
  * outdated servers of this machine, read under the page lock with the
  * runtime probes of the process table.
  */
-export function pulsePageHost(): {
+export function pulsePageHost(host: PulsePlaceHost): {
   readonly servedAddress: (store: Pick<StoreHandle, "deviceStateDir">) => string | null;
   readonly outdatedServers: (store: Pick<StoreHandle, "deviceStateDir">) => OutdatedServerCount;
 } {
   return {
     servedAddress: (store) => servedPulseWebAddress(store),
-    outdatedServers: (store) => countOutdatedServers(store, Date.now(), outdatedServerProbes()),
+    outdatedServers: (store) => countOutdatedServers(store, Date.now(), outdatedServerProbes(host)),
   };
 }
 
 /**
- * The runtime probes of the process table and the user's home folder the
+ * The runtime probes of the process table and the user the
  * outdated-server count runs with, shared by the page host and the watch
  * service so both count, and remove, the same marks.
  */
-export function outdatedServerProbes(): OutdatedCountOptions {
-  const home = processDirsEnv().home;
+export function outdatedServerProbes(host: PulsePlaceHost): OutdatedCountOptions {
+  const user = { home: processDirsEnv().home, account: ownAccount() };
   return {
-    home,
+    user,
     alive: processAlive,
     identity: (pid, timeoutMs) => processStartIdentity(pid, timeoutMs),
-    processFacts: (pid, identity) => processServerFacts(pid, identity, { home }),
+    processFacts: (pid, identity) => namedServerFacts(readProcessFacts(pid, identity), user, host),
   };
 }
 
@@ -295,6 +307,147 @@ export function servedPulseWebAddress(
 ): string | null {
   const state = runningPulseWatch(store, now);
   return state !== null && state.web === "running" ? state.web_address : null;
+}
+
+/** The brain a long-lived process of the board holds: its store and the vault configured at its start. */
+export interface HeldBrain {
+  readonly store: StoreHandle;
+  /** `null` when the machine config named no vault then: no vault is another one. */
+  readonly vault: string | null;
+}
+
+/** The brain of `store`, held from now on with the vault the machine config at `configPath` names. */
+export function heldBrain(store: StoreHandle, configPath: string | undefined): HeldBrain {
+  try {
+    return { store, vault: resolveVault(configPath) };
+  } catch {
+    return { store, vault: null };
+  }
+}
+
+/** The same folder, by its real path when it can be read. */
+function sameFolder(a: string, b: string): boolean {
+  if (a === b) return true;
+  try {
+    return realpathSync.native(a) === realpathSync.native(b);
+  } catch {
+    return false;
+  }
+}
+
+/** Whether the store found at `root` is `store`: the same identity at the same place. */
+function isHeldStore(root: string, store: StoreHandle): boolean {
+  if (sameFolder(root, store.root)) {
+    try {
+      const id = readStoreId(partitionDir(root, "shared"));
+      return id === null || id === store.storeId;
+    } catch {
+      // The held store's own identity file cannot be read now: no sign of another store.
+      return true;
+    }
+  }
+  try {
+    // An open follows a relocated store: the handle then names the root it was found at.
+    const found = inspectStore(root);
+    return found !== null && found.storeId === store.storeId && sameFolder(found.root, store.root);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Why the machine config at `configPath` no longer names the brain `held`,
+ * `null` while it does. Throws the read's error while the config cannot be
+ * read: it names nothing then, and no value read before is known as this
+ * brain's. A process that goes on reading a config after its start asks this after
+ * it read a web setting, the view folder or the change command and before
+ * it uses one: the value may belong to the other brain. A config that is
+ * read and names no usable store names another one.
+ */
+export function configuredElsewhere(
+  held: HeldBrain,
+  configPath: string | undefined,
+): string | null {
+  try {
+    const vault = resolveVault(configPath);
+    const { root } = resolveConfiguredStoreRoot(configPath, vault);
+    if (!isHeldStore(root, held.store)) return `it names the brain store at ${root}`;
+    return vault === null || held.vault === null || sameFolder(vault, held.vault)
+      ? null
+      : `it names the vault at ${vault}`;
+  } catch (err) {
+    if (err instanceof ConfigReadError || err instanceof MissingOperationError) throw err;
+    return err instanceof Error ? err.message : String(err);
+  }
+}
+
+/**
+ * `settings` with a change command that is only ever the one of `held`:
+ * once the machine config names another brain, reading the command throws,
+ * as for a config that cannot be read, so the queue waits and nothing runs.
+ */
+export function heldCommandSettings<T extends Pick<PulseCommandSettings, "pulseCommand">>(
+  settings: T,
+  held: HeldBrain,
+): T {
+  return {
+    ...settings,
+    pulseCommand: (configPath?: string): string | undefined => {
+      const command = settings.pulseCommand(configPath);
+      const elsewhere = configuredElsewhere(held, configPath);
+      if (elsewhere !== null) throw new Error(`it is another brain's: ${elsewhere}`);
+      return command;
+    },
+  };
+}
+
+/**
+ * `view` as the service of `held` uses it: every place the page goes and
+ * the change command are read first and used only while the machine config
+ * still names `held`, so the board of one brain never reaches the view
+ * folder or the command of another. Until then the page is left for later,
+ * as for a busy lock.
+ */
+export function heldView(view: PulseViewOperations, held: HeldBrain): PulseViewOperations {
+  const own = <T>(value: T, configPath: string | undefined): T | null => {
+    try {
+      return configuredElsewhere(held, configPath) === null ? value : null;
+    } catch (err) {
+      // A caller's omission is a fault to name, never a page left for later.
+      if (err instanceof MissingOperationError) throw err;
+      return null; // a config that cannot be read names no brain
+    }
+  };
+  return {
+    ...view,
+    host: heldCommandSettings(view.host, held),
+    pageFile: (store, configPath) => own(view.pageFile(store, configPath), configPath),
+    pageLocation: (store, configPath) => own(view.pageLocation(store, configPath), configPath),
+    refreshPage: (store, options) => {
+      const file = view.pageFile(store, options.configPath);
+      if (own(true, options.configPath) === null) return options.viewWriter ? "busy" : "nothing";
+      return view.refreshPage(
+        store,
+        file === null ? options : { ...options, viewTarget: dirname(file) },
+      );
+    },
+  };
+}
+
+/**
+ * What an owner's write through the service of `held` is judged and stamped
+ * by: the vault the service holds, and the agent its machine config names,
+ * read first and used only while that config still names `held`. `null`
+ * once it names another brain: nothing is written then. A service that was
+ * started with no vault takes the one its brain has got since.
+ */
+export function heldWriter(
+  held: HeldBrain,
+  configPath: string,
+): { readonly vault: string | null; readonly agent: string } | null {
+  const vault = held.vault ?? resolveVault(configPath);
+  const agent = resolveAgentName(configPath);
+  return configuredElsewhere(held, configPath) === null ? { vault, agent } : null;
 }
 
 /** What {@link stopPulseWatchService} did. */

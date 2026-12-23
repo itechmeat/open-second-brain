@@ -76,7 +76,7 @@ export function holdsControlCharacter(text: string): boolean {
 /**
  * `value` with a leading `~` or `~/` expanded against `home`, as the
  * product's readers expand it (`expandHome` of `store-paths.ts` and
- * `view/target.ts`); every other form as it is.
+ * `view-target.ts`); every other form as it is.
  */
 function expandedHome(value: string, home: string): string {
   if (value === "~") return home;

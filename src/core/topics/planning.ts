@@ -75,6 +75,7 @@ import { isTopicPlanningInput, topicCandidates } from "./candidates.ts";
 import { decisionTitlesOfCatchUp } from "./decision-titles.ts";
 import { topicBodyRejection } from "./records.ts";
 import { foldTopics } from "./fold.ts";
+import { readTopicsOf } from "./read.ts";
 import { planTopics } from "./plan.ts";
 import type {
   CreatedTopic,
@@ -234,6 +235,7 @@ function planningGate(
           vault: null,
           writer: options.agent,
           place: options.place,
+          boardTopics: { foldTopics, readTopicsOf },
           ...(options.now !== undefined ? { now: options.now } : {}),
         }),
     };

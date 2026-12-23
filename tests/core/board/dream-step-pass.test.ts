@@ -8,8 +8,9 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * "Cards stay out of topic planning", "The dream's board work is
  * private"). The parts one by one: `dream-step.test.ts`.
  */
+import { collectBetweenSteps } from "../../../src/core/runtime/collect-garbage.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
+import { afterEach, describe, expect, mock, setSystemTime, spyOn, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
@@ -18,11 +19,14 @@ import { BOARD_STEP_FAILED, BOARD_TRIGGERS_WITHHELD } from "../../../src/core/bo
 import * as triggers from "../../../src/core/board/triggers.ts";
 import { TRIGGERS_WITHHELD_UNREADABLE } from "../../../src/core/board/triggers.ts";
 import { DreamNotOwnerError } from "../../../src/core/dream/owner/gate.ts";
-import * as owner from "../../../src/core/dream/owner/owner.ts";
 import { claimDreamOwner } from "../../../src/core/dream/owner/owner.ts";
 import { readDreamWork } from "../../../src/core/dream/queue/queue.ts";
 import * as dreamModule from "../../../src/core/dream/dream.ts";
+import { testTopicStep } from "../../helpers/topic-operations.ts";
+import { TEST_BOARD, TEST_DREAM } from "../../helpers/board-dream.ts";
+import { loadedBoardPageStep } from "../../helpers/board-page-step.ts";
 import { dream } from "../../helpers/dream.ts";
+import { openUpkeep } from "../../../src/core/upkeep/index.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { readTriggers } from "../../../src/core/commitments/triggers/store.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
@@ -40,6 +44,11 @@ import {
   type DreamEnv,
 } from "./fixtures/dream.ts";
 import { boardRecords, card, pledge, writeSource } from "./fixtures/projection.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
+import { VIEW_PASS_HOST } from "../../../src/core/maintenance/pulse-operations.ts";
+import { DREAM_GROUPS } from "../../helpers/view-ports.ts";
+
+const { dreamPassHost } = await openUpkeep().dreamSteps();
 
 let env: DreamEnv | undefined;
 const restores: Array<() => void> = [];
@@ -223,14 +232,26 @@ describe("the step in a live pass on the dream owner's device (12.2)", () => {
     const d = setup("o2b-dream-pass-legacy-", { switched: false });
     card(d.e.vault, "Quiet card");
     pledge(d.e.vault, "Send the signed form", "2026-11-02");
-    const locks = spyOn(owner, "withDreamPassLock");
-    restores.push(() => locks.mockRestore());
+    const locks = mock(TEST_DREAM.withDreamPassLock);
+    const board = {
+      ...TEST_BOARD,
+      dream: { ...TEST_DREAM, withDreamPassLock: locks as typeof TEST_DREAM.withDreamPassLock },
+    };
     const at = onDay(31);
-    const summary = dream(d.e.vault, {
-      platformDirsEnv: processDirsEnv(),
-      now: at,
-      configPath: defaultConfigPath(),
-    });
+    const summary = dream(
+      d.e.vault,
+      { platformDirsEnv: processDirsEnv(), now: at, configPath: defaultConfigPath() },
+      dreamPassHost(
+        board,
+        VIEW_PULSE,
+        VIEW_BOARD,
+        VIEW_PASS_HOST,
+        loadedBoardPageStep(),
+        DREAM_GROUPS,
+        testTopicStep,
+        collectBetweenSteps,
+      ),
+    );
     expect(summary.board?.warnings).toEqual([]);
     expect(proposals(d.e).map(([, kind]) => kind)).toEqual(["quiet"]);
     expect(locks).toHaveBeenCalledTimes(1);

@@ -49,8 +49,9 @@
 import { readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { buildBoard, type BoardAnswer, type BoardItem } from "../board/projection.ts";
+import type { BoardAnswer, BoardFamilyNames, BoardItem } from "../board/index.ts";
 import { PartitionUnavailableError } from "../store/appender.ts";
+import { readClock } from "../store/clock-store.ts";
 import {
   SETTING_BOARD_VAULT_BOARD,
   SETTING_BOARD_VAULT_CAP,
@@ -59,20 +60,8 @@ import {
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { foldTopics } from "../topics/fold.ts";
-import { isTopicRecordKind } from "../topics/records.ts";
 import { renderBoardBase } from "./board-base.ts";
-import {
-  boardFamilyNames,
-  boardItemKey,
-  boardNoteName,
-  chooseBoardFamilyNames,
-  entryTaking,
-  isBoardNoteName,
-  isProjectPageFileName,
-  projectPageName,
-  type BoardFamilyNames,
-} from "./board-names.ts";
+import { pageFileInside } from "../paths/index.ts";
 import { renderCardNote } from "./board-notes.ts";
 import { renderBoardPage, selectBoardItems, type BoardPageLevel } from "./board-page.ts";
 import { catchUpWhere, partitionRecords, withOwnRecord, type ViewCatchUp } from "./catch-up.ts";
@@ -81,21 +70,26 @@ import { VIEW_STRINGS } from "./i18n.ts";
 import {
   capturePage,
   conflictCopies,
+  keepOutOfView,
   NotAPageFileError,
   readPage,
   replacePage,
   type ReplaceHooks,
 } from "./page-io.ts";
-import { pageFileInside } from "./page-path.ts";
 import { isViewInput } from "./pages.ts";
 import {
+  partitionFor,
   bytesSum,
+  cannotStore,
   clearIntent,
+  heldEditNotice,
+  heldEditsDir,
   ingestVersion,
   keepVersionText,
   keptAlready,
   lastRender,
   ownSums,
+  recoverable,
   replacedVersions,
   writeBase,
   writeIntent,
@@ -103,16 +97,26 @@ import {
   type RecordOptions,
   type ReplacedReason,
 } from "./view-records.ts";
+import { isMissingOperation, type ViewBoardOperations, type ViewTopicOperations } from "./ports.ts";
 
 /** What the family needs of the view pass: its handle, its options and its catch-up. */
 export interface BoardFamilyContext {
   readonly store: StoreHandle;
   readonly options: RecordOptions & {
+    readonly topics: Pick<
+      ViewTopicOperations,
+      "foldTopics" | "isDecisionEvent" | "isTopicRecordKind"
+    >;
+    readonly board: ViewBoardOperations;
     readonly hooks?: ReplaceHooks;
     readonly shouldStop?: () => boolean;
   };
   /** The pass's catch-up; the family replaces it after each record it writes. */
   read: ViewCatchUp;
+  /** Asked before each group of writes into the view folder; throws while a migration holds it. */
+  readonly admit: () => void;
+  /** What the pass tells the user once. */
+  readonly notices: string[];
 }
 
 /** What happened to one family file, in the shape of the view pass's page report. */
@@ -199,20 +203,23 @@ function fileFailure(page: string, err: unknown): BoardFamilyReport {
  * Keep `text`, bytes that are none of the writer's renders of `page`, as a
  * replaced version with no record derived from it (D19.1). The same bytes
  * seen again around one render are stored once (`keptAlready`), and a
- * conflict copy of bytes already kept is an old delivery, never a new
- * edit. Throws `PartitionUnavailableError` for a private verdict on a
+ * conflict copy of bytes recover still lists is an old delivery, never a
+ * new edit. Throws `PartitionUnavailableError` for a private verdict on a
  * machine without the private partition.
  */
 function keep(ctx: BoardFamilyContext, page: string, text: string, reason: ReplacedReason): void {
   const sum = bytesSum(text);
+  const nowMs = nowOf(ctx);
   if (reason === "conflict-copy") keepVersionText(ctx.store, ctx.read, page, text);
   const known =
     reason === "conflict-copy"
-      ? replacedVersions(ctx.read, page).some((v) => v.record.body["sum"] === sum)
-      : keptAlready(ctx.read, page, sum, nowOf(ctx));
+      ? replacedVersions(ctx.read, page).some(
+          (v) => v.record.body["sum"] === sum && recoverable(v, nowMs),
+        )
+      : keptAlready(ctx.read, page, sum, nowMs);
   if (known) return;
   ingestVersion(ctx.store, page, text, reason, { kept: true }, ctx.options);
-  ctx.read = catchUpWhere(ctx.store, isViewInput, ctx.options.now);
+  ctx.read = catchUpWhere(ctx.store, (r) => isViewInput(r, ctx.options.topics), ctx.options.now);
 }
 
 /** Write one family file when its bytes change, keeping whatever it replaces (D19). */
@@ -252,6 +259,7 @@ function placeFile(
     if (page.endsWith(".md")) {
       for (const copy of conflictCopies(path, listed(listings, dirname(path)))) {
         readPage(copy);
+        ctx.admit();
         const captured = capturePage(copy);
         if (captured === null) continue;
         try {
@@ -286,21 +294,46 @@ function placeFile(
       bytes: bytes.length,
       fixed_words: VIEW_FIXED_WORDS,
     };
+    ctx.admit();
     writeIntent(ctx.store, intent);
     const outcome = replacePage(path, bytes, disk, ctx.options.hooks);
     if (outcome.status === "changed") {
       clearIntent(ctx.store, page);
       continue;
     }
-    if (outcome.status === "placed") {
-      ctx.read = withOwnRecord(ctx.read, "shared", writeRender(ctx.store, intent, ctx.options));
-    }
-    clearIntent(ctx.store, page);
     const replaced = outcome.replaced;
     const raced =
       hasContent(replaced) &&
       (disk === null || !replaced.equals(disk)) &&
-      !ownSums(ctx.read, page).has(bytesSum(replaced));
+      !own.has(bytesSum(replaced)) &&
+      !(outcome.status === "placed" && replaced.equals(bytes));
+    if (raced) {
+      const text = replaced.toString("utf8");
+      try {
+        // Kept for recovery only, a stopped brain included; one that cannot be goes back.
+        partitionFor(ctx.store, text, ctx.options);
+        readClock(ctx.store.deviceStateDir, ctx.store.device);
+      } catch (err) {
+        clearIntent(ctx.store, page);
+        if (cannotStore(ctx.store, text, ctx.options)) {
+          const file = outcome.undo(keepOutOfView(heldEditsDir(ctx.store)));
+          if (file !== null) ctx.notices.push(heldEditNotice(page, file));
+        } else {
+          // Only the clock refuses it: it lies beside the page, where a later pass reads a Markdown copy.
+          const copy = outcome.undo();
+          if (copy !== null) {
+            ctx.notices.push(
+              `An edit of ${page} could not be stored for recovery, its text is in ${copy}`,
+            );
+          }
+        }
+        throw err;
+      }
+    }
+    if (outcome.status === "placed") {
+      ctx.read = withOwnRecord(ctx.read, "shared", writeRender(ctx.store, intent, ctx.options));
+    }
+    clearIntent(ctx.store, page);
     if (raced) keep(ctx, page, replaced.toString("utf8"), "race");
     outcome.discard();
     if (outcome.status === "placed" && !raced) return done("written");
@@ -343,6 +376,7 @@ function retireFolder(
 function retireFile(ctx: BoardFamilyContext, page: string, path: string): BoardFamilyReport | null {
   try {
     if (stopped(ctx)) return readPage(path) === null ? null : deferred(page);
+    ctx.admit();
     const captured = capturePage(path);
     if (captured === null) return null;
     try {
@@ -356,16 +390,18 @@ function retireFile(ctx: BoardFamilyContext, page: string, path: string): BoardF
     captured.discard();
     return { page, status: "removed", ingested: 0 };
   } catch (err) {
+    if (isMissingOperation(err)) throw err;
     return fileFailure(page, err);
   }
 }
 
 /** The topic names of the pass's shared topic records without a private region (L5). */
-function topicNames(read: ViewCatchUp): (id: string) => string | null {
-  const records = partitionRecords(read, "shared").filter(
-    (record) => isTopicRecordKind(record.kind) && !valueCarriesPrivateRegion(record.body),
+function topicNames(ctx: BoardFamilyContext): (id: string) => string | null {
+  const { topics } = ctx.options;
+  const records = partitionRecords(ctx.read, "shared").filter(
+    (record) => topics.isTopicRecordKind(record.kind) && !valueCarriesPrivateRegion(record.body),
   );
-  const fold = foldTopics(records);
+  const fold = topics.foldTopics(records);
   return (id) => fold.topics.get(id)?.title ?? null;
 }
 
@@ -377,20 +413,21 @@ function familyFiles(
   settings: ReturnType<typeof foldSettings>,
 ): FamilyFile[] {
   const strings = VIEW_STRINGS;
+  const { board } = ctx.options;
   const capSetting = settingValue(settings, SETTING_BOARD_VAULT_CAP);
   const cap = typeof capSetting === "number" ? capSetting : VAULT_CAP_DEFAULT;
   // `board.vault_notes` (on by default, read only while the family is on).
   const notesOn = settingValue(settings, SETTING_BOARD_VAULT_NOTES) !== "off";
   const details = answer.details ?? new Map();
   const doneOn = (identity: string): string | null => details.get(identity)?.doneOn ?? null;
-  const selection = selectBoardItems(answer.items, cap, doneOn);
-  const topicName = topicNames(ctx.read);
+  const selection = selectBoardItems(answer.items, cap, doneOn, board);
+  const topicName = topicNames(ctx);
   const noteOf = (identity: string): string =>
-    `${names.cardsDir}/${boardNoteName(boardItemKey(identity))}`;
+    `${names.cardsDir}/${board.boardNoteName(board.boardItemKey(identity))}`;
   const base = {
     storeId: ctx.store.storeId,
     about: strings.boardAbout,
-    columnLabel: strings.boardColumn,
+    board,
     topicName,
     doneOn,
   };
@@ -415,7 +452,7 @@ function familyFiles(
     const all = answer.items.filter((item) => item.project === key).length;
     const shown = selection.items.filter((item) => item.project === key);
     files.push({
-      page: `${names.projectsDir}/${projectPageName(key)}.md`,
+      page: `${names.projectsDir}/${board.projectPageName(key)}.md`,
       text: page(shown, { kind: "project", key }, all - shown.length, "../"),
     });
   }
@@ -426,19 +463,22 @@ function familyFiles(
       text: renderCardNote(item, {
         storeId: ctx.store.storeId,
         about: strings.boardAbout,
-        columnLabel: strings.boardColumn,
+        board,
         topicName: item.topic === null ? null : topicName(item.topic),
         detail: details.get(item.identity) ?? null,
       }),
     });
   }
-  files.push({ page: names.base, text: renderBoardBase(ctx.store.storeId, projects) });
+  files.push({ page: names.base, text: renderBoardBase(ctx.store.storeId, projects, board) });
   return files;
 }
 
 /** Why the family uses the prefixed names: the entries of the view folder that take the plain names. */
-function prefixedDetail(taking: (name: string) => string | null): string {
-  const plain = boardFamilyNames(false);
+function prefixedDetail(
+  taking: (name: string) => string | null,
+  board: ViewBoardOperations,
+): string {
+  const plain = board.boardFamilyNames(false);
   const taken = [plain.page, plain.base, plain.cardsDir, plain.projectsDir].flatMap((name) => {
     const entry = taking(name);
     return entry === null ? [] : [entry];
@@ -451,15 +491,16 @@ function prefixedDetail(taking: (name: string) => string | null): string {
 /**
  * Render the vault board family into the view folder `target` (see the
  * module docblock); the reports join the view pass's page reports. Never
- * throws: a failure anywhere in the family is one `refused` line for its
+ * throws but for an operation a caller left out: a failure anywhere in the family is one `refused` line for its
  * page and `failed`, so nothing the family does stops or changes the
  * pages' pass (review of WP15 and WP16, finding 2).
  */
 export function renderBoardFamily(ctx: BoardFamilyContext, target: string): BoardFamilyPass {
-  const at = { page: boardFamilyNames(false).page };
+  const at = { page: ctx.options.board.boardFamilyNames(false).page };
   try {
     return { reports: renderFamily(ctx, target, at), failed: false };
   } catch (err) {
+    if (isMissingOperation(err)) throw err;
     const reason = err instanceof Error ? err.message : String(err);
     const detail = `the board failed: ${reason}`;
     return { reports: [{ page: at.page, status: "refused", ingested: 0, detail }], failed: true };
@@ -472,17 +513,24 @@ function renderFamily(
   target: string,
   at: { page: string },
 ): BoardFamilyReport[] {
+  const { board, topics } = ctx.options;
   const settings = foldSettings(partitionRecords(ctx.read, "shared"));
   if (settingValue(settings, SETTING_BOARD_VAULT_BOARD) !== "on") return [];
   const listings: Listings = new Map();
-  const taking = entryTaking(listed(listings, target));
-  const choice = chooseBoardFamilyNames(recordedPages(ctx.read), (name) => taking(name) !== null);
+  const taking = board.entryTaking(listed(listings, target));
+  const choice = board.chooseBoardFamilyNames(
+    recordedPages(ctx.read),
+    (name) => taking(name) !== null,
+  );
   if (choice === null) return [];
   const { names } = choice;
   at.page = names.page;
   if (stopped(ctx)) return [deferred(names.page)];
-  const answer = buildBoard(ctx.options.vault, {
+  const answer = board.buildBoard(ctx.options.vault, {
     store: ctx.store,
+    // A render takes no machine config: the lanes follow the one of the running call.
+    configPath: undefined,
+    foldTopics: topics.foldTopics,
     audience: "vault",
     readable: () => true,
     now: new Date(nowOf(ctx)),
@@ -502,7 +550,7 @@ function renderFamily(
       },
     ];
   }
-  const detail = choice.prefixed ? prefixedDetail(taking) : null;
+  const detail = choice.prefixed ? prefixedDetail(taking, board) : null;
   const files = familyFiles(ctx, answer, names, settings);
   const reports: BoardFamilyReport[] = [];
   for (const [i, file] of files.entries()) {
@@ -515,14 +563,15 @@ function renderFamily(
     try {
       reports.push(placeFile(ctx, target, file, detail, listings));
     } catch (err) {
+      if (isMissingOperation(err)) throw err;
       reports.push(fileFailure(file.page, err));
     }
   }
   const live = new Set(files.map((file) => file.page));
   reports.push(
-    ...retireFolder(ctx, target, names.projectsDir, isProjectPageFileName, live, listings),
+    ...retireFolder(ctx, target, names.projectsDir, board.isProjectPageFileName, live, listings),
   );
-  reports.push(...retireFolder(ctx, target, names.cardsDir, isBoardNoteName, live, listings));
+  reports.push(...retireFolder(ctx, target, names.cardsDir, board.isBoardNoteName, live, listings));
   // board.base goes with the notes (finding 3): a base this store rendered
   // is retired while the notes are off.
   if (!live.has(names.base) && lastRender(ctx.read, names.base) !== null) {

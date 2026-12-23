@@ -46,6 +46,7 @@ import {
   testDreamExecutor,
   testDreamOperations,
 } from "../../../helpers/dream-operations.ts";
+import { BOARD_TOPICS } from "../../../helpers/board-topics.ts";
 
 const SEVEN = [
   "topic-route",
@@ -138,6 +139,7 @@ function servedItems(): Array<Record<string, unknown>> {
   });
   const opened = openDreamExecutor({
     preferencePageProse: testDreamOperations.preferencePageProse,
+    boardTopics: BOARD_TOPICS,
     dream: testDreamExecutor,
     env: {
       [dreamSession.DREAM_RUN_ENV]: record.run,

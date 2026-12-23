@@ -12,6 +12,7 @@ import { startAutoLegacyRemoval } from "../../../src/core/store-migration/auto-r
 import { StoreMigrationHostMissingError } from "../../../src/core/store-migration/migration-host.ts";
 import { DetachedLauncherMissingError } from "../../../src/core/store-migration/detached-launcher.ts";
 import { storeMigrationHost } from "../../../src/cli/store-migration-host.ts";
+import { VIEW_WRITER_ROLE } from "../../helpers/view-writer.ts";
 
 describe("the store migration host record", () => {
   test("runMigration refuses before opening a store when the host record is missing", () => {
@@ -25,7 +26,7 @@ describe("the store migration host record", () => {
       runMigration("/nonexistent/vault", {
         settleMs: 0,
         configPath: defaultConfigPath(),
-        host: { ...storeMigrationHost(), protectToOwner: undefined as never },
+        host: { ...storeMigrationHost(VIEW_WRITER_ROLE), protectToOwner: undefined as never },
       }),
     ).toThrow(/owner protection is required/);
   });
@@ -40,7 +41,7 @@ describe("the store migration host record", () => {
     expect(() =>
       migrateStore("/nonexistent/vault", {
         configPath: defaultConfigPath(),
-        host: { ...storeMigrationHost(), protectToOwner: undefined as never },
+        host: { ...storeMigrationHost(VIEW_WRITER_ROLE), protectToOwner: undefined as never },
       }),
     ).toThrow(/owner protection is required/);
   });
@@ -55,7 +56,7 @@ describe("the store migration host record", () => {
     expect(() =>
       runAutoStoreMigration("/nonexistent/vault", {
         configPath: defaultConfigPath(),
-        host: { ...storeMigrationHost(), protectToOwner: undefined as never },
+        host: { ...storeMigrationHost(VIEW_WRITER_ROLE), protectToOwner: undefined as never },
       }),
     ).toThrow(/owner protection is required/);
   });

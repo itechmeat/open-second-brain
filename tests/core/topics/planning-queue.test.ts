@@ -31,7 +31,7 @@ import {
   claimSettled as claimViewSettled,
   claimViewWriter,
   readViewWriter,
-} from "../../../src/core/view/writer.ts";
+} from "../../helpers/view-writer.ts";
 import {
   claimDreamOwner,
   claimSettled,

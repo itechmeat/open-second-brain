@@ -26,8 +26,9 @@ import {
   T0,
   ulidAt,
 } from "./fixtures/records.ts";
+import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 
-const fold = (...records: StoreRecord[]): BoardFold => foldBoard(placed(records));
+const fold = (...records: StoreRecord[]): BoardFold => foldBoard(placed(records), BOARD_FOLD);
 const reversed = (records: StoreRecord[]): StoreRecord[] => records.toReversed();
 
 function outcomes(f: BoardFold, card: string): Array<[string, string]> {

@@ -151,6 +151,8 @@ export function takeBoardHtmlLock(
  * inside `vault` (where no page is ever written) no lock is taken there.
  * The same purge removes the board's index of transcript paths a hook was
  * handed (`board/session-paths.json`) whatever comes of the page.
+ * `configPath` is the machine config the view folder is resolved from, the
+ * default one when absent.
  * Returns `true` when it removed the page; never throws once its view
  * target host is given: without one it refuses by name
  * ({@link ViewTargetHostMissingError}) before anything is read.
@@ -159,6 +161,7 @@ export function purgeLostBoardHtml(
   root: string,
   vault: string | null,
   viewTargets: ViewTargetHost,
+  configPath?: string,
 ): boolean {
   const view = requireViewTargetHost(viewTargets, "purgeLostBoardHtml");
   try {
@@ -170,7 +173,16 @@ export function purgeLostBoardHtml(
     // page was ever written (session-paths.ts); a writer that still holds
     // its lock keeps it for this pass, and the next pass tries again; never
     // throws.
-    clearSessionPaths({ storeId: found.storeId, storeRoot: root, vault, view }, { lockWaitMs: 0 });
+    clearSessionPaths(
+      {
+        storeId: found.storeId,
+        storeRoot: root,
+        vault,
+        view,
+        ...(configPath !== undefined ? { configPath } : {}),
+      },
+      { lockWaitMs: 0 },
+    );
     if (!boardHtmlPresent(stateDir)) return false;
     if (vault !== null && isPathInsideResolved(stateDir, vault, process.platform)) {
       return removeBoardHtml(stateDir);

@@ -28,7 +28,7 @@ import {
   claimViewWriter,
   readViewWriter,
   requestViewWriter,
-} from "../../../src/core/view/writer.ts";
+} from "../../helpers/view-writer.ts";
 import { withLocalLock } from "../../../src/core/store/local-lock.ts";
 import { makeMachines, type Machines } from "../view/fixtures/machines.ts";
 import { seedTopicRecord } from "../view/fixtures/seed.ts";

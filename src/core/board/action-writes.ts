@@ -17,8 +17,6 @@
 
 import type { StoreRecord } from "../store/envelope.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { foldTopics } from "../topics/fold.ts";
-import { isTopicRecordKind } from "../topics/records.ts";
 import type { TopicFold } from "../topics/index.ts";
 import {
   BOARD_UNDO_KIND,
@@ -49,7 +47,7 @@ import {
   type FieldGroup,
   type WaitingOn,
 } from "./constants.ts";
-import { foldBoard } from "./fold.ts";
+import { foldBoard, topicsOfPlaced, type BoardTopicFold } from "./fold.ts";
 import type { BoardCard, BoardFold } from "./fold-types.ts";
 import { FIELD_GROUPS, groupHeads, groupOfRecord } from "./heads.ts";
 import { boardProjectKey } from "./project.ts";
@@ -99,23 +97,19 @@ export interface LocalRead {
   readonly unreadable: ReadonlyArray<string>;
 }
 
-export function readLocal(store: StoreHandle): LocalRead {
+export function readLocal(store: StoreHandle, foldTopics: BoardTopicFold["foldTopics"]): LocalRead {
   const read = readBoardRecords(store);
-  const topicRecords = read.placed.filter((p) => isTopicRecordKind(p.record.kind));
   return {
     store,
-    fold: foldBoard(read.placed, { inboxExpiryDays: read.inboxExpiryDays, device: store.device }),
+    fold: foldBoard(read.placed, {
+      foldTopics,
+      inboxExpiryDays: read.inboxExpiryDays,
+      device: store.device,
+    }),
     incomplete: boardShardsUnread(read.unreadable),
     unreadable: read.unreadable,
     records: new Map(read.placed.map((p) => [p.record.id, p.record])),
-    topics: foldTopics(
-      topicRecords.map((p) => p.record),
-      {
-        privateIds: new Set(
-          topicRecords.filter((p) => p.partition === "private").map((p) => p.record.id),
-        ),
-      },
-    ),
+    topics: topicsOfPlaced(read.placed, foldTopics),
   };
 }
 

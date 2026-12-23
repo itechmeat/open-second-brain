@@ -33,7 +33,7 @@ import {
   type TopicVerdictBody,
   type TopicVerdicts,
 } from "../../../src/core/topics/verdicts.ts";
-import { claimSettled, claimViewWriter, readViewWriter } from "../../../src/core/view/writer.ts";
+import { claimSettled, claimViewWriter, readViewWriter } from "../../helpers/view-writer.ts";
 import { answerClosedQuestions } from "../../helpers/closed-answers.ts";
 import { makeMachines, type Machines } from "../view/fixtures/machines.ts";
 import { seedTopicRecord } from "../view/fixtures/seed.ts";

@@ -6,8 +6,9 @@
  * rewritten by the board commands and at the end of a dream pass only. The
  * view pass loads the page's publisher only when it rewrites (ruling 2.3).
  */
+import { boardStoreWith } from "../../../src/core/maintenance/board-store.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { VIEW_PASS_HOST } from "../../../src/core/maintenance/pulse-operations.ts";
 import { loadedBoardPageStep } from "../../helpers/board-page-step.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { readFileSync, statSync } from "node:fs";
@@ -32,6 +33,9 @@ import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { handle, pagePaths, stampAt, writeAlways } from "./fixtures/html-publish.ts";
 import { card, writeSource } from "./fixtures/projection.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { VIEW_PORTS } from "../../helpers/view-ports.ts";
+import { BOARD_FOLD } from "../../helpers/board-topics.ts";
+import { PULSE_VIEW_OPERATIONS, VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 const REPO = join(import.meta.dir, "..", "..", "..");
 
@@ -70,7 +74,7 @@ describe("the session start", () => {
     ];
     try {
       const result = runAutoViewPass({
-        pulse: PULSE_VIEW_OPERATIONS,
+        ...VIEW_PORTS,
         trigger: "session-start",
         configPath: e.configPath,
       });
@@ -81,7 +85,7 @@ describe("the session start", () => {
     }
     expect(`${statSync(paths.page).mtimeMs}:${readFileSync(paths.page, "utf8")}`).toBe(before);
     runAutoViewPass({
-      pulse: PULSE_VIEW_OPERATIONS,
+      ...VIEW_PORTS,
       trigger: "dream",
       configPath: e.configPath,
       boardPage: loadedBoardPageStep(),
@@ -161,7 +165,10 @@ describe("the maintenance lane's board page step", () => {
       safeguardFor: () => ({ operation: "dream", timeoutMs: 60_000, checkpoint: () => {} }),
       dreamHost: dreamPassHostAtStart(
         BOARD_HOST,
-        PULSE_VIEW_OPERATIONS,
+        boardStoreWith(e.configPath, BOARD_FOLD),
+        VIEW_PULSE,
+        VIEW_BOARD,
+        VIEW_PASS_HOST,
         e.configPath,
         collectBetweenSteps,
       ),
@@ -188,12 +195,15 @@ describe("the view pass loads the publisher only when it rewrites", () => {
         `const { runAutoViewPass } = await import(${JSON.stringify(
           join(REPO, "src", "core", "view", "auto-render.ts"),
         )});`,
-        `const { PULSE_VIEW_OPERATIONS } = await import(${JSON.stringify(
-          join(REPO, "src", "core", "maintenance", "pulse-operations.ts"),
+        `const { PULSE_VIEW_OPERATIONS, VIEW_BOARD, VIEW_PULSE } = await import(${JSON.stringify(
+          join(REPO, "tests", "helpers", "pulse-operations.ts"),
+        )});`,
+        `const { VIEW_PORTS } = await import(${JSON.stringify(
+          join(REPO, "tests", "helpers", "view-ports.ts"),
         )});`,
         // An entry loads the board page step before a dream or worker pass; a session start never does.
         `const boardPage = ${JSON.stringify(trigger)} === "session-start" ? undefined : await PULSE_VIEW_OPERATIONS.boardPage.load(${JSON.stringify(e.configPath)});`,
-        `runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: ${JSON.stringify(trigger)}, configPath: ${JSON.stringify(e.configPath)}, ...(boardPage === undefined ? {} : { boardPage }) });`,
+        `runAutoViewPass({ ...VIEW_PORTS, pulse: VIEW_PULSE, board: VIEW_BOARD, trigger: ${JSON.stringify(trigger)}, configPath: ${JSON.stringify(e.configPath)}, ...(boardPage === undefined ? {} : { boardPage }) });`,
         `console.log(Object.keys(require.cache).some((k) => k.endsWith("html-state.ts")));`,
       ].join("\n");
       const proc = Bun.spawn(["bun", "-e", script], {

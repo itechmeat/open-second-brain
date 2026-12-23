@@ -18,11 +18,12 @@ import { foldBoard, type BoardFold } from "../../../src/core/board/fold.ts";
 import { shortCardId } from "../../../src/core/board/records.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { at, createBody, evidenceEntry, idsOf, placed, T0, ulidAt } from "./fixtures/records.ts";
+import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 
 /** Fold `records` in both delivery orders; both must agree, and the first is returned. */
 function foldBothWays(records: ReadonlyArray<StoreRecord>): BoardFold {
-  const forwards = foldBoard(placed(records));
-  const backwards = foldBoard(placed(records.toReversed()));
+  const forwards = foldBoard(placed(records), BOARD_FOLD);
+  const backwards = foldBoard(placed(records.toReversed()), BOARD_FOLD);
   expect(summary(backwards)).toEqual(summary(forwards));
   return forwards;
 }

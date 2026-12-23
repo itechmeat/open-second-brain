@@ -28,6 +28,7 @@ import {
   type DreamEnv,
 } from "./fixtures/dream.ts";
 import { card, writeSource } from "./fixtures/projection.ts";
+import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 
 let env: DreamEnv | undefined;
 afterEach(() => {
@@ -61,13 +62,13 @@ function capture(d: DreamEnv, value: "on" | "off"): void {
 }
 
 const stateOf = (d: DreamEnv, identity: string): string | null => {
-  const read = readBoardFold(d.e.vault, { store: d.store() });
+  const read = readBoardFold(d.e.vault, { ...BOARD_FOLD, store: d.store() });
   if ("refused" in read) throw new Error("refused");
   return [...read.fold.cards.values()].find((c) => c.identity === identity)?.state ?? null;
 };
 
 const cardIdOf = (d: DreamEnv, identity: string): string => {
-  const read = readBoardFold(d.e.vault, { store: d.store() });
+  const read = readBoardFold(d.e.vault, { ...BOARD_FOLD, store: d.store() });
   if ("refused" in read) throw new Error("refused");
   return [...read.fold.cards.values()].find((c) => c.identity === identity)!.id;
 };

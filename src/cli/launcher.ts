@@ -46,7 +46,7 @@ import {
 } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
-import { readOwnRegularFile } from "../core/board/regular-file.ts";
+import { readOwnRegularFile } from "../core/fs/index.ts";
 import { installOrigin } from "../core/install/origin.ts";
 import {
   applyingEntry,

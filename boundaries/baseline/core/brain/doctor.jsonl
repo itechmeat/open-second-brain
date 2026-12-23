@@ -4,6 +4,7 @@
 {"rule":"D1","file":"src/core/brain/doctor/active-budget-check.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/active-budget-check.ts","target":"src/core/rules/active-budget-pressure.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/active-budget-check.ts","target":"src/core/rules/compiled-digest-path.ts"}
+{"rule":"D1","file":"src/core/brain/doctor/board-check.ts","target":"src/core/board/capture-health.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/check.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/chunk-holds-check.ts","target":"src/core/search/embedding-spend.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/chunk-holds-check.ts","target":"src/core/search/search-config.ts"}
@@ -65,6 +66,7 @@
 {"rule":"D1","file":"src/core/brain/doctor/inbox-archive-check.ts","target":"src/core/dream/replay/behind.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/inbox-archive-check.ts","target":"src/core/dream/replay/records.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/inbox-archive-check.ts","target":"src/core/rules/signal-archive.ts"}
+{"rule":"D1","file":"src/core/brain/doctor/lessons-block-check.ts","target":"src/core/install/rules-block.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/lessons-block-check.ts","target":"src/core/rules/lessons-promotion.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/mcp-token-agent-check.ts","target":"src/core/brain/secrets/token-store.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/merge-chain-check.ts","target":"src/core/rules/memory-pages.ts"}
@@ -127,3 +129,4 @@
 {"rule":"D1","file":"src/core/brain/doctor/store-integrity.ts","target":"src/core/search/freshen.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/store-side-pass.ts","target":"src/core/dream/queue/status-view.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/store-side-pass.ts","target":"src/core/rules/trust/compute-trust-verdict.ts"}
+{"rule":"D1","file":"src/core/brain/doctor/view-writer-check.ts","target":"src/core/view/constants.ts"}

@@ -19,7 +19,6 @@
  * And the link lines are fixed: an edit of one is ignored and the next
  * render writes it again.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
@@ -30,9 +29,11 @@ import { readPartition } from "../../../src/core/store/state-digest.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedTopicRecord } from "./fixtures/seed.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 /** The most pages any page but a busy history week links. */
 const MAX_LINKS = 12;
@@ -158,7 +159,10 @@ function render(): void {
   for (let i = 0; i < 2; i++) {
     clock += 1000;
     runViewPass(a, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
+      rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -342,7 +346,10 @@ test("every project has a hub: its topics, weeks and recent decisions one click 
   writeFileSync(join(m.view("dev-a"), "hubs/alpha.md"), was.replace("## Living topics", "## Mine"));
   clock += 1000;
   runViewPass(a, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
+    rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -353,7 +360,10 @@ test("every project has a hub: its topics, weeks and recent decisions one click 
   // An idle render at the same clock changes no byte.
   const bytes = pages().map(text);
   runViewPass(a, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
+    rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -407,7 +417,10 @@ test("an edit of a link line is ignored and the next render writes it again", ()
   );
   clock += 1000;
   runViewPass(a, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
+    rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -445,7 +458,10 @@ test("a link section deleted whole, its blank lines too, comes back byte for byt
   writeFileSync(join(m.view("dev-a"), week), original.replace(section, "\n"));
   clock += 1000;
   runViewPass(a, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
+    rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -470,7 +486,10 @@ test("a line the user adds inside a link section is anchored to its heading, not
   );
   clock += 1000;
   runViewPass(a, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
+    rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -501,7 +520,10 @@ test("a line the user adds right before a link that changes in the same pass sho
   topicRecord(clock, "topic-rename", topic, { title: `${title} renamed` });
   clock += 1000;
   runViewPass(a, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
+    rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -514,7 +536,10 @@ test("a line the user adds right before a link that changes in the same pass sho
   // The next pass, with nothing edited, writes the same bytes.
   clock += 1000;
   runViewPass(a, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
+    rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -537,7 +562,10 @@ test("a line the user adds inside a link section shows once in the pass that rea
   );
   clock += 1000;
   runViewPass(a, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
+    rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -547,7 +575,10 @@ test("a line the user adds inside a link section shows once in the pass that rea
   expect(page.split("The busiest week was the release.").length - 1).toBe(1);
   clock += 1000;
   runViewPass(a, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
+    rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -598,7 +629,10 @@ test("a week of many topics, and a decisions page of many, link the busiest few 
   const before = pages().map((p) => [p, text(p)]);
   clock += 1000;
   runViewPass(a, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
+    rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",

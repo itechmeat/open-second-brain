@@ -17,6 +17,7 @@
  */
 import { afterEach, describe, expect, test } from "bun:test";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { CARD_MOVE_KIND, LINEAGE_UNKNOWN } from "../../../src/core/board/constants.ts";
 import {
   intakeCandidates,
@@ -49,6 +50,7 @@ afterEach(() => {
 });
 
 const queue: IntakeContext = {
+  source: OWN_STORE,
   channel: "queue",
   agent: "dream-agent",
   readable: () => true,
@@ -78,7 +80,7 @@ async function other(
 
 /** Every card of the board: its column, its quotes and each quote's root and check. */
 function cards(e: StoreEnv) {
-  const read = readBoardFold(e.vault);
+  const read = readBoardFold(e.vault, { source: OWN_STORE });
   if ("refused" in read) throw new Error("refused");
   return [...read.fold.cards.values()].map((c) => ({
     state: c.state,

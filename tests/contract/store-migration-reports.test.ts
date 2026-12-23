@@ -39,6 +39,7 @@ import { resetFreezeMarkerCache } from "../../src/core/brain/freeze-marker.ts";
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
 import { forgetMachineStateCache } from "../../src/core/state/machine-state.ts";
 import { deviceTokenStorePath } from "../../src/core/brain/secrets/device-token-path.ts";
+import { VIEW_WRITER_ROLE } from "../helpers/view-writer.ts";
 
 const REPO = join(import.meta.dir, "..", "..");
 const ENV_KEYS = [
@@ -332,7 +333,7 @@ function runFixture(version: string): unknown {
       res["dryRunReport"] = drySummary(dry, scratch);
       snap("afterDryRun");
       const mig = migrateStore(vault, {
-        host: storeMigrationHost(),
+        host: storeMigrationHost(VIEW_WRITER_ROLE),
         configPath: config,
         settleMs: 0,
         agent: "t",
@@ -399,7 +400,7 @@ function runLegacy(): unknown {
       res["dryRunReport"] = drySummary(dry, fx.parent);
       snap("afterDryRun");
       const mig = migrateStore(fx.vault, {
-        host: storeMigrationHost(),
+        host: storeMigrationHost(VIEW_WRITER_ROLE),
         configPath: config,
         settleMs: 0,
         agent: "t",
@@ -429,7 +430,7 @@ function runLegacy(): unknown {
       res["rollbackReport"] = normValue({ ok: true, ...rb }, fx.parent);
       snap("afterRollback");
       const mig2 = migrateStore(fx.vault, {
-        host: storeMigrationHost(),
+        host: storeMigrationHost(VIEW_WRITER_ROLE),
         configPath: config,
         settleMs: 0,
         agent: "t",

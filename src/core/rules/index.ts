@@ -31,6 +31,7 @@ export type {
   RulesPreferencesGroup,
   RulesPrefilterGroup,
   RulesRetrievalGroup,
+  RulesPersonRulesGroup,
   RulesPinnedReadGroup,
   RulesDreamPassGroup,
   RulesDreamScanGroup,

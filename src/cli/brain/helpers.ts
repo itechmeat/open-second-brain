@@ -25,6 +25,8 @@
  * file because they are tiny and called by every verb.
  */
 
+import type { BoardNamesGroup } from "../../core/board/index.ts";
+import type { TopicsViewWriterGroup } from "../../core/topics/index.ts";
 import type { DreamStatusOperations } from "../../core/dream/index.ts";
 import {
   defaultConfigPath,
@@ -492,12 +494,17 @@ export async function doctorReadOperations(): Promise<
     PayloadReferencesPort &
     RulesDreamScanGroup &
     DreamStatusOperations["decisions"] &
-    DreamStatusOperations["settings"]
+    DreamStatusOperations["settings"] &
+    Pick<TopicsViewWriterGroup, "VIEW_WRITER_KINDS" | "foldViewWriter"> &
+    Pick<BoardNamesGroup, "chooseBoardFamilyNames" | "entryTaking">
 > {
   const { openDream } = await import("../../core/dream/index.ts");
   const { openTopics } = await import("../../core/topics/index.ts");
   await (await openTopics().work()).registerTopicWork();
-  await import("../../core/board/dream-operations.ts");
+  const role = await openTopics().viewWriter();
+  const { openBoard } = await import("../../core/board/index.ts");
+  const boardNames = await openBoard().names();
+  await import("../../core/maintenance/board-dream-work.ts");
   const dream = await (await openDream().operations()).loadDreamStatusOperations();
   const rules = await (
     await import("../../core/rules/index.ts")
@@ -516,6 +523,10 @@ export async function doctorReadOperations(): Promise<
     .groups("markers", "pageIds", "recordReads");
   const payloads = await (await import("../../core/upkeep/index.ts")).openUpkeep().payloads();
   return {
+    VIEW_WRITER_KINDS: role.VIEW_WRITER_KINDS,
+    foldViewWriter: role.foldViewWriter,
+    chooseBoardFamilyNames: boardNames.chooseBoardFamilyNames,
+    entryTaking: boardNames.entryTaking,
     storeRecordPages: rules.storeRecordPages,
     UNSTAGED_STATES: rules.UNSTAGED_STATES,
     storeRetiredRecords: rules.storeRetiredRecords,

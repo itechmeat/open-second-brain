@@ -29,7 +29,6 @@ import { renderUnifiedDiff } from "../../diff.ts";
 import { redactStructured } from "../../redactor.ts";
 import type { InstallTargetId } from "../../runtime/host-facts.ts";
 import { handshakeNote, probeHost, probeRefutedVerdict, probeRefutes } from "../host-probe.ts";
-import { payloadWithRuntimeIdentity } from "../identity.ts";
 import {
   mergeMcpServers,
   removeMcpServers,
@@ -37,9 +36,14 @@ import {
   O2B_KEY_FULL,
   O2B_KEY_WRITER,
 } from "../json-merge.ts";
-import { payloadForHost } from "../payload-host.ts";
+import {
+  deepJsonEquals,
+  expectedPayloadFromEnv,
+  payloadForHost,
+  payloadKeyEquals,
+  payloadWithRuntimeIdentity,
+} from "../payload-host.ts";
 import { assertManifestWritable, recordEntry, readManifest, removeEntry } from "../manifest.ts";
-import { deepJsonEquals, expectedPayloadFromEnv, payloadKeyEquals } from "../payload-equals.ts";
 import {
   InstallError,
   type ApplyOpts,

@@ -1,3 +1,6 @@
+import { TEST_DREAM } from "../../helpers/board-dream.ts";
+import { OWN_STORE } from "../../helpers/own-store.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
@@ -19,6 +22,9 @@ import { cmdBrainMorningBrief } from "../../../src/cli/brain/verbs/morning-brief
 import { DREAM_MARKER, dreamEnv, onDay, type DreamEnv } from "../board/fixtures/dream.ts";
 import { card, writeSource } from "../board/fixtures/projection.ts";
 import { briefThrough, verbOutput } from "./fixtures/board-briefs.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 let env: DreamEnv | undefined;
 afterEach(() => {
@@ -32,6 +38,9 @@ function quietBoard(prefix: string): { d: DreamEnv; ids: string[] } {
   writeSource(d.e.vault);
   const ids = [0, 1].map((i) => card(d.e.vault, `Quiet ${DREAM_MARKER} card ${i}`));
   runBoardDreamStep({
+    topics: BOARD_TOPICS,
+    dream: TEST_DREAM,
+    boardHost: BOARD_HOST,
     place: testPlace(),
     vault: d.e.vault,
     store: d.store(),
@@ -63,7 +72,7 @@ describe("the morning brief (12.3)", () => {
     expect(holdsBoard(JSON.stringify(without), ids)).toEqual([]);
     const withBoard = buildMorningBrief(
       d.e.vault,
-      { policy: testRulePolicy, now, topK: 10, includePrivateBoard: true },
+      { policy: testRulePolicy, now, topK: 10, privateBoard: OWN_STORE },
       defaultConfigPath(),
     );
     for (const id of ids) expect(withBoard.text).toContain(`o2b brain board ack ${id}`);

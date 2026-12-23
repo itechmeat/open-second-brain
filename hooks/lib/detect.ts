@@ -2247,8 +2247,9 @@ export function runsPulseToolWrite(command: string): boolean {
 /**
  * An address of the pulse page's write routes (item 9 of the header; change
  * pulse-notices, design D8): a colon; a port from 7857 to 7866, the page's
- * default port and the nine it moves to (`PULSE_WEB_PORT`,
- * `PULSE_WEB_PORT_MOVES`, `src/core/pages/pulse/web-port.ts`), written with any
+ * default port and the nine it moves to (`PULSE_WEB_PORT` of
+ * `src/core/pages/pulse/web-settings.ts`, `PULSE_WEB_PORT_MOVES` of
+ * `src/core/pages/pulse/web-port.ts`), written with any
  * number of leading zeros and not followed by a digit; any run of
  * characters that are neither white space nor a quote; then `/seen` or
  * `/order`, not followed by a letter, a digit or one of `_`, `-`, `.`, `%`,

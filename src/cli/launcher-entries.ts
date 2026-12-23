@@ -27,7 +27,7 @@ import {
 import { randomBytes } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
 
-import { readOwnRegularFile } from "../core/board/regular-file.ts";
+import { readOwnRegularFile } from "../core/fs/index.ts";
 import { atomicWriteFileSync } from "../core/fs-atomic.ts";
 import {
   entryState,

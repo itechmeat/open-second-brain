@@ -27,6 +27,7 @@
 {"rule":"D1","file":"src/core/brain/export-transcripts.ts","target":"src/core/brain/sessions/registry.ts"}
 {"rule":"D1","file":"src/core/brain/export-transcripts.ts","target":"src/core/brain/sessions/session-files.ts"}
 {"rule":"D1","file":"src/core/brain/export-transcripts.ts","target":"src/core/brain/sessions/types.ts"}
+{"rule":"D1","file":"src/core/brain/gitignore-guard.ts","target":"src/core/install/managed-block.ts"}
 {"rule":"D1","file":"src/core/brain/idea-discovery.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/core/brain/import-claude-memory.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/core/brain/import-claude-memory.ts","target":"src/core/brain/policy/defaults.ts"}
@@ -71,6 +72,8 @@
 {"rule":"D1","file":"src/core/brain/semantics-backfill.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/core/brain/semantics-backfill.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"src/core/brain/session-checkpoint.ts","target":"src/core/rules/signal.ts"}
+{"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/board/read.ts"}
+{"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/board/session-paths.ts"}
 {"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/brain/sessions/dream-transcript.ts"}
 {"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/brain/sessions/head.ts"}

@@ -54,6 +54,7 @@ import { join } from "node:path";
 import { parseFrontmatterText } from "../../vault.ts";
 import { triggerTextPlaced } from "./key-placement.ts";
 import { lockDirSync } from "../../fs-lock.ts";
+import { withConfigFile } from "../../paths/index.ts";
 import {
   isTriggerKind,
   isTriggerStatus,
@@ -726,6 +727,8 @@ export interface ListTriggersOptions {
   readonly now: Date;
   /** Filter on EFFECTIVE status (expiry applied). */
   readonly status?: TriggerStatus;
+  /** The machine config this call reads and writes under; the running operation's when absent. */
+  readonly configPath?: string;
 }
 
 /**
@@ -791,6 +794,10 @@ function asUnreadable(err: unknown): UnreadableTrigger | null {
  * queue is empty.
  */
 export function readTriggers(vault: string, opts: ListTriggersOptions): TriggerScan {
+  return withConfigFile(opts.configPath, () => readUnderConfig(vault, opts));
+}
+
+function readUnderConfig(vault: string, opts: ListTriggersOptions): TriggerScan {
   const dir = triggersDir(vault);
   if (!lanePageExists(vault, dir)) return EMPTY_SCAN;
   const records: TriggerRecord[] = [];
@@ -921,6 +928,8 @@ export interface CreateTriggersOptions {
   readonly ttlDays?: number;
   /** Per-kind cap for one scan. */
   readonly maxPerKind?: number;
+  /** The machine config this call reads and writes under; the running operation's when absent. */
+  readonly configPath?: string;
 }
 
 /**
@@ -1279,9 +1288,11 @@ export function createTriggers(
   candidates: ReadonlyArray<InsightCandidate>,
   opts: CreateTriggersOptions,
 ): CreateTriggersResult {
-  // Vault-identity write guard (context-integrity-gates, Unit J).
-  assertLaneWrite(vault);
-  return withTriggerDirLock(vault, () => createTriggersLocked(vault, candidates, opts));
+  return withConfigFile(opts.configPath, () => {
+    // Vault-identity write guard (context-integrity-gates, Unit J).
+    assertLaneWrite(vault);
+    return withTriggerDirLock(vault, () => createTriggersLocked(vault, candidates, opts));
+  });
 }
 
 function createTriggersLocked(

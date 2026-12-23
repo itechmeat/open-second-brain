@@ -1,5 +1,5 @@
 /**
- * The policy handle: one context, twelve operation groups loaded on demand
+ * The policy handle: one context, thirteen operation groups loaded on demand
  * and one owned run memo.
  *
  * `openPolicy(context)` is synchronous and reads nothing. Opening a handle
@@ -202,6 +202,10 @@ export interface PolicyScopeGroup {
  * group that loads no settings writer.
  */
 export interface PolicySettingReadsGroup {
+  /** Read and validate the settings of a vault; throws on a missing or invalid file. */
+  loadBrainConfig: typeof import("./load.ts").loadBrainConfig;
+  /** The `install:` block as declared, or `undefined`; throws on settings that cannot be read. */
+  loadInstallBlockSafe: typeof import("./load.ts").loadInstallBlockSafe;
   /** Explicit-context safe integrity read. */
   loadIntegrityConfigSafe: typeof import("./load.ts").loadIntegrityConfigSafe;
   /** The settings the store holds for a vault, with the source they came from. */
@@ -300,6 +304,21 @@ export interface RulePolicyPort {
   readonly loadNotesConfigSafe: PolicySettingsGroup["loadNotesConfigSafe"];
 }
 
+/**
+ * The settings writes bound to a store the caller read: each takes the
+ * whole write context, the store included, and writes to that store only.
+ * The group holds no raw commit.
+ */
+export interface PolicyBoardSettingsGroup {
+  setBrainSetting: typeof import("./settings-write.ts").setStoreBrainSetting;
+  unsetBrainSetting: typeof import("./settings-write.ts").unsetStoreBrainSetting;
+  /** Write entries of list settings to the given store, as one operation. */
+  writeStoreSettingEntries: typeof import("./settings-write.ts").writeStoreSettingEntries;
+  /** Whether those entries would be refused as private. */
+  storeSettingEntriesPrivate: typeof import("./settings-write.ts").storeSettingEntriesPrivate;
+  BrainSettingError: typeof BrainSettingError;
+}
+
 /** The operation groups of the handle, by name. */
 export interface PolicyGroupMap {
   settings: PolicySettingsGroup;
@@ -312,6 +331,7 @@ export interface PolicyGroupMap {
   settingReads: PolicySettingReadsGroup;
   checkpoint: PolicyCheckpointGroup;
   dreamSettings: PolicyDreamSettingsGroup;
+  boardSettings: PolicyBoardSettingsGroup;
   upkeepSettings: PolicyUpkeepSettingsGroup;
   diagnosticSettings: PolicyDiagnosticSettingsGroup;
 }
@@ -326,7 +346,7 @@ export type PolicyGroupsOf<K extends PolicyGroupName> = (
   ? I
   : never;
 
-/** The policy handle: twelve operation groups and close. */
+/** The policy handle: thirteen operation groups and close. */
 export interface PolicyHandle {
   settings(): Promise<PolicySettingsGroup>;
   permissions(): Promise<PolicyPermissionsGroup>;
@@ -338,6 +358,7 @@ export interface PolicyHandle {
   settingReads(): Promise<PolicySettingReadsGroup>;
   checkpoint(): Promise<PolicyCheckpointGroup>;
   dreamSettings(): Promise<PolicyDreamSettingsGroup>;
+  boardSettings(): Promise<PolicyBoardSettingsGroup>;
   upkeepSettings(): Promise<PolicyUpkeepSettingsGroup>;
   diagnosticSettings(): Promise<PolicyDiagnosticSettingsGroup>;
   /** The operations a later module takes from the caller, loaded on demand. */
@@ -661,6 +682,8 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
       const loadModule = () => Promise.all([import("./load.ts"), import("./settings-source.ts")]);
       return load(loadModule, ([loadOps, source]) => {
         return {
+          loadBrainConfig: guard(loadOps.loadBrainConfig),
+          loadInstallBlockSafe: guard(loadOps.loadInstallBlockSafe),
           loadIntegrityConfigSafe: guard(loadOps.loadIntegrityConfigSafe),
           readBrainSettingsFromStore: guard(source.readBrainSettingsFromStore),
           readSettingsInStore: guard(loadOps.brainSettingsFromStore),
@@ -683,6 +706,18 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
           resolveGuardrails: guard(guardrails.resolveGuardrails),
         };
       });
+    },
+
+    async boardSettings(): Promise<PolicyBoardSettingsGroup> {
+      const loadModule = () =>
+        Promise.all([import("./settings-write.ts"), import("./settings-names.ts")]);
+      return load(loadModule, ([writeOps, names]) => ({
+        setBrainSetting: guard(writeOps.setStoreBrainSetting),
+        unsetBrainSetting: guard(writeOps.unsetStoreBrainSetting),
+        writeStoreSettingEntries: guard(writeOps.writeStoreSettingEntries),
+        storeSettingEntriesPrivate: guard(writeOps.storeSettingEntriesPrivate),
+        BrainSettingError: names.BrainSettingError,
+      }));
     },
 
     async upkeepSettings(): Promise<PolicyUpkeepSettingsGroup> {

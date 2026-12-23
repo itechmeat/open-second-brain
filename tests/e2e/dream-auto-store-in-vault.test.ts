@@ -21,6 +21,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { openDream } from "../../src/core/dream/index.ts";
 import type { DreamAgentCommand } from "../../src/core/dream/queue/agent-config.ts";
 import { recordDreamAgentVerification } from "../../src/core/dream/queue/agent-verified.ts";
 import { assertDreamOwner } from "../../src/core/dream/owner/gate.ts";
@@ -50,6 +51,9 @@ import {
   sessionStart,
   type Machine,
 } from "./fixtures/update-machine.ts";
+import { VIEW_WRITER_ON_CREATE } from "../helpers/view-writer.ts";
+
+const { claimDreamOwnerOnCreate } = await openDream().creation();
 
 const DEVICE = "dev-vault-a";
 const FAKE_AGENT = join(import.meta.dir, "..", "helpers", "fake-dream-agent.ts");
@@ -138,7 +142,11 @@ async function ownedMachine(): Promise<Owned> {
   const configPath = m.env["OPEN_SECOND_BRAIN_CONFIG"]!;
 
   asMachine(m, () => {
-    const created = ensureBrainStore({ configPath, dreamOwnerFor: { vault: m.vault } });
+    const created = ensureBrainStore({
+      ...VIEW_WRITER_ON_CREATE,
+      configPath,
+      dreamOwnerFor: { vault: m.vault, claimDreamOwnerOnCreate },
+    });
     expect(created.root).toBe(join(m.vault, STORE_VAULT_DIR));
     try {
       assertDreamOwner(m.vault, { live: true, place: testPlace(configPath) });

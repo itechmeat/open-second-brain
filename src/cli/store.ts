@@ -50,6 +50,8 @@ import {
   StoreRootInsideVaultError,
 } from "../core/store/store-paths.ts";
 import { newUlid } from "../core/store/ulid.ts";
+import { openTopics } from "../core/topics/index.ts";
+import type { ViewWriterRole } from "../core/view/index.ts";
 import { claimViewWriter } from "../core/view/writer.ts";
 import { isStoreOnly } from "../core/store/store-only.ts";
 import { CliError, parseFlags } from "./argparse.ts";
@@ -149,6 +151,7 @@ async function cmdStoreInit(argv: ReadonlyArray<string>): Promise<number> {
 
   // Loaded before the store is made: nothing loads between its first and last write.
   const { claimDreamOwnerOnCreate } = await openDream().creation();
+  const viewWriterRole = await openTopics().viewWriter();
   try {
     const { root } = resolveConfiguredStoreRoot(configPath);
     const result = initStoreEngine(
@@ -160,7 +163,7 @@ async function cmdStoreInit(argv: ReadonlyArray<string>): Promise<number> {
     // claim is a no-op once a writer is known.
     const viewWriter =
       result.status === "created" || result.created.includes("shared")
-        ? claimOnCreate(root, result.partitions, configPath)
+        ? claimOnCreate(root, result.partitions, configPath, viewWriterRole)
         : null;
     // The dream owner is claimed by the same run, for a new brain only: a
     // vault that still holds a legacy tree is an existing brain (design D5).
@@ -253,6 +256,7 @@ function claimOnCreate(
   root: string,
   partitions: ReadonlyArray<StorePartition>,
   configPath: string | undefined,
+  role: ViewWriterRole,
 ): { claimed: boolean; device: string | null; message: string } {
   // The claim is a settings record, and settings live in `shared`.
   if (!partitions.includes("shared")) {
@@ -283,7 +287,7 @@ function claimOnCreate(
       nextRecordId: (physicalMs) => newUlid(physicalMs),
     });
     try {
-      const claim = claimViewWriter(store, { agent: resolveAgentName(configPath) });
+      const claim = claimViewWriter(store, { agent: resolveAgentName(configPath), role });
       return claim.claimed
         ? { claimed: true, device, message: `This machine (${device}) renders the human view.` }
         : { claimed: false, device, message: `The human view is rendered by ${claim.writer}.` };

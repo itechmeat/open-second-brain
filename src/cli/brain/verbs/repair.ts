@@ -20,7 +20,11 @@
  * worker by itself (`run --worker`); a person never needs to.
  */
 
-import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
+import {
+  VIEW_PASS_HOST,
+  viewRenderBoard,
+  viewRenderPulse,
+} from "../../../core/maintenance/pulse-operations.ts";
 import { defaultConfigPath, resolveVault } from "../../../core/config.ts";
 import { repairsOff } from "../../../core/repairs/kill-switch.ts";
 import { readBackoffs, readJournal } from "../../../core/repairs/local-state.ts";
@@ -38,14 +42,56 @@ import {
   runRepairWorker,
 } from "../../../core/repairs/start.ts";
 import { undoRepairs, UndoSelectionError } from "../../../core/repairs/undo.ts";
-import { runAutoViewPass } from "../../../core/view/auto-render.ts";
 import { fail, ok, okJson, parse, resolveBrainAgent, usageError } from "../helpers.ts";
+import type { BoardPageStep } from "../../../core/pulse/index.ts";
+import type {
+  ViewAutoGroup,
+  ViewBoardOperations,
+  ViewPulseOperations,
+  ViewRuleOperations,
+  ViewTopicOperations,
+} from "../../../core/view/index.ts";
+import { collectBetweenSteps } from "../../../core/runtime/collect-garbage.ts";
+import { runAutoTransition } from "../../../core/store-migration/auto-transition.ts";
+
+/** What an automatic pass of the human view takes beside the operations of the other modules. */
+const VIEW_PORTS = {
+  host: VIEW_PASS_HOST,
+  steps: { importLateWrites: runAutoTransition, collectGarbage: collectBetweenSteps },
+};
 
 const USAGE =
   "usage: o2b brain repair status [--json]\n" +
   "       o2b brain repair run [--dry-run] [--rule <id>] [--json]\n" +
   "       o2b brain repair undo (--run <id> | --rule <id>) [--target <target>] [--dry-run] [--json]\n" +
   "       o2b brain repair withdraw <rule> [--json]";
+
+/**
+ * The pages of a repair pass, best effort: an operation this command left
+ * out of the pass is named on standard error, and the repairs go on.
+ */
+function renderPages(
+  view: ViewAutoGroup,
+  boards: { readonly pulse: ViewPulseOperations; readonly board: ViewBoardOperations },
+  rules: ViewRuleOperations,
+  topics: ViewTopicOperations,
+  configPath: string | undefined,
+  boardPage: BoardPageStep | null,
+): void {
+  try {
+    view.runAutoViewPass({
+      ...VIEW_PORTS,
+      ...boards,
+      rules,
+      topics,
+      trigger: "worker",
+      configPath,
+      boardPage,
+    });
+  } catch (err) {
+    process.stderr.write(`the human view could not be rendered: ${(err as Error).message}\n`);
+  }
+}
 
 function printReport(report: RunReport): void {
   ok(`${report.dry ? "dry run" : "run"} ${report.runId}`);
@@ -144,17 +190,23 @@ export async function cmdBrainRepair(argv: string[]): Promise<number> {
         // The detached worker a session start runs; quiet, never fails.
         // The board page step is loaded before the worker, which renders
         // synchronously; the pass itself loads nothing.
-        const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(config);
+        const boards = { pulse: await viewRenderPulse(), board: await viewRenderBoard() };
+        const boardPage = await boards.pulse.boardPage.load(config);
+        const rules = await (
+          await import("../../../core/rules/index.ts")
+        )
+          .openRules()
+          .personRules();
+        const topics = await (
+          await import("../../../core/topics/index.ts")
+        )
+          .openTopics()
+          .groups("fold", "pages", "viewWriter");
+        const view = await (await import("../../../core/view/index.ts")).openView().auto();
         runRepairWorker({
           configPath: config,
           vault: resolveVault(config),
-          render: () =>
-            void runAutoViewPass({
-              pulse: PULSE_VIEW_OPERATIONS,
-              trigger: "worker",
-              configPath: config,
-              boardPage,
-            }),
+          render: () => renderPages(view, boards, rules, topics, config, boardPage),
         });
         return 0;
       }
@@ -173,19 +225,21 @@ export async function cmdBrainRepair(argv: string[]): Promise<number> {
       }
       // The board page step is loaded before the worker, which renders
       // synchronously; the pass itself loads nothing.
-      const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(config);
+      const boards = { pulse: await viewRenderPulse(), board: await viewRenderBoard() };
+      const boardPage = await boards.pulse.boardPage.load(config);
+      const rules = await (await import("../../../core/rules/index.ts")).openRules().personRules();
+      const topics = await (
+        await import("../../../core/topics/index.ts")
+      )
+        .openTopics()
+        .groups("fold", "pages", "viewWriter");
+      const view = await (await import("../../../core/view/index.ts")).openView().auto();
       const worker = runRepairWorker({
         configPath: config,
         vault: resolveVault(config),
         costs: ["instant", "background", "agent"],
         ...(rule !== undefined ? { only: rule } : {}),
-        render: () =>
-          void runAutoViewPass({
-            pulse: PULSE_VIEW_OPERATIONS,
-            trigger: "worker",
-            configPath: config,
-            boardPage,
-          }),
+        render: () => renderPages(view, boards, rules, topics, config, boardPage),
       });
       if (worker.status !== "ran" || worker.report === undefined) {
         return fail(

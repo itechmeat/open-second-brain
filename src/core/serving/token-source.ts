@@ -24,10 +24,10 @@ import {
   hasAnyAgentTokenAt,
   resolveAgentForTokenAt,
   tokenMapReadPath,
-} from "../brain/secrets/token-store.ts";
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+} from "../brain/secrets/index.ts";
+import type { OwnerProtection } from "../paths/index.ts";
 
-export { DEVICE_TOKEN_FILE, deviceTokenStorePath } from "../brain/secrets/device-token-path.ts";
+export { DEVICE_TOKEN_FILE, deviceTokenStorePath } from "../brain/secrets/index.ts";
 
 /** What the token map is read for. */
 export interface TokenSourceContext {

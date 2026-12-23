@@ -43,7 +43,7 @@ import { basename, join, posix, relative, resolve, sep } from "node:path";
 import type { FrontmatterMap } from "../../types.ts";
 import { parseFrontmatter } from "../../vault.ts";
 import { BRAIN_LOG_REL, BRAIN_ROOT_REL } from "../../brain/path-constants.ts";
-import { resolveNotePathIn, withConfigFile } from "../../paths/index.ts";
+import { resolveNotePathIn } from "../../paths/index.ts";
 import {
   MEMORY_FOLDERS,
   memoryFolderRel,
@@ -136,9 +136,8 @@ export function lifecycleStoreOnly(vault: string, configPath?: string): boolean 
  * write replaces the vault marker; the vault identity guard otherwise.
  */
 export function assertLifecycleWrite(vault: string, configPath?: string): void {
-  if (lifecycleStoreOnly(vault, configPath)) {
-    withConfigFile(configPath, () => assertStoreContentWrite(vault));
-  } else assertVaultIdentityForWrite(vault);
+  if (lifecycleStoreOnly(vault, configPath)) assertStoreContentWrite(vault, configPath);
+  else assertVaultIdentityForWrite(vault);
 }
 
 function toPosixRel(vault: string, abs: string): string {

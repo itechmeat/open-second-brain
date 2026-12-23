@@ -215,7 +215,7 @@ export function checkCheckpointStep(
   item: Planned,
   source: SessionIntakeSource,
   channel: BoardWriteChannel,
-  sessions?: SessionHost,
+  sessions: SessionHost,
 ): BoardEvidenceEntry | CaptureRefusal {
   if (channel !== "checkpoint" || item.kind !== "next-step" || item.quote !== item.title) {
     return checkedQuote(item, source, channel, sessions);
@@ -232,7 +232,7 @@ export function checkedQuote(
   item: Planned,
   source: SessionIntakeSource,
   channel: BoardWriteChannel,
-  sessions?: SessionHost,
+  sessions: SessionHost,
 ): BoardEvidenceEntry | CaptureRefusal {
   const roles = QUOTE_ROLES[item.kind] ?? ["user"];
   if (source.turns === null) {

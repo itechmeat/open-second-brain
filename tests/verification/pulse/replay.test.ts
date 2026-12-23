@@ -7,7 +7,7 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import { foldPulse, type FoldedItem, type PulseFold } from "../../../src/core/pulse/fold.ts";
+import { openPulse, type FoldedItem, type PulseFold } from "../../../src/core/pulse/index.ts";
 import { EnvelopeError } from "../../../src/core/store/envelope.ts";
 import {
   InvalidEnvelopeError,
@@ -18,6 +18,8 @@ import {
 } from "./dictionary.ts";
 import { callProblems, plannedCalls, replayTrace, type Fold, type FoldCall } from "./replay.ts";
 import { KEPT_DIR, readTraces, type Trace } from "./traces.ts";
+
+const { foldPulse } = await openPulse().fold();
 
 const KEPT = readTraces(KEPT_DIR);
 const trace = (name: string): Trace => {

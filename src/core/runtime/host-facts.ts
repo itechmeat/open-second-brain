@@ -30,9 +30,10 @@
  * `tests/core/architecture/import-cycles.test.ts` gates.
  */
 
-import { readdirSync, realpathSync, statSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 
+import { realPathOf } from "../fs/index.ts";
 import {
   INSTALL_TARGET_ID,
   SESSION_ADAPTER_ID,
@@ -41,6 +42,7 @@ import {
   type SessionAdapterId,
 } from "../paths/index.ts";
 
+export { realPathKeyLookup, realPathOf, realPathResolver } from "../fs/index.ts";
 export { INSTALL_TARGET_ID, INSTALL_TARGET_IDS, isInstallTargetId } from "../paths/index.ts";
 export type { InstallTargetId } from "../paths/index.ts";
 import {
@@ -380,74 +382,6 @@ const CODEX_SESSION_ROOTS: ReadonlyArray<SessionRootSpec> = Object.freeze(
     }),
   ),
 );
-
-/**
- * The real path of `path` when the file system can name one, else the path
- * as given.
- *
- * Exported because the session ledger's containment judgment
- * (`sessionLogKey` in `src/core/brain/sessions/discover.ts`) must compare
- * a log and a root by what they are on disk, not by their spelling - the
- * same rule the root dedup below applies. A second copy of the
- * try-realpath-else-as-given rule would be a second place for it to drift.
- */
-export function realPathOf(path: string): string {
-  try {
-    return realpathSync(path);
-  } catch {
-    return path;
-  }
-}
-
-/**
- * {@link realPathOf} that resolves each path once for the life of the
- * returned function: the lookups of one pass share it, so a key or a log
- * they all ask about costs one `realpath`.
- */
-export function realPathResolver(): (path: string) => string {
-  const known = new Map<string, string>();
-  return (path) => {
-    let real = known.get(path);
-    if (real === undefined) {
-      real = realPathOf(path);
-      known.set(path, real);
-    }
-    return real;
-  };
-}
-
-/**
- * A lookup among `keys`, paths recorded under whatever spelling, of the
- * key that counts for a log at `path`: the key equal to `path` itself, else
- * the first key whose real path is the path's (change session-log-profiles,
- * review round 1, finding 8; round 2, finding 16). A root this release
- * newly finds (a sibling profile folder) can win the spelling of a file an
- * older release recorded under another root's; the old key still counts
- * for it, and nothing is rewritten. The keys' real paths are taken on the
- * first miss only, each key once, through `realOf` (default
- * {@link realPathOf}; a {@link realPathResolver} shared by one pass's
- * lookups); a key that names nothing here resolves to itself, so it
- * matches no file. `undefined` when no key counts.
- */
-export function realPathKeyLookup(
-  keys: Iterable<string>,
-  realOf: (path: string) => string = realPathOf,
-): (path: string) => string | undefined {
-  const direct = new Set(keys);
-  let byReal: Map<string, string> | null = null;
-  return (path) => {
-    if (direct.has(path)) return path;
-    if (direct.size === 0) return undefined;
-    if (byReal === null) {
-      byReal = new Map();
-      for (const key of direct) {
-        const real = realOf(key);
-        if (!byReal.has(real)) byReal.set(real, key);
-      }
-    }
-    return byReal.get(realOf(path));
-  };
-}
 
 /**
  * `$CODEX_HOME` when the operator set one, else `~/.codex`.

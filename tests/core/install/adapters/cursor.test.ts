@@ -18,6 +18,7 @@ import { manifestPath, readManifest } from "../../../../src/core/install/manifes
 import { freezeVault, unfreezeVault } from "../../../../src/core/brain/policy/freeze.ts";
 import { VaultFrozenError } from "../../../../src/core/brain/freeze-marker.ts";
 import { InstallError } from "../../../../src/core/install/types.ts";
+import { loadInstallBlockSafe } from "../../../helpers/install-settings.ts";
 
 let vault: string;
 let home: string;
@@ -47,6 +48,7 @@ function makeEnv(now = new Date("2026-05-20T12:00:00.000Z")) {
     cwd: home,
     env: { VAULT_AGENT_NAME: "claude-vps", VAULT_TIMEZONE: "UTC" },
     now,
+    loadInstallBlockSafe,
   };
 }
 

@@ -6,7 +6,7 @@
  *  - Of the modules that import `board-names.ts`, `board-page.ts`,
  *    `board-notes.ts` or `board-base.ts`, only `board-family.ts` may call a
  *    `node:fs` write, rename or remove (it writes through `page-io.ts`).
- *  - `board-names.ts` is imported only by the importers the design has;
+ *  - `board-names.ts` of the board module is imported only by the importers the design has;
  *    `src/core/board/obsidian.ts` (task-board WP18) reads the family's names
  *    to find the vault board's page for `open` and writes nothing.
  *  - The page, note and base modules import nothing of `board-names.ts`.
@@ -16,7 +16,7 @@
  *    and into the vault root, is a family path, and an intake citing it is
  *    refused as `generated-source`.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
@@ -24,14 +24,18 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { intakeCandidates, INTAKE_GENERATED_SOURCE } from "../../../src/core/board/intake.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
-import { isBoardFamilyPath } from "../../../src/core/view/board-names.ts";
+import { openBoard } from "../../../src/core/board/index.ts";
 import { VIEW_DEFAULT_DIR } from "../../../src/core/view/constants.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { item, quote } from "../board/fixtures/intake.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { seedSetting, seedTopicRecord } from "./fixtures/seed.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
+
+const { isBoardFamilyPath } = await openBoard().names();
 
 const ROOT = resolve(import.meta.dir, "..", "..", "..");
 const SRC = join(ROOT, "src");
@@ -66,9 +70,7 @@ function importsOf(file: string): string[] {
 
 const FAMILY_MODULES = [
   "src/core/board/board-names.ts",
-  ...["board-names.ts", "board-page.ts", "board-notes.ts", "board-base.ts"].map(
-    (name) => `src/core/view/${name}`,
-  ),
+  ...["board-page.ts", "board-notes.ts", "board-base.ts"].map((name) => `src/core/view/${name}`),
 ];
 
 /** `node:fs` calls that write, rename or remove. */
@@ -90,32 +92,23 @@ describe("the static census", () => {
     expect(writers.filter((file) => file !== "src/core/view/board-family.ts")).toEqual([]);
   });
 
-  test("board-names.ts is imported only by the family and the doctor's board check", () => {
-    const importers = all.filter((file) =>
-      importsOf(file).includes("src/core/view/board-names.ts"),
-    );
-    expect(importers).toEqual(
-      ["src/core/brain/doctor/board-check.ts", "src/core/view/board-family.ts"].toSorted(),
-    );
-  });
-
-  test("the board module's board-names.ts is imported only by the board files and the view path", () => {
+  test("the board module's board-names.ts is imported only by files of the board", () => {
     const importers = all.filter((file) =>
       importsOf(file).includes("src/core/board/board-names.ts"),
     );
     expect(importers).toEqual(
       [
+        // The door names its two family types; its opener loads the names on demand.
+        "src/core/board/index.ts",
         // Reads the vault board page's names for `open`; never writes (see above).
         "src/core/board/obsidian.ts",
         "src/core/board/provenance.ts",
-        "src/core/view/board-names.ts",
       ].toSorted(),
     );
   });
 
   test("the page, note and base modules import nothing of board-names.ts", () => {
-    for (const file of FAMILY_MODULES.slice(2).filter((f) => existsSync(join(ROOT, f)))) {
-      expect(importsOf(file)).not.toContain("src/core/view/board-names.ts");
+    for (const file of FAMILY_MODULES.slice(1).filter((f) => existsSync(join(ROOT, f)))) {
       expect(importsOf(file)).not.toContain("src/core/board/board-names.ts");
     }
   });
@@ -144,7 +137,10 @@ function rendered(prefix: string, atRoot: boolean): { e: StoreEnv; written: stri
   claimViewWriter(store, { agent: "t", now });
   const pass = () =>
     runViewPass(store, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
+      rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: view,
       vault: null,
       agent: "t",
@@ -176,7 +172,13 @@ function expectGenerated(e: StoreEnv, note: string): void {
     e.vault,
     { kind: "note", note },
     [item("App step", [quote("App step", null, "user")])],
-    { channel: "queue", agent: "dream-agent", readable: () => true, boardHost: BOARD_HOST },
+    {
+      source: OWN_STORE,
+      channel: "queue",
+      agent: "dream-agent",
+      readable: () => true,
+      boardHost: BOARD_HOST,
+    },
   );
   expect(answer.refused?.reason).toBe(INTAKE_GENERATED_SOURCE);
 }

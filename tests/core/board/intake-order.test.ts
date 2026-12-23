@@ -14,6 +14,8 @@ import * as fs from "node:fs";
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { boardStoreWith } from "../../../src/core/maintenance/board-store.ts";
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { BOARD_NEEDS_PRIVATE } from "../../../src/core/board/constants.ts";
 import { expireInbox } from "../../../src/core/board/expire.ts";
 import {
@@ -29,12 +31,13 @@ import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { STORE_IDENTITY_FILE } from "../../../src/core/store/constants.ts";
 import { StoreIdentityError } from "../../../src/core/store/store-open.ts";
 import * as streamRead from "../../../src/core/store/read/stream-read.ts";
-import * as viewTarget from "../../../src/core/view/target.ts";
+import * as hostConfig from "../../../src/core/config.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { item, quote, transcriptPath, writeClaudeTranscript } from "./fixtures/intake.ts";
 import { treeState } from "./fixtures/projection.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 
 let env: StoreEnv | undefined;
 let lockedDir: string | null = null;
@@ -46,6 +49,7 @@ afterEach(() => {
 });
 
 const queue: IntakeContext = {
+  source: OWN_STORE,
   channel: "queue",
   agent: "dream-agent",
   readable: () => true,
@@ -112,7 +116,7 @@ describe("the intake (review finding 5)", () => {
       spyOn(boardRead, "configuredBoardStore"),
       spyOn(boardRead, "lookAtConfiguredBoardStore"),
       spyOn(provenance, "generatedSourceReason"),
-      spyOn(viewTarget, "configuredViewTargetDir"),
+      spyOn(hostConfig, "configuredViewTargetDir"),
       spyOn(streamRead, "readStreamRecords"),
     ];
     const files = spyFs();
@@ -137,12 +141,12 @@ describe("the intake (review finding 5)", () => {
     const { note, session, paths } = sources(e);
     const before = treeState(e.storeRoot);
     // This device's state folder of the store, where the board's HTML page lives.
-    const look = boardRead.lookAtConfiguredBoardStore(e.configPath);
+    const look = boardRead.lookAtConfiguredBoardStore(boardStoreWith(e.configPath, BOARD_FOLD));
     const deviceState = "store" in look ? look.store?.deviceStateDir : undefined;
     expect(typeof deviceState).toBe("string");
     const readers = [
       spyOn(provenance, "generatedSourceReason"),
-      spyOn(viewTarget, "configuredViewTargetDir"),
+      spyOn(hostConfig, "configuredViewTargetDir"),
       spyOn(streamRead, "readStreamRecords"),
       spyOn(boardWrite, "writeBoardRecords"),
     ];
@@ -178,14 +182,16 @@ describe("the intake (review finding 5)", () => {
     env = makeStoreEnv("o2b-intake-order-view-");
     const e = env;
     const { note } = sources(e);
-    const store = boardRead.configuredBoardStore(e.configPath)!;
+    const store = boardRead.configuredBoardStore(boardStoreWith(e.configPath, BOARD_FOLD))!;
     // A machine config that is a folder cannot be read (`discoverConfig` refuses it).
     const unreadable = join(e.parent, "config-folder");
     mkdirSync(unreadable);
     const before = treeState(e.storeRoot);
     const answer = intakeCandidates(e.vault, note, renewFrom(note), {
+      ...BOARD_FOLD,
       ...queue,
       store,
+      source: undefined,
       configPath: unreadable,
     });
     expect({ reason: answer.refused?.reason, written: answer.written }).toEqual({
@@ -208,7 +214,9 @@ describe("the expiry (review finding 5)", () => {
     ];
     const files = spyFs();
     try {
-      const answer = withPrivateWithheld(true, () => expireInbox(e.vault, Date.now()));
+      const answer = withPrivateWithheld(true, () =>
+        expireInbox(e.vault, Date.now(), { source: OWN_STORE, boardHost: BOARD_HOST }),
+      );
       expect(answer).toEqual({ expired: [], deferred: [], refused: "local-only" });
       expect(files.calls()).toEqual([]);
       for (const spy of stores) expect(spy).toHaveBeenCalledTimes(0);
@@ -227,7 +235,9 @@ describe("the expiry (review finding 5)", () => {
       spyOn(boardWrite, "writeBoardRecords"),
     ];
     try {
-      expect(expireInbox(e.vault, Date.now())).toEqual({
+      expect(
+        expireInbox(e.vault, Date.now(), { source: OWN_STORE, boardHost: BOARD_HOST }),
+      ).toEqual({
         expired: [],
         deferred: [],
         refused: "needs-private",
@@ -250,7 +260,9 @@ describe("a store that exists and cannot be inspected is not 'no store' (lead ru
     expect(() => intakeCandidates(e.vault, note, renewFrom(note), queue)).toThrow(
       StoreIdentityError,
     );
-    expect(() => expireInbox(e.vault, Date.now())).toThrow(StoreIdentityError);
+    expect(() =>
+      expireInbox(e.vault, Date.now(), { source: OWN_STORE, boardHost: BOARD_HOST }),
+    ).toThrow(StoreIdentityError);
     expect(treeState(e.storeRoot)).toEqual(before);
   });
 });
@@ -303,9 +315,13 @@ describe("a withheld note and an unresolvable device (ruling 8)", () => {
       process.env["O2B_DEVICE_ID"] = "not a device id";
       chmodSync(e.parent, 0o555);
       lockedDir = e.parent;
-      expect(Object.keys(boardRead.lookAtConfiguredBoardStore(e.configPath))).toEqual(["error"]);
+      expect(
+        Object.keys(boardRead.lookAtConfiguredBoardStore(boardStoreWith(e.configPath, BOARD_FOLD))),
+      ).toEqual(["error"]);
       expect(() => intakeCandidates(e.vault, note, renewFrom(note), queue)).toThrow();
-      expect(() => expireInbox(e.vault, Date.now())).toThrow();
+      expect(() =>
+        expireInbox(e.vault, Date.now(), { source: OWN_STORE, boardHost: BOARD_HOST }),
+      ).toThrow();
     },
   );
 });

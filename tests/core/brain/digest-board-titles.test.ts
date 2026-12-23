@@ -10,9 +10,12 @@
  * line (one line, control and format characters dropped, `<` and `>`
  * escaped) and loses its backticks.
  */
+import { TEST_DREAM } from "../../helpers/board-dream.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { runBoardDreamStep } from "../../../src/core/board/dream-step.ts";
 import { pendingDreamDigest } from "../../../src/core/delivery/digest-brief.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
@@ -21,6 +24,9 @@ import { cmdBrainMorningBrief } from "../../../src/cli/brain/verbs/morning-brief
 import { DAY, dreamEnv, onDay, T0, type DreamEnv } from "../board/fixtures/dream.ts";
 import { card, writeSource } from "../board/fixtures/projection.ts";
 import { briefThrough, resourceThrough, verbOutput } from "./fixtures/board-briefs.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 let env: DreamEnv | undefined;
 afterEach(() => {
@@ -48,6 +54,9 @@ function hostileBoard(prefix: string): { d: DreamEnv; ids: string[] } {
     return card(d.e.vault, title);
   });
   runBoardDreamStep({
+    topics: BOARD_TOPICS,
+    dream: TEST_DREAM,
+    boardHost: BOARD_HOST,
     place: testPlace(),
     vault: d.e.vault,
     store: d.store(),
@@ -101,7 +110,9 @@ function sectionOf(text: string): string[] {
 describe("a quiet question's title is data (review of WP12, ruling 4)", () => {
   test("the session-start notice: the titles inside one fence, then one keep line per card that holds its identity only", () => {
     const { d, ids } = hostileBoard("o2b-quiet-titles-notice-");
-    const notice = pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local);
+    const notice = pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local, {
+      source: OWN_STORE,
+    });
     expect(notice?.text.split("\n")).toEqual([
       "Quiet cards on the board: 3 (keep, defer or close each)",
       ...fence(ids),

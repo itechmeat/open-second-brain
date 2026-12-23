@@ -6,12 +6,11 @@
  * stores exactly that edit as the owner's records, so the next render
  * shows the page as edited. A truncated file stays refused.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { applyLargeEdit, isLargeEdit, keptLargeEdit } from "../../../src/core/view/accept.ts";
+import { isLargeEdit } from "../../../src/core/view/accept.ts";
 import { catchUp, partitionRecords } from "../../../src/core/view/catch-up.ts";
 import { sharedPreferences } from "../../../src/core/view/pages.ts";
 import {
@@ -19,10 +18,16 @@ import {
   type ViewPassOptions,
   type ViewPassReport,
 } from "../../../src/core/view/render.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
+import { clockFilePath } from "../../../src/core/store/clock-store.ts";
+import { StoreClockDamagedError } from "../../../src/core/store-engine/index.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import { treeEntries } from "../../helpers/vault-digest.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedPreference } from "./fixtures/seed.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import { applyLargeEdit, keptLargeEdit } from "../../helpers/view-topics.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 const MON = Date.UTC(2026, 10, 2, 9, 0, 0);
 let clock = MON + 5 * 86_400_000;
@@ -49,7 +54,10 @@ afterEach(() => m.cleanup());
 function pass(hooks?: ViewPassOptions["hooks"]): ViewPassReport {
   clock += 1000;
   return runViewPass(a, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
+    rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -128,6 +136,22 @@ describe("a kept large edit is accepted once", () => {
     expect(() =>
       applyLargeEdit(a, "about-me.md", found.id, { agent: "owner", vault: null, now }),
     ).toThrow();
+  });
+
+  test("over a damaged clock it is refused by name before its text is stored, and applies once the clock reads again", () => {
+    deleteMost();
+    const found = keptLargeEdit(a, "about-me.md", now);
+    if (!isLargeEdit(found)) throw new Error(found.reason);
+    const clockPath = clockFilePath(a.deviceStateDir, a.device);
+    const saved = readFileSync(clockPath, "utf8");
+    writeFileSync(clockPath, "half a clo");
+    const before = treeEntries(m.root("dev-a"));
+    const apply = () =>
+      applyLargeEdit(a, "about-me.md", found.id, { agent: "owner", vault: null, now });
+    expect(apply).toThrow(StoreClockDamagedError);
+    expect(treeEntries(m.root("dev-a"))).toEqual(before);
+    writeFileSync(clockPath, saved);
+    expect(apply().id).toBe(found.id);
   });
 
   test("a newer edit of the page since makes the refused one stale", () => {

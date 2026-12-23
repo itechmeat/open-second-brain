@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9250229 bytes
-# Maximum unpacked size: 31751140 bytes
+# Maximum packed size: 9312522 bytes
+# Maximum unpacked size: 32019766 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -33,6 +33,7 @@ hooks/lib/board-receipt.ts
 hooks/lib/board-session.ts
 hooks/lib/context-events.ts
 hooks/lib/detect.ts
+hooks/lib/device-audit-dir.ts
 hooks/lib/hook-vault.ts
 hooks/lib/host-context-ceiling.ts
 hooks/lib/hygiene-digest-state.ts
@@ -122,7 +123,6 @@ skills/schema-author/SKILL.md
 src/cli/advisory-rail.ts
 src/cli/aider.ts
 src/cli/argparse.ts
-src/cli/bootstrap/index.ts
 src/cli/bootstrap/receipt.ts
 src/cli/bootstrap/run.ts
 src/cli/bootstrap/targets.ts
@@ -494,7 +494,6 @@ src/core/board/capture.ts
 src/core/board/check.ts
 src/core/board/constants.ts
 src/core/board/departure.ts
-src/core/board/dream-operations.ts
 src/core/board/dream-reads.ts
 src/core/board/dream-step.ts
 src/core/board/expire.ts
@@ -504,11 +503,14 @@ src/core/board/fold-index.ts
 src/core/board/fold-types.ts
 src/core/board/fold.ts
 src/core/board/heads.ts
+src/core/board/index.ts
 src/core/board/intake-join.ts
 src/core/board/intake.ts
 src/core/board/machine-settings.ts
+src/core/board/module.json
 src/core/board/normalise.ts
 src/core/board/obsidian.ts
+src/core/board/open.ts
 src/core/board/permissions.ts
 src/core/board/project-resolver.ts
 src/core/board/project.ts
@@ -520,7 +522,6 @@ src/core/board/quiet-notice-day.ts
 src/core/board/read.ts
 src/core/board/ready.ts
 src/core/board/records.ts
-src/core/board/regular-file.ts
 src/core/board/render-text.ts
 src/core/board/route-candidates.ts
 src/core/board/route-completion.ts
@@ -531,7 +532,6 @@ src/core/board/session-paths.ts
 src/core/board/show-answer.ts
 src/core/board/show.ts
 src/core/board/slices.ts
-src/core/board/state-destination.ts
 src/core/board/triggers.ts
 src/core/board/why.ts
 src/core/board/write.ts
@@ -776,7 +776,6 @@ src/core/brain/policy/blocks/storage.ts
 src/core/brain/policy/blocks/temporal.ts
 src/core/brain/policy/blocks/vault-scope.ts
 src/core/brain/policy/blocks/write-binding.ts
-src/core/brain/policy/board-settings.ts
 src/core/brain/policy/config-exports.ts
 src/core/brain/policy/defaults.ts
 src/core/brain/policy/destructive-sites.ts
@@ -1267,7 +1266,7 @@ src/core/install/host-kinds.ts
 src/core/install/host-probe.ts
 src/core/install/hygiene/hardcoded-paths.ts
 src/core/install/hygiene/scan-repo.ts
-src/core/install/identity.ts
+src/core/install/index.ts
 src/core/install/init-store.ts
 src/core/install/init.ts
 src/core/install/installed-version.ts
@@ -1280,18 +1279,18 @@ src/core/install/launcher-entry-state.ts
 src/core/install/launcher-layout.ts
 src/core/install/managed-block.ts
 src/core/install/manifest.ts
+src/core/install/module.json
+src/core/install/open.ts
 src/core/install/opencode-plugin-asset.ts
 src/core/install/origin.ts
 src/core/install/ownership-measure.ts
 src/core/install/ownership.ts
-src/core/install/payload-equals.ts
 src/core/install/payload-host.ts
 src/core/install/payload.ts
 src/core/install/pretool-host-backup.ts
 src/core/install/pretool-orient.ts
 src/core/install/registry.ts
 src/core/install/rules-block.ts
-src/core/install/semver.ts
 src/core/install/session-paths.ts
 src/core/install/settings.ts
 src/core/install/types.ts
@@ -1305,6 +1304,8 @@ src/core/integrity/safeguard.ts
 src/core/integrity/stamp.ts
 src/core/integrity/swept-read.ts
 src/core/lock-wait-allowance.ts
+src/core/maintenance/board-dream-work.ts
+src/core/maintenance/board-store.ts
 src/core/maintenance/dependency-tree.ts
 src/core/maintenance/detached-launcher.ts
 src/core/maintenance/ensure-current.ts
@@ -1391,7 +1392,9 @@ src/core/project-history/git/ingest.ts
 src/core/project-history/git/reader.ts
 src/core/project-history/git/repo-root.ts
 src/core/project-history/git/store.ts
+src/core/project-history/index.ts
 src/core/project-history/note-history.ts
+src/core/project-history/open.ts
 src/core/project-history/partner/codegraph-health.ts
 src/core/project-history/partner/codegraph-report.ts
 src/core/project-history/partner/codegraph.ts
@@ -1407,14 +1410,19 @@ src/core/pulse/change-values.ts
 src/core/pulse/checkpoint-plan.ts
 src/core/pulse/constants.ts
 src/core/pulse/details-blocks.ts
+src/core/pulse/dispatcher-host.ts
 src/core/pulse/fold.ts
 src/core/pulse/format.ts
 src/core/pulse/group-order.ts
 src/core/pulse/handler.ts
+src/core/pulse/host-facts.ts
 src/core/pulse/i18n.ts
 src/core/pulse/identity.ts
+src/core/pulse/index.ts
 src/core/pulse/language-rule.ts
 src/core/pulse/listing.ts
+src/core/pulse/model-operations.ts
+src/core/pulse/module.json
 src/core/pulse/move-fold.ts
 src/core/pulse/move-plan.ts
 src/core/pulse/move.ts
@@ -1423,6 +1431,7 @@ src/core/pulse/name-rule.ts
 src/core/pulse/notice-rule.ts
 src/core/pulse/notice-rules.ts
 src/core/pulse/numbers.ts
+src/core/pulse/open.ts
 src/core/pulse/outcomes.ts
 src/core/pulse/outdated-facts.ts
 src/core/pulse/outdated-marks.ts
@@ -1432,6 +1441,7 @@ src/core/pulse/project-name-read.ts
 src/core/pulse/project-names.ts
 src/core/pulse/project-order.ts
 src/core/pulse/projects.ts
+src/core/pulse/quote-operations.ts
 src/core/pulse/read.ts
 src/core/pulse/records.ts
 src/core/pulse/rename.ts
@@ -1443,6 +1453,7 @@ src/core/pulse/seen-plan.ts
 src/core/pulse/seen.ts
 src/core/pulse/sentences.ts
 src/core/pulse/session-block.ts
+src/core/pulse/settings-operations.ts
 src/core/pulse/snapshot.ts
 src/core/pulse/text-shape.ts
 src/core/pulse/tokens.ts
@@ -1500,8 +1511,6 @@ src/core/rules/gates/repair-key.ts
 src/core/rules/gates/role-tokens.ts
 src/core/rules/gates/view-board.ts
 src/core/rules/gates/view-guard.ts
-src/core/rules/gates/view-names.ts
-src/core/rules/gates/view-paths.ts
 src/core/rules/index.ts
 src/core/rules/lessons-promotion.ts
 src/core/rules/lessons.ts
@@ -1579,6 +1588,7 @@ src/core/runtime/permission-warnings.ts
 src/core/runtime/platform-dirs.ts
 src/core/runtime/process-alive.ts
 src/core/runtime/process-identity.ts
+src/core/runtime/pulse-command.ts
 src/core/runtime/quote-check-modes.ts
 src/core/runtime/run-program.ts
 src/core/runtime/secret-invocation.ts
@@ -1810,6 +1820,7 @@ src/core/serving/http.ts
 src/core/serving/index.ts
 src/core/serving/json-rpc.ts
 src/core/serving/load-transports.ts
+src/core/serving/module.json
 src/core/serving/scopes.ts
 src/core/serving/serving-types.ts
 src/core/serving/shared-socket.ts
@@ -2237,7 +2248,6 @@ src/core/view/auto-render.ts
 src/core/view/board-base.ts
 src/core/view/board-escape.ts
 src/core/view/board-family.ts
-src/core/view/board-names.ts
 src/core/view/board-notes.ts
 src/core/view/board-page.ts
 src/core/view/catch-up.ts
@@ -2249,12 +2259,15 @@ src/core/view/dream-view-step.ts
 src/core/view/edit-merge.ts
 src/core/view/edit-record.ts
 src/core/view/i18n.ts
+src/core/view/index.ts
 src/core/view/lane-view-pages.ts
 src/core/view/line-diff.ts
+src/core/view/module.json
+src/core/view/open.ts
 src/core/view/page-io.ts
-src/core/view/page-path.ts
 src/core/view/page-stats.ts
 src/core/view/pages.ts
+src/core/view/ports.ts
 src/core/view/project-hubs.ts
 src/core/view/pulse-page.ts
 src/core/view/pulse-render.ts
@@ -2262,15 +2275,12 @@ src/core/view/recover.ts
 src/core/view/render.ts
 src/core/view/retire.ts
 src/core/view/rule-pages.ts
-src/core/view/target.ts
 src/core/view/topic-edits.ts
 src/core/view/topic-held.ts
 src/core/view/topic-pages.ts
 src/core/view/topic-show.ts
-src/core/view/vault-guard.ts
 src/core/view/view-links.ts
 src/core/view/view-records.ts
-src/core/view/writer-fold.ts
 src/core/view/writer.ts
 src/mcp/argument-guard.ts
 src/mcp/artifact-store.ts

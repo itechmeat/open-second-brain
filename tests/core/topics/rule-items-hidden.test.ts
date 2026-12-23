@@ -13,7 +13,6 @@ import { appendRecord } from "../../../src/core/store/appender.ts";
 import { buildRecord } from "../../../src/core/store/envelope.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
-import { runTopicShowWithPage } from "../../../src/core/view/topic-show.ts";
 import { TOPIC_QUESTION_KIND } from "../../../src/core/topics/constants.ts";
 import { closedQuestions } from "../../../src/core/topics/decide-operations.ts";
 import type { TopicCandidate } from "../../../src/core/topics/candidates.ts";
@@ -23,6 +22,7 @@ import type { Fleet } from "../store-migration/fixtures/fleet.ts";
 import { seedTopicRecord } from "../view/fixtures/seed.ts";
 import { closedFixture } from "./fixtures/closed-fixture.ts";
 import { switchedMachine } from "./fixtures/record-project.ts";
+import { runTopicShowWithPage } from "../../helpers/view-topics.ts";
 
 const T0 = Date.UTC(2026, 11, 1, 9);
 

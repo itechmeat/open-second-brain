@@ -37,19 +37,19 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS * 3);
 
 /** The resolved files each route loads in a fresh process on this head. */
 const HEAD_PINS = {
-  noteMove: 622,
-  sessionSubmit: 399,
-  sessionApprove: 395,
-  panelSubmit: 395,
-  scanInline: 449,
-  applyMarkers: 397,
-  pendingList: 397,
-  pendingListNotes: 376,
-  pendingApply: 387,
-  pendingPreview: 382,
-  pendingReject: 381,
-  pendingSignal: 402,
-  dedupApply: 374,
+  noteMove: 610,
+  sessionSubmit: 388,
+  sessionApprove: 384,
+  panelSubmit: 384,
+  scanInline: 438,
+  applyMarkers: 386,
+  pendingList: 387,
+  pendingListNotes: 366,
+  pendingApply: 378,
+  pendingPreview: 373,
+  pendingReject: 371,
+  pendingSignal: 392,
+  dedupApply: 365,
 } as const;
 
 /**
@@ -241,7 +241,7 @@ describe("the routes that load the operations of the notes files at their demand
     expectWithinPin("pendingListNotes", trace.files.length);
   });
 
-  test("brain pending resolves a page without the rules handle, and a preview without the ledger", () => {
+  test("brain pending opens the rules for the view folder guard of an apply alone, and a preview without the ledger", () => {
     for (const [name, verb, status, extra] of [
       ["pendingPreview", "apply", "would-apply", ["--dry-run"]],
       ["pendingApply", "apply", "applied", []],
@@ -253,7 +253,9 @@ describe("the routes that load the operations of the notes files at their demand
       expect(trace.exitCode).toBe(0);
       expect(JSON.parse(trace.stdout)).toMatchObject({ status });
       console.log(`brain pending ${verb} ${extra.join(" ")}: ${trace.files.length} files`);
-      expect(trace.files).not.toContain(RULES_DOOR);
+      // An applied page asks whether its target lies in the view folder.
+      expect(trace.files.includes(RULES_DOOR)).toBe(verb === "apply");
+      expect(trace.files).not.toContain(SIGNAL_READER);
       expect(trace.files.includes(DECISION_LEDGER)).toBe(name !== "pendingPreview");
       expectWithinPin(name, trace.files.length);
       expect(trace.files.length).toBeLessThanOrEqual(BASE_FIGURES[name]);

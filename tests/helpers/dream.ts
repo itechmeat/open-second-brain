@@ -1,9 +1,9 @@
 /** Test adapter for the dream entry: live passes receive the production host record. */
+import { TEST_BOARD } from "./board-dream.ts";
 import { testTopicStep } from "./topic-operations.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
+import { VIEW_PASS_HOST } from "../../src/core/maintenance/pulse-operations.ts";
 import * as real from "../../src/core/dream/dream.ts";
 import { dreamPassHost } from "../../src/core/upkeep/maintenance/dream-pass-steps.ts";
-import { BOARD_HOST } from "../../src/core/install/board-host.ts";
 import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
 import { loadedBoardPageStep } from "./board-page-step.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
@@ -11,6 +11,8 @@ import { testPlace } from "./dream-place.ts";
 import { testRulePolicy } from "./rule-policy.ts";
 import { testDreamOperations } from "./dream-operations.ts";
 import type { DreamHost, DreamOptions, DreamRunSummary } from "../../src/core/dream/dream-types.ts";
+import { DREAM_GROUPS } from "./view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "./pulse-operations.ts";
 
 export const { DreamPreviewReadableError, shouldGateRetireFromConfirmed } = real;
 export type { DreamOptions, DreamRunSummary, DreamWarning } from "../../src/core/dream/dream.ts";
@@ -37,9 +39,12 @@ export function dream(
       (resolved.dryRun === true
         ? undefined
         : dreamPassHost(
-            BOARD_HOST,
-            PULSE_VIEW_OPERATIONS,
+            TEST_BOARD,
+            VIEW_PULSE,
+            VIEW_BOARD,
+            VIEW_PASS_HOST,
             loadedBoardPageStep(),
+            DREAM_GROUPS,
             testTopicStep,
             collectBetweenSteps,
           )),

@@ -2,13 +2,13 @@
  * Shared CLI utilities used across subcommand modules.
  */
 
+import { readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
 import { resolveVault } from "../core/config.ts";
-import { isViewPageFile, ViewPageWriteError } from "../core/fs-atomic.ts";
-import { isPathInsideResolved } from "../core/fs/index.ts";
-import { landingPath } from "../core/path-safety.ts";
-import { configuredViewTargetDirWith } from "../core/paths/index.ts";
+import { isViewPageFile, isViewPageText, ViewPageWriteError } from "../core/fs-atomic.ts";
+import { isPathInsideResolved, landingPath } from "../core/fs/index.ts";
+import { configuredViewTargetDirWith, LEGACY_VIEW_DEFAULT_DIR } from "../core/paths/index.ts";
 import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
 import { CliError } from "./argparse.ts";
 import type {
@@ -270,12 +270,22 @@ function namesMarkdown(path: string): boolean {
   return MARKDOWN_FILE_RE.test(basename(path).replace(/\p{Default_Ignorable_Code_Point}/gu, ""));
 }
 
+/** Whether the file at `path` has a second name and holds a page of the human view. */
+function isHardLinkToViewPage(path: string): boolean {
+  try {
+    return statSync(path).nlink > 1 && isViewPageText(readFileSync(path, "utf8"));
+  } catch {
+    return false; // absent, or the write itself says what stands in its way
+  }
+}
+
 /**
  * Refuse a destination the caller named (an export's `--out`) when it is a
  * page of the human view, present or missing, or, with `folder`, a folder
  * of the view: the view would read the export as the owner's edit. A file
  * that is no Markdown page, by its own name or the one a link leads to, is
- * none of the view's inputs and is not judged. `holds` names the folders an
+ * none of the view's inputs and is not judged, unless it is a second name of
+ * a page. `holds` names the folders an
  * export makes in its destination: each is judged as the destination is.
  * `configPath` is the machine config the command was given, if any.
  */
@@ -291,6 +301,12 @@ export async function assertDestinationOutsideView(
   const path = resolve(destination);
   const host = processDirsEnv();
   if (kind === "file") {
+    if (isHardLinkToViewPage(path)) {
+      throw new CliError(
+        `${destination} is a link to a page of the human view, which the export would overwrite; ` +
+          "name another destination",
+      );
+    }
     const places = [path, landingPath(path)];
     if (!places.some(namesMarkdown)) return;
     // Where the path lands first: that names the page, not a link to it.
@@ -301,7 +317,6 @@ export async function assertDestinationOutsideView(
     // folder had before, needs no page name to be judged.
     const view = configuredViewTargetDirWith(host, configPath);
     if (view === null) return;
-    const { LEGACY_VIEW_DEFAULT_DIR } = await import("../core/view/constants.ts");
     const folders = [view, join(dirname(view), LEGACY_VIEW_DEFAULT_DIR)];
     if (!folders.some((folder) => isPathInsideResolved(path, folder, host.platform))) return;
   }
