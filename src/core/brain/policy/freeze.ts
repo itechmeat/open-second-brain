@@ -118,7 +118,7 @@ function logAfterChange(vault: string, entry: BrainLogEntry): string | null {
 }
 
 /**
- * Whose the marker is when the administrator sets it (`sudo` with the owner's
+ * Whose the marker is when the administrator sets it (run from the owner's
  * home): the owner of the machine's state folder, or of the nearest folder
  * above it that is there. Not of a folder below it, which an earlier freeze by
  * the administrator may have made. The folders made for the marker stay the
@@ -219,8 +219,8 @@ export function unfreezeVault(vault: string, opts: UnfreezeVaultOptions): Unfree
     if (code === "EACCES" || code === "EPERM") {
       throw new Error(
         `this user may not remove ${frozenMarkerPath(vault)}: its folder belongs to another ` +
-          "user, as after a freeze set by the administrator. Lift the freeze with " +
-          "`sudo o2b brain unfreeze`",
+          "user, as after a freeze set by the administrator. Ask that user to lift the freeze " +
+          "with `o2b brain unfreeze`",
         { cause: err },
       );
     }
