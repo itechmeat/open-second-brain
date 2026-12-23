@@ -21,15 +21,16 @@ export type {
   TopicsWorkGroup,
   TopicsWritesGroup,
 } from "./open.ts";
-export {
-  TOPIC_ACTIONS,
-  TOPIC_MILESTONE_DONE_KIND,
-  TOPIC_RECORD_ACTION_KINDS,
-  TOPIC_STATUSES,
-  TOPIC_STREAM,
-} from "./constants.ts";
+export { TOPIC_ACTIONS, TOPIC_RECORD_ACTION_KINDS, TOPIC_STATUSES } from "./constants.ts";
 export type { TopicActionContext, TopicActionInput, TopicShowPage } from "./actions.ts";
-export type { TopicItemKind, TopicLogClass, TopicShownStatus, TopicStatus } from "./constants.ts";
+export type {
+  TopicItemKind,
+  TopicLogClass,
+  TopicMilestoneDoneKind,
+  TopicShownStatus,
+  TopicStatus,
+  TopicStream,
+} from "./constants.ts";
 export type { PrepareClosedQuestionsOptions, TopicPassOperations } from "./decide-auto.ts";
 export type { TopicPlanningOperations, TopicWorkOperations } from "./decide-questions.ts";
 export type { DecisionTitles } from "./decision-titles.ts";

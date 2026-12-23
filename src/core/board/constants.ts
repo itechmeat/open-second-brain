@@ -12,7 +12,7 @@
  * A leaf module: it loads no other file, so a command or tool table and a
  * hook read these names without the actions, the slices or the renderers.
  */
-import type * as topics from "../topics/index.ts";
+import type { TopicMilestoneDoneKind, TopicStream } from "../topics/index.ts";
 
 /** The store stream every board record is written to (design D1). */
 export const BOARD_STREAM = "board";
@@ -462,5 +462,5 @@ export const SESSION_BLOCK_MAX_CHARS = 480;
  * there does not compile here; the values are written out because most
  * readers of the board never open the topics.
  */
-export const TOPIC_STREAM: typeof topics.TOPIC_STREAM = "topics";
-export const TOPIC_MILESTONE_DONE_KIND: typeof topics.TOPIC_MILESTONE_DONE_KIND = "milestone-done";
+export const TOPIC_STREAM: TopicStream = "topics";
+export const TOPIC_MILESTONE_DONE_KIND: TopicMilestoneDoneKind = "milestone-done";

@@ -35,7 +35,14 @@ export const TOPICS_GROUPS: Readonly<
 /** The types of the door by the file that declares each. */
 export const TOPICS_TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
   "./actions.ts": ["TopicActionContext", "TopicActionInput", "TopicShowPage"],
-  "./constants.ts": ["TopicItemKind", "TopicLogClass", "TopicShownStatus", "TopicStatus"],
+  "./constants.ts": [
+    "TopicItemKind",
+    "TopicLogClass",
+    "TopicMilestoneDoneKind",
+    "TopicShownStatus",
+    "TopicStatus",
+    "TopicStream",
+  ],
   "./decide-auto.ts": ["PrepareClosedQuestionsOptions", "TopicPassOperations"],
   "./decide-questions.ts": ["TopicPlanningOperations", "TopicWorkOperations"],
   "./decision-titles.ts": ["DecisionTitles"],

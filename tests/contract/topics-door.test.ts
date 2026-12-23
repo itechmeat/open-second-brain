@@ -23,10 +23,8 @@ const UNIT = join(REPO, "src", "core", "topics");
 const DOOR = join(UNIT, "index.ts");
 const VALUES = [
   "./constants.ts TOPIC_ACTIONS",
-  "./constants.ts TOPIC_MILESTONE_DONE_KIND",
   "./constants.ts TOPIC_RECORD_ACTION_KINDS",
   "./constants.ts TOPIC_STATUSES",
-  "./constants.ts TOPIC_STREAM",
   "./open.ts openTopics",
 ];
 
