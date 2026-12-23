@@ -538,7 +538,7 @@ test.skipIf(CHMOD_CANNOT_DENY)(
     expect(readFileSync(locked, "utf8")).toBe(before);
     expect(result.rejected).toEqual(["Notes/Alpha.md"]);
     expect(result.unreadablePages).toEqual([
-      { path: "Notes/Alpha.md", reason: expect.stringContaining("cannot be read (EACCES)") },
+      { path: "Notes/Alpha.md", reason: expect.stringContaining("could not be read (EACCES)") },
     ]);
     expect(result.created).toEqual(["Notes/Beta.md"]);
   },

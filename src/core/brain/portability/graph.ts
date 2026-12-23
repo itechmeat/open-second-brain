@@ -24,12 +24,9 @@ import {
   EXCLUDED_DIRS,
   extractWikilinks,
   FrontmatterEditError,
-  HeldPageUnreadableError,
-  keepHeldFields,
   listVaultPages,
   matchFrontmatterBlock,
   parseFrontmatter,
-  readPageToReplace,
   parseFrontmatterText,
   readPageForEdit,
   writeEditedPage,
@@ -161,7 +158,7 @@ export interface GraphImportResult {
   readonly rejected: string[];
   /** Those of `rejected` that are pages of the human view, each with why. */
   readonly viewPages: Array<{ readonly path: string; readonly reason: string }>;
-  /** Those of `rejected` whose page exists and could not be read before an overwrite, each with why. */
+  /** Those of `rejected` whose page an overwrite could not read or change without a loss, each with why. */
   readonly unreadablePages: Array<{ readonly path: string; readonly reason: string }>;
 }
 
@@ -324,13 +321,25 @@ function normalizedTargets(targets: ReadonlyArray<string>): string[] {
   );
 }
 
-/** `stub` with the fields the page at `path` holds; its relations are the graph's. */
-function heldBeside(path: string, stub: FrontmatterMap): FrontmatterMap {
-  const [held] = readPageToReplace(path);
-  const relations = Object.keys(held).filter(
-    (key) => extractFrontmatterRelations({ [key]: "x" }).length > 0,
+/**
+ * Give the page at `path` the title, relations and text of the graph, in its
+ * own text: every other field stays as written, block text, nested values and
+ * comments included. Relation names come from the bundle, so one outside the
+ * known vocabulary never replaces a field the page holds.
+ */
+function overwritePage(path: string, stub: FrontmatterMap, body: string): void {
+  const raw = readPageForEdit(path);
+  const [held] = parseFrontmatterText(raw);
+  const isRelation = (key: string): boolean => relationFromFrontmatterField(key) !== null;
+  const gone = Object.keys(held).filter(isRelation);
+  const given = Object.entries(stub).filter(
+    ([key]) => key === "title" || isRelation(key) || !Object.hasOwn(held, key),
   );
-  return keepHeldFields(held, stub, relations);
+  const changes = {
+    ...Object.fromEntries(gone.map((key) => [key, null])),
+    ...Object.fromEntries(given),
+  };
+  writeEditedPage(path, raw, editFrontmatterText(raw, changes, body, true));
 }
 
 /** The vault map readers and the settings operations the import reads from its caller. */
@@ -491,23 +500,23 @@ export function importVaultGraph(
     // A graph node carries links and relations only: what the page itself
     // declares (its reservation, owner and own keys) is not the graph's to
     // drop when it is overwritten either.
-    let meta: FrontmatterMap;
-    try {
-      meta = exists ? heldBeside(path, stub) : stub;
-    } catch (err) {
-      if (!(err instanceof HeldPageUnreadableError)) throw err;
-      result.rejected.push(node.path); // left as it is
-      result.unreadablePages.push({
-        path: node.path,
-        reason: `the page exists and cannot be read (${err.code}), so it was left as it is`,
-      });
+    if (exists) {
+      try {
+        overwritePage(path, stub, body);
+        result.overwritten.push(node.path);
+      } catch (err) {
+        if (!(err instanceof FrontmatterEditError)) throw err;
+        result.rejected.push(node.path);
+        result.unreadablePages.push({
+          path: node.path,
+          reason: `${err.message}, so it was left as it is`,
+        });
+      }
       continue;
     }
     mkdirSync(dirname(path), { recursive: true });
-    writeFrontmatterAtomic(path, meta, body, { overwrite: true, vaultForRelativePath: vault });
-
-    if (!exists) result.created.push(node.path);
-    else result.overwritten.push(node.path);
+    writeFrontmatterAtomic(path, stub, body, { overwrite: true, vaultForRelativePath: vault });
+    result.created.push(node.path);
   }
 
   return result;
