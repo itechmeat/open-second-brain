@@ -577,19 +577,39 @@ describe("produceRollupWork", () => {
     expect(next).toMatchObject({ house_key: "kept", mood: "changed" });
   });
 
-  test.each<[string, string, FrontmatterMap, string, string]>([
-    ["a person limited", "mood: calm", { visibility: "team" }, "visibility: public", "team"],
-    ["the earlier answer limited", "visibility: team", {}, "mood: calm", "team"],
-    ["the earlier answer limited anew", "visibility: team", {}, "visibility: public", "public"],
+  test.each<[string, string, FrontmatterMap, string, FrontmatterMap[string]]>([
     [
-      "the next answer reserves",
+      "the note's limit, when the answer gives none",
+      "mood: calm",
+      { visibility: "team" },
+      "",
+      "team",
+    ],
+    ["the earlier answer's limit too", "visibility: team", {}, "", "team"],
+    ["what both name", "visibility: [team, staff]", {}, "visibility: team", ["team"]],
+    [
+      "no reader where they share none",
+      "mood: calm",
+      { visibility: "team" },
+      "visibility: public",
+      ["private"],
+    ],
+    [
+      "the answer's limit, where the note's names nothing",
+      "mood: calm",
+      { visibility: "" },
+      "visibility: team",
+      "team",
+    ],
+    [
+      "the reservation of the answer",
       "mood: calm",
       { visibility: "team" },
       "visibility: private",
-      "private",
+      ["private"],
     ],
-  ])("a note %s is read by those it names", (_who, first, added, second, visibility) => {
-    const answer = (field: string): string => `kind: rollup\n${field}`;
+  ])("a note answered again keeps %s", (_what, first, added, second, visibility) => {
+    const answer = (field: string): string => `kind: rollup\n${field}`.trimEnd();
     expect(answeredAgain(answer(first), added, answer(second))["visibility"]).toEqual(visibility);
   });
 

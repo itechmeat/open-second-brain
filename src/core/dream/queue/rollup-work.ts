@@ -30,6 +30,11 @@ import type { FrontmatterMap } from "../../types.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import { formatFrontmatter, keepHeldFields, parseFrontmatterText } from "../../vault.ts";
+import {
+  pageVisibility,
+  REMOTE_DENY_VISIBILITY_TOKEN,
+  strictestVisibility,
+} from "../../paths/index.ts";
 import type { StorePartition } from "../../store/constants.ts";
 import { isPrivateFrontmatter } from "../../store/private-page.ts";
 import { readPreferences, readRetired } from "../../store/read/preferences.ts";
@@ -138,23 +143,18 @@ function apply(
       held = existing;
     }
   }
-  // An answer never lifts the reservation of the note it replaces, and one
-  // the note declares itself stays as it is written.
-  const given = earlierAnswer(held, context);
+  // An answer never widens who reads the note it replaces: a reservation the
+  // note declares stays as it is written, and of two limits the stricter holds.
   const answered: FrontmatterMap = { ...authored };
-  const declared = held["visibility"];
-  if (declared !== undefined && isPrivateFrontmatter({ visibility: declared })) {
-    answered["visibility"] = declared;
+  const [limits, given] = [pageVisibility(held), pageVisibility(authored)];
+  if (limits.includes(REMOTE_DENY_VISIBILITY_TOKEN)) {
+    answered["visibility"] = held["visibility"]!;
   } else if (isPrivate || isPrivateFrontmatter(held)) {
     answered["visibility"] = "private";
-  } else if (
-    declared !== undefined &&
-    !sameField(given, "visibility", declared) &&
-    !isPrivateFrontmatter(authored)
-  ) {
-    answered["visibility"] = declared;
+  } else if (limits.length > 0 && given.length > 0) {
+    answered["visibility"] = [...strictestVisibility(limits, given)];
   }
-  const fields = keepHeldFields(withoutEarlierAnswer(held, given), answered);
+  const fields = keepHeldFields(withoutEarlierAnswer(held, context), answered);
   if (inStore) {
     writeLanePage(vault, abs, fields, body, {
       overwrite: true,
@@ -168,30 +168,23 @@ function apply(
   return [target];
 }
 
-/** The fields of the answer that wrote the note, none when it is not known. */
-function earlierAnswer(held: FrontmatterMap, context: DreamWorkContext): FrontmatterMap {
-  const writer = held["written_by_item"];
-  if (typeof writer !== "string") return {};
-  const text = readDreamWork(context.store).items.get(writer)?.answer?.text;
-  return text === undefined ? {} : parseFrontmatterText(text)[0];
-}
-
-/** Whether `given` holds `key` with this very value. */
-function sameField(given: FrontmatterMap, key: string, value: unknown): boolean {
-  return Object.hasOwn(given, key) && JSON.stringify(given[key]) === JSON.stringify(value);
-}
-
 /**
- * `held` without the fields the earlier answer gave it: they describe the
- * text now replaced. A field a person added or changed stays, and so does
- * what limits who reads the note, whoever wrote it.
+ * `held` without the fields the answer that wrote the note gave it: they
+ * describe the text now replaced. A field a person added or changed stays,
+ * and so does what limits who reads the note, whoever wrote it.
  */
-function withoutEarlierAnswer(held: FrontmatterMap, given: FrontmatterMap): FrontmatterMap {
+function withoutEarlierAnswer(held: FrontmatterMap, context: DreamWorkContext): FrontmatterMap {
+  const writer = held["written_by_item"];
+  if (typeof writer !== "string") return held;
+  const text = readDreamWork(context.store).items.get(writer)?.answer?.text;
+  if (text === undefined) return held;
+  const [given] = parseFrontmatterText(text);
   return Object.fromEntries(
     Object.entries(held).filter(
       ([key, value]) =>
         key === "visibility" ||
-        !sameField(given, key, value) ||
+        !Object.hasOwn(given, key) ||
+        JSON.stringify(given[key]) !== JSON.stringify(value) ||
         isPrivateFrontmatter({ [key]: value }),
     ),
   );
