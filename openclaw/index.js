@@ -13054,6 +13054,32 @@ function parseFrontmatterTextWithNotices(raw, opts = {}) {
 function clipNoticeLine(line) {
   return line.length <= NOTICE_LINE_MAX ? line : line.slice(0, NOTICE_LINE_MAX) + NOTICE_LINE_ELLIPSIS;
 }
+function quotedNotes(meta) {
+  const { type, subject_a: a, subject_b: b } = meta;
+  return type === "tension" && typeof a === "string" && typeof b === "string" ? [a, b] : [];
+}
+function quotesReadable(meta, readable, declaring) {
+  return quotedNotes(meta).every((subject) => {
+    if (readable(subject))
+      return true;
+    const notes = declaring(subject);
+    return notes.length > 0 && notes.every(readable);
+  });
+}
+function declaredNoteIds(notes) {
+  const byId = new Map;
+  for (const { rel, meta } of notes) {
+    const id = typeof meta["id"] === "string" ? meta["id"].trim() : "";
+    if (id === "")
+      continue;
+    const held = byId.get(id);
+    if (held === undefined)
+      byId.set(id, [rel]);
+    else
+      held.push(rel);
+  }
+  return byId;
+}
 function listVaultPages(vaultDir, opts) {
   const skipDirs = new Set(opts.skipDirs ?? DEFAULT_SKIP_DIRS);
   const skipFiles = new Set((opts.skipFiles ?? DEFAULT_SKIP_FILES).map((f) => f.toLowerCase()));
@@ -13062,9 +13088,19 @@ function listVaultPages(vaultDir, opts) {
     sink: opts.notices,
     site: opts.site ?? LIST_VAULT_PAGES_SITE
   });
-  const pages = walked.filter((w) => isRemotelyReadable(w.unreadable ? UNMEASURABLE_PAGE_VISIBILITY : remoteDenyVisibilityTokens(w.page.metadata), opts.reach)).map((w) => w.page);
+  const readable = walked.filter((w) => isRemotelyReadable(w.unreadable ? UNMEASURABLE_PAGE_VISIBILITY : remoteDenyVisibilityTokens(w.page.metadata), opts.reach));
+  const pages = withQuotesReadable(vaultDir, walked, readable, opts.reach).map((w) => w.page);
   pages.sort((a, b) => COLLATOR.compare(a.title.toLowerCase(), b.title.toLowerCase()));
   return pages;
+}
+function withQuotesReadable(vaultDir, walked, kept, reach) {
+  const quotes = (w) => quotedNotes(w.page.metadata).length > 0;
+  if (isRemotelyReadable([REMOTE_DENY_VISIBILITY_TOKEN], reach) || !kept.some(quotes))
+    return kept;
+  const relOf = (w) => vaultRelative(w.page.path, vaultDir);
+  const shown = new Set(kept.filter((w) => !quotes(w)).map(relOf));
+  const ids = declaredNoteIds(walked.map((w) => ({ rel: relOf(w), meta: w.page.metadata })));
+  return kept.filter((w) => quotesReadable(w.page.metadata, (rel) => shown.has(rel), (id) => ids.get(id) ?? []));
 }
 function walk(root, dir, skipDirs, skipFiles, out, notices) {
   let entries;

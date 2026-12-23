@@ -81,6 +81,7 @@ import { resolveOwnerScopeDelivery } from "../../core/rules/preferences-collect.
 import {
   isPathOwnerVisible,
   isPathReadableAtReach,
+  quotedNotesReadable,
   type FrontmatterCache,
 } from "../../core/sources/provenance/reach-read.ts";
 import { listVaultNotePaths } from "../../core/vault.ts";
@@ -172,8 +173,9 @@ const PAGELESS_KINDS: ReadonlySet<string> = new Set([
  * lane entry that carries a source: it is shown when each page the source may
  * stand for is. Below local reach a source that has the form of a page and
  * names none that is there is withheld too: what the page said about its
- * reservation is gone with it, so it may have been reserved. A source of a
- * kind that names no page reserves nothing.
+ * reservation is gone with it, so it may have been reserved. The kind of a
+ * source excuses that one case: a session may have the name of a file. It is
+ * free text of the writer, so it never excuses a page that is there.
  */
 export function recordedRefShown(
   vault: string,
@@ -184,9 +186,9 @@ export function recordedRefShown(
   const sources = recordedSources(vault, readable, refs, reach);
   if (!reach.belowLocal) return sources.spelledShown;
   return (source, kind) => {
-    if (kind !== undefined && PAGELESS_KINDS.has(kind)) return true;
     const verdict = sources.verdict(source);
-    return verdict === "page" || verdict === "none";
+    if (verdict === "gone") return kind !== undefined && PAGELESS_KINDS.has(kind);
+    return verdict !== "withheld";
   };
 }
 
@@ -202,8 +204,9 @@ export function recordedRefShown(
  *
  * When no name of a link finds a page, it is asked once, as it was
  * written, where its record is now ({@link recordNow}), then which notes have
- * that name ({@link notesByName}; all of them must be shown), then whether it
- * has the form of a page at all ({@link hasPageForm}).
+ * that name ({@link notesByName}; all of them must be shown), then whether a
+ * looser reading of it names a note that is withheld ({@link looseNames}),
+ * then whether it has the form of a page at all ({@link pageForms}).
  *
  * What the names of one request are judged by (the state of the store, the
  * folders, the places links lead to) is worked out once and shared.
@@ -219,6 +222,7 @@ export function recordedSources(
   const lookAt = pageLooks(vault, scope);
   const named = vaultless ? () => [] : notesByName(vault);
   const formOf = pageForms(vault);
+  const vaultName = basename(resolve(vault));
   const shownAt = (rel: string): boolean =>
     (readable(rel) || lookAt(rel).nothing || (lookAt(rel).noFile && refs.visible(rel))) &&
     recordIdsAt(rel).every(refs.visible);
@@ -245,6 +249,9 @@ export function recordedSources(
       const notes = named(link.linked ? target.replace(/\.md$/iu, "") : target);
       if (notes.length > 0) return notes.every(shownAt) ? "page" : "withheld";
     }
+    // It can only withhold: the note it finds may be another one than was meant.
+    const loose = [...link.targets, ...link.forms].flatMap((name) => looseNames(name, vaultName));
+    if (!loose.flatMap(named).every(shownAt)) return "withheld";
     const pageLike = link.forms.some((name) => {
       // With no vault a path is judged as it is written.
       const places = vaultless ? [name] : placesOf(name);
@@ -434,6 +441,43 @@ function decoded(target: string): string {
   }
 }
 
+/** The addresses that open a file of this machine or a note of a vault. */
+const LOCAL_ADDRESS_RE = /^(?:file|obsidian):\/*/iu;
+/** The quotes, the brackets and the spaces around a name. */
+const WRAPPING_RE = /^[\p{Quotation_Mark}\x60<>\s]+|[\p{Quotation_Mark}\x60<>\s]+$/gu;
+/** What follows the name of a note file: a place, a remark or the closing quote. */
+const AFTER_NOTE_FILE_RE = /\.md(?![\p{L}\p{N}]).*$/isu;
+/** A place after a name without an extension: `: 10`, `(lines 3-5)`. */
+const REMARK_RE = /[:(][^/:()]*\)?$/u;
+
+/**
+ * The notes a name may stand for when it is read as a person would: out of
+ * its quotes and its escapes, without the place after it, and as a path from
+ * the folder of the vault wherever that folder is said to lie. One reading for
+ * every source; an address of the web names no note.
+ */
+function looseNames(name: string, vaultName: string): ReadonlyArray<string> {
+  let text = name.replace(WRAPPING_RE, "");
+  if (LOCAL_ADDRESS_RE.test(text)) {
+    const query = /[?&](?:file|path)=([^&#]*)/iu.exec(text);
+    text = query?.[1] ?? text.replace(LOCAL_ADDRESS_RE, "/");
+  } else if (ADDRESS_RE.test(text)) {
+    return [];
+  }
+  let path = posixForm(decoded(text)).replace(AFTER_NOTE_FILE_RE, "");
+  const remark = REMARK_RE.exec(path)?.[0];
+  if (remark !== undefined && /\d/u.test(remark)) path = path.slice(0, -remark.length);
+  path = path
+    .replace(/[#|^].*$/su, "")
+    .replace(WRAPPING_RE, "")
+    .replace(/^\/+|\/+$/gu, "");
+  const folders = path.split("/");
+  const inVault = folders.flatMap((folder, i) =>
+    folder.toLowerCase() === vaultName.toLowerCase() ? [folders.slice(i + 1).join("/")] : [],
+  );
+  return [path, ...inVault].filter((found) => found !== "");
+}
+
 /** What one look at a name in the vault found. */
 interface PageLook {
   /**
@@ -509,8 +553,12 @@ const ADDRESS_RE = /^[a-z][a-z0-9+.-]+:/iu;
 const HOST_RE = /^(?:[a-z0-9-]+\.)+[a-z]{2,}\//iu;
 const NOTE_FILE_RE = /\.(?:md|mdx|markdown|txt)$/iu;
 const OTHER_FILE_RE = /\.[a-z][a-z0-9]{0,7}$/iu;
-/** The id of a rule, a signal, a decision, a source or an entity. */
-const RECORD_ID_RE = /^(?:pref|ret|sig|decision|src|ent)-[^\s/.]+$/u;
+/**
+ * The id of a rule or a signal, or of a decision, a source or an entity. The
+ * prefixes of the latter begin ordinary names too (`src-main`), so they need
+ * two words after them, as the id of a source or an entity has.
+ */
+const RECORD_ID_RE = /^(?:(?:pref|ret|sig)-[^\s/.]+|(?:decision|src|ent)-[^\s/.-]+-[^\s/.]+)$/u;
 
 const posixForm = (name: string): string => name.replaceAll("\\", "/");
 
@@ -548,25 +596,32 @@ const MOVING_FOLDERS: ReadonlyArray<string> = [
 /**
  * Where the rule or the signal `target` names is now: its record keeps the
  * id when it moves between the folders of the inbox, and a retired rule
- * changes `pref-` to `ret-`. `null` when none is found, and for a path
- * outside those folders, which only shares a file name with the record.
+ * changes `pref-` to `ret-`. The case it is written in does not matter. `null`
+ * when none is found, and for a path outside those folders, which only shares
+ * a file name with the record.
  */
 function recordNow(vault: string, target: string, scope: ArtifactRefScope): string | null {
   const path = posixForm(target);
   const slash = path.lastIndexOf("/");
-  if (slash >= 0 && !MOVING_FOLDERS.includes(path.slice(0, slash))) return null;
-  const id = path.slice(slash + 1).replace(/\.md$/iu, "");
-  if (!isBrainArtifactId(id)) return null;
-  const slug = stripBrainIdPrefix(id);
-  const ids = slug === id ? [id] : [id, `ret-${slug}`, `pref-${slug}`];
-  for (const candidate of ids) {
-    const rel = resolveArtifactRef(vault, candidate, scope);
-    if (rel !== null) return rel;
+  const folder = path.slice(0, Math.max(slash, 0)).toLowerCase();
+  if (slash >= 0 && !MOVING_FOLDERS.some((each) => each.toLowerCase() === folder)) return null;
+  const written = path.slice(slash + 1).replace(/\.md$/iu, "");
+  for (const id of new Set([written, written.toLowerCase()])) {
+    if (!isBrainArtifactId(id)) continue;
+    const slug = stripBrainIdPrefix(id);
+    const ids = slug === id ? [id] : [id, `ret-${slug}`, `pref-${slug}`];
+    for (const candidate of ids) {
+      const rel = resolveArtifactRef(vault, candidate, scope);
+      if (rel !== null) return rel;
+    }
   }
   return null;
 }
 
-/** The notes of a vault by name, walked once when a name is first asked for. */
+/**
+ * The notes of a vault by name, or by the end of their path, whatever the case;
+ * walked once when a name is first asked for.
+ */
 function notesByName(vault: string): (name: string) => ReadonlyArray<string> {
   const key = (name: string): string => name.normalize("NFC").toLowerCase();
   let index: Map<string, string[]> | undefined;
@@ -581,7 +636,10 @@ function notesByName(vault: string): (name: string) => ReadonlyArray<string> {
         else held.push(rel);
       }
     }
-    return index.get(key(name)) ?? [];
+    const asked = key(name);
+    const held = index.get(posix.basename(asked)) ?? [];
+    if (!asked.includes("/")) return held;
+    return held.filter((rel) => `/${key(rel)}`.endsWith(`/${asked}.md`));
   };
 }
 
@@ -753,17 +811,19 @@ function canonicalPaths(): (path: string) => string {
 /**
  * The predicate for one request, or `undefined` when it would withhold
  * nothing (local reach with the ownership gate off), so a reader that
- * skips work for an absent filter can be handed no filter at all.
+ * skips work for an absent filter can be handed no filter at all. A caller
+ * that asks about the notes a tension quotes itself says so (`asksQuotes`).
  */
 export function readableAtContextReachOrUndefined(
   ctx: ServerContext,
+  asksQuotes = false,
 ): ReadablePredicate | undefined {
   const reach = contextReach(ctx);
   const vault = contextVault(ctx);
   // A server with no vault is store-only: its record-lane pages are store
   // records, measured by the same frontmatter rules below; local reach
   // with the gate off withholds nothing.
-  if (vault === null) return vaultlessReadable(ctx, reach);
+  if (vault === null) return vaultlessReadable(ctx, reach, asksQuotes);
   const scope = resolveOwnerScopeDelivery(
     vault,
     ctx.agentName,
@@ -777,7 +837,7 @@ export function readableAtContextReachOrUndefined(
     // A path that leaves the vault names no page the caller could be
     // shown, and is answered before anything is read.
     pathIsInside(resolve(root, rel), root) &&
-    isPathReadableAtReach(ctx.vault, rel, reach, cache) &&
+    isPathReadableAtReach(ctx.vault, rel, reach, cache, [], asksQuotes) &&
     (scope === null || isPathOwnerVisible(ctx.vault, rel, scope, cache));
   const configPath = ctx.configPath ?? undefined;
   if (!lanePagesInStore(vault, configPath)) return inVault;
@@ -786,7 +846,13 @@ export function readableAtContextReachOrUndefined(
   // vault note, a `Brain/` file no lane keeps) is judged by the vault
   // rules. Containment is answered first, so a traversing path reads
   // nothing.
-  const lanes = storeLaneReadable(reach, scope, vault, configPath);
+  const lanes = storeLaneReadable(
+    reach,
+    scope,
+    vault,
+    configPath,
+    (meta) => asksQuotes || quotedNotesReadable(vault, meta, reach, cache),
+  );
   return (rel) => {
     const path = resolve(root, rel);
     if (!pathIsInside(path, root)) return false;
@@ -858,6 +924,7 @@ function underBrain(root: string, path: string): boolean {
 function vaultlessReadable(
   ctx: ServerContext,
   reach: TransportReach,
+  asksQuotes: boolean,
 ): ReadablePredicate | undefined {
   const scope = resolveOwnerScopeDelivery(
     null,
@@ -868,8 +935,14 @@ function vaultlessReadable(
   if (reach === TRANSPORT_REACH.local && scope === null) return undefined;
   const root = laneVaultRoot(null);
   const configPath = ctx.configPath ?? undefined;
-  const lanes = storeLaneReadable(reach, scope, root, configPath);
   const cache: FrontmatterCache = new Map();
+  const lanes = storeLaneReadable(
+    reach,
+    scope,
+    root,
+    configPath,
+    (meta) => asksQuotes || quotedNotesReadable(null, meta, reach, cache),
+  );
   return (rel) => {
     // A path that leaves the stand-in root names no record, and is
     // answered before anything is read.
@@ -889,7 +962,8 @@ function vaultlessReadable(
  * The rule over a record-lane page kept as a store record: the same
  * `visibility:` and owner rules the vault check applies to a page's
  * frontmatter, read from the record's fields, and - below local reach -
- * the partition the store holds the entry in. An entry the store holds in
+ * the partition the store holds the entry in and, for a tension, the notes
+ * it quotes (`quotedReadable`). An entry the store holds in
  * `private` is withheld whatever its fields say, so a caller below local
  * reach sees the same entry the reference view withholds. Only called once
  * the request withholds something (remote reach, or the ownership gate
@@ -902,6 +976,7 @@ function storeLaneReadable(
   scope: string | null,
   root: string,
   configPath: string | undefined,
+  quotedReadable: (meta: LanePage["frontmatter"]) => boolean,
 ): (page: LanePage) => boolean {
   const withheldByPartition = (path: string): boolean => {
     try {
@@ -916,6 +991,7 @@ function storeLaneReadable(
     if (reach !== TRANSPORT_REACH.local && withheldByPartition(page.path)) return false;
     return (
       isRemotelyReadable(remoteDenyVisibilityTokens(page.frontmatter), reach) &&
+      quotedReadable(page.frontmatter) &&
       (scope === null || isOwnerVisible(pageOwner(page.frontmatter), scope))
     );
   };
