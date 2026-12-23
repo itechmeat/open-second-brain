@@ -326,6 +326,10 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "isoDateAt",
       "isoSecondAt",
       "relativeAgeAt",
+      "compactRunStamp",
+      "isoDate",
+      "isoSecond",
+      "relativeAge",
       "resolveNotePathIn",
       "WRITE_LANE",
       "HARNESS_ID",
@@ -934,9 +938,9 @@ export const read = (note: NoteContext, time: TimeContext) => [note.vaultRoot, t
     codes: MISSING_EXPORT,
   },
   {
-    name: "private-default-clock",
-    source: `import { isoSecond } from ${pathsDoor};\nexport { isoSecond };`,
-    codes: MISSING_EXPORT,
+    name: "default-clock",
+    source: `import { isoSecond } from ${pathsDoor};\nexport const s = [isoSecond(), isoSecond(new Date(0))];`,
+    codes: [],
   },
   {
     name: "instant-omitted",

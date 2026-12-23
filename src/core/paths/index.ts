@@ -107,9 +107,13 @@ export {
   VALID_FROM_KEY,
   VALID_UNTIL_KEY,
   boundaryToMs,
+  compactRunStamp,
   fileAgeMs,
+  isoDate,
+  isoSecond,
   isValidAt,
   msToWholeDays,
+  relativeAge,
 } from "./time.ts";
 export type {
   ClassifyFreshnessTrendInput,

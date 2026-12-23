@@ -8,7 +8,8 @@
  * malformed root is refused before the filesystem is touched, so no
  * input resolves against the working directory, and a missing or
  * malformed instant is refused before a date is built, so no input reads
- * the clock. The legacy defaults stay with the legacy functions.
+ * the clock. The functions that read the clock when they get no date keep
+ * that default; the door exports them beside these.
  */
 
 import { resolveNotePath } from "./note-path.ts";
