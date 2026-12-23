@@ -188,9 +188,9 @@ export interface IngestDedupFilter {
   /**
    * May the reader see the source this ref names? A run with a refused
    * source then counts its readable ones alone, and one with none is no
-   * run; the limit counts the runs that remain. A run without a refused
-   * source keeps the exact figure it recorded, which also covers the
-   * sources past the tracked ones.
+   * run; the limit counts the runs that remain. A run of more sources than
+   * a record names counts its readable tracked ones alone too, because the
+   * others cannot be asked about.
    */
   readonly readable?: (ref: string) => boolean;
 }
@@ -229,8 +229,9 @@ export interface IngestDedupSourceRollup {
 
 export interface IngestDedupSummary {
   /**
-   * Set when the summary was taken for a reader: false once a source was
-   * refused, because the totals then cover the readable sources only.
+   * Set when the summary was taken for a reader: false once a run it counts
+   * is counted by its readable sources only. A run left out whole is as
+   * absent and sets nothing.
    */
   readonly totals_exact?: boolean;
   readonly total_records: number;
@@ -252,10 +253,12 @@ export function summarizeIngestDedup(
   const listed = listIngestDedupReports(vault, window).map((record) => {
     const all = readSourceMap(record.payload["by_source"]);
     const sources = readable === undefined ? all : all.filter(([ref]) => readable(ref));
-    return { record, sources, refused: sources.length < all.length };
+    const unnamed = numberOr0(record.payload["by_source_omitted"]) > 0;
+    const partial = readable !== undefined && (unnamed || sources.length < all.length);
+    return { record, sources, partial };
   });
   // Newest first here, so the limit keeps the newest runs the reader sees.
-  const shown = listed.filter((run) => !run.refused || run.sources.length > 0);
+  const shown = listed.filter((run) => !run.partial || run.sources.length > 0);
   const kept = limit === undefined ? shown : shown.slice(0, Math.max(0, Math.floor(limit)));
   const runs = kept.toSorted(
     ({ record: left }, { record: right }) =>
@@ -266,10 +269,10 @@ export function summarizeIngestDedup(
   const trend: IngestDedupTrendPoint[] = [];
   let totalExact = 0;
 
-  for (const { record, sources, refused } of runs) {
+  for (const { record, sources, partial } of runs) {
     const payload = record.payload;
     const surface = typeof payload["surface"] === "string" ? payload["surface"] : "unknown";
-    const exact = refused
+    const exact = partial
       ? sources.reduce((sum, [, count]) => sum + count, 0)
       : numberOr0(payload["exact_deduped"]);
     totalExact += exact;
@@ -301,7 +304,7 @@ export function summarizeIngestDedup(
     );
 
   return Object.freeze({
-    ...(readable === undefined ? {} : { totals_exact: !listed.some((run) => run.refused) }),
+    ...(readable === undefined ? {} : { totals_exact: !runs.some((run) => run.partial) }),
     total_records: trend.length,
     total_exact_deduped: totalExact,
     by_surface: Object.freeze(bySurface),
