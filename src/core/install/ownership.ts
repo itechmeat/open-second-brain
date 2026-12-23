@@ -853,14 +853,6 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
       "the command returns. Nothing durable is left outside the vault",
   ],
   [
-    "src/core/store-migration/state-migrate.ts",
-    "it reads the home directory once, as a REFUSAL: a destination equal to $HOME itself is " +
-      "rejected, because state scattered across a home directory stops being one tree an " +
-      "operator can move, back up or delete as a unit. It never builds a path under the home " +
-      "directory, and every location it does move comes from the declared state-surface " +
-      "inventory, whose rows are enumerated in their own census",
-  ],
-  [
     "src/core/board/dream-reads.ts",
     "it names this machine's home folder only as the host context of the session roots " +
       "`host-facts.ts` declares, as `discoverSessions` does, so the board's dream step can " +
@@ -962,6 +954,13 @@ export const SOURCES_INVISIBLE_TO_THE_SWEEP: ReadonlyMap<string, string> = new M
     "src/core/board/quiet-notice-day.ts",
     "writes and removes the quiet notice's day state under the per-store device state through " +
       "`deviceStateDirFor`, whose root the sweep resolves from the store",
+  ],
+  [
+    "src/core/store-migration/auto-state.ts",
+    "the state, lock, notice and worker log of the automatic migration sit below " +
+      "`storesStateDir(dirs)` from src/core/store/store-paths.ts, whose folders arrive from the " +
+      "caller and are built by src/core/paths/platform-dirs.ts, which IS swept, so no home or " +
+      "XDG token appears in this file's own source",
   ],
   [
     "src/core/view/auto-render.ts",
