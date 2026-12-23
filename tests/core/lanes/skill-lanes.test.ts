@@ -37,7 +37,13 @@ import {
   proceduralGraphPath,
   proceduralMemoryUsagePath,
 } from "../../../src/core/state/machine-state-paths.ts";
-import { procedurePath, skillProposalPendingPath } from "../../../src/core/brain/paths.ts";
+import {
+  procedurePath,
+  skillProposalAcceptedPath,
+  skillProposalPendingPath,
+  skillProposalRejectedPath,
+} from "../../../src/core/brain/paths.ts";
+import type { FrontmatterMap } from "../../../src/core/types.ts";
 import { withOperationPrivacy } from "../../../src/core/store/operation-scope.ts";
 import {
   laneEntryInPrivate,
@@ -426,7 +432,8 @@ describe("a reconcile that fails after the index", () => {
   });
 });
 
-test("a proposal the private partition holds reserves the procedure it becomes", () => {
+/** A pending proposal that the private partition holds, with `fields` added to its own. */
+function privateProposal(fields: FrontmatterMap): { vault: string; slug: string } {
   lane = makeLaneEnv("store");
   const { vault } = lane;
   seedCorePatterns(vault);
@@ -439,12 +446,27 @@ test("a proposal the private partition holds reserves the procedure it becomes",
   expect(page.frontmatter["visibility"]).toBeUndefined();
   // The change of a field moves the page, as an operation over a private input does.
   withOperationPrivacy(true, () =>
-    writeLanePage(vault, pending, { ...page.frontmatter, house_key: "kept" }, page.body, {
+    writeLanePage(vault, pending, { ...page.frontmatter, ...fields }, page.body, {
       overwrite: true,
     }),
   );
   expect(laneEntryInPrivate(vault, pending)).toBe(true);
+  return { vault, slug };
+}
+
+test.each<[string, FrontmatterMap]>([
+  ["by its partition alone", { house_key: "kept" }],
+  ["by its partition and its field", { visibility: ["private"] }],
+])("a proposal private %s reserves what an accept writes", (_how, fields) => {
+  const { vault, slug } = privateProposal(fields);
   acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { now: new Date("2026-06-01T12:10:00Z") });
   const procedure = readLanePage(vault, procedurePath(vault, slug))!;
   expect(procedure.frontmatter["visibility"]).toEqual(["private"]);
+  expect(laneEntryInPrivate(vault, skillProposalAcceptedPath(vault, slug))).toBe(true);
+});
+
+test("a rejected proposal stays in the private partition", () => {
+  const { vault, slug } = privateProposal({ house_key: "kept" });
+  rejectSkillProposal(vault, slug, SNAPSHOT_GATE, { note: "Not wanted." });
+  expect(laneEntryInPrivate(vault, skillProposalRejectedPath(vault, slug))).toBe(true);
 });

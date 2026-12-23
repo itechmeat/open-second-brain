@@ -77,6 +77,7 @@ import type { DestructiveSnapshotGate } from "../brain/types.ts";
 import { routeWrite } from "../store/store-write.ts";
 import { DUAL_WRITE_LEDGERS, ledgerRowRecord } from "../store/dual-write-records.ts";
 import { withPrivateShown } from "../store/caller-reach.ts";
+import { withOperationPrivacy } from "../store/operation-scope.ts";
 import { assertLaneWriteAtReach, journalWithheldAtReach } from "../store/lane-reach-guard.ts";
 import { discardableAcceptJournalPaths, recoverableAcceptJournals } from "./skill-accept-reach.ts";
 import { continuityPrivacyJudge, verifierRejectionIsPrivate } from "./skill-learn-reach.ts";
@@ -1260,9 +1261,12 @@ export function acceptSkillProposal(
     // What the procedure or skill says is what the proposal says: it is
     // reserved as the proposal is, by its fields or by the partition it
     // lives in, and a rewrite never lowers the reservation of its skill.
+    const pendingPrivate = laneEntryInPrivate(vault, pendingPath);
     const proposed = [
-      ...remoteDenyVisibilityTokens(fm),
-      ...(laneEntryInPrivate(vault, pendingPath) ? [REMOTE_DENY_VISIBILITY_TOKEN] : []),
+      ...new Set([
+        ...remoteDenyVisibilityTokens(fm),
+        ...(pendingPrivate ? [REMOTE_DENY_VISIBILITY_TOKEN] : []),
+      ]),
     ];
     const reserved =
       isRewrite && proposed.length > 0
@@ -1284,24 +1288,27 @@ export function acceptSkillProposal(
     writeSkillAcceptJournal(vault, journal);
 
     try {
-      writeLanePage(
-        vault,
-        acceptedPath,
-        {
-          ...fm,
-          status: "accepted",
-          version,
-          reviewed_at: now,
-          updated_at: now,
-          ...(opts.note ? { review_note: opts.note } : {}),
-          ...contract,
-        },
-        body,
-        {
-          overwrite: false,
-          existsErrorKind: "accepted skill proposal",
-          vaultForRelativePath: vault,
-        },
+      // The archived copy is a new entry: it follows the partition of the draft.
+      withOperationPrivacy(pendingPrivate, () =>
+        writeLanePage(
+          vault,
+          acceptedPath,
+          {
+            ...fm,
+            status: "accepted",
+            version,
+            reviewed_at: now,
+            updated_at: now,
+            ...(opts.note ? { review_note: opts.note } : {}),
+            ...contract,
+          },
+          body,
+          {
+            overwrite: false,
+            existsErrorKind: "accepted skill proposal",
+            vaultForRelativePath: vault,
+          },
+        ),
       );
 
       // Each stamp is adopted once it is written: a rollback after a stamp
@@ -2185,22 +2192,25 @@ export function rejectSkillProposal(
   const id = typeof fm["id"] === "string" ? fm["id"] : `prop-${slug}`;
   const rejectedPath = skillProposalRejectedPath(vault, slug);
 
-  writeLanePage(
-    vault,
-    rejectedPath,
-    {
-      ...fm,
-      status: "rejected",
-      reviewed_at: now,
-      updated_at: now,
-      review_note: opts.note,
-    },
-    body,
-    {
-      overwrite: false,
-      existsErrorKind: "rejected skill proposal",
-      vaultForRelativePath: vault,
-    },
+  // The archived copy is a new entry: it follows the partition of the draft.
+  withOperationPrivacy(laneEntryInPrivate(vault, pendingPath), () =>
+    writeLanePage(
+      vault,
+      rejectedPath,
+      {
+        ...fm,
+        status: "rejected",
+        reviewed_at: now,
+        updated_at: now,
+        review_note: opts.note,
+      },
+      body,
+      {
+        overwrite: false,
+        existsErrorKind: "rejected skill proposal",
+        vaultForRelativePath: vault,
+      },
+    ),
   );
 
   removeLanePage(vault, pendingPath, snapshotGate);
