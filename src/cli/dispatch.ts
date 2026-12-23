@@ -1742,6 +1742,8 @@ async function cmdUninstall(argv: string[]): Promise<number> {
     "remove-cli": { type: "boolean" },
   });
   const config = (flags["config"] as string | undefined) ?? defaultConfigPath();
+  // Loaded before the first removal, so a run that removed a service can report it.
+  const { planUninstall, renderPlan } = await import("./uninstall.ts");
   // The shared MCP processes of this install go first, with their sockets,
   // locks and logs (`./shared-update.ts`): drained, their watch module with
   // them, so the watch step below finds no service of theirs.
@@ -1774,7 +1776,6 @@ async function cmdUninstall(argv: string[]): Promise<number> {
     : null;
   // A service that still runs keeps its configuration: nothing machine-local
   // is removed under it, and the run exits non-zero.
-  const { planUninstall, renderPlan } = await import("./uninstall.ts");
   const plan = planUninstall({
     configPath: config,
     applyLocal: Boolean(flags["apply-local"]) && watch?.serviceStillRuns !== true,

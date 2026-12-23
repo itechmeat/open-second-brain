@@ -229,6 +229,15 @@ describe("an entry of install without the read of the install settings", () => {
     );
   });
 
+  test("the check of a written fallback file is refused, never a report on the file", async () => {
+    const run = fixture.hostRun(join(root, "copilot"));
+    const { defaultRegistry } = await import("../../src/core/install/registry.ts");
+    const copilot = defaultRegistry.get("copilot-cli")!;
+    fixture.install(copilot, run);
+    const { loadInstallBlockSafe: _left, ...env } = run.env;
+    expectMissing(await refusalOf(() => copilot.verify(env)), "loadInstallBlockSafe");
+  });
+
   test("a setting that cannot be read is still the error of its target", async () => {
     const run = fixture.hostRun(join(root, "broken"));
     const { runUpdate } = await import("../../src/core/install/update.ts");
