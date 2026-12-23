@@ -137,7 +137,7 @@ describe("o2b brain bank-export / bank-import", () => {
         env: { OPEN_SECOND_BRAIN_CONFIG: config },
       });
       chmodSync(page, 0o600);
-      expect(imp.stdout).toContain("rejected Locked.md: the page exists and cannot be read");
+      expect(imp.stdout).toContain("rejected Locked.md: the page could not be read (EACCES)");
       expect(readFileSync(page, "utf8")).toBe("---\nvisibility: private\n---\n\nmine\n");
     },
   );

@@ -5925,35 +5925,6 @@ var init_vault_unexaminable = __esm(() => {
   init_fs();
 });
 
-// src/core/record-path.ts
-function recordRelPathProblem(rel) {
-  if (typeof rel !== "string" || rel === "")
-    return "empty path";
-  if (/[\0\r\n]/.test(rel))
-    return "control character in path";
-  if (rel.includes("\\"))
-    return "backslash in path";
-  if (DRIVE_RE.test(rel))
-    return "drive prefix in path";
-  if (rel.startsWith("/"))
-    return "absolute path";
-  for (const segment of rel.split("/")) {
-    if (segment === "")
-      return "empty path segment";
-    if (/^[. ]+$/.test(segment))
-      return "dot segment in path";
-  }
-  return null;
-}
-function isRecordRelPath(rel) {
-  return recordRelPathProblem(rel) === null;
-}
-var DRIVE_RE;
-var init_record_path = __esm(() => {
-  init_path_safety();
-  DRIVE_RE = /^[A-Za-z]:/;
-});
-
 // src/core/store-engine/atomic.ts
 import { randomBytes as randomBytes3 } from "node:crypto";
 import {
@@ -11071,7 +11042,6 @@ function isDeviceSwitched(store, deviceId, dirs) {
 var DEVICE_SWITCHED_KIND = "device-switched", DEVICE_UNSWITCHED_KIND = "device-unswitched", MIGRATION_STREAM = "settings";
 var init_switch_facts = __esm(() => {
   init_constants();
-  init_record_path();
   init_device_retirement();
   init_envelope2();
   init_newest_records();
@@ -13954,6 +13924,35 @@ var init_dual_write_records = __esm(() => {
     queryDemand: "query-demand",
     recurrence: "recurrence"
   });
+});
+
+// src/core/record-path.ts
+function recordRelPathProblem(rel) {
+  if (typeof rel !== "string" || rel === "")
+    return "empty path";
+  if (/[\0\r\n]/.test(rel))
+    return "control character in path";
+  if (rel.includes("\\"))
+    return "backslash in path";
+  if (DRIVE_RE.test(rel))
+    return "drive prefix in path";
+  if (rel.startsWith("/"))
+    return "absolute path";
+  for (const segment of rel.split("/")) {
+    if (segment === "")
+      return "empty path segment";
+    if (/^[. ]+$/.test(segment))
+      return "dot segment in path";
+  }
+  return null;
+}
+function isRecordRelPath(rel) {
+  return recordRelPathProblem(rel) === null;
+}
+var DRIVE_RE;
+var init_record_path = __esm(() => {
+  init_path_safety();
+  DRIVE_RE = /^[A-Za-z]:/;
 });
 
 // src/core/store/lane-records.ts

@@ -35,7 +35,7 @@ src/core/brain/checkpoint-store.ts::writeCheckpointObject::atomicWriteFileSync	c
 src/core/brain/dedup-index-cache.ts::writeDedupIndexCache::atomicWriteFileSync	primitive	a helper of this machine's dedup-index cache: what it writes is the walk's directory state to the fixed cache path, and the read the scan lists is caller importSession's fact routing on another branch, which decides other writes and never feeds this cache write	1
 src/core/brain/derived-artifact.ts::writeDerivedArtifact::writeLaneText	no-lane-decision	-	1
 src/core/brain/doctor/discipline-check.ts::run::atomicWriteFileSync	no-lane-decision	-	1
-src/core/brain/doctor/repair.ts::apply::appendFileSync	call-record	the doctor repair appends its own interrupted-run marker to the file it repairs; no lane read decides it (the chain reads are the doctor answer's)	1
+src/core/brain/doctor/repair.ts::plan::appendFileSync	call-record	the doctor repair appends its own interrupted-run marker to the file it repairs; no lane read decides it (the chain reads are the doctor answer's)	1
 src/core/brain/exact-state.ts::clearExactState::rmSync	not-reachable	only the command line (cli/brain/verbs/state.ts) calls it; the MCP imports only the error type (tool-error-codes.ts)	1
 src/core/brain/exact-state.ts::writeExactState::atomicWriteFileSync	not-reachable	only the command line (cli/brain/verbs/state.ts) calls it; the MCP imports only the error type (tool-error-codes.ts)	1
 src/core/brain/gitignore-guard.ts::ensureVaultGitignoreEntries::atomicWriteFileSync	no-lane-decision	-	2

@@ -29,6 +29,7 @@ const upkeep = await openUpkeep().groups(
   "actions",
   "admission",
   "deadLetters",
+  "dreamSteps",
   "hygieneApply",
   "hygieneScan",
   "hygieneVerdicts",
@@ -504,5 +505,24 @@ describe("an upkeep entry refuses a missing member by name", () => {
         ),
       "buildLaneTasks requires the policy operation customTaskRunner from the caller",
     );
+  });
+
+  test("the host of a dream pass names the migration it lacks, written or not", async () => {
+    for (const writes of [false, true]) {
+      // eslint-disable-next-line no-await-in-loop
+      await expectRefusal(
+        () =>
+          upkeep.dreamPassHostFor(
+            {} as never,
+            {} as never,
+            configPath,
+            writes,
+            {} as never,
+            () => undefined,
+            undefined as never,
+          ),
+        "the host record of a dream pass requires the policy operation transition from the caller",
+      );
+    }
   });
 });
