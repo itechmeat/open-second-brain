@@ -651,9 +651,6 @@ const DOCTOR_ENTITY_ALIAS = "src/core/brain/doctor/entity-alias-verdicts.ts";
 /** The health remediation file the entry binds. */
 const HEALTH_REMEDIATION = "src/core/brain/doctor/health/remediation.ts";
 
-/** The doctor's dormant relocation shim. */
-const HEALTH_EDIT_HISTORY = "src/core/brain/health/edit-history.ts";
-
 /** A kernel file of the text module. */
 const TEXT_SIMILARITY = "src/core/brain/similarity.ts";
 
@@ -701,13 +698,7 @@ const REPAIR_BINDING_NAMES: ReadonlySet<string> = new Set([
 
 /** The files the design names as the planned doctor owner, frozen against the catalogue. */
 function isPlannedDoctorFile(path: string): boolean {
-  if (
-    path.startsWith(DOCTOR_DIR) ||
-    path.startsWith(HEALTH_DIR) ||
-    path.startsWith(parentDir(HEALTH_EDIT_HISTORY))
-  ) {
-    return true;
-  }
+  if (path.startsWith(DOCTOR_DIR) || path.startsWith(HEALTH_DIR)) return true;
   if (path === REPAIR_DRIVER) return true;
   const brainRoot = parentDir(DOCTOR_PROVIDER);
   const rest = path.slice(brainRoot.length);
@@ -1551,11 +1542,10 @@ describe("the doctor rule on the source tree", () => {
     expect(forwarders.map(({ from, to }) => ({ from, to }))).toEqual([]);
   });
 
-  test("the dormant relocation shims among the doctor's files are listed apart, and nothing imports them", () => {
-    const dormant = [...sourceDoctorTree.shims.keys()].filter(isPlannedDoctorFile);
-    expect(dormant).toEqual([HEALTH_EDIT_HISTORY]);
+  test("no relocation shim remains among the doctor's files, and nothing imports the old folder", () => {
+    expect([...sourceDoctorTree.shims.keys()].filter(isPlannedDoctorFile)).toEqual([]);
     const importers = sourceDoctorTree.graph.edges.filter(
-      (edge) => !edge.external && dormant.includes(edge.to),
+      (edge) => !edge.external && edge.to.startsWith("src/core/brain/health/"),
     );
     expect(importers.map(({ from, to }) => ({ from, to }))).toEqual([]);
   });

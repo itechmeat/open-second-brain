@@ -59,7 +59,6 @@
 {"rule":"L4","file":"src/core/brain/claude-memory-parser.ts","count":1}
 {"rule":"L4","file":"src/core/brain/claude-memory-paths.ts","count":1}
 {"rule":"L4","file":"src/core/brain/config-template.ts","count":1}
-{"rule":"L4","file":"src/core/brain/content-hash.ts","count":1}
 {"rule":"L4","file":"src/core/brain/dedup-hash.ts","count":1}
 {"rule":"L4","file":"src/core/brain/derived-artifact.ts","count":1}
 {"rule":"L4","file":"src/core/brain/export-transcripts.ts","count":1}

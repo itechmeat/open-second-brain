@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9390574 bytes
-# Maximum unpacked size: 32364093 bytes
+# Maximum packed size: 9389388 bytes
+# Maximum unpacked size: 32362397 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -567,7 +567,6 @@ src/core/brain/claude-memory-manifest.ts
 src/core/brain/claude-memory-parser.ts
 src/core/brain/claude-memory-paths.ts
 src/core/brain/config-template.ts
-src/core/brain/content-hash.ts
 src/core/brain/dedup-hash.ts
 src/core/brain/derived-artifact.ts
 src/core/brain/doctor/active-budget-check.ts
@@ -650,7 +649,6 @@ src/core/brain/doctor/view-writer-check.ts
 src/core/brain/export-transcripts.ts
 src/core/brain/freeze-marker.ts
 src/core/brain/gitignore-guard.ts
-src/core/brain/health/edit-history.ts
 src/core/brain/host-memory-promotions.ts
 src/core/brain/host-memory-write.ts
 src/core/brain/host-path-free.ts
@@ -912,7 +910,6 @@ src/core/brain/temporal/today-dashboard.ts
 src/core/brain/temporal/types.ts
 src/core/brain/temporal/weekly-brief.ts
 src/core/brain/text/neutralize-markdown.ts
-src/core/brain/text/normalize.ts
 src/core/brain/text/sanitize-principle.ts
 src/core/brain/text/text-budget.ts
 src/core/brain/text/tokenizer.ts
@@ -1198,9 +1195,7 @@ src/core/egress/literals.ts
 src/core/egress/provider-vectors.ts
 src/core/egress/registry.ts
 src/core/fs-atomic.ts
-src/core/fs-identity.ts
 src/core/fs-lock.ts
-src/core/fs-stamp.ts
 src/core/fs-utils.ts
 src/core/fs/fs-identity.ts
 src/core/fs/fs-stamp.ts
@@ -2096,7 +2091,6 @@ src/core/store/store-status.ts
 src/core/store/store-write.ts
 src/core/store/switch-facts.ts
 src/core/store/test-isolation.ts
-src/core/store/torn-line.ts
 src/core/store/ulid.ts
 src/core/store/vault-of-store.ts
 src/core/store/verified-prefixes.ts
@@ -2364,11 +2358,9 @@ src/mcp/brain/write-batch-tools.ts
 src/mcp/capabilities.ts
 src/mcp/coerce.ts
 src/mcp/decision-answerable.ts
-src/mcp/drain.ts
 src/mcp/dream-executor.ts
 src/mcp/error-redaction.ts
 src/mcp/frozen-refusal.ts
-src/mcp/http.ts
 src/mcp/hydrate-tool.ts
 src/mcp/index.ts
 src/mcp/instruction-segments.ts
@@ -2423,8 +2415,6 @@ src/mcp/search-tools.ts
 src/mcp/server.ts
 src/mcp/skill-tools.ts
 src/mcp/stale-server.ts
-src/mcp/stdio.ts
-src/mcp/token-source.ts
 src/mcp/tool-contract.ts
 src/mcp/tool-error-codes.ts
 src/mcp/tools.ts

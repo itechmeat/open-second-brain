@@ -214,7 +214,7 @@ export const gitCommitRow: RecordFromItem = (_vault, item) => {
 /** The stem `pref-<slug>.history` of an edit-history shard name. */
 const HISTORY_SHARD_RE = /^pref-(.+)\.history(?:\.[a-z0-9-]{1,32})?\.jsonl$/;
 
-/** One edit-history entry, wrapped with its preference slug (`health/edit-history.ts`). */
+/** One edit-history entry, wrapped with its preference slug (`rules/lifecycle/edit-history.ts`). */
 export const editHistoryRow: RecordFromItem = (vault, item) => {
   const entry = rowOf(item);
   if (item.shape !== "line") throw new LegacyItemShapeError("not a ledger line");

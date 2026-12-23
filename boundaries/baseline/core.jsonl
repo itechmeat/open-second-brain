@@ -11,9 +11,7 @@
 {"rule":"L4","file":"src/core/diff.ts","count":1}
 {"rule":"L4","file":"src/core/doctor.ts","count":1}
 {"rule":"L4","file":"src/core/fs-atomic.ts","count":1}
-{"rule":"L4","file":"src/core/fs-identity.ts","count":1}
 {"rule":"L4","file":"src/core/fs-lock.ts","count":1}
-{"rule":"L4","file":"src/core/fs-stamp.ts","count":1}
 {"rule":"L4","file":"src/core/fs-utils.ts","count":1}
 {"rule":"L4","file":"src/core/lock-wait-allowance.ts","count":1}
 {"rule":"L4","file":"src/core/markdown-fence.ts","count":1}

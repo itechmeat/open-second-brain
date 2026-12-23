@@ -7,9 +7,7 @@
       "units": ["core/fs"],
       "groups": [
         "core/fs-atomic.ts",
-        "core/fs-identity.ts",
         "core/fs-lock.ts",
-        "core/fs-stamp.ts",
         "core/fs-utils.ts",
         "core/lock-wait-allowance.ts",
         "core/path-safety.ts",
@@ -48,7 +46,7 @@
       "layer": "kernel",
       "tier": 0,
       "units": ["core/integrity"],
-      "groups": ["core/brain/content-hash.ts"],
+      "groups": [],
       "hypothesis": false,
       "allow": []
     },
@@ -638,7 +636,7 @@
       "name": "core/brain/doctor",
       "layer": "domain",
       "tier": 1,
-      "units": ["core/brain/doctor", "core/brain/health"],
+      "units": ["core/brain/doctor"],
       "groups": [],
       "hypothesis": false,
       "allow": [

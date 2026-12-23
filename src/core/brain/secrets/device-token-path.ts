@@ -1,7 +1,7 @@
 /**
  * Where the device-config copy of the MCP token map lives (design D14 item
  * 15): `mcp-tokens.json` beside the machine config file. A leaf, so the
- * MCP transport (`mcp/token-source.ts`, the reader) and the store
+ * MCP transport (`core/serving/token-source.ts`, the reader) and the store
  * migration (the writer of the copy) share one path rule.
  *
  * The config path is a required input: the default location is host
