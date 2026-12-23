@@ -58,6 +58,8 @@ export async function cmdBrainDigest(argv: string[]): Promise<number> {
   const { openTopics } = await import("../../../core/topics/index.ts");
   const { loadTopicReviewOperations, readTopicReview, renderTopicReview } =
     await openTopics().review();
+  const { openDream } = await import("../../../core/dream/index.ts");
+  const { dreamWorkOperation } = await openDream().queue();
   const opts: RenderDigestOptions = {
     policy: {
       ...(await openRulePolicy()),
@@ -65,7 +67,12 @@ export async function cmdBrainDigest(argv: string[]): Promise<number> {
       ...(await mergedLinkOperations()),
     },
     storePagesIn,
-    topicReview: { readTopicReview, renderTopicReview, ...(await loadTopicReviewOperations()) },
+    topicReview: {
+      readTopicReview,
+      renderTopicReview,
+      dreamWorkOperation,
+      ...(await loadTopicReviewOperations()),
+    },
     ...(sinceDate ? { since: sinceDate } : {}),
     ...(untilDate ? { until: untilDate } : {}),
     format: flags["json"] ? "json" : "markdown",

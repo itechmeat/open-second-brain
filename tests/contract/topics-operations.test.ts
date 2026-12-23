@@ -9,6 +9,7 @@ import { join } from "node:path";
 
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { renderDigest } from "../../src/core/delivery/digest.ts";
+import { openDream } from "../../src/core/dream/index.ts";
 import { readDreamWorkAt } from "../../src/core/dream/queue/queue.ts";
 import { MissingOperationError } from "../../src/core/paths/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
@@ -34,7 +35,8 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 const CLI = join(import.meta.dir, "..", "..", "src", "cli", "main.ts");
 const topics = await openTopics().review();
 const review = await topics.loadTopicReviewOperations();
-const sections = await openTopics().review();
+const { dreamWorkOperation } = await openDream().queue();
+const sections = { ...(await openTopics().review()), dreamWorkOperation };
 const { storePagesIn } = await openRules().groups("pages");
 
 let f: ClosedFixture;

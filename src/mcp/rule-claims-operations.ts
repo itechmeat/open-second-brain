@@ -199,12 +199,19 @@ export async function noteLifecycleOperations(): Promise<
   };
 }
 
-/** The review of topics a digest shows, with the queue operations its read takes. */
+/** The review of topics a digest shows, with the queue operations its read and its check take. */
 export async function digestTopicReview(): Promise<DigestTopicReview> {
   const { openTopics } = await import("../core/topics/index.ts");
   const { loadTopicReviewOperations, readTopicReview, renderTopicReview } =
     await openTopics().review();
-  return { readTopicReview, renderTopicReview, ...(await loadTopicReviewOperations()) };
+  const { openDream } = await import("../core/dream/index.ts");
+  const { dreamWorkOperation } = await openDream().queue();
+  return {
+    readTopicReview,
+    renderTopicReview,
+    dreamWorkOperation,
+    ...(await loadTopicReviewOperations()),
+  };
 }
 
 /**

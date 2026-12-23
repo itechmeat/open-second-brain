@@ -713,6 +713,11 @@ export async function serveDreamExecutor(
   await topics.registerTopicWork();
   const { foldTopics, readTopicsOf } = topics;
   await import("../core/maintenance/board-dream-work.ts");
+  // Without it a session would fold a board item with the traits of no operation.
+  if (serving.dreamWorkAsk("board-same") === null)
+    throw new MissingOperationError(
+      "serveDreamExecutor: the work operations of the board must be registered",
+    );
   serving.registerAgentCheckWork();
   const dream: DreamExecutorGroup = {
     openDreamOwnerStore: serving.openDreamOwnerStore,
