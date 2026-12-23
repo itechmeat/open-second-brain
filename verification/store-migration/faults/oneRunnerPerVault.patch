@@ -1,10 +1,10 @@
 --- a/src/core/store-migration/quiesce.ts
 +++ b/src/core/store-migration/quiesce.ts
-@@ -182,7 +182,7 @@
+@@ -193,7 +193,7 @@
        gate.run_id === runId &&
-       gate.pid === process.pid &&
+       gate.pid === at.pid &&
        (gate.started === undefined || gate.started === started);
--    if (!ownProcess && holderMayRun(gate)) {
+-    if (!ownProcess && holderMayRun(gate, at)) {
 +    if (false) {
        throw new MigrationGateBusyError(
          `run ${gate.run_id} (process ${gate.pid}) holds the migration gate of this vault; ` +

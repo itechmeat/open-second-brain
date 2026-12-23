@@ -27,7 +27,10 @@ describe("the store migration fault patches", () => {
   });
 
   test("a patch whose context no longer stands is refused by the strict applier", async () => {
-    const bad = patchOf("gateHeld").replace("if (holderProvablyRuns(gate))", "if (neverStands)");
+    const bad = patchOf("gateHeld").replace(
+      "if (holderProvablyRuns(gate, at))",
+      "if (neverStands)",
+    );
     await expect(
       withPatchedTree(
         {
