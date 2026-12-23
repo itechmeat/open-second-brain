@@ -7,10 +7,12 @@
  */
 
 import type { BacklinkIndex, BacklinkIndexPort } from "../link-graph/index.ts";
+import { readerRefView } from "../artifact-ref-view.ts";
 import { brainDirs } from "../paths.ts";
 import { isBrainArtifactId } from "../wikilink.ts";
 import type { DoctorCheck } from "./check.ts";
 import type { DoctorUncertainEntry } from "./report.ts";
+import { compareCodeUnits } from "../../store/compare.ts";
 import { reportSweptFailure, sweptFailurePath, SWEEP_ORIGIN } from "../../integrity/index.ts";
 
 /**
@@ -20,23 +22,36 @@ import { reportSweptFailure, sweptFailurePath, SWEEP_ORIGIN } from "../../integr
  *    severity: a dangling reference is a real data-hygiene problem
  *    but doesn't block the dream loop, so the digest / cron want
  *    to see it without failing the run.
+ *
+ *    The sources are the ones the reader may see, and for a reader that
+ *    sees only part of them the targets follow in their own order: a
+ *    finding that named a withheld source would be dropped whole, the
+ *    readable sources with it, and the index lists a target where its
+ *    first source stands.
  */
 export const brokenBacklinkCheck: DoctorCheck = {
   failSoft: false,
-  run({ vault, knownBasenames, withholdsPrivate, policy }, { issues, uncertain }) {
+  run({ vault, knownBasenames, readable, withholdsPrivate, policy }, { issues, uncertain }) {
     // Only attempt the check when there's something to scan — an empty
     // Brain layer naturally has no backlinks, and `buildBacklinkIndex`
     // would already return an empty map, but we save the parse pass.
     if (knownBasenames.size === 0) return;
     const index = buildIndex(vault, uncertain, withholdsPrivate === true, policy);
     if (index === null) return;
-    for (const [target, refs] of index) {
+    const view = readerRefView(vault, readable, withholdsPrivate === true);
+    const targets = view.filtersNothing
+      ? [...index]
+      : [...index].toSorted(([a], [b]) => compareCodeUnits(a, b));
+    for (const [target, refs] of targets) {
       // We only flag references whose target *should* live in this
       // Brain (i.e. an artifact id we manage). Wikilinks pointing
       // outside the Brain layer are user prose and not our concern.
       if (!isBrainArtifactId(target)) continue;
       if (knownBasenames.has(target)) continue;
-      const sources = Array.from(new Set(refs.map((r) => r.source))).toSorted();
+      const sources = Array.from(new Set(refs.map((r) => r.source)))
+        .filter((source) => view.visible(source))
+        .toSorted();
+      if (sources.length === 0) continue;
       issues.push({
         severity: "warning",
         code: "broken-backlinks",
