@@ -36,7 +36,7 @@ import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { dirname } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import { keepHeldFieldsInText, parseFrontmatter } from "../vault.ts";
+import { keepHeldFieldsInText, parseFrontmatter, readPageToReplace } from "../vault.ts";
 import { readGeneratedAt } from "./active.ts";
 import { readerRefView, type ArtifactRefView } from "../brain/artifact-ref-view.ts";
 import { storeRecordRefView } from "./store-record-visibility.ts";
@@ -539,8 +539,11 @@ export function regenerateLessons(
   const changed = existingBody === null || existingBody !== rendered.body.trim();
   if (changed) {
     // The device-local cache directory of a store-only machine may not exist yet.
-    if (digestsRenderedOnDemand(vault, configPath)) mkdirSync(dirname(path), { recursive: true });
-    atomicWriteFileSync(path, keepHeldFieldsInText(parseFrontmatter(path)[0], rendered.document));
+    const cached = vault === null || digestsRenderedOnDemand(vault, configPath);
+    if (cached) mkdirSync(dirname(path), { recursive: true });
+    // An unreadable cache is replaced, a page of the vault never (`regenerateActive`).
+    const [held] = cached ? parseFrontmatter(path) : readPageToReplace(path);
+    atomicWriteFileSync(path, keepHeldFieldsInText(held, rendered.document));
   }
   return { path, changed, counts: rendered.counts };
 }

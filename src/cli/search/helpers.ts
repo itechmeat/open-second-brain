@@ -11,6 +11,8 @@
  * `src/cli/brain/helpers.ts` already establishes for the Brain verbs.
  */
 
+import { resolve } from "node:path";
+
 import { defaultConfigPath, resolveVault } from "../../core/config.ts";
 import { configPathFromEnv, MissingOperationError } from "../../core/paths/index.ts";
 import type { ParkedIndexTarget, ResolvedSearchConfig } from "../../core/search/index.ts";
@@ -159,11 +161,12 @@ export async function resolveParkedTarget(cfg: ResolvedSearchConfig): Promise<Pa
   const target = {
     dbPath: cfg.dbPath,
     vaultPath: cfg.vault,
-    configPath: cfg.configPath ?? null,
-    defaultConfigPath: configPath,
+    // Resolved, so that one file spelled in two ways is one file.
+    configPath: cfg.configPath ? resolve(cfg.configPath) : null,
+    defaultConfigPath: resolve(configPath),
   };
   const unknown = Object.freeze({ ...target, defaultDbPath: "", defaultVaultPath: null });
-  if (target.configPath !== null && target.configPath !== configPath) return unknown;
+  if (target.configPath !== null && target.configPath !== target.defaultConfigPath) return unknown;
   try {
     const searchOperations = await searchConfigOperations(configPath);
     const { resolveSearchConfig } = await (

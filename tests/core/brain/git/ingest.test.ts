@@ -6,7 +6,7 @@
 
 import { afterEach, beforeEach, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -27,6 +27,7 @@ import {
   writeGitState,
 } from "../../../../src/core/project-history/git/store.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
+import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -110,6 +111,29 @@ test("initial ingest stores commits, tags, release edges, watermark, and digest"
   expect(digest).toContain("feat: post-release work");
   expect(digest).toContain("src/a.ts");
 });
+
+test.skipIf(CHMOD_CANNOT_DENY)(
+  "a digest that cannot be read is named and left, and the commits are stored",
+  () => {
+    commitFile("a.txt", "1", "one");
+    const { repoKey: key, digestPath } = ingestGitHistory(vault, repo);
+    const before = "---\nvisibility: private\n---\n\nold\n";
+    writeFileSync(digestPath, before);
+    commitFile("b.txt", "2", "two");
+    chmodSync(digestPath, 0o000);
+    const res = ingestGitHistory(vault, repo);
+    chmodSync(digestPath, 0o600);
+    expect(res.newCommits).toBe(1);
+    expect(res.warning).toContain("digest not written");
+    expect(res.warning).toContain(digestPath);
+    expect(readFileSync(digestPath, "utf8")).toBe(before);
+    expect(listGitCommits(vault, key)).toHaveLength(2);
+    // Readable again, the next ingest renders both commits.
+    expect(ingestGitHistory(vault, repo).warning).toBeNull();
+    expect(readFileSync(digestPath, "utf8")).toContain("two");
+    expect(readFileSync(digestPath, "utf8")).toContain("visibility: private");
+  },
+);
 
 test("a digest a person reserved stays reserved through the next ingest", () => {
   commitFile("a.txt", "1", "one");

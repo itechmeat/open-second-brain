@@ -52,6 +52,7 @@ import {
   keepHeldFieldsInText,
   parseFrontmatter,
   parseFrontmatterText,
+  readPageToReplace,
   writeFrontmatterAtomic,
   type WriteFrontmatterAtomicOptions,
 } from "../vault.ts";
@@ -221,6 +222,18 @@ export function parseLanePage(vault: string, path: string): readonly [Frontmatte
   if (!heldInStore(vault, path)) return parseFrontmatter(path);
   const value = storeEntry(vault, path);
   return value === null ? [{}, ""] : [fieldsCopy(value), value.text];
+}
+
+/**
+ * {@link parseLanePage} for a writer about to replace the page whole: a
+ * page that is not there is empty, and one that is there and cannot be read
+ * throws (`readPageToReplace`), so its reservation and text are not lost.
+ */
+export function readLanePageToReplace(
+  vault: string,
+  path: string,
+): readonly [FrontmatterMap, string] {
+  return heldInStore(vault, path) ? parseLanePage(vault, path) : readPageToReplace(path);
 }
 
 /**
@@ -533,8 +546,7 @@ export function withHeldFields(
   rendered: FrontmatterMap,
   own: ReadonlyArray<string> = [],
 ): FrontmatterMap {
-  const held = readLanePage(vault, path);
-  return held === null ? rendered : keepHeldFields(held.frontmatter, rendered, own);
+  return keepHeldFields(readLanePageToReplace(vault, path)[0], rendered, own);
 }
 
 /** {@link withHeldFields} for a page rendered as text; its own lines stay byte for byte. */
@@ -544,8 +556,7 @@ export function textWithHeldFields(
   text: string,
   own: ReadonlyArray<string> = [],
 ): string {
-  const held = readLanePage(vault, path);
-  return held === null ? text : keepHeldFieldsInText(held.frontmatter, text, own);
+  return keepHeldFieldsInText(readLanePageToReplace(vault, path)[0], text, own);
 }
 
 /**

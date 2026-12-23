@@ -89,6 +89,7 @@ import {
   listLaneFiles,
   moveLanePage,
   parseLanePage,
+  readLanePageToReplace,
   readLaneText,
   removeLanePage,
   writeLaneText,
@@ -588,7 +589,7 @@ export function rewritePledgeFrontmatter(
   page: Pick<PledgePage, "path">,
   mutate: (meta: FrontmatterMap) => void,
 ): string {
-  const [meta, body] = parseLanePage(vault, page.path);
+  const [meta, body] = readLanePageToReplace(vault, page.path);
   mutate(meta);
   return formatFrontmatter(meta, body);
 }

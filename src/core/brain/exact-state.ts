@@ -36,7 +36,7 @@ import { rowNamesPrivatePage } from "../store/reference-privacy.ts";
 import { isStoreOnly } from "../store/store-only.ts";
 import type { StoreInspection } from "../store/store-open.ts";
 import { routeWrite } from "../store/store-write.ts";
-import { keepHeldFieldsInText, parseFrontmatter, parseFrontmatterText } from "../vault.ts";
+import { keepHeldFieldsInText, parseFrontmatterText, readPageToReplace } from "../vault.ts";
 import { brainStateDir, exactStatePath, validateSlug } from "./paths.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 
@@ -107,7 +107,8 @@ function renderPage(aspect: string, value: string, updatedAt: string): string {
  * Write (overwrite) an aspect's canonical value. Returns the stored entry.
  * Over-budget input is rejected with {@link ExactStateError} BEFORE any
  * write - never silently truncated. An invalid aspect slug is rejected with
- * {@link ExactStateError} (`invalid_aspect`).
+ * {@link ExactStateError} (`invalid_aspect`), and an aspect whose page
+ * exists and cannot be read with `HeldPageUnreadableError`.
  */
 export function writeExactState(
   vault: string,
@@ -131,7 +132,7 @@ export function writeExactState(
   const routed = routeWrite({
     legacy: () => {
       const path = exactStatePath(vault, slug);
-      const [held] = parseFrontmatter(path);
+      const [held] = readPageToReplace(path);
       atomicWriteFileSync(
         path,
         keepHeldFieldsInText(held, renderPage(slug, normalised, updatedAt)),

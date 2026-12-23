@@ -66,6 +66,7 @@ import {
   formatFrontmatter,
   keepHeldFields,
   parseFrontmatter,
+  readPageToReplace,
   parseFrontmatterText,
   parseFrontmatterWithNotices,
   resolveTitleSlug,
@@ -647,7 +648,7 @@ function writeJudgedPreference(
       metadata = mergedWithHeld(vault, path, metadata, options.policy);
     } catch (exc) {
       if (exc instanceof options.policy.FrontmatterTierConflictError) throw exc;
-      metadata = keepHeldFields(parseFrontmatter(path)[0], metadata);
+      metadata = keepHeldFields(readPageToReplace(path)[0], metadata);
     }
     // Content-level idempotency: skip the rename when the file would
     // be byte-identical. Keeps the dream invariant "a no-op rerun
@@ -1296,7 +1297,7 @@ export function wouldRewritePreference(
       metadata = mergedWithHeld(vault, path, rendered, policy);
     } catch (exc) {
       if (exc instanceof policy.FrontmatterTierConflictError) throw exc;
-      metadata = keepHeldFields(parseFrontmatter(path)[0], rendered);
+      metadata = keepHeldFields(readPageToReplace(path)[0], rendered);
     }
     const next = formatFrontmatter(metadata, body);
     const prev = readFileSync(path, "utf8");
@@ -1318,7 +1319,7 @@ function mergedWithHeld(
   rendered: FrontmatterMap,
   policy: Pick<PreferencePolicy, "mergeFrontmatterTiered" | "loadSchemaPack">,
 ): FrontmatterMap {
-  const [held] = parseFrontmatter(path);
+  const [held] = readPageToReplace(path);
   const merged = policy.mergeFrontmatterTiered(held, rendered, {
     kind: "brain-preference",
     pack: policy.loadSchemaPack(vault),

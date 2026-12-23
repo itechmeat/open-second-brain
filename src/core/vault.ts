@@ -426,6 +426,42 @@ function tagList(value: FrontmatterMap[string] | undefined): string[] {
   return typeof value === "string" && value.trim() !== "" ? [value] : [];
 }
 
+/** A page that is there and cannot be read: what it holds is unknown, so nothing is written over it. */
+export class HeldPageUnreadableError extends Error {
+  readonly path: string;
+  /** The code of the failed read (`EACCES`, `EISDIR`). */
+  readonly code: string;
+
+  constructor(path: string, cause: unknown) {
+    const code = (cause as NodeJS.ErrnoException | undefined)?.code ?? "unknown error";
+    super(`the page ${path} exists and cannot be read (${code}), so it was left as it is`, {
+      cause,
+    });
+    this.name = "HeldPageUnreadableError";
+    this.path = path;
+    this.code = code;
+  }
+}
+
+/**
+ * The fields and text of the page at `path`, for a writer about to replace
+ * it whole. A page that does not exist holds nothing. Unlike
+ * {@link parseFrontmatter}, a failed read is never an empty page here: the
+ * writer would drop the reservation it did not see.
+ *
+ * @throws {HeldPageUnreadableError} when the page exists and cannot be read.
+ */
+export function readPageToReplace(path: string): readonly [FrontmatterMap, string] {
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return [{}, ""];
+    throw new HeldPageUnreadableError(path, err);
+  }
+  return parseFrontmatterText(text);
+}
+
 /**
  * `rendered` with what the page it replaces holds and the writer does not
  * write: every key of `held` that `rendered` lacks (a hand-set `visibility`

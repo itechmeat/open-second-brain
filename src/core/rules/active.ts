@@ -41,7 +41,7 @@ import { dirname, posix } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { withPrivateShown } from "../store/caller-reach.ts";
-import { keepHeldFieldsInText, parseFrontmatter } from "../vault.ts";
+import { keepHeldFieldsInText, parseFrontmatter, readPageToReplace } from "../vault.ts";
 import { computeMostApplied, type MostAppliedEntry } from "./most-applied.ts";
 import { MOST_APPLIED_LIMIT_DEFAULT, MOST_APPLIED_WINDOW_DAYS_DEFAULT } from "../paths/index.ts";
 
@@ -415,8 +415,8 @@ function regenerateUnderConfig(
   const now = opts.now ?? new Date();
   const onDemand = digestsRenderedOnDemand(vault);
   if (!onDemand && vault !== null) assertVaultIdentityForWrite(vault);
-  const path =
-    onDemand || vault === null ? digestCachePath(vault, "active") : brainActivePath(vault);
+  const cached = onDemand || vault === null;
+  const path = cached ? digestCachePath(vault, "active") : brainActivePath(vault);
   // The file is shared with every later reader, so it is rendered with
   // nothing withheld even for a caller below local reach (who is served
   // its own render, `renderActiveForReader`).
@@ -433,7 +433,10 @@ function regenerateUnderConfig(
     // The device-local cache directory of a store-only machine may not
     // exist yet; the vault's `Brain/` always does when this is reached.
     if (onDemand) mkdirSync(dirname(path), { recursive: true });
-    atomicWriteFileSync(path, keepHeldFieldsInText(parseFrontmatter(path)[0], rendered.document));
+    // The cache is this product's own file: an unreadable one is replaced, so
+    // a session start gets its digest. The vault's page is a page like any.
+    const [held] = cached ? parseFrontmatter(path) : readPageToReplace(path);
+    atomicWriteFileSync(path, keepHeldFieldsInText(held, rendered.document));
   }
 
   return { path, changed, counts: rendered.counts };

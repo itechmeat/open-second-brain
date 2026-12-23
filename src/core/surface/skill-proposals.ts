@@ -81,6 +81,7 @@ import {
   lanePageExists,
   listLaneFiles,
   parseLanePage,
+  readLanePageToReplace,
   removeLanePage,
   withHeldFields,
   writeLanePage,
@@ -2362,6 +2363,9 @@ function evolveAcceptedProposal(
 ): void {
   const priorEvidence = Number.parseInt(String(match.fm["evidence_count"] ?? "0"), 10) || 0;
   const nextVersion = parseVersion(match.fm["version"]) + 1;
+  // Read before the first write: a procedure that cannot be read refuses the change whole.
+  const procPath = procedurePath(vault, match.slug);
+  const procedure = lanePageExists(vault, procPath) ? readLanePageToReplace(vault, procPath) : null;
   writeLanePage(
     vault,
     match.path,
@@ -2377,9 +2381,8 @@ function evolveAcceptedProposal(
     { overwrite: true, vaultForRelativePath: vault },
   );
 
-  const procPath = procedurePath(vault, match.slug);
-  if (lanePageExists(vault, procPath)) {
-    const [procFm, procBody] = parseLanePage(vault, procPath);
+  if (procedure !== null) {
+    const [procFm, procBody] = procedure;
     writeLanePage(
       vault,
       procPath,

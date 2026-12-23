@@ -58,7 +58,9 @@ export async function cmdBrainGraphImport(argv: string[]): Promise<number> {
       `created ${result.created.length}, overwritten ${result.overwritten.length}, ` +
         `merged ${result.merged.length}, skipped ${result.skipped.length}, ` +
         `rejected ${result.rejected.length}\n` +
-        result.viewPages.map((page) => `  rejected ${page.path}: ${page.reason}\n`).join(""),
+        [...result.viewPages, ...result.unreadablePages]
+          .map((page) => `  rejected ${page.path}: ${page.reason}\n`)
+          .join(""),
     );
   }
   return 0;

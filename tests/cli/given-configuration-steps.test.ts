@@ -6,7 +6,7 @@
  */
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli, type RunResult } from "../helpers/run-cli.ts";
@@ -76,6 +76,25 @@ describe("a printed command", () => {
     expect((await run(b, step.split(" ").slice(1))).returncode).toBe(0);
     expect(brainEntries(b.other)).toEqual(before);
     expect((await run(b, args)).stdout).not.toContain("next:");
+  });
+
+  test("one configuration spelled from the folder and in full is one configuration", async () => {
+    const b = (brains = makeTwoBrains());
+    const db = await indexed(b, b.other);
+    writeFileSync(`${db}.bak`, "only bytes. ".repeat(800));
+    const spelled = relative(process.cwd(), b.other.configPath);
+    for (const [named, given] of [
+      [spelled, spelled],
+      [spelled, b.other.configPath],
+      [b.other.configPath, spelled],
+    ] as const) {
+      const env = { OPEN_SECOND_BRAIN_CONFIG: named };
+      const status = await runCli(["search", "status", "--config", given], { env });
+      expect(status.stdout).toContain("o2b search set-aside bak --apply");
+      expect(status.stdout).not.toContain("--config");
+      const doctor = await runCli(["doctor", "--config", given], { env });
+      expect(doctor.stderr).not.toContain("note: a command named above");
+    }
   });
 
   test("the steps of the checklist name the given configuration", async () => {

@@ -2,13 +2,14 @@
  * A writer that renders a page whole from a parsed record knows its own
  * keys only. What a person added to the page stays through the change: the
  * reservation (`visibility`), the owner, their tags, and a key no writer
- * knows. One case per writer, on page files and on store records.
+ * knows. One case per writer, on page files and on store records. A page
+ * that is there and cannot be read is not replaced: what it holds is unknown.
  */
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { testMarkerGrammar, testRulePolicy } from "../../helpers/rule-policy.ts";
 import { testPortabilityPolicy } from "../../helpers/portability-policy.ts";
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
 import { cmdBrainForesight } from "../../../src/cli/brain/verbs/foresight.ts";
@@ -56,15 +57,19 @@ import { parseFrontmatter, writeFrontmatterAtomic } from "../../../src/core/vaul
 import { ROLLUP_SUMMARY_OPERATION } from "../../../src/core/dream/queue/rollup-work.ts";
 import { dreamWorkOperation } from "../../../src/core/dream/queue/operations.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
+import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeLaneEnv, type LaneEnv } from "./fixtures/lane-env.ts";
 
 const { importVaultGraph } = await openPortability().groups("graph");
 const { writeBridgeProposals, computeHallways, writeHallwaysProposals } =
   await openLinkGraph().groups("bridges", "hallways");
-const { regenerateActive, regenerateLessons, writePreference } = await openRules().groups(
-  "digests",
-  "preferences",
-);
+const {
+  activeDigestPathForRead,
+  lessonsDigestPathForRead,
+  regenerateActive,
+  regenerateLessons,
+  writePreference,
+} = await openRules().groups("digests", "preferences");
 
 const NOW = new Date("2026-11-07T12:00:00Z");
 const LATER = new Date("2026-11-08T12:00:00Z");
@@ -335,6 +340,64 @@ describe.each(["legacy", "store"] as const)("a rewritten page (%s)", (mode) => {
       expect(meta["tags"]).toContain("mine");
       const rel = relative(vault, path);
       expect(isPathReadableAtReach(vault, rel, TRANSPORT_REACH.remote, new Map())).toBe(false);
+    },
+  );
+});
+
+/** What `write` leaves of the page at `path` when the page cannot be read meanwhile. */
+function afterUnreadable(path: string, write: () => unknown): { text: string; refused: boolean } {
+  let refused = false;
+  chmodSync(path, 0o000);
+  try {
+    write();
+  } catch {
+    refused = true;
+  } finally {
+    chmodSync(path, 0o600);
+  }
+  return { text: readFileSync(path, "utf8"), refused };
+}
+
+describe.skipIf(CHMOD_CANNOT_DENY)("a page that cannot be read", () => {
+  test.each(WRITERS)("$name leaves it as it is", ({ create, change, filesOnly }) => {
+    lane = makeLaneEnv("legacy");
+    const { vault } = lane;
+    const path = create(vault);
+    hold(vault, path, filesOnly === true);
+    const before = readFileSync(path, "utf8");
+    expect(afterUnreadable(path, () => change(vault, path)).text).toBe(before);
+  });
+
+  test.each(["active", "lessons"] as const)("the %s digest is refused, not replaced", (name) => {
+    lane = makeLaneEnv("legacy");
+    const { vault } = lane;
+    const path = join(vault, "Brain", `${name}.md`);
+    const before = "---\nvisibility: private\n---\n\nOld body.\n";
+    writeFileSync(path, before);
+    const outcome = afterUnreadable(path, () =>
+      name === "active"
+        ? regenerateActive(vault, { policy: testRulePolicy, configPath: defaultConfigPath() })
+        : regenerateLessons(vault, defaultConfigPath(), { policy: testRulePolicy }),
+    );
+    expect(outcome).toEqual({ text: before, refused: true });
+  });
+
+  test.each(["active", "lessons"] as const)(
+    "the device's own cache of the %s digest is rendered again for a session start",
+    (name) => {
+      lane = makeLaneEnv("store");
+      const { vault } = lane;
+      const read = (): string =>
+        name === "active"
+          ? activeDigestPathForRead(vault, {
+              policy: testRulePolicy,
+              configPath: defaultConfigPath(),
+            })
+          : lessonsDigestPathForRead(vault, defaultConfigPath(), { policy: testRulePolicy });
+      const path = read();
+      chmodSync(path, 0o000);
+      expect(read()).toBe(path);
+      expect(readFileSync(path, "utf8")).toContain("generated_at:");
     },
   );
 });
