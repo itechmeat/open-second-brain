@@ -197,7 +197,7 @@ const ROUTES: ReadonlyArray<Route> = [
     ],
     exitCode: 0,
     takesVault: false,
-    pin: 817,
+    pin: 756,
     base: 857,
   },
   { args: ["brain", "tune", "status", "--json"], exitCode: 0, pin: 515, base: 619 },

@@ -409,8 +409,9 @@ describe("o2b uninstall --target X", () => {
 /**
  * The traced load of the routes that serve the hosts of this machine. Each
  * limit is the figure measured before the host modules took their doors, as
- * `openspec/changes/host-group-doors/evidence.md` records it, and is never
- * raised: a route may load fewer files and not one more.
+ * `openspec/changes/host-group-doors/evidence.md` records it, or a lower one
+ * measured since, and is never raised: a route may load fewer files and not
+ * one more.
  */
 describe("a host route loads at most the files it loaded before the doors", () => {
   const ROUTES: ReadonlyArray<{ args: string[]; exitCode: number; limit: number }> = [
@@ -424,8 +425,8 @@ describe("a host route loads at most the files it loaded before the doors", () =
     { args: ["uninstall", "--target", "cursor"], exitCode: 2, limit: 475 },
     { args: ["setup", "--target", "grok", "--timezone", "UTC"], exitCode: 0, limit: 482 },
     { args: ["update"], exitCode: 0, limit: 708 },
-    { args: ["onboarding"], exitCode: 0, limit: 555 },
-    { args: ["status"], exitCode: 0, limit: 553 },
+    { args: ["onboarding"], exitCode: 0, limit: 446 },
+    { args: ["status"], exitCode: 0, limit: 465 },
     { args: ["aider", "--help"], exitCode: 0, limit: 276 },
     { args: ["brain", "settings", "list"], exitCode: 0, limit: 341 },
     { args: ["brain", "pulse", "--json"], exitCode: 0, limit: 453 },

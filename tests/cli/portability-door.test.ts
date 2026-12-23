@@ -189,7 +189,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "bank-export"],
     opens: true,
-    pin: 342,
+    pin: 341,
     base: 410,
   },
   {
@@ -223,7 +223,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return ["brain", "bank-import", under(f, "bank.json")];
     },
     opens: true,
-    pin: 413,
+    pin: 411,
     base: 448,
   },
   {
@@ -509,7 +509,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: (f) => ["brain", "explorer", "--export", under(f, "explorer.html")],
     opens: true,
-    pin: 967,
+    pin: 936,
     base: 1111,
   },
   {
