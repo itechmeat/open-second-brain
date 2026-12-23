@@ -71,7 +71,7 @@ const ROUTES: ReadonlyArray<Route> = [
   { args: ["brain", "summary"], exitCode: 0, pass: true, pin: 965, base: 1003 },
   { args: ["brain", "doctor"], exitCode: 0, pin: 959, base: 993 },
   { args: ["brain", "status"], exitCode: 0, pass: true, pin: 1002, base: 1038 },
-  { args: ["brain", "maintenance", "status"], exitCode: 0, opens: false, pin: 474, base: 860 },
+  { args: ["brain", "maintenance", "status"], exitCode: 0, opens: false, pin: 386, base: 860 },
   { args: ["brain", "note", "x"], exitCode: 0, opens: false, pin: 336, base: 409 },
   { args: ["brain", "health"], exitCode: 0, pin: 921, base: 958 },
   // The store exists already: refused after the group of a creation is loaded.

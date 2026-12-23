@@ -28,7 +28,7 @@ afterAll(() => {
 for (const { args, runs, pin } of [
   { args: ["storage"], runs: "storage/report.ts", pin: 333 },
   { args: ["watchdog"], runs: "watchdog.ts", pin: 332 },
-  { args: ["maintenance", "status"], runs: "maintenance/lane.ts", pin: 418 },
+  { args: ["maintenance", "status"], runs: "maintenance/lane.ts", pin: 329 },
 ]) {
   test(`brain ${args.join(" ")} loads within its figure and neither scan nor lane tasks`, () => {
     const trace = traceCliUnowned(

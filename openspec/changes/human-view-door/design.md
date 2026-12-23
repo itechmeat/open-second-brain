@@ -385,6 +385,9 @@ Loads, traced on `origin/main` with the upkeep module and on this change, with t
 | `o2b store path` | 524 | 501 |
 | `o2b topic list` | 411 | 333 |
 | `o2b brain dream --dry-run` | 816 | 795 |
+| `o2b dream run`, `dream status` | 813, 700 | 788, 499 |
+| `o2b brain maintenance status` | 503 | 386 |
+| `o2b brain note` | 397 | 336 |
 | `o2b brain migrate-store --status` | 707 | 598 |
 | `o2b brain doctor` | 975 | 959 |
 | `o2b brain pulse --json` | 459 | 378 |
