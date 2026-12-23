@@ -313,6 +313,11 @@ interface RestoreRecord {
   readonly cleared: boolean;
   /** Where the tree was copied aside, noted before anything of it is deleted. */
   readonly legacy_tree_kept: string | null;
+  /**
+   * The freeze markers a run already dealt with, noted before its restore
+   * ({@link keepLateFreeze}); absent when no run came that far.
+   */
+  readonly freezes?: ReadonlyArray<string>;
 }
 
 function readRestoreRecord(
@@ -1256,7 +1261,15 @@ export function rollbackMigration(
         }
         // Again: the import above may have taken minutes.
         refuseLinkedPlaces(vault, [BRAIN_ROOT_REL]);
-        keepLateFreeze(vault, dir, store.device, migration.freeze);
+        const freezes = keepLateFreeze(
+          vault,
+          dir,
+          store.device,
+          migration.freeze,
+          extracted.tmpRoot,
+          noted.freezes ?? [],
+        );
+        noted = writeRestoreRecord(dir, { ...noted, freezes });
         const restored_files = restoreBrain(vault, extracted.brainRoot);
         const restored_backups = restoreMigrationBackups(vault, backup, options, (path) => {
           const rel = vaultParts(vault, path);
