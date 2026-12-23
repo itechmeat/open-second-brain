@@ -34,6 +34,7 @@ import {
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { linkGraphSettings } from "../../helpers/policy-capabilities.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { openDream } from "../../../src/core/dream/index.ts";
 import { claimViewWriter } from "../../../src/core/view/writer.ts";
 
 const { auditMoc, findUnlinkedMentions, buildConceptCluster } = await openLinkGraph().groups(
@@ -41,6 +42,8 @@ const { auditMoc, findUnlinkedMentions, buildConceptCluster } = await openLinkGr
   "mocAudit",
   "unlinked",
 );
+
+const { claimDreamOwnerOnCreate: claimDreamOwner } = await openDream().creation();
 
 let env: StoreEnv | null = null;
 afterEach(() => {
@@ -143,13 +146,21 @@ describe("brain init", () => {
       configureVault: false,
       partitions: [],
     });
-    const result = bootstrapBrain(null, { claimViewWriter, configPath: env.configPath });
+    const result = bootstrapBrain(null, {
+      claimDreamOwner,
+      claimViewWriter,
+      configPath: env.configPath,
+    });
     expect(result.legacyTree).toBe(false);
     expect(result.created).toEqual([]);
     expect(result.store?.status).toBe("created");
     expect(inspectStore(env.storeRoot)?.partitions.size).toBe(2);
     expect(readdirSync(env.vault)).toEqual([]);
-    const again = bootstrapBrain(null, { claimViewWriter, configPath: env.configPath });
+    const again = bootstrapBrain(null, {
+      claimDreamOwner,
+      claimViewWriter,
+      configPath: env.configPath,
+    });
     expect(again.store?.status).toBe("existing");
     expect(again.store?.storeId).toBe(result.store?.storeId);
   });
@@ -160,7 +171,11 @@ describe("brain init", () => {
       configureVault: false,
       partitions: ["shared"],
     });
-    const result = bootstrapBrain(null, { claimViewWriter, configPath: env.configPath });
+    const result = bootstrapBrain(null, {
+      claimDreamOwner,
+      claimViewWriter,
+      configPath: env.configPath,
+    });
     expect(result.store?.partitions).toEqual(["shared"]);
   });
 
@@ -170,12 +185,20 @@ describe("brain init", () => {
       configureVault: false,
       partitions: [],
     });
-    const result = bootstrapBrain(null, { claimViewWriter, configPath: env.configPath });
+    const result = bootstrapBrain(null, {
+      claimDreamOwner,
+      claimViewWriter,
+      configPath: env.configPath,
+    });
     const inspection = inspectStore(env.storeRoot);
     expect(inspection).not.toBeNull();
     expect(isDeviceSwitched(inspection!, "dev-a")).toBe(true);
     expect(result.freshSwitch).toEqual({ outcome: "recorded" });
-    const again = bootstrapBrain(null, { claimViewWriter, configPath: env.configPath });
+    const again = bootstrapBrain(null, {
+      claimDreamOwner,
+      claimViewWriter,
+      configPath: env.configPath,
+    });
     expect(again.freshSwitch).toEqual({ outcome: "already-switched" });
   });
 
@@ -188,7 +211,11 @@ describe("brain init", () => {
     const shared = join(env.storeRoot, "shared");
     chmodSync(shared, 0o500);
     try {
-      const result = bootstrapBrain(null, { claimViewWriter, configPath: env.configPath });
+      const result = bootstrapBrain(null, {
+        claimDreamOwner,
+        claimViewWriter,
+        configPath: env.configPath,
+      });
       expect(result.freshSwitch?.outcome).toBe("error");
       expect(result.freshSwitch?.detail).toBeTruthy();
     } finally {
@@ -203,7 +230,11 @@ describe("brain init", () => {
       partitions: [],
     });
     delete process.env["O2B_DEVICE_ID"];
-    const result = bootstrapBrain(null, { claimViewWriter, configPath: env.configPath });
+    const result = bootstrapBrain(null, {
+      claimDreamOwner,
+      claimViewWriter,
+      configPath: env.configPath,
+    });
     const device = readDeviceId(env.configPath);
     expect(device).not.toBeNull();
     expect(readStoreBindings()).toContainEqual(
@@ -214,7 +245,12 @@ describe("brain init", () => {
   test("with no vault --primary-agent is refused: no _brain.yaml is written", () => {
     env = makeStoreEnv("o2b-adapter-init-agent-", { legacyTree: false, configureVault: false });
     expect(() =>
-      bootstrapBrain(null, { claimViewWriter, configPath: env!.configPath, primaryAgent: "codex" }),
+      bootstrapBrain(null, {
+        claimDreamOwner,
+        claimViewWriter,
+        configPath: env!.configPath,
+        primaryAgent: "codex",
+      }),
     ).toThrow(/o2b brain settings set primary_agent/);
   });
 
@@ -231,7 +267,12 @@ describe("brain init", () => {
   test("with no vault --starter is refused", () => {
     env = makeStoreEnv("o2b-adapter-init-starter-", { legacyTree: false, configureVault: false });
     expect(() =>
-      bootstrapBrain(null, { claimViewWriter, configPath: env!.configPath, starter: true }),
+      bootstrapBrain(null, {
+        claimDreamOwner,
+        claimViewWriter,
+        configPath: env!.configPath,
+        starter: true,
+      }),
     ).toThrow(/no vault is configured/);
   });
 

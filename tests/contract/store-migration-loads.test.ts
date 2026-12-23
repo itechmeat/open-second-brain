@@ -29,7 +29,7 @@ const groups = Object.keys(STORE_MIGRATION_GROUPS).toSorted();
 const CLOSURE_SIZES: Readonly<Record<string, number>> = {
   gate: 1,
   plan: 17,
-  relocation: 13,
+  relocation: 12,
   removal: 33,
   removalWorker: 44,
   report: 13,
@@ -41,6 +41,8 @@ const CLOSURE_SIZES: Readonly<Record<string, number>> = {
   worker: 43,
   diagnostics: 20,
   sizes: 1,
+  laneRepair: 2,
+  workerLog: 1,
 };
 
 function parse(path: string): ts.SourceFile {

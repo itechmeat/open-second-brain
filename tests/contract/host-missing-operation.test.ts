@@ -261,6 +261,21 @@ describe("the creation of a store without the claim of the view writer", () => {
     ]) {
       expectMissing(await refusalOf(call), "claimViewWriter");
     }
+    // The claim of the dream owner is held the same way, before the store is made.
+    const claimViewWriter = view.claimViewWriter;
+    for (const call of [
+      () =>
+        ensureBrainStore({
+          configPath: bare,
+          claimViewWriter,
+          dreamOwnerFor: { vault: null },
+        } as never),
+      () => bootstrapBrain(null, { configPath: bare, claimViewWriter }),
+      // Asked before the configuration is looked for.
+      () => bootstrapBrain(null, { configPath: join(root, "absent.yaml"), claimViewWriter }),
+    ]) {
+      expectMissing(await refusalOf(call), "claimDreamOwner");
+    }
     mock.module("../../src/core/view/writer.ts", () => ({ ...view, claimViewWriter: undefined }));
     const { cmdBrainInit } = await import("../../src/cli/brain/verbs/init.ts");
     expectMissing(await refusalOf(() => cmdBrainInit(["--config", bare])), "claimViewWriter");

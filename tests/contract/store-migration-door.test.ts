@@ -22,7 +22,7 @@ setDefaultTimeout(60_000);
 const REPO = resolve(import.meta.dir, "..", "..");
 const ROOT = "src/core/store-migration/";
 const DOOR = `${ROOT}index.ts`;
-const MEMBER_COUNT = 50;
+const MEMBER_COUNT = 53;
 const sorted = (names: Iterable<string>): string[] => [...names].toSorted();
 const members = Object.values(STORE_MIGRATION_GROUPS).flatMap((files) =>
   Object.values(files).flat(),
@@ -55,10 +55,6 @@ const RECORDED: Readonly<Record<string, string>> = {
   "src/core/delivery/store-status.ts -> auto-report.ts": READER,
   "src/core/delivery/store-status.ts -> cohort-here.ts": READER,
   "src/core/delivery/store-status.ts -> relocation-surface.ts": READER,
-  "src/core/dream/dream.ts -> lane-id-repair.ts": READER,
-  "src/core/dream/owner/constants.ts -> dream-owner-state.ts": AT_LOAD,
-  "src/core/dream/trigger/due.ts -> detached-launcher.ts": AT_LOAD,
-  "src/core/dream/trigger/due.ts -> worker-log.ts": AT_LOAD,
   "src/core/maintenance/ensure-current.ts -> auto-removal-notice.ts": START,
   "src/core/maintenance/ensure-current.ts -> auto-state.ts": START,
   "src/core/maintenance/ensure-current.ts -> gate-state.ts": START,
@@ -66,7 +62,6 @@ const RECORDED: Readonly<Record<string, string>> = {
   "src/core/maintenance/self-heal-upgrade-state.ts -> upgrade-state.ts": AT_LOAD,
   "src/core/maintenance/self-heal-upgrade.ts -> upgrade-state.ts": AT_LOAD,
   "src/core/repairs/start.ts -> detached-launcher.ts": AT_LOAD,
-  "src/core/topics/candidates.ts -> migration-records.ts": AT_LOAD,
 };
 
 function sourceOf(path: string): ts.SourceFile {
