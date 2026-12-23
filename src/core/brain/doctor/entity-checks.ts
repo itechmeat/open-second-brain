@@ -36,6 +36,7 @@ import type { BrainEntity, EntityConflict } from "../../claims/entities/types.ts
 import { vaultRelative } from "../../path-safety.ts";
 import { compareCodeUnits } from "../../store/compare.ts";
 import type { DoctorCheck } from "./check.ts";
+import { readableBelowLocal } from "./store-check.ts";
 
 /**
  * The label each claimant contributed to the contested key: its canonical
@@ -273,7 +274,9 @@ function describeClaimants(index: EntityIndex, conflict: EntityConflict): string
  */
 export const entityRegistryCheck: DoctorCheck = {
   failSoft: true,
-  run({ vault, platformDirsEnv, readable }, { issues }) {
+  run(ctx, { issues }) {
+    const { vault, platformDirsEnv } = ctx;
+    const readable = readableBelowLocal(ctx);
     const keep =
       readable === undefined
         ? undefined

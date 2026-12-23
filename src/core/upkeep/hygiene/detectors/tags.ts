@@ -132,11 +132,11 @@ function compareStrings(a: string, b: string): number {
 
 export function detectTags(
   vault: string,
-  readable: HygieneDetectorContext["readable"] = undefined,
+  visible: HygieneDetectorContext["visible"] = undefined,
 ): ReadonlyArray<HygieneFinding> {
   // A finding names every page of its group, so one the caller may not read
   // is left out before the pages are grouped.
-  const notes = listVaultNotePaths(vault).filter((path) => readable?.(path) ?? true);
+  const notes = listVaultNotePaths(vault).filter((path) => visible?.(path) ?? true);
   const documents = notes.map((path) => collectDocumentTags(vault, path));
 
   // Vault-wide aggregates, keyed for the three finding classes.

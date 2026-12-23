@@ -265,9 +265,12 @@ async function toolBrainStaleScan(
   // path (a-label-is-not-a-boundary, U3). Log shards are named by date
   // and shared by construction, so they carry no ownership to read.
   // Below local reach an event that is private, or names a private
-  // record, anchors no preference's age.
+  // record, anchors no preference's age; at local reach every event does.
   const view = reviewView(ctx);
-  const index = buildTimelineIndex(ctx.vault, logEntriesFor(view));
+  const index = buildTimelineIndex(
+    ctx.vault,
+    view.withholdsPrivate === true ? logEntriesFor(view) : {},
+  );
   const report = findStaleEntries(index, ctx.vault, cfg);
   return {
     vault_path: vaultPathField(ctx),

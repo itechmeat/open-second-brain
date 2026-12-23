@@ -66,17 +66,13 @@ export const payloadRegistryCheck: DoctorCheck = {
   failSoft: true,
   run(ctx: DoctorCheckContext, out: DoctorFindings): void {
     const belowLocal = withholdsPrivate(ctx);
-    const bounded = belowLocal || ctx.readable !== undefined;
     const inventory = buildPayloadInventory(
       ctx.vault,
-      bounded
+      belowLocal
         ? { readable: ctx.readable ?? (() => true), withholdsPrivate: belowLocal }
         : undefined,
     );
-    // At local reach the orphans are those of the whole vault, whoever reads.
-    const orphans = belowLocal
-      ? []
-      : (bounded ? buildPayloadInventory(ctx.vault) : inventory).orphans;
+    const orphans = belowLocal ? [] : inventory.orphans;
     pushCapped(
       out,
       orphans.map((orphan): DoctorIssue => ({

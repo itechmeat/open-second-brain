@@ -11,6 +11,7 @@ import { readerRefView } from "../artifact-ref-view.ts";
 import { brainDirs } from "../paths.ts";
 import { isBrainArtifactId } from "../wikilink.ts";
 import type { DoctorCheck } from "./check.ts";
+import { readableBelowLocal, withholdsPrivate } from "./store-check.ts";
 import type { DoctorUncertainEntry } from "./report.ts";
 import { compareCodeUnits } from "../../store/compare.ts";
 import { reportSweptFailure, sweptFailurePath, SWEEP_ORIGIN } from "../../integrity/index.ts";
@@ -31,14 +32,16 @@ import { reportSweptFailure, sweptFailurePath, SWEEP_ORIGIN } from "../../integr
  */
 export const brokenBacklinkCheck: DoctorCheck = {
   failSoft: false,
-  run({ vault, knownBasenames, readable, withholdsPrivate, policy }, { issues, uncertain }) {
+  run(ctx, { issues, uncertain }) {
+    const { vault, knownBasenames, policy } = ctx;
+    const belowLocal = withholdsPrivate(ctx);
     // Only attempt the check when there's something to scan — an empty
     // Brain layer naturally has no backlinks, and `buildBacklinkIndex`
     // would already return an empty map, but we save the parse pass.
     if (knownBasenames.size === 0) return;
-    const index = buildIndex(vault, uncertain, withholdsPrivate === true, policy);
+    const index = buildIndex(vault, uncertain, belowLocal, policy);
     if (index === null) return;
-    const view = readerRefView(vault, readable, withholdsPrivate === true);
+    const view = readerRefView(vault, readableBelowLocal(ctx), belowLocal);
     const targets = view.filtersNothing
       ? [...index]
       : [...index].toSorted(([a], [b]) => compareCodeUnits(a, b));

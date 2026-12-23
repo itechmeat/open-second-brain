@@ -33,6 +33,7 @@ import { principleNeedsRepair } from "../text/sanitize-principle.ts";
 import type { DoctorIssue } from "../types.ts";
 import { normaliseWikilinkTarget } from "../wikilink.ts";
 import type { DoctorCheck } from "./check.ts";
+import { readableBelowLocal } from "./store-check.ts";
 import type { DoctorUncertainEntry } from "./report.ts";
 import { readSweptDir, SWEEP_ORIGIN, type SweptPath } from "../../integrity/index.ts";
 import { compareCodeUnits } from "../../store/compare.ts";
@@ -167,7 +168,9 @@ export const retiredCheck: DoctorCheck = {
  */
 export const duplicateIdCheck: DoctorCheck = {
   failSoft: false,
-  run({ vault, idIndex, readable }, { issues }) {
+  run(ctx, { issues }) {
+    const { vault, idIndex } = ctx;
+    const readable = readableBelowLocal(ctx);
     const claims =
       readable === undefined
         ? [...idIndex]

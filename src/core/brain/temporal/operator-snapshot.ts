@@ -285,6 +285,9 @@ async function buildOperatorSnapshotBody(
 ): Promise<OperatorSnapshot> {
   const configPath = opts.configPath;
   const now = opts.now ?? new Date();
+  // The counts are the whole brain's at local reach, the owner gate on
+  // included; below it they are taken over what the caller may read.
+  const readable = opts.withholdsPrivate === true ? opts.readable : undefined;
   const problems: SnapshotProblem[] = [];
   const problem = (code: string, detail: string): void => {
     const sig = resolveSignal(code);
@@ -398,7 +401,6 @@ async function buildOperatorSnapshotBody(
         ...(opts.entryAtReach !== undefined ? { entryAtReach: opts.entryAtReach } : {}),
       });
       const stale = findStaleEntries(index, vault, cfg, { now });
-      const readable = opts.readable;
       const rows = [...stale.stalePreferences, ...stale.staleSignals, ...stale.staleLogFiles];
       staleTotal =
         readable === undefined ? rows.length : rows.filter((row) => readable(row.path)).length;
@@ -421,7 +423,7 @@ async function buildOperatorSnapshotBody(
         now,
         platformDirsEnv: opts.platformDirsEnv,
         warn: opts.warn,
-        ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
+        ...(readable !== undefined ? { readable } : {}),
       },
       configPath,
     );
@@ -451,9 +453,9 @@ async function buildOperatorSnapshotBody(
 
   return Object.freeze({
     counts: Object.freeze({
-      preferences: countMarkdown(vault, brainDirsOf(vault).preferences, opts.readable),
-      retired: countMarkdown(vault, brainDirsOf(vault).retired, opts.readable),
-      inbox: countMarkdown(vault, brainDirsOf(vault).inbox, opts.readable),
+      preferences: countMarkdown(vault, brainDirsOf(vault).preferences, readable),
+      retired: countMarkdown(vault, brainDirsOf(vault).retired, readable),
+      inbox: countMarkdown(vault, brainDirsOf(vault).inbox, readable),
     }),
     staleTotal,
     reviewQueue,

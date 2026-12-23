@@ -260,12 +260,12 @@ export function detectDedup(
   opts: DedupDetectorOptions = {},
 ): ReadonlyArray<HygieneFinding> {
   const threshold = opts.lexicalThreshold ?? DEDUP_LEXICAL_THRESHOLD;
-  const readable = ctx.readable;
+  const visible = ctx.visible;
   const candidates = findMergeCandidates(vault, {
     threshold,
     limit: 50,
-    ...(readable !== undefined
-      ? { keep: (path: string) => readable(vaultRelative(path, vault)) }
+    ...(visible !== undefined
+      ? { keep: (path: string) => visible(vaultRelative(path, vault)) }
       : {}),
   });
   return Object.freeze(

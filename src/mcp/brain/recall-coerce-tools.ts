@@ -43,8 +43,8 @@ import {
 import { resolveTokenImpactLedgerEnabled } from "../../core/config.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
-import { contextReach, type ServerContext } from "../tool-contract.ts";
-import { reachView } from "../../core/brain/reach-view.ts";
+import type { ServerContext } from "../tool-contract.ts";
+import { requestRefView } from "./reach-events.ts";
 import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { coercePositiveInteger, optionalStringArg, requiredStringArg } from "./shared.ts";
 import { vaultRelative } from "./pack-shared.ts";
@@ -178,7 +178,7 @@ export async function toolBrainRetrievalPlan(
   // The plan states how many pages the pack holds and what they cost, so
   // the pack is drawn from the pages this caller may read, as
   // `brain_context_pack` draws its own.
-  const view = reachView(ctx.vault, contextReach(ctx));
+  const view = requestRefView(ctx);
   const visible = view.filtersNothing
     ? undefined
     : (path: string) => view.visible(vaultRelative(ctx.vault, path));

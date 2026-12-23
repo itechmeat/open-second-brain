@@ -126,7 +126,7 @@ function scanWithResolver(
     now,
     // A cited page the caller may not read at its reach answers as an absent one.
     readable: readableAtContextReach(ctx),
-    ...(view.filtersNothing ? {} : { visible: view.visible }),
+    ...(view.withholdsPrivate === true ? { visible: view.visible } : {}),
     configPath: ctx.configPath ?? defaultConfigPath(),
   });
   const resolverCmd = resolverCmdFromConfig(vault);

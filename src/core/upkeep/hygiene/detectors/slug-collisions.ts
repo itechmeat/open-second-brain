@@ -149,11 +149,11 @@ function collectStemGroups(notes: ReadonlyArray<string>): SlugStemGroup[] {
  */
 export function detectSlugCollisions(
   vault: string,
-  readable: HygieneDetectorContext["readable"] = undefined,
+  visible: HygieneDetectorContext["visible"] = undefined,
 ): ReadonlyArray<HygieneFinding> {
   // A finding names every page of its group, so one the caller may not read
   // is left out before the pages are grouped.
-  const notes = listVaultNotePaths(vault).filter((path) => readable?.(path) ?? true);
+  const notes = listVaultNotePaths(vault).filter((path) => visible?.(path) ?? true);
   const findings: HygieneFinding[] = [];
   for (const group of collectStemGroups(notes)) {
     if (group.members.length < COLLISION_GROUP_MIN_SIZE) continue;

@@ -426,6 +426,7 @@ async function toolBrainHealth(
       policy,
       env: callerEnv(),
       ...(readable !== undefined ? { readable } : {}),
+      reach: contextReach(ctx),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -524,9 +525,11 @@ async function toolBrainStatus(
     gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
     reachView(ctx.vault, contextReach(ctx)),
   );
-  // The doctor counts are taken over the findings `brain_doctor` and
-  // `brain_health` would list for this caller, for the same reason.
+  // Below local reach the doctor counts are taken over the findings
+  // `brain_doctor` and `brain_health` would list for this caller, for the
+  // same reason; at local reach they are those of the whole brain.
   const readable = readableAtContextReachOrUndefined(ctx);
+  const bounded = findingView.withholdsPrivate === true;
   const doctorOperations = await searchConfigOperations(defaultConfigPath());
   const { attestationIndexStampReader } = await (
     await import("../../core/search/index.ts")
@@ -546,7 +549,7 @@ async function toolBrainStatus(
           policy,
           env: callerEnv(),
           ...options,
-          ...(readable !== undefined ? { readable } : {}),
+          ...(bounded && readable !== undefined ? { readable } : {}),
           reach: contextReach(ctx),
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           protectToOwner: restrictToOwner,
@@ -556,7 +559,7 @@ async function toolBrainStatus(
         },
         defaultConfigPath(),
       );
-      if (findingView.filtersNothing) return result;
+      if (!bounded) return result;
       const listed = (issues: ReadonlyArray<DoctorIssueNaming>) =>
         findingView.keep(issues, (issue) => doctorIssueRefs(target, issue));
       const health = result.semantic_health;
@@ -575,14 +578,11 @@ async function toolBrainStatus(
     configPath: ctx.configPath ?? defaultConfigPath(),
     // A page the caller may not read at its reach answers as an absent one.
     ...(readable !== undefined ? { readable } : {}),
-    withholdsPrivate: findingView.withholdsPrivate === true,
-    ...logEntriesFor(findingView),
+    withholdsPrivate: bounded,
+    ...(bounded ? { ...logEntriesFor(findingView), visible: findingView.visible } : {}),
     ...(findingView.filtersNothing
       ? {}
-      : {
-          keepFinding: (finding) => findingView.row(...findingRefs(ctx.vault, finding)),
-          visible: findingView.visible,
-        }),
+      : { keepFinding: (finding) => findingView.row(...findingRefs(ctx.vault, finding)) }),
     searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
   });
   // Below local reach the lock PATH is withheld while every state field

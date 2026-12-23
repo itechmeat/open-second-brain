@@ -80,7 +80,8 @@ export interface CollectMaintenanceActionsOptions {
    * fewer actions (or none) while visible lower-ranked ones existed, a
    * shortfall that itself hinted at withheld rows. Omitted, every
    * candidate is ranked and the output is byte-identical to the plain
-   * call. The token footprint measures only the pages it keeps.
+   * call. Below local reach the token footprint measures
+   * only the pages it keeps.
    */
   readonly visible?: (ref: string | null | undefined) => boolean;
   /**
@@ -125,8 +126,10 @@ export function collectMaintenanceActions(
   const visible = opts.visible ?? (() => true);
   // The file as well as the id it claims: two files may claim one id, and
   // only one of them be the caller's to see.
-  const pageVisible = (path: string): boolean =>
-    opts.visible === undefined || visible(vaultRelative(path, vault));
+  // Below local reach only: at local reach the footprint and the groups are
+  // those of the whole brain, the owner gate on included.
+  const bounded = opts.withholdsPrivate === true && opts.visible !== undefined;
+  const pageVisible = (path: string): boolean => !bounded || visible(vaultRelative(path, vault));
   let dedupCandidates: Array<{ canonicalId: string; secondaryCount: number }> = [];
   let staleByLifecycle: Array<{ id: string; ageDays: number }> = [];
   let brokenLinks: Array<{ path: string; from: string }> = [];
@@ -169,7 +172,7 @@ export function collectMaintenanceActions(
   const footprint = collectSignal("token-footprint", onError, () =>
     computeTokenFootprint(vault, {
       withholdsPrivate: opts.withholdsPrivate === true,
-      ...(opts.visible === undefined ? {} : { pageVisible }),
+      ...(bounded ? { pageVisible } : {}),
       storePagesIn: opts.storePagesIn,
     }),
   );

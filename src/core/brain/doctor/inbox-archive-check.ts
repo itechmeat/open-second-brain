@@ -27,6 +27,7 @@ import { vaultRelative } from "../../path-safety.ts";
 import { brainDirs } from "../paths.ts";
 import { scanInboxForArchive } from "../../dream/dream-scan.ts";
 import { archiveEnabled, selectArchivableSignals } from "../../rules/signal-archive.ts";
+import { readableBelowLocal } from "./store-check.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 import { daysBehind, readConfiguredReplay } from "../../dream/replay/behind.ts";
@@ -57,7 +58,7 @@ export const inboxArchivableCheck: DoctorCheck = {
     // first (dream replay design D10), so the count is that window's.
     // Both figures stand in the message with no page beside them, so they
     // are taken over the pages the reader may read.
-    const readable = ctx.readable;
+    const readable = readableBelowLocal(ctx);
     const counted = (path: string): boolean =>
       readable === undefined || readable(vaultRelative(path, ctx.vault));
     const archivable = selectArchivableSignals(

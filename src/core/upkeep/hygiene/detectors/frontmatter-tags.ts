@@ -65,11 +65,11 @@ function frontmatterTagValues(vault: string, path: string): string[] {
 
 export function detectFrontmatterTags(
   vault: string,
-  readable: HygieneDetectorContext["readable"] = undefined,
+  visible: HygieneDetectorContext["visible"] = undefined,
 ): ReadonlyArray<HygieneFinding> {
   // A finding names every page of its group, so one the caller may not read
   // is left out before the pages are grouped.
-  const notes = listVaultNotePaths(vault).filter((path) => readable?.(path) ?? true);
+  const notes = listVaultNotePaths(vault).filter((path) => visible?.(path) ?? true);
   // value -> vault-relative paths carrying it, insertion-ordered then sorted.
   const docsByValue = new Map<string, string[]>();
   for (const path of notes) {

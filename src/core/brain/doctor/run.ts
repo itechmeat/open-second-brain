@@ -110,7 +110,7 @@ import { adoptConflictsCheck } from "./adopt-conflicts-check.ts";
 import { laneFolderCollisionCheck, laneIdMisfiledCheck } from "./lane-id-check.ts";
 import { migrationCheck } from "./migration-check.ts";
 import { boardCheck } from "./board-check.ts";
-import { storeCheck } from "./store-check.ts";
+import { readableBelowLocal, storeCheck } from "./store-check.ts";
 import { runStoreSideDoctor, storeSideChecks } from "./store-side-pass.ts";
 import { configuredStore, lookAtConfiguredStore } from "../../store/read/store-entities.ts";
 import { withVerifiedOnce } from "../../store/verified-prefixes.ts";
@@ -922,7 +922,7 @@ function resolveContext(
   // with one member the reader may not read is dropped whole afterwards.
   // Bounded here, it names the readable members alone, as it would in the
   // same vault without that record.
-  const readable = opts.readable;
+  const readable = readableBelowLocal(opts);
   const admitted = (records: ReadonlyArray<PreferenceRecord>): ReadonlyArray<PreferenceRecord> =>
     readable === undefined
       ? records
