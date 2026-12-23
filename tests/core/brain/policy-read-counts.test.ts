@@ -14,17 +14,35 @@
  * Each run succeeds, and reads each of the three files no more often than
  * on the tree before the policy door (the table below) plus the growth the
  * design settles, and at least once wherever the base read it.
+ *
+ * A search that finds no index starts its background build in a process of
+ * its own and answers as soon as the index is usable, while that process
+ * still has its outcome to record. So the machine of a test is removed only
+ * when every process the run started has ended: a worker that finds its
+ * store gone counts the skipped write, and would create the folder of that
+ * counter again behind the cleanup.
  */
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
-import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  setDefaultTimeout,
+  setSystemTime,
+  spyOn,
+  test,
+} from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { applyWriteBatch } from "../../../src/core/brain/notes/write-batch.ts";
+import * as o2bCommand from "../../../src/core/maintenance/o2b-command.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { gone } from "../../helpers/audit-history.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { mcpHarness } from "../../helpers/in-process-mcp.ts";
 import { homeEnv } from "../../helpers/platform.ts";
@@ -62,7 +80,23 @@ interface Machine {
 
 let env: StoreEnv | null = null;
 let trigger: TriggerFixture | null = null;
-afterEach(() => {
+/** The background processes a run started: their arguments and process ids. */
+let started: { readonly argv: ReadonlyArray<string>; readonly pid: number }[] = [];
+let startSpy: { mockRestore(): void } | null = null;
+beforeEach(() => {
+  started = [];
+  const start = o2bCommand.spawnSelfDetached;
+  startSpy = spyOn(o2bCommand, "spawnSelfDetached").mockImplementation((argv, ...rest) => {
+    const child = start(argv, ...rest);
+    started.push({ argv, pid: child.pid });
+    return child;
+  });
+});
+afterEach(async () => {
+  startSpy?.mockRestore();
+  startSpy = null;
+  const ended = await Promise.all(started.map(({ pid }) => gone(pid, CLI_SPAWN_BUDGET_MS)));
+  expect(ended).toEqual(started.map(() => true));
   env?.cleanup();
   env = null;
   trigger?.cleanup();
@@ -166,6 +200,8 @@ interface Run {
   readonly name: string;
   readonly prepare?: string;
   readonly run: (m: Machine) => Promise<void> | void;
+  /** The background commands the run starts (default none). */
+  readonly starts?: ReadonlyArray<string>;
 }
 
 const RUNS: ReadonlyArray<Run> = [
@@ -214,6 +250,7 @@ const RUNS: ReadonlyArray<Run> = [
   {
     name: "one search",
     run: (m) => succeeds(m, ["search", "query", "kingfisher", "--json"]),
+    starts: ["search reindex"],
   },
   {
     name: "write batch of ten note creations",
@@ -380,6 +417,11 @@ describe("reads of the settings, the shards and the marker per run", () => {
           counter.stop();
           setSystemTime();
         }
+        const commands = started.map(({ argv }) => {
+          const at = argv.indexOf("search");
+          return at < 0 ? argv.join(" ") : argv.slice(at, at + 2).join(" ");
+        });
+        expect(commands).toEqual([...(run.starts ?? [])]);
         report(run.name, fixture, counter.counts);
       });
     }
@@ -410,7 +452,9 @@ describe("reads of the settings, the shards and the marker per run", () => {
 
   test("the session start hook, in a child process", async () => {
     trigger = makeTriggerFixture();
-    const out = join(mkTemp("o2b-read-counts-hook-"), "counts.json");
+    const scratch = mkTemp("o2b-read-counts-hook-");
+    const out = join(scratch, "counts.json");
+    const spawns = join(scratch, "spawns.log");
     const child = Bun.spawn(["bun", "--preload", COUNTER, "--preload", SPAWNS, HOOK], {
       stdin: "pipe",
       stdout: "pipe",
@@ -425,6 +469,7 @@ describe("reads of the settings, the shards and the marker per run", () => {
         OPEN_SECOND_BRAIN_RUNTIME_NOTICES: "false",
         [READ_COUNTS_FILE_ENV]: out,
         [READ_COUNTS_SETTLE_ENV]: "1",
+        RECORD_SPAWNS_TO: spawns,
       },
     });
     child.stdin.write(JSON.stringify({ hook_event_name: "SessionStart", source: "startup" }));
@@ -433,6 +478,7 @@ describe("reads of the settings, the shards and the marker per run", () => {
     await new Response(child.stdout).text();
     expect({ exit: await child.exited, stderr }).toEqual({ exit: 0, stderr: "" });
     expect(existsSync(out)).toBe(true);
+    expect(existsSync(spawns)).toBe(false);
     report("the session start hook", "unswitched", JSON.parse(readFileSync(out, "utf8")));
   });
 });
