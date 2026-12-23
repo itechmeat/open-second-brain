@@ -55,7 +55,10 @@ function entries(folder: string): Dirent[] {
     return readdirSync(folder, { withFileTypes: true });
   } catch (error) {
     // Gone since the failed removal: nothing foreign is in it.
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    const code = (error as NodeJS.ErrnoException).code ?? "";
+    if (code === "ENOENT") return [];
+    // Windows refuses to list a folder that is being removed.
+    if (process.platform === "win32" && ["EPERM", "EACCES", "EBUSY"].includes(code)) return [];
     throw error;
   }
 }

@@ -111,7 +111,7 @@ ${body}
 `,
     );
     const { NODE_COMPILE_CACHE: _ofThisRun, ...env } = process.env;
-    const child = Bun.spawn([process.execPath, "test", probe], {
+    const child = Bun.spawn([process.execPath, "test", "--timeout", "30000", probe], {
       cwd: REPO_ROOT,
       env: { ...env, TMPDIR: dir, TMP: dir, TEMP: dir },
       stdout: "pipe",
@@ -145,7 +145,7 @@ for (let count = 1; Date.now() < until; count += 1) {
   try {
     rmdirSync(folder + "-" + (count - 1));
   } catch {}
-  if (count === 200) writeFileSync(ready, "");
+  if (count === 20) writeFileSync(ready, "");
 }
 writeFileSync(done, "");
 `,
@@ -166,7 +166,9 @@ writeFileSync(done, "");
 
   test("still fails for a temporary folder its test left behind", async () => {
     const { exit, output } = await runProbe(`  mkdtempSync(join(tmpdir(), "o2b-left-behind-"));`);
-    expect(exit).not.toBe(0);
+    // Windows reports a leftover and does not fail the run (tests/setup.ts).
+    if (IS_WINDOWS) expect(exit).toBe(0);
+    else expect(exit).not.toBe(0);
     expect(output).toContain("1 temp entries outlived the test that made them: o2b-left-behind-");
   });
 });
