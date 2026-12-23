@@ -170,6 +170,9 @@ const BALANCED_DESTINATION_RE = /^(?:[^()]|\([^()]*\))*/u;
 /** The title after a Markdown destination. */
 const LINK_TITLE_RE = /\s(?:["'].*|\([^()]*\)\s*)$/su;
 
+/** A quoted title alone, after a name that may hold quotes too. */
+const QUOTED_TITLE_RE = /\s(?:"[^"]*"|'[^']*')\s*$/u;
+
 /** The place in a page a reference points at: `:12`, `:10-20` or `:L10-L20`. */
 const LINE_RANGE_RE = /:L?\d+(?:-L?\d+)?$/u;
 
@@ -217,7 +220,7 @@ function markdownTargets(text: string): ReadonlyArray<string> {
       ? [BALANCED_DESTINATION_RE.exec(text)![0], ...ends.map((end) => text.slice(0, end))]
       : [angled[1]!];
   return spelled
-    .flatMap((name) => [name, name.replace(LINK_TITLE_RE, "")])
+    .flatMap((name) => [name, name.replace(LINK_TITLE_RE, ""), name.replace(QUOTED_TITLE_RE, "")])
     .map((name) => {
       // The heading goes before the escapes: an escaped `#` belongs to the name.
       const heading = name.indexOf("#");
@@ -261,6 +264,7 @@ function pageLooks(vault: string): PageLooks {
     return (
       pathIsInside(path, root) &&
       entryAt(path) === undefined &&
+      !isBelowFile(path, root) &&
       memoryRelOf(scope.entities(), posix.basename(posixRel(rel), ".md")) !== posixRel(rel)
     );
   };
@@ -295,6 +299,19 @@ function entryAt(path: string): Stats | undefined {
     if ((error as NodeJS.ErrnoException).code === "ENAMETOOLONG") return undefined;
     throw error;
   }
+}
+
+/**
+ * Whether the nearest entry above `path` in `root` is a file. Asked by a look,
+ * since not every system tells such a path from one that is absent.
+ */
+function isBelowFile(path: string, root: string): boolean {
+  for (let above = dirname(path); above !== root; above = dirname(above)) {
+    if (!pathIsInside(above, root)) return false;
+    const entry = entryAt(above);
+    if (entry !== undefined) return entry.isFile();
+  }
+  return false;
 }
 
 /** A `.` or `..` segment anywhere in a path, or a separator at its end. */

@@ -40,6 +40,8 @@ function vaultOfSources(): ReachLogFixture {
     "Notes/paper (1).md": notePage("Text.", { reserved: true }),
     "Notes/paper (2.md": notePage("Text.", { reserved: true }),
     "Notes/part#1.md": notePage("Text.", { reserved: true }),
+    "Notes/the 'big' plan.md": notePage("Text.", { reserved: true }),
+    "Notes/list [1].md": notePage("Text.", { reserved: true }),
     "Brain/inbox/processed/sig-2026-06-01-closed.md": notePage("Text.", { reserved: true }),
     "Brain/inbox/processed/sig-2026-06-01-open.md": notePage("Text."),
     "Brain/retired/ret-closed.md": preferencePage("ret-closed", { reserved: true }),
@@ -181,6 +183,7 @@ const WITHHELD = (vault: string): Readonly<Record<string, string>> => ({
   "markdown-parentheses-open": "[the note](Notes/paper (2.md)",
   "markdown-parentheses-after": "[the note](Notes/paper (1).md) (new)",
   "markdown-title-parenthesis": `[the note](${CLOSED} "a) b")`,
+  "markdown-title-quotes": `[the note](Notes/the 'big' plan.md "Title")`,
   "markdown-label": `[the [note]](${CLOSED})`,
   "markdown-label-image": `[![the note](a.png)](${CLOSED})`,
   "markdown-second": `[one](Notes/open.md) and [two](${CLOSED})`,
@@ -259,6 +262,14 @@ describe.each(Object.entries(LANES))("%s", (_lane, { write, tool, args, listed }
     expect(seen.remote).toEqual(names.filter((name) => name.startsWith("s-")));
     expect(seen.local).toEqual(names);
   });
+});
+
+test("a pledge whose source names a page with a bracket in its name is judged by it", async () => {
+  const f = vaultOfSources();
+  const { write, tool, args, listed } = LANES["a pledge"]!;
+  write(f, "bracket", "[[Notes/list [1].md]]");
+  expect(await toolAnswer(f, tool, args)).not.toContain(listed("bracket"));
+  expect(await toolAnswer(f, tool, args, true)).toContain(listed("bracket"));
 });
 
 test("a log page is withheld by its real place when the log folder is a link", async () => {
