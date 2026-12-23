@@ -15,7 +15,7 @@ One pull request. All of it waits for the changes named in the proposal.
 - [x] 1.1 Check `loads-before.json`, written by `import-path-rewrite`: measure the parent of the rewrite commit again and compare, if it can still be fetched. Add the numbers of the routes of the callers from the same revision, or from the parent of the merged change when only that is left.
 - [x] 1.2 Failing first: the comparison of loads refuses a point and a route above its number, and a point without a number that grows.
 - [x] 1.3 On the merged base, save the loads and list the caller edges of the baseline by module.
-- [ ] 1.4 Run the type check on a scratch copy with every edge turned to its door. The errors are the exact list of missing names. Correct [names.md](names.md).
+- [x] 1.4 Run the type check on a scratch copy with every edge turned to its door. The errors are the exact list of missing names. Correct [names.md](names.md).
 - [x] 1.5 Compute the room of each route with the real files behind each door, and mark each edge as fitting or staying. State the number beside the forecast.
 
 ## 2. Per module, in the order of the design

@@ -56,6 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Agent tools and some commands load less code.** Many tools of the tool server, and commands such as `o2b brain pulse list`, `o2b brain status` and `o2b brain doctor`, now load only the part of a module they use. No command, tool or hook loads more than before this change. Answers, refusals and stored data stay the same.
 - **Source files moved, and old forwarding paths are gone.** Commands, tools, answers and stored data do not change. Code that imports files of the package by path needs the new paths below. A process that started before the update can still ask for a file at its old path, and such a read fails or mixes old and new files until the process is restarted. After the update:
   1. Restart the agent sessions that are open.
   2. If the shared MCP server is on, run `o2b mcp shared drain`. Restarting a session alone does not replace that server while the version is the same.

@@ -30,24 +30,27 @@ Two modules are used as a whole file: `core/pulse` by `hooks/lib/pulse-ask-check
 
 ## Measured on the merged base
 
-The sections above are the forecast. On the base the callers hold 693 inner edges, not 371: `core/runtime`, `core/maintenance`, `core/pages` and `core/project-history` were declared since. The ceiling used is the count of that base, which is lower than the count before the rewrite at 1036 of 1317 points and routes and above it nowhere. The list was read from the compiled statements and the doors, without a type check of a tree with every edge turned.
+The sections above are the forecast. On the base the callers hold 693 inner edges, not 371: `core/runtime`, `core/maintenance`, `core/pages` and `core/project-history` were declared since. The ceiling used is the count of that base, which is lower than the count before the rewrite at 1036 of 1317 points and routes and above it nowhere. The list below is the answer of the type check on a copy of the tree in which every inner edge that was left, 488, was turned to its door. No edge took only types. Of the names the callers take, 159 are exports of a door, 423 are members of a group and 108 are at no door, each counted once per edge.
 
 Added because a caller moved: `absoluteVaultRoot`, `currentConnection`, `TOOL_CEILING_KINDS`, `isWindows`, `noVaultRoot`, `userBinDir`, `RUNNING_PROCESS`, `ownStartInstant` and the types `ToolCeilingKind`, `AnswerQuoteCheckReads` and `HostPathPolicySource` at the door of `core/runtime`; `heldBrain`, `heldCommandSettings`, `runningPulseWatch`, `servedPulseWebAddress` and the types `PulseWatchState`, `PulseWatchStatus` and `PulseWatchUnitPlace` at the door of `core/pages`; `loadGuardrailsConfigSafe`, `loadTemporalConfigSafe` and `loadFeedbackDefaultScopeSafe` in the group `settingReads`, `brainConfigExists` in `upkeepSettings` and the group `attestationSignals` of `core/brain/policy`.
 
-`fenceUntrustedContent`, `UNTRUSTED_SOURCE_TAG` and `INSTALL_TARGET_IDS` are declared behind the doors of `core/text` and `core/paths`, so their callers take them there and no door repeats them. The names that no door offers yet, read from the text of the doors and of the callers and not by a type check:
+`fenceUntrustedContent`, `UNTRUSTED_SOURCE_TAG` and `INSTALL_TARGET_IDS` are declared behind the doors of `core/text` and `core/paths`, so their callers take them there and no door repeats them. The names that no door offers:
 
-| Module                 | Names                                                                                                                                                                                                                                                                                                          |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `core/board`           | `boardDeparture`                                                                                                                                                                                                                                                                                               |
-| `core/brain/policy`    | `REPAIR_HOLDOUT_UNRESOLVED_CODE`, `SEARCH_INDEX_CORRUPT_CODE`, `SEARCH_INDEX_MISSING_CODE`, `SEARCH_INDEX_SCAN_INCOMPLETE_CODE`, `WRITE_BINDING_REFUSED_CODE`, `neutralizeStoredText`, `resolveScopedRulesMaxChars`, `resolveStandingRulesMaxChars`, `untrustedBindingFramingHeader`, `untrustedFramingHeader` |
-| `core/dream`           | `DREAM_DAY_NOTICE_CODE`                                                                                                                                                                                                                                                                                        |
-| `core/pages`           | `PULSE_WATCH_AUTO_ENV`, `holdsControlCharacter`, `pulseWatchUnitEnvironment`, `pulseWatchUnitPlace`, `pulseWatchUnitWantsLink`                                                                                                                                                                                 |
-| `core/project-history` | `oneLine`                                                                                                                                                                                                                                                                                                      |
-| `core/pulse`           | `PULSE_ACTIONS`, `PULSE_BATCH_MAX`, `PULSE_CHILD_ROLE`, `PULSE_ITEM_KINDS`, `PULSE_LINES_MAX`, `PULSE_PREVIEW_BUDGET`, `PULSE_REPLACES_MAX`, `PULSE_WAITING`, `SESSION_ROLE_ENV`                                                                                                                               |
-| `core/runtime`         | `foldHostHome`, `hostPathReference`                                                                                                                                                                                                                                                                            |
-| `core/search`          | `MCP_LIMIT_MAX`, `MCP_QUERY_MAX_CHARS`                                                                                                                                                                                                                                                                         |
-| `core/serving`         | `sharedOutdatedSessionNotice`                                                                                                                                                                                                                                                                                  |
-| `core/store-migration` | `consumeAutoMigrationNotice`, `readAutoMigrationNotice`, `recoverClaimedAutoMigrationNotices`                                                                                                                                                                                                                  |
+| Module | Names |
+| --- | --- |
+| `core/board` | `boardDeparture` |
+| `core/brain/policy` | `REPAIR_HOLDOUT_UNRESOLVED_CODE`, `REVIEW_LANES`, `SEARCH_INDEX_CORRUPT_CODE`, `SEARCH_INDEX_MISSING_CODE`, `SEARCH_INDEX_SCAN_INCOMPLETE_CODE`, `WRITE_BINDING_REFUSED_CODE`, `isReviewLane`, `neutralizeStoredText`, `resolveScopedRulesMaxChars`, `resolveStandingRulesMaxChars`, `untrustedBindingFramingHeader`, `untrustedFramingHeader` |
+| `core/brain/secrets` | `listNamedSecretAvailabilityIn`, `listSecretReferences`, `namedSecretAvailableIn`, `resolvedSecretLiterals` |
+| `core/dream` | `DREAM_DAY_NOTICE_CODE` |
+| `core/maintenance` | the type `UpgradeReads` |
+| `core/pages` | `PULSE_WATCH_AUTO_ENV`, `holdsControlCharacter`, `pulseWatchUnitEnvironment`, `pulseWatchUnitPlace`, `pulseWatchUnitWantsLink`, `stopPulseWatchService` |
+| `core/pulse` | `PULSE_ACTIONS`, `PULSE_BATCH_MAX`, `PULSE_CHILD_ROLE`, `PULSE_ITEM_KINDS`, `PULSE_LINES_MAX`, `PULSE_PREVIEW_BUDGET`, `PULSE_REPLACES_MAX`, `PULSE_WAITING`, `SESSION_ROLE_ENV`, `pulseSnapshotCurrent` |
+| `core/runtime` | `dataBaseDir`, `stateRootDir` |
+| `core/search` | `MCP_LIMIT_MAX`, `MCP_QUERY_MAX_CHARS`, `renderGapAgenda` |
+| `core/serving` | `sharedOutdatedSessionNotice` |
+| `core/store-migration` | `consumeAutoMigrationNotice`, `readAutoMigrationNotice`, `recoverClaimedAutoMigrationNotices` |
+
+Callers in `core/install`, `core/maintenance` and `core/runtime` also import a file as a whole or for what it does when it loads; no name of a door can serve those.
 
 The small files of `core/runtime` are reached through loaders of its door: `loadPermissionWarnings`, `loadAgentPrograms`, `loadAnswerQuoteCheckModes`, `loadCustomTasks`, `loadDeviceConfig`, `loadMarkdownNeutralizeMode`, `loadPulseDispatcher`, `loadSecretInvocation` and `loadVaultPathField`.
 
