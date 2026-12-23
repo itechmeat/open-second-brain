@@ -48,7 +48,7 @@ import {
   type LanePage,
 } from "../../core/store/lane-pages.ts";
 import { BRAIN_ROOT_REL } from "../../core/brain/path-constants.ts";
-import type { ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
+import type { ArtifactRef, ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import {
   artifactRefScope,
   laneRefMatch,
@@ -110,7 +110,8 @@ export function pageKeepAtContextReach(
  * reference, a name that holds `#` or `|` would be cut there. Any other
  * spelling (an id, a link, a path without `.md`) is judged by `refs`, and a
  * name of no page reserves nothing. A preference is judged under every id it
- * answers to ({@link recordRefs}): one retired since is not gone.
+ * answers to and a signal under its own ({@link recordIdsAt}): one retired or
+ * moved to another folder since is not gone.
  *
  * What the names of one request are judged by (the state of the store, the
  * folders, the places links lead to) is worked out once and shared.
@@ -120,18 +121,18 @@ export function recordedRefShown(
   readable: ReadablePredicate,
   refs: Pick<ArtifactRefView, "visible">,
 ): (ref: string) => boolean {
-  const placeOf = vaultPlaces(vault);
+  const placesOf = vaultPlaces(vault);
   const looks = pageLooks(vault);
+  const shownAt = (rel: string): boolean =>
+    (readable(rel) || looks.namesNoPage(rel) || (looks.noFileAt(rel) && refs.visible(rel))) &&
+    recordIdsAt(rel).every(refs.visible);
   const judge = (name: string): boolean => {
-    const rel = placeOf(name);
+    const places = placesOf(name);
     // A path outside the vault names no page of it. One that cannot be
     // examined may name any page, so only a reader of everything sees it.
-    if (rel === null) return true;
-    if (rel === undefined) return readable(name);
-    return (
-      (readable(rel) || looks.namesNoPage(rel) || (looks.noFileAt(rel) && refs.visible(rel))) &&
-      recordRefs(preferenceIdAt(rel)).every(refs.visible)
-    );
+    if (places === null) return true;
+    if (places === undefined) return readable(name);
+    return places.every(shownAt);
   };
   const named = remembered((name) => withReferenceFold(() => judge(name)));
   return remembered((ref) => namesOf(ref).every(named));
@@ -150,18 +151,28 @@ function remembered(judge: (key: string) => boolean): (key: string) => boolean {
   };
 }
 
-/** The preference id a name in the vault is, or the one of its `Brain/` page, if any. */
-function preferenceIdAt(rel: string): string | undefined {
+/** The id of a signal. */
+const SIGNAL_ID_RE = /^sig-[^/\\]+$/u;
+
+/**
+ * The ids of the memory record a name in the vault is, or of the one its
+ * `Brain/` page holds: a record keeps its id when its page moves.
+ */
+function recordIdsAt(rel: string): ReadonlyArray<ArtifactRef> {
   const path = posixRel(rel);
   const inBrain = path.startsWith(`${BRAIN_ROOT_REL}/`);
-  return extractId(inBrain ? posix.basename(path, ".md") : path.replace(/\.md$/u, ""));
+  const id = inBrain ? posix.basename(path, ".md") : path.replace(/\.md$/u, "");
+  return SIGNAL_ID_RE.test(id) ? [id] : recordRefs(extractId(id));
 }
 
-/** A Markdown link or image, with its destination. */
-const MARKDOWN_LINK_RE = /^!?\[[^\]]*\]\(([^)]*)\)/u;
+/** A Markdown link or image: its destination, in angle brackets or with the title after it. */
+const MARKDOWN_LINK_RE = /^!?\[.*?\]\((<[^>]*>|(?:[^()]|\([^()]*\))*)/su;
 
-/** The line, or the lines, a reference points at: `:12` or `:10-20`. */
-const LINE_RANGE_RE = /:\d+(?:-\d+)?$/u;
+/** The title at the end of a Markdown destination. */
+const LINK_TITLE_RE = /\s(?:"[^"]*"|'[^']*'|\([^()]*\))\s*$/u;
+
+/** The place in a page a reference points at: `:12`, `:10-20`, `:L10-L20` or `:12:5`. */
+const LINE_RANGE_RE = /(?::L?\d+(?:-L?\d+)?){1,2}$/u;
 
 /**
  * Every name of a page a recorded source may stand for: the source as it is
@@ -171,7 +182,7 @@ const LINE_RANGE_RE = /:\d+(?:-\d+)?$/u;
  * has none of.
  */
 function namesOf(ref: string): ReadonlyArray<string> {
-  const names = new Set([ref, linkTarget(ref.trim())]);
+  const names = new Set([ref, ...linkTargets(ref.trim())]);
   for (const name of [...names]) names.add(name.replace(LINE_RANGE_RE, ""));
   for (const name of [...names]) names.add(name.replaceAll("\\", "/"));
   for (const name of [...names].map((spelled) => spelled.replace(/[\\/]$/u, ""))) {
@@ -180,15 +191,27 @@ function namesOf(ref: string): ReadonlyArray<string> {
   return [...names].filter((name) => name === ref || !/^(?:\[\[|\.md$|$)/u.test(name));
 }
 
-/** What a link or an embedded page leads to; any other text without its label and heading. */
-function linkTarget(ref: string): string {
+/**
+ * What a link or an embedded page leads to; any other text without its label
+ * and heading. Parentheses at the end of a Markdown destination are a title or
+ * part of the name, so both readings count.
+ */
+function linkTargets(ref: string): ReadonlyArray<string> {
   const markdown = MARKDOWN_LINK_RE.exec(ref);
   if (markdown !== null) {
-    const target = markdown[1]!.replace(/\s"[^"]*"\s*$/u, "").trim();
-    return stripWikilinkDecoration(decoded(target.replace(/^<(.*)>$/u, "$1")));
+    const target = markdown[1]!.trim();
+    // The heading goes before the escapes: an escaped `#` belongs to the name.
+    return [target, target.replace(LINK_TITLE_RE, "")].map((name) =>
+      decoded(
+        name
+          .replace(/^<(.*)>$/su, "$1")
+          .replace(/#.*$/su, "")
+          .trim(),
+      ),
+    );
   }
   const link = ANCHORED_WIKILINK_RE.exec(ref.replace(/^!(?=\[\[)/u, ""));
-  return stripWikilinkDecoration(link === null ? ref : link[1]!);
+  return [stripWikilinkDecoration(link === null ? ref : link[1]!)];
 }
 
 function decoded(target: string): string {
@@ -253,12 +276,12 @@ function pageLooks(vault: string): PageLooks {
   };
 }
 
-/** The entry at `path`, if any: a name too long for the disk has none. */
+/** The entry at `path`, if any: a name too long for the disk or below a file has none. */
 function entryAt(path: string): Stats | undefined {
   try {
     return lstatSync(path, { throwIfNoEntry: false });
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENAMETOOLONG") return undefined;
+    if (NOT_THERE.has((error as NodeJS.ErrnoException).code)) return undefined;
     throw error;
   }
 }
@@ -267,7 +290,7 @@ function entryAt(path: string): Stats | undefined {
 const LOOSE_PATH_RE = /(?:^|[\\/])\.\.?(?:[\\/]|$)|[\\/]$/u;
 
 /**
- * The one place in the vault a path names, whichever way it is spelled:
+ * The place in the vault a path names, whichever way it is spelled:
  * absolute, with `.` or `..` segments, or through another name of the vault or
  * of a folder in it. The answer is `null` for a path outside the vault, such
  * as a file of a repository, and `undefined` for one that cannot be examined.
@@ -275,28 +298,32 @@ const LOOSE_PATH_RE = /(?:^|[\\/])\.\.?(?:[\\/]|$)|[\\/]$/u;
  * A link inside the vault does not leave it: the page is judged where it is
  * spelled, as the vault walk sees it. Only what lands in `Brain/`, or in a
  * folder `Brain/` links to, is named as the `Brain/` page, since the rules
- * there go by the path. A wikilink stays as it is.
+ * there go by the path: as each of them, when several links lead there. A
+ * wikilink stays as it is.
  */
-function vaultPlaces(vault: string): (ref: string) => string | null | undefined {
+function vaultPlaces(vault: string): (ref: string) => ReadonlyArray<string> | null | undefined {
   const root = resolve(vault);
   const canonical = canonicalPaths();
   let real: { readonly root: string; readonly brain: ReadonlyArray<BrainFolder> } | undefined;
   return (ref) => {
-    if (ref === "" || ref.trimStart().startsWith("[[")) return ref;
+    if (ref === "" || ref.trimStart().startsWith("[[")) return [ref];
     const path = resolve(root, ref);
     let spelled: string | null = null;
     if (pathIsInside(path, root)) {
       spelled = isAbsolute(ref) || LOOSE_PATH_RE.test(ref) ? relativeTo(root, path) : ref;
-      if (posixRel(spelled).startsWith(`${BRAIN_ROOT_REL}/`)) return spelled;
+      if (posixRel(spelled).startsWith(`${BRAIN_ROOT_REL}/`)) return [spelled];
     }
     try {
       real ??= { root: canonical(root), brain: brainFolders(root, canonical) };
       const landed = canonical(path);
-      const folder = real.brain.find(({ at }) => pathIsInside(landed, at));
-      if (folder !== undefined) return posix.join(folder.rel, relativeTo(folder.at, landed));
-      return spelled ?? aliasedPlace(path, landed, real.root, canonical);
+      const folders = real.brain.filter(({ at }) => pathIsInside(landed, at));
+      if (folders.length > 0) {
+        return folders.map(({ at, rel }) => posix.join(rel, relativeTo(at, landed)));
+      }
+      const place = spelled ?? aliasedPlace(path, landed, real.root, canonical);
+      return place === null ? null : [place];
     } catch {
-      return spelled ?? undefined;
+      return spelled === null ? undefined : [spelled];
     }
   };
 }
