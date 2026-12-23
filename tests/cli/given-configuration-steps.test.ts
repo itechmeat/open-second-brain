@@ -5,9 +5,11 @@
  * router and the command would read two configurations is refused.
  */
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
+import { clockFilePath } from "../../src/core/store/clock-store.ts";
+import { openStore } from "../../src/core/store/store-open.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli, type RunResult } from "../helpers/run-cli.ts";
 import { brainEntries, makeTwoBrains, type Brain, type TwoBrains } from "../helpers/two-brains.ts";
@@ -125,6 +127,40 @@ describe("a printed command", () => {
   });
 });
 
+describe("a command that hands its configuration on by itself", () => {
+  test("says which configuration the command it names needs", async () => {
+    const b = (brains = makeTwoBrains());
+    const { deviceStateDir, device } = openStore({ root: b.given.store, device: "dev-a" });
+    writeFileSync(clockFilePath(deviceStateDir, device), "half a clo");
+    const args = ["topic", "create", "Desk", "--config", b.given.configPath, "--json"];
+    const out = await run(b, args);
+    expect(out.returncode).toBe(1);
+    expect(`${out.stdout}${out.stderr}`).toContain("o2b store clock restore");
+    expect(out.stderr).toContain(`set OPEN_SECOND_BRAIN_CONFIG=${b.given.configPath}`);
+  });
+
+  test("is refused when a flag takes `--` as its value and the router stops there", async () => {
+    const b = (brains = makeTwoBrains());
+    const before = [brainEntries(b.given), brainEntries(b.other)];
+    const args = ["topic", "create", "Desk", "--goal", "--", "--config", b.given.configPath];
+    const out = await run(b, args);
+    expect(out.returncode).toBe(2);
+    expect(out.stderr).toContain("--config cannot be read here");
+    expect([brainEntries(b.given), brainEntries(b.other)]).toEqual(before);
+  });
+});
+
+describe("the closing line", () => {
+  test("does not follow a step that carries a path JSON writes in another spelling", async () => {
+    const b = (brains = makeTwoBrains());
+    const quoted = join(dirname(b.given.configPath), "it's.yaml");
+    copyFileSync(b.given.configPath, quoted);
+    const out = await run(b, ["search", "status", "--config", quoted, "--json"]);
+    expect((JSON.parse(out.stdout) as { next_command: string }).next_command).toContain("it");
+    expect(out.stderr).not.toContain("note:");
+  });
+});
+
 describe("a command line that names a configuration", () => {
   test("is refused when a flag takes `--` as its value and the router stops there", async () => {
     const b = (brains = makeTwoBrains());
@@ -150,7 +186,7 @@ describe("a command line that names a configuration", () => {
   });
 });
 
-describe("a command outside the scoped ones", () => {
+describe("a setup, report or token command", () => {
   test("init answers its checklist from the brain it was given", async () => {
     const b = (brains = makeTwoBrains());
     await indexed(b, b.other);
