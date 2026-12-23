@@ -2,9 +2,16 @@ export { appendRecord, appendRecords, appendedBeforeFailure } from "./append.ts"
 export { createFileOnce, writeBlob } from "./blob-write.ts";
 export { readSavedClock } from "./clock.ts";
 export {
+  BODY_TOO_DEEP_REASON,
+  bodyChecksum,
+  bodyTooDeep,
+  canonicalBodyText,
   compareRecords,
   ENVELOPE_RULES_VERSION,
   EnvelopeError,
+  isBlobRef,
+  isRecordLabel,
+  RECORD_KIND_RE,
   verifyEnvelope,
 } from "./envelope.ts";
 export {

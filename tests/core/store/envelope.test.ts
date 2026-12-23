@@ -168,10 +168,11 @@ describe("record envelope", () => {
   });
 });
 
-// Recorded vectors of the checks of a record. The older record file and the
-// store engine each hold a copy of these checks; both answer every vector
-// alike. The engine is asked through its door, so a vector shows there as
-// what the engine builds or refuses.
+// Recorded vectors of the checks of a record. They were recorded while the
+// older record file and the store engine each held a copy of these checks;
+// the engine holds the only one now and the older file hands it on. Each
+// vector asks the check by its name and shows what the engine builds or
+// refuses with it.
 
 const ID = "01HZZZZZZZZZZZZZZZZZZZZZZZ";
 const DEVICE = "dev-0123456789abcdef";
@@ -206,6 +207,39 @@ function nested(depth: number, list = false): RecordBody {
   for (let level = 2; level < depth; level += 1) value = list ? [value] : { a: value };
   return { a: value };
 }
+
+describe("the id of a record", () => {
+  const input = {
+    hlc: { physical: 1_700_000_000_000, counter: 0 },
+    device: DEVICE,
+    agent: "agent",
+    kind: "note",
+    body: {},
+  };
+
+  test.each([
+    ["device", { device: "" }],
+    ["agent", { agent: " " }],
+    ["kind", { kind: "Not A Kind" }],
+    ["scope", { scope: "two\nlines" }],
+    ["topic", { topic: "not-a-ulid" }],
+    ["body", { body: nested(65) }],
+  ])("is not minted when the %s is refused", (_name, change) => {
+    let minted = 0;
+    const mint = (): string => {
+      minted += 1;
+      return ID;
+    };
+    expect(() => engineBuildRecord({ ...input, ...change }, mint)).toThrow(EnvelopeError);
+    expect(minted).toBe(0);
+    expect(engineBuildRecord(input, mint).id).toBe(ID);
+    expect(minted).toBe(1);
+  });
+
+  test("is the one the caller gives", () => {
+    expect(buildRecord({ ...input, id: ID }).id).toBe(ID);
+  });
+});
 
 describe("the text and the checksum of a body", () => {
   test.each([
