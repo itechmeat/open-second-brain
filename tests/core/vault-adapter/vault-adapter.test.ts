@@ -34,6 +34,7 @@ import {
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { linkGraphSettings } from "../../helpers/policy-capabilities.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { VIEW_WRITER_ROLE } from "../../helpers/view-writer.ts";
 
 const { auditMoc, findUnlinkedMentions, buildConceptCluster } = await openLinkGraph().groups(
   "conceptCluster",
@@ -135,6 +136,11 @@ describe(".base files", () => {
   });
 });
 
+/** What `o2b brain init` hands over when no vault is configured. */
+function noVaultInit(target: StoreEnv) {
+  return { configPath: target.configPath, viewWriterRole: VIEW_WRITER_ROLE };
+}
+
 describe("brain init", () => {
   test("with no vault it creates the store and writes nothing else", () => {
     env = makeStoreEnv("o2b-adapter-init-none-", {
@@ -142,13 +148,13 @@ describe("brain init", () => {
       configureVault: false,
       partitions: [],
     });
-    const result = bootstrapBrain(null, { configPath: env.configPath });
+    const result = bootstrapBrain(null, noVaultInit(env));
     expect(result.legacyTree).toBe(false);
     expect(result.created).toEqual([]);
     expect(result.store?.status).toBe("created");
     expect(inspectStore(env.storeRoot)?.partitions.size).toBe(2);
     expect(readdirSync(env.vault)).toEqual([]);
-    const again = bootstrapBrain(null, { configPath: env.configPath });
+    const again = bootstrapBrain(null, noVaultInit(env));
     expect(again.store?.status).toBe("existing");
     expect(again.store?.storeId).toBe(result.store?.storeId);
   });
@@ -159,7 +165,7 @@ describe("brain init", () => {
       configureVault: false,
       partitions: ["shared"],
     });
-    const result = bootstrapBrain(null, { configPath: env.configPath });
+    const result = bootstrapBrain(null, noVaultInit(env));
     expect(result.store?.partitions).toEqual(["shared"]);
   });
 
@@ -169,12 +175,12 @@ describe("brain init", () => {
       configureVault: false,
       partitions: [],
     });
-    const result = bootstrapBrain(null, { configPath: env.configPath });
+    const result = bootstrapBrain(null, noVaultInit(env));
     const inspection = inspectStore(env.storeRoot);
     expect(inspection).not.toBeNull();
     expect(isDeviceSwitched(inspection!, "dev-a")).toBe(true);
     expect(result.freshSwitch).toEqual({ outcome: "recorded" });
-    const again = bootstrapBrain(null, { configPath: env.configPath });
+    const again = bootstrapBrain(null, noVaultInit(env));
     expect(again.freshSwitch).toEqual({ outcome: "already-switched" });
   });
 
@@ -187,7 +193,7 @@ describe("brain init", () => {
     const shared = join(env.storeRoot, "shared");
     chmodSync(shared, 0o500);
     try {
-      const result = bootstrapBrain(null, { configPath: env.configPath });
+      const result = bootstrapBrain(null, noVaultInit(env));
       expect(result.freshSwitch?.outcome).toBe("error");
       expect(result.freshSwitch?.detail).toBeTruthy();
     } finally {
@@ -202,7 +208,7 @@ describe("brain init", () => {
       partitions: [],
     });
     delete process.env["O2B_DEVICE_ID"];
-    const result = bootstrapBrain(null, { configPath: env.configPath });
+    const result = bootstrapBrain(null, noVaultInit(env));
     const device = readDeviceId(env.configPath);
     expect(device).not.toBeNull();
     expect(readStoreBindings()).toContainEqual(
