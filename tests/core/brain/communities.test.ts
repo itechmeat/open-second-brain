@@ -10,7 +10,15 @@
 
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { test, expect, beforeEach, afterEach, describe } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -168,6 +176,20 @@ describe("materializeClusterNotes", () => {
     );
     expect(second.removed).toHaveLength(1);
     expect(readdirSync(join(vault, "Brain", "clusters"))).toHaveLength(1);
+  });
+
+  test("a cluster note a person reserved stays reserved through the next run", async () => {
+    writeTwoCommunities();
+    await indexVault(config);
+    const communities = await withStore((store) => detectCommunities(store, { minSize: 4 }));
+    const run = () =>
+      withStore((store) =>
+        materializeClusterNotes(vault, communities, SNAPSHOT_GATE, { store, now: NOW }),
+      );
+    const path = join(vault, (await run()).written[0]!);
+    writeFileSync(path, readFileSync(path, "utf8").replace("---\n", "---\nvisibility: private\n"));
+    await run();
+    expect(parseFrontmatter(path)[0]["visibility"]).toBe("private");
   });
 
   test("non-generated files in Brain/clusters/ are never touched", async () => {

@@ -72,6 +72,7 @@ import {
   laneStems,
   listLaneFiles,
   parseLanePage,
+  rewriteLaneText,
   writeLaneText,
 } from "../../../store/lane-pages.ts";
 
@@ -338,7 +339,7 @@ export function updateThesis(vault: string, input: UpdateThesisInput): ThesisPag
       input.commitment !== undefined ? validateCommitmentTier(input.commitment) : prior.commitment,
     notes: input.notes !== undefined ? input.notes.trim() : prior.notes,
   };
-  writeLaneText(vault, prior.path, render(page));
+  rewriteLaneText(vault, prior.path, render(page));
   return Object.freeze({ ...page, path: prior.path });
 }
 
@@ -359,7 +360,7 @@ export function recordThesisSupport(
   const date = opts.date ? validateIsoDate(opts.date) : isoDateAt({ nowMs: now.getTime() });
   const page = { ...prior, lastSupportAt: date, lastUpdated: isoDateAt({ nowMs: now.getTime() }) };
   const { path: _path, ...rest } = page;
-  writeLaneText(vault, prior.path, render(rest));
+  rewriteLaneText(vault, prior.path, render(rest));
   return Object.freeze(page);
 }
 
@@ -371,7 +372,7 @@ export function closeThesis(vault: string, slug: string): ThesisPage {
   if (prior === null) throw new ThesisError(`no thesis: ${normalized}`);
   const page = { ...prior, status: THESIS_STATUS.closed };
   const { path: _path, ...rest } = page;
-  writeLaneText(vault, prior.path, render(rest));
+  rewriteLaneText(vault, prior.path, render(rest));
   return Object.freeze(page);
 }
 

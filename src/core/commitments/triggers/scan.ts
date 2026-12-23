@@ -39,6 +39,13 @@ export interface ScanTriggersOptions extends CreateTriggersOptions {
    * total and is written into no trigger. Absent: every record.
    */
   readonly readable?: (rel: string) => boolean;
+  /**
+   * May the scanning reader see the page a claim cites as its source?
+   * When given, the collision source reads only those claims: a finding
+   * names the entity, the agents and the number of claims. Absent: every
+   * claim.
+   */
+  readonly claimVisible?: (source: string) => boolean;
 }
 
 export interface ScanTriggersResult extends CreateTriggersResult {
@@ -87,7 +94,9 @@ export function scanTriggers(vault: string, opts: ScanTriggersOptions): ScanTrig
   try {
     // Cross-agent collisions (t_f2b225b1): an empty ledger detects
     // nothing, so vaults without claim events stay byte-identical.
-    const { events } = readClaimEvents(vault);
+    const events = readClaimEvents(vault).events.filter(
+      (event) => opts.claimVisible?.(event.source) ?? true,
+    );
     if (events.length > 0) {
       candidates.push(...collisionCandidates(detectAgentCollisions(events, { now: opts.now })));
     }

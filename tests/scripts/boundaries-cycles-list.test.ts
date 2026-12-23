@@ -86,7 +86,7 @@ describe("the cut list is made once", () => {
     ]);
     const files = boundariesOf(LISTED);
     expect(files[CUTS]).toBe(T_CUTS);
-    expect(files[RECORDED_TXT]).toStartWith("cuts\n");
+    expect(files[RECORDED_TXT]).toStartWith("callers flat-roots\ncuts\n");
     expect(check(LISTED).code).toBe(0);
     expect(update(copyOf(LISTED)).stdout).toBe("boundaries: updated 0 files\n");
   });
@@ -226,7 +226,7 @@ describe("the report", () => {
     const result = run(LISTED, ["--report", "--json"]);
     expect(result.code).toBe(0);
     const report = JSON.parse(result.stdout) as ModuleReport;
-    expect(report.schema).toBe(5);
+    expect(report.schema).toBe(6);
     expect(report.cuts).toEqual({ listed: 5, module: 4, file: 1, unlisted: 0 });
   });
 
@@ -276,7 +276,7 @@ describe("growth and moves against a base", () => {
     update(root);
     const files = boundariesOf(root);
     expect(files[CUTS]).toBeUndefined();
-    expect(files[RECORDED_TXT]).toStartWith("cuts\n");
+    expect(files[RECORDED_TXT]).toStartWith("callers flat-roots\ncuts\n");
     expect(check(root).code).toBe(0);
     write(root, { "src/core/c/ring.ts": C_RING });
     update(root);

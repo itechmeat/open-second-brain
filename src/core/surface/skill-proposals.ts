@@ -4,6 +4,12 @@ import { basename, dirname, join, relative } from "node:path";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { machineStatePath } from "../state/machine-state.ts";
 
+import {
+  REMOTE_DENY_VISIBILITY_TOKEN,
+  remoteDenyVisibilityTokens,
+  strictestVisibility,
+} from "../paths/index.ts";
+import type { FrontmatterMap } from "../types.ts";
 import { slugify } from "../vault.ts";
 import { resolveSkillsDir } from "../config.ts";
 import { SKILL_FILE_NAME } from "./skills.ts";
@@ -71,15 +77,19 @@ import type { DestructiveSnapshotGate } from "../brain/types.ts";
 import { routeWrite } from "../store/store-write.ts";
 import { DUAL_WRITE_LEDGERS, ledgerRowRecord } from "../store/dual-write-records.ts";
 import { withPrivateShown } from "../store/caller-reach.ts";
+import { withOperationPrivacy } from "../store/operation-scope.ts";
 import { assertLaneWriteAtReach, journalWithheldAtReach } from "../store/lane-reach-guard.ts";
 import { discardableAcceptJournalPaths, recoverableAcceptJournals } from "./skill-accept-reach.ts";
 import { continuityPrivacyJudge, verifierRejectionIsPrivate } from "./skill-learn-reach.ts";
 import {
   assertLaneWrite,
+  laneEntryInPrivate,
   lanePageExists,
   listLaneFiles,
   parseLanePage,
+  readLanePageToReplace,
   removeLanePage,
+  withHeldFields,
   writeLanePage,
   writeLaneText,
   readLaneFile,
@@ -240,6 +250,8 @@ export interface SkillProposalAcceptOptions {
    * a procedure INSIDE the vault and never touch this tree.
    */
   readonly skillsRoot?: string;
+  /** What the accepting caller may read; see {@link ProposalReadable}. */
+  readonly readable?: ProposalReadable;
 }
 
 /** Contract field name -> frontmatter key, in the order they are written. */
@@ -375,6 +387,14 @@ export function learnSkillProposals(
   const verifierRejected: string[] = [];
   const watermarkTo = records[records.length - 1]!.createdAt;
 
+  // Every procedure this run may evolve is read before its first write: one
+  // that cannot be read refuses the run whole, so the records are not merged
+  // a second time by the next run.
+  for (const candidate of candidates) {
+    const match = findProposalByNameKey(vault, "accepted", candidateNameKey(candidate));
+    if (match !== null) procedureToEvolve(vault, match.slug);
+  }
+
   for (const candidate of candidates) {
     const payloadHash = candidateHash(candidate);
     const slug = proposalSlug(candidate, payloadHash);
@@ -498,7 +518,11 @@ export function learnSkillProposals(
   };
 }
 
-export function listPendingSkillProposals(vault: string): ReadonlyArray<{
+/** The pending proposals; with `readable`, those whose page the caller may read. */
+export function listPendingSkillProposals(
+  vault: string,
+  readable?: (path: string) => boolean,
+): ReadonlyArray<{
   id: string;
   slug: string;
   status: string;
@@ -519,6 +543,7 @@ export function listPendingSkillProposals(vault: string): ReadonlyArray<{
     const [fm] = parseLanePage(vault, path);
     if (fm["kind"] !== "brain-skill-proposal") continue;
     if (typeof fm["id"] !== "string") continue;
+    if (readable?.(`${BRAIN_SKILL_PROPOSALS_REL}/pending/${name}`) === false) continue;
     out.push({
       id: fm["id"],
       slug: typeof fm["slug"] === "string" ? fm["slug"] : fm["id"].replace(/^prop-/, ""),
@@ -1178,7 +1203,7 @@ export function acceptSkillProposal(
     resolveOutstandingAccepts(vault, snapshotGate, recoverableAcceptJournals(vault));
 
     const pendingPath = skillProposalPendingPath(vault, slug);
-    if (!lanePageExists(vault, pendingPath)) {
+    if (!proposalPageShown(vault, pendingPath, opts.readable)) {
       throw new Error(`pending skill proposal not found: ${slug}`);
     }
 
@@ -1233,27 +1258,57 @@ export function acceptSkillProposal(
       // record no root and recovery keeps its default resolution for them.
       ...(skillDraft !== null ? { skillsRoot } : {}),
     };
+    // What the procedure or skill says is what the proposal says: it is
+    // reserved as the proposal is, by its fields or by the partition it
+    // lives in, and a rewrite never lowers the reservation of its skill.
+    const pendingPrivate = laneEntryInPrivate(vault, pendingPath);
+    const proposed = [
+      ...new Set([
+        ...remoteDenyVisibilityTokens(fm),
+        ...(pendingPrivate ? [REMOTE_DENY_VISIBILITY_TOKEN] : []),
+      ]),
+    ];
+    const reserved =
+      isRewrite && proposed.length > 0
+        ? strictestVisibility(
+            proposed,
+            remoteDenyVisibilityTokens(readLanePageToReplace(vault, materializedPath)[0]),
+          )
+        : proposed;
+    const reservation: FrontmatterMap = reserved.length > 0 ? { visibility: [...reserved] } : {};
+    // A rewrite replaces the skill's text and triggers, not the fields its
+    // owner added to it.
+    const withSkillFields = (fields: FrontmatterMap): FrontmatterMap =>
+      isRewrite
+        ? withHeldFields(vault, materializedPath, fields, [
+            SKILL_TRIGGERS_KEY,
+            ...SKILL_CONTRACT_FIELDS.map(([, key]) => key),
+          ])
+        : fields;
     writeSkillAcceptJournal(vault, journal);
 
     try {
-      writeLanePage(
-        vault,
-        acceptedPath,
-        {
-          ...fm,
-          status: "accepted",
-          version,
-          reviewed_at: now,
-          updated_at: now,
-          ...(opts.note ? { review_note: opts.note } : {}),
-          ...contract,
-        },
-        body,
-        {
-          overwrite: false,
-          existsErrorKind: "accepted skill proposal",
-          vaultForRelativePath: vault,
-        },
+      // The archived copy is a new entry: it follows the partition of the draft.
+      withOperationPrivacy(pendingPrivate, () =>
+        writeLanePage(
+          vault,
+          acceptedPath,
+          {
+            ...fm,
+            status: "accepted",
+            version,
+            reviewed_at: now,
+            updated_at: now,
+            ...(opts.note ? { review_note: opts.note } : {}),
+            ...contract,
+          },
+          body,
+          {
+            overwrite: false,
+            existsErrorKind: "accepted skill proposal",
+            vaultForRelativePath: vault,
+          },
+        ),
       );
 
       // Each stamp is adopted once it is written: a rollback after a stamp
@@ -1294,6 +1349,7 @@ export function acceptSkillProposal(
             created_at: now,
             updated_at: now,
             status: "active",
+            ...reservation,
             ...contract,
           },
           renderAcceptedProcedureBody(id, body),
@@ -1318,7 +1374,7 @@ export function acceptSkillProposal(
         writeLanePage(
           vault,
           materializedPath,
-          {
+          withSkillFields({
             name: skillDraft.name,
             [SKILL_DESCRIPTION_KEY]: skillDraft.description,
             ...(skillDraft.triggers.length > 0
@@ -1328,8 +1384,9 @@ export function acceptSkillProposal(
             version,
             created_at: now,
             updated_at: now,
+            ...reservation,
             ...contract,
-          },
+          }),
           renderAcceptedSkillBody(id, skillDraft.name, body),
           { overwrite: isRewrite, existsErrorKind: "skill" },
         );
@@ -1654,11 +1711,18 @@ function contractFrontmatter(
  * joined here by the entry id derived from the procedure path the accept
  * path already causes to exist - no lookup table, no second registry.
  */
-export function resolveSkillProposalEvidence(vault: string, slug: string): SkillProposalEvidence {
-  const found = findReviewedProposal(vault, slug);
+export function resolveSkillProposalEvidence(
+  vault: string,
+  slug: string,
+  readable?: ProposalReadable,
+): SkillProposalEvidence {
+  const found = findReviewedProposal(vault, slug, readable);
   const fm = found.fm;
   const entryId = proceduralEntryId(vaultRelative(vault, procedurePath(vault, slug)));
-  const entry = listProceduralMemory(vault).find((candidate) => candidate.id === entryId) ?? null;
+  const entry =
+    listProceduralMemory(vault).find(
+      (candidate) => candidate.id === entryId && readable?.(candidate.sourcePath) !== false,
+    ) ?? null;
 
   return Object.freeze({
     slug,
@@ -1956,7 +2020,11 @@ export const SKILL_REWRITE_STATUS_GRADE_CAP = 10;
  * dumped every task row on every call would be a bounded-output refusal
  * waiting to happen, and would add nothing a human accept needs.
  */
-export function readSkillRewriteStatus(vault: string, skillName: string): SkillRewriteStatus {
+export function readSkillRewriteStatus(
+  vault: string,
+  skillName: string,
+  readable?: ProposalReadable,
+): SkillRewriteStatus {
   if (!SKILL_NAME_RE.test(skillName)) {
     throw new DeclaredSkillProposalError(
       `skill rewrite status requires a skill directory name ` +
@@ -2022,7 +2090,7 @@ export function readSkillRewriteStatus(vault: string, skillName: string): SkillR
   // The pending match reads the proposal's own `rewrites_skill` key: the
   // name key would do, but the frontmatter claim is what the reviewer saw.
   let pendingSlug: string | null = null;
-  for (const proposal of listPendingSkillProposals(vault)) {
+  for (const proposal of listPendingSkillProposals(vault, readable)) {
     if (proposal.patternKind !== SCORED_REWRITE_PATTERN_KIND) continue;
     const [fm] = parseLanePage(vault, skillProposalPendingPath(vault, proposal.slug));
     if (fm[SKILL_REWRITES_SKILL_KEY] === skillName) {
@@ -2058,14 +2126,37 @@ function proposalPhasePath(vault: string, phase: SkillProposalPhase, slug: strin
   }
 }
 
+/**
+ * May the caller read the page at this vault-relative path? A proposal it
+ * may not read answers, by its slug too, as one that does not exist.
+ */
+export type ProposalReadable = (path: string) => boolean;
+
+function proposalPageShown(vault: string, path: string, readable?: ProposalReadable): boolean {
+  return lanePageExists(vault, path) && readable?.(vaultRelative(vault, path)) !== false;
+}
+
+/** Whether every page of the proposal `slug` that exists may be read by the caller. */
+export function skillProposalShown(
+  vault: string,
+  slug: string,
+  readable?: ProposalReadable,
+): boolean {
+  return PROPOSAL_PHASES.every((phase) => {
+    const path = proposalPhasePath(vault, phase, slug);
+    return !lanePageExists(vault, path) || proposalPageShown(vault, path, readable);
+  });
+}
+
 /** Locate a proposal in whichever phase holds it, terminal phases first. */
 function findReviewedProposal(
   vault: string,
   slug: string,
+  readable?: ProposalReadable,
 ): { phase: SkillProposalPhase; fm: Record<string, unknown> } {
   for (const phase of PROPOSAL_PHASES) {
     const path = proposalPhasePath(vault, phase, slug);
-    if (!lanePageExists(vault, path)) continue;
+    if (!proposalPageShown(vault, path, readable)) continue;
     const [fm] = parseLanePage(vault, path);
     return { phase, fm: fm as Record<string, unknown> };
   }
@@ -2080,7 +2171,7 @@ export function rejectSkillProposal(
   vault: string,
   slug: string,
   snapshotGate: DestructiveSnapshotGate,
-  opts: { now?: Date; note: string },
+  opts: { now?: Date; note: string; readable?: ProposalReadable },
 ): SkillProposalReviewResult {
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertLaneWrite(vault);
@@ -2090,7 +2181,7 @@ export function rejectSkillProposal(
 
   const now = (opts.now ?? new Date()).toISOString();
   const pendingPath = skillProposalPendingPath(vault, slug);
-  if (!lanePageExists(vault, pendingPath)) {
+  if (!proposalPageShown(vault, pendingPath, opts.readable)) {
     throw new Error(`pending skill proposal not found: ${slug}`);
   }
 
@@ -2101,22 +2192,25 @@ export function rejectSkillProposal(
   const id = typeof fm["id"] === "string" ? fm["id"] : `prop-${slug}`;
   const rejectedPath = skillProposalRejectedPath(vault, slug);
 
-  writeLanePage(
-    vault,
-    rejectedPath,
-    {
-      ...fm,
-      status: "rejected",
-      reviewed_at: now,
-      updated_at: now,
-      review_note: opts.note,
-    },
-    body,
-    {
-      overwrite: false,
-      existsErrorKind: "rejected skill proposal",
-      vaultForRelativePath: vault,
-    },
+  // The archived copy is a new entry: it follows the partition of the draft.
+  withOperationPrivacy(laneEntryInPrivate(vault, pendingPath), () =>
+    writeLanePage(
+      vault,
+      rejectedPath,
+      {
+        ...fm,
+        status: "rejected",
+        reviewed_at: now,
+        updated_at: now,
+        review_note: opts.note,
+      },
+      body,
+      {
+        overwrite: false,
+        existsErrorKind: "rejected skill proposal",
+        vaultForRelativePath: vault,
+      },
+    ),
   );
 
   removeLanePage(vault, pendingPath, snapshotGate);
@@ -2292,6 +2386,15 @@ function mergePendingProposal(
   );
 }
 
+/** The procedure of an accepted skill, `null` when it has none; one that cannot be read throws. */
+function procedureToEvolve(
+  vault: string,
+  slug: string,
+): ReturnType<typeof readLanePageToReplace> | null {
+  const path = procedurePath(vault, slug);
+  return lanePageExists(vault, path) ? readLanePageToReplace(vault, path) : null;
+}
+
 /** Evolve an accepted skill: merge support and increment its version. */
 function evolveAcceptedProposal(
   vault: string,
@@ -2303,6 +2406,9 @@ function evolveAcceptedProposal(
 ): void {
   const priorEvidence = Number.parseInt(String(match.fm["evidence_count"] ?? "0"), 10) || 0;
   const nextVersion = parseVersion(match.fm["version"]) + 1;
+  // Read before the first write: a procedure that cannot be read refuses the change whole.
+  const procPath = procedurePath(vault, match.slug);
+  const procedure = procedureToEvolve(vault, match.slug);
   writeLanePage(
     vault,
     match.path,
@@ -2318,9 +2424,8 @@ function evolveAcceptedProposal(
     { overwrite: true, vaultForRelativePath: vault },
   );
 
-  const procPath = procedurePath(vault, match.slug);
-  if (lanePageExists(vault, procPath)) {
-    const [procFm, procBody] = parseLanePage(vault, procPath);
+  if (procedure !== null) {
+    const [procFm, procBody] = procedure;
     writeLanePage(
       vault,
       procPath,
@@ -2818,9 +2923,13 @@ function verifyScoredRewriteGate(
  * MCP proposes, the operator accepts - without re-deriving the proposal
  * paths or re-parsing frontmatter spelling rules outside this module.
  */
-export function pendingSkillProposalPatternKind(vault: string, slug: string): string | null {
+export function pendingSkillProposalPatternKind(
+  vault: string,
+  slug: string,
+  readable?: ProposalReadable,
+): string | null {
   const pendingPath = skillProposalPendingPath(vault, slug);
-  if (!lanePageExists(vault, pendingPath)) return null;
+  if (!proposalPageShown(vault, pendingPath, readable)) return null;
   const [fm] = parseLanePage(vault, pendingPath);
   return typeof fm["pattern_kind"] === "string" ? fm["pattern_kind"] : null;
 }

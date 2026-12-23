@@ -48,6 +48,7 @@ import {
   type ResolvedSearchRequest,
   type SearchReadOperations,
 } from "./pipeline/request.ts";
+import { entityReadsAtReach, reservedEntityIds } from "./query-expansion.ts";
 import { SEARCH_TRUST_GATE_MODE } from "./trust-gate-mode.ts";
 import {
   resolveIterativeRequest,
@@ -419,9 +420,10 @@ export async function search(
 export async function runSearch(
   request: ResolvedSearchRequest,
   opts: SearchRequestOptions,
-  operations: SearchReadOperations,
+  composed: SearchReadOperations,
 ): Promise<SearchOutcome> {
-  requireSearchReads(operations, opts);
+  requireSearchReads(composed, opts);
+  const operations = entityReadsAtReach(composed, opts.transportReach);
   // The resolved knob tuple (recall profile / self-tuning) replaces the
   // caller's config for the rest of the pipeline; `query` is the RESIDUAL
   // text, with any time directive already stripped into `temporalIntent`.
@@ -593,6 +595,8 @@ export async function runSearch(
           sessionFocus,
           tuned: request.tuned,
           planHash: shape.basePlan.planHash,
+          reservedEntities: () =>
+            reservedEntityIds(composed, effectiveConfig.vault, opts.transportReach),
         })
       : CACHE_BYPASSED;
     if (cache.hit !== null) {

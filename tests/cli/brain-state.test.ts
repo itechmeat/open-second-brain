@@ -4,12 +4,13 @@
  */
 
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -137,4 +138,21 @@ test("an invalid aspect under --json emits the { ok: false } envelope", async ()
   const payload = JSON.parse(res.stdout);
   expect(payload.ok).toBe(false);
   expect(typeof payload.message).toBe("string");
+});
+
+test.skipIf(CHMOD_CANNOT_DENY)("set refuses to replace an aspect it cannot read", async () => {
+  const set = (value: string, ...more: string[]) =>
+    runCli(["brain", "state", "set", "--vault", vault, "--aspect", "a", "--value", value, ...more]);
+  expect((await set("one")).returncode).toBe(0);
+  const path = join(vault, "Brain", "state", "a.md");
+  const before = readFileSync(path, "utf8");
+  chmodSync(path, 0o000);
+  const plain = await set("two");
+  const json = await set("two", "--json");
+  chmodSync(path, 0o600);
+  expect(plain.returncode).toBe(1);
+  expect(plain.stderr).toContain(`state set failed: the page ${path} exists and cannot be read`);
+  expect(json.returncode).toBe(1);
+  expect(JSON.parse(json.stdout)).toMatchObject({ ok: false });
+  expect(readFileSync(path, "utf8")).toBe(before);
 });

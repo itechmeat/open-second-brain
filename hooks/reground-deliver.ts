@@ -58,8 +58,6 @@ import { join } from "node:path";
 import { resolveRegroundPartsEnabled } from "../src/core/config.ts";
 import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
-import { resolveHookTarget } from "./lib/hook-vault.ts";
-import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 
 const HOOK_NAME = "reground-deliver";
@@ -177,11 +175,15 @@ async function main(): Promise<void> {
     if (!isRealSessionId(payload.session_id)) return;
 
     // With no vault the hook does its store-side part (design D14, task 2.10).
+    const { resolveHookTarget } = await import("./lib/hook-vault.ts");
     const target = resolveHookTarget();
     if (target === null) return;
     const vault = target.vault;
     audit = await loadAuditor(vault);
 
+    // Loaded before the take, which moves the cursor: a load that fails
+    // leaves the part queued.
+    const { fitHostContextFor } = await import("./lib/host-context-ceiling.ts");
     const take = takeRegroundPart(vault, payload.session_id);
     if (take.status === "failed") {
       if (firstTakeFailureOfEpoch(vault, payload.session_id, take.epoch)) {

@@ -51,6 +51,7 @@ export async function loadDreamOperations(): Promise<DreamOperations> {
     signalsStoreOnly: rules.signalsStoreOnly,
     storeMemoryPages: rules.storeMemoryPages,
     storePagesIn: rules.storePagesIn,
+    storePreferenceEntries: rules.storePreferenceEntries,
     storePreferenceEntry: rules.storePreferenceEntry,
     wouldRewritePreference: rules.wouldRewritePreference,
     writePreferenceTxn: rules.writePreferenceTxn,

@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { annotateDedupFindings } from "../../../src/core/upkeep/hygiene/dedup-verdicts.ts";
 import { runHygieneScan } from "../../../src/core/upkeep/hygiene/scan.ts";
 import { annotateEntityAliasIssues } from "../../../src/core/brain/doctor/entity-alias-verdicts.ts";
+import { personPage } from "../../helpers/private-entry-pair.ts";
 import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { upsertEntity } from "../../../src/core/claims/entities/registry.ts";
 import { listDecisionModelCalls } from "../../../src/core/decision-model/record.ts";
@@ -396,6 +397,63 @@ describe("entity alias candidates in the doctor output", () => {
         annotated!.every((a) => a.item.code !== "entity-alias-candidate" || a.verdict !== null),
       ).toBe(true);
       expect(listDecisionModelCalls(vault)[0]!.payload["pair_kind"]).toBe("entity");
+    });
+  });
+
+  test("a reader's candidates are not displaced by records it does not see", async () => {
+    entity("Acme LLC");
+    entity("Acme Inc");
+    const hidden = join(vault, "Brain/entities/hidden");
+    mkdirSync(hidden, { recursive: true });
+    // As many as `ENTITY_DEDUP_CANDIDATE_CAP` takes, with ids that sort first.
+    for (let n = 0; n < 500; n += 1) {
+      const id = `aaa-${n}`;
+      writeFileSync(
+        join(hidden, `${id}.md`),
+        personPage(id, `Name${n}`, { reserved: true }).replace(
+          "category: people",
+          `category: c${n}`,
+        ),
+      );
+    }
+    const keep = (e: { readonly path: string }): boolean => !e.path.startsWith(hidden);
+    await withEntityDedup(async () => {
+      const { warnings } = runDoctor(
+        vault,
+        {
+          searchOperations,
+          policy: testRulePolicy,
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          readable: (rel) => keep({ path: join(vault, rel) }),
+          withholdsPrivate: true,
+        },
+        defaultConfigPath(),
+      );
+      const warning = warnings.find((w) => w.code === "entity-alias-candidate")!;
+      expect(warning).toBeDefined();
+      const annotated = await annotateEntityAliasIssues(
+        vault,
+        [warning],
+        {
+          configPath: defaultConfigPath(),
+          markSource: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          config: cfgWith("enforce"),
+          provider: new FakeChoiceProvider(() => ({ choice: "same", p: 0.9 })),
+          env: process.env,
+          resolveSecret: resolveNamedSecret,
+          thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
+          keep,
+        },
+        defaultConfigPath(),
+      );
+      expect(annotated?.[0]?.verdict).not.toBeNull();
+      expect(annotated).toHaveLength(1);
     });
   });
 

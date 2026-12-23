@@ -127,7 +127,6 @@ import {
   withOutdatedLine,
   writeOutdatedLineAlone,
 } from "./lib/outdated-session.ts";
-import { detectHookRuntime } from "./lib/detect.ts";
 import { splitRegroundParts } from "../src/core/delivery/reground-parts.ts";
 import { isContextEventName } from "./lib/context-events.ts";
 import { emitContextReceipt } from "../src/core/audit/context-receipts.ts";
@@ -142,6 +141,7 @@ import type { ConfigDiscovery } from "../src/core/types.ts";
 import { hostDetachedLauncher } from "../src/core/maintenance/detached-launcher.ts";
 import { DREAM_DAY_NOTICE_CODE } from "../src/core/dream/trigger/constants.ts";
 import {
+  detectHookRuntime,
   fitHostContext,
   HOST_CONTEXT_CEILING_CHARS,
   hostMeasureFor,

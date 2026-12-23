@@ -60,6 +60,7 @@ import {
   acquireLaneLock,
   assertLaneWrite,
   readLaneText,
+  rewriteLaneText,
   writeLaneText,
 } from "../../store/lane-pages.ts";
 
@@ -533,7 +534,7 @@ export function writeHallwaysProposals(
     },
     lines.join("\n"),
   );
-  writeLaneText(vault, path, content);
+  rewriteLaneText(vault, path, content);
   return path;
 }
 

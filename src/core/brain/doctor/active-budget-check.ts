@@ -12,6 +12,7 @@ import { computeActiveBudgetPressure } from "../../rules/active-budget-pressure.
 import { compiledDigestPath } from "../../rules/compiled-digest-path.ts";
 import { INJECT_BUDGET_CHARS_DEFAULT } from "../policy/config-exports.ts";
 import type { DoctorCheck } from "./check.ts";
+import { withholdsPrivate } from "./store-check.ts";
 
 /**
  * `active-budget-pressure` (C4, context-pack-economics-observability):
@@ -26,15 +27,22 @@ import type { DoctorCheck } from "./check.ts";
  * dream; nothing here mutates the vault - the reactive truncation in
  * `active-budget.ts` is the only thing that ever drops content, and it
  * does so at render time, not here.
+ *
+ * The figure covers the digest of every confirmed rule, private ones
+ * included, and no part of it can be taken without them. So below local
+ * reach it is not reported.
  */
 export const activeBudgetPressureCheck: DoctorCheck = {
   failSoft: true,
-  run({ vault, config }, { issues }) {
+  run(ctx, { issues }) {
+    if (withholdsPrivate(ctx)) return;
+    const { vault, config, configPath } = ctx;
     // The vault file on an unswitched machine, the device-local digest
-    // cache the session start reads on a switched one.
+    // cache the session start reads on a switched one, of the brain the
+    // pass was given: the writer of the digest looks there too.
     let path: string;
     try {
-      path = compiledDigestPath(vault, "active");
+      path = compiledDigestPath(vault, "active", configPath);
     } catch {
       return;
     }

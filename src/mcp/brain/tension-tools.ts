@@ -21,14 +21,30 @@ import { callerEnv } from "../../core/runtime/connection-context.ts";
  * core tensions module so the on-disk shape cannot drift.
  */
 
+import { join } from "node:path";
+
 import { verdictFields } from "../../core/decision-model/pair-verdict.ts";
-import { vaultRelative } from "../../core/path-safety.ts";
+import { posixRel, vaultRelative } from "../../core/path-safety.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
-import { type ServerContext, type ToolDefinition, openRulePolicy } from "../tool-contract.ts";
+import {
+  contextReach,
+  contextVault,
+  type ServerContext,
+  type ToolDefinition,
+  openRulePolicy,
+} from "../tool-contract.ts";
+import type { DegradationNotice } from "../../core/integrity/index.ts";
+import { listVaultNotePaths, parseFrontmatterWithNotices } from "../../core/vault.ts";
+import { readerRefView } from "../../core/brain/artifact-ref-view.ts";
+import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { coerceBool, coerceStr, unknownOperationError } from "../coerce.ts";
-import { readableAtContextReachOrUndefined, type ReadablePredicate } from "./reach-readable.ts";
+import {
+  recordedRefShown,
+  readableAtContextReachOrUndefined,
+  type ReadablePredicate,
+} from "./reach-readable.ts";
 import { wrapToolErrors } from "./shared.ts";
 import { laneVault, vaultForNoteAction } from "./lane-vault.ts";
 import { defaultConfigPath, resolveAgentName } from "../../core/config.ts";
@@ -51,17 +67,143 @@ function renderRow(t: TensionRecord): Record<string, unknown> {
   };
 }
 
+/** A tension the caller may see. */
+type TensionShown = (t: TensionRecord) => boolean;
+
+/** The walk over the notes tensions are detected in, and the policy it reads. */
+async function tensionNotes() {
+  const { tensionNoteWalk } = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .walk();
+  const operations = await import("../rule-claims-operations.ts");
+  return {
+    noteWalk: tensionNoteWalk(await operations.vaultMapOperations()),
+    policy: { ...(await openRulePolicy()), ...(await operations.policyGroups("scope")) },
+  };
+}
+
 /**
- * May the caller read this tension page? The page carries the stricter
- * `visibility:` of its two source notes, so the page's own rule is the
- * notes' rule. `readable` undefined withholds nothing.
+ * May the caller read both notes a tension quotes? `undefined` when the
+ * request withholds nothing. The page was stamped with the notes'
+ * `visibility:` when it was detected; a note reserved since then takes its
+ * quotes back. A note that is gone reserves nothing.
+ *
+ * A subject is named by its path, or by the `id:` its note declares. The
+ * second kind is looked up in one walk over the notes, made only when a
+ * tension carries such an id.
  */
-function tensionReadable(
+async function tensionNotesShown(ctx: ServerContext): Promise<TensionShown | undefined> {
+  const readable = readableAtContextReachOrUndefined(ctx);
+  if (readable === undefined) return undefined;
+  const vault = laneVault(ctx);
+  const ids = contextVault(ctx) === null ? () => NO_NOTE_IDS : await noteIds(vault, readable, ctx);
+  const belowLocal = contextReach(ctx) !== TRANSPORT_REACH.local;
+  const named = recordedRefShown(vault, readable, readerRefView(vault, readable, belowLocal));
+  // An id no readable note declares may be the one of a withheld note whose
+  // frontmatter, or whose folder, could not be read.
+  const idShown = (subject: string): boolean => {
+    const { withheld, declared, unknown } = ids();
+    if (withheld.has(subject)) return false;
+    return !unknown || isNotePath(subject) || declared().has(subject);
+  };
+  const shown = (subject: string): boolean =>
+    named(subject) && (readable(subject) || idShown(subject));
+  return (t) => shown(t.subjectA) && shown(t.subjectB);
+}
+
+/** A path in a folder; a bare name that ends in `.md` may be an id. */
+const isNotePath = (subject: string): boolean => subject.includes("/") && subject.endsWith(".md");
+
+/** The ids the notes of the vault declare, as one caller may ask about them. */
+interface NoteIds {
+  /** Declared by a note the caller may not read. */
+  readonly withheld: ReadonlySet<string>;
+  /** Declared by a note it may read; read when first asked. */
+  readonly declared: () => ReadonlySet<string>;
+  /** The id of a withheld note could not be read, or a folder was not listed. */
+  readonly unknown: boolean;
+}
+
+const NO_NOTE_IDS: NoteIds = Object.freeze({
+  withheld: new Set<string>(),
+  declared: () => new Set<string>(),
+  unknown: false,
+});
+
+/** The `id:` one note declares, and whether its frontmatter was read in part only. */
+function declaredId(vault: string, rel: string): { id: string | null; damaged: boolean } {
+  const [meta, , notices] = parseFrontmatterWithNotices(join(vault, rel), { site: TOOL });
+  const id = meta["id"];
+  return {
+    id: typeof id === "string" && id.trim() !== "" ? id.trim() : null,
+    damaged: notices.length > 0,
+  };
+}
+
+/**
+ * The ids the notes declare, walked once when first asked: the notes of the
+ * configured folders, and every other note of the vault, since a note may
+ * have left those folders after a tension named it.
+ */
+async function noteIds(
   vault: string,
-  readable: ReadablePredicate | undefined,
-  t: TensionRecord,
-): boolean {
-  return readable === undefined || readable(vaultRelative(t.path, vault));
+  readable: ReadablePredicate,
+  ctx: ServerContext,
+): Promise<() => NoteIds> {
+  const { noteWalk, policy } = await tensionNotes();
+  const configPath = ctx.configPath ?? defaultConfigPath();
+  let ids: NoteIds | undefined;
+  return () => {
+    if (ids !== undefined) return ids;
+    const roots = noteWalk.roots(vault, configPath, processDirsEnv(), policy);
+    const unlisted: DegradationNotice[] = [];
+    const notes = new Set(listVaultNotePaths(vault, { skipFiles: [], notices: unlisted }));
+    if (roots.length > 0) {
+      for (const file of noteWalk.files(vault, configPath, roots, policy)) notes.add(file.relPath);
+    }
+    const shown: string[] = [];
+    const withheld = new Set<string>();
+    let unknown = unlisted.length > 0;
+    for (const rel of notes) {
+      if (readable(rel)) {
+        shown.push(rel);
+        continue;
+      }
+      const { id, damaged } = declaredId(vault, rel);
+      if (id !== null) withheld.add(id);
+      else if (damaged) unknown = true;
+    }
+    let declared: ReadonlySet<string> | undefined;
+    ids = {
+      withheld,
+      declared: () =>
+        (declared ??= new Set(shown.flatMap((rel) => declaredId(vault, rel).id ?? []))),
+      unknown,
+    };
+    return ids;
+  };
+}
+
+/**
+ * The pages, vault-relative, of the tensions that quote a note the caller
+ * may not read, for a reader that takes tensions as pages.
+ */
+export async function withheldTensionPages(ctx: ServerContext): Promise<ReadonlySet<string>> {
+  const shown = await tensionNotesShown(ctx);
+  if (shown === undefined) return new Set();
+  const vault = laneVault(ctx);
+  const { listTensions } = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("tensions");
+  return new Set(
+    listTensions(vault)
+      .filter((t) => !shown(t))
+      .map((t) => posixRel(vaultRelative(t.path, vault))),
+  );
 }
 
 /** The operations {@link readableTension} reads from its caller. */
@@ -74,12 +216,12 @@ type TensionReads = Pick<ClaimsTensionsGroup, "showTension" | "TensionError">;
  */
 function readableTension(
   vault: string,
-  readable: ReadablePredicate | undefined,
+  shown: TensionShown,
   slug: string,
   reads: TensionReads,
 ): TensionRecord {
   const t = reads.showTension(vault, slug);
-  if (t === null || !tensionReadable(vault, readable, t)) {
+  if (t === null || !shown(t)) {
     throw new reads.TensionError(`no tension: ${slug}`);
   }
   return t;
@@ -112,8 +254,12 @@ async function toolBrainTension(
     // A record-lane tool works with no vault: its pages are store records
     // then; detect alone reads the vault's notes and needs one.
     const vault = laneVault(ctx);
-    const visible = (rows: ReadonlyArray<TensionRecord>): TensionRecord[] =>
-      rows.filter((t) => tensionReadable(vault, readable, t));
+    // The page's own rule, then the rule of the two notes it quotes.
+    const notesShown = action === "detect" ? undefined : await tensionNotesShown(ctx);
+    const shown: TensionShown = (t) =>
+      (readable === undefined || readable(vaultRelative(t.path, vault))) &&
+      (notesShown === undefined || notesShown(t));
+    const visible = (rows: ReadonlyArray<TensionRecord>): TensionRecord[] => rows.filter(shown);
 
     switch (action) {
       case "detect":
@@ -129,19 +275,9 @@ async function toolBrainTension(
           }
           jaccard = rawJaccard;
         }
-        const { tensionNoteWalk } = await (
-          await import("../../core/brain/notes/index.ts")
-        )
-          .openNotes()
-          .walk();
-        const noteWalk = tensionNoteWalk(
-          await (await import("../rule-claims-operations.ts")).vaultMapOperations(),
-        );
+        const { noteWalk, policy } = await tensionNotes();
         const res = detectTensionsInVault(vaultForNoteAction(ctx, "brain_tension action=detect"), {
-          policy: {
-            ...(await openRulePolicy()),
-            ...(await (await import("../rule-claims-operations.ts")).policyGroups("scope")),
-          },
+          policy,
           configPath: ctx.configPath ?? defaultConfigPath(),
           platformDirsEnv: processDirsEnv(),
           noteWalk,
@@ -165,7 +301,7 @@ async function toolBrainTension(
       }
       case "show": {
         const slug = coerceStr(args, "slug", true)!;
-        const t = readableTension(vault, readable, slug, reads);
+        const t = readableTension(vault, shown, slug, reads);
         return {
           action,
           ...renderRow(t),
@@ -192,7 +328,7 @@ async function toolBrainTension(
             : action === "dismiss"
               ? dismissTension
               : resolveTension;
-        readableTension(vault, readable, slug, reads);
+        readableTension(vault, shown, slug, reads);
         const t = fn(vault, slug, { ...opts, resolveAgentName });
         return { action, ...renderRow(t) };
       }
@@ -203,28 +339,18 @@ async function toolBrainTension(
         const slug = coerceStr(args, "slug", false);
         let records: TensionRecord[];
         if (slug) {
-          records = [readableTension(vault, readable, slug, reads)];
+          records = [readableTension(vault, shown, slug, reads)];
         } else {
           records = visible(listUnresolvedTensions(vault));
         }
-        const { tensionNoteWalk } = await (
-          await import("../../core/brain/notes/index.ts")
-        )
-          .openNotes()
-          .walk();
-        const noteWalk = tensionNoteWalk(
-          await (await import("../rule-claims-operations.ts")).vaultMapOperations(),
-        );
+        const { noteWalk, policy } = await tensionNotes();
         const { verifyTensions } = await (
           await import("../../core/claims/index.ts")
         )
           .openClaims()
           .groups("tensionVerdicts");
         const verified = await verifyTensions(vault, records, {
-          policy: {
-            ...(await openRulePolicy()),
-            ...(await (await import("../rule-claims-operations.ts")).policyGroups("scope")),
-          },
+          policy,
           noteWalk,
           configPath: ctx.configPath ?? defaultConfigPath(),
           protectToOwner: ctx.protectToOwner,

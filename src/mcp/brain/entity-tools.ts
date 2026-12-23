@@ -9,15 +9,21 @@
 import { BRAIN_ENTITY_STATUS_VALUES } from "../../core/claims/entities/types.ts";
 import type { BrainEntity } from "../../core/claims/index.ts";
 import { defaultConfigPath } from "../../core/config.ts";
+import { readerRefView } from "../../core/brain/artifact-ref-view.ts";
+import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { MCPError } from "../protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../../core/serving/index.ts";
-import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
+import { contextReach, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { coerceStr } from "../coerce.ts";
 import { laneVault } from "./lane-vault.ts";
+import { pageKeepAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 
 /** Serialize one entity for the MCP payload (no absolute paths). */
-function entityToPayload(entity: BrainEntity): Record<string, unknown> {
+function entityToPayload(
+  entity: BrainEntity,
+  targetShown: (target: string) => boolean,
+): Record<string, unknown> {
   return {
     id: entity.id,
     category: entity.category,
@@ -29,8 +35,45 @@ function entityToPayload(entity: BrainEntity): Record<string, unknown> {
     created_at: entity.created_at,
     updated_at: entity.updated_at,
     ...(entity.archived_at !== undefined ? { archived_at: entity.archived_at } : {}),
-    relations: entity.relations.map((r) => ({ relation: r.relation, target: r.target })),
+    relations: entity.relations
+      .filter((r) => targetShown(r.target))
+      .map((r) => ({ relation: r.relation, target: r.target })),
     body: entity.body,
+  };
+}
+
+/**
+ * An edge to an entity or a record the caller may not read is left out
+ * with it. An id a page it may read carries as well is no secret and stays.
+ */
+export async function entityIdsShown(ctx: ServerContext): Promise<(target: string) => boolean> {
+  // A record-lane tool works with no vault: its pages are store records then.
+  const vault = laneVault(ctx);
+  const keep = pageKeepAtContextReach(ctx, vault);
+  if (keep === undefined) return () => true;
+  const { listEntities } = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("entities");
+  // Read when the first edge asks, so an answer with no edge reads no entity.
+  let ids: { readonly shown: Set<string>; readonly withheld: Set<string> } | undefined;
+  const entityIds = () => {
+    // Every status: a listing without one leaves the quarantined records out.
+    const every = BRAIN_ENTITY_STATUS_VALUES.flatMap((status) => listEntities(vault, { status }));
+    const shown = new Set(every.filter(keep).map((entity) => entity.id));
+    const withheld = new Set(every.map((entity) => entity.id).filter((id) => !shown.has(id)));
+    return { shown, withheld };
+  };
+  // `requestRefView` over the lane root, which stands in with no vault.
+  const refs = readerRefView(
+    vault,
+    readableAtContextReachOrUndefined(ctx),
+    contextReach(ctx) !== TRANSPORT_REACH.local,
+  );
+  return (target) => {
+    ids ??= entityIds();
+    return ids.shown.has(target) || (!ids.withheld.has(target) && refs.row(target));
   };
 }
 
@@ -84,21 +127,30 @@ async function toolBrainEntity(
   )
     .openClaims()
     .groups("entities");
+  // Before a name is resolved or the list is counted: a page the caller
+  // may not read answers as an absent one.
+  const keep = pageKeepAtContextReach(ctx, vault);
 
   try {
     if (view === "get") {
-      const entity = getEntity(vault, {
-        query: query!,
-        ...(category !== null ? { category } : {}),
-      });
+      const entity = getEntity(
+        vault,
+        { query: query!, ...(category !== null ? { category } : {}) },
+        keep,
+      );
       if (entity === null) return { found: false, query: query! };
-      return { found: true, ...entityToPayload(entity) };
+      return { found: true, ...entityToPayload(entity, await entityIdsShown(ctx)) };
     }
     const entities = listEntities(vault, {
       ...(category !== null ? { category } : {}),
       ...(status !== null ? { status } : {}),
+      ...(keep !== undefined ? { keep } : {}),
     });
-    return { entities: entities.map(entityToPayload), total: entities.length };
+    const targetShown = await entityIdsShown(ctx);
+    return {
+      entities: entities.map((entity) => entityToPayload(entity, targetShown)),
+      total: entities.length,
+    };
   } catch (err) {
     if (err instanceof MCPError) throw err;
     if (err instanceof EntityAmbiguityError) {

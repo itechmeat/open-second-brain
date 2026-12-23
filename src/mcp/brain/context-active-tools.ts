@@ -68,6 +68,7 @@ import {
   openRulePolicy,
 } from "../tool-contract.ts";
 import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
+import { reachView } from "../../core/brain/reach-view.ts";
 import { deliveryView } from "./reach-events.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { toolPath } from "./device-path.ts";
@@ -159,8 +160,8 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
   try {
     // `Brain/active.md` on an unswitched machine; on a store-only one the
     // device-local cache the digest is rendered into on demand (D14 item 7).
-    activePath = compiledDigestPath(vault, "active");
-    onDemand = digestsRenderedOnDemand(vault);
+    activePath = compiledDigestPath(vault, "active", ctx.configPath ?? undefined);
+    onDemand = digestsRenderedOnDemand(vault, ctx.configPath ?? undefined);
   } catch (err) {
     if (!(err instanceof VaultUnexaminableError)) throw err;
     // Neither the legacy tree nor the store can be read as this vault's
@@ -186,7 +187,7 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
       ...scopedRulesField(scoped),
     };
   }
-  const pinned = readPinnedContext(vault);
+  const pinned = readPinnedContext(vault, ctx.configPath);
   // The request's delivery binding, resolved ONCE and used for the active
   // body AND the pinned scratchpad beside it (delivery-trust, lane A): one
   // frontmatter cache serves the whole assembly, instead of the pinned
@@ -196,9 +197,11 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
   // `computeMaintenanceOverdueFlag`'s docblock for the cost bound. This
   // is the always-loaded path, so the full `maintenance_debt` derivation
   // on `computeBrainStatus` never runs here.
-  const maintenanceOverdue = computeMaintenanceOverdueFlag(vault, {
-    withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
-  });
+  const reach = contextReach(ctx);
+  const maintenanceOverdue = computeMaintenanceOverdueFlag(
+    vault,
+    reach === TRANSPORT_REACH.local ? {} : { refs: reachView(vault, reach) },
+  );
 
   // The operator's standing rules, resolved before anything else this
   // surface assembles - INCLUDING the no-Brain return below. `brain_context`
@@ -294,7 +297,7 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
       restricted: contextReach(ctx) !== TRANSPORT_REACH.local,
       ...(ctx.agentName !== undefined ? { agentScope: ctx.agentName } : {}),
     };
-    if (readerNarrowsActive(vault, reader, defaultConfigPath())) {
+    if (readerNarrowsActive(vault, reader, ctx.configPath ?? defaultConfigPath())) {
       const narrowed = renderActiveForReader(vault, reader, ctx.configPath ?? defaultConfigPath());
       content = narrowed.document;
       counts = narrowed.counts;

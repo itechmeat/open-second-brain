@@ -31,7 +31,10 @@ export interface MaintenanceCollectError {
 /** What the operator summary hands the maintenance collector. */
 export interface OperatorSummaryCollectOptions {
   readonly onError: (error: MaintenanceCollectError) => void;
-  readonly storePagesIn: (vault: string, dir: string) => ReadonlyArray<{ readonly text: string }>;
+  readonly storePagesIn: (
+    vault: string,
+    dir: string,
+  ) => ReadonlyArray<{ readonly text: string; readonly path: string }>;
   readonly visible?: (ref: string | null | undefined) => boolean;
   readonly withholdsPrivate: boolean;
 }

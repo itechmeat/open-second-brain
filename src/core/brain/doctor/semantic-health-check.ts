@@ -16,6 +16,7 @@ import {
   type PreferenceForHealth,
   type SemanticHealthReport,
 } from "./health/reconcile.ts";
+import { withConfigFile } from "../../paths/index.ts";
 import { toPosix } from "../../path-safety.ts";
 import { INBOX_FOLDER_STATES, memoryFromStore } from "../../rules/memory-pages.ts";
 import { storeSignalRecords } from "../../rules/memory-page-records.ts";
@@ -49,6 +50,15 @@ export function computeSemanticHealth(
   vault: string,
   configPath: string,
   opts: { readonly now?: Date } = {},
+): SemanticHealthReport | undefined {
+  // The records are read from the brain of the given configuration too.
+  return withConfigFile(configPath, () => semanticHealthUnderConfig(vault, configPath, opts));
+}
+
+function semanticHealthUnderConfig(
+  vault: string,
+  configPath: string,
+  opts: { readonly now?: Date },
 ): SemanticHealthReport | undefined {
   const now = opts.now ?? new Date();
   let cfg;

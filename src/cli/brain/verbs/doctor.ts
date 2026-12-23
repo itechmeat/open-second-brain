@@ -8,6 +8,7 @@ import { join } from "node:path";
 
 import { VaultUnexaminableError } from "../../../core/vault-unexaminable.ts";
 import { runDoctor } from "../../../core/brain/doctor/run.ts";
+import { lookAtConfiguredStore } from "../../../core/store/read/store-entities.ts";
 import { reportSweptFailure, SWEEP_ORIGIN, type SweptPath } from "../../../core/integrity/index.ts";
 import { BRAIN_ARCHIVES_REL } from "../../../core/brain/path-constants.ts";
 import type { ArchiveStampAudit, UpkeepCaptureScopeGroup } from "../../../core/upkeep/index.ts";
@@ -149,8 +150,8 @@ const EMPTY_ARCHIVE_SECTION: ArchiveSection = Object.freeze({
 
 /**
  * The search index the doctor's index checks read, or none when the vault
- * cannot be examined: where the index lives depends on the layout, and the
- * doctor reports the unexaminable vault as its own finding.
+ * cannot be examined or the store does not open: where the index lives
+ * depends on both, and the doctor reports either as its own finding.
  */
 function doctorDbPath(
   vault: string | null,
@@ -168,6 +169,7 @@ function doctorDbPath(
     }).dbPath;
   } catch (err) {
     if (err instanceof VaultUnexaminableError) return undefined;
+    if (lookAtConfiguredStore(config ?? defaultConfigPath()) === "damaged") return undefined;
     throw err;
   }
 }
@@ -279,19 +281,15 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
             dryRun: true,
             agent: resolveBrainAgent(flags, config),
             configPath: config ?? defaultConfigPath(),
-            dbPath: resolveSearchConfig({
-              protectToOwner: restrictToOwner,
-              platformDirsEnv: processDirsEnv(),
-              vault,
-              configPath: config ?? defaultConfigPath(),
-              searchOperations,
-            }).dbPath,
+            dbPath: doctorDbPath(vault, config, searchOperations, { resolveSearchConfig }),
             searchOperations,
           });
           // M6: nothing to fix, nothing to approve - a prompt over an
           // empty preview asks consent for a no-op. Skip straight to the
           // apply, which reports the needs-review and unfixable classes
-          // honestly and records `unchanged` as the verdict.
+          // honestly and records `unchanged` as the verdict. The pin holds
+          // there too: what no preview showed, nobody approved.
+          approvedTargets = preview.applied.map((f) => f.target);
           if (preview.applied.length === 0) {
             consent = "unchanged";
           } else {
@@ -303,7 +301,6 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
               return 1;
             }
             consent = "interactive-yes";
-            approvedTargets = preview.applied.map((f) => f.target);
           }
         }
       }
@@ -317,13 +314,7 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
         dryRun,
         agent: resolveBrainAgent(flags, config),
         configPath: config ?? defaultConfigPath(),
-        dbPath: resolveSearchConfig({
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          vault,
-          configPath: config ?? defaultConfigPath(),
-          searchOperations,
-        }).dbPath,
+        dbPath: doctorDbPath(vault, config, searchOperations, { resolveSearchConfig }),
         ...(consent === undefined ? {} : { consent }),
         ...(approvedTargets === undefined ? {} : { approvedTargets }),
       });

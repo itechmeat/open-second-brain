@@ -1005,3 +1005,20 @@ describe("the benchmark paths", () => {
     );
   });
 });
+
+describe("the reservation of an accepted page", () => {
+  test("a rewrite under another audience keeps the reservation of the skill it replaces", () => {
+    const { slug, skillPath } = seedCompletedGateRound();
+    const tagged = (path: string, visibility: string) =>
+      writeFileSync(
+        path,
+        readFileSync(path, "utf8").replace("---\n", `---\nvisibility: ${visibility}\n`),
+      );
+    tagged(skillPath, "private");
+    tagged(pendingPathFor(slug), "team");
+    acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { skillsRoot });
+    const [fm, body] = parseFrontmatter(skillPath);
+    expect(body).toContain("Candidate body");
+    expect([fm["visibility"]].flat()).toEqual(["private"]);
+  });
+});

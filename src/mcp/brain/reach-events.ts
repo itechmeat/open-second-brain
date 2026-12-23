@@ -17,7 +17,8 @@ import { memoryPageExists } from "../../core/rules/memory-pages.ts";
 import { memoryFromStore, storeMemoryRel } from "../../core/store/read/memory-ids.ts";
 
 import { readerRefView, type ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
-import { recordRefs } from "../../core/brain/log-events-at-reach.ts";
+import { logEntryAtReach, recordRefs } from "../../core/brain/log-events-at-reach.ts";
+import { extractId } from "../../core/brain/wikilink.ts";
 import { eventAtReach } from "../../core/brain/temporal/event-at-reach.ts";
 import { posixRel } from "../../core/path-safety.ts";
 import {
@@ -26,6 +27,7 @@ import {
   BRAIN_PREFERENCES_REL,
   BRAIN_PROCESSED_REL,
   BRAIN_RETIRED_REL,
+  BRAIN_ROOT_REL,
 } from "../../core/brain/path-constants.ts";
 import type { FrontmatterCache } from "../../core/sources/provenance/reach-read.ts";
 import {
@@ -35,10 +37,15 @@ import {
 } from "../../core/sources/provenance/page-origin.ts";
 import { shapeStoredTextForDelivery } from "../../core/brain/delivery-shaping.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../core/graph/transport-reach.ts";
+import type { BrainLogEntry } from "../../core/brain/log.ts";
 import type { TemporalEvent } from "../../core/brain/temporal/types.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { contextReach, contextVault } from "../tool-contract.ts";
-import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
+import {
+  readableAtContextReach,
+  readableAtContextReachOrUndefined,
+  recordedRefShown,
+} from "./reach-readable.ts";
 
 export { eventAtReach, recordRefs };
 
@@ -54,6 +61,11 @@ export function requestRefView(ctx: ServerContext): ArtifactRefView {
     readableAtContextReachOrUndefined(ctx),
     contextReach(ctx) !== TRANSPORT_REACH.local,
   );
+}
+
+/** May the caller read what a recorded source names? See {@link recordedRefShown}. */
+export function sourceRefShown(ctx: ServerContext): (ref: string) => boolean {
+  return recordedRefShown(ctx.vault, readableAtContextReach(ctx), requestRefView(ctx));
 }
 
 /**
@@ -182,6 +194,17 @@ export function memoryPageRelIn(
     if (memoryPageExists(vault, rel)) return rel;
   }
   return null;
+}
+
+/**
+ * The option of a reader that indexes the log for this caller: each entry
+ * judged by every record it names, before it becomes an event. Empty when
+ * the view hides nothing.
+ */
+export function logEntriesFor(refs: ArtifactRefView): {
+  readonly entryAtReach?: (entry: BrainLogEntry) => BrainLogEntry | null;
+} {
+  return refs.filtersNothing ? {} : { entryAtReach: (entry) => logEntryAtReach(refs, entry) };
 }
 
 /** The events this caller may see, each in the form it may see it, in order. */

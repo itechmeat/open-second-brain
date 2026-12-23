@@ -21,6 +21,11 @@ import { join, relative, sep } from "node:path";
 
 import { stampKey } from "../../fs/index.ts";
 import { parseFrontmatter } from "../../vault.ts";
+import {
+  isRemotelyReadable,
+  remoteDenyVisibilityTokens,
+  TRANSPORT_REACH,
+} from "../../paths/index.ts";
 import { extractFrontmatterRelations } from "../../graph/frontmatter-relations.ts";
 import { brainDirs } from "../../brain/paths.ts";
 import { entityIdentityKey, normalizeEntityName } from "./canonical.ts";
@@ -132,6 +137,9 @@ export function parseEntityFile(path: string, vault?: string): BrainEntity | nul
     ...(archivedAt !== undefined && status === BRAIN_ENTITY_STATUS.archived
       ? { archived_at: archivedAt }
       : {}),
+    ...(isRemotelyReadable(remoteDenyVisibilityTokens(meta), TRANSPORT_REACH.remote)
+      ? {}
+      : { reserved: true as const }),
     relations: Object.freeze(extractFrontmatterRelations(meta)),
     path,
     body,
@@ -251,7 +259,24 @@ function buildEntityIndexUncached(vault: string, files: string[], inStore: boole
     if (entity !== null) entities.push(entity);
   }
   entities.sort((a, b) => a.id.localeCompare(b.id));
+  return indexOver(entities);
+}
 
+/** May the reader of one request see this entity's page? */
+export type EntityKeep = (entity: BrainEntity) => boolean;
+
+/**
+ * The index over the entities `keep` admits, for a reader who may not see
+ * every page: a refused record holds no name, claims no alias and makes no
+ * name ambiguous, exactly as if its page were absent. The index itself
+ * when nothing is refused.
+ */
+export function entityIndexOver(index: EntityIndex, keep: EntityKeep): EntityIndex {
+  const kept = index.entities.filter(keep);
+  return kept.length === index.entities.length ? index : indexOver(kept);
+}
+
+function indexOver(entities: ReadonlyArray<BrainEntity>): EntityIndex {
   const byKey = new Map<string, BrainEntity>();
   const byAlias = new Map<string, BrainEntity>();
   const claims = new Map<string, { kind: EntityConflictKind; paths: string[] }>();
@@ -300,7 +325,7 @@ function buildEntityIndexUncached(vault: string, files: string[], inStore: boole
   }
 
   return Object.freeze({
-    entities: Object.freeze(entities),
+    entities: Object.freeze([...entities]),
     byKey,
     byAlias,
     conflicts: Object.freeze(conflicts),

@@ -7,13 +7,18 @@
  */
 
 import { scanFreshness } from "../../../brain/freshness.ts";
-import { hygieneFindingId } from "./id.ts";
-import type { HygieneFinding } from "../types.ts";
+import { vaultRelative } from "../../../path-safety.ts";
+import { hygieneFindingId, walkedPageShown } from "./id.ts";
+import type { HygieneDetectorContext, HygieneFinding } from "../types.ts";
 
-export function detectFreshness(vault: string): ReadonlyArray<HygieneFinding> {
-  const report = scanFreshness(vault);
+export function detectFreshness(
+  vault: string,
+  ctx: Pick<HygieneDetectorContext, "readable" | "visible"> = {},
+): ReadonlyArray<HygieneFinding> {
+  const report = scanFreshness(vault, ctx.readable);
+  const shown = (page: string): boolean => walkedPageShown(ctx, vaultRelative(page, vault));
   const findings: HygieneFinding[] = [];
-  for (const stale of report.stale) {
+  for (const stale of report.stale.filter(({ page }) => shown(page))) {
     findings.push(
       Object.freeze({
         id: hygieneFindingId("freshness", [stale.page]),
@@ -29,7 +34,7 @@ export function detectFreshness(vault: string): ReadonlyArray<HygieneFinding> {
       }),
     );
   }
-  for (const orphan of report.orphaned) {
+  for (const orphan of report.orphaned.filter(shown)) {
     findings.push(
       Object.freeze({
         id: hygieneFindingId("freshness", [orphan]),
@@ -42,7 +47,7 @@ export function detectFreshness(vault: string): ReadonlyArray<HygieneFinding> {
       }),
     );
   }
-  for (const invalid of report.invalid_contract) {
+  for (const invalid of report.invalid_contract.filter(shown)) {
     findings.push(
       Object.freeze({
         id: hygieneFindingId("freshness", [invalid]),

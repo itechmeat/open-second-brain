@@ -59,6 +59,7 @@
 
 import { relative } from "node:path";
 
+import { retiredPageKeys } from "../../paths/index.ts";
 import type { FrontmatterMap } from "../../types.ts";
 import { canonicalNotePath } from "../../path-safety.ts";
 import { formatFrontmatter, locateSuffixedTitleStem } from "../../vault.ts";
@@ -76,6 +77,8 @@ import {
 } from "../../brain/response-shape.ts";
 import {
   INTAKE_TRUST,
+  SOURCE_CONTENT_HASH_FRONTMATTER_KEY,
+  UNTRUSTED_SOURCE_FRONTMATTER_KEY,
   sourceContentHashFrontmatter,
   untrustedSourceFrontmatter,
   type IntakeTrust,
@@ -87,6 +90,7 @@ import {
 } from "../provenance/provenance.ts";
 import { isoSecondAt } from "../../paths/index.ts";
 import {
+  MARKDOWN_NEUTRALIZED_FRONTMATTER_KEY,
   MARKDOWN_NEUTRALIZE_MODE,
   neutralizeMarkdown,
   neutralizedMarkersFrontmatter,
@@ -97,6 +101,7 @@ import {
 } from "../../brain/text/neutralize-markdown.ts";
 import {
   CAPTURE_SCOPE,
+  CAPTURE_SCOPE_KEY,
   EXCERPT_HASH_KEY,
   assertExcerptAdmissible,
   captureScopeForTrust,
@@ -121,6 +126,7 @@ import {
   lanePageExists,
   parseLanePage,
   readLaneText,
+  withHeldFields,
   writeLaneText,
 } from "../../store/lane-pages.ts";
 import { assertCreateMatchAtReach } from "../../store/lane-reach-guard.ts";
@@ -493,7 +499,16 @@ export function distillSource(
       updated_at: updatedAt,
       tags: ["brain", "brain/distillation"],
     };
-    return formatFrontmatter(meta, body);
+    // What the page holds besides stays; the keys written only at times do not.
+    return formatFrontmatter(
+      existed
+        ? withHeldFields(vault, absPath, meta, (held) => [
+            ...DISTILLATION_CONDITIONAL_KEYS,
+            ...retiredPageKeys(held, opts.now),
+          ])
+        : meta,
+      body,
+    );
   };
 
   // Idempotent no-op: if the page would be byte-identical with its EXISTING
@@ -514,6 +529,18 @@ export function distillSource(
     ...(quotes !== null ? { quotes } : {}),
   };
 }
+
+/** The keys a distillation page carries only for some sources or outcomes. */
+const DISTILLATION_CONDITIONAL_KEYS: ReadonlyArray<string> = Object.freeze([
+  "source_hash",
+  SOURCE_CONTENT_HASH_FRONTMATTER_KEY,
+  UNTRUSTED_SOURCE_FRONTMATTER_KEY,
+  MARKDOWN_NEUTRALIZED_FRONTMATTER_KEY,
+  CAPTURE_SCOPE_KEY,
+  EXCERPT_HASH_KEY,
+  QUOTES_VERIFIED_KEY,
+  QUOTES_UNQUOTED_KEY,
+]);
 
 /** Read a stable `created_at` from an existing distillation page, else fall back. */
 function readCreatedAt(vault: string, absPath: string, fallback: string): string {

@@ -143,7 +143,7 @@ import {
 } from "../../src/core/pulse/ask-verdict.ts";
 import { PULSE_CHILD_ROLE, SESSION_ROLE_ENV } from "../../src/core/pulse/constants.ts";
 import { TOKEN_PATTERN } from "../../src/core/pulse/resolver.ts";
-import { detectHookRuntime, runsPulseToolWrite } from "./detect.ts";
+import { detectHookRuntimeOnDemand, runsPulseToolWrite } from "./detect.ts";
 import { automatedRun } from "./automated-run.ts";
 import { resolveHookModelVault } from "./hook-vault.ts";
 import type { HookPayloadBase } from "./stdin.ts";
@@ -719,7 +719,10 @@ export async function pulseAskVerdict(
     }
     // The session's stamp by the one rule both sides resolve it by: the
     // launcher's variable, else the host's own session id on Claude Code.
-    const runtime = detectHookRuntime(payload, env as Record<string, string | undefined>);
+    const runtime = await detectHookRuntimeOnDemand(
+      payload,
+      env as Record<string, string | undefined>,
+    );
     const session = sessionStamp({
       env,
       hostSessionId:

@@ -40,6 +40,7 @@ export async function cmdBrainHealth(argv: string[]): Promise<number> {
         board: await boardStoreSource(defaultConfigPath()),
         policy: { ...(await openRulePolicy()), ...(await doctorReadOperations()) },
         env: process.env,
+        issuesOnly: true,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),

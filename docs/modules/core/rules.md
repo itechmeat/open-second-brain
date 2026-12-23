@@ -14,7 +14,7 @@ The group `vaultMap` holds the vault map readers a note walk takes, and the grou
 
 The group `personRules` repeats three members of `subjects` over the one file that declares them, for a page about the person. The names of the view's pages and the checks of a page path are facts of `core/paths`, whose door exports them; no group of the rules handle holds them.
 
-Two read groups serve the dream pass, which plans with rules it does not own and takes every operation from its caller: `dreamScan` holds the parsers and folds of one scan of the memory pages, `dreamPass` what a pass plans and writes rules with. Each repeats members of other groups over the files a pass needs, so a pass loads nothing it does not run.
+Two read groups serve the dream pass, which plans with rules it does not own and takes every operation from its caller: `dreamScan` holds the parsers and folds of one scan of the memory pages, `dreamPass` what a pass plans and writes rules with, among it the read of every preference in one look (`storePreferenceEntries`), so the plan of a pass looks at the store once whatever the number of rules. Each repeats members of other groups over the files a pass needs, so a pass loads nothing it does not run.
 
 The groups `upkeepScan`, `upkeepRecords`, `upkeepWork`, `upkeepRecovery`, `diagnosticReads` and `diagnosticWork` are read groups for `core/upkeep` and the checks of a brain: they repeat members, with the policy member list of the merge beside them, over the files those runs load anyway. `upkeepScan` and `upkeepRecords` load neither the merge nor the extraction.
 

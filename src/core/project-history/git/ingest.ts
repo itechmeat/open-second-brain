@@ -39,6 +39,7 @@ import { mkdirSync, rmSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { HeldPageUnreadableError, keepHeldFieldsInText, readPageToReplace } from "../../vault.ts";
 import { renderGitDigest } from "./digest.ts";
 import { repoKey as deriveRepoKey } from "./identity.ts";
 import {
@@ -426,7 +427,17 @@ export function ingestGitHistory(
     tags: listGitTags(vault, key),
   });
   mkdirSync(dirname(digestPath), { recursive: true });
-  atomicWriteFileSync(digestPath, digest);
+  // The digest is generated, its reservation is not: a repository marked
+  // private by hand stays private through every ingest. A digest page that
+  // cannot be read stays as it is and is named; the commits are stored, and
+  // the next ingest renders the page from all of them.
+  try {
+    const [held] = readPageToReplace(digestPath);
+    atomicWriteFileSync(digestPath, keepHeldFieldsInText(held, digest));
+  } catch (err) {
+    if (!(err instanceof HeldPageUnreadableError)) throw err;
+    warning = `${warning === null ? "" : `${warning}; `}digest not written: ${err.message}`;
+  }
 
   return Object.freeze({
     repoKey: key,

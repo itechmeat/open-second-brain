@@ -5,7 +5,7 @@
  * and the board can answer `already-done` without reading the message.
  */
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -15,6 +15,8 @@ import {
   PledgeAlreadyFulfilledError,
   PledgeError,
 } from "../../../src/core/commitments/pledges.ts";
+
+import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 
 const NOW = new Date("2026-06-19T12:00:00Z");
 const SOURCE_REL = "notes/call.md";
@@ -53,4 +55,21 @@ test("a second fulfilPledge throws PledgeAlreadyFulfilledError, a PledgeError wi
   expect(caught).toBeInstanceOf(PledgeError);
   expect((caught as Error).message).toBe(`pledge already fulfilled: ${added.slug} (on 2026-06-20)`);
   expect(readFileSync(added.path).equals(before)).toBe(true);
+});
+
+test.skipIf(CHMOD_CANNOT_DENY)("a pledge page that cannot be read is not replaced", () => {
+  const { slug, path } = addPledge(vault, {
+    title: "Send the draft",
+    due: "2026-06-25",
+    source: SOURCE_REL,
+    evidence: ["I will send the draft by Thursday"],
+    agent: "a",
+    now: NOW,
+  });
+  const before = readFileSync(path, "utf8").replace("---\n", "---\nvisibility: private\n");
+  writeFileSync(path, before);
+  chmodSync(path, 0o000);
+  expect(() => fulfillPledge(vault, { slug, now: NOW })).toThrow(`the page ${path} exists`);
+  chmodSync(path, 0o600);
+  expect(readFileSync(path, "utf8")).toBe(before);
 });

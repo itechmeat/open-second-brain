@@ -81,6 +81,11 @@ export const MAY_DIFFER: Readonly<Record<string, MayDiffer>> = {
     reason:
       "contributions are read through the caller's reach view (`src/mcp/brain/query-agent-tools.ts:59`): the twin at local reach also counts its write-session log row, which the twin below local reach does not, and the private store's answer equals the twin's below local reach",
   },
+  "brain_analytics timeline": {
+    compare: "below-local-reach",
+    reason:
+      "a log event is judged by everything it names (`src/core/brain/log-events-at-reach.ts`), as in the row above: the event of the abandoned write session names a target that was never written, which the twin below local reach does not show either",
+  },
   "brain_eval (no verb)": {
     compare: "below-local-reach",
     reason:

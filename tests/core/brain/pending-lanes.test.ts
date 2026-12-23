@@ -26,10 +26,19 @@ import {
 } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { BrainSnapshotError } from "../../../src/core/snapshots/snapshot.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
@@ -526,6 +535,20 @@ describe("rejectPendingLane", () => {
     expect(meta["retired_reason"]).toBe("not useful");
     expect(meta["o2b_pending_lane"]).toBe("notes");
     expect(meta["title"]).toBe("Doomed");
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)("a staged note that cannot be read stays staged", () => {
+    enableNotes();
+    const bytes = formatFrontmatter({ title: "Mine", visibility: "private" }, "body");
+    const staged = stageForReview(vault, "notes", "Notes/Mine.md", () => bytes);
+    const before = readFileSync(staged.path, "utf8");
+    chmodSync(staged.path, 0o000);
+    expect(() =>
+      rejectPendingLane(vault, staged.pendingId, "no", SNAPSHOT_GATE, { policy: testRulePolicy }),
+    ).toThrow("cannot be read");
+    chmodSync(staged.path, 0o600);
+    expect(readFileSync(staged.path, "utf8")).toBe(before);
+    expect(existsSync(join(brainDirs(vault).retired, `${staged.pendingId}.md`))).toBe(false);
   });
 
   test("a reject dry run runs the checks and writes nothing", () => {

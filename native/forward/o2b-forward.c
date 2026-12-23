@@ -69,6 +69,9 @@ extern char **environ;
 
 #define PROTOCOL 1
 #define LINE_MAX_BYTES (1024 * 1024)
+/* The longest hello the server reads (SHARED_HELLO_MAX_BYTES in
+   src/core/serving/shared/protocol.ts; a test holds the two equal). */
+#define HELLO_MAX_BYTES (1024 * 1024)
 #define HELLO_REPLY_MS 10000
 #define RECONNECTS 3
 
@@ -456,7 +459,8 @@ static int reach_shared(const char **why) {
 
 /* ---------- the hello ---------- */
 
-static int send_hello(int s) {
+/* The hello line of this session into `out`, newline included: 0, or -1. */
+static int build_hello(buf_t *out) {
   buf_t b = {0};
   char cwd[4096];
   if (!getcwd(cwd, sizeof cwd)) return -1;
@@ -483,11 +487,13 @@ static int send_hello(int s) {
     free(name);
     first = 0;
   }
-  /* The server hangs up on a longer hello, which reads as a process that ends. */
-  bad = bad || buf_str(&b, "}}\n") || b.len > LINE_MAX_BYTES;
-  int rc = bad ? -1 : write_all(s, b.data, b.len);
-  free(b.data);
-  return rc;
+  bad = bad || buf_str(&b, "}}\n");
+  if (bad) {
+    free(b.data);
+    return -1;
+  }
+  *out = b;
+  return 0;
 }
 
 /* What a wait for a line ends with besides 0 and -1: the peer hung up first. */
@@ -531,9 +537,9 @@ static int read_line(int s, buf_t *line, buf_t *rest, long ms) {
  * 0: welcomed (bytes after the reply in `rest`); 1: refused (message in
  * `why_buf`); PEER_CLOSED: the peer hung up without an answer; -1: broken.
  */
-static int handshake(int s, buf_t *rest, char *why_buf, size_t why_len) {
+static int handshake(int s, const buf_t *hello, buf_t *rest, char *why_buf, size_t why_len) {
   errno = 0;
-  if (send_hello(s) != 0) return peer_gone(errno) ? PEER_CLOSED : -1;
+  if (write_all(s, hello->data, hello->len) != 0) return peer_gone(errno) ? PEER_CLOSED : -1;
   buf_t line = {0};
   int rc = read_line(s, &line, rest, HELLO_REPLY_MS);
   if (rc != 0) {
@@ -559,27 +565,43 @@ static int handshake(int s, buf_t *rest, char *why_buf, size_t why_len) {
  * connection after the session's own broke. That is no answer about the next
  * process, so the connection is tried again within the start budget, and
  * starts one when nothing listens any more. A refusal and a silent server are
- * answers, and are not asked again.
+ * answers, and are not asked again. A hello longer than the server reads is
+ * never sent: every server would hang up on it, so no wait changes that.
  */
 static int open_shared(buf_t *rest, char *why_buf, size_t why_len) {
   long deadline = now_ms() + start_budget_ms();
+  buf_t hello = {0};
+  if (build_hello(&hello) != 0) {
+    snprintf(why_buf, why_len, "the hello of this session cannot be written");
+    return -1;
+  }
+  int s = -1;
+  if (hello.len > HELLO_MAX_BYTES) {
+    snprintf(why_buf, why_len,
+             "the environment of this session is larger than the shared server reads");
+    free(hello.data);
+    return -1;
+  }
   for (;;) {
     const char *why = NULL;
-    int s = reach_shared(&why);
+    s = reach_shared(&why);
     if (s < 0) {
       snprintf(why_buf, why_len, "%s", why);
-      return -1;
+      break;
     }
-    int h = handshake(s, rest, why_buf, why_len);
-    if (h == 0) return s;
+    int h = handshake(s, &hello, rest, why_buf, why_len);
+    if (h == 0) break;
     close(s);
+    s = -1;
     rest->len = 0; /* nothing a refusing peer sent reaches the next server */
     if (h != PEER_CLOSED || now_ms() >= deadline) {
       if (h <= 0) snprintf(why_buf, why_len, "the shared server did not answer the hello");
-      return -1;
+      break;
     }
     sleep_ms(20);
   }
+  free(hello.data);
+  return s;
 }
 
 /* ---------- the copy ---------- */

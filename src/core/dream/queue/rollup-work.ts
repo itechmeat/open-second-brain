@@ -26,9 +26,15 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import type { FrontmatterMap } from "../../types.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
-import { formatFrontmatter, parseFrontmatterText } from "../../vault.ts";
+import { formatFrontmatter, keepHeldFields, parseFrontmatterText } from "../../vault.ts";
+import {
+  pageVisibility,
+  REMOTE_DENY_VISIBILITY_TOKEN,
+  strictestVisibility,
+} from "../../paths/index.ts";
 import type { StorePartition } from "../../store/constants.ts";
 import { isPrivateFrontmatter } from "../../store/private-page.ts";
 import { readPreferences, readRetired } from "../../store/read/preferences.ts";
@@ -109,6 +115,7 @@ function apply(
     written_by_model: answer.model,
     written_by_item: item.id,
   };
+  let held: FrontmatterMap = {};
   // A backslash separates folders on Windows, so there `..\` climbs too; no
   // path the pass writes carries one.
   if (/(?:^|\/)\.\.(?:\/|$)|\\/.test(target) || !target.startsWith("Brain/rollups/")) {
@@ -123,7 +130,9 @@ function apply(
   const done = (existing: Readonly<Record<string, unknown>> | undefined): boolean =>
     existing?.["written_by_item"] === item.id && (!isPrivate || isPrivateFrontmatter(existing));
   if (inStore) {
-    if (done(readLanePage(vault, abs, context.place.configPath)?.frontmatter)) return [target];
+    const existing = readLanePage(vault, abs, context.place.configPath)?.frontmatter;
+    if (done(existing)) return [target];
+    held = existing ?? {};
   } else if (context.vault === null) {
     throw new Error("rollup-summary: no vault to write the note in");
   }
@@ -131,9 +140,21 @@ function apply(
     if (!inStore) {
       const [existing] = parseFrontmatterText(readFileSync(abs, "utf8"));
       if (done(existing)) return [target];
+      held = existing;
     }
   }
-  const fields = isPrivate ? { ...authored, visibility: "private" } : authored;
+  // An answer never widens who reads the note it replaces: a reservation the
+  // note declares stays as it is written, and of two limits the stricter holds.
+  const answered: FrontmatterMap = { ...authored };
+  const [limits, given] = [pageVisibility(held), pageVisibility(authored)];
+  if (limits.includes(REMOTE_DENY_VISIBILITY_TOKEN)) {
+    answered["visibility"] = held["visibility"]!;
+  } else if (isPrivate || isPrivateFrontmatter(held)) {
+    answered["visibility"] = "private";
+  } else if (limits.length > 0 && given.length > 0) {
+    answered["visibility"] = [...strictestVisibility(limits, given)];
+  }
+  const fields = keepHeldFields(withoutEarlierAnswer(held, context), answered);
   if (inStore) {
     writeLanePage(vault, abs, fields, body, {
       overwrite: true,
@@ -145,6 +166,28 @@ function apply(
     atomicWriteFileSync(abs, formatFrontmatter(fields, body));
   }
   return [target];
+}
+
+/**
+ * `held` without the fields the answer that wrote the note gave it: they
+ * describe the text now replaced. A field a person added or changed stays,
+ * and so does what limits who reads the note, whoever wrote it.
+ */
+function withoutEarlierAnswer(held: FrontmatterMap, context: DreamWorkContext): FrontmatterMap {
+  const writer = held["written_by_item"];
+  if (typeof writer !== "string") return held;
+  const text = readDreamWork(context.store).items.get(writer)?.answer?.text;
+  if (text === undefined) return held;
+  const [given] = parseFrontmatterText(text);
+  return Object.fromEntries(
+    Object.entries(held).filter(
+      ([key, value]) =>
+        key === "visibility" ||
+        !Object.hasOwn(given, key) ||
+        JSON.stringify(given[key]) !== JSON.stringify(value) ||
+        isPrivateFrontmatter({ [key]: value }),
+    ),
+  );
 }
 
 /** The active (or the retired) fact ids the store holds now, and which of them are private. */

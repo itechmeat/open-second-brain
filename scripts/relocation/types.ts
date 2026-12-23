@@ -15,7 +15,8 @@ export type Command =
   | "derive"
   | "direct"
   | "verify"
-  | "doors";
+  | "doors"
+  | "verify-doors";
 
 export const COMMANDS: ReadonlyArray<Command> = [
   "move",
@@ -26,6 +27,7 @@ export const COMMANDS: ReadonlyArray<Command> = [
   "direct",
   "verify",
   "doors",
+  "verify-doors",
 ];
 
 /** The state of one move on disk. */
@@ -66,7 +68,16 @@ export type RefusalCode =
   | "unexplained"
   | "direction"
   | "not-candidate"
-  | "verification";
+  | "verification"
+  | "code"
+  | "binding"
+  | "load-added"
+  | "load-lost"
+  | "order"
+  | "mock"
+  | "declaration"
+  | "write"
+  | "cycle";
 
 /** One move of a plan. */
 export interface Move {
@@ -156,6 +167,8 @@ export interface DoorsRetargeted {
   readonly line: number;
   readonly oldTarget: string;
   readonly door: string;
+  /** The names that go to `door`, given with `--by-load-points`. */
+  readonly names?: ReadonlyArray<string>;
 }
 
 /** The fixed reasons a statement of the `doors` command stays, in their order. */
@@ -166,6 +179,8 @@ export type DoorsKeepReason =
   | "boundary"
   | "withheld"
   | "load"
+  | "order"
+  | "mock"
   | "cycle";
 
 /** One statement the `doors` command keeps, with its first reason. */
@@ -175,6 +190,8 @@ export interface DoorsKept {
   readonly oldTarget: string;
   readonly reason: DoorsKeepReason;
   readonly names: ReadonlyArray<string>;
+  /** What the statement would change, given with `--by-load-points` for a load, a cycle or a declaration. */
+  readonly detail?: string;
 }
 
 /** One `mock.module` argument that resolves to a candidate. */
@@ -237,6 +254,9 @@ export const FOLLOW_UP = {
   catalog: "bun run catalog:build",
   mirrors: "bun run sync-plugin-mirrors",
   openclaw: "bunx bun@1.4.4 run build:openclaw",
+  boundaries: "bun run boundaries:update -- --base origin/main",
+  boundariesCheck: "bun run boundaries:check -- --base origin/main",
+  catalogue: "bun run boundaries:catalogue",
 } as const;
 
 /** Code unit order of two strings. */

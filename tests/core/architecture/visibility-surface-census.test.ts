@@ -785,8 +785,12 @@ function reasonProblems(entries: ReadonlyArray<VisibilitySurfaceEntry>): {
  * configuration from the composer file that also binds page readers for
  * other tools, so the file-level sweep now sees it. It answers record ids
  * and counts at local reach only and is classified excluded.
+ *
+ * 90 -> 91: `brain_design_note` takes the tensions its caller may not see
+ * from the tension tools, which walk the notes a tension quotes, so the
+ * file-level sweep now sees it. It is classified covered.
  */
-const MCP_TOOL_POPULATION_SIZE = 90;
+const MCP_TOOL_POPULATION_SIZE = 91;
 /** Measured: MCP resources + templates. */
 const MCP_RESOURCE_POPULATION_SIZE = 9;
 /**
@@ -863,6 +867,7 @@ describe("visibility surface census", () => {
         "brain_deep_synthesis",
         "brain_delete_by_source",
         "brain_derive_fact",
+        "brain_design_note",
         "brain_diarize",
         "brain_doctor",
         "brain_dream",
@@ -871,6 +876,7 @@ describe("visibility surface census", () => {
         "brain_expire",
         "brain_feedback",
         "brain_file_context",
+        "brain_foresight",
         "brain_health",
         "brain_hygiene",
         "brain_idea_discovery",

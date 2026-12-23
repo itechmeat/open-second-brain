@@ -476,13 +476,27 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
               return writeOps.unsetBrainSetting(prepared, name);
             }),
             BrainSettingError: names.BrainSettingError,
-            loadBrainConfig: guard(loadOps.loadBrainConfig),
-            loadGuardrailsConfigSafe: guard(loadOps.loadGuardrailsConfigSafe),
+            // The explicit-context reads reuse the handle's settings fold too: its
+            // slot names the store and config path it was read from and is
+            // compared with their stamps on every call, so a read for another
+            // context, or after a change, folds again.
+            loadBrainConfig: guard((vault, configPath, own = memo) =>
+              loadOps.loadBrainConfig(vault, configPath, own),
+            ),
+            loadGuardrailsConfigSafe: guard((vault, configPath, own = memo) =>
+              loadOps.loadGuardrailsConfigSafe(vault, configPath, own),
+            ),
             writeSharedSettingEntries: guard(writeOps.writeSharedSettingEntries),
             DEFAULT_BRAIN_CONFIG: defaults.DEFAULT_BRAIN_CONFIG,
-            loadBrainConfigDetailedAt: guard(loadOps.loadBrainConfigDetailed),
-            loadIntegrityConfigSafe: guard(loadOps.loadIntegrityConfigSafe),
-            loadIntegrityConfigForWrite: guard(loadOps.loadIntegrityConfigForWrite),
+            loadBrainConfigDetailedAt: guard((vault, configPath, own = memo) =>
+              loadOps.loadBrainConfigDetailed(vault, configPath, own),
+            ),
+            loadIntegrityConfigSafe: guard((vault, configPath, own = memo) =>
+              loadOps.loadIntegrityConfigSafe(vault, configPath, own),
+            ),
+            loadIntegrityConfigForWrite: guard((vault, configPath, own = memo) =>
+              loadOps.loadIntegrityConfigForWrite(vault, configPath, own),
+            ),
             getBrainSettingAt: guard((vault, configPath, name) =>
               writeOps.getBrainSetting({ vault, configPath }, name),
             ),
@@ -491,7 +505,9 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
             carryOverBrainSetting: guard(writeOps.carryOverBrainSetting),
             resolveLessonsPromotionScopes: guard(lessons.resolveLessonsPromotionScopes),
             resolveWriteApprovalLane: guard(writeGate.resolveWriteApprovalLane),
-            loadNotesConfigSafe: guard(loadOps.loadNotesConfigSafe),
+            loadNotesConfigSafe: guard((vault, configPath, own = memo) =>
+              loadOps.loadNotesConfigSafe(vault, configPath, own),
+            ),
             BRAIN_HEALTH_DEFAULTS: health.BRAIN_HEALTH_DEFAULTS,
             BrainConfigError: paths.BrainConfigError,
             REVIEW_LANE: writeGate.REVIEW_LANE,
@@ -537,34 +553,45 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
     },
 
     async freeze(): Promise<PolicyFreezeGroup> {
-      const loadModule = () => Promise.all([import("./freeze.ts"), import("../freeze-marker.ts")]);
-      return load(loadModule, ([freeze, marker]) => {
+      const loadModule = () =>
+        Promise.all([
+          import("./freeze.ts"),
+          import("../freeze-marker.ts"),
+          import("../../paths/index.ts"),
+        ]);
+      return load(loadModule, ([freeze, marker, { withConfigFile }]) => {
+        // The marker and the log entry of a change lie in the brain the context names.
+        const given = <T>(fn: () => T): T => withConfigFile(ctx.configPath, fn);
         return {
           freezeVault: guard((opts) => {
             const vault = requireVault(ctx, "freezeVault");
             const deviceProvider = requireDeviceProvider(ctx);
             const now = opts.now ?? ctx.clock?.();
-            return freeze.freezeVault(vault, {
-              ...opts,
-              deviceProvider,
-              ...(now !== undefined ? { now } : {}),
-            });
+            return given(() =>
+              freeze.freezeVault(vault, {
+                ...opts,
+                deviceProvider,
+                ...(now !== undefined ? { now } : {}),
+              }),
+            );
           }),
           unfreezeVault: guard((opts) => {
             const vault = requireVault(ctx, "unfreezeVault");
             const now = opts.now ?? ctx.clock?.();
-            return freeze.unfreezeVault(vault, {
-              ...opts,
-              ...(now !== undefined ? { now } : {}),
-            });
+            return given(() =>
+              freeze.unfreezeVault(vault, {
+                ...opts,
+                ...(now !== undefined ? { now } : {}),
+              }),
+            );
           }),
           readFreezeMarker: guard(() => {
             const vault = requireVault(ctx, "readFreezeMarker");
-            return marker.readFreezeMarker(vault);
+            return given(() => marker.readFreezeMarker(vault));
           }),
           assertVaultNotFrozen: guard(() => {
             const vault = requireVault(ctx, "assertVaultNotFrozen");
-            marker.assertVaultNotFrozen(vault);
+            given(() => marker.assertVaultNotFrozen(vault));
           }),
         };
       });
@@ -572,18 +599,28 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
 
     async protection(): Promise<PolicyProtectionGroup> {
       const loadModule = () =>
-        Promise.all([import("./protect.ts"), import("./safety/context-guard.ts")]);
-      return load(loadModule, ([protect, contextGuard]) => {
+        Promise.all([
+          import("./protect.ts"),
+          import("./safety/context-guard.ts"),
+          import("../../paths/index.ts"),
+        ]);
+      return load(loadModule, ([protect, contextGuard, { withConfigFile }]) => {
         const base = () => ({
           vault: requireVault(ctx, "policy protection"),
           ...(ctx.home !== undefined ? { home: ctx.home } : {}),
         });
+        // Whether the vault is set up is asked of the brain the context names.
+        const given = <T>(fn: () => T): T => withConfigFile(ctx.configPath, fn);
         return {
-          printSnippet: guard((opts) => protect.printSnippet({ ...base(), ...opts })),
-          computeProtect: guard((opts) => protect.computeProtect({ ...base(), ...opts })),
-          applyProtect: guard((opts) => protect.applyProtect({ ...base(), ...opts })),
-          computeUnprotect: guard((opts) => protect.computeUnprotect({ ...base(), ...opts })),
-          unprotect: guard((opts) => protect.unprotect({ ...base(), ...opts })),
+          printSnippet: guard((opts) => given(() => protect.printSnippet({ ...base(), ...opts }))),
+          computeProtect: guard((opts) =>
+            given(() => protect.computeProtect({ ...base(), ...opts })),
+          ),
+          applyProtect: guard((opts) => given(() => protect.applyProtect({ ...base(), ...opts }))),
+          computeUnprotect: guard((opts) =>
+            given(() => protect.computeUnprotect({ ...base(), ...opts })),
+          ),
+          unprotect: guard((opts) => given(() => protect.unprotect({ ...base(), ...opts }))),
           BrainProtectError: protect.BrainProtectError,
           guardBrainContextSnippet: guard(contextGuard.guardBrainContextSnippet),
         };

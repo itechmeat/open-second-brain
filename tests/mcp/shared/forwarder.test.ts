@@ -31,7 +31,10 @@ import { dirname, join } from "node:path";
 
 import { SHARED_CODE_ROOT } from "../../../src/cli/mcp-shared.ts";
 import { SERVER_VERSION } from "../../../src/mcp/protocol.ts";
-import { SHARED_SESSION_ONLY_ENV } from "../../../src/core/serving/shared/protocol.ts";
+import {
+  SHARED_HELLO_MAX_BYTES,
+  SHARED_SESSION_ONLY_ENV,
+} from "../../../src/core/serving/shared/protocol.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { openShared } from "../../helpers/shared-client.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
@@ -185,9 +188,10 @@ interface Session {
 }
 
 function runDir(): { run: string; env: Record<string, string | undefined> } {
-  // Short enough that `$XDG_RUNTIME_DIR/open-second-brain/s-<16 hex>.sock`
-  // stays within the Unix socket path limit when the test temp root is deep.
-  const run = mkTemp("o2b-fwd-");
+  // A short folder name keeps the socket path within the 103-byte bound
+  // even when the test runner's temp root is long.
+  const run = join(mkTemp("f-"), "run");
+  mkdirSync(run);
   chmodSync(run, 0o700);
   runDirs.push(run);
   return {
@@ -475,7 +479,7 @@ describe.skipIf(!canRun)("forwarder", () => {
       const init = await session.answer(1, startBudgetMs / 2);
       expect(init["result"]).toBeDefined();
       expect(await session.end()).toBe(0);
-      expect(await session.stderr()).toContain("did not answer the hello");
+      expect(await session.stderr()).toContain("larger than the shared server reads");
     },
     { timeout: 60_000 },
   );
@@ -793,6 +797,52 @@ describe.skipIf(!canRun)("forwarder", () => {
       { timeout: 60_000 },
     );
   }
+
+  test(
+    "a hello longer than the shared process reads is not sent: the session runs a server of its own at once",
+    async () => {
+      const { env } = runDir();
+      const socket = socketOf(env);
+      mkdirSync(dirname(socket), { recursive: true, mode: 0o700 });
+      chmodSync(dirname(socket), 0o700);
+      let connections = 0;
+      // As the shared process does: it hangs up on a first line that is too long.
+      const listening = createServer((conn) => {
+        connections += 1;
+        conn.on("error", () => {});
+        let size = 0;
+        conn.on("data", (chunk: Buffer) => {
+          size += chunk.length;
+          if (size > SHARED_HELLO_MAX_BYTES) conn.destroy();
+        });
+      });
+      await new Promise<void>((ready) => listening.listen(socket, () => ready()));
+      try {
+        // One variable holds at most 128 KiB on Linux, and all of them with the
+        // arguments 1 MiB on macOS: a quote takes two bytes in the hello.
+        const large = Object.fromEntries(
+          Array.from({ length: 6 }, (_, i) => [`O2B_TEST_LARGE_${i}`, '"'.repeat(100_000)]),
+        );
+        const session = startSession({ ...env, ...large });
+        expect(await handshake(session)).toBeGreaterThan(0);
+        expect(await session.end()).toBe(0);
+        expect(await session.stderr()).toContain("larger than the shared server reads");
+        expect(connections).toBe(0);
+      } finally {
+        listening.close();
+      }
+    },
+    { timeout: 60_000 },
+  );
+
+  test("the longest hello the forwarder sends is the longest the shared process reads", () => {
+    const source = readFileSync(
+      join(SHARED_CODE_ROOT, "native", "forward", "o2b-forward.c"),
+      "utf8",
+    );
+    const factors = /#define HELLO_MAX_BYTES \((\d+) \* (\d+)\)/.exec(source);
+    expect(Number(factors?.[1]) * Number(factors?.[2])).toBe(SHARED_HELLO_MAX_BYTES);
+  });
 
   test(
     "after a break, only unanswered requests get an error, and every line the session reads is JSON",

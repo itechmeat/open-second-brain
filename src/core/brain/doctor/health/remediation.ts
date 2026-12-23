@@ -19,7 +19,7 @@
  */
 
 import { chmodSync, existsSync, lstatSync, readdirSync } from "node:fs";
-import type { PlatformDirsEnv } from "../../../paths/index.ts";
+import { withConfigFile, type PlatformDirsEnv } from "../../../paths/index.ts";
 import { join } from "node:path";
 
 import { ensureInsideVault, linkBelow, vaultRelative } from "../../../path-safety.ts";
@@ -95,6 +95,8 @@ export interface PlanRemediationOptions {
 export interface ApplyRemediationOptions {
   /** When true, compute the outcome but make no writes. */
   readonly dryRun: boolean;
+  /** The machine config of the repaired brain; absent, the running operation's. */
+  readonly configPath?: string;
   /** Platform directories of the host, for the preference lock path. */
   readonly platformDirsEnv: PlatformDirsEnv;
 }
@@ -146,8 +148,18 @@ function classify(code: string): RemediationClass {
  * the auto-safe re-stamp targets. Returns slug stems (no `pref-`
  * prefix), sorted for determinism. Files that fail to parse are
  * skipped (their schema errors surface through the doctor).
+ *
+ * `configPath` is the machine config of the scanned brain; absent, the
+ * running operation's.
  */
-export function collectDriftedSlugs(vault: string): string[] {
+export function collectDriftedSlugs(
+  vault: string,
+  options: { readonly configPath?: string } = {},
+): string[] {
+  return withConfigFile(options.configPath, () => driftedUnderConfig(vault));
+}
+
+function driftedUnderConfig(vault: string): string[] {
   const dir = brainDirs(vault).preferences;
   // Store-only (task 2.10): the preference fold, by the page's rules.
   const fromStore = memoryFromStore(vault);
@@ -406,6 +418,14 @@ function hardenPermissions(vault: string, relPath: string): boolean {
 }
 
 export function applyRemediation(
+  vault: string,
+  plan: RemediationPlan,
+  opts: ApplyRemediationOptions,
+): RemediationOutcome {
+  return withConfigFile(opts.configPath, () => applyUnderConfig(vault, plan, opts));
+}
+
+function applyUnderConfig(
   vault: string,
   plan: RemediationPlan,
   opts: ApplyRemediationOptions,

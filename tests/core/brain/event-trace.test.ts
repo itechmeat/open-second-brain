@@ -10,6 +10,7 @@ import {
   extractEventCorrelation,
   resolveLogEventTraces,
 } from "../../../src/core/audit/event-trace.ts";
+import { UNFILTERED_ARTIFACT_REFS } from "../../../src/core/brain/artifact-ref-view.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/brain/types.ts";
 
 let vault: string;
@@ -133,7 +134,7 @@ describe("resolveLogEventTraces", () => {
     const want = recallTelemetry("sess-1", "10:00:05");
     recallTelemetry("sess-other", "10:00:06");
 
-    const result = resolveLogEventTraces(vault, { date: DATE });
+    const result = resolveLogEventTraces(vault, { date: DATE, view: UNFILTERED_ARTIFACT_REFS });
     expect(result).toHaveLength(1);
     expect(result[0]!.event.sessionId).toBe("sess-1");
     expect(result[0]!.traceCount).toBe(1);
@@ -148,9 +149,15 @@ describe("resolveLogEventTraces", () => {
 
     // The cap is the count returned, evaluated before each push: limit 0 is
     // an empty list (not one event), limit 2 returns exactly two.
-    expect(resolveLogEventTraces(vault, { date: DATE, limit: 0 })).toEqual([]);
-    expect(resolveLogEventTraces(vault, { date: DATE, limit: 2 })).toHaveLength(2);
-    expect(resolveLogEventTraces(vault, { date: DATE })).toHaveLength(3);
+    expect(
+      resolveLogEventTraces(vault, { date: DATE, limit: 0, view: UNFILTERED_ARTIFACT_REFS }),
+    ).toEqual([]);
+    expect(
+      resolveLogEventTraces(vault, { date: DATE, limit: 2, view: UNFILTERED_ARTIFACT_REFS }),
+    ).toHaveLength(2);
+    expect(
+      resolveLogEventTraces(vault, { date: DATE, view: UNFILTERED_ARTIFACT_REFS }),
+    ).toHaveLength(3);
   });
 
   test("--at pins a single event by HH:MM:SS", () => {
@@ -158,7 +165,11 @@ describe("resolveLogEventTraces", () => {
     logSessionEvent("sess-2", "11:00:00");
     recallTelemetry("sess-2", "11:00:01");
 
-    const result = resolveLogEventTraces(vault, { date: DATE, at: "11:00:00" });
+    const result = resolveLogEventTraces(vault, {
+      date: DATE,
+      at: "11:00:00",
+      view: UNFILTERED_ARTIFACT_REFS,
+    });
     expect(result).toHaveLength(1);
     expect(result[0]!.event.sessionId).toBe("sess-2");
     expect(result[0]!.traceCount).toBe(1);
@@ -168,11 +179,16 @@ describe("resolveLogEventTraces", () => {
     logSessionEvent("sess-1", "10:00:00");
     logSessionEvent("sess-2", "11:00:00");
 
-    const bySession = resolveLogEventTraces(vault, { date: DATE, sessionId: "sess-2" });
+    const bySession = resolveLogEventTraces(vault, {
+      date: DATE,
+      sessionId: "sess-2",
+      view: UNFILTERED_ARTIFACT_REFS,
+    });
     expect(bySession.map((r) => r.event.sessionId)).toEqual(["sess-2"]);
 
     const byKind = resolveLogEventTraces(vault, {
       date: DATE,
+      view: UNFILTERED_ARTIFACT_REFS,
       kind: BRAIN_LOG_EVENT_KIND.note,
     });
     expect(byKind).toEqual([]);
@@ -184,7 +200,7 @@ describe("resolveLogEventTraces", () => {
       eventType: BRAIN_LOG_EVENT_KIND.note,
       body: { text: "no correlation here", agent: "tester" },
     });
-    const result = resolveLogEventTraces(vault, { date: DATE });
+    const result = resolveLogEventTraces(vault, { date: DATE, view: UNFILTERED_ARTIFACT_REFS });
     expect(result).toHaveLength(1);
     expect(result[0]!.traceCount).toBe(0);
     expect(result[0]!.traces).toEqual([]);
@@ -199,15 +215,21 @@ describe("resolveLogEventTraces", () => {
       payload: { session_id: "sess-1", note: "<private>secret</private>" },
     });
 
-    const dropped = resolveLogEventTraces(vault, { date: DATE });
+    const dropped = resolveLogEventTraces(vault, { date: DATE, view: UNFILTERED_ARTIFACT_REFS });
     expect(dropped[0]!.traceCount).toBe(0);
 
-    const kept = resolveLogEventTraces(vault, { date: DATE, keepPrivate: true });
+    const kept = resolveLogEventTraces(vault, {
+      date: DATE,
+      keepPrivate: true,
+      view: UNFILTERED_ARTIFACT_REFS,
+    });
     expect(kept[0]!.traceCount).toBe(1);
     expect(kept[0]!.traces[0]!.private).toBe(true);
   });
 
   test("rejects a malformed --at", () => {
-    expect(() => resolveLogEventTraces(vault, { date: DATE, at: "10am" })).toThrow(/HH:MM:SS/);
+    expect(() =>
+      resolveLogEventTraces(vault, { date: DATE, at: "10am", view: UNFILTERED_ARTIFACT_REFS }),
+    ).toThrow(/HH:MM:SS/);
   });
 });

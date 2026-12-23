@@ -28,6 +28,7 @@ import {
   resolveSchemaVocabulary,
   validateSchemaDeclarations,
   validateSchemaToken,
+  withConfigFile,
   type BrainSchemaDeclarations,
   type FrontmatterTier,
   type PlatformDirsEnv,
@@ -266,6 +267,16 @@ export async function applySchemaMutations(
   ) {
     throw new TypeError("applySchemaMutations: the deny consult and the host reads are required");
   }
+  // Which store is switched, holds the pack and keeps the reason private is
+  // asked of the brain the caller's config names.
+  return await withConfigFile(opts.configPath, () => applyUnderConfig(vault, mutations, opts));
+}
+
+async function applyUnderConfig(
+  vault: string,
+  mutations: ReadonlyArray<SchemaMutation>,
+  opts: ApplySchemaMutationsOptions,
+): Promise<ApplySchemaMutationsResult> {
   // Vault-identity write guard (context-integrity-gates, Unit J), ahead
   // of the `_brain.yaml` rewrite - the trailing audit append is far too
   // late to stop a schema landing in the wrong store.

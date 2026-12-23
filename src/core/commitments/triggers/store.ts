@@ -77,7 +77,7 @@ import {
   readLaneFile,
   vaultOfBrainPath,
   withLaneLock,
-  writeLaneText,
+  rewriteLaneText,
 } from "../../store/lane-pages.ts";
 
 export const TRIGGER_TTL_DAYS = 14;
@@ -712,10 +712,12 @@ function parseTrigger(vault: string, fileName: string, now: Date): TriggerRecord
 function writeRecord(record: TriggerRecord): void {
   const { effectiveStatus: _ignored, ...stored } = record;
   const vault = vaultOfBrainPath(record.path);
-  writeLaneText(
+  rewriteLaneText(
     vault,
     record.path,
     triggerTextPlaced(vault, record.cooldownKey, renderTrigger(stored)),
+    // A wake or a re-fire clears a part of the ledger: those keys are gone.
+    { own: Object.values(TRIGGER_KEY) },
   );
 }
 

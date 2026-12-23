@@ -841,9 +841,13 @@ export function readLineageGaps(
  * speak looks new and can be stitched onto an unrelated parallel one.
  * Fail-soft like every read here.
  */
-export function lineageGapSessionIds(vault: string): ReadonlySet<string> {
+export function lineageGapSessionIds(
+  vault: string,
+  options: { readonly configPath?: string } = {},
+): ReadonlySet<string> {
   const ids = new Set<string>();
-  for (const gap of readLineageGaps(vault)) ids.add(gap.sessionId);
+  const gaps = withConfigFile(options.configPath, () => readLineageGaps(vault));
+  for (const gap of gaps) ids.add(gap.sessionId);
   return ids;
 }
 
@@ -956,11 +960,19 @@ function readUnderConfig(vault: string): LineageLedgerState {
  * the gap sidecar and returned as a named notice, so the absence is
  * attributable instead of being indistinguishable from a session that
  * simply never spoke.
+ *
+ * `configPath` is the machine config the observation is recorded under;
+ * absent, the running operation's.
  */
 export function recordLineageObservation(
   vault: string,
   obs: LineageObservation,
+  options: { readonly configPath?: string } = {},
 ): LineageRecordResult {
+  return withConfigFile(options.configPath, () => recordUnderConfig(vault, obs));
+}
+
+function recordUnderConfig(vault: string, obs: LineageObservation): LineageRecordResult {
   // A store-only machine (design D14 items 1 and 10) appends the
   // observation as one `lineage` ledger row, with no per-line chain: the
   // store's integrity is the record checksums and partition digests. The

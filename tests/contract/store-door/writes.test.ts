@@ -31,6 +31,7 @@ import {
   appendedByThisProcess,
   appendRecord,
   appendRecords,
+  compareHlc,
   createStoreResources,
   EnvelopeError,
   HLC_MAX_DRIFT_MS,
@@ -41,6 +42,7 @@ import {
   PartitionUnavailableError,
   parseHlc,
   listShards,
+  readSavedClock,
   readShard,
   RelocatedStoreUnavailableError,
   StoreClosedError,
@@ -227,6 +229,54 @@ describe("an append belongs to its device and partition", () => {
       const before = snapshot(f.where.root);
       expect(() => appendRecord(handle, input({ kind: "Bad Kind" }))).toThrow(EnvelopeError);
       expect(snapshot(f.where.root)).toEqual(before);
+    } finally {
+      handle.close();
+    }
+    f.resources.close();
+  });
+
+  test("an invalid kind may use stamps up, and publishes neither a line nor its spilled body", () => {
+    const f = fixture("o2b-door-append-kind-stamps-");
+    const handle = f.open();
+    try {
+      const first = appendRecord(handle, input());
+      const before = snapshot(f.where.root);
+      const bad = input({ kind: "Bad Kind", body: { text: "z".repeat(20_000) } });
+      expect(() => appendRecords(handle, [input(), bad])).toThrow(EnvelopeError);
+      expect(snapshot(f.where.root)).toEqual(before);
+      // Stamps may be lost, never given twice: the saved clock is a clock
+      // no older than the last acknowledged stamp, and the next one follows it.
+      const saved = readSavedClock(handle.deviceStateDir, "dev-a")!;
+      expect(compareHlc(saved, parseHlc(first.record.hlc)!)).toBeGreaterThanOrEqual(0);
+      const next = appendRecord(handle, input());
+      expect(compareHlc(parseHlc(next.record.hlc)!, saved)).toBeGreaterThan(0);
+    } finally {
+      handle.close();
+    }
+    f.resources.close();
+  });
+
+  test("a spilled body beside a symlinked stream folder: refused, no line, nothing through the link", () => {
+    const f = fixture("o2b-door-append-link-spill-");
+    const outside = join(f.where.root, "..", "outside");
+    mkdirSync(outside, { recursive: true });
+    writeFileSync(join(outside, "keep.txt"), "keep\n");
+    symlinkSync(outside, join(f.where.root, "shared", "events"), "dir");
+    const handle = f.open();
+    try {
+      const before = snapshot(outside);
+      expect(() => appendRecord(handle, input({ body: { text: "z".repeat(20_000) } }))).toThrow(
+        StoreUnsafePathError,
+      );
+      expect(snapshot(outside)).toEqual(before);
+      // The body is published before the line that names it, so its blob
+      // may stay behind; no line of any shard names it.
+      const files = [...snapshot(f.where.root).keys()];
+      expect(files.filter((name) => name.endsWith(".jsonl"))).toEqual([]);
+      expect(files.filter((name) => name.startsWith("private/"))).toEqual([
+        "private/FORMAT.md",
+        "private/store.json",
+      ]);
     } finally {
       handle.close();
     }
@@ -649,6 +699,36 @@ describe("legacy and door writes meet under one lock", () => {
       handle.close();
     }
     expect(refused).toBeInstanceOf(LockBusyError);
+    f.resources.close();
+  });
+
+  test("a legacy waiter is refused busy while the engine reserves stamps, and gets the clock lock after", () => {
+    lockBudget(150);
+    const f = fixture("o2b-door-clock-lock-reverse-");
+    const handle = f.open();
+    const target = join(handle.deviceStateDir, "clock", "dev-a.json");
+    const realRename = fs.renameSync;
+    let refused: unknown;
+    const spy = spyOn(fs, "renameSync").mockImplementation((from, to) => {
+      if (to === target) {
+        try {
+          withLocalLock(target, () => {}, 50);
+        } catch (err) {
+          refused = err;
+        }
+      }
+      realRename(from, to);
+    });
+    try {
+      const first = appendRecord(handle, input());
+      expect(refused).toBeInstanceOf(LockBusyError);
+      expect(withLocalLock(target, () => "taken", 50)).toBe("taken");
+      const second = appendRecord(handle, input());
+      expect(compareHlc(parseHlc(second.record.hlc)!, parseHlc(first.record.hlc)!)).toBe(1);
+    } finally {
+      spy.mockRestore();
+      handle.close();
+    }
     f.resources.close();
   });
 
