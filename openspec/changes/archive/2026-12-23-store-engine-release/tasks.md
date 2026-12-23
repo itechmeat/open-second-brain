@@ -41,12 +41,12 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-graduatio
 ## 5. Documents and records
 
 - [x] 5.1 The contract page: the groups of the door, the level, the count of files outside, the two exceptions with owner and end. At most 80 lines and seven promises.
-- [ ] 5.2 Regenerate: `bun run boundaries:update -- --base origin/main`, `bun run boundaries:catalogue`, `bun run catalog:build`, `bun run scripts/pack-manifest.ts --write`, and `bunx bun@1.4.4 run build:openclaw` when the bundle reaches a moved file.
+- [x] 5.2 Regenerate: `bun run boundaries:update -- --base origin/main`, `bun run boundaries:catalogue`, `bun run catalog:build`, `bun run scripts/pack-manifest.ts --write`, and `bunx bun@1.4.4 run build:openclaw` when the bundle reaches a moved file.
 
 ## 6. Acceptance
 
-- [ ] 6.1 The store contract tests, the append verification, the tests of every redirected module, type check, lint, format, `boundaries:check`, `catalog:check` and strict validation.
+- [x] 6.1 The store contract tests, the append verification, the tests of every redirected module, type check, lint, format, `boundaries:check`, `catalog:check` and strict validation.
 - [x] 6.2 The raw comparison reports no added file at any existing point.
 - [x] 6.3 The neighbour exceptions are twelve fewer than on the base, 491 against 503; the design explains the two above the first plan.
-- [ ] 6.4 The golden store and the released stores are unchanged.
-- [ ] 6.5 The whole suite once, in its shards, on the final tree. Archive this change.
+- [x] 6.4 The golden store and the released stores are unchanged.
+- [x] 6.5 The whole suite once, in its shards, on the final tree. Archive this change.
