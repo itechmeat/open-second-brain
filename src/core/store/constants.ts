@@ -10,6 +10,10 @@
  * format cannot drift apart silently.
  */
 
+import type { StoreStream } from "../store-engine/index.ts";
+
+export type { StorePartition, StoreStream } from "../store-engine/index.ts";
+
 /** Format version written into every record envelope (`v`). */
 export const STORE_FORMAT_VERSION = 1;
 
@@ -26,7 +30,6 @@ export const STORE_IDENTITY_FILE = "store.json";
 
 /** Sensitivity partitions, each a separate top-level folder synced on its own. */
 export const STORE_PARTITIONS = Object.freeze(["shared", "private"] as const);
-export type StorePartition = (typeof STORE_PARTITIONS)[number];
 
 /**
  * Streams inside a partition. `ledgers` carries one more path segment, the
@@ -44,7 +47,6 @@ export const STORE_STREAMS = Object.freeze([
   "board",
   "pulse",
 ] as const);
-export type StoreStream = (typeof STORE_STREAMS)[number];
 
 /** The stream whose files sit one directory deeper, under a ledger name. */
 export const LEDGER_STREAM: StoreStream = "ledgers";

@@ -14,16 +14,49 @@ import {
   STORE_PARTITIONS,
   STORE_SHARD_EXT,
   STORE_STREAMS,
-  type StorePartition as FormatPartition,
-  type StoreStream as FormatStream,
 } from "../store/constants.ts";
 import { isUlid, isValidDeviceId, isWindowsReservedDeviceId } from "./ids.ts";
 
+/**
+ * The names of the store format that the engine reads: the format version,
+ * the files, folders, partitions and streams of a store, the envelope
+ * fields, the limits of a record and the record kinds the store layer
+ * defines.
+ */
+export {
+  AUTHORITY_FIELD,
+  BLOB_REF_BYTES_KEY,
+  BLOB_REF_KEY,
+  BLOB_TEMP_PREFIX,
+  COMPACTED_KIND,
+  DEVICE_RETIRE_KIND,
+  ENVELOPE_FIELDS,
+  GC_HINT_EVERY,
+  LEDGER_STREAM,
+  SEEN_SHARDS_FILE,
+  STORE_BLOBS_DIR,
+  STORE_BLOB_MAX_BYTES,
+  STORE_BODY_MAX_DEPTH,
+  STORE_CLOCK_DIR,
+  STORE_FORMAT_FILE,
+  STORE_FORMAT_VERSION,
+  STORE_IDENTITY_FILE,
+  STORE_LINE_CAP_BYTES,
+  STORE_LOCKS_DIR,
+  STORE_PARTITIONS,
+  STORE_RECORD_KINDS,
+  STORE_RELOCATED_FILE,
+  STORE_SHARD_EXT,
+  STORE_STREAMS,
+  STORE_TMP_DIR,
+  isKnownStoreFormat,
+} from "../store/constants.ts";
+
 /** A partition of a store: `shared` or `private`. */
-export type StorePartition = FormatPartition;
+export type StorePartition = (typeof STORE_PARTITIONS)[number];
 
 /** A stream of a partition. */
-export type StoreStream = FormatStream;
+export type StoreStream = (typeof STORE_STREAMS)[number];
 
 /** A stream, with the ledger name the `ledgers` stream needs. */
 export interface StreamRef {
