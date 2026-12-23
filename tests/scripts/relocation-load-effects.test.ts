@@ -70,6 +70,7 @@ describe("code that no other file can notice", () => {
     ],
     ["a frozen text", `export const a = Object.freeze("b" + "c");`],
     ["numbers", `export const a = Math.max(1, Number("2"));`],
+    ["the instant of a calendar date", `export const a = Date.UTC(10_000, 0, 1);`],
     ["an enum", `export enum A {\n  B = 1,\n}`],
   ])("%s", (_name, code) => {
     expect(bitsOf(code)).toBe(NONE);
@@ -103,6 +104,7 @@ describe("code that reads", () => {
     ["the global object", `export const a = globalThis.b;`, READS_HOST],
     ["the process", `export const a = process.env["B"];`, READS_HOST],
     ["the clock", `export const a = new Date();`, READS_HOST],
+    ["a calendar date from the process", `export const a = Date.UTC(process.pid, 0);`, READS_HOST],
     ["a random number", `export const a = Math.random();`, READS_HOST],
     [
       "the working folder",
