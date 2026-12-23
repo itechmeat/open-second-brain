@@ -333,7 +333,17 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
   }
 
   let result;
+  // Loaded with the pass, for the archive section after it: a failed load
+  // is the doctor's own failure and drops no finding already made.
+  let captureScope: UpkeepCaptureScopeGroup | null = null;
   try {
+    if (vault !== null && !flags["remediate"]) {
+      captureScope = await (
+        await import("../../../core/upkeep/index.ts")
+      )
+        .openUpkeep()
+        .captureScope();
+    }
     const { attestationIndexStampReader, resolveSearchConfig, searchOperations } =
       await loadSearch();
     result = runDoctor(
@@ -416,13 +426,9 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
   // the same pass instead of one key (or one line) late.
   // The source archive is a vault's; with no vault it holds nothing.
   const section =
-    vault === null
+    vault === null || captureScope === null
       ? EMPTY_ARCHIVE_SECTION
-      : archiveSection(
-          vault,
-          swept,
-          await (await import("../../../core/upkeep/index.ts")).openUpkeep().captureScope(),
-        );
+      : archiveSection(vault, swept, captureScope);
 
   // Every code the three streams reported, in the order an operator reads
   // them. Feeds both the rail and the explanation of what the rail could

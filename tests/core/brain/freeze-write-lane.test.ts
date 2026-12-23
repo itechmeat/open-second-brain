@@ -68,7 +68,7 @@ import { runBrainWatchdog } from "../../../src/core/upkeep/watchdog.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
-import { treeEntries } from "../../helpers/vault-digest.ts";
+import { changedPaths, treeEntries } from "../../helpers/vault-digest.ts";
 import {
   hygieneScanPort,
   hygieneGate,
@@ -285,6 +285,8 @@ describe("the audit lane's blast radius", () => {
 /** One entry of upkeep or the doctor that writes content, and a vault that gives it work. */
 interface ContentWriter {
   readonly name: string;
+  /** The start of a path the writer changes; its audit record alone is not its work. */
+  readonly changes: string;
   readonly arrange: () => void;
   readonly run: () => unknown;
 }
@@ -321,16 +323,19 @@ function twoAlikeRules(): void {
 const CONTENT_WRITERS: ReadonlyArray<ContentWriter> = [
   {
     name: "the enrichment of pages",
+    changes: "notes/untitled.md",
     arrange: () => page("notes/untitled.md", ["# A heading", "", "Text."]),
     run: () => runHealEnrichment(vault),
   },
   {
     name: "the merge of two pages",
+    changes: "Brain/preferences/pref-dup-",
     arrange: twoAlikeRules,
     run: () => mergePage(vault, "pref-dup-b", "pref-dup-a", defaultConfigPath(), testRulePolicy),
   },
   {
     name: "the consolidation of links and stale rules",
+    changes: "Brain/preferences/pref-old.md",
     arrange: () => rule("old", "_lifecycle: stable"),
     run: () =>
       lintConsolidate(vault, {
@@ -342,6 +347,7 @@ const CONTENT_WRITERS: ReadonlyArray<ContentWriter> = [
   },
   {
     name: "the relinking of signals",
+    changes: "Brain/inbox/sig-2026-01-02-depot.md",
     arrange: () => {
       page("Brain/entities/people/ent-people-ada-lovelace.md", [
         "---",
@@ -379,6 +385,7 @@ const CONTENT_WRITERS: ReadonlyArray<ContentWriter> = [
   },
   {
     name: "the collection of unused payloads",
+    changes: "Brain/.payloads/",
     arrange: () => {
       const stored = new PayloadRegistry({ vault, maxInlineChars: 10 }).externalizeOversized(
         `b ${"QkNE".repeat(300)}`,
@@ -395,6 +402,7 @@ const CONTENT_WRITERS: ReadonlyArray<ContentWriter> = [
   },
   {
     name: "the watchdog that repairs",
+    changes: "Brain/inbox",
     arrange: () => rmSync(brainDirs(vault).inbox, { recursive: true }),
     run: () =>
       runBrainWatchdog(vault, defaultConfigPath(), {
@@ -406,11 +414,13 @@ const CONTENT_WRITERS: ReadonlyArray<ContentWriter> = [
   },
   {
     name: "the health baseline",
+    changes: "Brain/_brain.yaml",
     arrange: () => {},
     run: () => writeHealthBaseline(vault, defaultConfigPath(), "2026-05-01", healthBaselinePort),
   },
   {
     name: "the application of a hygiene plan",
+    changes: "Brain/preferences/pref-dup-",
     arrange: twoAlikeRules,
     run: () =>
       applyHygienePlan(
@@ -436,6 +446,7 @@ const CONTENT_WRITERS: ReadonlyArray<ContentWriter> = [
   },
   {
     name: "the repair of the doctor",
+    changes: "Brain/preferences/pref-cited.md",
     arrange: () => rule("cited", '_evidenced_by: ["[[sig-never-existed]]"]'),
     run: () =>
       applyRepair(vault, {
@@ -468,7 +479,9 @@ describe("the content writers of upkeep and the doctor", () => {
       arrange();
       const free = content();
       await writer.run();
-      expect(content()).not.toEqual(free);
+      expect(changedPaths(free, content()).filter((p) => p.startsWith(writer.changes))).not.toEqual(
+        [],
+      );
 
       arrange();
       freeze();

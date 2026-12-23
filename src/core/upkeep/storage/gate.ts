@@ -27,7 +27,7 @@
  * closing. Only a MEASURED breach skips.
  */
 
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { requireOperationFacts, type PlatformDirsEnv } from "../../paths/index.ts";
 import type { IngestAdmissionPort } from "../ports.ts";
 import { loadGateStorageConfig, StorageGateConfigError } from "./gate-config.ts";
 import type { StorageForecastTier } from "./forecast.ts";
@@ -227,6 +227,7 @@ export function evaluateIngestAdmission(
   port: IngestAdmissionPort,
   opts: EvaluateIngestAdmissionOptions = {},
 ): IngestAdmission {
+  requireOperationFacts(port, ["platformDirsEnv"], "evaluateIngestAdmission");
   let storage;
   try {
     storage = loadGateStorageConfig(vault, configPath, port);

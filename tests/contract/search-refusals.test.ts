@@ -506,6 +506,23 @@ const PLACES: ReadonlyArray<Place> = [
     absorbed: (answer: unknown) => expect(JSON.stringify(answer)).toContain("doctor probe failed"),
   },
   {
+    name: "the hygiene scan of an operator snapshot",
+    prepare: async () => bootstrapBrain(env.vault),
+    call: (error) =>
+      buildOperatorSnapshot(env.vault, {
+        hygieneScan: () => {
+          throw error;
+        },
+        ...host,
+        policy: testRulePolicy,
+        searchOperations,
+        doctorPass: () => runStoreSideDoctor(doctorOptions()),
+        configPath,
+      } as never),
+    absorbed: (answer: unknown) =>
+      expect(JSON.stringify(answer)).toContain("hygiene scan failed to run"),
+  },
+  {
     name: "the doctor pass of an operator summary",
     prepare: async () => bootstrapBrain(env.vault),
     call: (error) =>

@@ -21,7 +21,7 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { CUSTOM_TASK_MAX } from "../../../../src/core/paths/index.ts";
+import { CUSTOM_TASK_MAX, MissingOperationError } from "../../../../src/core/paths/index.ts";
 import {
   createCustomLaneTask,
   CUSTOM_TASK_TOTAL_TIMEOUT_BUDGET_SECONDS,
@@ -604,4 +604,13 @@ describe("createCustomLaneTask", () => {
     expect(err).toBeInstanceOf(Error);
     expect(err.message).toBe(`custom task fx: cwd does not exist: ${missing}`);
   });
+});
+
+test("a task without a member of its runner is refused by name when it is built", () => {
+  for (const member of ["environment", "run"]) {
+    const runner = { ...createCustomTaskRunner({ specs: [] }), [member]: undefined } as never;
+    const build = () => createCustomLaneTask({} as never, { vault: dir, runner });
+    expect(build).toThrow(MissingOperationError);
+    expect(build).toThrow(member);
+  }
 });

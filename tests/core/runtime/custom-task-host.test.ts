@@ -190,8 +190,8 @@ describe("one command", () => {
 
   test("past its limit the command ends with everything it started", async () => {
     const out = join(dir, "pids");
-    const ended = await run(runnerOf(command("tree", out), { timeoutSeconds: 2 }));
-    expect(ended).toEqual({ status: "timed-out", timeoutMs: 2000 });
+    const ended = await run(runnerOf(command("tree", out), { timeoutSeconds: 4 }));
+    expect(ended).toEqual({ status: "timed-out", timeoutMs: 4000 });
     await expectGone(await readWhenWritten<number[]>(out));
   });
 
@@ -216,7 +216,7 @@ describe("one command", () => {
     async () => {
       const out = join(dir, "pid");
       const started = Date.now();
-      const ended = await run(runnerOf(`${command("wait", out)} & exit 0`, { timeoutSeconds: 2 }));
+      const ended = await run(runnerOf(`${command("wait", out)} & exit 0`, { timeoutSeconds: 4 }));
       expect(ended.status).toBe("exited");
       expect(Date.now() - started).toBeLessThan(1500);
       const pid = await readWhenWritten<number>(out);

@@ -17,7 +17,11 @@ import {
   brainDirs,
   brainDirsForWrite,
 } from "../brain/paths.ts";
-import { requirePolicyOperations, type PlatformDirsEnv } from "../paths/index.ts";
+import {
+  requireOperationFacts,
+  requirePolicyOperations,
+  type PlatformDirsEnv,
+} from "../paths/index.ts";
 
 /** How a check of the watchdog ended. */
 const PROBE_STATUSES = Object.freeze(["ok", "warning", "critical"] as const);
@@ -117,6 +121,8 @@ export function runBrainWatchdog(
   opts: WatchdogOptions,
 ): BrainWatchdogResult {
   requirePolicyOperations(opts?.policy, ["readSettingsInStore"], "runBrainWatchdog");
+  // The folders are read after a remediation has replaced one, so they are asked for here.
+  requireOperationFacts(opts, ["platformDirsEnv"], "runBrainWatchdog");
   const now = opts.now ?? new Date();
   const checks: ProbeCheck[] = [];
   const remediationPlan: WatchdogRemediation[] = [];

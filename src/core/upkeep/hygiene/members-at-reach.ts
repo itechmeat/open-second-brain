@@ -41,12 +41,12 @@ import { MissingOperationError, requirePolicyOperations } from "../../paths/inde
 /** What the counting pass of a retirement reads from its caller. */
 type RetargetCountPolicy = WikilinkRetargetPolicy & Pick<NotesRetargetGroup, "retargetWikilinks">;
 
-/** What one action acts on: lane pages (absolute paths) and preference slugs. */
 /** The policy an action is judged with: the page plans, the link counts and the members. */
 type ActionPolicy = import("../../brain/policy/index.ts").RulePolicyPort &
   RetargetCountPolicy &
   HygieneMembersPort;
 
+/** What one action acts on: lane pages (absolute paths) and preference slugs. */
 interface ActionMembers {
   readonly pages: ReadonlyArray<string>;
   readonly preferences: ReadonlyArray<string>;
@@ -109,7 +109,6 @@ function retireMembers(
   vault: string,
   configPath: string,
   finding: HygieneFinding,
-  now: Date,
   policy: ActionPolicy,
 ): ActionMembers {
   const canonical = finding.evidence["canonical"];
@@ -149,7 +148,6 @@ function retireMembers(
 function findingMembers(
   vault: string,
   finding: HygieneFinding,
-  now: Date,
   configPath: string,
   policy: ActionPolicy,
 ): ActionMembers {
@@ -167,7 +165,7 @@ function findingMembers(
     case "forget":
       return { pages: finding.targets.slice(0, 1), preferences: [] };
     case "retire":
-      return retireMembers(vault, configPath, finding, now, policy);
+      return retireMembers(vault, configPath, finding, policy);
     default:
       return NONE;
   }
@@ -205,13 +203,12 @@ function assertMembersAtReach(
 export function assertHygieneActionAtReach(
   vault: string,
   finding: HygieneFinding,
-  now: Date,
   configPath: string,
   policy: ActionPolicy,
 ): void {
   assertMembersAtReach(
     vault,
-    () => findingMembers(vault, finding, now, configPath, policy),
+    () => findingMembers(vault, finding, configPath, policy),
     configPath,
     policy,
   );
