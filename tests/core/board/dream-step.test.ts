@@ -28,7 +28,10 @@ import { readBoardFold } from "../../../src/core/board/read.ts";
 import { readTriggers, transitionTrigger } from "../../../src/core/commitments/triggers/store.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
+import { countOpens } from "../../helpers/read-counter.ts";
 import { runCli } from "../../helpers/run-cli.ts";
+import { clockFilePath } from "../../../src/core/store/clock-store.ts";
+import { treeEntries } from "../../helpers/vault-digest.ts";
 import { agentContext, ok, humanContext } from "./fixtures/actions.ts";
 import {
   DAY,
@@ -101,6 +104,20 @@ describe("expiry and quiet questions (12.2)", () => {
     const candidate = card(d.e.vault, "Old candidate", { column: "inbox", origin: "candidate" });
     expect(step(d, 31).warnings).toEqual([]);
     expect(stateOf(d, candidate)).toBe("expired");
+  });
+
+  test("a step with nothing to write looks at the store as often for nine cards as for two", () => {
+    const d = setup("o2b-dream-step-looks-");
+    const store = d.store();
+    const looks = (): number =>
+      countOpens("/store.json", () => expect(step(d, 1, { store }).warnings).toEqual([]));
+    for (let i = 0; i < 2; i += 1) card(d.e.vault, `Card ${i}`);
+    looks();
+    const few = looks();
+    for (let i = 2; i < 9; i += 1) card(d.e.vault, `Card ${i}`);
+    looks();
+    expect(few).toBeGreaterThan(0);
+    expect(looks()).toBe(few);
   });
 
   test("a To do card quiet for 31 days gets one quiet proposal, its status unchanged; not asked the next day; after ack only after another full period", () => {
@@ -372,6 +389,26 @@ describe("due triggers and fail open (12.2)", () => {
     for (const absent of [name, dir, "Send the signed form", "Return the library books"]) {
       expect({ absent, found: said.includes(absent) }).toEqual({ absent, found: false });
     }
+  });
+
+  test("over a damaged clock the parts that write are named with the damage and the command that ends it, no path of this machine, and no record is written", () => {
+    const d = setup("o2b-dream-step-clock-");
+    card(d.e.vault, "Quiet card");
+    card(d.e.vault, "Old candidate", { column: "inbox", origin: "candidate" });
+    const store = d.store();
+    writeFileSync(clockFilePath(store.deviceStateDir, store.device), "half a clo");
+    const before = treeEntries(d.e.storeRoot);
+    const result = step(d, 31);
+    expect(result.warnings).toEqual(
+      ["expiry", "quiet"].map((part) => ({
+        code: BOARD_STEP_FAILED,
+        message:
+          `the board's ${part} step wrote nothing: the saved clock of this device is damaged; ` +
+          "run `o2b store clock restore`",
+      })),
+    );
+    expect(JSON.stringify(result)).not.toContain(store.deviceStateDir);
+    expect(treeEntries(d.e.storeRoot)).toEqual(before);
   });
 
   test("when the first part throws an error quoting a transcript line, the later parts still run and the warning names the part and quotes nothing", () => {

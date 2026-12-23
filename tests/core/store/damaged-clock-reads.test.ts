@@ -17,8 +17,14 @@ import { openView } from "../../../src/core/view/index.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 import { runTopicPlanning } from "../../helpers/topic-operations.ts";
+import { treeEntries } from "../../helpers/vault-digest.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
-import { claimSettled, claimViewWriter, readViewWriter } from "../../helpers/view-writer.ts";
+import {
+  claimSettled,
+  claimViewWriter,
+  readViewWriter,
+  requestViewWriter,
+} from "../../helpers/view-writer.ts";
 import {
   assertDreamOwnerOn,
   claimDreamOwner,
@@ -144,6 +150,18 @@ describe("a pass that writes", () => {
     // The first pass after a claim only notes it; the next one writes.
     pass();
     expect(pass().status).toBe("rendered");
+  });
+
+  test("the writer role is neither claimed nor asked for", () => {
+    damage();
+    const before = treeEntries(m.root("dev-a"));
+    said(() => {
+      expect(() => claimViewWriter(a, { agent: "t", now })).toThrow(StoreClockDamagedError);
+      expect(() => requestViewWriter(a, { agent: "t", now, force: false })).toThrow(
+        StoreClockDamagedError,
+      );
+    });
+    expect(treeEntries(m.root("dev-a"))).toEqual(before);
   });
 
   test("topic planning is refused before it asks for a plan", () => {

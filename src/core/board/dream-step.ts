@@ -52,8 +52,9 @@
  * permission table lets a model, never a rule, propose (D2).
  *
  * **Fail open.** A part that throws is a warning `board-step-failed` whose
- * message names the part only, never the error's own message; the parts
- * after it still run, and the step never throws into the pass.
+ * message names the part only, never the error's own message (a damaged
+ * clock is said, with the command that ends it); the parts after it still
+ * run, and the step never throws into the pass.
  *
  * {@link quietCardQuestions} is the one source of the pending quiet
  * questions: none below local reach, before anything is read; the longest
@@ -83,6 +84,7 @@ import {
 import { privateWithheld } from "../store/caller-reach.ts";
 import { DAY_MS } from "../store/constants.ts";
 import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
+import { StoreClockDamagedError } from "../store-engine/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import type { TopicsGroupsOf } from "../topics/index.ts";
 export type { BoardDreamReads, BoardSessionLogs, BoardSessionRead } from "../dream/index.ts";
@@ -231,9 +233,14 @@ export interface QuietQuestion {
   readonly reopen?: string;
 }
 
-const failed = (part: BoardStepPart) => ({
+const failed = (part: BoardStepPart, err: unknown) => ({
   code: BOARD_STEP_FAILED,
-  message: `the board's ${part} step failed; the other board steps ran`,
+  // The error itself may quote a transcript, so only a cause of fixed words is told.
+  message:
+    err instanceof StoreClockDamagedError
+      ? `the board's ${part} step wrote nothing: the saved clock of this device is damaged; ` +
+        "run `o2b store clock restore`"
+      : `the board's ${part} step failed; the other board steps ran`,
 });
 
 /** Whether `card` is accepted or deferred by condition: the cards a quiet question may ask about. */
@@ -354,7 +361,7 @@ export function runBoardDreamStep(context: BoardDreamContext): BoardDreamStepRes
     } catch (err) {
       // An operation the caller left out is a defect of the composition, never a failed part.
       if (err instanceof MissingOperationError) throw err;
-      warnings.push(failed(part));
+      warnings.push(failed(part, err));
     }
   };
   const reads = context.reads?.storeId === store.storeId ? context.reads : undefined;

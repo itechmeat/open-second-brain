@@ -19,7 +19,10 @@ import {
   type ViewPassReport,
 } from "../../../src/core/view/render.ts";
 import { claimViewWriter } from "../../helpers/view-writer.ts";
+import { clockFilePath } from "../../../src/core/store/clock-store.ts";
+import { StoreClockDamagedError } from "../../../src/core/store-engine/index.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import { treeEntries } from "../../helpers/vault-digest.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedPreference } from "./fixtures/seed.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
@@ -133,6 +136,22 @@ describe("a kept large edit is accepted once", () => {
     expect(() =>
       applyLargeEdit(a, "about-me.md", found.id, { agent: "owner", vault: null, now }),
     ).toThrow();
+  });
+
+  test("over a damaged clock it is refused by name before its text is stored, and applies once the clock reads again", () => {
+    deleteMost();
+    const found = keptLargeEdit(a, "about-me.md", now);
+    if (!isLargeEdit(found)) throw new Error(found.reason);
+    const clockPath = clockFilePath(a.deviceStateDir, a.device);
+    const saved = readFileSync(clockPath, "utf8");
+    writeFileSync(clockPath, "half a clo");
+    const before = treeEntries(m.root("dev-a"));
+    const apply = () =>
+      applyLargeEdit(a, "about-me.md", found.id, { agent: "owner", vault: null, now });
+    expect(apply).toThrow(StoreClockDamagedError);
+    expect(treeEntries(m.root("dev-a"))).toEqual(before);
+    writeFileSync(clockPath, saved);
+    expect(apply().id).toBe(found.id);
   });
 
   test("a newer edit of the page since makes the refused one stale", () => {

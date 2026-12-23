@@ -16,6 +16,7 @@ import { join } from "node:path";
 
 import { dream } from "../../helpers/dream.ts";
 import { RACY_WINDOW_MS } from "../../../src/core/fs/index.ts";
+import { clockFilePath } from "../../../src/core/store/clock-store.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
 import { autoViewAudit, runAutoViewPass } from "../../../src/core/view/auto-render.ts";
@@ -80,6 +81,24 @@ describe("automatic view render", () => {
     expect(runAutoViewPass({ ...VIEW_PORTS, trigger: "dream", boardPage: null, now })?.status).toBe(
       "rendered",
     );
+  });
+
+  test("over a damaged clock a pass answers with the damage and the command that ends it, and writes no page", () => {
+    const store = writerStore();
+    const clock = clockFilePath(store.deviceStateDir, store.device);
+    const saved = fs.readFileSync(clock, "utf8");
+    fs.writeFileSync(clock, "half a clo");
+    const pass = () =>
+      runAutoViewPass({ ...VIEW_PORTS, trigger: "worker", boardPage: null, now: () => NOW });
+    const result = pass();
+    expect(result).toMatchObject({
+      status: "error",
+      error: expect.stringContaining("o2b store clock restore"),
+    });
+    expect(autoViewAudit(result!)[0]).toBe(false);
+    expect(fs.existsSync(view)).toBe(false);
+    fs.writeFileSync(clock, saved);
+    expect([pass()?.status, pass()?.status]).toEqual(["waiting-for-claim", "rendered"]);
   });
 
   test("a throttled session start with a refused folder resolves nothing past the throttle", () => {

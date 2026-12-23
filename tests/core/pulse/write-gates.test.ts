@@ -2,18 +2,20 @@
  * The two gates every writer of the pulse board meets (change
  * pulse-board-door, design Decision 2, rows G1 and G2; spec
  * `pulse-board-module` "A frozen store takes no board record", "A board
- * write does not touch a vault under migration"). Each case first proves
+ * write does not touch a vault under migration"), and the damaged clock that
+ * refuses every append (spec `store-door`). Each case first proves
  * that the writer appends on a machine without the gate.
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
 import { openPolicy } from "../../../src/core/brain/policy/index.ts";
 import { holdMigrationGate, releaseMigrationGate } from "../../../src/core/migration-gate.ts";
 import { refreshPulse } from "../../../src/core/pulse/snapshot.ts";
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
+import { clockFilePath } from "../../../src/core/store/clock-store.ts";
 import { VIEW_PULSE_PAGE } from "../../../src/core/paths/index.ts";
 import { openView } from "../../../src/core/view/index.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
@@ -81,6 +83,19 @@ for (const [name, write] of Object.entries(PULSE_WRITERS)) {
       const before = boardRecords(m.env.storeRoot);
       expect(outcome(m, write)).toContain("frozen");
       expect(boardRecords(m.env.storeRoot)).toEqual(before);
+    });
+
+    test("is refused by name over a damaged clock, and the store and its pages keep every byte", () => {
+      const m = writersMachine(stores, leave);
+      const clock = clockFilePath(m.store.deviceStateDir, m.store.device);
+      mkdirSync(dirname(clock), { recursive: true });
+      writeFileSync(clock, "half a clo");
+      const held = treeSnapshot(m.env.storeRoot);
+      const vault = treeSnapshot(m.env.vault);
+      expect(outcome(m, write)).toContain("the saved clock of this device is damaged");
+      expect(treeSnapshot(m.env.storeRoot)).toEqual(held);
+      expect(treeSnapshot(m.env.vault)).toEqual(vault);
+      expect(readFileSync(clock, "utf8")).toBe("half a clo");
     });
 
     test("goes to the store under a held migration gate and changes nothing in the vault", () => {

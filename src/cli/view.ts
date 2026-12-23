@@ -28,6 +28,8 @@ import {
   resolveViewTarget,
 } from "../core/config.ts";
 import { MigrationInProgressError } from "../core/migration-gate.ts";
+import { commandForGivenConfig, ViewTargetError } from "../core/paths/index.ts";
+import { StoreClockDamagedError } from "../core/store-engine/index.ts";
 import { PartitionUnavailableError } from "../core/store/appender.ts";
 import { StoreOpenError, openStore, type StoreHandle } from "../core/store/store-open.ts";
 import {
@@ -35,7 +37,6 @@ import {
   StoreRootInsideVaultError,
 } from "../core/store/store-paths.ts";
 import type { RequestResult, ViewPassReport } from "../core/view/index.ts";
-import { ViewTargetError } from "../core/paths/index.ts";
 import { CliError, parseFlags } from "./argparse.ts";
 import { sortedReplacer } from "./helpers.ts";
 
@@ -340,7 +341,7 @@ async function cmdAccept(argv: ReadonlyArray<string>): Promise<number> {
       else process.stderr.write(`error: ${found.reason}\n`);
       return VIEW_EXIT.refused;
     }
-    const command = `o2b view accept ${page} --apply ${found.id}`;
+    const command = commandForGivenConfig(`o2b view accept ${page} --apply ${found.id}`);
     if (json) {
       writeJson({ ok: true, page, id: found.id, at: found.at, counts: found.counts, command });
       return VIEW_EXIT.ok;
@@ -362,8 +363,8 @@ async function cmdAccept(argv: ReadonlyArray<string>): Promise<number> {
       ...(configPath !== undefined ? { configPath } : {}),
     });
   } catch (err) {
-    // The dispatcher answers a migration in progress, as for a render.
-    if (err instanceof MigrationInProgressError) throw err;
+    // The dispatcher answers a migration in progress and a damaged clock, as for a render.
+    if (err instanceof MigrationInProgressError || err instanceof StoreClockDamagedError) throw err;
     if (!(err instanceof Error) || isViewFailure(err)) throw err;
     if (json) writeJson({ ok: false, page, reason: err.message });
     else process.stderr.write(`error: ${err.message}\n`);
