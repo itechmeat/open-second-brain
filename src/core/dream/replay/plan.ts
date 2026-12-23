@@ -15,7 +15,7 @@ import { createHash } from "node:crypto";
 
 import { canonicalJson } from "../../integrity/index.ts";
 import type { PlanState } from "../dream-plan.ts";
-import type { CrossTopicLedger } from "../dream-plan-cross-topic.ts";
+import type { CrossTopicLedger } from "./window-ledgers.ts";
 import type { RefreshResult } from "../dream-refresh.ts";
 import type { DreamWarning } from "../dream-types.ts";
 import type { ReconcileOutcomes } from "../reconcile-outcomes.ts";

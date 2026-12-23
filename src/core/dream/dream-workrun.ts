@@ -38,7 +38,12 @@ import {
 } from "node:fs";
 import { dirname, join, posix, relative } from "node:path";
 
-import { isMachineStateRelocated, machineStatePath } from "../state/machine-state.ts";
+import {
+  isMachineStateRelocated,
+  machineStatePath,
+  machineStatePathIn,
+  machineStateRoot,
+} from "../state/machine-state.ts";
 import { dreamRunsDir, dreamWorkrunPath, validateRunId } from "../brain/paths.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 
@@ -61,9 +66,15 @@ function dreamRunsRel(vault: string | null): string {
 const DREAM_RUNS_REL = posix.join(BRAIN_LOG_REL, "dream-runs");
 
 /** The workrun file of `runId` in {@link workrunDir}; the run id is validated. */
-export function workrunPath(vault: string | null, runId: string): string {
-  if (vault !== null && !isMachineStateRelocated(vault)) return dreamWorkrunPath(vault, runId);
-  return machineStatePath(vault, dreamRunsRel(vault), `${validateRunId(runId)}.jsonl`);
+export function workrunPath(vault: string | null, runId: string, configPath?: string): string {
+  if (vault !== null && !isMachineStateRelocated(vault, configPath)) {
+    return dreamWorkrunPath(vault, runId);
+  }
+  return machineStatePathIn(
+    machineStateRoot(vault, configPath),
+    dreamRunsRel(vault),
+    `${validateRunId(runId)}.jsonl`,
+  );
 }
 
 /**
@@ -111,10 +122,16 @@ export interface WorkrunHandle {
  * Open a workrun for `runId`, immediately writing the `started`
  * phase. Creates the workrun directory on demand.
  */
-export function openWorkrun(vault: string | null, runId: string): WorkrunHandle {
+export function openWorkrun(
+  vault: string | null,
+  runId: string,
+  configPath?: string,
+): WorkrunHandle {
   // Vault-identity write guard (context-integrity-gates, Unit J).
-  if (vault !== null && !isMachineStateRelocated(vault)) assertVaultIdentityForWrite(vault);
-  const path = workrunPath(vault, runId);
+  if (vault !== null && !isMachineStateRelocated(vault, configPath)) {
+    assertVaultIdentityForWrite(vault);
+  }
+  const path = workrunPath(vault, runId, configPath);
   mkdirSync(dirname(path), { recursive: true });
   let closed = false;
   const append = (phase: WorkrunPhase, extra: Record<string, unknown> = {}): void => {

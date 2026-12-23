@@ -33,6 +33,7 @@ import { readScopedRules } from "../../../src/core/rules/scoped-rules.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
+import { runChildModule } from "../brain/git/fixtures/child-module.ts";
 import { gitSandbox, REAL_GIT, srcModule, type GitSandbox } from "../brain/git/fixtures/layouts.ts";
 
 // Every case starts git processes; see tests/helpers/cli-timeout.ts.
@@ -340,7 +341,8 @@ function inChild(
   pathDir: string,
   timeoutMs: number,
 ): { answer: unknown; ms: number } {
-  return sb.child(
+  return runChildModule(
+    sb,
     `import { resolveBoardProject } from ${srcModule("core/board/project-resolver.ts")};
 const started = Date.now();
 const answer = resolveBoardProject(${JSON.stringify(dir)}, ${JSON.stringify(sb.path("vault"))}, {

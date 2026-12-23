@@ -1,3 +1,4 @@
+import { testPlace } from "../helpers/dream-place.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The rule-subject check honours the caller's clock and configuration:
@@ -61,7 +62,7 @@ test("the nightly check stamps its strike with the pass's clock", async () => {
   withViewPass(
     {} as DreamRunSummary,
     {
-      configPath: env.configPath,
+      place: testPlace(env.configPath),
       now: PAST,
     } as DreamOptions,
     undefined,

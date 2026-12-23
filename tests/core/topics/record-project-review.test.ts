@@ -18,7 +18,7 @@ import { createInjectionMeter, resolveInjectionLimits } from "../../../hooks/lib
 import { dreamAnswered } from "../../helpers/closed-answers.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { buildStoreStatusBlock } from "../../../src/core/delivery/store-status.ts";
-import { readTopicPlanOutcome } from "../../../src/core/topics/plan-outcome.ts";
+import { readTopicPlanOutcome } from "../../helpers/topic-plan-outcome.ts";
 import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { topicCandidates } from "../../../src/core/topics/candidates.ts";

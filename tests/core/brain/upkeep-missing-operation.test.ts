@@ -98,14 +98,23 @@ const RELINK_FACTS = ["ENTITY_STATUS_SCOPE", "MIN_ANCHOR_FORM_LENGTH"];
 /** What the tasks of the lane take from their caller beside the two ports below. */
 const LANE = [
   "customTaskRunner",
-  "dreamHost",
   "maintenanceEmbeddings",
   "newSnapshotGate",
   "o2bCommand",
   "protectToOwner",
   "safeguardFor",
 ];
-const LANE_FACTS = ["boardHost", "env", "platformDirsEnv"];
+const LANE_FACTS = [
+  "agentHost",
+  "boardHost",
+  "dreamHost",
+  "dreamProcess",
+  "env",
+  "place",
+  "platformDirsEnv",
+];
+/** The two host records of the dream task: the one checked early and the one the pass runs with. */
+const DREAM_HOST = ["checked", "load"];
 /** What the dream task hands on to the rule writers. */
 const DREAM_POLICY = [
   "ClaimWindowRefusal",
@@ -159,6 +168,7 @@ const laneOptions = (over: Port): never =>
     policy: testRulePolicy,
     searchConfig: {},
     ...portOf(LANE, LANE_FACTS),
+    dreamHost: portOf(DREAM_HOST),
     relinkOperations: portOf(RELINK, RELINK_FACTS),
     customTaskSettings: portOf(SWITCH, SWITCH_FACTS),
     ...over,
@@ -230,6 +240,11 @@ const ENTRIES: ReadonlyArray<Entry> = [
         }),
         capability,
       ),
+  },
+  {
+    entry: "buildLaneTasks",
+    operations: DREAM_HOST,
+    call: (dreamHost) => upkeep.buildLaneTasks(laneOptions({ dreamHost }), capability),
   },
   {
     entry: "buildLaneTasks",

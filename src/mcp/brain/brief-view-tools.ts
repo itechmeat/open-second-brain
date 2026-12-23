@@ -1,6 +1,8 @@
+import { MissingOperationError } from "../../core/paths/index.ts";
+import { openDream } from "../../core/dream/index.ts";
 import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
 import { contextVault, openRulePolicy } from "../tool-contract.ts";
-import { defaultConfigPath } from "../../core/config.ts";
+import { defaultConfigPath, machinePlace } from "../../core/config.ts";
 /**
  * The per-view brief handlers (task 3.19): the morning brief, the
  * compiled digest, the daily, weekly and monthly reviews, the operator
@@ -41,7 +43,6 @@ import { buildWeeklySynthesis, weeklyBoard } from "../../core/brain/temporal/wee
 import { loadTemporalConfigSafe } from "../../core/brain/policy/config-exports.ts";
 import { resolveOwnerScopeDelivery } from "../../core/rules/preferences-collect.ts";
 import { renderDigest, type DigestFormat } from "../../core/delivery/digest.ts";
-import { dream } from "../../core/dream/dream.ts";
 import {
   buildOperatorSummary,
   type SummaryDoctorPass,
@@ -245,12 +246,15 @@ export async function toolBrainDigest(
     defaultConfigPath(),
     policy,
   ).enforcedScope;
+  const { digestTopicReview } = await import("../rule-claims-operations.ts");
+  const topicReview = await digestTopicReview();
   const renderFor = (renderFormat: DigestFormat, readable?: (rel: string) => boolean) =>
     renderDigest(
       ctx.vault,
       {
         policy,
         storePagesIn,
+        topicReview,
         ...(since ? { since } : {}),
         until: effectiveUntil,
         format: renderFormat,
@@ -587,13 +591,16 @@ export async function toolBrainOperatorSummary(
   // withheld signal is told by a count, a warning or a drafted id.
   const readable = readableAtContextReachOrUndefined(ctx);
   if (includeDream) {
+    const { dream, loadDreamOperations } = await openDream().groups("pass", "operations");
+    const operations = await loadDreamOperations();
     try {
       // The one view behind this dispatcher that runs a consolidation
       // pass. It is a DRY RUN, and it still walks the whole Brain tree,
       // so it is the slow half of an operator summary on a large vault.
       dreamSummary = dream(ctx.vault, {
+        operations,
         policy,
-        configPath: ctx.configPath ?? defaultConfigPath(),
+        place: machinePlace(ctx.configPath ?? undefined),
         platformDirsEnv: processDirsEnv(),
         warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
         dryRun: true,
@@ -606,6 +613,8 @@ export async function toolBrainOperatorSummary(
         ...(onProgress !== undefined ? { onProgress } : {}),
       });
     } catch (err) {
+      // An operation this tool left out is no failure of the pass: it is refused by name.
+      if (err instanceof MissingOperationError) throw err;
       // Surface the failure so callers know the dashboard is missing
       // verification + dream signals; do not silently produce a
       // partial envelope.

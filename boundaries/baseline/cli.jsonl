@@ -75,6 +75,7 @@
 {"rule":"D1","file":"src/cli/search/verbs/check.ts","target":"src/core/brain/policy/signals/codes.ts"}
 {"rule":"D1","file":"src/cli/search/verbs/rerank-eval.ts","target":"src/core/decision-model/config.ts"}
 {"rule":"D1","file":"src/cli/search/verbs/rerank-eval.ts","target":"src/core/decision-model/diagnostics.ts"}
+{"rule":"D1","file":"src/cli/store-migration-host.ts","target":"src/core/dream/owner/owner.ts"}
 {"rule":"D1","file":"src/cli/store-partition.ts","target":"src/core/rules/compiled-digest-path.ts"}
 {"rule":"R4","file":"src/cli/brain/verbs/attr.ts","target":"src/core/brain/note-path.ts"}
 {"rule":"R4","file":"src/cli/brain/verbs/authored-at-backfill.ts","target":"src/core/brain/time.ts"}

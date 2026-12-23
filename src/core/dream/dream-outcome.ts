@@ -6,13 +6,16 @@
  * `dream.ts`, which sequences them.
  */
 
-import { resolveNearDuplicateRetireSiblingsEnabled } from "../config.ts";
 import { shouldGateRetireFromConfirmed } from "./dream-apply.ts";
 import type { PlanState, ScanResult } from "./dream-plan.ts";
 import type { RefreshResult } from "./dream-refresh.ts";
-import type { DreamGatedRetireEntry, DreamRunSummary, DreamWarning } from "./dream-types.ts";
+import type {
+  DreamGatedRetireEntry,
+  DreamOperations,
+  DreamRunSummary,
+  DreamWarning,
+} from "./dream-types.ts";
 import { READ_ALL_REFS } from "../brain/near-duplicate.ts";
-import { planRetireSiblings, retireSiblingPool } from "../rules/retire-siblings.ts";
 import type { RollupLadderPlan } from "./rollup-ladder.ts";
 
 /**
@@ -32,12 +35,14 @@ export function withRetireSiblings(
   scan: ScanResult,
   plan: PlanState,
   opts: {
-    readonly enabled: boolean | undefined;
+    readonly operations: DreamOperations;
+    /** Whether the summary names them. */
+    readonly enabled: () => boolean;
     readonly gatedRetires: ReadonlyArray<DreamGatedRetireEntry>;
     readonly previewGateThreshold: number | undefined;
   },
 ): DreamRunSummary {
-  if (plan.retires.length === 0 || !(opts.enabled ?? resolveNearDuplicateRetireSiblingsEnabled())) {
+  if (plan.retires.length === 0 || !opts.enabled()) {
     return summary;
   }
   const gated = new Set(opts.gatedRetires.map((g) => g.pref_id));
@@ -53,8 +58,8 @@ export function withRetireSiblings(
       }
     }
   }
-  const siblings = planRetireSiblings(
-    retireSiblingPool(scan.preferences.map((p) => p.pref)),
+  const siblings = opts.operations.planRetireSiblings(
+    opts.operations.retireSiblingPool(scan.preferences.map((p) => p.pref)),
     plan.retires.map((r) => ({ id: `pref-${r.slug}`, principle: r.principle, reason: r.reason })),
     { readable: READ_ALL_REFS, gated },
   );

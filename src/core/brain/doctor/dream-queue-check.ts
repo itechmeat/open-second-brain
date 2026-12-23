@@ -27,6 +27,10 @@
  * Silent where there is no queue: a brain still in the legacy tree, a
  * machine with no store. Below local reach the private partition is
  * withheld, as everywhere.
+ *
+ * The queue view reads from the registry who answers each item: the
+ * caller of the doctor registers the operations of the topics and the
+ * board before the pass (`doctorReadOperations`).
  */
 
 import { DREAM_QUEUE_COMMAND, DREAM_WORK_BACKLOG_MS } from "../../dream/queue/constants.ts";
@@ -35,14 +39,14 @@ import {
   queueStatus,
   waitingByOperation,
 } from "../../dream/queue/status-view.ts";
-// The topic and board operations register at module load; the queue view
-// reads from the registry who answers each item.
-import "../../topics/decide-operations.ts";
-import "../../board/dream-operations.ts";
 import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
-import { discoverConfig } from "../../config.ts";
+import { discoverConfig, machinePlace } from "../../config.ts";
 import { resolveDreamAgentConfig } from "../../dream/queue/agent-config.ts";
-import { dreamAgentVerification, readDreamAgentLastRun } from "../../dream/queue/agent-verified.ts";
+import {
+  dreamAgentStateDir,
+  dreamAgentVerification,
+  readDreamAgentLastRun,
+} from "../../dream/queue/agent-verified.ts";
 
 export const DREAM_QUEUE_PARKED_CODE = "dream-queue-parked";
 export const DREAM_QUEUE_BACKLOG_CODE = "dream-queue-backlog";
@@ -58,17 +62,16 @@ export const DREAM_DRAFTS_WAITING_CODE = "dream-drafts-waiting";
 export const dreamQueueCheck: StoreSideDoctorCheck = {
   failSoft: true,
   run(ctx: StoreSideCheckContext, out: DoctorFindings): void {
-    const status = queueStatus(
-      ctx.vault,
-      {
-        protectToOwner: ctx.protectToOwner,
-        platformDirsEnv: ctx.platformDirsEnv,
-        ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
-        now: ctx.now.getTime(),
-        withholdPrivate: ctx.withholdsPrivate === true,
-      },
-      ctx.configPath,
-    );
+    const place = machinePlace(ctx.configPath);
+    const stateDir = dreamAgentStateDir(ctx.platformDirsEnv);
+    const status = queueStatus(ctx.vault, {
+      protectToOwner: ctx.protectToOwner,
+      platformDirsEnv: ctx.platformDirsEnv,
+      place,
+      decisions: ctx.policy,
+      now: ctx.now.getTime(),
+      withholdPrivate: ctx.withholdsPrivate === true,
+    });
     if (!status.available) return;
     for (const parked of status.parked) {
       out.issues.push({
@@ -89,16 +92,13 @@ export const dreamQueueCheck: StoreSideDoctorCheck = {
           `(more than ${DREAM_WORK_BACKLOG_MS / 3_600_000} h); list them with \`${DREAM_QUEUE_COMMAND}\``,
       });
     }
-    const waiting = waitingByOperation(
-      status,
-      {
-        ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
-        now: ctx.now.getTime(),
-        protectToOwner: ctx.protectToOwner,
-        platformDirsEnv: ctx.platformDirsEnv,
-      },
-      ctx.configPath,
-    );
+    const waiting = waitingByOperation(status, {
+      place,
+      decisions: ctx.policy,
+      now: ctx.now.getTime(),
+      protectToOwner: ctx.protectToOwner,
+      platformDirsEnv: ctx.platformDirsEnv,
+    });
     let agentWork = 0;
     for (const group of waiting) {
       agentWork += (group.reasons["no-agent"] ?? 0) + (group.reasons["no-model"] ?? 0);
@@ -147,7 +147,7 @@ export const dreamQueueCheck: StoreSideDoctorCheck = {
             "`o2b dream agent check`",
         });
       }
-    } else if (dreamAgentVerification(agentCfg.command) === null) {
+    } else if (dreamAgentVerification(agentCfg.command, stateDir) === null) {
       out.issues.push({
         severity: "warning",
         code: DREAM_AGENT_UNVERIFIED_CODE,
@@ -156,7 +156,7 @@ export const dreamQueueCheck: StoreSideDoctorCheck = {
           "used for real work until `o2b dream agent check` passes",
       });
     }
-    const last = readDreamAgentLastRun();
+    const last = readDreamAgentLastRun(stateDir);
     if (last !== null && last.status === "ran" && last.failed) {
       out.issues.push({
         severity: "warning",

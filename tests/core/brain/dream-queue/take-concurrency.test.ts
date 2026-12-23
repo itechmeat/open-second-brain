@@ -4,6 +4,7 @@
  * owner's machine"): no item is leased twice. Kept in a file of its own:
  * it spawns processes.
  */
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -36,7 +37,7 @@ test("two processes taking at once never lease one item twice", async () => {
   claimSettled(store, readDreamOwner(store));
   const ops = registerFixtureOperations();
   try {
-    const queue = dreamQueueOn(store, { vault: null, writer: "o2b" });
+    const queue = dreamQueueOn(store, { place: testPlace(), vault: null, writer: "o2b" });
     for (let i = 0; i < ITEMS; i++) {
       produceWork(queue, {
         operation: FIXTURE_CLOSED,

@@ -24,8 +24,6 @@
  */
 
 import { strictestVisibilityOf } from "../graph/visibility.ts";
-import { isExpired } from "../rules/expiration.ts";
-import { applySelfApprovalGuardrail } from "../rules/trust/self-approval-guardrail.ts";
 import {
   emptyPlan,
   filterWithinWindow,
@@ -40,7 +38,7 @@ import {
 } from "./dream-plan.ts";
 import { PREF_ID_PREFIX, RETIRED_ID_PREFIX } from "../brain/wikilink.ts";
 import type { DreamWarning } from "./dream-types.ts";
-import { resolveGuardrails } from "../brain/policy/config-exports.ts";
+import type { DreamOperations } from "./dream-types.ts";
 import { isPinned } from "./pin.ts";
 import { countSigns, dominantSignOf } from "../audit/sign.ts";
 import { extractTemporalConstraints } from "../brain/temporal-extract.ts";
@@ -58,7 +56,12 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Suffix that keeps a rebuttal's new pref from colliding with the pref it retires. */
 const REBUT_SLUG_SUFFIX = "-rebut";
 
-export function planTopics(scan: ScanResult, cfg: BrainConfig, now: Date): PlanState {
+export function planTopics(
+  scan: ScanResult,
+  cfg: BrainConfig,
+  now: Date,
+  operations: DreamOperations,
+): PlanState {
   const plan = emptyPlan();
   const reservedSlugs = collectReservedPreferenceSlugs(scan);
 
@@ -72,7 +75,7 @@ export function planTopics(scan: ScanResult, cfg: BrainConfig, now: Date): PlanS
   // suppression or sign derivation; the file is never moved, exactly as on
   // the read path - the archive step treats it like any other unconsumed
   // signal.
-  const signals = dropExpiredSignals(scan.signals, now);
+  const signals = dropExpiredSignals(scan.signals, now, operations);
 
   // Group active signals by folded topic key. We only consider active
   // signals for the create/rebut decisions; processed signals stay in the
@@ -152,6 +155,7 @@ export function planTopics(scan: ScanResult, cfg: BrainConfig, now: Date): PlanS
       now,
       retiredByTopic,
       reservedSlugs,
+      operations,
     );
   }
   return plan;
@@ -170,10 +174,15 @@ interface TopicGroup {
  * value never silently hides a signal here, exactly as it never does on
  * recall), and a record without `expiration_date` is always kept.
  */
-function dropExpiredSignals(records: ReadonlyArray<SignalRecord>, now: Date): SignalRecord[] {
+function dropExpiredSignals(
+  records: ReadonlyArray<SignalRecord>,
+  now: Date,
+  operations: DreamOperations,
+): SignalRecord[] {
   return records.filter(
     (rec) =>
-      rec.signal.expiration_date === undefined || !isExpired(rec.signal.expiration_date, now),
+      rec.signal.expiration_date === undefined ||
+      !operations.isExpired(rec.signal.expiration_date, now),
   );
 }
 
@@ -335,6 +344,7 @@ function planTopicWithoutActivePref(
   now: Date,
   retiredByTopic: Map<string, RetiredRecord[]>,
   reservedSlugs: Set<string>,
+  operations: DreamOperations,
 ): void {
   const windowedSigs = filterWithinWindow(candidateSigs, cfg.dream.contradiction_window_days, now);
   const positives = windowedSigs.filter((s) => s.signal.signal === BRAIN_SIGNAL_SIGN.positive);
@@ -348,7 +358,7 @@ function planTopicWithoutActivePref(
     return;
   }
 
-  if (quarantineIfGuarded(topic, dominant, dominantSize, plan, cfg, now)) return;
+  if (quarantineIfGuarded(topic, dominant, dominantSize, plan, cfg, now, operations)) return;
 
   // Decide supersede: if a retired pref for the same topic exists,
   // wire it through.
@@ -416,6 +426,7 @@ function quarantineIfGuarded(
   plan: PlanState,
   cfg: BrainConfig,
   now: Date,
+  operations: DreamOperations,
 ): boolean {
   const distinctAgents = new Set(dominant.map((s) => s.signal.agent)).size;
   let earliestSignalMs = Number.POSITIVE_INFINITY;
@@ -426,13 +437,13 @@ function quarantineIfGuarded(
   const ageDays = Number.isFinite(earliestSignalMs)
     ? Math.max(0, Math.floor((now.getTime() - earliestSignalMs) / DAY_MS))
     : 0;
-  const verdict = applySelfApprovalGuardrail(
+  const verdict = operations.applySelfApprovalGuardrail(
     {
       signal_count: dominantSize,
       distinct_agents: distinctAgents,
       age_days: ageDays,
     },
-    resolveGuardrails(cfg),
+    operations.resolveGuardrails(cfg),
   );
   if (verdict.decision !== "quarantine") return false;
   plan.quarantined.push({

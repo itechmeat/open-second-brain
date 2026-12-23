@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9206657 bytes
-# Maximum unpacked size: 31566412 bytes
+# Maximum packed size: 9247192 bytes
+# Maximum unpacked size: 31741962 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -916,7 +916,6 @@ src/core/brain/temporal/citations.ts
 src/core/brain/temporal/daily-brief.ts
 src/core/brain/temporal/event-at-reach.ts
 src/core/brain/temporal/foresight.ts
-src/core/brain/temporal/freshness-trend.ts
 src/core/brain/temporal/monthly-review.ts
 src/core/brain/temporal/morning-brief.ts
 src/core/brain/temporal/operator-snapshot.ts
@@ -1067,7 +1066,6 @@ src/core/decision-model/state.ts
 src/core/decision-model/systemone.ts
 src/core/decision-model/thresholds-fit.ts
 src/core/decision-model/thresholds.ts
-src/core/decision-model/topic-operation-vocabulary.ts
 src/core/decision-model/transport.ts
 src/core/decision-model/use-thresholds.ts
 src/core/decision-model/vercel-evaluate.ts
@@ -1151,7 +1149,9 @@ src/core/dream/dream-summary.ts
 src/core/dream/dream-types.ts
 src/core/dream/dream-workrun.ts
 src/core/dream/dream.ts
-src/core/dream/freshness-trend.ts
+src/core/dream/index.ts
+src/core/dream/module.json
+src/core/dream/open.ts
 src/core/dream/owner/constants.ts
 src/core/dream/owner/create.ts
 src/core/dream/owner/fold.ts
@@ -1159,7 +1159,9 @@ src/core/dream/owner/gate.ts
 src/core/dream/owner/owner.ts
 src/core/dream/owner/pass-record.ts
 src/core/dream/owner/status.ts
+src/core/dream/pass-operations.ts
 src/core/dream/pin.ts
+src/core/dream/place.ts
 src/core/dream/queue/agent-check.ts
 src/core/dream/queue/agent-config.ts
 src/core/dream/queue/agent-executor.ts
@@ -1193,6 +1195,7 @@ src/core/dream/replay/reconcile.ts
 src/core/dream/replay/records.ts
 src/core/dream/replay/status-view.ts
 src/core/dream/replay/transfer.ts
+src/core/dream/replay/window-ledgers.ts
 src/core/dream/replay/window.ts
 src/core/dream/rollup-ladder.ts
 src/core/dream/salience-gate.ts
@@ -1658,7 +1661,6 @@ src/core/search/feedback-capture.ts
 src/core/search/feedback.ts
 src/core/search/file-recall.ts
 src/core/search/freshen.ts
-src/core/search/freshness-trend.ts
 src/core/search/fts-match-mode.ts
 src/core/search/fts-safety.ts
 src/core/search/fts.ts
@@ -1948,7 +1950,6 @@ src/core/store-migration/detached-launcher.ts
 src/core/store-migration/device-evidence.ts
 src/core/store-migration/device-silence.ts
 src/core/store-migration/device-state-layout.ts
-src/core/store-migration/dream-owner-state.ts
 src/core/store-migration/dry-run.ts
 src/core/store-migration/exporters.ts
 src/core/store-migration/gate-decision.ts
@@ -2142,7 +2143,6 @@ src/core/topics/candidates.ts
 src/core/topics/constants.ts
 src/core/topics/decide-auto.ts
 src/core/topics/decide-operations.ts
-src/core/topics/decide-produce.ts
 src/core/topics/decide-questions.ts
 src/core/topics/decision-titles.ts
 src/core/topics/digest-contributor.ts
@@ -2150,20 +2150,18 @@ src/core/topics/dream-topic-step.ts
 src/core/topics/fold.ts
 src/core/topics/held-decisions.ts
 src/core/topics/held-records.ts
-src/core/topics/named-topic.ts
+src/core/topics/index.ts
+src/core/topics/module.json
 src/core/topics/note-topic.ts
+src/core/topics/open.ts
 src/core/topics/plan-outcome.ts
 src/core/topics/plan.ts
 src/core/topics/planning.ts
 src/core/topics/read.ts
 src/core/topics/records.ts
 src/core/topics/review.ts
-src/core/topics/settings.ts
 src/core/topics/topic-names.ts
-src/core/topics/undo-fold.ts
-src/core/topics/verdict-writes.ts
 src/core/topics/verdicts.ts
-src/core/topics/wording-operation.ts
 src/core/topics/write.ts
 src/core/topics/writer-state.ts
 src/core/types.ts

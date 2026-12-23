@@ -36,6 +36,8 @@ import {
   ScaffoldStubError,
   WriteBatchError,
   PENDING_STAGE_CONFLICT_CODE,
+  DREAM_NOT_OWNER_CODE,
+  DREAM_REPLAY_BEHIND_CODE,
   StorageCapacityError,
   BrainConfigError,
 } from "../core/paths/index.ts";
@@ -65,8 +67,7 @@ import type {
   StorageErrorCode,
 } from "../core/paths/index.ts";
 import { BrainParseError } from "../core/brain/parse-error.ts";
-import { DREAM_NOT_OWNER_CODE } from "../core/dream/owner/constants.ts";
-import { DREAM_REPLAY_BEHIND_CODE, DreamReplayBehindError } from "../core/dream/replay/behind.ts";
+import { DreamReplayBehindError } from "../core/dream/replay/behind.ts";
 import { DreamNotOwnerError } from "../core/dream/owner/gate.ts";
 import type { PinnedBatchErrorCode } from "../core/delivery/pinned.ts";
 import { PinnedBatchError } from "../core/delivery/pinned.ts";
@@ -80,7 +81,7 @@ import { SafeguardAbortError, SafeguardTimeoutError } from "../core/brain/policy
 import { ConfigReadError } from "../core/config.ts";
 import { SEARCH_ERROR_CODES, SearchError } from "../core/search/index.ts";
 import { StoreWriteError, type StoreWriteFailure } from "../core/store/store-write.ts";
-import type { TopicRefusalCode } from "../core/topics/write.ts";
+import type { TopicRefusalCode } from "../core/topics/index.ts";
 import { WRITE_BINDING_REFUSED_CODE } from "../core/brain/policy/write-binding/index.ts";
 import {
   VAULT_ADAPTER_REQUIRED_CODE,

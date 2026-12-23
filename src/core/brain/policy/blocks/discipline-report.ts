@@ -17,7 +17,7 @@
  */
 
 import type { DisciplineReportConfig } from "../../types.ts";
-import { describe } from "../field-checks.ts";
+import { describe } from "../../../text/index.ts";
 import { hasBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
 
 const BLOCK = "discipline_report";

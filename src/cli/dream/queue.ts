@@ -1,4 +1,5 @@
-import { defaultConfigPath } from "../../core/config.ts";
+import { openDream } from "../../core/dream/index.ts";
+import { machinePlace } from "../../core/config.ts";
 /**
  * `o2b dream queue` (change `dream-work-queue`, design D8 item 3): the
  * queue of dream work that needs a model.
@@ -18,26 +19,10 @@ import { defaultConfigPath } from "../../core/config.ts";
  */
 
 import { resolveVault } from "../../core/config.ts";
-import { DreamNotOwnerError, openDreamOwnerStore } from "../../core/dream/owner/gate.ts";
-import { DREAM_WORK_STATES } from "../../core/dream/queue/constants.ts";
-import {
-  approveWork,
-  cancelWork,
-  DreamQueueItemError,
-  rejectWork,
-  DreamQueueUnboundError,
-  dreamQueueOn,
-  retryWork,
-} from "../../core/dream/queue/queue.ts";
-import {
-  describeQueueStatus,
-  queueStatus,
-  waitingByOperation,
-} from "../../core/dream/queue/status-view.ts";
-// The topic and board operations register at module load; the queue view
-// reads from the registry who answers each item.
-import "../../core/topics/decide-operations.ts";
+// The queue view reads from the registry who answers each item: the board
+// registers when its file loads, the topics where the queue is read.
 import "../../core/board/dream-operations.ts";
+import { openTopics } from "../../core/topics/index.ts";
 import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
 import { withConfigFile } from "../../core/paths/index.ts";
 import { sortedReplacer } from "../helpers.ts";
@@ -58,7 +43,7 @@ function writeJson(value: unknown): void {
   process.stdout.write(`${JSON.stringify(value, sortedReplacer, 2)}\n`);
 }
 
-export function cmdQueue(argv: ReadonlyArray<string>): number {
+export async function cmdQueue(argv: ReadonlyArray<string>): Promise<number> {
   const parsed = parseFlags(argv, {
     state: { type: "string" },
     reason: { type: "string" },
@@ -72,7 +57,7 @@ export function cmdQueue(argv: ReadonlyArray<string>): number {
   );
 }
 
-function queueUnderConfig({ flags, positional }: ParsedArgs): number {
+async function queueUnderConfig({ flags, positional }: ParsedArgs): Promise<number> {
   const configPath = flags["config"] as string | undefined;
   const json = flags["json"] === true;
   const vault = (flags["vault"] as string | undefined) ?? resolveVault(configPath);
@@ -96,34 +81,32 @@ function queueUnderConfig({ flags, positional }: ParsedArgs): number {
   return change(vault, configPath, verb, id, reason ?? "", json);
 }
 
-function list(
+async function list(
   vault: string | null,
   configPath: string | undefined,
   state: string | undefined,
   json: boolean,
-): number {
+): Promise<number> {
+  const dream = await openDream().groups("operations", "queue", "queueStatus");
+  const { DREAM_WORK_STATES } = dream;
   if (state !== undefined && !(DREAM_WORK_STATES as ReadonlyArray<string>).includes(state)) {
     throw new CliError(`--state must be one of ${DREAM_WORK_STATES.join(", ")}`);
   }
-  const configOpt = { configPath: configPath ?? defaultConfigPath() };
-  const status = queueStatus(
-    vault,
-    {
-      ...configOpt,
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-    },
-    configOpt.configPath,
-  );
-  const waiting = waitingByOperation(
-    status,
-    {
-      ...configOpt,
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-    },
-    configOpt.configPath,
-  );
+  await (await openTopics().work()).registerTopicWork();
+  const place = machinePlace(configPath);
+  const { decisions } = await dream.loadDreamStatusOperations();
+  const status = dream.queueStatus(vault, {
+    place,
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    decisions,
+  });
+  const waiting = dream.waitingByOperation(status, {
+    place,
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    decisions,
+  });
   if (json) {
     if (!status.available) writeJson(status);
     else
@@ -134,7 +117,7 @@ function list(
       });
     return EXIT.ok;
   }
-  const lines = describeQueueStatus(status, waiting);
+  const lines = dream.describeQueueStatus(status, waiting);
   if (status.available) {
     for (const item of status.items) {
       if (state !== undefined && item.state !== state) continue;
@@ -158,28 +141,36 @@ function refuse(message: string, json: boolean, code?: string): number {
   return EXIT.refused;
 }
 
-function change(
+async function change(
   vault: string | null,
   configPath: string | undefined,
   verb: "retry" | "cancel" | "approve" | "reject",
   id: string,
   reason: string,
   json: boolean,
-): number {
-  const opened = openDreamOwnerStore(vault, configPath);
+): Promise<number> {
+  const place = machinePlace(configPath);
+  // The status view brings the rollup operation, as at every other reader.
+  const dream = await openDream().groups("operations", "owner", "queue", "queueStatus");
+  await (await openTopics().work()).registerTopicWork();
+  const { DreamNotOwnerError, DreamQueueItemError, DreamQueueUnboundError } = dream;
+  // An item is reread when it is offered or approved, a rollup of rule pages too.
+  const { preferencePageProse } = await dream.loadDreamOperations();
+  const opened = dream.openDreamOwnerStore(vault, place);
   if (opened.store === null) {
     return refuse(`there is no dream work queue here (${opened.reason})`, json);
   }
-  const queue = dreamQueueOn(opened.store, {
+  const queue = dream.dreamQueueOn(opened.store, {
     vault,
     writer: "o2b",
-    ...(configPath !== undefined ? { configPath } : {}),
+    place,
+    preferencePageProse,
   });
   try {
-    if (verb === "retry") retryWork(queue, id);
-    else if (verb === "approve") approveWork(queue, id);
-    else if (verb === "reject") rejectWork(queue, id, reason);
-    else cancelWork(queue, id, reason);
+    if (verb === "retry") dream.retryWork(queue, id);
+    else if (verb === "approve") dream.approveWork(queue, id);
+    else if (verb === "reject") dream.rejectWork(queue, id, reason);
+    else dream.cancelWork(queue, id, reason);
   } catch (err) {
     if (
       err instanceof DreamNotOwnerError ||

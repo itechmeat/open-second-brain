@@ -17,7 +17,7 @@ import {
   findNamedTopic,
   namedTopicRefusal,
   openTopicsOf,
-} from "../../../src/core/topics/named-topic.ts";
+} from "../../../src/core/topics/note-topic.ts";
 import { rec, seededRandom, seededUlid } from "../store/fixtures/fold-records.ts";
 
 const T0 = Date.UTC(2026, 10, 1, 9, 0, 0);

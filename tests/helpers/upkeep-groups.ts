@@ -35,7 +35,12 @@ export const UPKEEP_GROUPS: Readonly<
     "./maintenance/custom-task-id.ts": ["isCustomLaneTask"],
   },
   dreamSteps: {
-    "./maintenance/dream-pass-steps.ts": ["dreamPassHost", "dreamPassHostAtStart"],
+    "./maintenance/dream-pass-steps.ts": [
+      "dreamPassHost",
+      "dreamPassHostAtStart",
+      "dreamPassHostFor",
+    ],
+    "./heal-run.ts": ["runHealEnrichment"],
   },
   actions: {
     "./maintenance/collect.ts": [

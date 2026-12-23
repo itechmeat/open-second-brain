@@ -35,8 +35,9 @@ import { appendRecord } from "../../src/core/store/appender.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { repairLaneEntryIds } from "../../src/core/store-migration/lane-id-repair.ts";
 import { logNoteOperation } from "../../src/mcp/rule-claims-operations.ts";
-import { applyDreamPlan } from "../../src/core/dream/dream-apply.ts";
-import { emptyPlan } from "../../src/core/dream/dream-plan.ts";
+import { applyDreamPlan, emptyPlan } from "./brain/fixtures/memory-twins.ts";
+import { testDreamHost } from "../helpers/dream-host.ts";
+import { testDreamOperations } from "../helpers/dream-operations.ts";
 import { makeTestDreamWindow } from "../helpers/dream-window.ts";
 import { dream } from "../helpers/dream.ts";
 import { loadBrainConfig } from "../helpers/policy-capabilities.ts";
@@ -338,10 +339,13 @@ describe("the repairs", () => {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         vault: b.given.vault,
+        operations: testDreamOperations,
         // Switched off below, so the plan never asks for it.
-        healEnrichment: () => {
-          throw new Error("heal enrichment is off");
-        },
+        host: testDreamHost({
+          healEnrichment: () => {
+            throw new Error("heal enrichment is off");
+          },
+        }),
         cfg,
         window,
         plan,

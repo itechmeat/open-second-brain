@@ -3,6 +3,12 @@
  * spec "Text work is done only by the launched agent", "Text written by a
  * model is a draft until it is applied"; task 5.1).
  */
+import {
+  readTopicQuestionState,
+  produceTopicQuestions,
+} from "../../../helpers/topic-operations.ts";
+import { testDreamOperations } from "../../../helpers/dream-operations.ts";
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -22,12 +28,10 @@ import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { SETTING_SET_KIND } from "../../../../src/core/store/constants.ts";
 import { shardLockTarget } from "../../../../src/core/store/store-paths.ts";
-import { readTopicQuestionState } from "../../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../../src/core/topics/decide-produce.ts";
 import {
   TOPIC_WORDING_OPERATION,
   wordingRejection,
-} from "../../../../src/core/topics/wording-operation.ts";
+} from "../../../../src/core/topics/decide-questions.ts";
 import { parseFrontmatterText } from "../../../../src/core/vault.ts";
 import { homeEnv } from "../../../helpers/platform.ts";
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";
@@ -42,7 +46,13 @@ beforeEach(() => {
   x = agentFixture();
   f = x.f;
   bootstrapBrain(f.vault);
-  q = dreamQueueOn(f.a, { vault: f.vault, writer: "o2b", now: f.still });
+  q = dreamQueueOn(f.a, {
+    preferencePageProse: testDreamOperations.preferencePageProse,
+    place: testPlace(),
+    vault: f.vault,
+    writer: "o2b",
+    now: f.still,
+  });
 });
 
 afterEach(() => {

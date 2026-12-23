@@ -1,3 +1,5 @@
+import { testPlace } from "../../../helpers/dream-place.ts";
+import { testDreamOperations } from "../../../helpers/dream-operations.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The rollup ladder's model step is queued (design D7, spec "The rollup
@@ -50,6 +52,7 @@ import type { FrontmatterMap } from "../../../../src/core/types.ts";
 import { openStore, type StoreHandle } from "../../../../src/core/store/store-open.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";
 import { homeEnv } from "../../../helpers/platform.ts";
+import { TEST_WORK } from "../../../helpers/dream-queue-fixtures.ts";
 
 let tmp: string;
 let vault: string;
@@ -149,7 +152,7 @@ beforeEach(() => {
   claimDreamOwner(store(), "claude", { writer: "o2b", authority: "human" });
   withDeviceId("dev-a", () => {
     try {
-      assertDreamOwner(vault, { live: true, configPath });
+      assertDreamOwner(vault, { live: true, place: testPlace(configPath) });
     } catch {
       // the first look notes the claim
     }
@@ -177,9 +180,17 @@ describe("the salience gate", () => {
       pref: { id: `pref-${s}` } as never,
     }));
     const cfg = { dream: {} } as never;
-    const result = gateSalience({ vault, preferences, cfg, now: NOW });
+    const result = gateSalience({
+      operations: testDreamOperations,
+      vault,
+      preferences,
+      cfg,
+      now: NOW,
+    });
     expect(result.admitted_ids).toEqual(["pref-a", "pref-b", "pref-c"]);
-    expect(result.verdict).toEqual(applySalienceGate({ vault, preferences, cfg, now: NOW }));
+    expect(result.verdict).toEqual(
+      applySalienceGate({ operations: testDreamOperations, vault, preferences, cfg, now: NOW }),
+    );
     expect(result.verdict.admitted).toBe(3);
   });
 });
@@ -319,7 +330,22 @@ describe("produceRollupWork", () => {
       },
     };
   }
-  const queue = () => dreamQueueOn(store(), { vault, writer: "o2b", configPath });
+  const queue = () =>
+    dreamQueueOn(store(), {
+      preferencePageProse: testDreamOperations.preferencePageProse,
+      vault,
+      writer: "o2b",
+      place: testPlace(configPath),
+    });
+  /** What the queue hands an operation at `NOW`. */
+  const workContext = () => ({
+    store: store(),
+    vault,
+    place: testPlace(configPath),
+    now: NOW.getTime(),
+    work: TEST_WORK,
+    preferencePageProse: testDreamOperations.preferencePageProse,
+  });
 
   test("rollup apply refuses a target that climbs with backslashes, as Windows would read it", () => {
     for (const name of ["..\\..\\escape.md", "a/..\\../escape.md", "a/../escape.md"]) {
@@ -339,7 +365,13 @@ describe("produceRollupWork", () => {
             agent: "agent",
             model: "model",
           },
-          { store: store(), vault, now: Date.now(), configPath },
+          {
+            store: store(),
+            vault,
+            now: Date.now(),
+            place: testPlace(configPath),
+            work: TEST_WORK,
+          },
         ),
       ).toThrow("not under Brain/rollups/");
     }
@@ -377,7 +409,13 @@ describe("produceRollupWork", () => {
           agent: "agent",
           model: "model",
         },
-        { store: otherStore, vault, now: Date.now(), configPath: otherConfig },
+        {
+          store: otherStore,
+          vault,
+          now: Date.now(),
+          place: testPlace(otherConfig),
+          work: TEST_WORK,
+        },
       );
       expect(
         readStreamRecords(otherRoot, "private", { stream: "events" }).records.filter(
@@ -479,12 +517,7 @@ describe("produceRollupWork", () => {
     const replaced = items().find((item) => item.id === fact!.id)!.closed!.successor!;
     expect(items().find((item) => item.id === replaced)!.partition).toBe("private");
     expect(
-      dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.currentInput(identity!, {
-        store: store(),
-        vault,
-        configPath,
-        now: NOW.getTime(),
-      }),
+      dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.currentInput(identity!, workContext()),
     ).toMatchObject({ evidence: [replaced], partition: "private" });
   });
 
@@ -532,7 +565,7 @@ describe("produceRollupWork", () => {
     const id = acceptNext();
     // The first apply ended between the note and the applied record.
     const item = items()[0]!;
-    const context = { store: store(), vault, configPath, now: NOW.getTime() };
+    const context = workContext();
     dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.apply(item, item.answer!, context);
     expect(noteVisibility()).toBeUndefined();
     seed("a", ["private"]);
@@ -560,7 +593,7 @@ describe("produceRollupWork", () => {
     dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.apply(
       { ...item, id: "a-later-item" },
       { ...item.answer!, text: `---\n${second}\n---\nThe facts again.\n` },
-      { store: store(), vault, configPath, now: NOW.getTime() },
+      workContext(),
     );
     const next = readLanePage(vault, path, configPath)!;
     expect(next.body).toContain("The facts again.");
@@ -643,7 +676,7 @@ describe("produceRollupWork", () => {
     });
     const above = { ...items()[0]!, body: { ...items()[0]!.body, evidence: [fact.id] } };
     above.body.payload = { tier: "rollup" };
-    const context = { store: store(), vault, configPath, now: NOW.getTime() };
+    const context = workContext();
     expect(
       dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.currentInput(above, context),
     ).toMatchObject({ partition: "private" });
@@ -756,12 +789,10 @@ describe("produceRollupWork", () => {
       { now: () => NOW.getTime() + 100 },
     );
     const currentHigher = readDreamWork(store(), { now: NOW.getTime() }).items.get(higher.id)!;
-    const current = dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.currentInput(currentHigher, {
-      store: store(),
-      vault,
-      configPath,
-      now: NOW.getTime(),
-    });
+    const current = dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.currentInput(
+      currentHigher,
+      workContext(),
+    );
     expect(current).toEqual({
       input_hash: dreamWorkInputHash([successor.id]),
       evidence: [successor.id],
@@ -793,12 +824,7 @@ describe("produceRollupWork", () => {
       { now: () => NOW.getTime() + 200 },
     );
     expect(
-      dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.currentInput(currentHigher, {
-        store: store(),
-        vault,
-        configPath,
-        now: NOW.getTime(),
-      }),
+      dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.currentInput(currentHigher, workContext()),
     ).toMatchObject({ evidence: ["dw-not-held-here"], partition: "private" });
   });
 });

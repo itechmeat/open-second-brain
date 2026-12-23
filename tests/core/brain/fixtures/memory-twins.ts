@@ -1,3 +1,5 @@
+import { testDreamOperations } from "../../../helpers/dream-operations.ts";
+import { testDreamHost } from "../../../helpers/dream-host.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The one memory fixture of the store-only readers (task 2.10). Twin
@@ -35,7 +37,6 @@ import {
 import { STORE_DUAL_WRITE_ENV, STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { regenerateActive } from "../../../../src/core/rules/active.ts";
 import { regenerateLessons } from "../../../../src/core/rules/lessons.ts";
-import { runHealEnrichment } from "../../../../src/core/upkeep/heal-run.ts";
 import { applyDreamPlan } from "../../../../src/core/dream/dream-apply.ts";
 import { emptyPlan } from "../../../../src/core/dream/dream-plan.ts";
 import { appendApplyEvidence } from "../../../../src/core/rules/apply-evidence.ts";
@@ -50,6 +51,8 @@ import { retireSignal } from "../../../../src/core/rules/signal-retire.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { makeTestDreamWindow } from "../../../helpers/dream-window.ts";
 import { switchDevice as switchDeviceAt } from "../store-only/fixtures.ts";
+
+export { applyDreamPlan, emptyPlan };
 
 /** Which machine a single-machine fixture ({@link withMemoryFixture}) builds. */
 export type MemoryMode = "legacy" | "switched";
@@ -210,10 +213,11 @@ export function writeMemoryFixture(env: StoreEnv): void {
     path: consume.path,
   });
   applyDreamPlan({
+    operations: testDreamOperations,
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     vault,
-    healEnrichment: (v, o) => runHealEnrichment(v, o),
+    host: testDreamHost(),
     cfg: loadBrainConfig(vault, defaultConfigPath()),
     window: makeTestDreamWindow(vault, FIXTURE_NOW),
     plan,
@@ -320,10 +324,11 @@ function writeOperatorRecords(vault: string): void {
   });
   plan.signalsToArchive.set(archived.id, { id: archived.id, path: archived.path });
   applyDreamPlan({
+    operations: testDreamOperations,
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     vault,
-    healEnrichment: (v, o) => runHealEnrichment(v, o),
+    host: testDreamHost(),
     cfg: loadBrainConfig(vault, defaultConfigPath()),
     window: makeTestDreamWindow(vault, FIXTURE_NOW),
     plan,

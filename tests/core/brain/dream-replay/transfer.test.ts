@@ -1,3 +1,4 @@
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The replay across an owner transfer (dream replay task 7.1; spec
@@ -7,7 +8,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  */
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, renameSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
@@ -29,6 +30,7 @@ import {
   makeDreamReplayFixture,
   type DreamReplayFixture,
 } from "../../../helpers/dream-replay-fixtures.ts";
+import { keptBrain } from "../../../helpers/kept-brain.ts";
 import { at, dateOf } from "../../../helpers/dream-replay-scenarios.ts";
 import { partitionDir } from "../../../../src/core/store/store-paths.ts";
 import type { DoctorFindings } from "../../../../src/core/brain/doctor/check.ts";
@@ -84,12 +86,8 @@ function moveReplayShards(from: string, to: string): void {
 }
 
 /** dev-a owns the brain, covered days 1 to 5 with a cross-topic promotion; dev-b is switched too. */
-function ownedBrain(): DreamReplayFixture {
+const owned = keptBrain(() => {
   const f = makeDreamReplayFixture();
-  fx = f;
-  for (const key of ["O2B_DEVICE_ID", "XDG_STATE_HOME", "LOCALAPPDATA"]) {
-    saved.set(key, process.env[key]);
-  }
   setBrainSetting(
     {
       configPath: defaultConfigPath(),
@@ -129,7 +127,7 @@ function ownedBrain(): DreamReplayFixture {
   claimDreamOwner(openStore({ root: f.storeRoot, device: "dev-a" }), "claude", human);
   // The claim settles at the look after the one that first saw it.
   try {
-    assertDreamOwner(f.vault, { live: true });
+    assertDreamOwner(f.vault, { place: testPlace(), live: true });
   } catch {
     // first look: unsettled
   }
@@ -139,6 +137,16 @@ function ownedBrain(): DreamReplayFixture {
     configPath: defaultConfigPath(),
   });
   asDevice(f, "dev-b", () => switchDevice(f.storeRoot, "dev-b"));
+  return f;
+});
+afterAll(() => owned.discard());
+
+function ownedBrain(): DreamReplayFixture {
+  const f = owned.next();
+  fx = f;
+  for (const key of ["O2B_DEVICE_ID", "XDG_STATE_HOME", "LOCALAPPDATA"]) {
+    saved.set(key, process.env[key]);
+  }
   return f;
 }
 
@@ -163,7 +171,7 @@ function transfer(f: DreamReplayFixture): void {
       force: false,
     }),
   );
-  expect(maintainDreamOwner(f.vault, f.configPath)).toBe("dev-b");
+  expect(maintainDreamOwner(f.vault, testPlace(f.configPath))).toBe("dev-b");
 }
 
 describe("dream replay: an owner transfer", () => {
@@ -189,7 +197,9 @@ describe("dream replay: an owner transfer", () => {
     expect(summary.windows?.outcome).toBe("waiting-for-sync");
     expect(summary.warnings.map((w) => w.code)).toContain("dream-replay-waiting-sync");
     expect(windowsBy(f, "dev-b")).toEqual([]);
-    const status = asDevice(f, "dev-b", () => replayStatus(f.vault, { now: end(7) }));
+    const status = asDevice(f, "dev-b", () =>
+      replayStatus(f.vault, { place: testPlace(), now: end(7) }),
+    );
     expect(status.available && status.waitingForSync).toBeTruthy();
     moveReplayShards(aside, f.storeRoot);
     // Synced: it starts at the next window and spends no allowance twice.
@@ -215,11 +225,13 @@ describe("dream replay: an owner transfer", () => {
         force: true,
       }),
     );
-    const status = asDevice(f, "dev-b", () => replayStatus(f.vault, { now: end(7) }));
+    const status = asDevice(f, "dev-b", () =>
+      replayStatus(f.vault, { place: testPlace(), now: end(7) }),
+    );
     expect(status.available && status.forced).toBe(true);
     asDevice(f, "dev-b", () => {
       try {
-        assertDreamOwner(f.vault, { live: true });
+        assertDreamOwner(f.vault, { place: testPlace(), live: true });
       } catch {
         // first look: unsettled
       }
@@ -241,7 +253,7 @@ describe("dream replay: an owner transfer", () => {
       readStreamRecords(f.storeRoot, "shared", { stream: "settings" }).unreadable,
     ).not.toHaveLength(0);
     asDevice(f, "dev-b", () => {
-      const status = replayStatus(f.vault, { now: end(7) });
+      const status = replayStatus(f.vault, { place: testPlace(), now: end(7) });
       expect(status.available ? "" : status.message).toContain(
         "the settings stream is incomplete here (shared/settings/dev-a/",
       );
@@ -261,7 +273,7 @@ describe("dream replay: an owner transfer", () => {
         force: true,
       });
       try {
-        assertDreamOwner(f.vault, { live: true });
+        assertDreamOwner(f.vault, { place: testPlace(), live: true });
       } catch {
         // first look: unsettled
       }
@@ -303,7 +315,7 @@ describe("dream replay: the role after a release", () => {
   const pass = (f: DreamReplayFixture) =>
     asDevice(f, "dev-b", () => {
       try {
-        assertDreamOwner(f.vault, { live: true });
+        assertDreamOwner(f.vault, { place: testPlace(), live: true });
       } catch {
         // first look: unsettled
       }
@@ -315,7 +327,7 @@ describe("dream replay: the role after a release", () => {
     });
   const waiting = (f: DreamReplayFixture) =>
     asDevice(f, "dev-b", () => {
-      const status = replayStatus(f.vault, { now: end(7) });
+      const status = replayStatus(f.vault, { place: testPlace(), now: end(7) });
       return status.available ? status.waitingForSync : null;
     });
 
@@ -339,7 +351,9 @@ describe("dream replay: the role after a release", () => {
       expect(waiting(f)).toBeNull();
       expect(pass(f).windows?.outcome).toBeUndefined();
       expect(windowsBy(f, "dev-b")).not.toEqual([]);
-      const status = asDevice(f, "dev-b", () => replayStatus(f.vault, { now: end(7) }));
+      const status = asDevice(f, "dev-b", () =>
+        replayStatus(f.vault, { place: testPlace(), now: end(7) }),
+      );
       expect(status.available && status.forced).toBe(true);
       // Nothing is left to force.
       expect(take(f, false).status).toBe("already-owner");
@@ -442,7 +456,7 @@ describe("dream replay: the role after a release", () => {
     };
     restore();
     // On a device that is not the owner it only has not synced yet.
-    const status = replayStatus(f.vault, { now: end(7) });
+    const status = replayStatus(f.vault, { place: testPlace(), now: end(7) });
     const elsewhere = status.available ? status.waitingForSync : null;
     expect(elsewhere).toContain("dream waits for sync");
     expect(elsewhere).not.toContain("--force");

@@ -32,6 +32,8 @@ export type {
   RulesPrefilterGroup,
   RulesRetrievalGroup,
   RulesPinnedReadGroup,
+  RulesDreamPassGroup,
+  RulesDreamScanGroup,
   RulesRecordReadsGroup,
   RulesSignalsGroup,
   RulesStandingGroup,
@@ -74,7 +76,7 @@ export type { SignalArchivePlan, SignalRecord } from "./lifecycle/signal-records
 export type { MemoryFolder, MemoryPage, MemoryPageKind, StoreMemoryPage } from "./memory-pages.ts";
 export type { StorePreferencePage } from "./preference-page-write.ts";
 export type { SessionRefOrigin, SignalSessionRefLookup } from "./preference-provenance.ts";
-export type { WritePreferenceInput } from "./preference.ts";
+export type { PreferencePlanReads, WritePreferenceInput } from "./preference.ts";
 export type { OwnerScopeDelivery } from "./preferences-collect.ts";
 export type { RetentionReviewReport } from "./retention.ts";
 export type { RetireSibling } from "./retire-siblings.ts";

@@ -5,13 +5,9 @@
 
 import { DELIVERY_TREATMENT, shapeStoredTextForDelivery } from "../brain/delivery-shaping.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
-import {
-  runTopicShow,
-  type TopicActionContext,
-  type TopicActionInput,
-  type TopicShowPage,
-} from "../topics/actions.ts";
+import { runTopicShow } from "../topics/actions.ts";
 import { TOPIC_TEXT_ORIGIN } from "../topics/constants.ts";
+import type { TopicActionContext, TopicActionInput, TopicShowPage } from "../topics/index.ts";
 import { VIEW_STRINGS } from "./i18n.ts";
 import { isTopicMainPage } from "./page-path.ts";
 import { topicPages } from "./topic-pages.ts";

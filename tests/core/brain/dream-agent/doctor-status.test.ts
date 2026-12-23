@@ -1,9 +1,10 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { testAgentStateDir, testPlace } from "../../../helpers/dream-place.ts";
 /**
  * The launched agent on the doctor and the dream status (change
  * `dream-launched-agent`, design D8; spec "The launch command is a
  * machine setting with fallbacks": "No command"; task 6.1).
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { dreamQueueCheck } from "../../../../src/core/brain/doctor/dream-queue-check.ts";
@@ -20,6 +21,7 @@ import { SETTING_SET_KIND } from "../../../../src/core/store/constants.ts";
 import { agentFixture, AGENT_TEXT, type AgentFixture } from "./fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import { testDreamStatus } from "../../../helpers/dream-operations.ts";
 
 let x: AgentFixture;
 const KEY = "OPEN_SECOND_BRAIN_DREAM_AGENT_COMMAND";
@@ -40,6 +42,7 @@ function doctor(): DoctorFindings {
   const out: DoctorFindings = { issues: [], uncertain: [] };
   dreamQueueCheck.run(
     {
+      policy: testRulePolicy,
       vault: null,
       configPath: x.f.configPath,
       now: new Date(),
@@ -90,15 +93,18 @@ describe("doctor", () => {
   });
 
   test("the last run failed: dream-agent-failed says how", () => {
-    recordDreamAgentLastRun({
-      at: "2026-11-22T10:00:00.000Z",
-      status: "ran",
-      agent: "custom",
-      model: null,
-      answered: 0,
-      ended: "timed-out",
-      failed: true,
-    });
+    recordDreamAgentLastRun(
+      {
+        at: "2026-11-22T10:00:00.000Z",
+        status: "ran",
+        agent: "custom",
+        model: null,
+        answered: 0,
+        ended: "timed-out",
+        failed: true,
+      },
+      testAgentStateDir(),
+    );
     const failed = doctor().issues.find((i) => i.code === "dream-agent-failed");
     expect(failed?.message).toContain("timed-out");
   });
@@ -129,42 +135,41 @@ describe("doctor", () => {
 describe("the dream status", () => {
   test("the command, verified or not and when, the last run; the executor per operation", () => {
     x.text("a");
-    expect(dreamAgentStatus(x.f.configPath).command).toBeNull();
-    let status = queueStatus(
-      null,
-      {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        configPath: x.f.configPath,
-      },
-      defaultConfigPath(),
-    );
+    expect(dreamAgentStatus(testPlace(x.f.configPath)).command).toBeNull();
+    let status = queueStatus(null, {
+      decisions: testDreamStatus.decisions,
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      place: testPlace(x.f.configPath),
+    });
     expect(status.available && status.executor).toEqual({ [AGENT_TEXT]: false });
     setCommand("answer-all");
-    expect(describeDreamAgent(dreamAgentStatus(x.f.configPath))[0]).toContain("not verified");
+    expect(describeDreamAgent(dreamAgentStatus(testPlace(x.f.configPath)))[0]).toContain(
+      "not verified",
+    );
     x.verify(x.command("answer-all"));
-    const agent = dreamAgentStatus(x.f.configPath);
+    const agent = dreamAgentStatus(testPlace(x.f.configPath));
     expect(agent.command).toBe("custom");
     expect(agent.verified_at).not.toBeNull();
-    status = queueStatus(
-      null,
-      {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        configPath: x.f.configPath,
-      },
-      defaultConfigPath(),
-    );
-    expect(status.available && status.executor).toEqual({ [AGENT_TEXT]: true });
-    recordDreamAgentLastRun({
-      at: "2026-11-22T10:00:00.000Z",
-      status: "no-time",
-      agent: null,
-      model: null,
-      answered: 0,
-      ended: null,
-      failed: false,
+    status = queueStatus(null, {
+      decisions: testDreamStatus.decisions,
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      place: testPlace(x.f.configPath),
     });
-    expect(describeDreamAgent(dreamAgentStatus(x.f.configPath))[1]).toContain("no-time");
+    expect(status.available && status.executor).toEqual({ [AGENT_TEXT]: true });
+    recordDreamAgentLastRun(
+      {
+        at: "2026-11-22T10:00:00.000Z",
+        status: "no-time",
+        agent: null,
+        model: null,
+        answered: 0,
+        ended: null,
+        failed: false,
+      },
+      testAgentStateDir(),
+    );
+    expect(describeDreamAgent(dreamAgentStatus(testPlace(x.f.configPath)))[1]).toContain("no-time");
   });
 });

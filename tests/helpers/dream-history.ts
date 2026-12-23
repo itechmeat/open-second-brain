@@ -1,7 +1,15 @@
 import { testRulePolicy } from "./rule-policy.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
-import { existsSync, mkdirSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join, relative } from "node:path";
 
 import { appendApplyEvidence } from "../../src/core/rules/apply-evidence.ts";
@@ -303,8 +311,6 @@ export interface HistoryRunOptions {
   readonly coveredDay: number;
   /** The day of the replay (R), at or after C. */
   readonly replayDay: number;
-  /** `true`: one pass on R after C; `false`: a pass every day. */
-  readonly replay: boolean;
   /**
    * Shared settings written to the store before the first pass, by name
    * (`guardrails.promotion_min_age_days`). A store-only machine reads its
@@ -358,14 +364,29 @@ function moveDeviceShards(from: string, to: string, device: string): void {
   }
 }
 
+const COPY = { recursive: true, preserveTimestamps: true } as const;
+const REMOVE = { recursive: true, force: true, maxRetries: 5, retryDelay: 100 } as const;
+
 function passInstant(day: number, passAt: "minute" | "end"): Date {
   return new Date(`${dayOf(day)}T${passAt === "end" ? "23:59:59.999" : "23:59:00"}Z`);
 }
 
-function runHistory(options: HistoryRunOptions): DreamHistoryResult {
+/** The ends of a history: a pass every day of the gap, and one pass on R. */
+type GapDriver = "daily" | "replay";
+
+/**
+ * Run a history to its end once per driver. The days through C are the same
+ * passes for every driver, so they run once, and each driver starts from a
+ * copy of the files they left, at the same path.
+ */
+function runHistory(
+  options: HistoryRunOptions,
+  drivers: ReadonlyArray<GapDriver>,
+): DreamHistoryResult[] {
   const { seed, coveredDay, replayDay } = options;
   const passAt = options.passAt ?? "minute";
   const env = makeStoreEnv(`o2b-dream-history-${seed}-`);
+  const covered = `${env.parent}-covered`;
   try {
     switchDevice(env.storeRoot);
     // The baseline of `dream-window-context` wrote this file; a store-only
@@ -480,9 +501,16 @@ function runHistory(options: HistoryRunOptions): DreamHistoryResult {
       }
       dream(env.vault, { platformDirsEnv: processDirsEnv(), now, configPath: defaultConfigPath() });
     };
-    if (options.replay) {
-      for (let day = 0; day <= coveredDay; day++) dailyPass(day);
-      if (replayDay > coveredDay) {
+    for (let day = 0; day <= Math.min(coveredDay, replayDay); day++) dailyPass(day);
+    if (drivers.length > 1) cpSync(env.parent, covered, COPY);
+    return drivers.map((driver, index) => {
+      if (index > 0) {
+        rmSync(env.parent, REMOVE);
+        cpSync(covered, env.parent, COPY);
+      }
+      if (driver === "daily") {
+        for (let day = coveredDay + 1; day <= replayDay; day++) dailyPass(day);
+      } else if (replayDay > coveredDay) {
         for (let day = coveredDay + 1; day <= replayDay; day++) writeSynced(day);
         releaseSynced((event) => event.admitOn > coveredDay);
         writeEvents(scheduled.filter((item) => item.admitOn > coveredDay));
@@ -492,13 +520,12 @@ function runHistory(options: HistoryRunOptions): DreamHistoryResult {
           configPath: defaultConfigPath(),
         });
       }
-    } else {
-      for (let day = 0; day <= replayDay; day++) dailyPass(day);
-    }
-    const dump = canonicalDump(env.storeRoot, options.dump ?? "baseline");
-    return { dump, hash: sha256Hex(dump) };
+      const dump = canonicalDump(env.storeRoot, options.dump ?? "baseline");
+      return { dump, hash: sha256Hex(dump) };
+    });
   } finally {
     env.cleanup();
+    rmSync(covered, REMOVE);
   }
 }
 
@@ -507,7 +534,7 @@ function runHistory(options: HistoryRunOptions): DreamHistoryResult {
  * passes, and daily passes through C followed by one pass on R, both at
  * the end of each day and dumped with the ledgers.
  */
-export function compareReplay(options: Omit<HistoryRunOptions, "replay" | "passAt" | "dump">): {
+export function compareReplay(options: Omit<HistoryRunOptions, "passAt" | "dump">): {
   readonly daily: DreamHistoryResult;
   readonly replay: DreamHistoryResult;
 } {
@@ -520,10 +547,8 @@ export function compareReplay(options: Omit<HistoryRunOptions, "replay" | "passA
     passAt: "end" as const,
     dump: "equivalence" as const,
   };
-  return {
-    daily: runHistory({ ...base, replay: false }),
-    replay: runHistory({ ...base, replay: true }),
-  };
+  const [daily, replay] = runHistory(base, ["daily", "replay"]);
+  return { daily: daily!, replay: replay! };
 }
 
 /** The rows of a dump, parsed. */
@@ -533,13 +558,11 @@ export function dumpRows(dump: string): DumpRow[] {
 
 /** Daily passes over a generated seed, as the baseline of `dream-window-context` runs them. */
 export function runDreamHistory(seed: number): DreamHistoryResult {
-  return runHistory({
-    seed,
-    events: historyFor(seed),
-    coveredDay: 2,
-    replayDay: DAY_COUNT - 1,
-    replay: false,
-  });
+  const [daily] = runHistory(
+    { seed, events: historyFor(seed), coveredDay: 2, replayDay: DAY_COUNT - 1 },
+    ["daily"],
+  );
+  return daily!;
 }
 
 /** Daily passes against one replay for a generated seed (C = 2, R = 4). */

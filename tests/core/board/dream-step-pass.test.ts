@@ -26,7 +26,7 @@ import { dream } from "../../helpers/dream.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { readTriggers } from "../../../src/core/commitments/triggers/store.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
-import { readTopicPlanOutcome } from "../../../src/core/topics/plan-outcome.ts";
+import { readTopicPlanOutcome } from "../../helpers/topic-plan-outcome.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";
 import {
   DREAM_MARKER,

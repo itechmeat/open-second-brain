@@ -15,7 +15,6 @@
  * that cannot be written costs the capture nothing.
  */
 
-import { beginsWithDreamSessionLine, insideDreamSession } from "../dream/queue/dream-session.ts";
 import type { PackStampReads, SearchConfigOperations } from "../search/index.ts";
 import { isDreamSessionTranscript } from "./sessions/dream-transcript.ts";
 import { existsSync } from "node:fs";
@@ -65,6 +64,8 @@ import {
   type PlatformDirsEnv,
   MissingOperationError,
   withConfigFile,
+  beginsWithDreamSessionLine,
+  insideDreamSession,
 } from "../paths/index.ts";
 
 /** The marker operations of the notes module a capture reads from its caller. */

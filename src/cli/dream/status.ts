@@ -1,4 +1,5 @@
-import { defaultConfigPath } from "../../core/config.ts";
+import { openDream } from "../../core/dream/index.ts";
+import { defaultConfigPath, machinePlace } from "../../core/config.ts";
 /**
  * `o2b dream status [--vault <path>] [--config <file>] [--json]` (change
  * `dream-session-trigger`, design D7): the state of the dream day in one
@@ -9,26 +10,10 @@ import { defaultConfigPath } from "../../core/config.ts";
  */
 
 import { resolveVault } from "../../core/config.ts";
-import {
-  describeReplayStatus,
-  replayStatus,
-  replayStatusJson,
-} from "../../core/dream/replay/status-view.ts";
-import {
-  describeQueueStatus,
-  queueStatus,
-  queueSummaryJson,
-  waitingByOperation,
-} from "../../core/dream/queue/status-view.ts";
-// The topic and board operations register at module load; the queue view
-// reads from the registry who answers each item.
-import "../../core/topics/decide-operations.ts";
+// The queue view reads from the registry who answers each item: the board
+// registers when its file loads, the topics where the queue is read.
 import "../../core/board/dream-operations.ts";
-import {
-  describeDreamDay,
-  dreamDayStatus,
-  dreamDayStatusJson,
-} from "../../core/dream/trigger/status.ts";
+import { openTopics } from "../../core/topics/index.ts";
 import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
 import { withConfigFile } from "../../core/paths/index.ts";
 import { sortedReplacer } from "../helpers.ts";
@@ -38,7 +23,7 @@ import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 export const DREAM_STATUS_USAGE =
   "usage: o2b dream status [--vault <path>] [--config <file>] [--json]";
 
-export function cmdStatus(argv: ReadonlyArray<string>): number {
+export async function cmdStatus(argv: ReadonlyArray<string>): Promise<number> {
   const parsed = parseFlags(argv, {
     vault: { type: "string" },
     config: { type: "string" },
@@ -50,39 +35,36 @@ export function cmdStatus(argv: ReadonlyArray<string>): number {
   );
 }
 
-function statusUnderConfig({ flags, positional }: ParsedArgs): number {
+async function statusUnderConfig({ flags, positional }: ParsedArgs): Promise<number> {
   if (positional.length > 0) throw new CliError(`unexpected argument: ${positional[0]}`);
   const configPath = (flags["config"] as string | undefined) ?? defaultConfigPath();
-  const configOpt = { configPath };
+  const place = machinePlace(configPath);
   const vault = (flags["vault"] as string | undefined) ?? resolveVault(configPath);
-  const day = dreamDayStatus(vault, configPath);
-  const queue = queueStatus(
-    vault,
-    {
-      ...configOpt,
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-    },
-    configPath,
-  );
-  const waiting = waitingByOperation(
-    queue,
-    {
-      ...configOpt,
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-    },
-    configPath,
-  );
-  const replay = replayStatus(vault, { ...configOpt, queue });
+  const dream = await openDream().groups("operations", "dayStatus", "queueStatus", "replayStatus");
+  await (await openTopics().work()).registerTopicWork();
+  const { decisions, settings } = await dream.loadDreamStatusOperations();
+  const day = dream.dreamDayStatus(vault, place, { settings });
+  const queue = dream.queueStatus(vault, {
+    place,
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    decisions,
+  });
+  const waiting = dream.waitingByOperation(queue, {
+    place,
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    decisions,
+  });
+  const replay = dream.replayStatus(vault, { place, queue });
   if (flags["json"] === true) {
     process.stdout.write(
       `${JSON.stringify(
         {
           ok: true,
-          ...dreamDayStatusJson(day),
-          replay: replayStatusJson(replay),
-          queue: queueSummaryJson(queue, waiting),
+          ...dream.dreamDayStatusJson(day),
+          replay: dream.replayStatusJson(replay),
+          queue: dream.queueSummaryJson(queue, waiting),
         },
         sortedReplacer,
         2,
@@ -91,9 +73,9 @@ function statusUnderConfig({ flags, positional }: ParsedArgs): number {
     return 0;
   }
   const lines = [
-    ...describeDreamDay(day),
-    ...describeReplayStatus(replay),
-    ...describeQueueStatus(queue, waiting),
+    ...dream.describeDreamDay(day),
+    ...dream.describeReplayStatus(replay),
+    ...dream.describeQueueStatus(queue, waiting),
   ];
   process.stdout.write(`${lines.join("\n")}\n`);
   return 0;

@@ -22,6 +22,7 @@
  *   bun run scripts/store-golden.ts --check  # compare only, exit 1 on a difference
  */
 
+import { machinePlace } from "../src/core/config.ts";
 import { permissionWarningSinkFor } from "../src/core/runtime/permission-warnings.ts";
 import { PULSE_VIEW_OPERATIONS } from "../src/core/maintenance/pulse-operations.ts";
 import { defaultConfigSnapshotGate } from "../src/core/snapshots/snapshot-gate.ts";
@@ -334,7 +335,7 @@ async function scenario(
       configPath,
       authority: "human",
       agent: GOLDEN_AGENT,
-      forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(configPath),
+      forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(machinePlace(configPath)),
     },
     "topics.quiet_days",
     30,

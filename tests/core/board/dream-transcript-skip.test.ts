@@ -8,7 +8,7 @@
  */
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
-import { dreamSessionLine } from "../../../src/core/dream/queue/dream-session.ts";
+import { dreamSessionLine } from "../../../src/core/paths/index.ts";
 import {
   boardPass,
   filesText,

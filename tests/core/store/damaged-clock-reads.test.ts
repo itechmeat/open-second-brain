@@ -8,22 +8,23 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { assertDreamOwnerOn, lookAtDreamOwner } from "../../../src/core/dream/owner/gate.ts";
-import {
-  claimDreamOwner,
-  readDreamOwner,
-  requestDreamOwner,
-} from "../../../src/core/dream/owner/owner.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { catchUpWhere } from "../../../src/core/store/catch-up.ts";
 import { clockFilePath } from "../../../src/core/store/clock-store.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { StoreClockDamagedError } from "../../../src/core/store-engine/index.ts";
-import { runTopicPlanning } from "../../../src/core/topics/planning.ts";
-import { claimSettled, readViewWriter } from "../../../src/core/topics/writer-state.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { claimSettled, claimViewWriter, readViewWriter } from "../../../src/core/view/writer.ts";
+import { testPlace } from "../../helpers/dream-place.ts";
+import { runTopicPlanning } from "../../helpers/topic-operations.ts";
+import {
+  assertDreamOwnerOn,
+  claimDreamOwner,
+  lookAtDreamOwner,
+  readDreamOwner,
+  requestDreamOwner,
+} from "../board/fixtures/dream.ts";
 import { makeMachines, type Machines } from "../view/fixtures/machines.ts";
 
 const DAMAGED = "half a clo";
@@ -100,18 +101,20 @@ describe("a pending hand-over of the dream owner role", () => {
     pendingRequest();
     const kept = readFileSync(clockPath(), "utf8");
     damage();
-    const { value } = said(() => lookAtDreamOwner(a, { vault: null, now }));
+    const { value } = said(() => lookAtDreamOwner(a, { vault: null, place: testPlace(), now }));
     expect(value.released).toBeNull();
     expect(value.state.pending).toMatchObject({ device: "dev-b" });
     writeFileSync(clockPath(), kept);
-    expect(lookAtDreamOwner(a, { vault: null, now }).released).toBe("dev-b");
+    expect(lookAtDreamOwner(a, { vault: null, place: testPlace(), now }).released).toBe("dev-b");
   });
 
   test("a live pass is refused by the gate, before it writes anything", () => {
     claimDreamOwner(a, "claude", human);
     damage();
     said(() =>
-      expect(() => assertDreamOwnerOn(a, { vault: null, now })).toThrow(StoreClockDamagedError),
+      expect(() => assertDreamOwnerOn(a, { vault: null, place: testPlace(), now })).toThrow(
+        StoreClockDamagedError,
+      ),
     );
   });
 });

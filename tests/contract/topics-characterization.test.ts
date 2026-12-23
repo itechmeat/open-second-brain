@@ -5,6 +5,7 @@
  * `## Topics` section of the digest, the digest resource and the brief
  * view, and a milestone completion through the board.
  */
+import { runTopicPlanning } from "../helpers/topic-operations.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -12,7 +13,7 @@ import { join } from "node:path";
 import { readPartition } from "../../src/core/store/state-digest.ts";
 import { shellWord } from "../../src/core/shell-quote.ts";
 import { runTopicAction } from "../../src/core/topics/actions.ts";
-import { runTopicPlanning, type TopicPlanningReport } from "../../src/core/topics/planning.ts";
+import type { TopicPlanningReport } from "../../src/core/topics/planning.ts";
 import { readTopicsOf } from "../../src/core/topics/read.ts";
 import { completeItem } from "../../src/core/board/route-completion.ts";
 import { openStore } from "../../src/core/store/store-open.ts";

@@ -4,6 +4,8 @@
  * machines say one thing, once", "The state of the day is visible"). The
  * clock is injected; the spawn helper is spied and never run.
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
 import type { DoctorFindings } from "../../../../src/core/brain/doctor/check.ts";
@@ -24,6 +26,7 @@ import { agentFixture } from "../dream-agent/fixture.ts";
 import { makeTriggerFixture, type TriggerFixture } from "./fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import { testDreamStatus } from "../../../helpers/dream-operations.ts";
 
 const NOW = Date.parse("2026-11-20T09:00:00.000Z");
 const TODAY = "2026-11-20";
@@ -67,6 +70,7 @@ function doctor(now = NOW, withholdsPrivate = false): DoctorFindings {
   const out: DoctorFindings = { issues: [], uncertain: [] };
   dreamTriggerCheck.run(
     {
+      policy: testRulePolicy,
       vault: null,
       configPath: f.configPath,
       now: new Date(now),
@@ -166,9 +170,10 @@ describe("the owner's note for a day closed with work nobody here answers", () =
       x.text("a");
       const started = new Date();
       const record = recordDreamOutcome(null, {
+        decisions: testDreamStatus.decisions,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
-        configPath: x.f.configPath,
+        place: testPlace(x.f.configPath),
         startedAt: started,
         result: { returned: true },
         by: "cli",

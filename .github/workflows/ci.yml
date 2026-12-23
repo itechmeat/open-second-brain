@@ -2123,6 +2123,16 @@ jobs:
         shell: bash
         run: bun tests/verification/rule-lifecycle/faults.ts
 
+      - name: Dream owner conformance and property tests
+        if: matrix.protocol == 'dream-owner'
+        shell: bash
+        run: bun test tests/verification/dream-owner --timeout 60000
+
+      - name: Dream owner fault gate
+        if: matrix.protocol == 'dream-owner'
+        shell: bash
+        run: bun tests/verification/dream-owner/faults.ts
+
   verify-self-test:
     name: verify-self-test
     runs-on: ubuntu-26.04

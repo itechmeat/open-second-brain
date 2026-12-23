@@ -47,13 +47,12 @@ import {
   TOPIC_PERSONAL_SCOPE,
   TOPIC_PROJECT_SCOPE_PREFIX,
 } from "../topics/constants.ts";
-import type { TopicFold, TopicItem, TopicState } from "../topics/fold.ts";
+import type { TopicFold, TopicItem, TopicRuleView, TopicState } from "../topics/index.ts";
 import {
   renderedTopics,
   topicArchivePath,
   topicFolders,
   topicPagePath,
-  type TopicRuleView,
 } from "../topics/topic-names.ts";
 export {
   projectHubNames,

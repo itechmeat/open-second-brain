@@ -25,7 +25,7 @@ import { appliedThreshold } from "../../decision-model/use-thresholds.ts";
 import { buildCandidateState, type StateCandidate } from "../../decision-model/state.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../graph/visibility.ts";
 import { privateRegionTexts } from "../../redactor.ts";
-import type { TopicState } from "../../topics/fold.ts";
+import type { TopicState } from "../../topics/index.ts";
 import { mayShareRecord, shareableHeadFields } from "../../decision-model/egress-guard.ts";
 import type { OwnerProtection } from "../../brain/secrets/index.ts";
 import type { ResolveDecisionSecret } from "../../decision-model/index.ts";

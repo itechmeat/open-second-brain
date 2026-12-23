@@ -20,6 +20,7 @@ import { openStore } from "../../../../src/core/store/store-open.ts";
 import { dream } from "../../../helpers/dream.ts";
 import { countOpens, countReads, RACY_WINDOW_PASSED_MS } from "../../../helpers/read-counter.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { topicReview } from "../../../helpers/topic-review.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { switchDevice } from "./fixtures.ts";
 
@@ -174,7 +175,7 @@ test("a digest folds the settings once, and the next one sees a change", () => {
     JSON.parse(
       renderDigest(
         env.vault,
-        { policy: testRulePolicy, storePagesIn: () => [], format: "json", now: NOW },
+        { policy: testRulePolicy, topicReview, storePagesIn: () => [], format: "json", now: NOW },
         env.configPath,
       ).content,
     ).most_applied.window_days;

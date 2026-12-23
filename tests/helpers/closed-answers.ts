@@ -1,3 +1,5 @@
+import { readTopicQuestionState, produceTopicQuestions } from "./topic-operations.ts";
+import { testPlace } from "./dream-place.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Test helper of the closed questions on the queue (change
@@ -29,8 +31,7 @@ import {
 } from "../../src/core/dream/queue/queue.ts";
 import { dream } from "./dream.ts";
 import type { StoreHandle } from "../../src/core/store/store-open.ts";
-import { readTopicQuestionState, STANDING_MARK } from "../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../src/core/topics/decide-produce.ts";
+import { STANDING_MARK } from "../../src/core/topics/verdicts.ts";
 
 /** The store's device holds the dream owner role, settled. */
 export function bindTestDreamOwner(store: StoreHandle, now?: () => number): void {
@@ -76,7 +77,7 @@ export function answerClosedQuestions(
 ): number {
   bindTestDreamOwner(store, options.now);
   const now = options.now ?? Date.now;
-  const queue = dreamQueueOn(store, { vault: null, writer: "test", now });
+  const queue = dreamQueueOn(store, { place: testPlace(), vault: null, writer: "test", now });
   const state = readTopicQuestionState(store, now());
   if (state === null) throw new Error("answerClosedQuestions: a shard could not be read");
   produceTopicQuestions(queue, state, { until: Number.POSITIVE_INFINITY, clock: now });

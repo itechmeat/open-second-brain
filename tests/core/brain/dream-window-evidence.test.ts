@@ -1,3 +1,4 @@
+import { readWindowEvidence, scanBrain } from "../../helpers/dream-operations.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
@@ -7,11 +8,10 @@ import { describe, expect, test } from "bun:test";
 
 import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
 import { dream } from "../../helpers/dream.ts";
-import { createWindowContext, readWindowEvidence } from "../../../src/core/dream/replay/window.ts";
+import { createWindowContext } from "../../../src/core/dream/replay/window.ts";
 import { collectEvidenceForSlug } from "../../../src/core/rules/evidence-read.ts";
 import { moveToRetired, writePreference } from "../../../src/core/rules/preference.ts";
 import { preferencePath, retiredPath } from "../../../src/core/brain/paths.ts";
-import { scanBrain } from "../../../src/core/dream/dream-scan.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { makeStoreEnv } from "../../core/store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
