@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
 import { CLI_SPAWN_BUDGET_MS } from "./cli-timeout.ts";
+import { homeEnv, IS_WINDOWS } from "./platform.ts";
 
 const ROOT = resolve(import.meta.dir, "..", "..");
 const CLI = join(ROOT, "src", "cli", "main.ts");
@@ -30,6 +31,17 @@ export interface RouteTrace {
 /** The longest one traced child may run: inside the test's own budget. */
 export const TRACE_TIMEOUT_MS = CLI_SPAWN_BUDGET_MS - 5_000;
 
+/**
+ * On Windows a child finds its home by `USERPROFILE` and the application data
+ * folders, never by `HOME`: a caller that names only `HOME` means all of them.
+ */
+function windowsHome(env: Readonly<Record<string, string>>): Record<string, string> {
+  const home = env["HOME"];
+  if (!IS_WINDOWS || home === undefined || home === "") return {};
+  const { USERPROFILE = home, LOCALAPPDATA = home, APPDATA = home } = homeEnv(home);
+  return { USERPROFILE, LOCALAPPDATA, APPDATA };
+}
+
 function traceSpawn(
   script: string,
   args: ReadonlyArray<string>,
@@ -44,6 +56,7 @@ function traceSpawn(
     const result = Bun.spawnSync([process.execPath, "--preload", PRELOAD, script, ...args], {
       cwd,
       env: {
+        ...windowsHome(env),
         ...env,
         PATH: process.env["PATH"] ?? "",
         TMPDIR: tmpdir(),
