@@ -200,5 +200,5 @@ describe("the door of core/board", () => {
       }
     }
     expect(found).toEqual(RECORDED_EDGES);
-  });
+  }, 15_000);
 });

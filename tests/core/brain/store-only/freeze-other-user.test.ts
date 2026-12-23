@@ -1,6 +1,6 @@
 /**
- * A freeze set by another user of the machine, as `sudo o2b brain freeze`
- * with the owner's home does: the marker belongs to the owner of the state
+ * A freeze set by another user of the machine, as `o2b brain freeze` from
+ * the owner's home does: the marker belongs to the owner of the state
  * folder, so the owner can read who froze the brain. The marker stays closed to
  * everyone else. Nothing but the marker is given away, and it by its open
  * descriptor: the owner may put a link in the place of any folder on the way,
@@ -160,7 +160,7 @@ test.skipIf(IS_WINDOWS)(
       throw Object.assign(new Error("EACCES: permission denied, unlink"), { code: "EACCES" });
     });
     try {
-      expect(() => unfreezeVault({ agent: "@owner" })).toThrow(/`sudo o2b brain unfreeze`$/u);
+      expect(() => unfreezeVault({ agent: "@owner" })).toThrow(/`o2b brain unfreeze`$/u);
       expect(fs.existsSync(path)).toBe(true);
     } finally {
       spy.mockRestore();
