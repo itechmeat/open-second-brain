@@ -107,7 +107,7 @@ describe("brain_hygiene refresh answers at the caller's reach", () => {
     const args = { mode: "refresh", dry_run: true };
     expect(await answer(withSource, args)).toBe(await answer(without, args));
     const applied = await answer(withSource, { mode: "refresh" });
-    expect(applied).toContain("cannot be read at this reach");
+    expect(applied).toContain("this entry cannot be written at this reach");
     expect(existsSync(join(withSource.vault, READABLE_DERIVED))).toBe(true);
   });
 

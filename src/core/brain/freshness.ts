@@ -65,7 +65,8 @@ export interface FreshnessReport {
 }
 
 function resolveSourcePath(vault: string, source: string): string {
-  return isAbsolute(source) ? source : join(vault, source);
+  // Resolved once, so that the path judged is the path read.
+  return resolve(isAbsolute(source) ? source : join(vault, source));
 }
 
 function hashSource(vault: string, source: string): string {
@@ -96,7 +97,7 @@ type Readable = ((rel: string) => boolean) | undefined;
 function sourceShown(vault: string, source: string, readable: Readable): boolean {
   if (readable === undefined) return true;
   const root = resolve(vault);
-  const path = resolve(resolveSourcePath(vault, source));
+  const path = resolveSourcePath(vault, source);
   const places = [
     [root, path],
     [landingPath(root), landingPath(path)],
