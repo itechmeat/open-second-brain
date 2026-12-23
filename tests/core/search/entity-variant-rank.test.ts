@@ -340,31 +340,41 @@ async function answer(reach: TransportReach, cacheEnabled: boolean): Promise<str
   return JSON.stringify(results.map(({ path, reasons }) => ({ path, reasons })));
 }
 
-test("an entity reserved between two cached searches is named in neither its reasons nor its order", async () => {
-  const { entity } = upsertEntity(tmp.vault, {
-    category: "people",
-    name: "Robert Smith",
-    aliases: ["Bob"],
-    agent: "tester",
-    now: new Date("2026-06-02T12:00:00Z"),
-    platformDirsEnv: processDirsEnv(),
-  });
-  mkdirSync(join(tmp.vault, "notes"), { recursive: true });
-  writeFileSync(
-    join(tmp.vault, "notes", "flow.md"),
-    "---\ntitle: Flow\n---\n\nThe payment flow Bob runs through Robert Smith.\n",
-  );
-  await indexVault(makeConfig({ vault: tmp.vault, dbPath: tmp.dbPath }), {});
+test.each([
+  ["reserved", "visibility: [private]\n", "status: active"],
+  ["reserved and quarantined", "visibility: [private]\n", "status: quarantine"],
+])(
+  "an entity %s between two cached searches is named in neither its reasons nor its order",
+  async (_how, reserved, status) => {
+    const { entity } = upsertEntity(tmp.vault, {
+      category: "people",
+      name: "Robert Smith",
+      aliases: ["Bob"],
+      agent: "tester",
+      now: new Date("2026-06-02T12:00:00Z"),
+      platformDirsEnv: processDirsEnv(),
+    });
+    mkdirSync(join(tmp.vault, "notes"), { recursive: true });
+    writeFileSync(
+      join(tmp.vault, "notes", "flow.md"),
+      "---\ntitle: Flow\n---\n\nThe payment flow Bob runs through Robert Smith.\n",
+    );
+    await indexVault(makeConfig({ vault: tmp.vault, dbPath: tmp.dbPath }), {});
 
-  const { local, remote } = TRANSPORT_REACH;
-  const remoteBefore = await answer(remote, true);
-  const localBefore = await answer(local, true);
-  const text = readFileSync(entity.path, "utf8");
-  writeFileSync(entity.path, text.replace("---\n", "---\nvisibility: [private]\n"));
+    const { local, remote } = TRANSPORT_REACH;
+    const remoteBefore = await answer(remote, true);
+    const localBefore = await answer(local, true);
+    const text = readFileSync(entity.path, "utf8");
+    expect(text).toContain("status: active");
+    writeFileSync(
+      entity.path,
+      text.replace("---\n", `---\n${reserved}`).replace("status: active", status),
+    );
 
-  const uncached = await answer(remote, false);
-  // The entity shapes the answer, or there is nothing to withhold.
-  expect(uncached).not.toBe(remoteBefore);
-  expect(await answer(remote, true)).toBe(uncached);
-  expect(await answer(local, true)).toBe(localBefore);
-});
+    const uncached = await answer(remote, false);
+    // The entity shapes the answer, or there is nothing to withhold.
+    expect(uncached).not.toBe(remoteBefore);
+    expect(await answer(remote, true)).toBe(uncached);
+    expect(await answer(local, true)).toBe(localBefore);
+  },
+);

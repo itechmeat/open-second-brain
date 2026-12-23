@@ -57,6 +57,13 @@ export function entityReadsAtReach<
   };
 }
 
+/** Every status an entity can have; a listing without one leaves out the quarantined. */
+const EVERY_ENTITY_STATUS = Object.keys({
+  active: true,
+  archived: true,
+  quarantine: true,
+} satisfies Record<BrainEntity["status"], true>) as ReadonlyArray<BrainEntity["status"]>;
+
 /**
  * The entities {@link entityReadsAtReach} leaves out for this caller, by
  * category and id, whatever their status; none at local reach.
@@ -67,9 +74,12 @@ export function reservedEntityIds(
   reach: TransportReach | undefined,
 ): string[] {
   if (vault === null || reach === TRANSPORT_REACH.local) return [];
-  return operations
-    .listEntities(vault, { keep: (entity) => entity.reserved === true })
-    .map((entity) => `${entity.category}/${entity.id}`);
+  const keep = (entity: BrainEntity): boolean => entity.reserved === true;
+  return EVERY_ENTITY_STATUS.flatMap((status) =>
+    operations
+      .listEntities(vault, { status, keep })
+      .map((entity) => `${entity.category}/${entity.id}`),
+  );
 }
 
 export interface ExpandQueryOptions {
