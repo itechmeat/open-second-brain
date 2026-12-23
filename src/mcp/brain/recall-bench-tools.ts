@@ -16,7 +16,7 @@ import {
 import { computeMemoryCostMeter } from "../../core/audit/memory-cost-meter.ts";
 import { observedReuseRates } from "../../core/audit/observed-use.ts";
 import { DEAD_WEIGHT_MAX_LIMIT } from "../../core/paths/index.ts";
-import { computeDeadWeight } from "../../core/upkeep/dead-weight.ts";
+import { openUpkeep } from "../../core/upkeep/index.ts";
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { gatedOwnerScopeView } from "../../core/sources/owner-scope-view.ts";
 import {
@@ -260,6 +260,7 @@ export async function toolBrainRecallTelemetry(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { computeDeadWeight } = await openUpkeep().deadWeight();
   const { vaultPathField } = await loadVaultPathField();
   const operation = optionalStringArg("brain_recall_telemetry", args, "operation");
   const filter = recallTelemetryFilter(args);

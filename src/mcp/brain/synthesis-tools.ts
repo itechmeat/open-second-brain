@@ -6,7 +6,7 @@
  * extracted structure or reads existing edges, and never calls an LLM.
  */
 
-import { boardStoreSource } from "../../core/maintenance/board-store.ts";
+import { openMaintenance } from "../../core/maintenance/index.ts";
 import { processDirsEnv, loadPermissionWarnings } from "../../core/runtime/index.ts";
 import { contextRecordOrigin } from "./shared.ts";
 import {
@@ -321,6 +321,7 @@ async function toolBrainSessionCheckpoint(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { boardStoreSource } = await openMaintenance().boardStore();
   const { permissionWarningSinkFor } = await loadPermissionWarnings();
   const sessionIdRaw = args["session_id"];
   if (typeof sessionIdRaw !== "string" || sessionIdRaw.trim().length === 0) {

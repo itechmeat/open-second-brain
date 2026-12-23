@@ -1,4 +1,3 @@
-import { boardStoreSource } from "../../../core/maintenance/board-store.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { resolveTriggerCooldownDays } from "../../../core/config.ts";
 import { buildMorningBrief } from "../../../core/brain/temporal/morning-brief.ts";
@@ -22,6 +21,8 @@ import { fail } from "../../output.ts";
  * notes. Bounded by the shared recall char budget.
  */
 export async function cmdBrainMorningBrief(argv: string[]): Promise<number> {
+  const { openMaintenance } = await import("../../../core/maintenance/index.ts");
+  const { boardStoreSource } = await openMaintenance().boardStore();
   const { flags } = parse(argv, {
     vault: { type: "string" },
     json: { type: "boolean" },

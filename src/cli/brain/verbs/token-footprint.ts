@@ -8,9 +8,10 @@
 import { computeTokenFootprint } from "../../../core/audit/token-footprint.ts";
 import { brainVerbContext, parse } from "../helpers.ts";
 import { fail, okJson } from "../../output.ts";
-import { storePagesIn } from "../../../core/rules/memory-pages.ts";
 
 export async function cmdBrainTokenFootprint(argv: string[]): Promise<number> {
+  const { openRules } = await import("../../../core/rules/index.ts");
+  const { storePagesIn } = await openRules().pages();
   const { flags } = parse(argv, {
     vault: { type: "string" },
     json: { type: "boolean" },

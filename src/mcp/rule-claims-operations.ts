@@ -106,7 +106,8 @@ export async function policyGroups<K extends PolicyGroupName>(
 export async function loadTransitionImport(): Promise<DreamPassMigration> {
   const { openRules } = await import("../core/rules/index.ts");
   const { preferencePageBody, withPreferenceProse } = await openRules().preferenceText();
-  const { viewPassSteps } = await import("../core/maintenance/view-pass-steps.ts");
+  const { openMaintenance } = await import("../core/maintenance/index.ts");
+  const { viewPassSteps } = await openMaintenance().viewPass();
   const { openStoreMigration } = await import("../core/store-migration/index.ts");
   const { repairLaneEntryIds, runAutoTransition } = await openStoreMigration().groups(
     "laneRepair",

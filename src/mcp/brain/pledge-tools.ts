@@ -40,11 +40,7 @@ import {
   PledgeIntakeError,
   type PledgeIntakeItem,
 } from "../../core/commitments/pledge-intake.ts";
-import { buildEntityIndex } from "../../core/claims/entities/index-builder.ts";
-import {
-  ENTITY_STATUS_SCOPE,
-  entityStatusInScope,
-} from "../../core/claims/entities/status-scope.ts";
+import { openClaims } from "../../core/claims/index.ts";
 import { MCPError } from "../protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
@@ -121,10 +117,14 @@ function listItemJson(item: PledgeListItem, idShown: IdShown): Record<string, un
  * pair of gates the intake's name anchoring asks - and the list obeys the
  * intake caps, so both write paths refuse the same edges.
  */
-function assertCanonicalCounterparties(
+async function assertCanonicalCounterparties(
   ctx: ServerContext,
   counterparties: ReadonlyArray<string>,
-): void {
+): Promise<void> {
+  const { ENTITY_STATUS_SCOPE, buildEntityIndex, entityStatusInScope } = await openClaims().groups(
+    "entityIndex",
+    "entityScope",
+  );
   if (counterparties.length === 0) return;
   if (counterparties.length > MAX_INTAKE_COUNTERPARTIES) {
     throw new MCPError(
@@ -224,7 +224,7 @@ async function toolBrainPledge(
         const counterparties = coerceStrList(args, "counterparties")
           .map((id) => id.trim())
           .filter((id) => id.length > 0);
-        assertCanonicalCounterparties(ctx, counterparties);
+        await assertCanonicalCounterparties(ctx, counterparties);
         const text = coerceStr(args, "text", false);
         const notes = coerceStr(args, "notes", false);
         // `addPledge` never overwrites a page: a title slug held by a

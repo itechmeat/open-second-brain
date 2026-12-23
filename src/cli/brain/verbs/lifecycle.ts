@@ -17,7 +17,7 @@
  */
 
 import { defaultConfigPath, resolveDeviceId } from "../../../core/config.ts";
-import { claimGraphStorePages } from "./claims.ts";
+import { openClaimGraphStorePages } from "./claims.ts";
 import { normalizeFlagString } from "../../helpers.ts";
 import { ok, okJson } from "../../output.ts";
 import { openRulePolicy, parse, resolveBrainVault, retargetOperations } from "../helpers.ts";
@@ -201,6 +201,7 @@ export async function cmdBrainLifecycle(argv: string[]): Promise<number> {
         const dryRun = flags["apply"] !== true;
         // The mention retarget, with the scope and the page writers it reads.
         const retarget = await retargetOperations();
+        const claimGraphStorePages = await openClaimGraphStorePages();
         const res = rules.correct({
           policy,
           vault,

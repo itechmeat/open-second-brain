@@ -46,6 +46,7 @@ export const UPKEEP_GROUPS: Readonly<
   },
   actions: {
     "./maintenance/collect.ts": [
+      "MAINTENANCE_COLLECT_POLICY_MEMBERS",
       "closedCollectError",
       "collectMaintenanceActions",
       "operatorSummaryMaintenance",
@@ -116,6 +117,9 @@ export const UPKEEP_GROUPS: Readonly<
   },
   vitals: {
     "./vitals.ts": ["computeVaultVitals"],
+  },
+  deadWeight: {
+    "./dead-weight.ts": ["computeDeadWeight"],
   },
   watchdog: {
     "./watchdog.ts": ["runBrainWatchdog"],

@@ -1,4 +1,4 @@
-import { boardStoreSource } from "../../core/maintenance/board-store.ts";
+import { openMaintenance } from "../../core/maintenance/index.ts";
 import "../../core/maintenance/board-dream-work.ts";
 import { MissingOperationError } from "../../core/paths/index.ts";
 import { openDream } from "../../core/dream/index.ts";
@@ -46,10 +46,8 @@ import { PREF_ID_PREFIX } from "../../core/brain/wikilink.ts";
 import { buildDailyBrief } from "../../core/brain/temporal/daily-brief.ts";
 import { buildWeeklySynthesis, weeklyBoard } from "../../core/brain/temporal/weekly-brief.ts";
 import { openSettingReads } from "../tool-contract.ts";
-import { resolveOwnerScopeDelivery } from "../../core/rules/preferences-collect.ts";
 import { renderDigest } from "../../core/delivery/digest.ts";
 import type { DigestFormat } from "../../core/delivery/digest-types.ts";
-import { buildOperatorSummary } from "../../core/rules/trust/operator-summary.ts";
 import type { SummaryDoctorPass } from "../../core/rules/index.ts";
 import type { VerificationDeltaEntry } from "../../core/rules/index.ts";
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
@@ -78,7 +76,7 @@ import {
 } from "./shared.ts";
 import type { ProgressSink } from "../../core/answers/progress.ts";
 import { OPERATION } from "../../core/brain/policy/index.ts";
-import { storePagesIn } from "../../core/rules/memory-pages.ts";
+import { openRules } from "../../core/rules/index.ts";
 
 export const NO_TRIGGER_QUEUE_FAILURES: TriggerQueueFailures = Object.freeze({
   unreadable: Object.freeze([]),
@@ -89,6 +87,7 @@ export async function toolBrainMorningBrief(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { boardStoreSource } = await openMaintenance().boardStore();
   const topK = coercePositiveInteger("brain_brief view=morning", "top_k", args["top_k"]) ?? 10;
   const lookbackDays =
     coercePositiveInteger("brain_brief view=morning", "lookback_days", args["lookback_days"]) ?? 7;
@@ -215,6 +214,9 @@ export async function toolBrainDigest(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { resolveOwnerScopeDelivery } = await openRules().preferences();
+  const { storePagesIn } = await openRules().pages();
+  const { boardStoreSource } = await openMaintenance().boardStore();
   const since = coerceIsoDate(args, "since");
   const until = coerceIsoDate(args, "until");
   const format = coerceFormat(args) satisfies DigestFormat;
@@ -442,6 +444,7 @@ export async function toolBrainWeeklySynthesis(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { boardStoreSource } = await openMaintenance().boardStore();
   const { vaultPathField } = await loadVaultPathField();
   const weekEndRaw = args["week_end"];
   const weekEndCoerced = coerceIsoTimestampOrDate(
@@ -551,6 +554,8 @@ export async function toolBrainOperatorSummary(
   args: Record<string, unknown>,
   onProgress?: ProgressSink,
 ): Promise<Record<string, unknown>> {
+  const { buildOperatorSummary } = await openRules().trust();
+  const { storePagesIn } = await openRules().pages();
   const { vaultPathField } = await loadVaultPathField();
   const { permissionWarningSinkFor } = await loadPermissionWarnings();
   const topRaw = args["top_actions"];
@@ -707,6 +712,7 @@ export async function toolBrainToday(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { boardStoreSource } = await openMaintenance().boardStore();
   const { vaultPathField } = await loadVaultPathField();
   // Non-negative (0 allowed): the core `buildTodayDashboard` and the CLI
   // both accept a zero-day window and a zero-entry limit, so the MCP surface

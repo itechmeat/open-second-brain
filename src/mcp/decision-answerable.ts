@@ -9,12 +9,11 @@ import { searchConfigOperations } from "./rule-claims-operations.ts";
  * reads no extra config and changes nothing.
  */
 
-import {
-  answerableModeFor,
-  assessDecisionAnswerable,
-  DECISION_ANSWERABLE_OFF_WARNING,
-} from "../core/decision-model/answerable.ts";
-import type { DecisionAnswerableVerdict } from "../core/decision-model/index.ts";
+import { openDecisionModel } from "../core/decision-model/index.ts";
+import type {
+  DecisionAnswerableVerdict,
+  DecisionModelAnswerableGroup,
+} from "../core/decision-model/index.ts";
 import type { RecallAdequacyLevel } from "../core/audit/receipts/answer-quote-facts.ts";
 import type { ServerContext } from "./tool-contract.ts";
 import { restrictToOwner } from "../core/runtime/index.ts";
@@ -34,7 +33,9 @@ export async function decisionAnswerableFor(
   level: RecallAdequacyLevel,
   probability: number,
 ): Promise<DecisionAnswerableOutcome> {
-  let mode: ReturnType<typeof answerableModeFor> = "off";
+  const { answerableModeFor, DECISION_ANSWERABLE_OFF_WARNING, assessDecisionAnswerable } =
+    await openDecisionModel().answerable();
+  let mode: ReturnType<DecisionModelAnswerableGroup["answerableModeFor"]> = "off";
   const configPath = ctx.configPath ?? defaultConfigPath();
   const searchOperations = await searchConfigOperations(configPath);
   const { resolveSearchConfig } = await (

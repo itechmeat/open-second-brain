@@ -371,7 +371,8 @@ export function vaultRequiredToolMessage(tool: string | undefined): string {
 export function reindexStartInput(): ReindexStartInput {
   return {
     startReindex: async (vault, configPath, dbPath, errors) => {
-      const { startSelfHealReindex } = await import("../core/maintenance/ensure-current.ts");
+      const { openMaintenance } = await import("../core/maintenance/index.ts");
+      const { startSelfHealReindex } = await openMaintenance().current();
       const { isWriterLockHeld } = await (
         await import("../core/search/index.ts")
       )
@@ -398,7 +399,8 @@ export function reindexStartInput(): ReindexStartInput {
       });
     },
     spawnFreshen: async (args) => {
-      const { spawnFreshenChild } = await import("../core/maintenance/o2b-command.ts");
+      const { openMaintenance } = await import("../core/maintenance/index.ts");
+      const { spawnFreshenChild } = await openMaintenance().programs();
       spawnFreshenChild(args);
     },
   };

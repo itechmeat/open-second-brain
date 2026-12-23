@@ -1,6 +1,6 @@
-import { boardStoreSource } from "../../core/maintenance/board-store.ts";
+import { openMaintenance } from "../../core/maintenance/index.ts";
 import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
-import { decisionThresholdsPathFor } from "../../core/decision-model/config.ts";
+import { openDecisionModel } from "../../core/decision-model/index.ts";
 import { resolveConfiguredSecret } from "../../core/config.ts";
 /**
  * Diagnostics: Brain invariant checks and the semantic-health report.
@@ -15,7 +15,6 @@ import type { MaintenanceCollectError } from "../../core/rules/index.ts";
 import { lookAtConfiguredStore } from "../../core/store/read/store-entities.ts";
 import type { RunDoctorResult } from "../../core/brain/doctor/index.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
-import { verdictFields } from "../../core/decision-model/pair-verdict.ts";
 import { doctorIssueRefs } from "../../core/brain/temporal/render/finding-refs.ts";
 import { type DoctorIssueNaming } from "../../core/brain/policy/index.ts";
 import { nextCommandField } from "../../core/answers/next-step.ts";
@@ -33,7 +32,6 @@ import { findingRefs } from "./hygiene-tools.ts";
 import { everyArtifactRefView, type ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
 import { contextReach, contextVault } from "../tool-contract.ts";
-import { computeTrustVerdict } from "../../core/rules/trust/compute-trust-verdict.ts";
 import {
   callerEnv,
   loadMarkdownNeutralizeMode,
@@ -42,7 +40,7 @@ import {
 import { vaultRelative } from "../../core/path-safety.ts";
 import { restrictToOwner } from "../../core/runtime/index.ts";
 import { processDirsEnv } from "../../core/runtime/index.ts";
-import { storePagesIn } from "../../core/rules/memory-pages.ts";
+import { openRules } from "../../core/rules/index.ts";
 import { searchConfigOperations } from "../rule-claims-operations.ts";
 import { loadDiagnosticHost } from "../../core/serving/index.ts";
 
@@ -85,6 +83,11 @@ async function toolBrainDoctor(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { computeTrustVerdict } = await openRules().facts();
+  const { storePagesIn } = await openRules().pages();
+  const { boardStoreSource } = await openMaintenance().boardStore();
+  const { verdictFields } = await openDecisionModel().verdicts();
+  const { decisionThresholdsPathFor } = await openDecisionModel().config();
   const { resolveMarkdownNeutralizeModeForProcess } = await loadMarkdownNeutralizeMode();
   const { doctorReadOperations } = await import("../rule-claims-operations.ts");
   const policy = await doctorReadOperations();
@@ -419,6 +422,7 @@ async function toolBrainHealth(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { boardStoreSource } = await openMaintenance().boardStore();
   const { resolveMarkdownNeutralizeModeForProcess } = await loadMarkdownNeutralizeMode();
   const { doctorReadOperations } = await import("../rule-claims-operations.ts");
   const policy = await doctorReadOperations();

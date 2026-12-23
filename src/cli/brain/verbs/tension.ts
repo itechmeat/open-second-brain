@@ -1,5 +1,4 @@
 import type { TensionRecord } from "../../../core/claims/index.ts";
-import { decisionThresholdsPathFor } from "../../../core/decision-model/config.ts";
 import { resolveConfiguredSecret } from "../../../core/config.ts";
 /**
  * `o2b brain tension <action>` - tension-object lifecycle CLI (Belief
@@ -23,7 +22,6 @@ import { resolveConfiguredSecret } from "../../../core/config.ts";
  */
 
 import { defaultConfigPath, resolveAgentName } from "../../../core/config.ts";
-import { verdictFields, verdictLine } from "../../../core/decision-model/pair-verdict.ts";
 import { normalizeFlagString } from "../../helpers.ts";
 import { ok, okJson } from "../../output.ts";
 import {
@@ -59,6 +57,9 @@ function renderRow(t: TensionRecord): Record<string, unknown> {
 }
 
 export async function cmdBrainTension(argv: string[]): Promise<number> {
+  const { openDecisionModel } = await import("../../../core/decision-model/index.ts");
+  const { decisionThresholdsPathFor, verdictFields, verdictLine } =
+    await openDecisionModel().groups("config", "verdicts");
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     config: { type: "string" },

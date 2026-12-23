@@ -13,11 +13,6 @@ import { defaultConfigPath, machinePlace } from "../../core/config.ts";
  * registry, which preserves the public FEEDBACK_TOOLS surface.
  */
 
-import {
-  VIEW_PASS_HOST,
-  viewRenderBoard,
-  viewRenderPulse,
-} from "../../core/maintenance/pulse-operations.ts";
 import "../../core/maintenance/board-dream-work.ts";
 import { resolveAgentName, resolveNearDuplicateRetireSiblingsEnabled } from "../../core/config.ts";
 import {
@@ -28,12 +23,11 @@ import {
   type DreamRunSummary,
   type RecordDreamOutcomeOptions,
 } from "../../core/dream/index.ts";
-import { BOARD_HOST } from "../../core/install/board-host.ts";
+import { openInstall } from "../../core/install/index.ts";
 import { collectBetweenSteps } from "../../core/runtime/index.ts";
-import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
 import { openTopics, type PrepareClosedQuestionsOptions } from "../../core/topics/index.ts";
 import { openBoard } from "../../core/board/index.ts";
-import { boardStoreSource } from "../../core/maintenance/board-store.ts";
+import { openMaintenance } from "../../core/maintenance/index.ts";
 import type { ProgressSink } from "../../core/answers/progress.ts";
 import { DREAM_GATE_NAMES } from "../../core/paths/index.ts";
 import { gatedOwnerScopeView, type OwnerScopeView } from "../../core/sources/owner-scope-view.ts";
@@ -155,6 +149,10 @@ export async function toolBrainDream(
   args: Record<string, unknown>,
   onProgress?: ProgressSink,
 ): Promise<Record<string, unknown>> {
+  const { viewRenderPulse, viewRenderBoard, VIEW_PASS_HOST } = await openMaintenance().pulse();
+  const { o2bCommand } = await openMaintenance().programs();
+  const { boardStoreSource } = await openMaintenance().boardStore();
+  const { BOARD_HOST } = await openInstall().boardHost();
   const { AGENT_PROGRAMS } = await loadAgentPrograms();
   const { permissionWarningSinkFor } = await loadPermissionWarnings();
   const policy = await openRulePolicy();

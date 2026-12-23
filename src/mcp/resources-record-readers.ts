@@ -6,7 +6,7 @@
  * through that module's `readResource`.
  */
 
-import { storeMemoryPageAt } from "../core/rules/memory-pages.ts";
+import { openRules } from "../core/rules/index.ts";
 import { logDayReader } from "../core/audit/log-days.ts";
 import { vaultRelative } from "../core/path-safety.ts";
 import { formatFrontmatter } from "../core/vault.ts";
@@ -61,6 +61,7 @@ export async function readPreference(
   rawId: string,
   view: RequestView,
 ): Promise<ResourceContent> {
+  const { storeMemoryPageAt } = await openRules().pages();
   const { BrainNotFoundError, queryByPreference } = await (
     await import("../core/search/index.ts")
   )

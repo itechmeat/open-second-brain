@@ -13,8 +13,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  */
 
 import { processDirsEnv } from "../../core/runtime/index.ts";
-import { memoryPageExists } from "../../core/rules/memory-pages.ts";
-import { writePreference } from "../../core/rules/preference.ts";
+import { openRules } from "../../core/rules/index.ts";
 import { openSettingReads } from "../tool-contract.ts";
 import { ResponseShapeError } from "../../core/answers/response-shape.ts";
 import { MCPError } from "../protocol.ts";
@@ -67,6 +66,8 @@ async function toolBrainDeriveFact(
     .openClaims()
     .groups("derivedFacts");
   return wrapToolErrors(TOOL, [DeriveFactError, ResponseShapeError], async () => {
+    const { writePreference } = await openRules().preferences();
+    const { memoryPageExists } = await openRules().pages();
     // Shape first: the payload is validated before any field is read, so a
     // structurally wrong request never reaches the premise lookup or a write.
     const input = parseDeriveFactInput(args);

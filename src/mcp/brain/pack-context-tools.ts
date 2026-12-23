@@ -39,7 +39,7 @@ import {
   type ResolvedModelWindow,
 } from "../../core/answers/model-window.ts";
 import { ownerScopeView } from "../../core/sources/owner-scope-view.ts";
-import { resolveOwnerScopeDelivery } from "../../core/rules/preferences-collect.ts";
+import { openRules } from "../../core/rules/index.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
@@ -329,6 +329,7 @@ export async function toolBrainContextPack(
   const semantic =
     queryMode === "semantic" && query !== undefined
       ? await withSearchErrorsOnWire(async () => {
+          const { resolveOwnerScopeDelivery } = await openRules().preferences();
           const owners = ownerScopeView(
             ctx.vault,
             resolveOwnerScopeDelivery(

@@ -22,7 +22,7 @@ import { privateWithheld, withPrivateShown } from "../../core/store/caller-reach
 import { gatedOwnerScopeView } from "../../core/sources/owner-scope-view.ts";
 import { recordRefs } from "../../core/brain/log-events-at-reach.ts";
 import { deliveryView } from "./reach-events.ts";
-import { storeRecordPages } from "../../core/rules/memory-pages.ts";
+import { openRules } from "../../core/rules/index.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach } from "../tool-contract.ts";
@@ -59,18 +59,18 @@ export const CLAIMS_DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
  * The read of the store's memory pages the claim graph builds from, every
  * signal state included (`ClaimGraphStorePages`).
  */
-export const claimGraphStorePages: ClaimGraphStorePages = (vault) =>
-  storeRecordPages(vault, { signalStates: "all" });
+export async function openClaimGraphStorePages(): Promise<ClaimGraphStorePages> {
+  const { storeRecordPages } = await openRules().pages();
+  return (vault) => storeRecordPages(vault, { signalStates: "all" });
+}
 
 /** Load the persisted claim graph, or build a fresh in-memory one. */
 function resolveGraphWith(
   reads: Pick<ClaimsClaimGraphGroup, "buildClaimGraph" | "loadClaimGraph">,
   vault: string,
+  storePages: ClaimGraphStorePages,
 ): ClaimGraph {
-  return (
-    reads.loadClaimGraph(vault) ??
-    reads.buildClaimGraph(vault, { storePages: claimGraphStorePages })
-  );
+  return reads.loadClaimGraph(vault) ?? reads.buildClaimGraph(vault, { storePages });
 }
 
 /**
@@ -91,6 +91,7 @@ export async function toolBrainClaims(
     whatContests,
     whatReplaced,
   } = await (await import("../../core/claims/index.ts")).openClaims().groups("claimGraph");
+  const claimGraphStorePages = await openClaimGraphStorePages();
   const operation = coerceStr(args, "operation", false) ?? "current";
   // A claim row carries the artifact's id, its vault-relative path, its
   // topic AND its full principle text - the sharpest counter-example in
@@ -126,7 +127,7 @@ export async function toolBrainClaims(
   const graph = (): ClaimGraph =>
     privateWithheld()
       ? buildClaimGraph(ctx.vault, { keep: shown, storePages: claimGraphStorePages })
-      : resolveGraphWith({ buildClaimGraph, loadClaimGraph }, ctx.vault);
+      : resolveGraphWith({ buildClaimGraph, loadClaimGraph }, ctx.vault, claimGraphStorePages);
   switch (operation) {
     case "rebuild": {
       // The stored projection serves every later caller, a local one

@@ -13,7 +13,7 @@
  * `core/store-migration` already reaches `core/machine`, moving it to the
  * host row adds no direction proposal.
  */
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 import ts from "typescript";
@@ -78,13 +78,6 @@ interface SeamEdge {
 }
 
 /** One value import by an `import ... from` statement. */
-const valueEdge = (from: string, to: string): SeamEdge => ({
-  from,
-  to,
-  kinds: ["value"],
-  forms: ["import-from"],
-});
-
 /**
  * The edges of the base, pinned per case: twenty-one, the twenty graph
  * edges of `buildGraph` and the `require()` literal. An
@@ -285,7 +278,15 @@ describe("the relocation seams on the source tree", () => {
     const outside = REAL.edges.filter(
       (edge) => edge.to === DEVICE_CONFIG && !edge.from.startsWith("src/core/store-migration/"),
     );
-    expect(outside).toEqual([valueEdge("src/cli/store-migration-host.ts", DEVICE_CONFIG)]);
+    // The door answers the file through one loader, and the composer alone calls it.
+    expect(outside.map(({ from, kinds }) => ({ from, kinds: kinds.toSorted() }))).toEqual([
+      { from: "src/core/runtime/load-permission-warnings.ts", kinds: ["dynamic", "type"] },
+    ]);
+    const callers = REAL.graph.files
+      .map((file) => file.path)
+      .filter((path) => /^(?:src|hooks)\/.*\.ts$/.test(path))
+      .filter((path) => readFileSync(join(ROOT, path), "utf8").includes("loadDeviceConfig("));
+    expect(callers).toEqual(["src/cli/store-migration-host.ts"]);
     const moved = "src/core/runtime/device-config.ts";
     const mapPath = (path: string): string => (path === DEVICE_CONFIG ? moved : path);
     const movedGraph: ModuleGraph = {

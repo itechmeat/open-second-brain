@@ -5,7 +5,7 @@ import {
   HYGIENE_DETECTOR_IDS,
   isHygieneDetectorId,
 } from "../../core/paths/index.ts";
-import { decisionThresholdsPathFor } from "../../core/decision-model/config.ts";
+import { openDecisionModel } from "../../core/decision-model/index.ts";
 import { resolveConfiguredSecret } from "../../core/config.ts";
 import {
   defaultConfigSnapshotGate,
@@ -59,7 +59,6 @@ import type {
   HygieneScanPort,
   UpkeepHygieneScanGroup,
 } from "../../core/upkeep/index.ts";
-import { verdictFields } from "../../core/decision-model/pair-verdict.ts";
 import type { HygieneDetectorId } from "../../core/paths/index.ts";
 import { runJsonCommandBridge } from "../../core/reliability/command-bridge.ts";
 import { archivePage, executeRecompile, planRecompile } from "../../core/brain/recompile.ts";
@@ -304,6 +303,8 @@ async function toolBrainHygiene(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { verdictFields } = await openDecisionModel().verdicts();
+  const { decisionThresholdsPathFor } = await openDecisionModel().config();
   const { permissionWarningSinkFor } = await loadPermissionWarnings();
   const mode = args["mode"] ?? "scan";
   if (mode !== "scan" && mode !== "apply" && mode !== "refresh" && mode !== "archive_get") {

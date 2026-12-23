@@ -1,4 +1,3 @@
-import { decisionThresholdsPathFor } from "../../../core/decision-model/config.ts";
 import { resolveConfiguredSecret } from "../../../core/config.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 /**
@@ -61,6 +60,8 @@ async function withWriteCheck<T>(
 }
 
 export async function cmdBrainLabel(argv: string[]): Promise<number> {
+  const { openDecisionModel } = await import("../../../core/decision-model/index.ts");
+  const { decisionThresholdsPathFor } = await openDecisionModel().config();
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     remove: { type: "string" },

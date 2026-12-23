@@ -308,7 +308,10 @@ const ROUTES: ReadonlyArray<Route> = [
   },
 ];
 
-const RULES_HANDLE = "src/core/rules/open.ts";
+/** The folder of the rules; the server holds the opener itself, so a door that is opened shows by its files. */
+const RULES = "src/core/rules/";
+/** A tool that reads nothing: what its trace holds, the server holds before any handler runs. */
+const IDLE_TOOL = "second_brain_capabilities";
 
 let template: Fixture;
 const fresh: Fixture[] = [];
@@ -381,7 +384,11 @@ describe("the tools that hand operations to the notes files", () => {
         const text = shards.map((rel) => readFileSync(join(f.storeRoot, rel), "utf8")).join("\n");
         for (const written of route.writes) expect(text).toContain(written);
       }
-      expect(trace.files.includes(RULES_HANDLE)).toBe(route.readsRules);
+      const idle = new Set(
+        traceMcpRoute(f.vault, f.configPath, IDLE_TOOL, {}, env, ROUTE_NOW_ISO).files,
+      );
+      const opened = trace.files.filter((file) => file.startsWith(RULES) && !idle.has(file));
+      expect([route.label, opened.length > 0]).toEqual([route.label, route.readsRules]);
       expect(trace.files.length).toBeLessThanOrEqual(route.pin);
       expect(trace.files.length).toBeLessThanOrEqual(route.base);
     });

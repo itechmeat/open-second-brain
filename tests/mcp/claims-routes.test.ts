@@ -32,6 +32,10 @@ import { traceMcpRoute } from "../helpers/route-load-trace.ts";
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const OPENER = "src/core/claims/open.ts";
+/** The folder of the claims; the server holds the opener itself, so a group that is opened shows by its files. */
+const CLAIMS = "src/core/claims/";
+/** A tool that reads nothing: what its trace holds, the server holds before any handler runs. */
+const IDLE_TOOL = "second_brain_capabilities";
 /** The file of the group `deadEnds`, which no operation on the ledger reads. */
 const DEAD_ENDS = "src/core/claims/dead-ends.ts";
 const ANSWERED = { isError: false, code: null };
@@ -163,7 +167,15 @@ describe("the tools of the claims module", () => {
       console.log(`${label} loads ${trace.files.length} src files (before ${base})`);
       expect(trace.exitCode).toBe(0);
       expect(JSON.parse(trace.stdout)).toEqual(ANSWERED);
-      expect(trace.files.includes(OPENER)).toBe(opens);
+      expect(trace.files).toContain(OPENER);
+      if (!opens) {
+        const idle = new Set(
+          traceMcpRoute(harness.vault, harness.configPath, IDLE_TOOL, {}, env, ROUTE_NOW_ISO).files,
+        );
+        expect(trace.files.filter((file) => file.startsWith(CLAIMS) && !idle.has(file))).toEqual(
+          [],
+        );
+      }
       if (without !== undefined) expect(trace.files).not.toContain(without);
       expect(pin).toBeLessThan(base);
       expect(trace.files.length).toBeLessThanOrEqual(pin);

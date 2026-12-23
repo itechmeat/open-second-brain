@@ -36,7 +36,10 @@ const MEMBERS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<str
   },
   board: {
     "./board-dream-work.ts": ["BOARD_DREAM_WORK"],
-    "./board-store.ts": ["boardStoreLook", "boardStoreSource"],
+    "./board-store.ts": ["boardStoreLook"],
+  },
+  boardStore: {
+    "./board-store.ts": ["boardStoreSource"],
   },
   viewPass: {
     "./view-pass-steps.ts": ["viewPassSteps"],
@@ -86,6 +89,7 @@ const MEMBERS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<str
 const TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
   "./open.ts": [
     "MaintenanceBoardGroup",
+    "MaintenanceBoardStoreGroup",
     "MaintenanceCurrentGroup",
     "MaintenanceDependenciesGroup",
     "MaintenanceGroupName",
@@ -176,6 +180,10 @@ describe("the door of core/maintenance", () => {
     expect(sorted(holders.map(([point]) => point))).toEqual([
       DOOR,
       "src/core/serving/diagnostic-host.ts",
+      // The server hands a group to its tools, so its entries hold the two light files.
+      "src/mcp/index.ts",
+      "src/mcp/server.ts",
+      "src/mcp/tools.ts",
     ]);
   });
 

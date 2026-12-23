@@ -55,7 +55,7 @@ import {
   recallAdequacyPairing,
 } from "./coerce.ts";
 import { decisionAnswerableFor, type DecisionAnswerableOutcome } from "./decision-answerable.ts";
-import { decisionModelSearchEnvelope } from "../core/decision-model/answerable.ts";
+import { openDecisionModel } from "../core/decision-model/index.ts";
 import { MCP_PREVIEW_BUDGET } from "./preview-budget.ts";
 import {
   deriveSearchInputSchema,
@@ -848,6 +848,7 @@ async function toolBrainSearch(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { decisionModelSearchEnvelope } = await openDecisionModel().answerable();
   // `null` on a server with no vault: the index holds the brain store only,
   // keyed by the store id (D14 item 14). A cross-vault union reads
   // `ctx.vault`, which refuses with `vault_required` there.

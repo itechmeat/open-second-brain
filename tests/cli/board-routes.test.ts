@@ -61,7 +61,7 @@ const ROUTES: ReadonlyArray<Route> = [
   { args: ["brain", "weekly"], opens: false, pin: 355, base: 383 },
   { args: ["brain", "morning-brief"], opens: false, step: true, pin: 456, base: 512 },
   { args: ["brain", "digest"], opens: true, step: true, pin: 503, base: 546 },
-  { args: ["brain", "pulse", "list"], opens: true, pin: 372, base: 468 },
+  { args: ["brain", "pulse", "list"], opens: false, pin: 372, base: 468 },
   { args: ["topic", "list"], opens: true, pin: 325, base: 396 },
   { args: ["view", "render"], opens: true, pin: 402, base: 433 },
   {

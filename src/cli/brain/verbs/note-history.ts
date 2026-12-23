@@ -6,12 +6,13 @@
  *   o2b brain note-history <path> [--gap-hours N] [--max-count N] [--json]
  */
 
-import { decomposeNoteHistory } from "../../../core/project-history/note-history.ts";
 import { brainVerbContext, parse, usageError } from "../helpers.ts";
 
 const USAGE = "usage: o2b brain note-history <path> [--gap-hours N] [--max-count N] [--json]";
 
 export async function cmdBrainNoteHistory(argv: string[]): Promise<number> {
+  const { openProjectHistory } = await import("../../../core/project-history/index.ts");
+  const { decomposeNoteHistory } = await openProjectHistory().noteHistory();
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     "gap-hours": { type: "string" },

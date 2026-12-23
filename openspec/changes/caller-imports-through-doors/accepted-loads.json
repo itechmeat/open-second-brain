@@ -1,0 +1,28 @@
+{
+  "src/mcp/index.ts": [
+    "src/core/claims/open.ts",
+    "src/core/decision-model/open.ts",
+    "src/core/install/open.ts",
+    "src/core/maintenance/open.ts",
+    "src/core/rules/open.ts",
+    "src/core/upkeep/open.ts",
+    "src/core/view/open.ts"
+  ],
+  "src/mcp/server.ts": [
+    "src/core/claims/open.ts",
+    "src/core/decision-model/open.ts",
+    "src/core/install/open.ts",
+    "src/core/maintenance/open.ts",
+    "src/core/rules/open.ts",
+    "src/core/upkeep/open.ts",
+    "src/core/view/open.ts"
+  ],
+  "src/mcp/tools.ts": [
+    "src/core/claims/open.ts",
+    "src/core/decision-model/open.ts",
+    "src/core/install/open.ts",
+    "src/core/maintenance/open.ts",
+    "src/core/rules/open.ts",
+    "src/core/upkeep/open.ts"
+  ]
+}

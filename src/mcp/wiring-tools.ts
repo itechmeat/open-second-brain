@@ -42,12 +42,7 @@
 
 import type { LinkedProjectStatus } from "../core/brain/portability/index.ts";
 import { defaultConfigPath } from "../core/config.ts";
-import {
-  VAULT_NOT_CONFIGURED_REASON,
-  buildInstallEnv,
-  openInstallBlockReader,
-} from "../core/install/env.ts";
-import { defaultRegistry } from "../core/install/registry.ts";
+import { openInstall } from "../core/install/index.ts";
 // The canonical adapter set registers itself into `defaultRegistry` at
 // module-load time through this barrel, exactly as the CLI verb does.
 import "../core/install/adapters/all.ts";
@@ -195,6 +190,9 @@ export function hostWiringEntry(
  * both surfaces read.
  */
 async function viewHosts(ctx: ServerContext): Promise<Record<string, unknown>> {
+  const { defaultRegistry } = await openInstall().adapters();
+  const { VAULT_NOT_CONFIGURED_REASON, buildInstallEnv, openInstallBlockReader } =
+    await openInstall().environment();
   const { foldHostHome, vaultPathField } = await loadVaultPathField();
   if (ctx.vault.trim() === "") throw new MCPError(INVALID_PARAMS, VAULT_NOT_CONFIGURED_REASON);
   const env = buildInstallEnv({

@@ -1,4 +1,3 @@
-import { boardStoreSource } from "../../../core/maintenance/board-store.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import {
   captureReportDelta,
@@ -25,6 +24,8 @@ const counts = (by: Readonly<Record<string, number>>): string =>
  * `--week-end` to today UTC.
  */
 export async function cmdBrainWeekly(argv: string[]): Promise<number> {
+  const { openMaintenance } = await import("../../../core/maintenance/index.ts");
+  const { boardStoreSource } = await openMaintenance().boardStore();
   const { flags } = parse(argv, {
     vault: { type: "string" },
     "week-end": { type: "string" },

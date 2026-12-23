@@ -328,7 +328,8 @@ const STUB_TOOL = "brain_scaffold_stub";
 
 /** Starts the detached stale-index refresh through the host launch module. */
 async function hostFreshenSpawn(args: string[]): Promise<void> {
-  const { spawnFreshenChild } = await import("../../core/maintenance/o2b-command.ts");
+  const { openMaintenance } = await import("../../core/maintenance/index.ts");
+  const { spawnFreshenChild } = await openMaintenance().programs();
   spawnFreshenChild(args);
 }
 

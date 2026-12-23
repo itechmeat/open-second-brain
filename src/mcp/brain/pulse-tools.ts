@@ -42,13 +42,8 @@ import { PULSE_LANGUAGE_RULE } from "../../core/pulse/language-rule.ts";
 import { PULSE_NOTICE_RULE } from "../../core/pulse/notice-rule.ts";
 import type { PulseChangeInput } from "../../core/pulse/index.ts";
 import { PULSE_REPLACES_MAX } from "../../core/pulse/replace-plan.ts";
-import { BOARD_HOST } from "../../core/install/board-host.ts";
-import {
-  PULSE_HOST_FACTS,
-  pulseQuoteOperations,
-  pulseSettingsOperations,
-  pulseViewOperations,
-} from "../../core/maintenance/pulse-operations.ts";
+import { openInstall } from "../../core/install/index.ts";
+import { openMaintenance } from "../../core/maintenance/index.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
@@ -264,6 +259,7 @@ const isLocal = (ctx: ServerContext): boolean =>
  * local reach or under a token).
  */
 async function callerOf(ctx: ServerContext): Promise<PulseCaller> {
+  const { PULSE_HOST_FACTS } = await openMaintenance().pulse();
   const { pulseEarlierProjectOf, pulseFolderKeyOf, pulseProjectOf, pulseSessionOf } =
     await openPulse().call();
   const session = isLocal(ctx) ? pulseSessionOf(callerEnv(), ctx.ruleScope?.harness ?? null) : null;
@@ -293,6 +289,8 @@ const homeDir = (): string =>
  * refused naming `quote`.
  */
 async function transcriptFor(ctx: ServerContext, input: PulseWriteInput) {
+  const { pulseQuoteOperations, PULSE_HOST_FACTS } = await openMaintenance().pulse();
+  const { BOARD_HOST } = await openInstall().boardHost();
   if (!(input.changes ?? []).some((c) => c.action === "rename" || c.action === "name"))
     return undefined;
   if (!isLocal(ctx)) return { transcript: null };
@@ -311,6 +309,7 @@ async function transcriptFor(ctx: ServerContext, input: PulseWriteInput) {
 }
 
 async function toolBrainPulse(ctx: ServerContext, args: Record<string, unknown>): Promise<unknown> {
+  const { pulseViewOperations, pulseSettingsOperations } = await openMaintenance().pulse();
   const op = coerceStr(args, "op", true)!;
   if (!(OPS as ReadonlyArray<string>).includes(op))
     throw unknownOperationError(`${TOOL}: 'op' must be one of ${OPS.join(", ")}`);

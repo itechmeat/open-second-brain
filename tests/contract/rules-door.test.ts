@@ -607,6 +607,8 @@ const OPENER_TYPES: ReadonlyArray<string> = [
   "RulesSubjectsGroup",
   "RulesTrustGroup",
   "RulesVaultMapGroup",
+  "RulesDocumentDenyGroup",
+  "RulesEditHistoryGroup",
   "RulesRetrievalGroup",
   "RulesRecordReadsGroup",
   "RulesPinnedReadGroup",
@@ -645,6 +647,8 @@ const READ_GROUPS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray
     "./lifecycle/tombstone-read.ts": ["buildChainLookup"],
     "./expiration.ts": ["filterExpired", "isExpired"],
   },
+  documentDeny: { "./write-disposition.ts": ["refuseDocumentDeny"] },
+  editHistory: { "./lifecycle/edit-history.ts": ["readEditHistory", "renderEditHistory"] },
   pinnedRead: { "./preference.ts": ["parsePinned"] },
   preferenceText: { "./preference-body.ts": ["preferencePageBody", "withPreferenceProse"] },
   personRules: {

@@ -51,7 +51,7 @@ import {
   openRulePolicy,
 } from "../tool-contract.ts";
 import { readCountGuardArgs } from "./shared.ts";
-import { refuseDocumentDeny } from "../../core/rules/write-disposition.ts";
+import { openRules } from "../../core/rules/index.ts";
 import { withDestructiveSnapshot } from "../../core/snapshots/snapshot-gate.ts";
 
 /** Read and bound the age-threshold argument. */
@@ -113,6 +113,7 @@ async function toolBrainReceipts(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { refuseDocumentDeny } = await openRules().documentDeny();
   const { permissionWarningSinkFor } = await loadPermissionWarnings();
   const mode = args["mode"] ?? RECEIPT_MODE.scan;
   if (!isReceiptMode(mode)) {

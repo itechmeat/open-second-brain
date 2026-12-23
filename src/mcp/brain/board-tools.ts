@@ -1,4 +1,4 @@
-import { boardStoreSource } from "../../core/maintenance/board-store.ts";
+import { openMaintenance } from "../../core/maintenance/index.ts";
 import { openTopics } from "../../core/topics/index.ts";
 /**
  * `brain_board` (change task-board, WP7; design D9.1, D9.9, L2, L3, D27.5,
@@ -288,6 +288,7 @@ async function toolBrainBoard(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { boardStoreSource } = await openMaintenance().boardStore();
   const action = coerceStr(args, "action", true)!;
   if (!(BOARD_ACTIONS as ReadonlyArray<string>).includes(action)) {
     throw unknownOperationError(`${TOOL}: 'action' must be one of ${BOARD_ACTIONS.join(", ")}`);

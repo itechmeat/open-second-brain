@@ -36,16 +36,8 @@ import { resolveHostScope, type HostDeviceInput } from "../../core/brain/scope-i
 import { ConfigReadError } from "../../core/paths/index.ts";
 import { resolveDeviceId } from "../../core/config.ts";
 import type { BrainConfig } from "../../core/brain/types.ts";
-import {
-  regenerateActive,
-  readerNarrowsActive,
-  renderActiveForReader,
-} from "../../core/rules/active.ts";
+import { openRules } from "../../core/rules/index.ts";
 import type { RegenerateActiveResult } from "../../core/rules/index.ts";
-import {
-  compiledDigestPath,
-  digestsRenderedOnDemand,
-} from "../../core/rules/compiled-digest-path.ts";
 import { computeMaintenanceOverdueFlag } from "../../core/delivery/status.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { parseFrontmatter } from "../../core/vault.ts";
@@ -53,7 +45,7 @@ import { readVaultInstructionFile } from "../../core/brain/vault-instruction-fil
 import { readPinnedContext } from "../../core/delivery/pinned.ts";
 import { VaultUnexaminableError } from "../../core/fs/index.ts";
 import { openPulse } from "../../core/pulse/index.ts";
-import { pulseViewOperations } from "../../core/maintenance/pulse-operations.ts";
+import { openMaintenance } from "../../core/maintenance/index.ts";
 import { servedPulseWebAddress } from "../../core/pages/index.ts";
 import {
   contextReach,
@@ -88,6 +80,7 @@ export const EMPTY_CONTEXT_COUNTS: BrainContextCounts = {
  * answer never wait for the board.
  */
 async function pulseBlockOf(ctx: ServerContext, vault: string | null): Promise<string> {
+  const { pulseViewOperations } = await openMaintenance().pulse();
   const { pulseSessionBlock } = await openPulse().block();
   try {
     return pulseSessionBlock({
@@ -129,6 +122,9 @@ async function pulseBlockOf(ctx: ServerContext, vault: string | null): Promise<s
  *                                        body is returned verbatim.
  */
 export async function toolBrainContext(ctx: ServerContext): Promise<Record<string, unknown>> {
+  const { compiledDigestPath, digestsRenderedOnDemand } = await openRules().digests();
+  const { regenerateActive, readerNarrowsActive, renderActiveForReader } =
+    await openRules().digests();
   const { vaultPathField } = await loadVaultPathField();
   // `null` on a server with no vault (design D14): the digest renders from
   // the store's folds into the device-local cache, and there is no vault

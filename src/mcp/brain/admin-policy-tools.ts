@@ -1,4 +1,4 @@
-import { decisionThresholdsPathFor } from "../../core/decision-model/config.ts";
+import { openDecisionModel } from "../../core/decision-model/index.ts";
 import { resolveConfiguredSecret } from "../../core/config.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 import { absoluteVaultRoot } from "../../core/runtime/index.ts";
@@ -44,6 +44,7 @@ export async function labelsSuggest(
   args: Record<string, unknown>,
   path: string,
 ): Promise<Record<string, unknown>> {
+  const { decisionThresholdsPathFor } = await openDecisionModel().config();
   const abs = vaultContainedPath(ctx.vault, path, "brain_labels suggest");
   // Same reach rule as `show`: a page reserved against remote reads
   // answers exactly as an absent one.

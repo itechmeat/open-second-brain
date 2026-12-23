@@ -31,6 +31,7 @@ export type {
   UpkeepStalenessGroup,
   UpkeepVitalsGroup,
   UpkeepWatchdogGroup,
+  UpkeepDeadWeightGroup,
 } from "./open.ts";
 export type { ArchiveStampAudit } from "./hygiene/detectors/capture-scope.ts";
 export type {

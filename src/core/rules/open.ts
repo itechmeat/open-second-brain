@@ -160,6 +160,12 @@ export interface RulesGatesGroup
     >,
     Pick<typeof import("./trust/owner-write-gate.ts"), "refuseCrossOwnerWrite"> {}
 
+/** The refusal of the permissions document alone, for a command that writes no page. */
+export interface RulesDocumentDenyGroup extends Pick<
+  typeof import("./write-disposition.ts"),
+  "refuseDocumentDeny"
+> {}
+
 /** The checks operation group. */
 export interface RulesChecksGroup
   extends
@@ -280,6 +286,12 @@ export interface RulesLifecycleGroup
       typeof import("./signal-retire.ts"),
       "InvalidSignalIdError" | "SignalAlreadyRetiredError" | "SignalNotFoundError" | "retireSignal"
     > {}
+
+/** The vault edit history alone, for the command that shows it. */
+export interface RulesEditHistoryGroup extends Pick<
+  typeof import("./lifecycle/edit-history.ts"),
+  "readEditHistory" | "renderEditHistory"
+> {}
 
 /** The expiry operation group. */
 export interface RulesExpiryGroup
@@ -618,11 +630,13 @@ export interface RulesGroups {
   readonly pages: RulesPagesGroup;
   readonly pageRecords: RulesPageRecordsGroup;
   readonly gates: RulesGatesGroup;
+  readonly documentDeny: RulesDocumentDenyGroup;
   readonly checks: RulesChecksGroup;
   readonly vaultMap: RulesVaultMapGroup;
   readonly subjects: RulesSubjectsGroup;
   readonly evidence: RulesEvidenceGroup;
   readonly lifecycle: RulesLifecycleGroup;
+  readonly editHistory: RulesEditHistoryGroup;
   readonly expiry: RulesExpiryGroup;
   readonly digests: RulesDigestsGroup;
   readonly capture: RulesCaptureGroup;
@@ -665,11 +679,13 @@ export interface RulesHandle {
   pages(): Promise<RulesPagesGroup>;
   pageRecords(): Promise<RulesPageRecordsGroup>;
   gates(): Promise<RulesGatesGroup>;
+  documentDeny(): Promise<RulesDocumentDenyGroup>;
   checks(): Promise<RulesChecksGroup>;
   vaultMap(): Promise<RulesVaultMapGroup>;
   subjects(): Promise<RulesSubjectsGroup>;
   evidence(): Promise<RulesEvidenceGroup>;
   lifecycle(): Promise<RulesLifecycleGroup>;
+  editHistory(): Promise<RulesEditHistoryGroup>;
   expiry(): Promise<RulesExpiryGroup>;
   digests(): Promise<RulesDigestsGroup>;
   capture(): Promise<RulesCaptureGroup>;
@@ -872,6 +888,12 @@ export function openRules(): RulesHandle {
         refuseCrossOwnerWrite: trustOwnerWriteGate.refuseCrossOwnerWrite,
       };
     },
+    async documentDeny(): Promise<RulesDocumentDenyGroup> {
+      const writeDisposition = await import("./write-disposition.ts");
+      return {
+        refuseDocumentDeny: writeDisposition.refuseDocumentDeny,
+      };
+    },
     async checks(): Promise<RulesChecksGroup> {
       const [gatesRecoverability, gatesDurability, gatesLegacyArchive, commitment, confidence] =
         await Promise.all([
@@ -1037,6 +1059,13 @@ export function openRules(): RulesHandle {
         SignalAlreadyRetiredError: signalRetire.SignalAlreadyRetiredError,
         SignalNotFoundError: signalRetire.SignalNotFoundError,
         retireSignal: signalRetire.retireSignal,
+      };
+    },
+    async editHistory(): Promise<RulesEditHistoryGroup> {
+      const lifecycleEditHistory = await import("./lifecycle/edit-history.ts");
+      return {
+        readEditHistory: lifecycleEditHistory.readEditHistory,
+        renderEditHistory: lifecycleEditHistory.renderEditHistory,
       };
     },
     async expiry(): Promise<RulesExpiryGroup> {

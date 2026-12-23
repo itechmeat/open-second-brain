@@ -1,10 +1,12 @@
 import { defaultConfigPath } from "../../../core/config.ts";
-import { runBrainWatchdog } from "../../../core/upkeep/watchdog.ts";
+import type { UpkeepWatchdogGroup } from "../../../core/upkeep/index.ts";
 import { fail, ok, okJson } from "../../output.ts";
 import { parse, policyGroups, resolveBrainVault } from "../helpers.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
 export async function cmdBrainWatchdog(argv: string[]): Promise<number> {
+  const { openUpkeep } = await import("../../../core/upkeep/index.ts");
+  const { runBrainWatchdog } = await openUpkeep().watchdog();
   const { flags } = parse(argv, {
     vault: { type: "string" },
     remediate: { type: "boolean" },
@@ -38,7 +40,7 @@ export async function cmdBrainWatchdog(argv: string[]): Promise<number> {
   }
 }
 
-function renderWatchdogText(result: ReturnType<typeof runBrainWatchdog>): string {
+function renderWatchdogText(result: ReturnType<UpkeepWatchdogGroup["runBrainWatchdog"]>): string {
   const lines = [
     `watchdog: ${result.report.ok ? "ok" : "degraded"}`,
     `checks: ok=${result.report.counts.ok} warning=${result.report.counts.warning} critical=${result.report.counts.critical}`,

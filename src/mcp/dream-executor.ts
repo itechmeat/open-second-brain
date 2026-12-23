@@ -705,7 +705,8 @@ export async function serveDreamExecutor(
   const topics = await openTopics().groups("work", "fold", "reads");
   await topics.registerTopicWork();
   const { foldTopics, readTopicsOf } = topics;
-  const { BOARD_DREAM_WORK } = await import("../core/maintenance/board-dream-work.ts");
+  const { openMaintenance } = await import("../core/maintenance/index.ts");
+  const { BOARD_DREAM_WORK } = await openMaintenance().board();
   // Without it a session would fold a board item with the traits of no operation.
   if (serving.dreamWorkAsk(BOARD_DREAM_WORK) === null)
     throw new MissingOperationError(

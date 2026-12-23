@@ -1,4 +1,3 @@
-import { readEditHistory, renderEditHistory } from "../../../core/rules/lifecycle/edit-history.ts";
 import { brainVerbContext, parse } from "../helpers.ts";
 import { fail } from "../../output.ts";
 
@@ -8,6 +7,8 @@ import { fail } from "../../output.ts";
  * argument is tolerated. Read-only.
  */
 export async function cmdBrainHistory(argv: string[]): Promise<number> {
+  const { openRules } = await import("../../../core/rules/index.ts");
+  const { readEditHistory, renderEditHistory } = await openRules().editHistory();
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     json: { type: "boolean" },

@@ -99,7 +99,7 @@ describe("what the routes of the human view load", () => {
     expect(list.length).toBeLessThanOrEqual(1325);
     expect(show.length).toBeLessThanOrEqual(1328);
     expect(show).toContain(`${VIEW}topic-show.ts`);
-    expect(list).not.toContain(`${VIEW}open.ts`);
+    expect(list).not.toContain(`${VIEW}topic-show.ts`);
     for (const files of [list, show]) {
       expect(RENDERER.filter((file) => files.includes(file))).toEqual([]);
     }

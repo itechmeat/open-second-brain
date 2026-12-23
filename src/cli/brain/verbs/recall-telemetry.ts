@@ -8,7 +8,6 @@ import {
   type RecallTelemetryFilter,
 } from "../../../core/audit/continuity/telemetry-facts.ts";
 import { DEAD_WEIGHT_MAX_LIMIT } from "../../../core/paths/index.ts";
-import { computeDeadWeight } from "../../../core/upkeep/dead-weight.ts";
 import {
   listGateTelemetry,
   summarizeGateTelemetry,
@@ -219,6 +218,8 @@ function costMeter(argv: string[]): number {
  * unfiltered by construction - no visibility predicate is passed.
  */
 async function deadWeight(argv: string[]): Promise<number> {
+  const { openUpkeep } = await import("../../../core/upkeep/index.ts");
+  const { computeDeadWeight } = await openUpkeep().deadWeight();
   const { flags } = parseTelemetryFlags(argv);
   // Record-only filters have no complement meaning; reject rather than
   // silently ignore, mirroring the cost verb above. `--limit` is the one
