@@ -26,6 +26,7 @@ export const DOCTOR_GROUPS: Readonly<
 /** The types the door forwards, by the file that declares them. */
 export const DOCTOR_TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
   "./check.ts": [
+    "DoctorBoardPort",
     "DoctorDreamPort",
     "DoctorMigrationPort",
     "DoctorPolicy",
@@ -34,6 +35,7 @@ export const DOCTOR_TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "DoctorRepairPort",
     "DoctorTopicsPort",
     "DoctorUpkeepPort",
+    "DoctorViewPort",
   ],
   "./entity-alias-verdicts.ts": ["EntityAliasVerdictPort"],
   "./host.ts": ["DoctorHost"],

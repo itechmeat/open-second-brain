@@ -38,7 +38,6 @@ const OPENER_TYPES: ReadonlyArray<string> = [
  */
 const RECORDED_EDGES: Readonly<Record<string, string[]>> = {
   "src/cli/store-partition.ts": ["departure.ts"],
-  "src/core/brain/doctor/board-check.ts": ["capture-health.ts"],
   "src/core/brain/session-lifecycle.ts": ["read.ts", "session-paths.ts"],
   "src/core/brain/temporal/morning-brief.ts": ["dream-step.ts", "read.ts"],
   "src/core/brain/temporal/today-dashboard.ts": [

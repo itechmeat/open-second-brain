@@ -490,7 +490,6 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "isRetiringPageShape",
       "isTopicArchivePage",
       "isTopicMainPage",
-      "LEGACY_VIEW_DEFAULT_DIR",
       "pageFileInside",
       "RESERVED_DEVICE_NAME_RE",
       "retiringPageFile",

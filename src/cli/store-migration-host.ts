@@ -6,7 +6,6 @@
  * module is loaded while a migration writes.
  */
 
-import { openInstall } from "../core/install/index.ts";
 import { claimDreamOwner } from "../core/dream/owner/owner.ts";
 import { openTopics } from "../core/topics/index.ts";
 import { openView } from "../core/view/index.ts";
@@ -74,6 +73,12 @@ async function settingsImport(): Promise<SettingsImport> {
   return { ...policy, STORE_SCHEMA_PACK_SOURCE, schemaRecordAttestation };
 }
 
+/** The install unit's group that makes a store; its door is loaded where a store is made. */
+async function installStore() {
+  const { openInstall } = await import("../core/install/index.ts");
+  return openInstall().store();
+}
+
 /** The record every host and entry route hands the migration. */
 export async function storeMigrationHost(): Promise<StoreMigrationHost> {
   const [copies, settings, preferenceText, { ensureBrainStore }, { claimViewWriter }, role] =
@@ -81,7 +86,7 @@ export async function storeMigrationHost(): Promise<StoreMigrationHost> {
       ownerCopies(),
       settingsImport(),
       openRules().preferenceText(),
-      openInstall().store(),
+      installStore(),
       openView().writer(),
       openTopics().viewWriter(),
     ]);
