@@ -11,14 +11,24 @@
  * judge phase is skipped and marked as such; a failing command marks
  * `error` without failing the run (fail-open, like all telemetry).
  *
- * Spawn/timeout/JSON plumbing lives in the shared
- * `runJsonCommandBridge` (reliability/command-bridge.ts); this module
- * keeps only the verdict-shape validation.
+ * Host code starts the command and hands its call in (`BenchHost`), so
+ * the search module starts no process; this file keeps only the payload
+ * and the validation of the verdicts' shape.
  */
 
-import { runJsonCommandBridge } from "../../reliability/command-bridge.ts";
+import type {
+  JsonCommandBridgeOptions,
+  JsonCommandBridgeResult,
+} from "../../reliability/command-bridge.ts";
 
 import type { BenchJudgeInput, BenchQuestionResult, BenchReport } from "./types.ts";
+
+/** The call of the configured judge command, which host code runs. */
+export type JudgeCommand = (
+  command: string | undefined,
+  payload: unknown,
+  options: JsonCommandBridgeOptions,
+) => JsonCommandBridgeResult;
 
 export interface JudgeOutcome {
   readonly status: BenchReport["judge"]["status"];
@@ -39,6 +49,7 @@ export interface JudgeOutcome {
  * `LONGMEMEVAL_PROMPT_PROVENANCE`); nothing upstream pins them.
  */
 export function runJudge(
+  runCommand: JudgeCommand,
   cmd: string | undefined,
   questions: ReadonlyArray<BenchQuestionResult>,
   judgeInputs?: ReadonlyMap<string, BenchJudgeInput>,
@@ -58,7 +69,7 @@ export function runJudge(
       };
     }),
   };
-  const result = runJsonCommandBridge(cmd, payload, { label: "judge command" });
+  const result = runCommand(cmd, payload, { label: "judge command" });
   if (result.status === "skipped") return Object.freeze({ status: "skipped" });
   if (result.status === "error") {
     return Object.freeze({ status: "error", detail: result.detail });
