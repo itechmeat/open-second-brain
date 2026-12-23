@@ -14,20 +14,24 @@ M marks a figure measured on the tree of `store-engine-release`, P a forecast on
 | `brain/session-scope`, `brain/policy/write-refusal-exit`, `sources/provenance/trust-order` | 2, 1, 1 | The text door |
 | `project-history/git/repo-root` | 1 | The door of `core/fs` |
 | `rules/scoped-rule-key`, `search/recall-budget`, `store/legacy-kept` | 8, 7, 2 | The declaring file, which lies in no declared module |
-| `brain/policy/rule-caps`, `store/torn-line` | 0, 0 | None; the second waits for the open pull request |
+| `brain/policy/rule-caps`, `store/torn-line` | 0, 0 | None |
 | Shims `brain/time`, `brain/note-path` | 72, 2 | The paths door |
-| The other nine shims | 0 | None; they wait for the open pull request that imports them |
-| **Stays:** `brain/policy/config-exports` | 99 | 53 load points would gain files through the policy door. Ends when that door offers the names without its operations |
-| **Stays:** `brain/temporal/render/activity-line` | 3 | 4 points would gain files through the search door. Ends when the text of an activity line has a lower home |
-| **Stays:** the forward in `upkeep/maintenance/journal` | 4 | 3 points would gain the search door. Ends with the declaration of upkeep |
+| The other nine shims | 0 | None |
+| **Stays:** `brain/policy/config-exports` | 99 | 53 load points would gain files through the policy door |
+| **Stays:** `brain/temporal/render/activity-line` | 3 | 4 points would gain files through the search door |
+| **Stays:** the forward in `upkeep/maintenance/journal` | 4 | 3 points would gain the search door |
 
-About 53 files with statements of their own also forward a door name (P). They lose the forward and stay.
+About 53 files with statements of their own also forward a door name (P). They lose the forward where nobody imports it, and stay.
 
 The barrel `src/core/brain/index.ts` ends too; its two test importers left it in `door-names-and-rewrite-tool`.
 
-The register `docs/modules/forwarding-paths.md` has 15 rows today. The rows of `envelope`, `local-lock` and `safe-fs` end when no forward is left in the file, while the file itself stays. The register then holds the three rows above and what the open pull request still needs.
+**The result.** 29 files are removed. Four files of the table stay beside the three above, because the rewrite kept a statement that needs them: `brain/policy/permissions/resolve`, `brain/sessions/head` and `rules/gates/recoverability` for one import across a boundary each, `rules/scoped-rule-key` for five imports that would load more.
 
-**A path that came back.** Work that merges after the rewrite can take an old path again. So the preview of the rewrite runs first on the merged base and has to propose nothing. If it proposes something, the rewrite runs again in a pull request of its own.
+**What the register holds.** The register `docs/modules/forwarding-paths.md` has a row for each path the `doors` command lists as a shim, a forwarder or a mixed forwarder: 17 rows, all of them files with code of their own. The command lists a file outside every declared module that forwards a name from a door. A file of a declared module that hands names to the opener groups of that module is part of how the module is built, not a detour for an importer, so it needs no row.
+
+**Open work, without a promise.** 83 further files forward names in a form the command does not list (measured on the tree after the rewrite). Some hand names on for their own module's opener groups. Others forward a name of another module: from inside a declared module, or from a file behind a door. The seven files above that stay are among them. Nobody has judged them one by one, no change is planned for them, and the register says nothing about them.
+
+**A path that came back.** Work that merges after the rewrite can take an old path again. So the preview of the rewrite runs first on the tree the removal starts from and has to propose nothing. If it proposes something, the rewrite runs again in a commit of its own.
 
 ## Decision 2. The format names move into the engine
 

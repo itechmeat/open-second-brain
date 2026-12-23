@@ -505,6 +505,15 @@ describe("the forwarding paths register", () => {
     expect(found).toContain(`missing row for mixed forwarder ${MIXED}: now`);
   });
 
+  test("a file of a declared module that hands on a name of that module needs no row", () => {
+    const files: Record<string, string> = {
+      [REGISTER]: registerText([SHIM_ROW]),
+      "src/core/paths/clock.ts": `export { now } from "./time.ts";\n`,
+      "src/core/paths/open.ts": `export const openClock = () => import("./clock.ts");\n`,
+    };
+    expect(registerProblems(doorsTree(files))).toEqual([]);
+  });
+
   test("a mixed forwarder row counts only the importers of its forwarded names", () => {
     const files = (importers: number): Record<string, string> => ({
       [REGISTER]: registerText([

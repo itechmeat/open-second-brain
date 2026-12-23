@@ -141,13 +141,13 @@ One row per file that lies directly in `src/core` or `src/core/brain` and stays 
 | `agent-identity.ts` | forwards from the paths door | 27: src24 tests3 |
 | `brain/claude-memory-plan.ts` | forwards from the paths door | 3: src2 tests1 |
 | `brain/claude-memory-render.ts` | forwards from the paths door | 4: src2 tests2 |
-| `brain/content-hash.ts` | drained shim, waits for the open pull request that imports it | 0 |
+| `brain/content-hash.ts` | drained shim | 0 |
 | `brain/index.ts` | a barrel that no shipped file imports; its two test importers take the real files | 2: tests2 |
 | `brain/note-path.ts` | shim to the paths door | 2: src2 |
 | `brain/session-scope.ts` | forwards from the text door | 2: tests2 |
 | `brain/time.ts` | shim to the paths door | 72: src58 tests14 |
-| `fs-identity.ts` | drained shim, waits for the open pull request that imports it | 0 |
-| `fs-stamp.ts` | drained shim, waits for the open pull request that imports it | 0 |
+| `fs-identity.ts` | drained shim | 0 |
+| `fs-stamp.ts` | drained shim | 0 |
 
 ## Files that leave before this change
 

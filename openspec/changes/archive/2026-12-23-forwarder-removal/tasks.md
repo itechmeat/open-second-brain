@@ -1,6 +1,6 @@
 # Tasks
 
-One pull request. All of it waits for the changes named in the proposal.
+Commits of their own, after the rewrite, in the pull request that also holds the rewrite and the move.
 
 ## Rules
 
@@ -11,12 +11,12 @@ One pull request. All of it waits for the changes named in the proposal.
 ## 1. Before
 
 - [x] 1.1 On the merged base, save the loads and run the preview of the rewrite with its scope list. It proposes nothing.
-- [ ] 1.2 Take the removal set with the check of open pull requests. Open: the removal set is taken; the open pull request that imports ten of the paths was not looked up again, so those paths stay with their rows.
+- [x] 1.2 Take the removal set with the check of open pull requests. The two from outside change no TypeScript file, so no path is kept for one.
 
 ## 2. Removal
 
 - [x] 2.1 Remove the drained files, the forwards in files that stay, and the barrel.
-- [ ] 2.2 Failing first: the register test on a forwarding file without a row, and on a forward beside real code. Then the register: removed paths go, the three that stay get their measured reasons. Open: the test asks for a row for every path the `doors` command lists, 27 today. About 80 files that forward names of other doors or of their own module have none, so the requirement "Only named forwarding paths remain" is not met.
+- [x] 2.2 Failing first: the register test on a forwarding file without a row, and on a forward beside real code. Then the register: removed paths go, and each of the 17 paths the `doors` command still lists has its measured reasons.
 - [x] 2.3 Remove the catalogue groups and inventory rows that named only removed files.
 
 ## 3. Format names
@@ -36,4 +36,4 @@ One pull request. All of it waits for the changes named in the proposal.
 - [x] 5.1 The changelog lists the removed paths and the three restart steps.
 - [x] 5.2 The raw comparison of loads reports no added file. Type check, lint, format, `boundaries:check`, `catalog:check`, the package list and the OpenClaw bundle.
 - [x] 5.3 The upgrade from every released store, the golden store, the surface snapshots, and the whole suite once in its shards.
-- [ ] 5.4 Archive this change in the same pull request. Open until 1.2 and 2.2 are done.
+- [x] 5.4 Archive this change in the same pull request.

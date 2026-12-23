@@ -15,7 +15,7 @@ The scope list names the forwarders and shims of `forwarder-removal`, the forwar
 
 ## Decision 3. What happens to a kept statement
 
-A statement the guards keep stays on its old path, and the output gives the reason. If the path is meant to end, the cause is repaired in a pull request before this one, and the command runs again. It is not edited here. The list of kept statements is part of the pull request, since each one keeps a file from being removed.
+A statement the guards keep stays on its old path, and the output gives the reason. If the path is meant to end, the cause is repaired in a commit before the rewrite, and the command runs again. It is not edited here. The list of kept statements is part of this change, since each one keeps a file from being removed.
 
 ## Decision 4. Loads
 

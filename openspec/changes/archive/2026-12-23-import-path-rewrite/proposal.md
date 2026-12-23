@@ -18,7 +18,7 @@ None.
 
 ### Modified Capabilities
 
-- `forwarding-paths`: the rewrite stands alone and has two proofs.
+- `forwarding-paths`: the rewrite stands alone as a commit and has two proofs against its parent.
 
 ## Impact
 

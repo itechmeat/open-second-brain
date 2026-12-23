@@ -12,7 +12,7 @@ One pull request. All of it waits for the changes named in the proposal.
 
 ## 1. Before
 
-- [ ] 1.1 Check `loads-before.json`, written by `import-path-rewrite`: measure the revision before that change again and compare. Add the numbers of the routes of the callers from the same revision.
+- [ ] 1.1 Check `loads-before.json`, written by `import-path-rewrite`: measure the parent of the rewrite commit again and compare, if it can still be fetched. Add the numbers of the routes of the callers from the same revision, or from the parent of the merged change when only that is left.
 - [ ] 1.2 Failing first: the comparison of loads refuses a point and a route above its number, and a point without a number that grows.
 - [ ] 1.3 On the merged base, save the loads and list the caller edges of the baseline by module.
 - [ ] 1.4 Run the type check on a scratch copy with every edge turned to its door. The errors are the exact list of missing names. Correct [names.md](names.md).

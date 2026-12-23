@@ -16,7 +16,7 @@ Forecast on the merged import graphs, read by text and not by the compiler. A na
 | `core/serving` | `sharedOutdatedSessionNotice` * |
 | `core/board` | `boardDeparture` |
 
-Two modules are used as a whole file: `core/pulse` by `hooks/lib/pulse-ask-check.ts`, and `core/serving` by the four shims `drain.ts`, `http.ts`, `stdio.ts` and `token-source.ts` of `src/mcp`. The first names what it uses; the second ends with its shims.
+Two modules are used as a whole file: `core/pulse` by `hooks/lib/pulse-ask-check.ts`, and `core/serving` by the four shims `drain.ts`, `http.ts`, `stdio.ts` and `token-source.ts` of `src/mcp`. The first names what it uses; the second ended with its shims in `forwarder-removal`.
 
 ## Names needed while a file is loaded
 

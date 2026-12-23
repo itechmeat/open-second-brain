@@ -52,7 +52,7 @@ The lower number leaves out every edge that takes a constant or an error class t
 These edges stay in both numbers:
 
 - `src/mcp/tool-error-codes.ts`, which builds its table of error classes when it is loaded and compares without waiting, and `src/mcp/search-tools.ts`, which derives a schema at load.
-- The four edges of the shims `drain.ts`, `http.ts`, `stdio.ts` and `token-source.ts` of `src/mcp`. They end with their shims.
+- The forecast also counted the four edges of the shims `drain.ts`, `http.ts`, `stdio.ts` and `token-source.ts` of `src/mcp` here. They ended with their shims in `forwarder-removal`.
 
 **Neither number is a strict bound.** A group can load more inner files than the one it replaces, which the model does not see and which lowers the result. Files that leave a route because an inner file is no longer loaded raise it. The route numbers of the real program decide.
 
@@ -114,4 +114,4 @@ No route is allowed to load more than before to end an edge.
 
 - Moving an error class to another file breaks `instanceof` if two copies are loaded. A class is moved, never copied, and the test takes it through the door and through the thrower.
 - A mock in a test that replaces an inner file no longer reaches the caller. Such a test then replaces the door, and it still proves the same behaviour.
-- If `loads-before.json` was not written in time, it is measured from the revision before the rewrite, which the measuring command can read from git.
+- `loads-before.json` holds the loads of the parent of the rewrite commit. After a squash merge that parent is not on the main branch. The numbers are then checked against the commit the pull request names, for as long as it can be fetched; after that the committed file is the only record.
