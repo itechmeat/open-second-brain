@@ -17,7 +17,7 @@ import {
   writeFileSync,
   symlinkSync,
 } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 import { appendContinuityRecord } from "../../src/core/audit/continuity/store.ts";
 import { appendLogEvent } from "../../src/core/brain/log.ts";
@@ -361,36 +361,59 @@ describe("a recorded source spelled as an id or a link", () => {
   });
 });
 
-test("a report from a source outside the vault stays, one from an absolute path of it is judged", async () => {
+test("a source outside the vault reserves nothing, a path of the vault is judged as its page", async () => {
   pair = privateEntryPair(
     {},
-    { "Notes/open.md": notePage("Text."), "Notes/closed.md": notePage("Text.") },
+    {
+      "Notes/open.md": notePage("Text."),
+      "Notes/closed.md": notePage("Text."),
+      "Brain/retired/ret-closed.md": preferencePage("ret-closed"),
+    },
   );
   const f = pair.withEntry;
-  const sources = {
+  const alias = join(f.base, "other-name");
+  symlinkSync(f.vault, alias, "junction");
+  const retired = "Brain/preferences/pref-closed.md";
+  const shown = {
     repository: join(f.base, "repo/a.ts"),
     climbing: "../repo/a.ts",
+    drive: "Q:\\repo\\a.ts",
     folder: "Notes",
+    vault: f.vault,
     absolute: join(f.vault, "Notes/open.md"),
-    withheld: join(f.vault, "Notes/closed.md"),
-    linked: join(f.base, "other-name/Notes/closed.md"),
+    aliased: join(alias, "Notes/open.md"),
+    gone: join(alias, "Notes/gone.md"),
   };
-  symlinkSync(f.vault, join(f.base, "other-name"), "junction");
-  for (const [name, id] of Object.entries(sources)) {
-    appendContinuityRecord(f.vault, {
-      kind: "generation_report",
-      createdAt: yesterday(),
-      sourceRefs: [{ id }],
-      payload: { handoff: { kind: "context_pack", ref: `from-${name}` }, agent: "tester" },
-    });
+  const withheld = {
+    absolute: join(f.vault, "Notes/closed.md"),
+    aliased: join(alias, "Notes/closed.md"),
+    climbing: `../${basename(f.vault)}/Notes/closed.md`,
+    link: `[[${join(f.vault, "Notes/closed.md")}]]`,
+    retired: join(f.vault, retired),
+    "retired-aliased": join(alias, retired),
+  };
+  for (const [prefix, sources] of Object.entries({ shown, withheld })) {
+    for (const [name, id] of Object.entries(sources)) {
+      appendContinuityRecord(f.vault, {
+        kind: "generation_report",
+        createdAt: yesterday(),
+        sourceRefs: [{ id }],
+        payload: {
+          handoff: { kind: "context_pack", ref: `${prefix}-${name}.` },
+          agent: "tester",
+        },
+      });
+    }
   }
   reserve(f, "Notes/closed.md");
+  reserve(f, "Brain/retired/ret-closed.md");
   const remote = await answerOf(f, "brain_generation_reports", { action: "list" });
-  for (const name of ["repository", "climbing", "folder", "absolute"]) {
-    expect(remote).toContain(`from-${name}`);
-  }
-  expect(remote).not.toContain("from-withheld");
-  expect(remote).not.toContain("from-linked");
+  const listed = [...remote.matchAll(/(?:shown|withheld)-[a-z-]+(?=\.)/gu)].map(([ref]) => ref);
+  expect(listed.toSorted()).toEqual(
+    Object.keys(shown)
+      .map((name) => `shown-${name}`)
+      .toSorted(),
+  );
 });
 
 test("a commitment captured from a page reserved since is not foreseen", async () => {
