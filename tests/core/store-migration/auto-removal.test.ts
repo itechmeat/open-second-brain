@@ -47,6 +47,7 @@ import {
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { setSilenceDays } from "./fixtures/silence.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -132,31 +133,38 @@ describe("the session line", () => {
   };
 
   test("names the device to update, once a day, while the tree is there", () => {
-    const line = autoRemovalNoticeFor(pending, T0, true);
+    const line = autoRemovalNoticeFor(pending, migrationSite(), T0, true);
     expect(line?.code).toBe("legacy_tree_waiting");
     expect(line?.message).toContain(
       "until device dev-b (last seen 2026-11-20) runs Open Second Brain 2.0",
     );
     expect(line?.message).toContain("the tree leaves by itself");
     const day = `${T0.getFullYear()}-${String(T0.getMonth() + 1).padStart(2, "0")}-${String(T0.getDate()).padStart(2, "0")}`;
-    expect(autoRemovalNoticeFor({ ...pending, shown_day: day }, T0, true)).toBeNull();
     expect(
-      autoRemovalNoticeFor({ ...pending, shown_day: day }, at(24 * HOUR), true),
+      autoRemovalNoticeFor({ ...pending, shown_day: day }, migrationSite(), T0, true),
+    ).toBeNull();
+    expect(
+      autoRemovalNoticeFor({ ...pending, shown_day: day }, migrationSite(), at(24 * HOUR), true),
     ).not.toBeNull();
-    expect(autoRemovalNoticeFor(pending, T0, false)).toBeNull();
+    expect(autoRemovalNoticeFor(pending, migrationSite(), T0, false)).toBeNull();
   });
 
   test("a wait names the folder an unfinished removal keeps replaced versions in", () => {
     const replaced = "/state/archive.replaced";
     for (const state of [pending, { ...pending, in_flight: true }]) {
-      expect(autoRemovalNoticeFor(state, T0, true)?.message).not.toContain("replaced are kept");
-      expect(autoRemovalNoticeFor({ ...state, replaced }, T0, true)?.message).toContain(replaced);
+      expect(autoRemovalNoticeFor(state, migrationSite(), T0, true)?.message).not.toContain(
+        "replaced are kept",
+      );
+      expect(
+        autoRemovalNoticeFor({ ...state, replaced }, migrationSite(), T0, true)?.message,
+      ).toContain(replaced);
     }
   });
 
   test("a refusal names its reason and the manual command", () => {
     const line = autoRemovalNoticeFor(
       { at: T0.toISOString(), outcome: "refused", reason: "2 settings shard(s) cannot be read" },
+      migrationSite(),
       T0,
       true,
     );
@@ -176,6 +184,7 @@ describe("the session line", () => {
           "device dev-b switched on a release that did not record which records its migration " +
           "wrote; it records them at its first start on Open Second Brain 2.0.1 or later",
       },
+      migrationSite(),
       T0,
       true,
     );
@@ -186,15 +195,19 @@ describe("the session line", () => {
 
   test("a finished removal is said once", () => {
     const removed: AutoRemovalState = { at: T0.toISOString(), outcome: "removed", archive: "/a" };
-    expect(autoRemovalNoticeFor(removed, T0, false)?.code).toBe("legacy_tree_removed");
-    expect(autoRemovalNoticeFor({ ...removed, shown_removed: true }, T0, false)).toBeNull();
+    expect(autoRemovalNoticeFor(removed, migrationSite(), T0, false)?.code).toBe(
+      "legacy_tree_removed",
+    );
+    expect(
+      autoRemovalNoticeFor({ ...removed, shown_removed: true }, migrationSite(), T0, false),
+    ).toBeNull();
   });
 
   test("the folder of the versions a move replaced is named, however long the reason is", () => {
     const replaced = "/state/legacy-archive/2026-11-08.replaced";
     for (const outcome of ["removed", "refused"] as const) {
       const state = { at: T0.toISOString(), outcome, reason: "r".repeat(300), replaced };
-      expect(autoRemovalNoticeFor(state, T0, true)?.message).toContain(replaced);
+      expect(autoRemovalNoticeFor(state, migrationSite(), T0, true)?.message).toContain(replaced);
     }
   });
 });
@@ -343,7 +356,7 @@ describe("a vault whose cohort is two machines", () => {
     a.use();
     expect(runMigration(a.vault, FAST).ok).toBe(true);
     setSilenceDays(a, 0);
-    const dir = autoMigrationStateDir(a.vault);
+    const dir = autoMigrationStateDir(a.vault, migrationSite());
     mkdirSync(dir, { recursive: true });
     const replaced = "/state/legacy-archive/2026-11-08.replaced";
     for (const [outcome, carried] of [
@@ -363,7 +376,7 @@ describe("a vault whose cohort is two machines", () => {
     const a = fleet.machine("dev-a");
     a.use();
     // A worker that died between creating the lock and writing its claim.
-    const state = autoMigrationStateDir(a.vault);
+    const state = autoMigrationStateDir(a.vault, migrationSite());
     mkdirSync(state, { recursive: true });
     writeFileSync(join(state, "legacy-removal.lock"), "");
     const attempt = runAutoLegacyRemoval(a.vault, { now: T0 });

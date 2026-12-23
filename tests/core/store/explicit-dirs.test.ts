@@ -73,6 +73,7 @@ import {
   lateWritesPending,
   pendingRelocation,
   relocateStore,
+  type RelocationPlace,
 } from "../../../src/core/store/store-relocation.ts";
 import {
   storeWrite,
@@ -93,6 +94,7 @@ import {
   ownEventsShard,
   type OldDefaultMachine,
 } from "./fixtures/old-default-store.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -311,14 +313,22 @@ describe("the reads of a store under the folders it was opened with", () => {
 });
 
 describe("the move of the store under an explicit place", () => {
+  /** The machine of the fixture, whose folders the environment does not name. */
+  const place = (): RelocationPlace => ({
+    dirs,
+    vault: () => machine.a.vault,
+    storeLocation: () => resolveConfiguredStoreRoot(configPath, machine.a.vault, dirs),
+    recordedDevice: () => DEVICE,
+  });
+
   test("moves the store owed there, binds it there, and carries late lines there", () => {
     const { a } = machine;
-    const owed = pendingRelocation(configPath, dirs);
+    const owed = pendingRelocation(place());
     expect(owed).toMatchObject({ from: a.externalStore, to: a.vaultStore });
     // The environment names a machine that owes nothing.
-    expect(relocateStore({ configPath }).kind).toBe("not-needed");
+    expect(relocateStore({ place: migrationSite(configPath) }).kind).toBe("not-needed");
 
-    const outcome = relocateStore({ place: { owed, device: DEVICE, dirs } });
+    const outcome = relocateStore({ place: place() });
     expect(outcome.kind).toBe("relocated");
     expect(readStoreBindings(storeIdentityPath(dirs)).map((b) => b.root)).toContain(a.vaultStore);
     expect(readVaultBindings(vaultBindingPath(dirs)).map((b) => b.root)).toContain(a.vaultStore);
@@ -328,19 +338,22 @@ describe("the move of the store under an explicit place", () => {
 
     const old = ownEventsShard(a.externalStore);
     appendFileSync(old, lateLine(old, RUN));
-    const root = resolveConfiguredStoreRoot(configPath, a.vault, dirs);
-    const place = { root, device: DEVICE, dirs };
-    expect(lateWritesPending(configPath)).toBe(false);
-    expect(lateWritesPending(place)).toBe(true);
-    expect(carryLateWrites(place)).toEqual({ carried: 1, waiting: 0 });
-    expect(lateWritesPending(place)).toBe(false);
+    expect(lateWritesPending(migrationSite(configPath))).toBe(false);
+    expect(lateWritesPending(place())).toBe(true);
+    expect(carryLateWrites(place())).toEqual({ carried: 1, waiting: 0 });
+    expect(lateWritesPending(place())).toBe(false);
     expect(readFileSync(ownEventsShard(a.vaultStore), "utf8")).toContain(RUN);
     expect(decoyFiles()).toEqual([]);
   });
 
   test("a place that owes nothing moves nothing", () => {
     const { a } = machine;
-    const outcome = relocateStore({ configPath, place: { owed: null, device: DEVICE, dirs } });
+    const outcome = relocateStore({
+      place: {
+        ...place(),
+        storeLocation: () => ({ ...place().storeLocation(), relocationPending: false }),
+      },
+    });
     expect(outcome.kind).toBe("not-needed");
     expect(existsSync(vaultStoreRoot(a.vault))).toBe(false);
   });

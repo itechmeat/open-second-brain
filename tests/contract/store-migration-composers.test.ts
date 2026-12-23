@@ -10,11 +10,18 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
+import {
+  readDeviceId,
+  resolveAgentName,
+  resolveDeviceId,
+  resolveVault,
+} from "../../src/core/config.ts";
 import { ownerCopies } from "../../src/cli/owner-copies.ts";
 import {
   removalOperations,
   rollbackOperations,
   storeMigrationHost,
+  storeMigrationSite,
 } from "../../src/cli/store-migration-host.ts";
 import { loadPreferenceText } from "../../src/mcp/rule-claims-operations.ts";
 import * as custody from "../../src/core/brain/secrets/index.ts";
@@ -27,6 +34,11 @@ import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { processAlive } from "../../src/core/runtime/process-alive.ts";
+import { processFacts, processStartIdentity } from "../../src/core/runtime/process-identity.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { machineStateRoot } from "../../src/core/state/machine-state.ts";
+import { machinePlace, resolveConfiguredStoreRoot } from "../../src/core/store/store-paths.ts";
 import { permissionWarningSinkFor } from "../../src/core/runtime/permission-warnings.ts";
 import { readProceduralState } from "../../src/core/surface/procedural-graph.ts";
 
@@ -36,6 +48,9 @@ const { storedPermissionsText, legacyPermissionsConflict } = await openPolicy({
   vault: null,
   configPath: "",
 }).settingsImport();
+
+const AUTO_MIGRATE_ENV = "OPEN_SECOND_BRAIN_AUTO_STORE_MIGRATION";
+const AUTO_REMOVE_ENV = "OPEN_SECOND_BRAIN_AUTO_LEGACY_REMOVAL";
 
 const REPO = resolve(import.meta.dir, "..", "..");
 
@@ -109,6 +124,61 @@ describe("each composer hands over the operation its owner exports", () => {
 
   test("the tools of the server", async () => {
     same(await loadPreferenceText(), bodies);
+  });
+});
+
+describe("the machine and the process a caller composes", () => {
+  test("the looks at a process and the root of the machine state are their owners'", () => {
+    const looks = { processAlive, processStartIdentity };
+    same(processFacts(), looks);
+    same(storeMigrationSite(), { ...looks, stateRoot: machineStateRoot });
+    expect(processFacts().pid).toBe(process.pid);
+  });
+
+  test("the release at the end of the process is registered for its end, once", () => {
+    const release = (): void => {};
+    const count = process.listenerCount("exit");
+    processFacts().releaseAtExit(release);
+    expect(process.listenerCount("exit")).toBe(count + 1);
+    process.removeListener("exit", release);
+    expect(process.listenerCount("exit")).toBe(count);
+  });
+
+  test("the folders are the process's, and the configuration is the one named", () => {
+    const configPath = join(dir, "config.yaml");
+    const store = join(dir, "store");
+    writeFileSync(configPath, `vault: ${join(dir, "vault")}\nstore_root: ${store}\n`);
+    const at = machinePlace(configPath);
+    expect(at.dirs).toEqual(processDirsEnv());
+    expect(at.configPath).toBe(configPath);
+    expect(at.vault()).toBe(resolveVault(configPath));
+    expect(at.agent()).toBe(resolveAgentName(configPath));
+    expect(at.storeLocation()).toEqual(resolveConfiguredStoreRoot(configPath));
+    expect(at.recordedDevice()).toBe(readDeviceId(configPath));
+    expect(at.device()).toBe(resolveDeviceId());
+  });
+
+  // A stand-in that always answers "on" passes every presence check.
+  test("a switch turned off in the configuration arrives as off, and is asked again", () => {
+    const saved = [AUTO_MIGRATE_ENV, AUTO_REMOVE_ENV].map(
+      (key) => [key, process.env[key]] as const,
+    );
+    for (const [key] of saved) delete process.env[key];
+    try {
+      const configPath = join(dir, "config.yaml");
+      const at = storeMigrationSite(configPath);
+      const switches = (value: string): void =>
+        writeFileSync(
+          configPath,
+          `auto_store_migration: ${value}\nauto_legacy_removal: ${value}\n`,
+        );
+      switches("false");
+      expect([at.autoMigration().enabled, at.autoLegacyRemoval()]).toEqual([false, false]);
+      switches("true");
+      expect([at.autoMigration().enabled, at.autoLegacyRemoval()]).toEqual([true, true]);
+    } finally {
+      for (const [key, value] of saved) if (value !== undefined) process.env[key] = value;
+    }
   });
 });
 

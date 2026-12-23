@@ -29,14 +29,10 @@ import { errorMessage } from "../strings.ts";
 import { listLogShardFiles } from "../brain/log-jsonl.ts";
 import { BRAIN_ROOT_REL, DERIVED_STORE_DIR } from "../brain/path-constants.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_SNAPSHOT_REASON } from "../brain/types.ts";
-import { readDeviceId } from "../config.ts";
 import { deviceSwitchedHere } from "../store/store-only.ts";
 import { inspectStore } from "../store/store-open.ts";
-import {
-  deviceStateDirFor,
-  resolveConfiguredStoreRoot,
-  StoreRootInsideVaultError,
-} from "../store/store-paths.ts";
+import { deviceStateDirFor, StoreRootInsideVaultError } from "../store/store-paths.ts";
+import { requireMembers } from "../paths/index.ts";
 import { pathPresent } from "../vault-unexaminable.ts";
 import {
   migrationDir,
@@ -45,6 +41,7 @@ import {
   type MigrationStateRead,
   type RollbackRecordRead,
 } from "./journal.ts";
+import type { RunPlace } from "./place.ts";
 
 /**
  * Whether a legacy root is in the vault: `Brain/`, or this machine's
@@ -87,18 +84,22 @@ export type OwnMigrationRunRead =
   | { readonly kind: "run"; readonly run: OwnMigrationRun };
 
 /** This device's run against the configured store ({@link OwnMigrationRunRead}). Never throws. */
-export function ownMigrationRunRead(configPath?: string): OwnMigrationRunRead {
+export function ownMigrationRunRead(at: RunPlace): OwnMigrationRunRead {
+  requireMembers(
+    at,
+    ["dirs", "storeLocation", "recordedDevice"],
+    "the look at this machine's migration run",
+  );
   try {
-    const root = resolveConfiguredStoreRoot(configPath).root;
-    const inspection = inspectStore(root);
+    const inspection = inspectStore(at.storeLocation().root, at.dirs);
     if (inspection === null) return { kind: "absent" };
-    const device = readDeviceId(configPath);
-    const dir = migrationDir({ deviceStateDir: deviceStateDirFor(inspection.storeId) });
+    const device = at.recordedDevice();
+    const dir = migrationDir({ deviceStateDir: deviceStateDirFor(inspection.storeId, at.dirs) });
     return {
       kind: "run",
       run: {
         state: readMigrationState(dir),
-        switched: device !== null && deviceSwitchedHere(inspection, device),
+        switched: device !== null && deviceSwitchedHere(inspection, device, at.dirs),
         rollback: readRollbackRecord(dir),
         dir,
       },

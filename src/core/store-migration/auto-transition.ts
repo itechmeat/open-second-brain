@@ -48,6 +48,8 @@ import {
   vaultFile,
   writeJson,
 } from "./transition-watermark.ts";
+import type { ImportPlace } from "./place.ts";
+import { requireMembers } from "../paths/index.ts";
 
 /** How often the session-start trigger may run the import. */
 export const AUTO_TRANSITION_INTERVAL_MS = 60 * 60 * 1000;
@@ -105,6 +107,7 @@ export interface AutoTransitionOptions {
   readonly store: StoreHandle;
   readonly vault: string | null;
   readonly agent: string;
+  readonly at: ImportPlace;
   readonly vaultId: string | null;
   readonly trigger: AutoTransitionTrigger;
   /** For the preference pages it imports. */
@@ -115,6 +118,11 @@ export interface AutoTransitionOptions {
 /** One automatic transition import; see the module header for when it runs. */
 export function runAutoTransition(options: AutoTransitionOptions): AutoTransitionResult {
   requirePreferenceBodies(options.preferenceText, "the automatic import of late legacy writes");
+  requireMembers(
+    options.at,
+    ["dirs", "pid", "processAlive"],
+    "the automatic import of late legacy writes",
+  );
   try {
     const { store, vault } = options;
     if (vault === null || !deviceSwitchedHere(store, store.device))
@@ -150,10 +158,17 @@ export function runAutoTransition(options: AutoTransitionOptions): AutoTransitio
     if (unchanged) return { status: legacyLeft ? "idle" : "no-legacy-devices" };
     // The import records the watermark itself, from the stamps taken
     // before its final pass (`transition-watermark.ts`).
-    const result = importLateLegacyWrites(vault, store, options.agent, options.vaultId, {
-      preferenceText: options.preferenceText,
-      recordWatermark: true,
-    });
+    const result = importLateLegacyWrites(
+      vault,
+      options.at,
+      store,
+      options.agent,
+      options.vaultId,
+      {
+        preferenceText: options.preferenceText,
+        recordWatermark: true,
+      },
+    );
     return { status: "imported", ...result };
   } catch (err) {
     return { status: "error", error: err instanceof Error ? err.message : String(err) };

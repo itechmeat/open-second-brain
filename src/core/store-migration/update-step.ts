@@ -14,8 +14,9 @@
 import { refusalReason } from "./auto-report.ts";
 import { AUTO_MIGRATION_OUTCOME, noneOutcome, runAutoStoreMigration } from "./auto-worker.ts";
 import type { GateDecision } from "./gate-decision.ts";
-import type { StoreMigrationHost } from "./migration-host.ts";
+import { requireMigrationSite, type StoreMigrationHost } from "./migration-host.ts";
 import { gatherGate } from "./gate-state.ts";
+import type { MigrationSite } from "./place.ts";
 
 /** How the update's migration step ended, as the update reports it. */
 export const UPDATE_STORE_MIGRATION = Object.freeze({
@@ -44,7 +45,8 @@ export interface UpdateStoreMigration {
 export interface UpdateStoreMigrationOptions {
   /** The host operations the automatic worker calls; required before any write. */
   readonly host: StoreMigrationHost;
-  readonly configPath: string;
+  /** This machine and this process. */
+  readonly at: MigrationSite;
   /** `--skip-store-migration`. */
   readonly skip: boolean;
   /** `--dry-run`: name a pending migration, run nothing. */
@@ -66,8 +68,8 @@ export function updateStoreMigration(
   vault: string,
   opts: UpdateStoreMigrationOptions,
 ): UpdateStoreMigration {
+  requireMigrationSite(opts.at, "the store migration step of the update");
   if (opts.skip) return result(UPDATE_STORE_MIGRATION.skipped);
-  const configOpts = { configPath: opts.configPath };
   try {
     // The decision is the gate decision a start and the worker take
     // (`gate-decision.ts`): the opt-out governs starting a migration, and
@@ -75,7 +77,7 @@ export function updateStoreMigration(
     // opened) whatever it says. A dry run stays read-only.
     const { decision, context } = gatherGate({
       vault,
-      configPath: opts.configPath,
+      at: opts.at,
       asker: "update",
       now: new Date(),
     });
@@ -94,7 +96,7 @@ export function updateStoreMigration(
     // read again under its claim.
     const run = runAutoStoreMigration(vault, {
       host: opts.host,
-      ...configOpts,
+      at: opts.at,
       asker: "update",
       ...(opts.progress !== undefined ? { progress: opts.progress } : {}),
     });

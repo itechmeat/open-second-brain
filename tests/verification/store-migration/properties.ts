@@ -63,6 +63,7 @@ import {
   type Sandbox,
 } from "./adapter.ts";
 import type { StoreMigrationRow } from "./schedules.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 /** Fixed, so every run explores the same histories. */
 export const PROPERTY_SEED = 20261218;
@@ -189,7 +190,7 @@ async function gateHeld(history: {
   const sandbox = makeSandbox("o2b-prop-gate-", { withStore: false });
   try {
     if (history.holderLive) {
-      holdGateFor(sandbox.vault, history.runId);
+      holdGateFor(sandbox.vault, migrationSite(), history.runId);
     } else {
       mkdirSync(dirname(migrationGatePath()), { recursive: true });
       writeFileSync(
@@ -229,7 +230,7 @@ async function gateHeld(history: {
 
 function forceRelease(_vault: string): string {
   try {
-    const result = forceReleaseGate();
+    const result = forceReleaseGate(migrationSite());
     return result.kind === "none" ? "none" : result.kind;
   } catch (error) {
     if (error instanceof MigrationGateBusyError) return "error";
@@ -245,7 +246,7 @@ async function oneRunnerPerVault(history: {
   const sandbox = makeSandbox("o2b-prop-runner-", { withStore: false });
   try {
     if (history.holderLive) {
-      holdGateFor(sandbox.vault, history.firstId);
+      holdGateFor(sandbox.vault, migrationSite(), history.firstId);
     } else {
       mkdirSync(dirname(migrationGatePath()), { recursive: true });
       writeFileSync(
@@ -262,7 +263,7 @@ async function oneRunnerPerVault(history: {
     const observedLive = before !== null && processAlive(before.pid);
     let started = false;
     try {
-      holdGateFor(sandbox.vault, history.secondId);
+      holdGateFor(sandbox.vault, migrationSite(), history.secondId);
       started = true;
     } catch (error) {
       if (!(error instanceof MigrationGateBusyError)) throw error;

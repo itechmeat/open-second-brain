@@ -1,8 +1,8 @@
 /**
  * Which files the store migration unit takes past a door, and from whom:
- * files of a host, files of a module the unit may not import, inner files
- * of a declared module, forwarding files, and the files of search, which
- * has no door yet. The classes are those of the boundary measurement
+ * only files of search, which has no door yet. A file of a host, of a
+ * module the unit may not import, an inner file of a declared module or a
+ * forwarding file would be listed under its class. The classes are those of the boundary measurement
  * (`bun run boundaries:measure -- --module core/store-migration`); this
  * list adds which file of the unit holds each import.
  *
@@ -10,6 +10,7 @@
  * change; a new one is a finding, never a new line.
  */
 import { expect, setDefaultTimeout, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { moduleListing } from "../../scripts/boundaries/measure-module.ts";
@@ -26,33 +27,6 @@ const ROOT = join(import.meta.dir, "..", "..");
 type Edges = Record<string, Record<string, string[]>>;
 
 const EDGES: Edges = {
-  host: {
-    "config.ts": [
-      "auto-probe",
-      "auto-removal",
-      "auto-report",
-      "cohort-here",
-      "gate-state",
-      "lane-id-repair",
-      "migrate",
-      "move-into-vault",
-    ],
-    "runtime/platform-dirs.ts": [
-      "auto-state",
-      "auto-worker",
-      "lane-id-repair",
-      "move-into-vault",
-      "relocation-surface",
-    ],
-    "runtime/process-alive.ts": [
-      "auto-removal-notice",
-      "auto-state",
-      "gate-state",
-      "quiesce",
-      "spill-map",
-    ],
-    "runtime/process-identity.ts": ["auto-state", "auto-worker", "gate-state", "quiesce"],
-  },
   search: {
     "search/brain-store/constants.ts": ["dry-run"],
     "search/brain-store/record-text.ts": ["migration-records"],
@@ -87,4 +61,20 @@ function currentEdges(): Edges {
 
 test("the unit takes no file past a door but the listed ones", () => {
   expect(currentEdges()).toEqual(EDGES);
+});
+
+/** What composes the machine and the process the unit works with: its callers', never its own. */
+const COMPOSERS =
+  /\b(?:machinePlace|processFacts|machineStateRoot|processDirsEnv|defaultConfigPath|resolveDeviceId|resolveAppendShardId|resolveConfiguredStoreRoot|homedir|hostname)\b|\bprocess\.(?:pid|env|once|kill)\b/;
+
+test("no file of the unit reads the machine or the process past its caller", () => {
+  const found: string[] = [];
+  for (const rel of new Bun.Glob("**/*.ts").scanSync(join(ROOT, UNIT_ROOT))) {
+    const text = readFileSync(join(ROOT, UNIT_ROOT, rel), "utf8");
+    for (const [index, line] of text.split("\n").entries()) {
+      if (/^\s*(?:\/\/|\/?\*)/.test(line)) continue;
+      if (COMPOSERS.test(line)) found.push(`${rel}:${index + 1}: ${line.trim()}`);
+    }
+  }
+  expect(found).toEqual([]);
 });

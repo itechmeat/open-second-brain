@@ -8,17 +8,17 @@
  */
 
 import {
-  requireMembers,
   requireOwnerCopies,
   requirePreferenceBodies,
   type OwnerCopies,
   type PreferenceBodies,
 } from "./destinations.ts";
-import { MissingOperationError } from "../paths/index.ts";
+import { MissingOperationError, requireMembers } from "../paths/index.ts";
 import type { PolicyGroupsOf } from "../brain/policy/index.ts";
 import type { ClaimsSchemaPackGroup } from "../claims/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import type { SelfHealUpgradeOutcome } from "./upgrade-state.ts";
+import type { MigrationSite } from "./place.ts";
 
 /** The outcome of a view writer claim or read, as the migration names it. */
 export type MigrationViewWriterClaim =
@@ -210,4 +210,27 @@ export function requireMigrationHost(host: StoreMigrationHost | undefined): Stor
     "the store migration",
   );
   return host;
+}
+
+const SITE_MEMBERS = [
+  "dirs",
+  "configPath",
+  "vault",
+  "device",
+  "recordedDevice",
+  "agent",
+  "storeLocation",
+  "autoMigration",
+  "autoLegacyRemoval",
+  "stateRoot",
+  "pid",
+  "hostName",
+  "processAlive",
+  "processStartIdentity",
+  "releaseAtExit",
+] as const satisfies ReadonlyArray<keyof MigrationSite>;
+
+/** Refuse, before any read or write, a run whose caller left out a part of the machine or the process. */
+export function requireMigrationSite(at: MigrationSite | undefined, consumer: string): void {
+  requireMembers(at, SITE_MEMBERS, consumer);
 }

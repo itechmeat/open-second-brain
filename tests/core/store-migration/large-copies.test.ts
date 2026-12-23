@@ -28,6 +28,7 @@ import { makeFleet } from "./fixtures/fleet.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { rollback } from "./fixtures/outcome.ts";
 import { OWNER_COPIES } from "../../helpers/store-migration-operations.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -83,12 +84,19 @@ describe("large files are copied in steps", () => {
     const digests = files.map((rel) => writeLarge(join(vault, ...rel.split("/"))));
     const at = (root: string) => files.map((rel) => sha256HexOfFile(join(root, ...rel.split("/"))));
     const steps = wholeFileSteps(() => {
-      const plan = planStateMigration({ vault, destination, env: {}, config: {}, now: new Date() });
+      const plan = planStateMigration({
+        dirs: migrationSite().dirs,
+        vault,
+        destination,
+        env: {},
+        config: {},
+        now: new Date(),
+      });
       expect(plan.refusals).toEqual([]);
-      applyStateMigration(plan, OWNER_COPIES);
+      applyStateMigration(plan, OWNER_COPIES, migrationSite());
       expect(at(destination)).toEqual(digests);
       for (const rel of files) fs.rmSync(join(vault, ...rel.split("/")), { force: true });
-      applyStateRollback(planStateRollback({ destination }), OWNER_COPIES);
+      applyStateRollback(planStateRollback({ destination }), OWNER_COPIES, migrationSite());
     });
     expect(at(vault)).toEqual(digests);
     expect(steps).toEqual([]);

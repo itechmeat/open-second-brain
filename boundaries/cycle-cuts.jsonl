@@ -26,8 +26,6 @@
 {"level":"module","set":"value","from":"src/core/store/store-open.ts","to":"src/core/runtime/platform-dirs.ts"}
 {"level":"module","set":"value","from":"src/core/store/store-paths.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/store/store-paths.ts","to":"src/core/runtime/platform-dirs.ts"}
-{"level":"module","set":"value","from":"src/core/store/store-relocation.ts","to":"src/core/config.ts"}
-{"level":"module","set":"value","from":"src/core/store/store-relocation.ts","to":"src/core/runtime/platform-dirs.ts"}
 {"level":"module","set":"value","from":"src/core/store/store-status.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/store/store-write.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/store/store-write.ts","to":"src/core/runtime/platform-dirs.ts"}

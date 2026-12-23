@@ -34,6 +34,7 @@ import {
 } from "./fixtures/migration-env.ts";
 import { migrateStore } from "./fixtures/outcome.ts";
 import { runStateOf } from "./fixtures/run-state.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(60_000);
 
@@ -81,7 +82,12 @@ function plantUnknownPhase(): string {
 describe("a run state with a phase this release does not know", () => {
   test("is an unreadable run to the automatic path, which changes nothing", () => {
     const planted = plantUnknownPhase();
-    const gate = gatherGate({ vault: bench.vault, asker: "worker", now: new Date() });
+    const gate = gatherGate({
+      at: migrationSite(),
+      vault: bench.vault,
+      asker: "worker",
+      now: new Date(),
+    });
     expect(gate.state.run).toEqual({ phase: "unreadable" });
     expect(gate.decision).toEqual({ act: "none", why: "run-unreadable" });
 

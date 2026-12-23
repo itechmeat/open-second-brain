@@ -30,6 +30,7 @@ import {
   type MigrationBench,
 } from "./fixtures/migration-env.ts";
 import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 // Tests here run a whole migration; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -85,7 +86,7 @@ test("a device-local write after the last pass would be lost, so the writer is r
 
   // The transition import, which re-reads every changed record file of the
   // legacy tree, does not carry a device-local surface either.
-  importLateLegacyWrites(bench.vault, bench.store(), "@census", null, {
+  importLateLegacyWrites(bench.vault, migrationSite(), bench.store(), "@census", null, {
     preferenceText: MIGRATION_HOST.preferenceText,
   });
   expect(names()).toEqual(["before"]);

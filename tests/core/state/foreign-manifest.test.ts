@@ -19,9 +19,9 @@ import {
   StateMigrationError,
 } from "../../../src/core/store-migration/state-migrate.ts";
 import { STATE_SURFACE_ID, STATE_SURFACES } from "../../../src/core/state/surfaces.ts";
-import type { OwnerCopies } from "../../../src/core/store-migration/destinations.ts";
 import { OWNER_COPIES } from "../../helpers/store-migration-operations.ts";
 import { digestVaultTree } from "../../helpers/vault-digest.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 const temps: string[] = [];
 
@@ -35,12 +35,6 @@ function tempDir(): string {
   return dir;
 }
 
-/** Older forms of the operation take the plan alone; a later one the owner protection too. */
-const apply = applyStateMigration as (
-  plan: ReturnType<typeof planStateMigration>,
-  owner: OwnerCopies,
-) => unknown;
-
 /** A vault whose state was moved, and the root it was moved to. */
 function movedVault(): { vault: string; destination: string } {
   const vault = tempDir();
@@ -49,7 +43,12 @@ function movedVault(): { vault: string; destination: string } {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, "index-bytes");
   const destination = join(tempDir(), "state");
-  apply(planStateMigration({ vault, destination, env: {}, config: {} }), OWNER_COPIES);
+  const { dirs } = migrationSite();
+  applyStateMigration(
+    planStateMigration({ dirs, vault, destination, env: {}, config: {} }),
+    OWNER_COPIES,
+    { dirs },
+  );
   return { vault, destination };
 }
 

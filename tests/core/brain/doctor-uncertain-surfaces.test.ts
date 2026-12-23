@@ -36,6 +36,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.
 useUnshardedLegacyLog();
@@ -218,7 +219,7 @@ describe("runDoctor — writer locks left on disk", () => {
 
   test("a sync-conflict copy of the upgrade lock is named as a copy, not as a held lock", () => {
     writeVaultIdentity(vault);
-    const lock = selfHealUpgradeLockPath(vault);
+    const lock = selfHealUpgradeLockPath(vault, migrationSite());
     mkdirSync(dirname(lock), { recursive: true });
     const copy = lock.replace(/\.lock$/, ".sync-conflict-20261120-101500-ABCDEFG.lock");
     writeFileSync(copy, JSON.stringify({ token: "t", pid: 1, host: "other", since: "x" }));

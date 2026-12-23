@@ -41,6 +41,7 @@ import {
   readSelfHealUpgradeFailure,
   recordSelfHealUpgradeFailure,
   releaseSelfHealUpgradeLock,
+  upgradePlace,
   selfHealUpgradeBackoffActive,
   stampSelfHealUpgradeLock,
 } from "./self-heal-upgrade-state.ts";
@@ -162,7 +163,7 @@ function vaultGone(vault: string): boolean {
 
 function attempt(vault: string, now: Date, configPath: string | undefined): SelfHealUpgradeRun {
   if (vaultGone(vault)) return run(SELF_HEAL_UPGRADE_OUTCOME.notInitialized);
-  if (selfHealUpgradeBackoffActive(readSelfHealUpgradeFailure(vault), now)) {
+  if (selfHealUpgradeBackoffActive(readSelfHealUpgradeFailure(vault, upgradePlace()), now)) {
     return run(SELF_HEAL_UPGRADE_OUTCOME.backoff);
   }
   const started = performance.now();

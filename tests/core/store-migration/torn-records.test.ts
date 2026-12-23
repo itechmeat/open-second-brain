@@ -45,6 +45,7 @@ import { runMigration } from "./fixtures/migrate.ts";
 import { removeLegacy, rollback, runAutoLegacyRemoval } from "./fixtures/outcome.ts";
 import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
 import { UNDO_OPERATIONS } from "../../helpers/store-migration-operations.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -492,7 +493,7 @@ describe("the backup restore of a rollback", () => {
     const protectToOwner = Object.assign((path: string) => restricted.push(path) > 0, {
       warn: () => {},
     }) as unknown as OwnerProtection;
-    realRollback(a.vault, { ...UNDO_OPERATIONS, protectToOwner });
+    realRollback(a.vault, { at: migrationSite(), ...UNDO_OPERATIONS, protectToOwner });
     expect(restricted).toContain(join(a.vault, ".open-second-brain", "secrets"));
   });
 

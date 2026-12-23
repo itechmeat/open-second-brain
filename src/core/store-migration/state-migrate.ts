@@ -78,7 +78,6 @@ import {
   statfsSync,
   type Stats,
 } from "node:fs";
-import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { atomicWriteFileSync, FileDriftError } from "../fs-atomic.ts";
@@ -105,6 +104,8 @@ import {
   type StateSurfaceId,
 } from "../state/surfaces.ts";
 import { copyStateFile } from "./local-state.ts";
+import type { StatePlace } from "./place.ts";
+import { requireMembers, type PlatformDirsEnv } from "../paths/index.ts";
 
 // ----- Vocabularies ---------------------------------------------------------
 
@@ -245,6 +246,8 @@ export interface MigrationPlan {
 }
 
 export interface MigrationPlanInput extends StateInventoryInput {
+  /** This machine's folders: a move into the home folder itself is refused. */
+  readonly dirs: PlatformDirsEnv;
   /** Where the state is to be moved to. Created by the apply, never by the plan. */
   readonly destination: string;
   /** Timestamp the manifest records. Injected so a manifest is reproducible in tests. */
@@ -270,6 +273,7 @@ export interface MigrationPlanInput extends StateInventoryInput {
  * {@link applyStateMigration} accepts.
  */
 export function planStateMigration(input: MigrationPlanInput): MigrationPlan {
+  requireMembers(input, ["dirs"], "the plan of a state move");
   const source = resolve(input.vault);
   const destination = resolve(input.destination);
   // The vault-side paths: `o2b state migrate` moves the tree the vault
@@ -329,7 +333,7 @@ export function planStateMigration(input: MigrationPlanInput): MigrationPlan {
   entries.sort((a, b) => (a.relative_path < b.relative_path ? -1 : 1));
   const totalBytes = entries.reduce((sum, entry) => sum + entry.bytes, 0);
 
-  refusals.push(...reservedNamespaceRefusals(source, destination));
+  refusals.push(...reservedNamespaceRefusals(source, destination, input.dirs.home));
   const occupied = destinationRefusal(destination);
   if (occupied !== null) refusals.push(occupied);
   const space = spaceRefusal(destination, totalBytes, input.freeBytesAt ?? freeBytesAt);
@@ -641,7 +645,11 @@ function specialFileKind(stat: Stats): string {
  * that matters and outside it by every string test - the whole state tree
  * landed in the vault it was being migrated out of, with `refusals: []`.
  */
-function reservedNamespaceRefusals(source: string, destination: string): MigrationRefusal[] {
+function reservedNamespaceRefusals(
+  source: string,
+  destination: string,
+  home: string,
+): MigrationRefusal[] {
   const out: MigrationRefusal[] = [];
   const realSource = realPath(source);
   const realDestination = realPath(destination);
@@ -678,7 +686,7 @@ function reservedNamespaceRefusals(source: string, destination: string): Migrati
         "indistinguishable from everything else there",
     );
   }
-  if (realDestination === realPath(homedir())) {
+  if (realDestination === realPath(home)) {
     push(
       `the home directory itself (${destination})`,
       "name a subdirectory of the home directory instead, so the state stays one tree an " +
@@ -915,13 +923,15 @@ export function stateRollbackCommand(
 export function applyStateMigration(
   plan: MigrationPlan,
   owner: OwnerCopies,
+  at: StatePlace,
   config: string | null = null,
 ): MigrationResult {
   requireOwnerCopies(owner);
+  requireMembers(at, ["dirs"], "the state move");
   // Moving the per-vault state out is a write into it: refused while a store
   // migration of the vault holds this machine's gate (it is moving the same
   // state into the store).
-  assertNoMigrationInProgress(plan.source);
+  assertNoMigrationInProgress(plan.source, at.dirs);
   if (plan.refusals.length > 0) {
     throw new StateMigrationError(
       `refusing to migrate: ${plan.refusals.length} check(s) failed - ` +
@@ -1621,9 +1631,14 @@ export interface RollbackResult {
  * from either half. An incomplete rollback keeps it, because the refused
  * entries are still the only record of where those bytes came from.
  */
-export function applyStateRollback(plan: RollbackPlan, owner: OwnerCopies): RollbackResult {
+export function applyStateRollback(
+  plan: RollbackPlan,
+  owner: OwnerCopies,
+  at: StatePlace,
+): RollbackResult {
   requireOwnerCopies(owner);
-  assertNoMigrationInProgress(plan.source);
+  requireMembers(at, ["dirs"], "the rollback of a state move");
+  assertNoMigrationInProgress(plan.source, at.dirs);
   refuseSharedRoot(plan.source, plan.destination);
   const restored: string[] = [];
   const refused: RollbackRefusal[] = [...plan.refusals];

@@ -34,6 +34,7 @@ import {
   staleHandle,
   type OldDefaultMachine,
 } from "./fixtures/old-default-store.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -50,7 +51,7 @@ function movedWithLateLine(): { newShard: () => string } {
   machine = machineOnOldDefault();
   const { a } = machine;
   staleHandle(a);
-  expect(relocateStore().kind).toBe("relocated");
+  expect(relocateStore({ place: migrationSite() }).kind).toBe("relocated");
   const old = ownEventsShard(a.externalStore);
   appendFileSync(old, lateLine(old, LATE));
   return { newShard: () => ownEventsShard(a.vaultStore) };
@@ -71,18 +72,18 @@ describe("the late-write carry", () => {
       // A second carry runs in full while the first one waits for the shard lock.
       if (!nested && target.includes(`${STORE_LOCKS_DIR}`) && target.includes("events")) {
         nested = true;
-        carryLateWrites();
+        carryLateWrites(migrationSite());
       }
       return real(target, fn, budget);
     }) as typeof real);
     try {
-      carryLateWrites();
+      carryLateWrites(migrationSite());
     } finally {
       spy.mockRestore();
     }
     expect(nested).toBe(true);
     expect(copiesOfLate(newShard())).toBe(1);
-    expect(lateWritesPending()).toBe(false);
+    expect(lateWritesPending(migrationSite())).toBe(false);
   });
 
   test("a carry stopped between its append and its offset is finished without a duplicate", () => {
@@ -97,24 +98,24 @@ describe("the late-write carry", () => {
       return real(path, data, opts);
     }) as typeof real);
     try {
-      expect(() => carryLateWrites()).toThrow("crash before the offset");
+      expect(() => carryLateWrites(migrationSite())).toThrow("crash before the offset");
     } finally {
       spy.mockRestore();
     }
     expect(copiesOfLate(newShard())).toBe(1);
-    expect(carryLateWrites().carried).toBe(1);
+    expect(carryLateWrites(migrationSite()).carried).toBe(1);
     expect(copiesOfLate(newShard())).toBe(1);
-    expect(lateWritesPending()).toBe(false);
+    expect(lateWritesPending(migrationSite())).toBe(false);
   });
 
   test("a line torn by a crash that nothing follows owes no carry", () => {
     machine = machineOnOldDefault();
     const { a } = machine;
     staleHandle(a);
-    expect(relocateStore().kind).toBe("relocated");
+    expect(relocateStore({ place: migrationSite() }).kind).toBe("relocated");
     const old = ownEventsShard(a.externalStore);
     appendFileSync(old, lateLine(old, LATE).slice(0, 30));
-    expect(lateWritesPending()).toBe(false);
+    expect(lateWritesPending(migrationSite())).toBe(false);
   });
 
   test("a carry cut short before the newline of its last line finishes that line, once", () => {
@@ -123,7 +124,7 @@ describe("the late-write carry", () => {
     const old = ownEventsShard(machine!.a.externalStore);
     const line = readFileSync(old, "utf8").trimEnd().split("\n").at(-1)!;
     appendFileSync(newShard(), line);
-    expect(carryLateWrites().carried).toBe(1);
+    expect(carryLateWrites(migrationSite()).carried).toBe(1);
     const text = readFileSync(newShard(), "utf8");
     expect(copiesOfLate(newShard())).toBe(1);
     expect(text.endsWith("\n")).toBe(true);
@@ -138,17 +139,17 @@ describe("the late-write carry", () => {
   test("a carried line a sync took back out of the vault folder is carried again, once", () => {
     const { newShard } = movedWithLateLine();
     const before = readFileSync(newShard());
-    expect(carryLateWrites()).toEqual({ carried: 1, waiting: 0 });
+    expect(carryLateWrites(migrationSite())).toEqual({ carried: 1, waiting: 0 });
     expect(copiesOfLate(newShard())).toBe(1);
     // A sync puts back the vault folder's shard as it was before the carry.
     writeFileSync(newShard(), before);
     expect(copiesOfLate(newShard())).toBe(0);
-    expect(lateWritesPending()).toBe(true);
-    expect(carryLateWrites()).toEqual({ carried: 1, waiting: 0 });
+    expect(lateWritesPending(migrationSite())).toBe(true);
+    expect(carryLateWrites(migrationSite())).toEqual({ carried: 1, waiting: 0 });
     expect(copiesOfLate(newShard())).toBe(1);
     // Nothing more is owed, and a further run appends nothing.
-    expect(lateWritesPending()).toBe(false);
-    carryLateWrites();
+    expect(lateWritesPending(migrationSite())).toBe(false);
+    carryLateWrites(migrationSite());
     expect(copiesOfLate(newShard())).toBe(1);
   });
 
@@ -156,7 +157,7 @@ describe("the late-write carry", () => {
     machine = machineOnOldDefault();
     const { a } = machine;
     staleHandle(a);
-    expect(relocateStore().kind).toBe("relocated");
+    expect(relocateStore({ place: migrationSite() }).kind).toBe("relocated");
     const text = `a late blob ${"x".repeat(512)}`;
     const sha = sha256Hex(text);
     const old = blobPath(join(a.externalStore, "shared"), sha);
@@ -166,13 +167,13 @@ describe("the late-write carry", () => {
     // The sync delivered only part of it under its name.
     mkdirSync(join(there, ".."), { recursive: true });
     writeFileSync(there, text.slice(0, 20));
-    expect(carryLateWrites()).toEqual({ carried: 1, waiting: 0 });
+    expect(carryLateWrites(migrationSite())).toEqual({ carried: 1, waiting: 0 });
     expect(readFileSync(there, "utf8")).toBe(text);
-    expect(lateWritesPending()).toBe(false);
+    expect(lateWritesPending(migrationSite())).toBe(false);
     // Cut short again by a sync: owed again, and repaired.
     truncateSync(there, 20);
-    expect(lateWritesPending()).toBe(true);
-    expect(carryLateWrites()).toEqual({ carried: 1, waiting: 0 });
+    expect(lateWritesPending(migrationSite())).toBe(true);
+    expect(carryLateWrites(migrationSite())).toEqual({ carried: 1, waiting: 0 });
     expect(readFileSync(there, "utf8")).toBe(text);
   });
 
@@ -182,12 +183,12 @@ describe("the late-write carry", () => {
     const identity = join(a.vaultStore, "shared", "store.json");
     const aside = join(a.home, "shared-store.json");
     renameSync(identity, aside);
-    expect(carryLateWrites()).toEqual({ carried: 0, waiting: 1 });
+    expect(carryLateWrites(migrationSite())).toEqual({ carried: 0, waiting: 1 });
     expect(copiesOfLate(newShard())).toBe(0);
-    expect(lateWritesPending()).toBe(true);
+    expect(lateWritesPending(migrationSite())).toBe(true);
     // The partition is back: the next run carries the line, once.
     copyFileSync(aside, identity);
-    expect(carryLateWrites()).toEqual({ carried: 1, waiting: 0 });
+    expect(carryLateWrites(migrationSite())).toEqual({ carried: 1, waiting: 0 });
     expect(copiesOfLate(newShard())).toBe(1);
   });
 });

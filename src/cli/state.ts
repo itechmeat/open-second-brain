@@ -36,6 +36,7 @@ import { inventoryStateSurfaces, renderStateInventory } from "../core/state/surf
 import { parseFlags } from "./argparse.ts";
 import { readSingleLine } from "./brain/rollback-prompt.ts";
 import { requireVault, sortedReplacer } from "./helpers.ts";
+import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
 
 const USAGE = [
   "usage: o2b state status [--vault <dir>] [--config <file>] [--json]",
@@ -149,6 +150,7 @@ async function cmdStateMigrate(argv: ReadonlyArray<string>): Promise<number> {
       destination,
       env: process.env,
       config: discoverConfig(configPath).data,
+      dirs: processDirsEnv(),
     });
   } catch (exc) {
     process.stderr.write(`error: state migrate could not plan: ${(exc as Error).message}\n`);
@@ -191,7 +193,12 @@ async function cmdStateMigrate(argv: ReadonlyArray<string>): Promise<number> {
 
   try {
     const { ownerCopies } = await import("./owner-copies.ts");
-    const result = applyStateMigration(plan, await ownerCopies(), namedConfig);
+    const result = applyStateMigration(
+      plan,
+      await ownerCopies(),
+      { dirs: processDirsEnv() },
+      namedConfig,
+    );
     if (asJson) {
       process.stdout.write(`${JSON.stringify({ plan, result }, sortedReplacer, 2)}\n`);
     } else {
@@ -295,7 +302,7 @@ async function cmdStateRollback(argv: ReadonlyArray<string>): Promise<number> {
 
   try {
     const { ownerCopies } = await import("./owner-copies.ts");
-    const result = applyStateRollback(plan, await ownerCopies());
+    const result = applyStateRollback(plan, await ownerCopies(), { dirs: processDirsEnv() });
     if (asJson) {
       process.stdout.write(`${JSON.stringify({ plan, result }, sortedReplacer, 2)}\n`);
     } else {

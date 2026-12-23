@@ -43,6 +43,8 @@ import type { BoardPageStep, PulseViewOperations } from "../pulse/view-operation
 import { requirePulseViewOperations } from "../pulse/view-operations.ts";
 import { runViewPass, type ViewPassReport } from "./render.ts";
 import { resolveViewTarget } from "./target.ts";
+import { processFacts } from "../runtime/process-identity.ts";
+import { processDirsEnv } from "../runtime/platform-dirs.ts";
 
 /** What started the pass. */
 export type AutoViewTrigger = "dream" | "session-start" | "worker";
@@ -156,6 +158,7 @@ export function runAutoViewPass(options: AutoViewOptions): AutoViewResult | null
       store,
       vault,
       agent,
+      at: { dirs: processDirsEnv(), ...processFacts() },
       vaultId: vault === null ? null : (readVaultIdentity(vault)?.vault_id ?? null),
       trigger: options.trigger,
       preferenceText,

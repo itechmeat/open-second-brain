@@ -39,6 +39,7 @@ import { makeLegacyVault, type LegacyVaultFixture } from "./fixtures/legacy-vaul
 import { runMigration } from "./fixtures/migrate.ts";
 import { rollback } from "./fixtures/outcome.ts";
 import { MIGRATION_HOST, OWNER_COPIES } from "../../helpers/store-migration-operations.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -65,8 +66,15 @@ function moved(prepare?: (vault: string) => void): {
   prepare?.(legacy.vault);
   const destination = join(legacy.parent, "deep", "destination");
   applyStateMigration(
-    planStateMigration({ vault: legacy.vault, destination, env: {}, config: {} }),
+    planStateMigration({
+      dirs: migrationSite().dirs,
+      vault: legacy.vault,
+      destination,
+      env: {},
+      config: {},
+    }),
     OWNER_COPIES,
+    migrationSite(),
   );
   return { vault: legacy.vault, parent: legacy.parent, destination };
 }
@@ -108,7 +116,11 @@ describe("a state rollback", () => {
     mkdirSync(root, { recursive: true });
     symlinkSync(outside, join(root, "secrets"));
     symlinkSync(join(outside, "planted.sqlite"), join(root, "brain.sqlite"));
-    const result = applyStateRollback(planStateRollback({ destination }), OWNER_COPIES);
+    const result = applyStateRollback(
+      planStateRollback({ destination }),
+      OWNER_COPIES,
+      migrationSite(),
+    );
     expect(readdirSync(outside)).toEqual([]);
     const refused = result.refused.filter((r) => r.code === "leads_outside");
     expect(refused.map((r) => r.relative_path)).toEqual(
@@ -119,7 +131,11 @@ describe("a state rollback", () => {
     // With the links gone, the same command restores what it left.
     rmSync(join(root, "secrets"));
     rmSync(join(root, "brain.sqlite"));
-    const again = applyStateRollback(planStateRollback({ destination }), OWNER_COPIES);
+    const again = applyStateRollback(
+      planStateRollback({ destination }),
+      OWNER_COPIES,
+      migrationSite(),
+    );
     expect(again.restored).toContain(`${SECRETS}/keyfile`);
   });
 
@@ -130,7 +146,7 @@ describe("a state rollback", () => {
     const plan = planStateRollback({ destination });
     mkdirSync(join(vault, ".open-second-brain"), { recursive: true });
     symlinkSync(outside, join(vault, SECRETS));
-    const result = applyStateRollback(plan, OWNER_COPIES);
+    const result = applyStateRollback(plan, OWNER_COPIES, migrationSite());
     expect(readdirSync(outside)).toEqual([]);
     expect(result.manifest_removed).toBe(false);
   });
@@ -140,7 +156,7 @@ describe("a state rollback", () => {
     const outside = join(parent, "outside");
     renameSync(join(destination, SECRETS), outside);
     symlinkSync(outside, join(destination, SECRETS));
-    applyStateRollback(planStateRollback({ destination }), OWNER_COPIES);
+    applyStateRollback(planStateRollback({ destination }), OWNER_COPIES, migrationSite());
     expect(existsSync(join(outside, "keyfile"))).toBe(true);
   });
 
@@ -151,7 +167,7 @@ describe("a state rollback", () => {
     });
     expect(mode(join(destination, SECRETS))).toBe(0o700);
     expect(mode(join(destination, SECRETS, "keyfile"))).toBe(0o600);
-    applyStateRollback(planStateRollback({ destination }), OWNER_COPIES);
+    applyStateRollback(planStateRollback({ destination }), OWNER_COPIES, migrationSite());
     expect(mode(join(vault, SECRETS))).toBe(0o700);
     expect(mode(join(vault, SECRETS, "keyfile"))).toBe(0o600);
   });
@@ -175,17 +191,25 @@ describe("a state rollback", () => {
     const { vault } = legacy;
     const destination = join(legacy.parent, "destination");
     const there = watched(() => true);
-    applyStateMigration(planStateMigration({ vault, destination, env: {}, config: {} }), {
-      ...OWNER_COPIES,
-      protectToOwner: there.protect,
-    });
+    applyStateMigration(
+      planStateMigration({ dirs: migrationSite().dirs, vault, destination, env: {}, config: {} }),
+      {
+        ...OWNER_COPIES,
+        protectToOwner: there.protect,
+      },
+      migrationSite(),
+    );
     expect(there.calls).toContainEqual({ folder: join(destination, SECRETS), held: [] });
     expect(existsSync(join(destination, SECRETS, "keyfile"))).toBe(true);
     const back = watched(() => true);
-    applyStateRollback(planStateRollback({ destination }), {
-      ...OWNER_COPIES,
-      protectToOwner: back.protect,
-    });
+    applyStateRollback(
+      planStateRollback({ destination }),
+      {
+        ...OWNER_COPIES,
+        protectToOwner: back.protect,
+      },
+      migrationSite(),
+    );
     expect(back.calls).toContainEqual({ folder: join(vault, SECRETS), held: [] });
     expect(existsSync(join(vault, SECRETS, "keyfile"))).toBe(true);
   });
@@ -195,9 +219,15 @@ describe("a state rollback", () => {
     const { vault } = legacy;
     const destination = join(legacy.parent, "destination");
     const none = watched((folder) => !folder.endsWith("secrets"));
-    const plan = planStateMigration({ vault, destination, env: {}, config: {} });
+    const plan = planStateMigration({
+      dirs: migrationSite().dirs,
+      vault,
+      destination,
+      env: {},
+      config: {},
+    });
     expect(() =>
-      applyStateMigration(plan, { ...OWNER_COPIES, protectToOwner: none.protect }),
+      applyStateMigration(plan, { ...OWNER_COPIES, protectToOwner: none.protect }, migrationSite()),
     ).toThrow(/could not be restricted/);
     expect(existsSync(join(destination, SECRETS, "keyfile"))).toBe(false);
     expect(existsSync(join(vault, SECRETS, "keyfile"))).toBe(true);
@@ -206,8 +236,14 @@ describe("a state rollback", () => {
   test("a move without an owner protection is refused before it starts", () => {
     legacy = makeLegacyVault("o2b-restore-paths-");
     const destination = join(legacy.parent, "destination");
-    const plan = planStateMigration({ vault: legacy.vault, destination, env: {}, config: {} });
-    expect(() => applyStateMigration(plan, undefined as never)).toThrow(
+    const plan = planStateMigration({
+      dirs: migrationSite().dirs,
+      vault: legacy.vault,
+      destination,
+      env: {},
+      config: {},
+    });
+    expect(() => applyStateMigration(plan, undefined as never, migrationSite())).toThrow(
       /owner protection is required/,
     );
     expect(existsSync(destination)).toBe(false);

@@ -13,7 +13,6 @@
 
 import { storeNotArrivedText } from "./store-wait.ts";
 import { describeSelfHealUpgradeLock, readSelfHealUpgradeLock } from "./upgrade-state.ts";
-import { autoStoreMigrationSetting, describeAutoStoreMigrationProblem } from "../config.ts";
 import {
   MIGRATE_STORE_COMMAND,
   type MigrationAvailability,
@@ -50,6 +49,8 @@ import {
   AUTO_MIGRATION_WAIT_RECHECK_MS,
   autoMigrationWaitStillFresh,
 } from "./auto-state.ts";
+import type { GatherPlace, MigrationSite, StatePlace } from "./place.ts";
+import { requireMembers } from "../paths/index.ts";
 
 /** The doctor, the status block and the upgrade plan can afford the exact check. */
 const EXACT = { judge: AUTO_MIGRATION_LOCK_JUDGE.exact };
@@ -110,9 +111,13 @@ export interface AutoMigrationReport {
   readonly waitsFor: string | null;
 }
 
+/** What a report reads this machine with. */
+export type ReportPlace = GatherPlace & Pick<MigrationSite, "stateRoot" | "hostName">;
+
 export interface AutoMigrationReportSource {
   readonly vault: string;
-  readonly configPath?: string | undefined;
+  /** This machine, and the looks at the processes its claims name. */
+  readonly at: ReportPlace;
   /** The caller's own availability answer, so the probe is paid once. */
   readonly availability?: MigrationAvailability;
   /** Clock for the lock staleness and the cooldown; defaults to wall clock. */
@@ -143,7 +148,7 @@ function report(
 export const VAULT_BINDING_REPAIR_COMMAND = "o2b init --vault";
 
 /** What a report is worded from besides the decision: plain data, read by {@link autoMigrationReport}. */
-export interface ReportFacts {
+export interface ReportFacts extends StatePlace {
   readonly now: Date;
   /** This device writes to the store only. */
   readonly switched: boolean;
@@ -200,16 +205,19 @@ export interface ReportFacts {
 
 /** The report for `vault` on this machine. Never throws on a missing file. */
 export function autoMigrationReport(source: AutoMigrationReportSource): AutoMigrationReport {
+  const { at } = source;
+  requireMembers(at, ["stateRoot", "hostName"], "the report of the automatic store migration");
   const now = source.now ?? new Date();
   const g = gatherGate({
     vault: source.vault,
-    configPath: source.configPath,
+    at,
     asker: "worker",
     now,
     ...(source.availability !== undefined ? { availability: source.availability } : {}),
   });
   const availability = g.context.availability!;
   return reportOf(g.decision, {
+    dirs: at.dirs,
     now,
     switched: g.state.switched,
     interrupted: g.state.switched && g.state.run?.phase === "in-progress",
@@ -219,11 +227,11 @@ export function autoMigrationReport(source: AutoMigrationReportSource): AutoMigr
     nextCommands: availability.nextCommands,
     error: availability.error,
     storeAbsent: availability.storeExists === false,
-    running: readAutoMigrationRunning(source.vault, now, EXACT),
-    lostWorker: lostWorkerText(source.vault, now),
-    failure: readAutoMigrationFailure(source.vault),
-    waiting: readAutoMigrationWaiting(source.vault),
-    settingProblem: describeAutoStoreMigrationProblem(autoStoreMigrationSetting(source.configPath)),
+    running: readAutoMigrationRunning(source.vault, at, now, EXACT),
+    lostWorker: lostWorkerText(source.vault, at, now),
+    failure: readAutoMigrationFailure(source.vault, at),
+    waiting: readAutoMigrationWaiting(source.vault, at),
+    settingProblem: at.autoMigration().problem,
     stoppedGate: stoppedGateOf(g),
     switchFinished: switchProvenFinished(g.state.switched, g.state.run),
     rollbackPending:
@@ -232,15 +240,15 @@ export function autoMigrationReport(source: AutoMigrationReportSource): AutoMigr
       g.state.run?.phase === "rolled-back"
         ? null
         : g.state.rollback,
-    progress: runProgress(g.context.own),
-    upgradeLock: upgradeLockText(source.vault, now),
+    progress: runProgress(g.context.own, at),
+    upgradeLock: upgradeLockText(source.vault, at, now),
   });
 }
 
 /** The live upgrade holding the migration off on `vault`, as one sentence, or null. */
-function upgradeLockText(vault: string, now: Date): string | null {
+function upgradeLockText(vault: string, at: ReportPlace, now: Date): string | null {
   try {
-    const holder = readSelfHealUpgradeLock(vault, now);
+    const holder = readSelfHealUpgradeLock(vault, at, now);
     return holder.kind === "here" ? describeSelfHealUpgradeLock(holder) : null;
   } catch {
     return null;
@@ -248,28 +256,28 @@ function upgradeLockText(vault: string, now: Date): string | null {
 }
 
 /** The lost worker's sentence for `vault`, or null (read judged exactly). */
-function lostWorkerText(vault: string, now: Date): string | null {
-  const lost = readLostAutoMigrationWorker(vault, now, EXACT);
-  return lost === null ? null : describeLostAutoMigrationWorker(vault, lost, null);
+function lostWorkerText(vault: string, at: ReportPlace, now: Date): string | null {
+  const lost = readLostAutoMigrationWorker(vault, at, now, EXACT);
+  return lost === null ? null : describeLostAutoMigrationWorker(vault, at, lost, null);
 }
 
 /** A worker that exited before it started, before any start recorded it. */
-function lostWorkerReport(text: string): AutoMigrationReport {
+function lostWorkerReport(text: string, at: StatePlace): AutoMigrationReport {
   return report(AUTO_MIGRATION_STATE.failed, {
     automatic: true,
-    message: `${reportableText(text)}; run \`${MIGRATE_STORE_COMMAND}\` to run it yourself`,
+    message: `${reportableText(text, at)}; run \`${MIGRATE_STORE_COMMAND}\` to run it yourself`,
     nextStart: "records this as a failed attempt and starts nothing until its cooldown has run out",
     manualCommand: MIGRATE_STORE_COMMAND,
-    error: reportableText(text),
+    error: reportableText(text, at),
   });
 }
 
 /** The progress file of this device's run in progress, or null. */
-function runProgress(own: OwnMigrationRunRead): MigrationGateProgress | null {
+function runProgress(own: OwnMigrationRunRead, at: StatePlace): MigrationGateProgress | null {
   if (own.kind !== "run" || own.run.state.kind !== "state") return null;
   const state = own.run.state.state;
   if (state.phase !== "in-progress") return null;
-  return readMigrationGateProgress(state.run_id);
+  return readMigrationGateProgress(state.run_id, at.dirs);
 }
 
 /** A path as one shell argument: quoted when it holds a space or a shell character. */
@@ -433,7 +441,7 @@ function failedReport(
 ): AutoMigrationReport {
   return report(AUTO_MIGRATION_STATE.failed, {
     automatic,
-    message: describeAutoMigrationFailure(failure),
+    message: describeAutoMigrationFailure(failure, f),
     nextStart:
       nextStart ??
       (autoMigrationBackoffActive(failure, f.now)
@@ -510,9 +518,9 @@ function decisionReport(d: GateDecision, f: ReportFacts): AutoMigrationReport {
       }
       if (f.waiting !== null) return waitingReport(f, f.waiting, "tries again");
       if (f.failure !== null) return failedReport(f, f.failure, true, "tries again");
-      if (f.lostWorker != null) return lostWorkerReport(f.lostWorker);
+      if (f.lostWorker != null) return lostWorkerReport(f.lostWorker, f);
       if (f.upgradeLock != null) {
-        const waitsFor = `this machine's managed-file upgrade to end: ${reportableText(f.upgradeLock)}`;
+        const waitsFor = `this machine's managed-file upgrade to end: ${reportableText(f.upgradeLock, f)}`;
         return report(AUTO_MIGRATION_STATE.pending, {
           automatic: true,
           waitsFor,
@@ -668,7 +676,7 @@ function noneReport(why: GateNone, f: ReportFacts, manual: string | null): AutoM
       // retries it any more, and the manual command is what is left.
       if (f.failure !== null) {
         return report(AUTO_MIGRATION_STATE.failed, {
-          message: describeAutoMigrationFailure(f.failure, { retries: false }),
+          message: describeAutoMigrationFailure(f.failure, f, { retries: false }),
           nextStart: off,
           manualCommand: f.failure.manualCommand,
           error: f.failure.error,
@@ -680,11 +688,11 @@ function noneReport(why: GateNone, f: ReportFacts, manual: string | null): AutoM
       if (f.lostWorker != null) {
         return report(AUTO_MIGRATION_STATE.failed, {
           message:
-            `${reportableText(f.lostWorker)}; no start runs the migration again while the ` +
+            `${reportableText(f.lostWorker, f)}; no start runs the migration again while the ` +
             `automatic migration is off: run \`${MIGRATE_STORE_COMMAND}\` to run it yourself`,
           nextStart: off,
           manualCommand: MIGRATE_STORE_COMMAND,
-          error: reportableText(f.lostWorker),
+          error: reportableText(f.lostWorker, f),
           settingProblem: f.settingProblem,
         });
       }

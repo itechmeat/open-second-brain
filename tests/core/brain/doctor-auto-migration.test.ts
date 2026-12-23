@@ -32,6 +32,7 @@ import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { searchMembers } from "../../helpers/search-members.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 const AUTO_ENV = "OPEN_SECOND_BRAIN_AUTO_STORE_MIGRATION";
 const ENV_KEYS = [
@@ -123,17 +124,17 @@ describe("the doctor's migration finding", () => {
 
   test("a running worker is named, with its process", () => {
     const claimedAt = new Date();
-    const token = claimAutoMigrationLock(vault, claimedAt);
+    const token = claimAutoMigrationLock(vault, migrationSite(), claimedAt);
     try {
       const found = codes(claimedAt).all.find((i) => i.code === MIGRATION_AVAILABLE_CODE);
       expect(found?.message).toContain(`process ${process.pid}`);
     } finally {
-      releaseAutoMigrationLock(vault, token!);
+      releaseAutoMigrationLock(vault, migrationSite(), token!);
     }
   });
 
   test("a recorded failure is a warning with the reason and the manual command", () => {
-    recordAutoMigrationFailure(vault, "the disk is full", {
+    recordAutoMigrationFailure(vault, migrationSite(), "the disk is full", {
       manualCommand: "o2b brain migrate-store",
       now: NOW,
     });

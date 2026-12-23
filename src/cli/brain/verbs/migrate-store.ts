@@ -37,7 +37,11 @@ import {
 } from "../../../core/store-migration/migrate.ts";
 import { migrateStore, type MigrateStoreOutcome } from "../../../core/store-migration/outcome.ts";
 import { openRules } from "../../../core/rules/index.ts";
-import { removalOperations, storeMigrationHost } from "../../store-migration-host.ts";
+import {
+  removalOperations,
+  storeMigrationHost,
+  storeMigrationSite,
+} from "../../store-migration-host.ts";
 import type { SyncCopyReport } from "../../../core/store-migration/sync-leftovers.ts";
 import {
   clearAutoMigrationState,
@@ -128,7 +132,7 @@ export async function cmdBrainMigrateStore(argv: string[]): Promise<number> {
     // prints nothing (its streams are ignored). One exit for every way it
     // can end. Its stderr is the device-local worker log: kept to its tail
     // within this run.
-    boundStderrToLog(process.stderr, autoMigrationWorkerLogPath(vault));
+    boundStderrToLog(process.stderr, autoMigrationWorkerLogPath(vault, storeMigrationSite(config)));
     // The log says what the worker did, not only how it crashed: its start,
     // each step with its time, and its outcome.
     const began = performance.now();
@@ -138,7 +142,7 @@ export async function cmdBrainMigrateStore(argv: string[]): Promise<number> {
     const outcome = runAutoStoreMigration(vault, {
       host: await storeMigrationHost(),
       lockToken: autoToken,
-      configPath: config,
+      at: storeMigrationSite(config),
       progress: workerLogLine,
     });
     workerLogLine(describeAutoWorkerOutcome(outcome, performance.now() - began));
@@ -154,7 +158,7 @@ export async function cmdBrainMigrateStore(argv: string[]): Promise<number> {
     // A manual run while the automatic worker holds the vault: say so
     // and exit, before a second migration starts. The dry run stays
     // available: it reads and writes nothing anywhere.
-    const running = readAutoMigrationRunning(vault, new Date(), {
+    const running = readAutoMigrationRunning(vault, storeMigrationSite(config), new Date(), {
       judge: AUTO_MIGRATION_LOCK_JUDGE.exact,
     });
     if (running !== null) {
@@ -203,7 +207,12 @@ async function migrate(
 ): Promise<number> {
   let outcome: MigrateStoreOutcome;
   try {
-    outcome = migrateStore(vault, { host: await storeMigrationHost(), resume, configPath, waitMs });
+    outcome = migrateStore(vault, {
+      host: await storeMigrationHost(),
+      resume,
+      at: storeMigrationSite(configPath),
+      waitMs,
+    });
   } catch (exc) {
     if (exc instanceof MigrationRefusedError) {
       process.stderr.write(`error: ${exc.message}\n`);
@@ -216,7 +225,7 @@ async function migrate(
     // recorded (a failure, a waiting state, an attempt that did not
     // report): none of it applies any more.
     try {
-      clearAutoMigrationState(vault);
+      clearAutoMigrationState(vault, storeMigrationSite(configPath));
     } catch {
       // the next start clears it
     }
@@ -575,7 +584,7 @@ async function afterSwitch(
   view();
   try {
     runAutoLegacyRemoval(vault, {
-      configPath,
+      at: storeMigrationSite(configPath),
       ...operations,
       progress: log,
     });

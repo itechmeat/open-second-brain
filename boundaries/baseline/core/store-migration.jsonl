@@ -1,5 +1,3 @@
-{"rule":"C2","file":"src/core/store-migration/auto-state.ts","count":3}
-{"rule":"C2","file":"src/core/store-migration/state-migrate.ts","count":1}
 {"rule":"D1","file":"src/core/store-migration/dry-run.ts","target":"src/core/search/brain-store/constants.ts"}
 {"rule":"D1","file":"src/core/store-migration/dry-run.ts","target":"src/core/search/index-estimate.ts"}
 {"rule":"D1","file":"src/core/store-migration/legacy-claims.ts","target":"src/core/search/store-family.ts"}

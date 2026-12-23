@@ -79,6 +79,7 @@ import * as autoTransitionModule from "../../../src/core/store-migration/auto-tr
 import type { MigrationOptions } from "../../../src/core/store-migration/migrate.ts";
 import type { Trace, Json } from "./trace-files.ts";
 import { MIGRATION_HOST, UNDO_OPERATIONS } from "../../helpers/store-migration-operations.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 export { migrateModule, outcomeModule, rollbackModule, removalModule, autoTransitionModule };
 
@@ -108,7 +109,7 @@ export function migrationOptions(
 ): MigrationOptions {
   return {
     ...FAST,
-    configPath,
+    at: migrationSite(configPath),
     agent: "t",
     host: MIGRATION_HOST,
     ...extra,
@@ -140,7 +141,7 @@ export function rollbackEntry(
   } = {},
 ): rollbackModule.RollbackResult {
   return outcomeModule.rollback(vault, {
-    configPath,
+    at: migrationSite(configPath),
     ...UNDO_OPERATIONS,
     agent: "t",
     ...(extra.hooks !== undefined ? { hooks: extra.hooks } : {}),
@@ -154,7 +155,7 @@ export function removeLegacyEntry(
   extra: { readonly force?: boolean; readonly now?: Date } = {},
 ): removalModule.RemovalResult {
   return outcomeModule.removeLegacy(vault, {
-    configPath,
+    at: migrationSite(configPath),
     ...UNDO_OPERATIONS,
     agent: "t",
     ...(extra.force === true ? { force: true } : {}),
@@ -173,6 +174,7 @@ export function autoTransitionEntry(
   } = {},
 ): autoTransitionModule.AutoTransitionResult {
   return autoTransitionModule.runAutoTransition({
+    at: migrationSite(),
     store,
     vault,
     agent: options.agent ?? "t",
@@ -530,7 +532,7 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
               }),
             );
           } else {
-            holdGateFor(b.vault, "migrate-live");
+            holdGateFor(b.vault, migrationSite(), "migrate-live");
           }
           context = { lastAttemptRunning: false, refused: false, released: false };
         }
@@ -539,7 +541,7 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
         {
           const b = makeSandbox("o2b-sm-runner-", { withStore: false });
           sandbox = b;
-          holdGateFor(b.vault, "migrate-first");
+          holdGateFor(b.vault, migrationSite(), "migrate-first");
           if (initial === "dead") crashGate("dies");
           context = { firstWasRunning: false, refused: false };
         }
@@ -572,7 +574,7 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
               updated_at: now,
               backed_up: false,
             });
-            holdGateFor(b.vault, "migrate-other");
+            holdGateFor(b.vault, migrationSite(), "migrate-other");
           }
           context = { secondRefused: false };
         }
@@ -691,7 +693,7 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
           sandbox = b;
           b.write(TINY_LOG, logRow(1));
           runMigrationEntry(b.vault, b.configPath);
-          if (initial === "busy") holdGateFor(b.vault, "migrate-busy");
+          if (initial === "busy") holdGateFor(b.vault, migrationSite(), "migrate-busy");
           context = {
             row1Baseline: countRowsInLog(b.vault, "row 1"),
             refused: false,
@@ -762,7 +764,7 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
             processStartIdentity(gate!.pid) === gate!.started;
           context["lastAttemptRunning"] = running;
           try {
-            const result = forceReleaseGate();
+            const result = forceReleaseGate(migrationSite());
             context["refused"] = false;
             context["released"] = result.kind !== "none";
           } catch (error) {
@@ -795,9 +797,9 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
           context["firstWasRunning"] = kind === "migrate" && mayRun;
           try {
             if (choice === "rollback") {
-              holdGateFor(b.vault, "rollback-second");
+              holdGateFor(b.vault, migrationSite(), "rollback-second");
             } else {
-              holdGateFor(b.vault, "remove-legacy-second", {
+              holdGateFor(b.vault, migrationSite(), "remove-legacy-second", {
                 takeOver: (held) => held.startsWith(REMOVAL_RUN_PREFIX),
               });
             }

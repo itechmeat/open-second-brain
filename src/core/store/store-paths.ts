@@ -28,7 +28,17 @@
 import { existsSync, lstatSync, statSync } from "node:fs";
 import { isAbsolute, join, normalize, posix, resolve, win32 } from "node:path";
 
-import { defaultConfigPath, discoverConfig, resolveVault } from "../config.ts";
+import {
+  autoLegacyRemovalSetting,
+  autoStoreMigrationSetting,
+  defaultConfigPath,
+  describeAutoStoreMigrationProblem,
+  discoverConfig,
+  readDeviceId,
+  resolveAgentName,
+  resolveDeviceId,
+  resolveVault,
+} from "../config.ts";
 import { isPathInside, isPathInsideResolved, resolveLinks, stampKey } from "../fs/index.ts";
 
 export { isPathInside, isPathInsideResolved };
@@ -41,6 +51,7 @@ import {
 } from "../runtime/platform-dirs.ts";
 import {
   DUAL_WRITE_STATUS_FILE,
+  FALLBACK_AGENT_NAME,
   STORE_IDENTITY_FILE,
   STORE_PARTITIONS,
   STORE_RELOCATED_FILE,
@@ -365,6 +376,64 @@ export function resolveConfiguredStoreRoot(
     configPath: path,
     vault: vault === undefined ? resolveVault(path) : vault,
   });
+}
+
+/**
+ * This machine as an operation on its store takes it from its caller: the
+ * folders, and what the machine config and the environment say. What a run
+ * can change (it writes the device id on first use, creates the store,
+ * edits the config) is a function, asked at the moment it is needed.
+ */
+export interface MachinePlace {
+  /** The platform, the home folder and the environment every folder is derived from. */
+  readonly dirs: PlatformDirsEnv;
+  /** The machine config. */
+  readonly configPath: string;
+  /** The configured vault, or null. */
+  readonly vault: () => string | null;
+  /** The device id records are written under, made on first use; `""` when the machine has none. */
+  readonly device: () => string;
+  /** The device id as it is recorded, or null. Writes nothing. */
+  readonly recordedDevice: () => string | null;
+  /** The agent records are written under. */
+  readonly agent: () => string;
+  /** The store root of the configured vault, or of `vault` when it is named. */
+  readonly storeLocation: (vault?: string | null) => ResolvedStoreRoot;
+  /** Whether the automatic migration may run, and why it is off when that is no plain opt-out. */
+  readonly autoMigration: () => { readonly enabled: boolean; readonly problem: string | null };
+  /** Whether the legacy tree may leave the vault on its own. */
+  readonly autoLegacyRemoval: () => boolean;
+}
+
+/** This process's machine, by the machine config at `configPath` (default: the resolved one). */
+export function machinePlace(configPath?: string): MachinePlace {
+  const dirs = processDirsEnv();
+  return {
+    dirs,
+    configPath: configPath ?? defaultConfigPath(),
+    vault: () => resolveVault(configPath),
+    device: () => {
+      try {
+        return resolveDeviceId();
+      } catch {
+        return "";
+      }
+    },
+    recordedDevice: () => readDeviceId(configPath),
+    agent: () => {
+      try {
+        return resolveAgentName(configPath);
+      } catch {
+        return FALLBACK_AGENT_NAME;
+      }
+    },
+    storeLocation: (vault) => resolveConfiguredStoreRoot(configPath, vault, dirs),
+    autoMigration: () => {
+      const setting = autoStoreMigrationSetting(configPath);
+      return { enabled: setting.enabled, problem: describeAutoStoreMigrationProblem(setting) };
+    },
+    autoLegacyRemoval: () => autoLegacyRemovalSetting(configPath).enabled,
+  };
 }
 
 /**

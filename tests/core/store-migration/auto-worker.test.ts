@@ -110,6 +110,7 @@ import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { searchMembers } from "../../helpers/search-members.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 const KILL_CHILD = join(import.meta.dir, "fixtures", "kill-child.ts");
 
@@ -191,8 +192,8 @@ describe("a clean automatic run", () => {
     expect(run.imported).toBeGreaterThan(0);
     expect(deviceSwitchedHere(bench.store(), BENCH_DEVICE)).toBe(true);
     // No failure and no waiting state left behind.
-    expect(readAutoMigrationFailure(bench.vault)).toBeNull();
-    expect(readAutoMigrationWaiting(bench.vault)).toBeNull();
+    expect(readAutoMigrationFailure(bench.vault, migrationSite())).toBeNull();
+    expect(readAutoMigrationWaiting(bench.vault, migrationSite())).toBeNull();
     // One metrics row for the attempt.
     const rows = listMetrics(bench.vault, { surface: AUTO_MIGRATION_SURFACE });
     expect(rows).toHaveLength(1);
@@ -205,7 +206,7 @@ describe("a clean automatic run", () => {
     ).toBe(true);
     // The one-time notice carries the snapshot and the rollback command.
     forgetMachineStateCache();
-    const notice = readAutoMigrationNotice(bench.vault);
+    const notice = readAutoMigrationNotice(bench.vault, migrationSite());
     expect(notice?.snapshot).toMatch(/^store-migration-/);
     expect(notice?.rollbackCommand).toBe("o2b brain migrate-store --rollback");
     // The legacy tree stays for machines still on an older release: its
@@ -251,7 +252,7 @@ describe("a clean automatic run", () => {
     expect(again.outcome).toBe(AUTO_MIGRATION_OUTCOME.notNeeded);
     // One place on every layout: nothing left there, and nothing of the
     // automatic migration in the vault either.
-    expect(existsSync(autoMigrationLockPath(bench.vault))).toBe(false);
+    expect(existsSync(autoMigrationLockPath(bench.vault, migrationSite()))).toBe(false);
     const derived = join(bench.vault, ".open-second-brain");
     const leftInVault = existsSync(derived)
       ? readdirSync(derived, { recursive: true }).filter((n) =>
@@ -259,7 +260,7 @@ describe("a clean automatic run", () => {
         )
       : [];
     expect(leftInVault).toEqual([]);
-    expect(existsSync(autoMigrationStatePath(bench.vault))).toBe(false);
+    expect(existsSync(autoMigrationStatePath(bench.vault, migrationSite()))).toBe(false);
     expect(listMetrics(bench.vault, { surface: AUTO_MIGRATION_SURFACE })).toHaveLength(rows);
     expect(bench.records()).toHaveLength(records);
   });
@@ -273,7 +274,7 @@ describe("the opt-out and the fresh install", () => {
 
     expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.disabled);
     expect(bench.records()).toHaveLength(0);
-    expect(existsSync(autoMigrationStatePath(bench.vault))).toBe(false);
+    expect(existsSync(autoMigrationStatePath(bench.vault, migrationSite()))).toBe(false);
   });
 
   test("a vault with no legacy data: the worker answers not needed and creates nothing", () => {
@@ -291,8 +292,8 @@ describe("the opt-out and the fresh install", () => {
       expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.notNeeded);
       // The worker never created a store, a lock or a state record.
       expect(existsSync(storeRoot)).toBe(false);
-      expect(existsSync(autoMigrationLockPath(vault))).toBe(false);
-      expect(existsSync(autoMigrationStatePath(vault))).toBe(false);
+      expect(existsSync(autoMigrationLockPath(vault, migrationSite()))).toBe(false);
+      expect(existsSync(autoMigrationStatePath(vault, migrationSite()))).toBe(false);
     } finally {
       if (savedStoreRoot === undefined) delete process.env[STORE_ROOT_ENV];
       else process.env[STORE_ROOT_ENV] = savedStoreRoot;
@@ -313,7 +314,7 @@ describe("the dry-run gate", () => {
     // Nothing was written: no store records, no switch.
     expect(bench.records()).toHaveLength(0);
     expect(deviceSwitchedHere(bench.store(), BENCH_DEVICE)).toBe(false);
-    const failure = readAutoMigrationFailure(bench.vault);
+    const failure = readAutoMigrationFailure(bench.vault, migrationSite());
     expect(failure?.state).toBe("failed");
     expect(failure?.error).toContain("no destination");
   });
@@ -347,7 +348,7 @@ describe("the failure points of an attempt", () => {
     expect(readMigrationGate()).toBeNull();
     expect(deviceSwitchedHere(bench.store(), BENCH_DEVICE)).toBe(false);
     expect(runStateOf(migrationDir(bench.store()))?.phase).toBe("failed");
-    const failure = readAutoMigrationFailure(bench.vault);
+    const failure = readAutoMigrationFailure(bench.vault, migrationSite());
     expect(failure?.manualCommand).toBe("o2b brain migrate-store");
   });
 
@@ -371,7 +372,7 @@ describe("the failure points of an attempt", () => {
     const second = autoRun(bench.vault);
     expect(second.outcome).toBe(AUTO_MIGRATION_OUTCOME.applied);
     expect(migrationSnapshots()).toEqual(snapshots);
-    expect(readAutoMigrationNotice(bench.vault)?.snapshot).toBe(snapshots[0]!);
+    expect(readAutoMigrationNotice(bench.vault, migrationSite())?.snapshot).toBe(snapshots[0]!);
   });
 
   test("failed runs that each took a backup keep one backup copy, not one per attempt", () => {
@@ -494,7 +495,7 @@ describe("a manual migration after a failed automatic attempt", () => {
   test("leaves no stale failure on the switched machine", () => {
     writeFileSync(join(bench.vault, "Brain", "log", "stray.txt"), "no mapping covers this\n");
     expect(autoRun(bench.vault).outcome).toBe(AUTO_MIGRATION_OUTCOME.refused);
-    expect(readAutoMigrationFailure(bench.vault)).not.toBeNull();
+    expect(readAutoMigrationFailure(bench.vault, migrationSite())).not.toBeNull();
 
     // The operator fixes the stray entry and migrates by hand.
     rmSync(join(bench.vault, "Brain", "log", "stray.txt"));
@@ -504,11 +505,11 @@ describe("a manual migration after a failed automatic attempt", () => {
 
     // The report already says done, and the next start drops the moot
     // record without announcing anything (the switch was not its own).
-    expect(autoMigrationReport({ vault: bench.vault }).state).toBe("done");
+    expect(autoMigrationReport({ at: migrationSite(), vault: bench.vault }).state).toBe("done");
     const next = autoRun(bench.vault);
     expect(next.outcome).toBe(AUTO_MIGRATION_OUTCOME.notNeeded);
-    expect(readAutoMigrationFailure(bench.vault)).toBeNull();
-    expect(readAutoMigrationNotice(bench.vault)).toBeNull();
+    expect(readAutoMigrationFailure(bench.vault, migrationSite())).toBeNull();
+    expect(readAutoMigrationNotice(bench.vault, migrationSite())).toBeNull();
   });
 });
 
@@ -545,7 +546,7 @@ describe("a busy gate", () => {
     try {
       const run = autoRun(bench.vault);
       expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.running);
-      expect(readAutoMigrationFailure(bench.vault)).toBeNull();
+      expect(readAutoMigrationFailure(bench.vault, migrationSite())).toBeNull();
       expect(bench.records()).toHaveLength(0);
     } finally {
       releaseMigrationGate(bench.vault, "manual-run");
@@ -580,9 +581,9 @@ describe("a later machine", () => {
     expect(waiting.wait?.missing.some((m: string) => m.startsWith("shared/events/dev-a/"))).toBe(
       true,
     );
-    const record = readAutoMigrationWaiting(b.vault);
+    const record = readAutoMigrationWaiting(b.vault, migrationSite());
     expect(record?.state).toBe("waiting");
-    expect(readAutoMigrationFailure(b.vault)).toBeNull();
+    expect(readAutoMigrationFailure(b.vault, migrationSite())).toBeNull();
     expect(deviceSwitchedHere(b.store(), "dev-b")).toBe(false);
 
     // The cut arrives; the next start runs the migration.
@@ -590,7 +591,7 @@ describe("a later machine", () => {
     const done = autoRun(b.vault);
     expect(done.outcome).toBe(AUTO_MIGRATION_OUTCOME.applied);
     expect(deviceSwitchedHere(b.store(), "dev-b")).toBe(true);
-    expect(readAutoMigrationWaiting(b.vault)).toBeNull();
+    expect(readAutoMigrationWaiting(b.vault, migrationSite())).toBeNull();
   });
 });
 
@@ -614,8 +615,8 @@ describe("a failure after the switch record", () => {
     expect(vaultBindingStatus(bench.vault).state).toBe("match");
     expect(readViewWriter(bench.store()).writer).toBe(BENCH_DEVICE);
     expect(readMigrationGate()).toBeNull();
-    expect(readAutoMigrationFailure(bench.vault)).toBeNull();
-    expect(readAutoMigrationNotice(bench.vault)).not.toBeNull();
+    expect(readAutoMigrationFailure(bench.vault, migrationSite())).toBeNull();
+    expect(readAutoMigrationNotice(bench.vault, migrationSite())).not.toBeNull();
     // And a further start finds nothing left to do and leaves no trace.
     const rows = listMetrics(bench.vault, { surface: AUTO_MIGRATION_SURFACE }).length;
     expect(autoRun(bench.vault).outcome).toBe(AUTO_MIGRATION_OUTCOME.notNeeded);
@@ -656,12 +657,12 @@ describe("the success records", () => {
       expect(successLines()).toBe(1);
       expect(appliedRows()).toBe(1);
       // The attempt's record survived the failed clear: the next start finishes.
-      expect(readAutoMigrationFailure(bench.vault)?.attempt).toBe(true);
+      expect(readAutoMigrationFailure(bench.vault, migrationSite())?.attempt).toBe(true);
       autoRun(bench.vault);
       expect(successLines()).toBe(1);
       expect(appliedRows()).toBe(1);
-      expect(readAutoMigrationFailure(bench.vault)).toBeNull();
-      expect(readAutoMigrationNotice(bench.vault)).not.toBeNull();
+      expect(readAutoMigrationFailure(bench.vault, migrationSite())).toBeNull();
+      expect(readAutoMigrationNotice(bench.vault, migrationSite())).not.toBeNull();
       // And nothing more after that.
       autoRun(bench.vault);
       expect(successLines()).toBe(1);
@@ -677,7 +678,7 @@ describe("the opt-out switched off after an attempt switched the machine", () =>
     rmSync(vaultBindingPath(), { recursive: true, force: true });
     process.env[AUTO_ENV] = "false";
 
-    const report = autoMigrationReport({ vault: bench.vault });
+    const report = autoMigrationReport({ at: migrationSite(), vault: bench.vault });
     expect(report.nextStart).toBe("finishes the switch in the background");
     expect(report.automatic).toBe(true);
     expect(planAutoMigrationStart(bench.vault, undefined, new Date(), true)).toBe(
@@ -703,7 +704,7 @@ describe("a machine the operator rolled back", () => {
     expect(planAutoMigrationStart(bench.vault, undefined, new Date(), false)).toBe(
       AUTO_MIGRATION_SPAWN.rolledBack,
     );
-    const report = autoMigrationReport({ vault: bench.vault });
+    const report = autoMigrationReport({ at: migrationSite(), vault: bench.vault });
     expect(report.state).toBe(AUTO_MIGRATION_STATE.rolledBack);
     expect(report.automatic).toBe(false);
     expect(report.nextStart).toContain("does not redo a rollback");
@@ -774,7 +775,7 @@ describe("a machine the operator rolled back", () => {
         }),
       );
       forgetMachineStateCache();
-      const report = autoMigrationReport({ vault: bench.vault });
+      const report = autoMigrationReport({ at: migrationSite(), vault: bench.vault });
       expect([setting, report.state]).toEqual([setting, AUTO_MIGRATION_STATE.failed]);
       expect([setting, report.nextStart]).toEqual([
         setting,
@@ -794,7 +795,7 @@ describe("a machine the operator rolled back", () => {
       expect(runStateOf(migrationDir(bench.store()))?.phase).toBe("rolled-back");
       expect(migrationSnapshots()).toEqual(snapshots);
       forgetMachineStateCache();
-      expect(autoMigrationReport({ vault: bench.vault }).state).toBe(
+      expect(autoMigrationReport({ at: migrationSite(), vault: bench.vault }).state).toBe(
         AUTO_MIGRATION_STATE.rolledBack,
       );
       // A fresh bench for the other setting.
@@ -854,7 +855,7 @@ describe("a rollback that failed after it cleared the switch", () => {
 
     // The report and the doctor name the command that finishes the rollback.
     forgetMachineStateCache();
-    const report = autoMigrationReport({ vault: bench.vault });
+    const report = autoMigrationReport({ at: migrationSite(), vault: bench.vault });
     expect(report.state).toBe(AUTO_MIGRATION_STATE.failed);
     expect(report.manualCommand).toBe(ROLLBACK_COMMAND);
     expect(report.message).toContain("a rollback of this vault began and did not finish");
@@ -879,7 +880,9 @@ describe("a rollback that failed after it cleared the switch", () => {
     // Opted out, the report still names it.
     process.env[AUTO_ENV] = "false";
     forgetMachineStateCache();
-    expect(autoMigrationReport({ vault: bench.vault }).manualCommand).toBe(ROLLBACK_COMMAND);
+    expect(autoMigrationReport({ at: migrationSite(), vault: bench.vault }).manualCommand).toBe(
+      ROLLBACK_COMMAND,
+    );
     process.env[AUTO_ENV] = "true";
 
     // The named command finishes the rollback.
@@ -888,7 +891,9 @@ describe("a rollback that failed after it cleared the switch", () => {
     expect(existsSync(join(dir, "rollback.json"))).toBe(false);
     expect(deviceSwitchedHere(bench.store(), BENCH_DEVICE)).toBe(false);
     forgetMachineStateCache();
-    expect(autoMigrationReport({ vault: bench.vault }).state).toBe(AUTO_MIGRATION_STATE.rolledBack);
+    expect(autoMigrationReport({ at: migrationSite(), vault: bench.vault }).state).toBe(
+      AUTO_MIGRATION_STATE.rolledBack,
+    );
     expect(autoRun(bench.vault).outcome).toBe(AUTO_MIGRATION_OUTCOME.rolledBack);
     expect(migrationSnapshots()).toEqual(snapshots);
   });
@@ -914,7 +919,7 @@ describe("the manual migration over a rollback that did not finish", () => {
     expect(existsSync(join(dir, "rollback-journal.jsonl"))).toBe(false);
     // Nothing reads it as a rollback still to finish.
     forgetMachineStateCache();
-    const report = autoMigrationReport({ vault: bench.vault });
+    const report = autoMigrationReport({ at: migrationSite(), vault: bench.vault });
     expect(report.state).toBe(AUTO_MIGRATION_STATE.done);
     expect(planAutoMigrationStart(bench.vault, undefined, new Date(), true)).toBeNull();
   });
@@ -959,7 +964,7 @@ describe("a rollback that failed before it cleared the switch", () => {
     // stays on the store: the report and the update before the worker
     // ran, the worker's record and the doctor after.
     forgetMachineStateCache();
-    const before = autoMigrationReport({ vault: bench.vault });
+    const before = autoMigrationReport({ at: migrationSite(), vault: bench.vault });
     expect(before.state).toBe(AUTO_MIGRATION_STATE.failed);
     expect(before.manualCommand).toBe(ROLLBACK_COMMAND);
     expect([before.message, before.nextStart]).toEqual([
@@ -976,9 +981,11 @@ describe("a rollback that failed before it cleared the switch", () => {
     const run = autoRun(bench.vault);
     expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.refused);
     expect(run.manualCommand).toBe(ROLLBACK_COMMAND);
-    expect(readAutoMigrationFailure(bench.vault)?.error).toContain(STAY_ON_STORE);
+    expect(readAutoMigrationFailure(bench.vault, migrationSite())?.error).toContain(STAY_ON_STORE);
     forgetMachineStateCache();
-    expect(autoMigrationReport({ vault: bench.vault }).message).toContain(STAY_ON_STORE);
+    expect(autoMigrationReport({ at: migrationSite(), vault: bench.vault }).message).toContain(
+      STAY_ON_STORE,
+    );
     const doctorBefore = runDoctor(
       bench.vault,
       {
@@ -1021,7 +1028,7 @@ describe("a rollback that failed before it cleared the switch", () => {
     expect(existsSync(join(dir, "rollback-journal.jsonl"))).toBe(false);
 
     // Done, quiet, no surface mentions a rollback, and a start does nothing.
-    const report = autoMigrationReport({ vault: bench.vault });
+    const report = autoMigrationReport({ at: migrationSite(), vault: bench.vault });
     expect(report.state).toBe(AUTO_MIGRATION_STATE.done);
     expect(JSON.stringify(report)).not.toContain("rollback");
     const doctor = runDoctor(
@@ -1061,7 +1068,7 @@ describe("a rollback that failed before it cleared the switch", () => {
     expect(update.outcome).toBe(UPDATE_STORE_MIGRATION.notNeeded);
     expect(planAutoMigrationStart(bench.vault, undefined, new Date(), true)).toBeNull();
     expect(autoRun(bench.vault).outcome).toBe(AUTO_MIGRATION_OUTCOME.notNeeded);
-    expect(readAutoMigrationFailure(bench.vault)).toBeNull();
+    expect(readAutoMigrationFailure(bench.vault, migrationSite())).toBeNull();
     expect(migrationSnapshots()).toEqual(snapshots);
   });
 
@@ -1111,7 +1118,7 @@ describe("a rollback that failed before it cleared the switch", () => {
     expect(migrateStore(bench.vault).mode).toBe("transition");
     expect(existsSync(join(dir, "rollback.json"))).toBe(true);
     forgetMachineStateCache();
-    const report = autoMigrationReport({ vault: bench.vault });
+    const report = autoMigrationReport({ at: migrationSite(), vault: bench.vault });
     expect(report.manualCommand).toBe(ROLLBACK_COMMAND);
     expect(`${report.message} ${report.nextStart}`).not.toContain(STAY_ON_STORE);
   });
@@ -1123,7 +1130,7 @@ describe("a failure whose record cannot be written", () => {
   test.skipIf(CHMOD_CANNOT_DENY)(
     "still ends failed, and the attempt's own record holds the next start off",
     () => {
-      const stateDir = dirname(autoMigrationStatePath(bench.vault));
+      const stateDir = dirname(autoMigrationStatePath(bench.vault, migrationSite()));
       let run: ReturnType<typeof runAutoStoreMigration>;
       try {
         run = autoRun(bench.vault, {
@@ -1142,7 +1149,7 @@ describe("a failure whose record cannot be written", () => {
       expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.failed);
       // The record the attempt wrote when it started is still there, with
       // the cooldown a failure starts.
-      const failure = readAutoMigrationFailure(bench.vault);
+      const failure = readAutoMigrationFailure(bench.vault, migrationSite());
       expect(failure?.attempt).toBe(true);
       expect(Date.parse(failure!.retryAfter)).toBeGreaterThan(Date.now());
       // The rule the start's spawner applies: no worker until it runs out.
@@ -1151,7 +1158,7 @@ describe("a failure whose record cannot be written", () => {
   );
 
   test("guard: the same, on every platform, the state folder is not a folder while the attempt fails", () => {
-    const stateDir = dirname(autoMigrationStatePath(bench.vault));
+    const stateDir = dirname(autoMigrationStatePath(bench.vault, migrationSite()));
     const aside = `${stateDir}.aside`;
     let run: ReturnType<typeof runAutoStoreMigration>;
     try {
@@ -1172,7 +1179,7 @@ describe("a failure whose record cannot be written", () => {
       if (existsSync(aside)) renameSync(aside, stateDir);
     }
     expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.failed);
-    const failure = readAutoMigrationFailure(bench.vault);
+    const failure = readAutoMigrationFailure(bench.vault, migrationSite());
     expect(failure?.attempt).toBe(true);
     const now = new Date();
     expect(Date.parse(failure!.retryAfter)).toBeGreaterThan(now.getTime());
@@ -1234,8 +1241,10 @@ describe("the refusals before anything is created", () => {
     writeFileSync(bench.storeRoot, "not a store\n");
     const run = autoRun(bench.vault);
     expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.waiting);
-    expect(readAutoMigrationFailure(bench.vault)).toBeNull();
-    expect(readAutoMigrationWaiting(bench.vault)?.reason).toContain("cannot be read");
+    expect(readAutoMigrationFailure(bench.vault, migrationSite())).toBeNull();
+    expect(readAutoMigrationWaiting(bench.vault, migrationSite())?.reason).toContain(
+      "cannot be read",
+    );
   });
 });
 
@@ -1255,10 +1264,10 @@ describe("a store another device created for this vault", () => {
     const run = autoRun(bench.vault);
     expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.waiting);
     expect(existsSync(bench.storeRoot)).toBe(false);
-    const waiting = readAutoMigrationWaiting(bench.vault);
+    const waiting = readAutoMigrationWaiting(bench.vault, migrationSite());
     expect(waiting?.firstMachines).toEqual(["dev-z"]);
     expect(waiting?.reason).toContain("dev-z");
-    expect(readAutoMigrationFailure(bench.vault)).toBeNull();
+    expect(readAutoMigrationFailure(bench.vault, migrationSite())).toBeNull();
   });
 
   test("a log shard that cannot be read is a wait, not a reason to create a store", () => {
@@ -1284,9 +1293,11 @@ describe("a store another device created for this vault", () => {
     }
     expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.waiting);
     expect(existsSync(bench.storeRoot)).toBe(false);
-    expect(readAutoMigrationWaiting(bench.vault)?.reason).toContain("cannot be read");
+    expect(readAutoMigrationWaiting(bench.vault, migrationSite())?.reason).toContain(
+      "cannot be read",
+    );
     // Not remembered as a wait for another store: the next start looks again.
-    expect(readAutoMigrationWaiting(bench.vault)?.awaitsStore).toBe(false);
+    expect(readAutoMigrationWaiting(bench.vault, migrationSite())?.awaitsStore).toBe(false);
     expect(autoRun(bench.vault).outcome).toBe(AUTO_MIGRATION_OUTCOME.applied);
   });
 
@@ -1309,7 +1320,7 @@ describe("a store another device created for this vault", () => {
     expect(planAutoMigrationStart(bench.vault, undefined, now, false)).toBe(
       AUTO_MIGRATION_SPAWN.waiting,
     );
-    const report = autoMigrationReport({ vault: bench.vault, now });
+    const report = autoMigrationReport({ at: migrationSite(), vault: bench.vault, now });
     expect(report.state).toBe(AUTO_MIGRATION_STATE.waiting);
     expect(report.nextStart).toContain("store arrives");
     // Plainly: what it waits for and what to check, never only "waiting for sync".
@@ -1340,7 +1351,7 @@ describe("what the records carry", () => {
       configPath: defaultConfigPath(),
     });
     expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.failed);
-    const failure = readAutoMigrationFailure(bench.vault)!;
+    const failure = readAutoMigrationFailure(bench.vault, migrationSite())!;
     expect(failure.error).not.toContain(home);
     expect(failure.error).toContain("~");
     expect(failure.error).not.toContain("\n");
@@ -1355,6 +1366,6 @@ describe("what the records carry", () => {
     expect(line?.partition).toBe("shared");
     expect(JSON.stringify(line?.body)).not.toContain(bench.storeRoot);
     expect(JSON.stringify(line?.body)).not.toContain("store_root");
-    expect(readAutoMigrationNotice(bench.vault)?.snapshot).not.toBe("");
+    expect(readAutoMigrationNotice(bench.vault, migrationSite())?.snapshot).not.toBe("");
   });
 });

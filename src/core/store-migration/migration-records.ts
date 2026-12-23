@@ -40,7 +40,7 @@ import { compareRecords, type StoreRecord } from "../store/envelope.ts";
 import { forEachPartitionRecord } from "../store/state-digest.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { newestRecordOfEachDevice, type NewestRecords } from "../store/newest-records.ts";
-import { partitionDir } from "../store/store-paths.ts";
+import { partitionDir, stateDirsOf } from "../store/store-paths.ts";
 import {
   DEVICE_SWITCHED_KIND,
   DEVICE_UNSWITCHED_KIND,
@@ -82,6 +82,7 @@ export const MIGRATION_RECORD_KINDS = Object.freeze([
 ] as const);
 
 import { MIGRATED_FIELD } from "../search/brain-store/record-text.ts";
+import type { HeldStore } from "./place.ts";
 
 export { MIGRATED_FIELD } from "../search/brain-store/record-text.ts";
 
@@ -159,9 +160,7 @@ export interface UnseenSettingsShards {
  * a decision that would lose data when such a record is missed (the
  * removal of the legacy tree) refuses while any is listed.
  */
-export function unseenSettingsShards(
-  store: Pick<StoreHandle, "root" | "partitions">,
-): UnseenSettingsShards {
+export function unseenSettingsShards(store: HeldStore): UnseenSettingsShards {
   if (!store.partitions.has("shared")) return { unreadable: [], partial: [] };
   const unreadable: string[] = [];
   const partial: string[] = [];
@@ -169,6 +168,7 @@ export function unseenSettingsShards(
   forEachPartitionRecord(
     partitionDir(store.root, "shared"),
     {
+      dirs: stateDirsOf(store),
       onUnreadable: ({ rel, incomplete }) => {
         if (rel.split("/")[0] !== MIGRATION_STREAM) return;
         (incomplete === true ? partial : unreadable).push(`shared/${rel}`);
@@ -186,9 +186,7 @@ export function unseenSettingsShards(
  * record written while switched is native to the store, never a
  * dual-written copy of a legacy item.
  */
-export function writtenWhileSwitched(
-  store: Pick<StoreHandle, "root" | "partitions">,
-): (record: StoreRecord) => boolean {
+export function writtenWhileSwitched(store: HeldStore): (record: StoreRecord) => boolean {
   const marks = new Map<string, StoreRecord[]>();
   for (const record of sharedSettings(store)) {
     if (record.kind !== DEVICE_SWITCHED_KIND && record.kind !== DEVICE_UNSWITCHED_KIND) continue;
@@ -213,9 +211,7 @@ export function writtenWhileSwitched(
  * mark found in the legacy log is a question of age (`cohort-in-flight.ts`):
  * a record older than the mark is of an earlier migration of the device.
  */
-export function newestSwitchRecords(
-  store: Pick<StoreHandle, "root" | "partitions">,
-): Map<string, StoreRecord> {
+export function newestSwitchRecords(store: HeldStore): Map<string, StoreRecord> {
   const out = new Map<string, StoreRecord>();
   for (const record of sharedSettings(store)) {
     if (record.kind !== DEVICE_SWITCHED_KIND && record.kind !== DEVICE_UNSWITCHED_KIND) continue;
@@ -237,7 +233,7 @@ export function hasCohortRecord(store: StoreHandle): boolean {
 }
 
 /** Every device a human `migration-cohort` record names. */
-export function cohortDevices(store: Pick<StoreHandle, "root" | "partitions">): string[] {
+export function cohortDevices(store: HeldStore): string[] {
   return [...cohortFirstSeen(store).keys()].toSorted();
 }
 
@@ -246,9 +242,7 @@ export function cohortDevices(store: Pick<StoreHandle, "root" | "partitions">): 
  * naming each device: the stand-in evidence of a device that left no dated
  * trace (change stale-device-retirement, design D2).
  */
-export function cohortFirstSeen(
-  store: Pick<StoreHandle, "root" | "partitions">,
-): Map<string, number> {
+export function cohortFirstSeen(store: HeldStore): Map<string, number> {
   const out = new Map<string, number>();
   for (const r of sharedSettings(store)) {
     if (r.kind !== MIGRATION_COHORT_KIND || !isHuman(r)) continue;
@@ -265,12 +259,12 @@ export function cohortFirstSeen(
 }
 
 /** The shared silence threshold in days (`migration.silent_device_days`; 0 is off). */
-export function silenceThresholdDays(store: Pick<StoreHandle, "root" | "partitions">): number {
+export function silenceThresholdDays(store: HeldStore): number {
   return settingValue(foldSettings(sharedSettings(store)), SETTING_SILENT_DEVICE_DAYS) as number;
 }
 
 /** The devices `records` show as switched, read from this machine's store. */
-export function switchedDeviceIds(store: Pick<StoreHandle, "root" | "partitions">): Set<string> {
+export function switchedDeviceIds(store: HeldStore): Set<string> {
   return switchedDevices(sharedSettings(store));
 }
 
@@ -351,7 +345,7 @@ function lacksCutEvidence(settings: ReadonlyArray<StoreRecord>, device: string):
  * `recordOwnSwitchCut`, which asks {@link ownSwitchLacksCut}).
  */
 export function devicesSwitchedWithoutCut(
-  store: Pick<StoreHandle, "root" | "partitions">,
+  store: HeldStore,
   waitedOn: (device: string) => boolean = deviceStillWaitedOn(store),
 ): Set<string> {
   const settings = sharedSettings(store);
@@ -387,7 +381,7 @@ export function ownSwitchLacksCut(store: StoreHandle): boolean {
  * retirement to judge.
  */
 export function deviceStillWaitedOn(
-  store: Pick<StoreHandle, "root" | "partitions">,
+  store: HeldStore,
   read?: NewestRecords,
 ): (device: string) => boolean {
   const settings = sharedSettings(store);

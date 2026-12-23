@@ -25,11 +25,7 @@
  * (the `Brain/` lanes outside that catalogue).
  */
 
-import {
-  MissingOperationError,
-  requireOwnerProtection,
-  type OwnerProtection,
-} from "../paths/index.ts";
+import { requireMembers, requireOwnerProtection, type OwnerProtection } from "../paths/index.ts";
 import type { RulesGroupsOf } from "../rules/index.ts";
 import type { LedgerShardGrammar } from "../brain/ledger-shards.ts";
 import type { StoreStream } from "../store/constants.ts";
@@ -172,19 +168,6 @@ export interface OwnerCopies extends Pick<
 > {
   /** Restrict copied secrets and state to the current user. */
   readonly protectToOwner: OwnerProtection;
-}
-
-/** Refuse `record` by name when it lacks one of `members`. */
-export function requireMembers(
-  record: unknown,
-  members: ReadonlyArray<string>,
-  consumer: string,
-): void {
-  const found = record as Record<string, unknown> | null | undefined;
-  const missing = members.filter((name) => found?.[name] === undefined);
-  if (missing.length > 0) {
-    throw new MissingOperationError(`${consumer} requires ${missing.join(", ")} from its caller`);
-  }
 }
 
 /** `copies`, or a refusal by name before any read or write. */

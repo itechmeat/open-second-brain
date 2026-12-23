@@ -57,7 +57,6 @@
  * one guard around the whole attempt turns anything left into `failed`.
  */
 
-import { resolveAppendShardId } from "../brain/ledger-shards.ts";
 import { listMetrics } from "../audit/metrics.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../brain/types.ts";
 import { isoSecondAt, MissingOperationError } from "../paths/index.ts";
@@ -66,9 +65,12 @@ import {
   readSelfHealUpgradeLock,
   SELF_HEAL_UPGRADE_OUTCOME,
 } from "./upgrade-state.ts";
-import { requireMigrationHost, type StoreMigrationHost } from "./migration-host.ts";
+import {
+  requireMigrationHost,
+  requireMigrationSite,
+  type StoreMigrationHost,
+} from "./migration-host.ts";
 import { describeImportCounts } from "../migration-gate.ts";
-import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import {
   MIGRATE_STORE_COMMAND,
   MIGRATE_STORE_DRY_RUN_COMMAND,
@@ -80,7 +82,6 @@ import { forEachPartitionRecord } from "../store/state-digest.ts";
 import { inspectStore } from "../store/store-open.ts";
 import {
   storeRootForbiddenInVault,
-  resolveConfiguredStoreRoot,
   storesStateDir,
   StoreRootInsideVaultError,
 } from "../store/store-paths.ts";
@@ -125,16 +126,15 @@ import {
   finishInterruptedSwitch,
   MigrationRefusedError,
   openMigrationStore,
-  safeAgent,
   type MigrationHooks,
   type MigrationStep,
 } from "./migrate.ts";
 import { MigrationSwitchedError, migrateStore } from "./outcome.ts";
-import { processStartIdentity } from "../runtime/process-identity.ts";
 import { MigrationGateBusyError, releaseStoppedRunGate, stoppedRunGateRemains } from "./quiesce.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { errorMessage } from "../strings.ts";
+import type { MigrationSite } from "./place.ts";
 
 /** Metrics surface the worker's attempts go to, one row per attempt that moved or failed. */
 export const AUTO_MIGRATION_SURFACE = "auto_store_migration";
@@ -209,7 +209,8 @@ export interface AutoMigrationRun {
 export interface RunAutoStoreMigrationOptions {
   /** The host operations the migration calls; required before any write. */
   readonly host?: StoreMigrationHost;
-  readonly configPath: string;
+  /** This machine and this process. */
+  readonly at: MigrationSite;
   /**
    * The lock claim a parent made and handed over (`--auto <token>`).
    * Absent, the attempt claims the lock itself.
@@ -284,12 +285,13 @@ export function runAutoStoreMigration(
   opts: RunAutoStoreMigrationOptions,
 ): AutoMigrationRun {
   const host = requireMigrationHost(opts.host);
+  requireMigrationSite(opts.at, "the automatic store migration");
   try {
     return start(vault, { ...opts, host });
   } catch (err) {
     if (err instanceof MissingOperationError) throw err;
     return run(AUTO_MIGRATION_OUTCOME.failed, {
-      error: reportableText(errorMessage(err)),
+      error: reportableText(errorMessage(err), opts.at),
       manualCommand: MIGRATE_STORE_COMMAND,
     });
   }
@@ -310,14 +312,14 @@ function start(vault: string, given: RunAutoStoreMigrationOptions): AutoMigratio
     // only while it is still this claim. Registered first, so no early
     // return or throw below can leave it behind.
     const held = opts.lockToken;
-    process.once("exit", () => releaseAutoMigrationLock(vault, held));
+    opts.at.releaseAtExit(() => releaseAutoMigrationLock(vault, opts.at, held));
   }
   const a: Attempt = {
     vault,
     now,
     host: requireMigrationHost(opts.host),
     opts: { ...opts, asker: given.asker ?? (given.lockToken !== undefined ? "worker" : "update") },
-    cfg: { configPath: opts.configPath },
+    cfg: { configPath: opts.at.configPath },
     progress: opts.progress ?? (() => {}),
     started: performance.now(),
   };
@@ -343,7 +345,7 @@ function start(vault: string, given: RunAutoStoreMigrationOptions): AutoMigratio
 function gather(a: Attempt): GatheredGate {
   return gatherGate({
     vault: a.vault,
-    configPath: a.opts.configPath,
+    at: a.opts.at,
     asker: a.opts.asker ?? "worker",
     now: a.now,
   });
@@ -412,7 +414,7 @@ function answerWithoutClaim(a: Attempt, why: GateNone, switched: boolean): AutoM
     case "nothing-left":
       // Nothing to move, or nothing left to finish: a state record left
       // from before is moot, and clearing it is a write.
-      return existsSync(autoMigrationStatePath(a.vault)) ? null : run(outcome);
+      return existsSync(autoMigrationStatePath(a.vault, a.opts.at)) ? null : run(outcome);
     case "run-unreadable":
       // A switched machine's switch is not proven finished: whatever record
       // an attempt left stays as it is (pending), and nothing is written.
@@ -422,10 +424,10 @@ function answerWithoutClaim(a: Attempt, why: GateNone, switched: boolean): AutoM
       // the report, and the operator's run ends it.
       return run(outcome, { manualCommand: MIGRATE_STORE_COMMAND });
     case "waiting":
-      return run(outcome, { wait: readAutoMigrationWaiting(a.vault) });
+      return run(outcome, { wait: readAutoMigrationWaiting(a.vault, a.opts.at) });
     case "backoff": {
       // The recorded failure's cooldown stands; nothing new is recorded.
-      const failure = readAutoMigrationFailure(a.vault);
+      const failure = readAutoMigrationFailure(a.vault, a.opts.at);
       return run(outcome, {
         error: failure?.error ?? null,
         manualCommand: failure?.manualCommand ?? MIGRATE_STORE_COMMAND,
@@ -530,28 +532,31 @@ function withLock(
     // as a failure by the start that spawned it, or by the next start.
     token = handAutoMigrationLock(
       a.vault,
+      a.opts.at,
       a.opts.lockToken,
-      process.pid,
-      processStartIdentity(process.pid),
+      a.opts.at.pid,
+      a.opts.at.processStartIdentity(a.opts.at.pid),
       true,
     )
       ? a.opts.lockToken
       : null;
   } else {
-    token = claimAutoMigrationLock(a.vault, a.now, { judge: AUTO_MIGRATION_LOCK_JUDGE.exact });
+    token = claimAutoMigrationLock(a.vault, a.opts.at, a.now, {
+      judge: AUTO_MIGRATION_LOCK_JUDGE.exact,
+    });
   }
   if (token === null) return run(AUTO_MIGRATION_OUTCOME.running);
   const claim = token;
   const held = (): AutoMigrationRun => {
     a.opts.hooks?.atStep?.(AUTO_MIGRATION_STEP.lockClaimed);
-    return body(claimedWrites(a.vault, claim, a.host), claim);
+    return body(claimedWrites(a.vault, a.opts.at, claim, a.host), claim);
   };
   // A handed claim is released when the process ends (see `start`).
   if (a.opts.lockToken !== undefined) return held();
   try {
     return held();
   } finally {
-    releaseAutoMigrationLock(a.vault, token);
+    releaseAutoMigrationLock(a.vault, a.opts.at, token);
   }
 }
 
@@ -583,7 +588,7 @@ function finishSwitched(a: Attempt, g: GatheredGate, w: ClaimedWrites): AutoMigr
     // The switch was finished just now, or an automatic attempt switched
     // this machine and did not write all its success outputs: write the
     // ones it did not, once the switch is proven finished (`succeed`).
-    const read = ownMigrationRunRead(a.opts.configPath);
+    const read = ownMigrationRunRead(a.opts.at);
     const fresh = read.kind === "run" ? read.run : null;
     const backup = fresh !== null ? readMigrationBackup(fresh.dir) : null;
     return succeed(
@@ -593,7 +598,7 @@ function finishSwitched(a: Attempt, g: GatheredGate, w: ClaimedWrites): AutoMigr
         runId: fresh?.state.kind === "state" ? fresh.state.state.run_id : null,
         snapshot: backup?.snapshot ?? null,
         imported: null,
-        device: resolveAppendShardId(),
+        device: a.opts.at.device(),
       },
       { replay: true, proof: read },
     );
@@ -612,8 +617,8 @@ function finishSwitched(a: Attempt, g: GatheredGate, w: ClaimedWrites): AutoMigr
 function finishSwitch(a: Attempt, own: OwnMigrationRun, w: ClaimedWrites): AutoMigrationRun | null {
   a.progress("finishing the switch to the brain store");
   try {
-    const store = openMigrationStore(a.vault, a.opts.configPath);
-    finishInterruptedSwitch(a.vault, store, safeAgent(a.opts.configPath), a.host);
+    const store = openMigrationStore(a.vault, a.opts.at);
+    finishInterruptedSwitch(a.vault, a.opts.at, store, a.opts.at.agent(), a.host);
   } catch (err) {
     if (err instanceof MigrationGateBusyError) return run(AUTO_MIGRATION_OUTCOME.running);
     return recordFailure(
@@ -627,7 +632,7 @@ function finishSwitch(a: Attempt, own: OwnMigrationRun, w: ClaimedWrites): AutoM
   // Only a run state read back as done proves the switch finished: one
   // that cannot be read, or is gone, says nothing, and the attempt stays
   // pending for the next start, which finishes or publishes at once.
-  if (!switchProvenRead(ownMigrationRunRead(a.opts.configPath))) {
+  if (!switchProvenRead(ownMigrationRunRead(a.opts.at))) {
     return switchUnproven(
       a,
       w,
@@ -645,7 +650,7 @@ function finishSwitch(a: Attempt, own: OwnMigrationRun, w: ClaimedWrites): AutoM
  * or writes the success outputs at once.
  */
 function switchUnproven(a: Attempt, w: ClaimedWrites, reason: string): AutoMigrationRun {
-  const text = reportableText(reason);
+  const text = reportableText(reason, a.opts.at);
   guarded(() => w.unfinishedSwitch(text, a.now));
   return run(AUTO_MIGRATION_OUTCOME.failed, { error: text, manualCommand: MIGRATE_STORE_COMMAND });
 }
@@ -653,9 +658,9 @@ function switchUnproven(a: Attempt, w: ClaimedWrites, reason: string): AutoMigra
 // ----- A legacy machine -----------------------------------------------------
 
 /** The raw state file, to put back when an attempt ends as `running`. */
-function readRawState(vault: string): string | null {
+function readRawState(vault: string, at: MigrationSite): string | null {
   try {
-    return readFileSync(autoMigrationStatePath(vault), "utf8");
+    return readFileSync(autoMigrationStatePath(vault, at), "utf8");
   } catch {
     return null;
   }
@@ -691,9 +696,9 @@ function openStoppedGate(a: Attempt, w: ClaimedWrites, runId: string | null): vo
   if (runId === null) return;
   let reason = "the gate lock was busy";
   try {
-    if (releaseStoppedRunGate(a.vault, runId)) {
+    if (releaseStoppedRunGate(a.vault, a.opts.at, runId)) {
       // A gate an earlier attempt owed is paid: its record is the failure.
-      if (readAutoMigrationFailure(a.vault)?.gateOwed === runId) {
+      if (readAutoMigrationFailure(a.vault, a.opts.at)?.gateOwed === runId) {
         guarded(() => w.settleGateOwed(runId));
       }
       return;
@@ -701,8 +706,8 @@ function openStoppedGate(a: Attempt, w: ClaimedWrites, runId: string | null): vo
   } catch (err) {
     reason = errorMessage(err);
   }
-  if (!guardedRead(() => stoppedRunGateRemains(a.vault, runId))) return;
-  guarded(() => w.gateOwed(runId, reportableText(reason), a.now));
+  if (!guardedRead(() => stoppedRunGateRemains(a.vault, a.opts.at, runId))) return;
+  guarded(() => w.gateOwed(runId, reportableText(reason, a.opts.at), a.now));
 }
 
 /** `read`, or true when it throws: a check that cannot be made keeps what is owed. */
@@ -725,7 +730,7 @@ function attemptOnLegacy(
   const availability = g.context.availability!;
   // Whether a gate (of a stopped run this attempt takes over) is there.
   const gate = g.context.gate;
-  const before = readRawState(vault);
+  const before = readRawState(vault, a.opts.at);
   try {
     w.attempt(a.now);
   } catch (err) {
@@ -735,6 +740,7 @@ function attemptOnLegacy(
     return run(AUTO_MIGRATION_OUTCOME.failed, {
       error: reportableText(
         `the automatic migration cannot record its attempt: ${errorMessage(err)}`,
+        a.opts.at,
       ),
       manualCommand: MIGRATE_STORE_COMMAND,
     });
@@ -776,7 +782,7 @@ function attemptOnLegacy(
         //    `_BRAIN.md` is a compiled page written again after it, and a
         //    preference written after the last pass is a late legacy write
         //    the transition import brings in after the switch.
-        const holder = readSelfHealUpgradeLock(vault, a.now);
+        const holder = readSelfHealUpgradeLock(vault, a.opts.at, a.now);
         if (holder.kind === "here") {
           a.progress(
             `the managed-file upgrade runs (${describeSelfHealUpgradeLock(holder)}); the ` +
@@ -834,7 +840,7 @@ function attemptOnLegacy(
     if (availability.storeExists === false) {
       // A store another device created for this vault has not arrived:
       // wait for it instead of creating a second, diverging one.
-      const scan = otherDeviceMigrationMark(vault, resolveAppendShardId());
+      const scan = otherDeviceMigrationMark(vault, a.opts.at.device());
       if (scan.mark === null && scan.incomplete !== null) {
         // A shard that may hold another device's mark could not be read:
         // creating a store now could make a second, diverging one. The
@@ -876,11 +882,11 @@ function attemptOnLegacy(
     hooks?.atStep?.(AUTO_MIGRATION_STEP.storeReady);
     // The migration itself runs inside the gate, which serialises it with
     // any other: a worker taken over by now stops before it starts one.
-    if (autoMigrationClaimOwnership(vault, token) !== "owned") return notOurTurn();
+    if (autoMigrationClaimOwnership(vault, a.opts.at, token) !== "owned") return notOurTurn();
     a.progress("running the migration");
     const outcome = migrateStore(vault, {
       host: a.host,
-      configPath: a.opts.configPath,
+      at: a.opts.at,
       resume: true,
       // A device switched meanwhile refuses: the transition import of this
       // vault is the operator's (`MigrationSwitchedError`, below).
@@ -888,7 +894,6 @@ function attemptOnLegacy(
       // Nobody watches an automatic run: an unparseable item conversion
       // meets is left to the person, as the dry run leaves it.
       refuseUnparseable: true,
-      ...a.cfg,
       ...(hooks !== undefined ? { hooks } : {}),
       ...(a.opts.settleMs !== undefined ? { settleMs: a.opts.settleMs } : {}),
       onProgress: migratorProgress(a.progress),
@@ -929,7 +934,7 @@ function attemptOnLegacy(
       guarded(() => w.clear());
       return run(AUTO_MIGRATION_OUTCOME.notNeeded);
     }
-    const after = ownMigrationRunRead(a.opts.configPath);
+    const after = ownMigrationRunRead(a.opts.at);
     if (after.kind === "run" && after.run.switched) {
       // The attempt switched this machine and failed after: its switch or
       // its success records are left for the next start, which finishes
@@ -938,7 +943,7 @@ function attemptOnLegacy(
       // left closed, and the next start opens it and publishes. (An
       // automatic call never gets past a switch it did not make: it is
       // refused with `MigrationSwitchedError` above.)
-      const text = reportableText(errorMessage(err));
+      const text = reportableText(errorMessage(err), a.opts.at);
       guarded(() => w.unfinishedSwitch(text, a.now));
       recordRow(a, w, { outcome: AUTO_MIGRATION_OUTCOME.failed });
       return run(AUTO_MIGRATION_OUTCOME.failed, {
@@ -978,11 +983,11 @@ function preflight(
     recordFailure(a, w, reason, command, AUTO_MIGRATION_OUTCOME.refused);
   let root: string;
   try {
-    root = resolveConfiguredStoreRoot(a.opts.configPath).root;
+    root = a.opts.at.storeLocation().root;
   } catch (err) {
     return refuse(errorMessage(err), STORE_INIT_COMMAND);
   }
-  if (storeRootForbiddenInVault(root, a.vault, process.platform)) {
+  if (storeRootForbiddenInVault(root, a.vault, a.opts.at.dirs.platform)) {
     return refuse(
       `the brain store root ${root} is inside the vault ${a.vault}; set store_root to a ` +
         "folder outside it",
@@ -998,7 +1003,7 @@ function preflight(
       reason: `the brain store cannot be read right now (${availability.error ?? "unknown"})`,
     });
   }
-  if (resolveAppendShardId() === "") {
+  if (a.opts.at.device() === "") {
     return refuse(
       "this machine has no device id; set device_id in the machine config or O2B_DEVICE_ID",
     );
@@ -1006,7 +1011,7 @@ function preflight(
   if (availability.storeExists) {
     let store: ReturnType<typeof inspectStore>;
     try {
-      store = inspectStore(root);
+      store = inspectStore(root, a.opts.at.dirs);
     } catch (err) {
       // Readable a moment ago (sync replacing its metadata now): the same
       // wait as a store that could not be read at the first look.
@@ -1021,7 +1026,7 @@ function preflight(
     }
   }
   try {
-    checkDisk(storesStateDir(processDirsEnv()), bytes);
+    checkDisk(storesStateDir(a.opts.at.dirs), bytes);
   } catch (err) {
     return refuse(errorMessage(err));
   }
@@ -1046,7 +1051,7 @@ function wait(
   });
   recordRow(a, writes, { outcome: AUTO_MIGRATION_OUTCOME.waiting });
   return run(AUTO_MIGRATION_OUTCOME.waiting, {
-    wait: recorded ?? readAutoMigrationWaiting(a.vault),
+    wait: recorded ?? readAutoMigrationWaiting(a.vault, a.opts.at),
   });
 }
 
@@ -1063,7 +1068,7 @@ function succeed(
 ): AutoMigrationRun {
   // Every success output depends on one predicate: the switch proven
   // finished, on the read the caller's facts came from (or a fresh one).
-  if (!switchProvenRead(opts.proof ?? ownMigrationRunRead(a.opts.configPath))) {
+  if (!switchProvenRead(opts.proof ?? ownMigrationRunRead(a.opts.at))) {
     return switchUnproven(
       a,
       w,
@@ -1078,7 +1083,7 @@ function succeed(
   // finishes an earlier one also looks for the row and the log line of
   // the run before it writes them, which covers a stop between an output
   // and its mark. The record is cleared once all three are written.
-  const done = readAutoMigrationFailure(a.vault)?.written ?? {
+  const done = readAutoMigrationFailure(a.vault, a.opts.at)?.written ?? {
     row: false,
     log: false,
     notice: false,
@@ -1100,7 +1105,7 @@ function succeed(
   });
   const log = step("log", () => {
     if (replay && logLineWritten(a, info.runId!)) return true;
-    const agent = safeAgent(a.opts.configPath);
+    const agent = a.opts.at.agent();
     // The log line lands in the store's `shared` partition once the
     // machine switched, which every machine receives: it names the run,
     // the device and the snapshot, never a local path.
@@ -1145,12 +1150,12 @@ function rowWritten(a: Attempt, runId: string): boolean {
 /** Whether the brain log line of the run `runId`'s success is in the store already. */
 function logLineWritten(a: Attempt, runId: string): boolean {
   try {
-    const root = resolveConfiguredStoreRoot(a.opts.configPath).root;
+    const root = a.opts.at.storeLocation().root;
     // Record by record: the shared partition holds every migrated record.
     let found = false;
     forEachPartitionRecord(
       join(root, "shared"),
-      {},
+      { dirs: a.opts.at.dirs },
       {
         record: (_shard, r) => {
           if (found || r.kind !== LOG_EVENT_KIND) return;
@@ -1176,7 +1181,7 @@ function recordFailure(
   manualCommand: string,
   outcome: AutoMigrationOutcome,
 ): AutoMigrationRun {
-  const text = reportableText(error);
+  const text = reportableText(error, a.opts.at);
   let consecutive: number | null = null;
   // When the record cannot be written, the attempt's own record (written
   // when it started, with this cooldown) stays and holds the next starts off.

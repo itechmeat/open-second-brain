@@ -32,6 +32,9 @@ import {
   recordSelfHealUpgradeFailure,
   type SelfHealUpgradeFailure,
 } from "../../../core/maintenance/self-heal-upgrade-state.ts";
+import { machinePlace } from "../../../core/store/store-paths.ts";
+import { processFacts } from "../../../core/runtime/process-identity.ts";
+import { machineStateRoot } from "../../../core/state/machine-state.ts";
 
 /** JSON shape of a recorded automatic-upgrade failure. */
 function failureJson(failure: SelfHealUpgradeFailure): Record<string, unknown> {
@@ -125,6 +128,11 @@ export async function cmdBrainUpgrade(argv: string[]): Promise<number> {
   // planning or prompting, and record no failure for it. Asked to apply,
   // that is a refusal (exit 1, `ok: false`); asked to look, it is the
   // answer (exit 0, `ok: true`), so the exit code and `ok` always agree.
+  const site = {
+    ...machinePlace(config),
+    ...processFacts(),
+    stateRoot: machineStateRoot,
+  };
   let blocked: boolean;
   try {
     blocked = upgradeBlockedByStore(vault);
@@ -136,7 +144,7 @@ export async function cmdBrainUpgrade(argv: string[]): Promise<number> {
     const refused = Boolean(flags["apply"]);
     // A look still carries the store migration's state: a switch an
     // attempt did not finish is what the next start finishes.
-    const migration = refused ? null : autoMigrationReport({ vault, configPath: config });
+    const migration = refused ? null : autoMigrationReport({ vault, at: site });
     if (flags["json"]) {
       okJson(
         refused
@@ -162,8 +170,8 @@ export async function cmdBrainUpgrade(argv: string[]): Promise<number> {
     return fail(`upgrade plan failed: ${(exc as Error).message ?? exc}`);
   }
 
-  const failure = readSelfHealUpgradeFailure(vault);
-  const migration = autoMigrationReport({ vault, configPath: config });
+  const failure = readSelfHealUpgradeFailure(vault, site);
+  const migration = autoMigrationReport({ vault, at: site });
 
   if (flags["check"]) {
     await printPlan(plan, failure, migration, Boolean(flags["json"]));

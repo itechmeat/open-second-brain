@@ -129,6 +129,7 @@ import {
 import { withDestructiveSnapshot } from "../snapshots/snapshot-gate.ts";
 import { compactRunStamp, isoDate } from "../brain/time.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../brain/types.ts";
+import { machinePlace } from "../store/store-paths.ts";
 
 // ----- Public surface ------------------------------------------------------
 
@@ -498,7 +499,7 @@ function dreamRun(
   // repaired, and never a reason to fail the pass.
   if (!dryRun && (vault === null || isStoreOnly({ vault }))) {
     try {
-      repairLaneEntryIds(vault);
+      repairLaneEntryIds(vault, machinePlace());
     } catch {
       // The next pass tries again.
     }

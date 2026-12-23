@@ -179,6 +179,8 @@ import {
   importLateLegacyWrites,
   type TransitionResult,
 } from "./transition.ts";
+import type { GatePlace } from "./place.ts";
+import { requireMembers } from "../paths/index.ts";
 
 const ROLLBACK_STATE = ROLLBACK_STATE_FILE;
 const ROLLBACK_JOURNAL = ROLLBACK_JOURNAL_FILE;
@@ -841,6 +843,8 @@ function refuseUnseen(unseen: UnseenShards, done: string, switched = true): void
 }
 
 export interface RollbackOptions extends RollbackOperations {
+  /** This machine and this process, for the gate, the locks and the scratch files of the rollback. */
+  readonly at: GatePlace;
   readonly agent: string;
   readonly hooks?: RollbackHooks;
   /** Entries a per-item map holds in memory before it moves to disk (`MigrationOptions.spillAt`). */
@@ -1145,14 +1149,24 @@ export function rollbackMigration(
   options: RollbackOptions,
 ): RollbackResult {
   requireRollbackOperations(options);
+  requireMembers(
+    options.at,
+    ["dirs", "pid", "processAlive", "processStartIdentity"],
+    "the rollback",
+  );
   const dir = migrationDir(store);
   const checked = rollbackChecks(vault, store, dir);
   const gateRun = `rollback-${checked.migration.run_id}`;
   options.hooks?.beforeGate?.();
   // The gate of a rollback of this run that was killed; one that threw opened it.
-  const stopped = readMigrationGate()?.run_id === gateRun;
-  holdGateFor(vault, gateRun);
-  recordMigrationGateProgress(gateRun, "restoring the legacy tree from the migration snapshot");
+  const stopped = readMigrationGate(options.at.dirs)?.run_id === gateRun;
+  holdGateFor(vault, options.at, gateRun);
+  recordMigrationGateProgress(
+    gateRun,
+    "restoring the legacy tree from the migration snapshot",
+    undefined,
+    options.at.dirs,
+  );
   let failure: { readonly error: unknown } | null = null;
   let finished: Omit<RollbackResult, "only_in_store"> | null = null;
   let lastCount: (() => RollbackResult["only_in_store"]) | null = null;
@@ -1161,6 +1175,7 @@ export function rollbackMigration(
   // contents) move to a temporary file once they grow (`spill-map.ts`).
   const scratch = new MigrationScratch(
     dir,
+    options.at,
     options.spillAt !== undefined ? { spillAt: options.spillAt } : {},
   );
   try {
@@ -1213,7 +1228,7 @@ export function rollbackMigration(
           noted,
           options,
         );
-        const late = importLateLegacyWrites(vault, store, options.agent, vaultId, {
+        const late = importLateLegacyWrites(vault, options.at, store, options.agent, vaultId, {
           preferenceText: options.preferenceText,
           waitMs: GATED_IMPORT_WAIT_MS,
         });
@@ -1350,7 +1365,7 @@ export function rollbackMigration(
       restored: backup.files.find((f) => f.path === VAULT_TOKENS_REL)?.sha256 ?? null,
     };
     options.handBackDeviceTokens(dir, vaultTokens);
-    clearSwitchMarker(store.root, store.device);
+    clearSwitchMarker(store.root, store.device, options.at.dirs);
     options.hooks?.afterSwitchCleared?.();
     // Until the switch was cleared, other processes wrote to the store. What
     // the first read did not see is written back now: with the switch cleared
@@ -1385,7 +1400,7 @@ export function rollbackMigration(
         .filter((record) => record.device === store.device && record.id !== unswitched)
         .map(({ id, kind }) => ({ id, kind }));
     };
-    unbindVaultFromStore(store.root);
+    unbindVaultFromStore(store.root, options.at.dirs);
     const tokensAside = options.removeDeviceTokens(dir, vaultTokens);
     dropDeviceFreeze(vault, dir);
     writeMigrationState(dir, {
@@ -1418,7 +1433,7 @@ export function rollbackMigration(
     edits?.close();
     let counts = false;
     try {
-      releaseGateAfter(vault, gateRun, failure);
+      releaseGateAfter(vault, options.at, gateRun, failure);
       counts = failure === null;
     } finally {
       // The last count below reads the store through the scratch once more.

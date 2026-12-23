@@ -20,6 +20,7 @@ import { vaultFile } from "../../../src/core/store-migration/transition-watermar
 import { makeFleet, type Fleet } from "./fixtures/fleet.ts";
 import { moveNeverHeld } from "../../helpers/held-partitions.ts";
 import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 let fleet: Fleet | null = null;
 afterEach(() => {
@@ -54,6 +55,7 @@ describe("runAutoTransition", () => {
     // Not switched yet: nothing runs.
     expect(
       runAutoTransition({
+        at: migrationSite(),
         preferenceText: MIGRATION_HOST.preferenceText,
         store: c.store(),
         vault: c.vault,
@@ -68,6 +70,7 @@ describe("runAutoTransition", () => {
     expect(runMigration(a.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
     const run = (trigger: "dream" | "session-start") =>
       runAutoTransition({
+        at: migrationSite(),
         preferenceText: MIGRATION_HOST.preferenceText,
         store: a.store(),
         vault: a.vault,
@@ -136,6 +139,7 @@ describe("runAutoTransition", () => {
     settle();
     const run = () =>
       runAutoTransition({
+        at: migrationSite(),
         preferenceText: MIGRATION_HOST.preferenceText,
         store: a.store(),
         vault: a.vault,
@@ -168,6 +172,7 @@ describe("runAutoTransition", () => {
     settle();
     const run = () =>
       runAutoTransition({
+        at: migrationSite(),
         preferenceText: MIGRATION_HOST.preferenceText,
         store: a.store(),
         vault: a.vault,
@@ -208,6 +213,7 @@ describe("runAutoTransition", () => {
     }
     const run = () =>
       runAutoTransition({
+        at: migrationSite(),
         preferenceText: MIGRATION_HOST.preferenceText,
         store: a.store(),
         vault: a.vault,
@@ -249,6 +255,7 @@ describe("runAutoTransition", () => {
     let clock = Date.UTC(2026, 10, 8, 9, 0, 0);
     const run = (trigger: "dream" | "session-start" = "dream") =>
       runAutoTransition({
+        at: migrationSite(),
         preferenceText: MIGRATION_HOST.preferenceText,
         store: a.store(),
         vault: a.vault,
@@ -297,6 +304,7 @@ describe("runAutoTransition", () => {
     settle();
     const run = () =>
       runAutoTransition({
+        at: migrationSite(),
         preferenceText: MIGRATION_HOST.preferenceText,
         store: a.store(),
         vault: a.vault,
@@ -332,6 +340,7 @@ describe("runAutoTransition", () => {
     settle();
     const run = () =>
       runAutoTransition({
+        at: migrationSite(),
         preferenceText: MIGRATION_HOST.preferenceText,
         store: a.store(),
         vault: a.vault,

@@ -30,6 +30,7 @@ import {
   OWNER_COPIES,
   UNDO_OPERATIONS,
 } from "../../helpers/store-migration-operations.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 let root: string;
 let vault: string;
@@ -70,19 +71,19 @@ const ENTRIES: ReadonlyArray<Entry> = [
     name: "migrateStore",
     members: HOST_MEMBERS,
     operations: MIGRATION_HOST,
-    call: (host) => migrateStore(vault, { host, configPath }),
+    call: (host) => migrateStore(vault, { host, at: migrationSite(configPath) }),
   },
   {
     name: "runMigration",
     members: HOST_MEMBERS,
     operations: MIGRATION_HOST,
-    call: (host) => runMigration(vault, { host, configPath, settleMs: 0 }),
+    call: (host) => runMigration(vault, { host, at: migrationSite(configPath), settleMs: 0 }),
   },
   {
     name: "runAutoStoreMigration",
     members: HOST_MEMBERS,
     operations: MIGRATION_HOST,
-    call: (host) => runAutoStoreMigration(vault, { host, configPath }),
+    call: (host) => runAutoStoreMigration(vault, { host, at: migrationSite(configPath) }),
   },
   {
     name: "importBrainSettings",
@@ -97,7 +98,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
     call: (operations: object) =>
       rollback(vault, {
         ...(operations as typeof MIGRATION_HOST & typeof UNDO_OPERATIONS),
-        configPath,
+        at: migrationSite(configPath),
       }),
   },
   {
@@ -107,7 +108,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
     call: (operations: object) =>
       removeLegacy(vault, {
         ...(operations as typeof MIGRATION_HOST & typeof UNDO_OPERATIONS),
-        configPath,
+        at: migrationSite(configPath),
       }),
   },
   {
@@ -117,7 +118,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
     call: (operations: object) =>
       runAutoLegacyRemoval(vault, {
         ...(operations as typeof MIGRATION_HOST & typeof UNDO_OPERATIONS),
-        configPath,
+        at: migrationSite(configPath),
       }),
   },
   {
@@ -130,7 +131,8 @@ const ENTRIES: ReadonlyArray<Entry> = [
     name: "importLateLegacyWrites",
     members: ["preferenceText"],
     operations: MIGRATION_HOST,
-    call: (operations) => importLateLegacyWrites(vault, null as never, "test", null, operations),
+    call: (operations) =>
+      importLateLegacyWrites(vault, migrationSite(), null as never, "test", null, operations),
   },
   {
     name: "runAutoTransition",
@@ -138,6 +140,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
     operations: MIGRATION_HOST,
     call: (operations: object) =>
       runAutoTransition({
+        at: migrationSite(),
         ...(operations as typeof MIGRATION_HOST & typeof UNDO_OPERATIONS),
         store: null as never,
         vault,
@@ -174,13 +177,13 @@ const ENTRIES: ReadonlyArray<Entry> = [
     name: "applyStateMigration",
     members: COPIES,
     operations: OWNER_COPIES,
-    call: (copies) => applyStateMigration(null as never, copies),
+    call: (copies) => applyStateMigration(null as never, copies, migrationSite()),
   },
   {
     name: "applyStateRollback",
     members: COPIES,
     operations: OWNER_COPIES,
-    call: (copies) => applyStateRollback(null as never, copies),
+    call: (copies) => applyStateRollback(null as never, copies, migrationSite()),
   },
 ];
 

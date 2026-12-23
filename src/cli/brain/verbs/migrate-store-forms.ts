@@ -13,14 +13,18 @@ import { forceReleaseGate, MigrationGateBusyError } from "../../../core/store-mi
 import type { SilenceReport } from "../../../core/store-migration/removal.ts";
 import { describeBytes } from "../../../core/store-migration/sizes.ts";
 import { RollbackRefusedError } from "../../../core/store-migration/rollback.ts";
-import { removalOperations, rollbackOperations } from "../../store-migration-host.ts";
+import {
+  removalOperations,
+  rollbackOperations,
+  storeMigrationSite,
+} from "../../store-migration-host.ts";
 import { failWith, writeJson } from "../helpers.ts";
 
 /** Release a migration gate a run that is gone left on this machine. */
 export function runForceReleaseGate(json: boolean): number {
   let result;
   try {
-    result = forceReleaseGate();
+    result = forceReleaseGate(storeMigrationSite());
   } catch (exc) {
     if (exc instanceof MigrationGateBusyError) {
       process.stderr.write(`error: ${exc.message}\n`);
@@ -55,7 +59,11 @@ export async function runRemoveLegacy(
 ): Promise<number> {
   let result;
   try {
-    result = removeLegacy(vault, { configPath, force, ...(await removalOperations()) });
+    result = removeLegacy(vault, {
+      at: storeMigrationSite(configPath),
+      force,
+      ...(await removalOperations()),
+    });
   } catch (exc) {
     return failWith("remove the legacy tree", exc);
   }
@@ -190,7 +198,10 @@ export async function runRollback(
 ): Promise<number> {
   let result;
   try {
-    result = rollback(vault, { configPath, ...(await rollbackOperations()) });
+    result = rollback(vault, {
+      at: storeMigrationSite(configPath),
+      ...(await rollbackOperations()),
+    });
   } catch (exc) {
     if (exc instanceof RollbackRefusedError) {
       process.stderr.write(`error: ${exc.message}\n`);

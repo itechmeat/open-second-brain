@@ -21,6 +21,7 @@ import {
   makeMigrationBench,
   type MigrationBench,
 } from "./fixtures/migration-env.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(60_000);
 
@@ -49,7 +50,7 @@ function runWith(member: keyof StoreMigrationHost, error: Error, withStore: bool
   };
   return runAutoStoreMigration(bench.vault, {
     host: { ...MIGRATION_HOST, [member]: fail },
-    configPath: defaultConfigPath(),
+    at: migrationSite(defaultConfigPath()),
     settleMs: 0,
   });
 }

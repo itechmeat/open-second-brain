@@ -41,6 +41,7 @@ import { readVaultBindings } from "../../../src/core/vault-adapter/vault-binding
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -294,7 +295,7 @@ describe("rollback", () => {
         migrated: { key: "Brain/entities/x.json.md", sum: "page-sum" },
       },
     });
-    expect(repairLaneEntryIds(a.vault)).toHaveLength(1);
+    expect(repairLaneEntryIds(a.vault, migrationSite())).toHaveLength(1);
     rollback(a.vault);
     expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ a: 1 });
     expect(parseFrontmatterText(readFileSync(page, "utf8"))[1].trim()).toBe("The page.");
@@ -323,7 +324,7 @@ describe("rollback", () => {
         migrated: { key: "Brain/entities/x.json.md", sum: "page-sum" },
       },
     });
-    expect(repairLaneEntryIds(a.vault)).toEqual([
+    expect(repairLaneEntryIds(a.vault, migrationSite())).toEqual([
       { from: "entities/x.json", to: "entities/x.json.md", left: "removed" },
     ]);
     rollback(a.vault);

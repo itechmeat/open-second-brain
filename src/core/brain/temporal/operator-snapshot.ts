@@ -39,6 +39,7 @@ import { buildTimelineIndex } from "./build-index.ts";
 import { findStaleEntries } from "./stale-watch.ts";
 import type { OwnerProtection } from "../secrets/owner-protection.ts";
 import { MissingOperationError, type PlatformDirsEnv } from "../../paths/index.ts";
+import { machineStateRoot } from "../../state/machine-state.ts";
 
 /** One problem line: an issue class, its summary, and the next command. */
 export interface SnapshotProblem {
@@ -317,7 +318,8 @@ async function buildOperatorSnapshotBody(
 
   // --- Automatic upgrade ---
   // Both read files a vault's upgrade writes; with no vault there are none.
-  const selfHealUpgradeFailure = vault === null ? null : readSelfHealUpgradeFailure(vault);
+  const selfHealUpgradeFailure =
+    vault === null ? null : readSelfHealUpgradeFailure(vault, { stateRoot: machineStateRoot });
   if (selfHealUpgradeFailure !== null) {
     problem("self-heal-upgrade-failed", describeSelfHealUpgradeFailure(selfHealUpgradeFailure));
   }

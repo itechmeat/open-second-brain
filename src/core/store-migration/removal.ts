@@ -115,6 +115,8 @@ import {
 } from "./cohort-status.ts";
 import { GATED_IMPORT_WAIT_MS, importLateLegacyWrites } from "./transition.ts";
 import { cohortRecordsInFlight } from "./cohort-in-flight.ts";
+import type { GatePlace, MigrationPlace } from "./place.ts";
+import { MissingOperationError, requireMembers } from "../paths/index.ts";
 
 /** Whether `dir` holds no file at any depth: only folders, every one empty of files. */
 function holdsNoFile(dir: string, ignored: (path: string) => boolean = () => false): boolean {
@@ -710,6 +712,8 @@ function withReplacedFolder(
 
 export interface RemovalOptions extends RemovalOperations {
   readonly force?: boolean;
+  /** This machine and this process, for the gate, the locks and the scratch files of the removal. */
+  readonly at: GatePlace & Pick<MigrationPlace, "stateRoot">;
   readonly agent: string;
   readonly now?: Date;
   /** Convert hooks of the final import from the archive (crash and race tests). */
@@ -795,6 +799,11 @@ export function removeLegacyTree(
   options: RemovalOptions,
 ): RemovalResult {
   requireRemovalOperations(options);
+  requireMembers(
+    options.at,
+    ["dirs", "pid", "processAlive", "processStartIdentity", "stateRoot"],
+    "the removal of the legacy tree",
+  );
   const runId = `${REMOVAL_RUN_PREFIX}${(options.now ?? new Date()).toISOString()}`;
   try {
     const refused = removalChecks(store, options);
@@ -806,11 +815,18 @@ export function removeLegacyTree(
     // removal on this machine is refused while the first runs, and one that
     // comes after it sees what the first left, never a stale list of roots.
     options.beforeGate?.();
-    holdGateFor(vault, runId, { takeOver: (held) => held.startsWith(REMOVAL_RUN_PREFIX) });
+    holdGateFor(vault, options.at, runId, {
+      takeOver: (held) => held.startsWith(REMOVAL_RUN_PREFIX),
+    });
   } catch (error) {
     throw withReplacedFolder(vault, store, undefined, error);
   }
-  recordMigrationGateProgress(runId, "moving the legacy tree out of the vault into its archive");
+  recordMigrationGateProgress(
+    runId,
+    "moving the legacy tree out of the vault into its archive",
+    undefined,
+    options.at.dirs,
+  );
   let failure: { readonly error: unknown } | null = null;
   const progress: { archive?: string } = {};
   try {
@@ -847,7 +863,7 @@ export function removeLegacyTree(
     failure = { error: stopped };
     throw stopped;
   } finally {
-    releaseGateAfter(vault, runId, failure);
+    releaseGateAfter(vault, options.at, runId, failure);
   }
 }
 
@@ -881,7 +897,7 @@ function removeUnderGate(
   // The tree's marker, or, once the tree left with it, the id this
   // machine's migration backup recorded of this same vault.
   const vaultId = readVaultIdentity(vault)?.vault_id ?? backedUpVaultId(store, vault);
-  const transition = importLateLegacyWrites(vault, store, options.agent, vaultId, {
+  const transition = importLateLegacyWrites(vault, options.at, store, options.agent, vaultId, {
     preferenceText: options.preferenceText,
     waitMs: GATED_IMPORT_WAIT_MS,
   });
@@ -983,7 +999,7 @@ function removeUnderGate(
   const moved = readdirSync(archive).toSorted();
   // What sync delivered between the import above and the moves is in the
   // archive now; the journal skips everything already imported.
-  const final = importLateLegacyWrites(archive, store, options.agent, vaultId, {
+  const final = importLateLegacyWrites(archive, options.at, store, options.agent, vaultId, {
     preferenceText: options.preferenceText,
     waitMs: GATED_IMPORT_WAIT_MS,
     // The archive holds the vault's items: they are journaled as the vault's.
@@ -1046,8 +1062,9 @@ function removeUnderGate(
   // machine state now are retired (`retire-adopted.ts`). Best effort: a
   // record left live is only read by a machine without its own copy yet.
   try {
-    retireAdoptedLaneEntries(store, vault, options.agent, options.readProceduralState);
-  } catch {
+    retireAdoptedLaneEntries(store, vault, options.at, options.agent, options.readProceduralState);
+  } catch (error) {
+    if (error instanceof MissingOperationError) throw error;
     // see above
   }
   return {

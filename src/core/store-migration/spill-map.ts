@@ -25,7 +25,7 @@ import { join } from "node:path";
 
 import { closeDatabase } from "../sqlite-close.ts";
 import { gcHintTick } from "../store/gc-hint.ts";
-import { processAlive } from "../runtime/process-alive.ts";
+import type { ProcessFacts } from "./place.ts";
 
 /** The folder of the scratch files, inside the migration folder. */
 export const SCRATCH_DIR = "scratch";
@@ -56,12 +56,13 @@ export class MigrationScratch {
 
   constructor(
     private readonly dir: string,
+    private readonly at: Pick<ProcessFacts, "pid" | "processAlive">,
     options: { readonly spillAt?: number } = {},
   ) {
     this.spillAt = Math.max(0, options.spillAt ?? SPILL_AT_ENTRIES);
     // A killed run's file goes now, not only once this run's maps grow: a
     // resumed run that never moves a map to disk removes it too.
-    sweepDeadScratch(join(dir, SCRATCH_DIR));
+    sweepDeadScratch(join(dir, SCRATCH_DIR), at);
   }
 
   private failure: { readonly error: unknown } | null = null;
@@ -94,7 +95,7 @@ export class MigrationScratch {
     const folder = join(this.dir, SCRATCH_DIR);
     const path = join(
       folder,
-      `scratch-${process.pid}-${Math.random().toString(36).slice(2, 10)}.sqlite`,
+      `scratch-${this.at.pid}-${Math.random().toString(36).slice(2, 10)}.sqlite`,
     );
     let db: Database | null = null;
     try {
@@ -189,7 +190,10 @@ function removeScratchFile(path: string): void {
 }
 
 /** Delete the scratch files of processes that are gone (a run killed before its end). */
-export function sweepDeadScratch(folder: string): void {
+export function sweepDeadScratch(
+  folder: string,
+  at: Pick<ProcessFacts, "pid" | "processAlive">,
+): void {
   let names: string[];
   try {
     names = readdirSync(folder);
@@ -200,7 +204,7 @@ export function sweepDeadScratch(folder: string): void {
     const match = SCRATCH_FILE_RE.exec(name);
     if (match === null) continue;
     const pid = Number(match[1]);
-    if (pid === process.pid || processAlive(pid)) continue;
+    if (pid === at.pid || at.processAlive(pid)) continue;
     removeScratchFile(join(folder, name));
   }
 }

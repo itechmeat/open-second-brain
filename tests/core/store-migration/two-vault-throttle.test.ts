@@ -26,6 +26,7 @@ import {
 } from "./fixtures/legacy-vault.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -62,6 +63,7 @@ function settle(): void {
 
 const run = (vault: string, trigger: AutoTransitionTrigger): string =>
   runAutoTransition({
+    at: migrationSite(),
     preferenceText: MIGRATION_HOST.preferenceText,
     store: a.store(),
     vault,

@@ -47,6 +47,7 @@ import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -560,13 +561,13 @@ describe("after the switch", () => {
     expect(runMigration(bench.vault, FAST).ok).toBe(true);
     const store = bench.store();
     plantSyncLeftovers(bench.fx.write);
-    const first = importLateLegacyWrites(bench.vault, store, "t", null, {
+    const first = importLateLegacyWrites(bench.vault, migrationSite(), store, "t", null, {
       preferenceText: MIGRATION_HOST.preferenceText,
     });
     expect(first.converged).toBe(true);
     expect(logRecords(bench.records(), textOf(ROW_ONLY_IN_COPY))).toHaveLength(1);
     expect(auditRecords(bench.records(), "s-4")).toHaveLength(1);
-    const again = importLateLegacyWrites(bench.vault, store, "t", null, {
+    const again = importLateLegacyWrites(bench.vault, migrationSite(), store, "t", null, {
       preferenceText: MIGRATION_HOST.preferenceText,
     });
     expect(again.imported).toBe(0);

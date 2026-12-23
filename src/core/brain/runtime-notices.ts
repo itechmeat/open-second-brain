@@ -29,7 +29,6 @@ import { pathPresent } from "../vault-unexaminable.ts";
 import type { SearchConfigOperations, SearchGroupsOf } from "../search/index.ts";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { resolveAutoLegacyRemoval } from "../config.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { relocationSurface } from "../store-migration/relocation-surface.ts";
 import { storeNotArrivedText } from "../store-migration/store-wait.ts";
@@ -67,6 +66,11 @@ import {
   MissingOperationError,
   type PlatformDirsEnv,
 } from "../paths/index.ts";
+import { machinePlace } from "../store/store-paths.ts";
+import { processFacts } from "../runtime/process-identity.ts";
+import { machineStateRoot } from "../state/machine-state.ts";
+import type { GatherPlace, StatePlace } from "../store-migration/place.ts";
+import type { RelocationPlace } from "../store/store-relocation.ts";
 
 export type RuntimeNoticeSeverity = "info" | "warning";
 
@@ -259,14 +263,19 @@ function collectRuntimeNoticesJudged(
   // doctor read them every time; a session start shows at most one of them
   // a day (`pickUpdateLine`), so an update is told in one plain line.
   const update: UpdateLine[] = [];
+  const here = {
+    ...machinePlace(configPath),
+    ...processFacts(),
+    stateRoot: machineStateRoot,
+  };
   try {
-    const line = storeMigrationNotice(vault, opts.oneTime === true, configPath);
+    const line = storeMigrationNotice(vault, opts.oneTime === true, here);
     if (line !== null) update.push({ notice: line, commit: () => {} });
   } catch {
     // best-effort
   }
   try {
-    const line = storeRelocationNotice(configPath);
+    const line = storeRelocationNotice(here);
     if (line !== null) update.push(line);
   } catch {
     // best-effort
@@ -276,7 +285,7 @@ function collectRuntimeNoticesJudged(
   // longer possible.
   if (opts.oneTime === true) {
     try {
-      const removal = peekAutoRemovalNotice(vault, resolveAutoLegacyRemoval(configPath));
+      const removal = peekAutoRemovalNotice(vault, here, here.autoLegacyRemoval());
       if (removal !== null) {
         const done = update.findIndex((u) => u.notice.code === STORE_MIGRATION_DONE_CODE);
         if (removal.line.code === "legacy_tree_removed" && done >= 0) {
@@ -300,7 +309,7 @@ function collectRuntimeNoticesJudged(
     }
   }
   if (opts.oneTime === true) {
-    const line = pickUpdateLine(vault, update, new Date());
+    const line = pickUpdateLine(vault, here, update, new Date());
     if (line !== null) notices.push(line);
   } else {
     notices.push(...update.map((u) => u.notice));
@@ -431,8 +440,8 @@ function updateLineRank(n: RuntimeNotice): number {
 }
 
 /** Device-local stamp of the day a session start last showed an update line of `vault`. */
-function updateLinePath(vault: string): string {
-  return join(autoMigrationStateDir(vault), "update-notice.json");
+function updateLinePath(vault: string, at: StatePlace): string {
+  return join(autoMigrationStateDir(vault, at), "update-notice.json");
 }
 
 const pad2 = (n: number): string => String(n).padStart(2, "0");
@@ -449,12 +458,13 @@ function localDay(now: Date): string {
  */
 function pickUpdateLine(
   vault: string,
+  at: StatePlace,
   lines: ReadonlyArray<UpdateLine>,
   now: Date,
 ): RuntimeNotice | null {
   if (lines.length === 0) return null;
   const today = localDay(now);
-  const path = updateLinePath(vault);
+  const path = updateLinePath(vault, at);
   try {
     const last = (JSON.parse(readFileSync(path, "utf8")) as { day?: string }).day;
     if (last === today) return null;
@@ -479,14 +489,14 @@ function pickUpdateLine(
  * root's marker cannot be read. A warning each time it is read; a session
  * start shows it at most once a day, with the other update lines.
  */
-function storeRelocationNotice(configPath: string | undefined): UpdateLine | null {
-  const surface = relocationSurface(configPath);
+function storeRelocationNotice(at: RelocationPlace): UpdateLine | null {
+  const surface = relocationSurface(at);
   if (surface === null) return null;
   return { notice: notice(surface.code, "warning", surface.text), commit: () => {} };
 }
 
-function clipped(text: string, limit: number = MIGRATION_REASON_CHARS): string {
-  const clean = reportableText(text);
+function clipped(text: string, at: StatePlace, limit: number = MIGRATION_REASON_CHARS): string {
+  const clean = reportableText(text, at);
   return clean.length <= limit ? clean : `${clean.slice(0, limit - 3)}...`;
 }
 
@@ -499,10 +509,10 @@ function clipped(text: string, limit: number = MIGRATION_REASON_CHARS): string {
 function storeMigrationNotice(
   vault: string,
   oneTime: boolean,
-  configPath: string | undefined,
+  at: GatherPlace,
 ): RuntimeNotice | null {
   if (oneTime) {
-    const done = readAutoMigrationNotice(vault);
+    const done = readAutoMigrationNotice(vault, at);
     if (done !== null) {
       const where =
         done.snapshot !== null
@@ -518,12 +528,12 @@ function storeMigrationNotice(
   }
   // A failure or a waiting state of an attempt is moot on a machine that
   // writes to the store only (it switched, by any path): never shown there.
-  if (isStoreOnly({ vault, ...(configPath !== undefined ? { configPath } : {}) })) return null;
-  const failure = readAutoMigrationFailure(vault);
+  if (isStoreOnly({ vault, configPath: at.configPath })) return null;
+  const failure = readAutoMigrationFailure(vault, at);
   // The record of an attempt in flight is not a failure while its worker runs.
   const inFlight =
     failure?.attempt === true &&
-    readAutoMigrationRunning(vault, new Date(), { judge: AUTO_MIGRATION_LOCK_JUDGE.cheap }) !==
+    readAutoMigrationRunning(vault, at, new Date(), { judge: AUTO_MIGRATION_LOCK_JUDGE.cheap }) !==
       null;
   if (failure !== null && !inFlight) {
     // What the next start does about it is the gate decision's answer, the
@@ -531,7 +541,7 @@ function storeMigrationNotice(
     // subprocess), worded by `failureNoticeTail`.
     const g = gatherGate({
       vault,
-      configPath,
+      at,
       asker: "worker",
       now: new Date(),
       judge: "cheap",
@@ -540,13 +550,14 @@ function storeMigrationNotice(
       setting: g.state.setting,
       failure,
       stoppedGate: stoppedGateOf(g),
+      at,
     });
     if (message !== null) return notice("store_migration_failed", "warning", message);
   }
   if (failure === null) {
     // A worker an earlier start spawned that exited before it started:
     // the next start records it; until then it is named here too.
-    const lost = readLostAutoMigrationWorker(vault, new Date(), {
+    const lost = readLostAutoMigrationWorker(vault, at, new Date(), {
       judge: AUTO_MIGRATION_LOCK_JUDGE.cheap,
     });
     if (lost !== null) {
@@ -559,7 +570,7 @@ function storeMigrationNotice(
       );
     }
   }
-  const waiting = readAutoMigrationWaiting(vault);
+  const waiting = readAutoMigrationWaiting(vault, at);
   if (waiting !== null && waiting.awaitsStore) {
     // A store that does not arrive is said plainly, with what to check,
     // once a day at session start (`pickUpdateLine`), every time anywhere else.
@@ -568,6 +579,7 @@ function storeMigrationNotice(
       "warning",
       `The automatic store migration waits: ${clipped(
         storeNotArrivedText(waiting.firstMachines, waiting.since),
+        at,
         STORE_WAIT_CHARS,
       )}.`,
     );
@@ -577,7 +589,7 @@ function storeMigrationNotice(
       "store_migration_waiting",
       "info",
       waiting.reason !== null
-        ? `The automatic store migration waits: ${clipped(waiting.reason)}.`
+        ? `The automatic store migration waits: ${clipped(waiting.reason, at)}.`
         : `The automatic store migration waits for the first migration of ` +
             `${printable(waiting.firstMachines.join(", ")) || "another device"} to arrive by sync.`,
     );
@@ -599,9 +611,11 @@ export function failureNoticeTail(
     readonly setting: boolean;
     readonly failure: AutoMigrationFailure;
     readonly stoppedGate: "own-run" | "other" | null;
+    /** This machine, whose folders the shown text hides. */
+    readonly at: StatePlace;
   },
 ): string | null {
-  const failed = `The automatic store migration failed (${clipped(c.failure.error)})`;
+  const failed = `The automatic store migration failed (${clipped(c.failure.error, c.at)})`;
   const run = `run ${c.failure.manualCommand}`;
   // The stopped gate is its own sentence: the run that left it may be a
   // later manual run, not the automatic attempt whose failure is named.

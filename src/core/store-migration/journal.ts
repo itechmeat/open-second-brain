@@ -50,7 +50,7 @@ import {
 } from "../store/state-digest.ts";
 import type { StoreRecord } from "../store/envelope.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { partitionDir } from "../store/store-paths.ts";
+import { partitionDir, stateDirsOf } from "../store/store-paths.ts";
 import {
   dualWriteFromVault,
   markVault,
@@ -63,6 +63,7 @@ import {
 import { migratedMark, writtenWhileSwitched } from "./migration-records.ts";
 import { SpillMap, type MigrationScratch, type ReadonlySpillMap } from "./spill-map.ts";
 import { MIGRATION_STATE_DIR } from "../state/layout.ts";
+import type { HeldStore } from "./place.ts";
 
 const JOURNAL_FILE = "journal.jsonl";
 /** The run state file in the migration folder. */
@@ -493,13 +494,12 @@ function withDiskRows(journal: Journal, dir: string, scope: JournalScope): Journ
  * needs them twice (the journal and the dual-write pool) passes the same
  * read to both.
  */
-export function heldRecordsByPartition(
-  store: Pick<StoreHandle, "root" | "partitions">,
-): Map<StorePartition, StoreRecord[]> {
+export function heldRecordsByPartition(store: HeldStore): Map<StorePartition, StoreRecord[]> {
   const out = new Map<StorePartition, StoreRecord[]>();
   for (const partition of store.partitions) {
     const records: StoreRecord[] = [];
     for (const shard of readPartition(partitionDir(store.root, partition), {
+      dirs: stateDirsOf(store),
       onUnreadable: () => {},
     })) {
       // Appended one by one: spreading a shard of several hundred thousand
@@ -567,7 +567,7 @@ export interface UnseenShards {
  * caller that needs only part of each shard never holds the whole store.
  */
 export function forEachHeldShard(
-  store: Pick<StoreHandle, "root" | "partitions">,
+  store: HeldStore,
   onShard: (partition: StorePartition, shard: PartitionShard) => void,
 ): UnseenShards {
   return walkHeld(store, (partition, root, options, onTotals) =>
@@ -585,7 +585,7 @@ export function forEachHeldShard(
  * every record a migration imported.
  */
 export function forEachHeldRecord(
-  store: Pick<StoreHandle, "root" | "partitions">,
+  store: HeldStore,
   onRecord: (
     partition: StorePartition,
     record: StoreRecord,
@@ -603,7 +603,7 @@ export function forEachHeldRecord(
 
 /** The partition walk both held reads share, and the unseen shards it names. */
 function walkHeld(
-  store: Pick<StoreHandle, "root" | "partitions">,
+  store: HeldStore,
   read: (
     partition: StorePartition,
     root: string,
@@ -618,6 +618,7 @@ function walkHeld(
       partition,
       partitionDir(store.root, partition),
       {
+        dirs: stateDirsOf(store),
         onUnreadable: ({ rel, incomplete }) => {
           if (rel.split("/")[0] === DIGEST_STREAM) return;
           (incomplete === true ? partial : unreadable).push(`${partition}/${rel}`);
@@ -642,7 +643,7 @@ function walkHeld(
 }
 
 /** Every held record, and the shards whose records it could not all see. */
-export function readHeldRecords(store: Pick<StoreHandle, "root" | "partitions">): {
+export function readHeldRecords(store: HeldStore): {
   readonly records: StoreRecord[];
   readonly unseen: UnseenShards;
 } {
@@ -653,7 +654,7 @@ export function readHeldRecords(store: Pick<StoreHandle, "root" | "partitions">)
   return { records, unseen };
 }
 
-export function unseenHeldShards(store: Pick<StoreHandle, "root" | "partitions">): UnseenShards {
+export function unseenHeldShards(store: HeldStore): UnseenShards {
   return forEachHeldRecord(store, () => {});
 }
 

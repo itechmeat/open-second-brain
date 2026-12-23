@@ -58,6 +58,7 @@ import type { StoreHandle } from "../store/store-open.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import { describeUnseen } from "./journal.ts";
 import { requireSettingsImport, type SettingsImport } from "./migration-host.ts";
+import { stateDirsOf } from "../store/store-paths.ts";
 
 export { brainSettingKey };
 
@@ -158,7 +159,12 @@ export function importBrainSettings(
   const pending: string[] = [];
   for (const partition of STORE_PARTITIONS) {
     if (!store.partitions.has(partition)) continue;
-    const read = readStreamRecords(store.root, partition, { stream: "settings" });
+    const read = readStreamRecords(
+      store.root,
+      partition,
+      { stream: "settings" },
+      { dirs: stateDirsOf(store) },
+    );
     for (const rel of read.unreadable) unreadable.push(`${partition}/${rel}`);
     for (const blob of read.pendingBlobs) pending.push(`${partition} settings blob ${blob}`);
     for (const record of read.records) {

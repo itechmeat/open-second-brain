@@ -26,6 +26,15 @@ import type {
   StoreMigrationHost,
 } from "../core/store-migration/migration-host.ts";
 import { ownerCopies } from "./owner-copies.ts";
+import { machinePlace } from "../core/store/store-paths.ts";
+import { processFacts } from "../core/runtime/process-identity.ts";
+import { machineStateRoot } from "../core/state/machine-state.ts";
+import type { MigrationSite } from "../core/store-migration/place.ts";
+
+/** This machine and this process, as the store migration takes them (`configPath`: the machine config). */
+export function storeMigrationSite(configPath?: string): MigrationSite {
+  return { ...machinePlace(configPath), ...processFacts(), stateRoot: machineStateRoot };
+}
 
 /** What a rollback takes from its caller. */
 export async function rollbackOperations(): Promise<RollbackOperations> {

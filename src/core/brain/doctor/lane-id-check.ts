@@ -32,6 +32,7 @@ import type {
   StoreSideCheckContext,
   StoreSideDoctorCheck,
 } from "./check.ts";
+import { machinePlace } from "../../store/store-paths.ts";
 
 /** Lane entries filed under the id of another path. */
 export const LANE_ID_MISFILED_CODE = "lane-id-misfiled";
@@ -50,7 +51,7 @@ export const laneIdMisfiledCheck: StoreSideDoctorCheck = {
       const [lane, ...rest] = key.split("/");
       return `${BRAIN_ROOT_REL}/${brainRelOfEntry(lane!, rest.join("/"))}`;
     };
-    const misfiled = misfiledLaneIds(ctx.configPath, {
+    const misfiled = misfiledLaneIds(machinePlace(ctx.configPath), {
       sharedOnly: withholdsPrivate(ctx),
     }).filter(
       (r) => readable === undefined || (readable(pathOf(r.from)) && readable(pathOf(r.to))),

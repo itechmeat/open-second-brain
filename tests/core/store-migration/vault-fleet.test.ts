@@ -49,6 +49,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { searchMembers } from "../../helpers/search-members.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 // Whole migrations run here; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -174,8 +175,10 @@ describe("the owner's state: A switched on 2.0.0 outside the vault, B still lega
     fleet.syncVault("dev-a", "dev-b");
     const waiting = start(b);
     expect(waiting.outcome).toBe(AUTO_MIGRATION_OUTCOME.waiting);
-    expect(readAutoMigrationWaiting(b.vault)?.awaitsStore).toBe(true);
-    expect(readAutoMigrationWaiting(b.vault)?.reason).toContain("o2b store move-into-vault");
+    expect(readAutoMigrationWaiting(b.vault, migrationSite())?.awaitsStore).toBe(true);
+    expect(readAutoMigrationWaiting(b.vault, migrationSite())?.reason).toContain(
+      "o2b store move-into-vault",
+    );
     capture(b, "b-while-waiting");
 
     // A starts on the new release: nothing moves.
@@ -187,7 +190,7 @@ describe("the owner's state: A switched on 2.0.0 outside the vault, B still lega
     expect(existsSync(join(a.externalStore, STORE_RELOCATED_FILE))).toBe(false);
 
     // A person runs the command on A, with the agent sessions closed.
-    const moved = moveStoreIntoVault();
+    const moved = moveStoreIntoVault({ at: migrationSite() });
     expect(moved.kind).toBe("moved");
     a.use();
     expect(a.root()).toBe(a.vaultStore);
@@ -220,7 +223,8 @@ describe("the owner's state: A switched on 2.0.0 outside the vault, B still lega
     // Nothing is in flight any more, so the legacy removal may go on.
     a.use();
     expect(
-      cohortRecordsInFlight(a.vault, openStore({ root: a.vaultStore, device: "dev-a" })).reasons,
+      cohortRecordsInFlight(a.vault, openStore({ root: a.vaultStore, device: "dev-a" }), "dev-a")
+        .reasons,
     ).toEqual([]);
     expectNoDeviceLocalState(a);
     expectNoDeviceLocalState(b);
@@ -231,7 +235,7 @@ describe("the owner's state: A switched on 2.0.0 outside the vault, B still lega
     const [a, b] = [fleet.machine("dev-a"), fleet.machine("dev-b")];
     switchedOn200(a);
     a.use();
-    expect(moveStoreIntoVault().kind).toBe("moved");
+    expect(moveStoreIntoVault({ at: migrationSite() }).kind).toBe("moved");
     // Only the legacy log reaches B; the store folder does not.
     fleet.syncVault("dev-a", "dev-b", { dropHidden: true });
     b.use();

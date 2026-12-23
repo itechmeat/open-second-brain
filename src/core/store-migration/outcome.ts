@@ -31,13 +31,13 @@ import {
   MigrationWaitingError,
   openMigrationStore,
   runMigration,
-  safeAgent,
   type MigrationOptions,
   type MigrationResult,
 } from "./migrate.ts";
 import {
   removalOperationsOf,
   requireMigrationHost,
+  requireMigrationSite,
   requireRemovalOperations,
   requireRollbackOperations,
   rollbackOperationsOf,
@@ -51,6 +51,7 @@ export { MigrationSwitchedError } from "./migrate.ts";
 import { rollbackMigration, type RollbackHooks, type RollbackResult } from "./rollback.ts";
 import { importLateLegacyWrites, type TransitionResult } from "./transition.ts";
 import { cohortStatus, legacyEvidenceInput, type DeviceEvidenceDate } from "./cohort-status.ts";
+import type { MigrationSite, StatePlace } from "./place.ts";
 
 /**
  * What the transition did with a vault configured after this machine
@@ -108,7 +109,8 @@ export type MigrateStoreOutcome =
 export function migrateStore(vault: string, options: MigrationOptions): MigrateStoreOutcome {
   // Refused before the store is opened: opening it may already write.
   const host = requireMigrationHost(options.host);
-  const store = openMigrationStore(vault, options.configPath);
+  requireMigrationSite(options.at, "the store migration");
+  const store = openMigrationStore(vault, options.at);
   if (deviceSwitchedHere(store, store.device)) {
     // The transition below is the operator's: the automatic worker that
     // finds the device switched under it (another vault's migration ran
@@ -116,13 +118,12 @@ export function migrateStore(vault: string, options: MigrationOptions): MigrateS
     // worker's switched branch, and new legacy records of machines still on
     // the legacy layout are the automatic transition import's.
     if (options.automatic === true) throw new MigrationSwitchedError(store.device);
-    const agent = options.agent ?? safeAgent(options.configPath);
+    const agent = options.agent ?? options.at.agent();
     // A run killed after its switch record still has to bind the vault it
     // migrated, claim the view writer and open the gate. Another vault
     // configured since is not bound by it: it takes the checks below.
-    finishInterruptedSwitch(vault, store, agent, host);
-    const bindingOptions =
-      options.configPath !== undefined ? { configPath: options.configPath } : {};
+    finishInterruptedSwitch(vault, options.at, store, agent, host);
+    const bindingOptions = { configPath: options.at.configPath, dirs: options.at.dirs };
     const alreadyBound = vaultBindingStatus(vault, bindingOptions).state === "match";
     // A vault configured after this machine switched brings its operator
     // settings, as a migration does (design D14 item 3): `_brain.yaml` and
@@ -136,22 +137,22 @@ export function migrateStore(vault: string, options: MigrationOptions): MigrateS
     let permissionsConflict = false;
     if (!alreadyBound) {
       settings = importBrainSettings(vault, store, agent, host.settings);
-      deviceConfig = host.writeDeviceSettings(settings.device, options.configPath);
+      deviceConfig = host.writeDeviceSettings(settings.device, options.at.configPath);
       // Deny rules the stored document does not hold: two operator
       // policies are not merged by guesswork; the vault stays unbound
       // (its migration offered) and doctor names the file
       // (`permissions-legacy-only`) until the operator reconciles them.
       permissionsConflict = host.settings.legacyPermissionsConflict(
         vault,
-        host.settings.storedPermissionsText(options.configPath),
-        host.permissionWarningSink(vault, options.configPath),
+        host.settings.storedPermissionsText(options.at.configPath),
+        host.permissionWarningSink(vault, options.at.configPath),
       );
     }
     const vaultId = readVaultIdentity(vault)?.vault_id ?? null;
     // The import records the automatic import's watermark at its final
     // pass, so that import starts from a point whose content is in the
     // store (`transition-watermark.ts`).
-    const result = importLateLegacyWrites(vault, store, agent, vaultId, {
+    const result = importLateLegacyWrites(vault, options.at, store, agent, vaultId, {
       preferenceText: host.preferenceText,
       recordWatermark: true,
       ...(options.hooks !== undefined ? { hooks: options.hooks } : {}),
@@ -171,7 +172,7 @@ export function migrateStore(vault: string, options: MigrationOptions): MigrateS
     const complete = result.converged && result.held_back === 0 && unseenShards.length === 0;
     let bound = alreadyBound;
     if (!alreadyBound && complete && !permissionsConflict) {
-      bindVaultToStore(vault, { store });
+      bindVaultToStore(vault, { store, dirs: options.at.dirs });
       bound = true;
     }
     // A rollback that began here and did not clear the switch ends here,
@@ -182,7 +183,7 @@ export function migrateStore(vault: string, options: MigrationOptions): MigrateS
     // rollback that holds the gate, or may (a gate that cannot be read),
     // is left alone: this command does not open its gate, and only its
     // own command finishes it.
-    if (!rollbackMayHoldGate()) clearRollbackRecord(migrationDir(store));
+    if (!rollbackMayHoldGate(options.at)) clearRollbackRecord(migrationDir(store));
     // The devices still on the legacy layout, judged as every other surface
     // judges them: a device retired by silence is not pending.
     const cohort = cohortStatus(store, {
@@ -220,8 +221,8 @@ export function migrateStore(vault: string, options: MigrationOptions): MigrateS
 }
 
 /** Whether a rollback holds this machine's migration gate, or may: a gate that cannot be read. */
-function rollbackMayHoldGate(): boolean {
-  const gate = readMigrationGateState();
+function rollbackMayHoldGate(at: StatePlace): boolean {
+  const gate = readMigrationGateState(at.dirs);
   if (gate.kind === "unreadable") return true;
   return gate.kind === "held" && gate.gate.run_id.startsWith(ROLLBACK_RUN_PREFIX);
 }
@@ -230,7 +231,7 @@ function rollbackMayHoldGate(): boolean {
 export function removeLegacy(
   vault: string,
   options: RemovalOperations & {
-    readonly configPath?: string;
+    readonly at: MigrationSite;
     readonly agent?: string;
     readonly force?: boolean;
     /** This machine's wall clock (the silence rule's cap and the archive's date). */
@@ -239,9 +240,11 @@ export function removeLegacy(
 ): RemovalResult {
   // Refused before the store is opened: opening it may already write.
   requireRemovalOperations(options);
-  const store = openMigrationStore(vault, options.configPath);
-  const agent = options.agent ?? safeAgent(options.configPath);
+  requireMigrationSite(options.at, "the removal of the legacy tree");
+  const store = openMigrationStore(vault, options.at);
+  const agent = options.agent ?? options.at.agent();
   return removeLegacyTree(vault, store, {
+    at: options.at,
     agent,
     ...removalOperationsOf(options),
     ...(options.force ? { force: true } : {}),
@@ -253,7 +256,7 @@ export function removeLegacy(
 export function rollback(
   vault: string,
   options: RollbackOperations & {
-    readonly configPath?: string;
+    readonly at: MigrationSite;
     readonly agent?: string;
     readonly hooks?: RollbackHooks;
     /** Entries a per-item map holds in memory before it moves to disk (`MigrationOptions.spillAt`). */
@@ -262,9 +265,11 @@ export function rollback(
 ): RollbackResult {
   // Refused before the store is opened: opening it may already write.
   requireRollbackOperations(options);
-  const store = openMigrationStore(vault, options.configPath);
-  const agent = options.agent ?? safeAgent(options.configPath);
+  requireMigrationSite(options.at, "the rollback");
+  const store = openMigrationStore(vault, options.at);
+  const agent = options.agent ?? options.at.agent();
   return rollbackMigration(vault, store, {
+    at: options.at,
     agent,
     ...rollbackOperationsOf(options),
     ...(options.hooks ? { hooks: options.hooks } : {}),

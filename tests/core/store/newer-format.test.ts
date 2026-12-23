@@ -29,6 +29,7 @@ import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { waitForSelfHealChildren } from "../../helpers/self-heal-children.ts";
 import { makeFleet, type Fleet, type Machine } from "../store-migration/fixtures/fleet.ts";
 import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 // Tests here spawn a hook; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -109,6 +110,7 @@ for (const format of [2, 99, "next", null, -1, 0, 0.5]) {
     expect(configuredStoreLocationFacts().error).toContain("update Open Second Brain");
     expect(
       runAutoTransition({
+        at: migrationSite(),
         preferenceText: MIGRATION_HOST.preferenceText,
         store: handle,
         vault: a.vault,

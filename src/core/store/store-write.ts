@@ -49,7 +49,6 @@ import { assertStoreIdentityForWrite, StoreIdentityMismatchError } from "./store
 import { storeOnlyMode, type StoreOnlyOptions } from "./store-only.ts";
 import { NoStoreError } from "./store-open.ts";
 import { StoreRootInsideVaultError, storesStateDir } from "./store-paths.ts";
-import { noVaultRoot } from "../runtime/platform-dirs.ts";
 import { foreignVaultProblem } from "./vault-of-store.ts";
 
 /** Why a store-only write failed. */

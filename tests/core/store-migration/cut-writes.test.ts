@@ -38,6 +38,7 @@ import { makeLegacyVault, type LegacyVaultFixture } from "./fixtures/legacy-vaul
 import { runMigration } from "./fixtures/migrate.ts";
 import { rollback } from "./fixtures/outcome.ts";
 import { OWNER_COPIES } from "../../helpers/store-migration-operations.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -314,11 +315,22 @@ describe("a copy the disk cut part way", () => {
     legacy.write(guarded, body);
     const destination = join(legacy.parent, "destination");
     applyStateMigration(
-      planStateMigration({ vault: legacy.vault, destination, env: {}, config: {} }),
+      planStateMigration({
+        dirs: migrationSite().dirs,
+        vault: legacy.vault,
+        destination,
+        env: {},
+        config: {},
+      }),
       OWNER_COPIES,
+      migrationSite(),
     );
     cutWrite("state", destination);
-    const again = applyStateRollback(planStateRollback({ destination }), OWNER_COPIES);
+    const again = applyStateRollback(
+      planStateRollback({ destination }),
+      OWNER_COPIES,
+      migrationSite(),
+    );
     expect(again.refused.filter((r) => r.code === "source_diverged")).toEqual([]);
     for (const path of [rel, guarded]) {
       expect(readFileSync(join(legacy.vault, path), "utf8")).toBe(body);

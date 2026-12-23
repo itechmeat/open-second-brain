@@ -40,6 +40,7 @@ import { setSilenceDays } from "./fixtures/silence.ts";
 import { renderMigration } from "../../../src/cli/brain/verbs/migrate-store.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 // Tests here run whole migrations; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -355,7 +356,7 @@ describe("a transition import", () => {
     try {
       withLocalLock(join(migrationDir(store), "transition-import"), () => {
         expect(() =>
-          importLateLegacyWrites(a.vault, store, "t", null, {
+          importLateLegacyWrites(a.vault, migrationSite(), store, "t", null, {
             preferenceText: MIGRATION_HOST.preferenceText,
           }),
         ).toThrow(/busy/);

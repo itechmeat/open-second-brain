@@ -38,6 +38,7 @@ import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
 import { forgetMachineStateCache } from "../../src/core/state/machine-state.ts";
 import { deviceTokenStorePath } from "../../src/core/brain/secrets/device-token-path.ts";
 import { MIGRATION_HOST, UNDO_OPERATIONS } from "../helpers/store-migration-operations.ts";
+import { migrationSite } from "../helpers/store-migration-site.ts";
 
 const REPO = join(import.meta.dir, "..", "..");
 const ENV_KEYS = [
@@ -332,7 +333,7 @@ function runFixture(version: string): unknown {
       snap("afterDryRun");
       const mig = migrateStore(vault, {
         host: MIGRATION_HOST,
-        configPath: config,
+        at: migrationSite(config),
         settleMs: 0,
         agent: "t",
       });
@@ -340,6 +341,7 @@ function runFixture(version: string): unknown {
       snap("afterMigrate");
       writeLegacyPage(vault, "Brain/inbox/2026-11-09-late.md", "sig-late");
       const tr = runAutoTransition({
+        at: migrationSite(),
         preferenceText: MIGRATION_HOST.preferenceText,
         store: openStore({ root: sk, device: "dev-a" }),
         vault,
@@ -352,7 +354,7 @@ function runFixture(version: string): unknown {
       snap("afterTransition");
       try {
         const rb = rollback(vault, {
-          configPath: config,
+          at: migrationSite(config),
           agent: "t",
           ...UNDO_OPERATIONS,
         });
@@ -366,7 +368,7 @@ function runFixture(version: string): unknown {
       snap("afterRollback");
       const rem = removeLegacy(vault, {
         ...UNDO_OPERATIONS,
-        configPath: config,
+        at: migrationSite(config),
         agent: "t",
         now: REMOVAL_NOW,
       });
@@ -400,7 +402,7 @@ function runLegacy(): unknown {
       snap("afterDryRun");
       const mig = migrateStore(fx.vault, {
         host: MIGRATION_HOST,
-        configPath: config,
+        at: migrationSite(config),
         settleMs: 0,
         agent: "t",
       });
@@ -408,6 +410,7 @@ function runLegacy(): unknown {
       snap("afterMigrate");
       writeLegacyPage(fx.vault, "Brain/inbox/2026-11-09-late.md", "sig-late-legacy");
       const tr = runAutoTransition({
+        at: migrationSite(),
         preferenceText: MIGRATION_HOST.preferenceText,
         store: openStore({ root: sk, device: "dev-a" }),
         vault: fx.vault,
@@ -423,7 +426,7 @@ function runLegacy(): unknown {
         '{"version":1,"tokens":{"mcp_token_two":{"agent":"agent-a"}}}\n',
       );
       const rb = rollback(fx.vault, {
-        configPath: config,
+        at: migrationSite(config),
         agent: "t",
         ...UNDO_OPERATIONS,
       });
@@ -431,7 +434,7 @@ function runLegacy(): unknown {
       snap("afterRollback");
       const mig2 = migrateStore(fx.vault, {
         host: MIGRATION_HOST,
-        configPath: config,
+        at: migrationSite(config),
         settleMs: 0,
         agent: "t",
       });
@@ -439,7 +442,7 @@ function runLegacy(): unknown {
       snap("afterReMigrate");
       const rem = removeLegacy(fx.vault, {
         ...UNDO_OPERATIONS,
-        configPath: config,
+        at: migrationSite(config),
         agent: "t",
         now: REMOVAL_NOW,
         force: true,

@@ -84,10 +84,8 @@ import {
 } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 
-import { readDeviceId, resolveVault } from "../config.ts";
 import { atomicWriteFileSync, renameWithRetry } from "../fs-atomic.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
-import { processDirsEnv } from "../runtime/platform-dirs.ts";
+import { requireMembers } from "../paths/index.ts";
 import {
   MOVE_INTO_VAULT_COMMAND,
   STORE_FORMAT_FILE,
@@ -114,10 +112,9 @@ import {
   defaultStoreRoot,
   deviceStateDirFor,
   partitionDir,
-  resolveConfiguredStoreRoot,
   shardLockTarget,
   vaultStoreRoot,
-  type ResolvedStoreRoot,
+  type MachinePlace,
 } from "./store-paths.ts";
 import {
   readRelocatedMarker,
@@ -187,31 +184,27 @@ export type RelocationOutcome =
   | { readonly kind: "busy" };
 
 /**
- * This machine as a relocation needs it, resolved by the caller. A call
- * given one reads no configuration and no environment for it.
+ * This machine as a relocation needs it, handed in by the caller: its
+ * folders, the configured vault, the store root and the recorded device.
+ * Nothing here reads the configuration or the environment for itself.
  */
-export interface RelocationPlace {
-  /** This machine's device id. */
-  readonly device: string;
-  /** The platform folders the per-user store and the device-local state lie in. */
-  readonly dirs: PlatformDirsEnv;
-}
+export type RelocationPlace = Pick<
+  MachinePlace,
+  "dirs" | "vault" | "storeLocation" | "recordedDevice"
+>;
 
-/** The place of a move: the relocation owed, as {@link pendingRelocation} answered it. */
-export interface OwedRelocationPlace extends RelocationPlace {
-  /** `null`: nothing is owed. */
-  readonly owed: PendingRelocation | null;
-}
+/** What every entry below refuses to work without. */
+export const RELOCATION_MEMBERS: ReadonlyArray<string> = [
+  "dirs",
+  "vault",
+  "storeLocation",
+  "recordedDevice",
+] satisfies ReadonlyArray<keyof RelocationPlace>;
 
-/** The place of a late-write carry: the store root this machine is configured for. */
-export interface CarryPlace extends RelocationPlace {
-  readonly root: ResolvedStoreRoot;
-}
+const RELOCATION_CONSUMER = "the move of the brain store";
 
 export interface RelocationOptions {
-  /** The machine config the place is resolved from when {@link place} is absent. */
-  readonly configPath?: string;
-  readonly place?: OwedRelocationPlace;
+  readonly place: RelocationPlace;
   /**
    * Writers of this store the caller can see that hold no shard lock now
    * (a dream pass, a migration worker), one description each; asked once,
@@ -249,14 +242,12 @@ export interface PendingRelocation {
  * root's eligibility and the destination are judged against the same
  * vault. Cheap: two `stat`s when nothing is owed. Never throws.
  */
-export function pendingRelocation(
-  configPath?: string,
-  dirs?: PlatformDirsEnv,
-): PendingRelocation | null {
+export function pendingRelocation(at: RelocationPlace): PendingRelocation | null {
+  requireMembers(at, RELOCATION_MEMBERS, RELOCATION_CONSUMER);
   try {
-    const vault = resolveVault(configPath);
+    const vault = at.vault();
     if (vault === null || vault.trim() === "") return null;
-    const resolved = resolveConfiguredStoreRoot(configPath, vault, dirs);
+    const resolved = at.storeLocation(vault);
     if (!resolved.relocationPending) return null;
     const abs = resolve(vault.trim());
     return { from: resolved.root, to: vaultStoreRoot(abs), vault: abs };
@@ -265,17 +256,11 @@ export function pendingRelocation(
   }
 }
 
-/** The place of this process, for a caller that hands none in. */
-function owedPlace(configPath: string | undefined): OwedRelocationPlace {
-  const dirs = processDirsEnv();
-  const owed = pendingRelocation(configPath, dirs);
-  return { owed, device: owed === null ? "" : deviceOf(configPath), dirs };
-}
-
-function deviceOf(configPath: string | undefined): string {
-  const fromEnv = process.env["O2B_DEVICE_ID"]?.trim();
+/** The device id the moved shards are named by: the one of the environment, else the recorded one. */
+function deviceOf(at: RelocationPlace): string {
+  const fromEnv = at.dirs.env["O2B_DEVICE_ID"]?.trim();
   if (fromEnv) return fromEnv;
-  return readDeviceId(configPath ?? null) ?? "";
+  return at.recordedDevice() ?? "";
 }
 
 /** Every regular file below `dir`, as paths relative to it with `/` separators. */
@@ -690,9 +675,11 @@ function verifyCopy(input: {
  * a refusal is an outcome that names its reason. A failure of the file
  * system throws, and leaves the old root active for the next run.
  */
-export function relocateStore(options: RelocationOptions = {}): RelocationOutcome {
-  const { owed: pending, device, dirs } = options.place ?? owedPlace(options.configPath);
+export function relocateStore(options: RelocationOptions): RelocationOutcome {
+  const pending = pendingRelocation(options?.place);
   if (pending === null) return { kind: "not-needed" };
+  const { dirs } = options.place;
+  const device = deviceOf(options.place);
   const { from, to } = pending;
   const refused = (reason: string): RelocationOutcome => ({ kind: "refused", from, to, reason });
   if (device === "") {
@@ -866,13 +853,11 @@ interface MovedStore {
 }
 
 /** The old root this machine's store moved away from, with its marker, when it moved here. */
-function movedHere(at: string | CarryPlace | undefined): MovedStore | null {
-  const given = typeof at === "object" ? at : null;
-  const configPath = typeof at === "object" ? undefined : at;
-  const dirs = given?.dirs ?? processDirsEnv();
+function movedHere(at: RelocationPlace): MovedStore | null {
+  const { dirs } = at;
   let root: string;
   try {
-    const resolved = given?.root ?? resolveConfiguredStoreRoot(configPath, undefined, dirs);
+    const resolved = at.storeLocation();
     if (resolved.placement !== "vault" || resolved.origin !== "default") return null;
     root = resolved.root;
   } catch {
@@ -881,7 +866,7 @@ function movedHere(at: string | CarryPlace | undefined): MovedStore | null {
   const from = defaultStoreRoot(dirs);
   const marker = readRelocatedMarker(from);
   if (marker === null || resolve(marker.to) !== resolve(root)) return null;
-  if (marker.device !== (given?.device ?? deviceOf(configPath))) return null;
+  if (marker.device !== deviceOf(at)) return null;
   // Lines are carried only into the store they belong to: a destination
   // that holds no store or another one now (removed, replaced, not synced
   // back yet) receives nothing, and the lines wait in the old root.
@@ -965,9 +950,9 @@ function lateFiles({ from, marker, deviceStateDir }: MovedStore): Array<{ rel: s
  * Whether a process of an older release appended to the old root after
  * the relocation, so {@link carryLateWrites} has lines or blobs to bring
  * over. A walk of this device's own folders in the old root; never throws.
- * `at` is the machine config the place is resolved from, or the place.
  */
-export function lateWritesPending(at?: string | CarryPlace): boolean {
+export function lateWritesPending(at: RelocationPlace): boolean {
+  requireMembers(at, RELOCATION_MEMBERS, RELOCATION_CONSUMER);
   try {
     const moved = movedHere(at);
     return moved !== null && lateFiles(moved).length > 0;
@@ -1063,10 +1048,10 @@ function appendPayload(present: Buffer, missing: ReadonlyArray<Buffer>): Buffer 
  * new root holds its bytes. Each write first checks, at the write boundary, that the
  * new root's partition still carries this store's identity; one that does
  * not (removed or replaced by a sync) receives nothing, and the file's
- * offset stays where it was for a later run. `at` is the machine config the
- * place is resolved from, or the place.
+ * offset stays where it was for a later run.
  */
-export function carryLateWrites(at?: string | CarryPlace): CarryResult {
+export function carryLateWrites(at: RelocationPlace): CarryResult {
+  requireMembers(at, RELOCATION_MEMBERS, RELOCATION_CONSUMER);
   const moved = movedHere(at);
   if (moved === null) return { carried: 0, waiting: 0 };
   const { from, marker, deviceStateDir } = moved;

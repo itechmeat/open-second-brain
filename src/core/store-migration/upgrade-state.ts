@@ -9,11 +9,12 @@
  * module re-exports every name here so its callers keep their path.
  */
 
-import { hostname } from "node:os";
 import { existsSync, readFileSync, statSync } from "node:fs";
 
 import { DERIVED_STORE_DIR } from "../brain/path-constants.ts";
-import { machineStatePath } from "../state/machine-state.ts";
+import { requireMembers } from "../paths/index.ts";
+import { machineStatePathIn } from "../state/machine-state.ts";
+import type { MigrationPlace, ProcessFacts } from "./place.ts";
 
 /** First cooldown after a failure. */
 export const SELF_HEAL_UPGRADE_BASE_COOLDOWN_MS = 60 * 60_000;
@@ -98,8 +99,9 @@ export interface SelfHealUpgradeFailure {
 }
 
 /** Marker path for `vault`'s automatic upgrade failure. */
-function markerPathOf(vault: string): string {
-  return machineStatePath(vault, DERIVED_STORE_DIR, SELF_HEAL_UPGRADE_MARKER_FILE);
+function markerPathOf(vault: string, at: Pick<MigrationPlace, "stateRoot">): string {
+  requireMembers(at, ["stateRoot"], "the state of the managed-file upgrade");
+  return machineStatePathIn(at.stateRoot(vault), DERIVED_STORE_DIR, SELF_HEAL_UPGRADE_MARKER_FILE);
 }
 
 /**
@@ -111,8 +113,11 @@ function markerPathOf(vault: string): string {
  * module exists to end. Its `retryAfter` is the epoch, so it never blocks
  * a retry either.
  */
-export function readSelfHealUpgradeFailure(vault: string): SelfHealUpgradeFailure | null {
-  const path = markerPathOf(vault);
+export function readSelfHealUpgradeFailure(
+  vault: string,
+  at: Pick<MigrationPlace, "stateRoot">,
+): SelfHealUpgradeFailure | null {
+  const path = markerPathOf(vault, at);
   if (!existsSync(path)) return null;
   try {
     const raw: unknown = JSON.parse(readFileSync(path, "utf8"));
@@ -160,26 +165,6 @@ export function describeSelfHealUpgradeFailure(failure: SelfHealUpgradeFailure):
   );
 }
 
-/** Whether process `pid` exists on this machine (a signal-0 probe; EPERM: it exists). */
-function pidAlive(pid: number): boolean {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  if (pid === process.pid) return true;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code === "EPERM";
-  }
-}
-
-function thisHost(): string {
-  try {
-    return hostname();
-  } catch {
-    return "";
-  }
-}
-
 function isMissing(err: unknown): boolean {
   const code = (err as NodeJS.ErrnoException | null)?.code;
   return code === "ENOENT" || code === "ENOTDIR";
@@ -209,8 +194,12 @@ export const SELF_HEAL_UPGRADE_HANDOVER_GRACE_MS = 60_000;
  * machine and process ({@link SelfHealUpgradeLockRecord}), and only a
  * live process of this machine holds it ({@link readSelfHealUpgradeLock}).
  */
-export function selfHealUpgradeLockPath(vault: string): string {
-  return machineStatePath(vault, DERIVED_STORE_DIR, SELF_HEAL_UPGRADE_LOCK_FILE);
+export function selfHealUpgradeLockPath(
+  vault: string,
+  at: Pick<MigrationPlace, "stateRoot">,
+): string {
+  requireMembers(at, ["stateRoot"], "the state of the managed-file upgrade");
+  return machineStatePathIn(at.stateRoot(vault), DERIVED_STORE_DIR, SELF_HEAL_UPGRADE_LOCK_FILE);
 }
 
 /** What a claim records. Older releases wrote the bare token only. */
@@ -253,11 +242,20 @@ export interface SelfHealUpgradeLockHolder {
   readonly ageMs: number | null;
 }
 
-function lockRecordText(token: string, worker: boolean, now: Date): string {
+/** Where the lock lies, and the look at the process it names. */
+export type UpgradeLockPlace = Pick<MigrationPlace, "stateRoot"> &
+  Pick<ProcessFacts, "hostName" | "processAlive">;
+
+function lockRecordText(
+  at: Pick<ProcessFacts, "pid" | "hostName">,
+  token: string,
+  worker: boolean,
+  now: Date,
+): string {
   const record: SelfHealUpgradeLockRecord = {
     token,
-    pid: process.pid,
-    host: thisHost(),
+    pid: at.pid,
+    host: at.hostName(),
     since: now.toISOString(),
     worker,
   };
@@ -288,8 +286,13 @@ function parseLockRecord(text: string): SelfHealUpgradeLockRecord | null {
  * Cheap: one stat, one small read and a signal probe, never a process
  * identity query, so a session start may ask it.
  */
-export function readSelfHealUpgradeLock(vault: string, now: Date): SelfHealUpgradeLockHolder {
-  const path = selfHealUpgradeLockPath(vault);
+export function readSelfHealUpgradeLock(
+  vault: string,
+  at: UpgradeLockPlace,
+  now: Date,
+): SelfHealUpgradeLockHolder {
+  requireMembers(at, ["hostName", "processAlive"], "the lock of the managed-file upgrade");
+  const path = selfHealUpgradeLockPath(vault, at);
   const blank = { path, pid: null, host: null, since: null };
   let ageMs: number;
   let text: string;
@@ -323,8 +326,8 @@ export function readSelfHealUpgradeLock(vault: string, now: Date): SelfHealUpgra
     return { kind: "unknown", held: ageMs <= SELF_HEAL_UPGRADE_LOCK_STALE_MS, ...blank, ageMs };
   }
   const seen = { path, pid: record.pid, host: record.host, since: record.since, ageMs };
-  if (record.host !== thisHost()) return { kind: "other-device", held: false, ...seen };
-  if (!pidAlive(record.pid)) {
+  if (record.host !== at.hostName()) return { kind: "other-device", held: false, ...seen };
+  if (!at.processAlive(record.pid)) {
     // A claim made for a worker that has not stamped it yet: its claimer
     // exits right after the spawn, so a gone claimer is no gone holder yet.
     const handing = !record.worker && ageMs <= SELF_HEAL_UPGRADE_HANDOVER_GRACE_MS;

@@ -39,6 +39,7 @@ import {
 import { OWNER_COPIES } from "../../helpers/store-migration-operations.ts";
 import { STATE_SURFACES } from "../../../src/core/state/surfaces.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 const INDEX = ".open-second-brain/brain.sqlite";
 const KEYFILE = ".open-second-brain/secrets/keyfile";
@@ -62,11 +63,11 @@ function seed(): { vault: string; dest: string } {
 }
 
 const plan = (vault: string, destination: string, config = {}): MigrationPlan =>
-  planStateMigration({ vault, destination, env: {}, config });
+  planStateMigration({ dirs: migrationSite().dirs, vault, destination, env: {}, config });
 
 function moved(): { vault: string; dest: string } {
   const at = seed();
-  applyStateMigration(plan(at.vault, at.dest), OWNER_COPIES);
+  applyStateMigration(plan(at.vault, at.dest), OWNER_COPIES, migrationSite());
   return at;
 }
 
@@ -151,7 +152,8 @@ describe("a rollback into the folder it reads", () => {
     expect(read(join(inside, KEYFILE))).toBe("key");
     renameSync(inside, dest);
     expect(
-      applyStateRollback(planStateRollback({ destination: dest }), OWNER_COPIES).manifest_removed,
+      applyStateRollback(planStateRollback({ destination: dest }), OWNER_COPIES, migrationSite())
+        .manifest_removed,
     ).toBe(true);
   });
 
@@ -160,7 +162,9 @@ describe("a rollback into the folder it reads", () => {
     const rollbackPlan = planStateRollback({ destination: dest });
     rmSync(vault, { recursive: true });
     symlinkSync(dest, vault);
-    expect(() => applyStateRollback(rollbackPlan, OWNER_COPIES)).toThrow(/same folder/);
+    expect(() => applyStateRollback(rollbackPlan, OWNER_COPIES, migrationSite())).toThrow(
+      /same folder/,
+    );
     expect(read(join(dest, KEYFILE))).toBe("key");
   });
 });
@@ -171,6 +175,7 @@ describe("an edit made while files move", () => {
     const result = applyStateMigration(
       plan(vault, dest),
       whileCopying(() => writeFileSync(join(vault, INDEX), "edited meanwhile")),
+      migrationSite(),
     );
     expect(read(join(vault, INDEX))).toBe("edited meanwhile");
     expect(result.kept.map((k) => k.relative_path)).toEqual([INDEX]);
@@ -189,7 +194,7 @@ describe("an edit made while files move", () => {
       () => {
         if (existsSync(join(dest, MIGRATION_MANIFEST_FILE))) utimesSync(index, 1, 1);
       },
-      () => applyStateMigration(ready, OWNER_COPIES),
+      () => applyStateMigration(ready, OWNER_COPIES, migrationSite()),
     );
     expect(result.kept.map((k) => [k.relative_path, k.reason])).toEqual([
       [INDEX, "was written while it was being checked"],
@@ -209,7 +214,7 @@ describe("an edit made while files move", () => {
       return real(path, options as never);
     }) as never);
     try {
-      const result = applyStateMigration(ready, OWNER_COPIES);
+      const result = applyStateMigration(ready, OWNER_COPIES, migrationSite());
       expect(result.kept.map((k) => k.relative_path)).toEqual([INDEX]);
       expect(result.kept[0]?.reason).toContain("EIO");
     } finally {
@@ -227,6 +232,7 @@ describe("an edit made while files move", () => {
       const result = applyStateMigration(
         plan(vault, dest),
         whileCopying(() => damage(join(dest, INDEX))),
+        migrationSite(),
       );
       expect(read(join(vault, INDEX))).toBe("index");
       expect(result.kept.map((k) => k.relative_path)).toEqual([INDEX]);
@@ -240,7 +246,7 @@ describe("an edit made while files move", () => {
     const rollbackPlan = planStateRollback({ destination: dest });
     writeFileSync(join(dest, INDEX), "edited copy");
     writeFileSync(join(dest, KEYFILE), "edited key");
-    const result = applyStateRollback(rollbackPlan, OWNER_COPIES);
+    const result = applyStateRollback(rollbackPlan, OWNER_COPIES, migrationSite());
     expect(read(join(dest, INDEX))).toBe("edited copy");
     expect(read(join(dest, KEYFILE))).toBe("edited key");
     // The edited copy is not written into the vault as the bound file either.
@@ -265,6 +271,7 @@ describe("a move the filesystem stops", () => {
           writeFileSync(join(dest, INDEX), "edited copy");
           writeFileSync(join(vault, METRICS), "changed since the plan");
         }),
+        migrationSite(),
       ),
     );
     expect(message).toContain(join(dest, INDEX));
@@ -284,7 +291,7 @@ describe("a move the filesystem stops", () => {
           failed = true;
           throw new Error("EIO: i/o error");
         },
-        () => applyStateMigration(ready, OWNER_COPIES),
+        () => applyStateMigration(ready, OWNER_COPIES, migrationSite()),
       ),
     );
     expect(message).toContain("EIO");
@@ -302,14 +309,14 @@ describe("a move the filesystem stops", () => {
     });
     let message: string;
     try {
-      message = refusalOf(() => applyStateMigration(ready, OWNER_COPIES));
+      message = refusalOf(() => applyStateMigration(ready, OWNER_COPIES, migrationSite()));
     } finally {
       spy.mockRestore();
     }
     expect(message).toContain("ENOSPC");
     expect(existsSync(dest)).toBe(false);
     expect(read(join(vault, KEYFILE))).toBe("key");
-    applyStateMigration(plan(vault, dest), OWNER_COPIES);
+    applyStateMigration(plan(vault, dest), OWNER_COPIES, migrationSite());
     expect(read(join(dest, KEYFILE))).toBe("key");
   });
 
@@ -321,6 +328,7 @@ describe("a move the filesystem stops", () => {
         applyStateMigration(
           ready,
           whileCopying(() => writeFileSync(join(vault, INDEX), "edited meanwhile")),
+          migrationSite(),
           join(parent, "other.yaml"),
         ),
       ),
@@ -336,7 +344,9 @@ describe("a move the filesystem stops", () => {
   test("a rollback names the copy it cannot delete and keeps the manifest", () => {
     const { vault, dest } = moved();
     const ready = planStateRollback({ destination: dest });
-    const result = undeletable(join(dest, INDEX), () => applyStateRollback(ready, OWNER_COPIES));
+    const result = undeletable(join(dest, INDEX), () =>
+      applyStateRollback(ready, OWNER_COPIES, migrationSite()),
+    );
     expect(result.refused.map((r) => [r.relative_path, r.code])).toEqual([
       [INDEX, ROLLBACK_REFUSAL.copyNotRemoved],
     ]);
@@ -350,15 +360,23 @@ describe("a move the filesystem stops", () => {
     const { vault, dest } = moved();
     const refuse = Object.assign(() => false, restrictToOwner) as unknown as typeof restrictToOwner;
     const message = refusalOf(() =>
-      applyStateRollback(planStateRollback({ destination: dest }), {
-        ...OWNER_COPIES,
-        protectToOwner: refuse,
-      }),
+      applyStateRollback(
+        planStateRollback({ destination: dest }),
+        {
+          ...OWNER_COPIES,
+          protectToOwner: refuse,
+        },
+        migrationSite(),
+      ),
     );
     expect(message).toContain(KEYFILE);
     expect(message).toContain("could not be restricted");
     expect(read(join(dest, KEYFILE))).toBe("key");
-    const again = applyStateRollback(planStateRollback({ destination: dest }), OWNER_COPIES);
+    const again = applyStateRollback(
+      planStateRollback({ destination: dest }),
+      OWNER_COPIES,
+      migrationSite(),
+    );
     expect(again.manifest_removed).toBe(true);
     expect(read(join(vault, KEYFILE))).toBe("key");
   });
@@ -414,6 +432,7 @@ describe("a secret made in the vault while a rollback copies the same one", () =
       planStateRollback({ destination: dest }),
       // Asked for the secrets folder right before the secret is copied into it.
       whileCopying(() => write(made, "made meanwhile")),
+      migrationSite(),
     );
     expect(read(made)).toBe("made meanwhile");
     expect(read(join(dest, KEYFILE))).toBe("key");
@@ -433,7 +452,7 @@ describe("a rollback run again", () => {
     rmSync(join(dest, INDEX));
     const again = planStateRollback({ destination: dest });
     expect(again.refusals).toEqual([]);
-    const result = applyStateRollback(again, OWNER_COPIES);
+    const result = applyStateRollback(again, OWNER_COPIES, migrationSite());
     expect(result.refused).toEqual([]);
     expect(result.manifest_removed).toBe(true);
     expect(read(join(vault, KEYFILE))).toBe("key");
@@ -447,7 +466,7 @@ describe("a rollback run again", () => {
     expect(refusal?.code).toBe("missing_at_destination");
     expect(refusal?.found).toContain(join(vault, INDEX));
     expect(refusal?.remedy).toContain(MIGRATION_MANIFEST_FILE);
-    applyStateRollback(planStateRollback({ destination: dest }), OWNER_COPIES);
+    applyStateRollback(planStateRollback({ destination: dest }), OWNER_COPIES, migrationSite());
     expect(read(join(vault, INDEX))).toBe("edited since");
   });
 
@@ -457,7 +476,7 @@ describe("a rollback run again", () => {
     rmSync(join(dest, INDEX));
     const again = planStateRollback({ destination: dest });
     write(join(vault, INDEX), "edited since");
-    const [refusal] = applyStateRollback(again, OWNER_COPIES).refused;
+    const [refusal] = applyStateRollback(again, OWNER_COPIES, migrationSite()).refused;
     expect(refusal?.code).toBe(ROLLBACK_REFUSAL.missingAtDestination);
     expect(refusal?.found).toContain(join(vault, INDEX));
     expect(read(join(vault, INDEX))).toBe("edited since");
@@ -467,7 +486,7 @@ describe("a rollback run again", () => {
     const { dest } = moved();
     const rollbackPlan = planStateRollback({ destination: dest });
     rmSync(join(dest, INDEX));
-    const result = applyStateRollback(rollbackPlan, OWNER_COPIES);
+    const result = applyStateRollback(rollbackPlan, OWNER_COPIES, migrationSite());
     expect(result.refused.map((r) => r.code)).toEqual(["missing_at_destination"]);
     expect(result.restored).toContain(KEYFILE);
   });
@@ -482,7 +501,9 @@ describe.skipIf(IS_WINDOWS)("a linked folder", () => {
     const refused = plan(vault, dest).refusals;
     expect(new Set(refused.map((r) => r.code))).toEqual(new Set([MIGRATION_REFUSAL.symlink]));
     expect(refused[0]?.found).toContain("outside the vault");
-    expect(() => applyStateMigration(plan(vault, dest), OWNER_COPIES)).toThrow(/symlink/);
+    expect(() => applyStateMigration(plan(vault, dest), OWNER_COPIES, migrationSite())).toThrow(
+      /symlink/,
+    );
     expect(read(join(outside, "secrets", "keyfile"))).toBe("key");
   });
 
@@ -492,7 +513,9 @@ describe.skipIf(IS_WINDOWS)("a linked folder", () => {
     const outside = join(parent, "outside");
     renameSync(join(vault, ".open-second-brain"), outside);
     symlinkSync(outside, join(vault, ".open-second-brain"));
-    expect(() => applyStateMigration(ready, OWNER_COPIES)).toThrow(/symbolic link/);
+    expect(() => applyStateMigration(ready, OWNER_COPIES, migrationSite())).toThrow(
+      /symbolic link/,
+    );
     expect(existsSync(dest)).toBe(false);
     expect(read(join(outside, "secrets", "keyfile"))).toBe("key");
   });
@@ -511,6 +534,7 @@ describe.skipIf(IS_WINDOWS)("a linked folder", () => {
         rmSync(join(vault, early), { recursive: true });
         symlinkSync(outside, join(vault, early));
       }),
+      migrationSite(),
     );
     expect(result.kept.map((k) => k.relative_path)).toEqual([`${early}/one.json`]);
     expect(readdirSync(outside).toSorted()).toEqual(["empty", "one.json"]);
@@ -522,13 +546,15 @@ describe.skipIf(IS_WINDOWS)("a linked folder", () => {
     const outside = join(parent, "outside");
     mkdirSync(outside);
     symlinkSync(outside, dest);
-    expect(() => applyStateMigration(ready, OWNER_COPIES)).toThrow(/destination/);
+    expect(() => applyStateMigration(ready, OWNER_COPIES, migrationSite())).toThrow(/destination/);
     expect(readdirSync(outside)).toEqual([]);
 
     rmSync(dest);
     mkdirSync(dest);
     symlinkSync(outside, join(dest, ".open-second-brain"));
-    expect(() => applyStateMigration(ready, OWNER_COPIES)).toThrow(/symbolic link/);
+    expect(() => applyStateMigration(ready, OWNER_COPIES, migrationSite())).toThrow(
+      /symbolic link/,
+    );
     expect(readdirSync(outside)).toEqual([]);
     expect(read(join(vault, KEYFILE))).toBe("key");
   });
@@ -539,9 +565,13 @@ describe("the files a move may bind", () => {
     const { vault, dest } = seed();
     const readme = join(vault, ".open-second-brain/secrets/README.md");
     write(readme, "what this is\n");
-    applyStateMigration(plan(vault, dest), OWNER_COPIES);
+    applyStateMigration(plan(vault, dest), OWNER_COPIES, migrationSite());
     expect(existsSync(readme)).toBe(false);
-    const result = applyStateRollback(planStateRollback({ destination: dest }), OWNER_COPIES);
+    const result = applyStateRollback(
+      planStateRollback({ destination: dest }),
+      OWNER_COPIES,
+      migrationSite(),
+    );
     expect(result.refused).toEqual([]);
     expect(read(readme)).toBe("what this is\n");
   });
@@ -559,7 +589,11 @@ describe("the files a move may bind", () => {
       manifestPath,
       JSON.stringify(sealWithDigest({ ...body, entries: [...entries, ...body.entries] })),
     );
-    const result = applyStateRollback(planStateRollback({ destination: dest }), OWNER_COPIES);
+    const result = applyStateRollback(
+      planStateRollback({ destination: dest }),
+      OWNER_COPIES,
+      migrationSite(),
+    );
     expect(result.refused.map((r) => [r.relative_path, r.code])).toEqual(
       foreign.map((path) => [path, "not_a_state_path"]),
     );
@@ -572,7 +606,7 @@ describe("the files a move may bind", () => {
     const index = join(vault, "data", "search.sqlite");
     write(index, "own place");
     const config = { search_db_path: index };
-    applyStateMigration(plan(vault, dest, config), OWNER_COPIES);
+    applyStateMigration(plan(vault, dest, config), OWNER_COPIES, migrationSite());
     expect(existsSync(index)).toBe(false);
 
     const without = planStateRollback({ destination: dest });
@@ -585,7 +619,7 @@ describe("the files a move may bind", () => {
     renameSync(vault, renamed);
     const back = planStateRollback({ destination: dest, vault: renamed, env: {}, config });
     expect(back.refusals).toEqual([]);
-    applyStateRollback(back, OWNER_COPIES);
+    applyStateRollback(back, OWNER_COPIES, migrationSite());
     expect(read(join(renamed, "data", "search.sqlite"))).toBe("own place");
   });
 });
@@ -601,8 +635,14 @@ test("the files a ledger keeps per device move and come back", () => {
   for (const shard of shards) write(join(vault, shard), "{}\n");
   const ready = plan(vault, dest);
   expect(ready.refusals).toEqual([]);
-  expect(applyStateMigration(ready, OWNER_COPIES).moved).toEqual(expect.arrayContaining(shards));
-  const result = applyStateRollback(planStateRollback({ destination: dest }), OWNER_COPIES);
+  expect(applyStateMigration(ready, OWNER_COPIES, migrationSite()).moved).toEqual(
+    expect.arrayContaining(shards),
+  );
+  const result = applyStateRollback(
+    planStateRollback({ destination: dest }),
+    OWNER_COPIES,
+    migrationSite(),
+  );
   expect(result.refused).toEqual([]);
   for (const shard of shards) expect(existsSync(join(vault, shard))).toBe(true);
 });

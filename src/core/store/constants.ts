@@ -467,3 +467,6 @@ export const STORE_TMP_DIR = "tmp";
  * names that start with a dot.
  */
 export const BLOB_TEMP_PREFIX = ".tmp-";
+
+/** The agent a store operation of a person names when no agent name resolves. */
+export const FALLBACK_AGENT_NAME = "o2b-migrate-store";

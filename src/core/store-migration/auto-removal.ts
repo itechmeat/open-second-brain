@@ -32,7 +32,6 @@
 import { mkdirSync, rmSync } from "node:fs";
 
 import { errorMessage } from "../strings.ts";
-import { resolveAutoLegacyRemoval } from "../config.ts";
 import { atomicCreateFileSyncExclusive, FileAlreadyExistsError } from "../fs-atomic.ts";
 import { sameVaultPath } from "../state/layout.ts";
 import {
@@ -52,10 +51,11 @@ import { autoMigrationStateDir } from "./auto-state.ts";
 import { cohortRecordsInFlight } from "./cohort-in-flight.ts";
 import {
   removalOperationsOf,
+  requireMigrationSite,
   requireRemovalOperations,
   type RemovalOperations,
 } from "./migration-host.ts";
-import { openMigrationStore, recordOwnSwitchCut, safeAgent } from "./migrate.ts";
+import { openMigrationStore, recordOwnSwitchCut } from "./migrate.ts";
 import { removeLegacy } from "./outcome.ts";
 import {
   readRemovalInProgress,
@@ -66,6 +66,7 @@ import {
   type RemovalResult,
 } from "./removal.ts";
 import { MissingOperationError } from "../paths/index.ts";
+import type { MigrationSite } from "./place.ts";
 
 /**
  * Take the removal lock: an exclusive create, over a holder that is gone.
@@ -75,27 +76,27 @@ import { MissingOperationError } from "../paths/index.ts";
  * older build's empty claim), never one a live worker is still writing,
  * and it is taken over as a dead holder's is.
  */
-function takeLock(vault: string, nowMs: number): boolean {
-  mkdirSync(autoMigrationStateDir(vault), { recursive: true });
-  const path = lockPath(vault);
+function takeLock(vault: string, at: MigrationSite, nowMs: number): boolean {
+  mkdirSync(autoMigrationStateDir(vault, at), { recursive: true });
+  const path = lockPath(vault, at);
   for (let tries = 0; tries < 2; tries++) {
     try {
-      atomicCreateFileSyncExclusive(path, JSON.stringify({ pid: process.pid, at: nowMs }), {
+      atomicCreateFileSyncExclusive(path, JSON.stringify({ pid: at.pid, at: nowMs }), {
         mode: 0o600,
       });
       return true;
     } catch (err) {
       if (!(err instanceof FileAlreadyExistsError)) throw err;
-      if (lockHeld(vault, nowMs)) return false;
+      if (lockHeld(vault, at, nowMs)) return false;
       rmSync(path, { force: true });
     }
   }
   return false;
 }
 
-function releaseLock(vault: string): void {
-  const lock = readLock(vault);
-  if (lock !== null && lock.pid === process.pid) rmSync(lockPath(vault), { force: true });
+function releaseLock(vault: string, at: MigrationSite): void {
+  const lock = readLock(vault, at);
+  if (lock !== null && lock.pid === at.pid) rmSync(lockPath(vault, at), { force: true });
 }
 
 /** The record of one removal answer. */
@@ -138,13 +139,10 @@ function stateOf(result: RemovalResult, at: string): AutoRemovalState {
  * (`cohortRecordsInFlight`), or null when nothing holds the removal off.
  * A store that cannot be opened is left to the removal, which says why.
  */
-function recordsInFlight(
-  vault: string,
-  configPath: string | undefined,
-): Omit<AutoRemovalState, "at"> | null {
+function recordsInFlight(vault: string, at: MigrationSite): Omit<AutoRemovalState, "at"> | null {
   let store;
   try {
-    store = openMigrationStore(vault, configPath);
+    store = openMigrationStore(vault, at);
   } catch {
     return null;
   }
@@ -170,27 +168,28 @@ function recordsInFlight(
  */
 function publishOwnSwitchCut(vault: string, options: RunAutoLegacyRemovalOptions, now: Date): void {
   try {
-    const store = openMigrationStore(vault, options.configPath);
+    const store = openMigrationStore(vault, options.at);
     if (!store.partitions.has("shared")) {
-      writeOwnCutCheck(vault, { at: now.toISOString(), done: false });
+      writeOwnCutCheck(vault, options.at, { at: now.toISOString(), done: false });
       options.progress?.(
         "could not record this device's migration cut: this machine does not hold the shared " +
           "partition of the brain store yet",
       );
       return;
     }
-    if (recordOwnSwitchCut(store, safeAgent(options.configPath))) {
+    if (recordOwnSwitchCut(store, options.at.agent())) {
       options.progress?.("recorded which records this device's migration wrote");
     }
-    writeOwnCutCheck(vault, { at: now.toISOString(), done: true });
+    writeOwnCutCheck(vault, options.at, { at: now.toISOString(), done: true });
   } catch (err) {
-    writeOwnCutCheck(vault, { at: now.toISOString(), done: false });
+    if (err instanceof MissingOperationError) throw err;
+    writeOwnCutCheck(vault, options.at, { at: now.toISOString(), done: false });
     options.progress?.(`could not record this device's migration cut: ${errorMessage(err)}`);
   }
 }
 
 export interface RunAutoLegacyRemovalOptions extends RemovalOperations {
-  readonly configPath?: string;
+  readonly at: MigrationSite;
   readonly now?: Date;
   /** One-line progress for the worker log. */
   readonly progress?: (line: string) => void;
@@ -203,9 +202,9 @@ export interface RunAutoLegacyRemovalOptions extends RemovalOperations {
  * final import and the completion steps are what is left of it. A journal
  * that cannot be read throws, so the attempt records it as refused.
  */
-function unfinishedRemoval(vault: string, configPath?: string): boolean {
+function unfinishedRemoval(vault: string, at: MigrationSite): boolean {
   try {
-    const store = openMigrationStore(vault, configPath);
+    const store = openMigrationStore(vault, at);
     const resumed = readRemovalInProgress(store);
     return resumed !== null && sameVaultPath(resumed.vault, vault);
   } catch (error) {
@@ -227,24 +226,26 @@ export function runAutoLegacyRemoval(
   options: RunAutoLegacyRemovalOptions,
 ): AutoRemovalState | null {
   requireRemovalOperations(options);
+  requireMigrationSite(options.at, "the automatic removal of the legacy tree");
   const now = options.now ?? new Date();
   let enabled: boolean;
   try {
-    enabled = resolveAutoLegacyRemoval(options.configPath);
-    if (!takeLock(vault, now.getTime())) {
+    enabled = options.at.autoLegacyRemoval();
+    if (!takeLock(vault, options.at, now.getTime())) {
       options.progress?.("another automatic removal of the legacy tree runs; nothing to do");
       return null;
     }
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     options.progress?.(`the automatic removal could not take its lock: ${errorMessage(err)}`);
     return null;
   }
   try {
     publishOwnSwitchCut(vault, options, now);
     if (!enabled) return null;
-    const last = readAutoRemovalState(vault);
+    const last = readAutoRemovalState(vault, options.at);
     const at = now.toISOString();
-    writeState(vault, { ...carried(last), at, outcome: "attempt" });
+    writeState(vault, options.at, { ...carried(last), at, outcome: "attempt" });
     options.progress?.("removing the legacy tree from the vault, if every device has switched");
     let state: AutoRemovalState;
     // A legacy root that holds no file is what sync left when another
@@ -260,8 +261,8 @@ export function runAutoLegacyRemoval(
       // meet, so the removal waits, as for a device still on the legacy
       // layout (asked again at the hourly retry, never forced).
       const left = !legacyRootPresent(vault);
-      const held = left ? null : recordsInFlight(vault, options.configPath);
-      if (left && !unfinishedRemoval(vault, options.configPath)) {
+      const held = left ? null : recordsInFlight(vault, options.at);
+      if (left && !unfinishedRemoval(vault, options.at)) {
         state = { at, outcome: "nothing" };
       } else if (held !== null) {
         state = { at, ...held };
@@ -270,7 +271,7 @@ export function runAutoLegacyRemoval(
         );
       } else {
         const result = removeLegacy(vault, {
-          ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
+          at: options.at,
           now,
           ...removalOperationsOf(options),
         });
@@ -291,7 +292,7 @@ export function runAutoLegacyRemoval(
       state.outcome === "removed"
         ? { ...carriedFolder(last), ...state }
         : { ...carried(last), ...state };
-    writeState(vault, recorded);
+    writeState(vault, options.at, recorded);
     options.progress?.(`the automatic removal of the legacy tree: ${recorded.outcome}`);
     return recorded;
   } catch (err) {
@@ -300,7 +301,7 @@ export function runAutoLegacyRemoval(
     return null;
   } finally {
     try {
-      releaseLock(vault);
+      releaseLock(vault, options.at);
     } catch {
       // a lock left behind is taken over once its process is gone
     }

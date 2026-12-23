@@ -28,6 +28,8 @@ import { vaultMarkerAbsentNotice } from "../vault-identity.ts";
 import type { DoctorCheck } from "./check.ts";
 import { pushUncertain } from "../../integrity/index.ts";
 import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
+import { processFacts } from "../../runtime/process-identity.ts";
+import { machineStateRoot } from "../../state/machine-state.ts";
 
 /** Site recorded on the notices the doctor's Brain-tree sweep collects. */
 const DOCTOR_FRONTMATTER_SITE = "brain.doctor";
@@ -162,7 +164,8 @@ export const staleLockProbe: DoctorCheck = {
     // the one-time seed of a bare vault's folder (`machine-state.ts`) can
     // only copy a dead claim of a vault that never ran the upgrade. So
     // nothing at the relocated path can hold or block anything.
-    const upgradeLock = selfHealUpgradeLockPath(vault);
+    const here = { ...processFacts(), stateRoot: machineStateRoot };
+    const upgradeLock = selfHealUpgradeLockPath(vault, here);
     for (const lockPath of scanStaleLocks(vault)) {
       // The automatic upgrade's own claim names its machine and process:
       // the doctor says who holds it, in the words the migration's status
@@ -171,7 +174,7 @@ export const staleLockProbe: DoctorCheck = {
         pushUncertain(uncertain, {
           code: STALE_LOCK_CODE,
           path: lockPath,
-          message: selfHealUpgradeLockAdvice(readSelfHealUpgradeLock(vault, new Date())),
+          message: selfHealUpgradeLockAdvice(readSelfHealUpgradeLock(vault, here, new Date())),
         });
         continue;
       }

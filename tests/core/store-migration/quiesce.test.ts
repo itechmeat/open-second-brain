@@ -22,6 +22,7 @@ import {
 import { processStartIdentity } from "../../../src/core/runtime/process-identity.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -68,42 +69,46 @@ describe("holdGateFor", () => {
   test("replaces a damaged gate file instead of refusing forever", () => {
     mkdirSync(dirname(migrationGatePath()), { recursive: true });
     writeFileSync(migrationGatePath(), "{ truncated");
-    holdGateFor(vault, "run-1");
+    holdGateFor(vault, migrationSite(), "run-1");
     expect(readMigrationGate()?.run_id).toBe("run-1");
   });
 
   test("refuses the same run id held by another live process", () => {
     // The parent process is alive and is not this one.
     writeGate("rollback-run-1", process.ppid);
-    expect(() => holdGateFor(vault, "rollback-run-1")).toThrow(MigrationGateBusyError);
+    expect(() => holdGateFor(vault, migrationSite(), "rollback-run-1")).toThrow(
+      MigrationGateBusyError,
+    );
     expect(readMigrationGate()?.pid).toBe(process.ppid);
   });
 
   test("records the start identity of the process that holds the gate", () => {
-    holdGateFor(vault, "run-1");
+    holdGateFor(vault, migrationSite(), "run-1");
     expect(readMigrationGate()?.started).toBe(processStartIdentity(process.pid)!);
   });
 
   test("takes over a gate whose pid now belongs to an unrelated process", () => {
     // The parent is alive, but it started after the run that wrote this gate.
     writeGate("migrate-1", process.ppid, `${parentIdentity()}-earlier`);
-    holdGateFor(vault, "migrate-1");
+    holdGateFor(vault, migrationSite(), "migrate-1");
     expect(readMigrationGate()?.pid).toBe(process.pid);
   });
 
   test("refuses a gate whose recorded holder is still running", () => {
     writeGate("migrate-1", process.ppid, parentIdentity());
-    expect(() => holdGateFor(vault, "migrate-1")).toThrow(MigrationGateBusyError);
+    expect(() => holdGateFor(vault, migrationSite(), "migrate-1")).toThrow(MigrationGateBusyError);
     expect(readMigrationGate()?.pid).toBe(process.ppid);
   });
 
   test("takes over a dead run's gate unless the caller refuses it", () => {
     writeGate("migrate-1", deadPid());
     expect(() =>
-      holdGateFor(vault, "remove-legacy-1", { takeOver: (id) => id.startsWith("remove-") }),
+      holdGateFor(vault, migrationSite(), "remove-legacy-1", {
+        takeOver: (id) => id.startsWith("remove-"),
+      }),
     ).toThrow(MigrationGateBusyError);
     expect(readMigrationGate()?.run_id).toBe("migrate-1");
-    holdGateFor(vault, "migrate-1");
+    holdGateFor(vault, migrationSite(), "migrate-1");
     expect(readMigrationGate()?.pid).toBe(process.pid);
   });
 
@@ -111,7 +116,7 @@ describe("holdGateFor", () => {
     const link = join(parent, "vault-link");
     symlinkSync(vault, link);
     writeGate("migrate-1", deadPid());
-    holdGateFor(link, "migrate-1");
+    holdGateFor(link, migrationSite(), "migrate-1");
     expect(readMigrationGate()?.run_id).toBe("migrate-1");
   });
 });
@@ -119,40 +124,49 @@ describe("holdGateFor", () => {
 describe("forceReleaseGate", () => {
   test("releases a gate whose holder is gone, whatever run holds it", () => {
     writeGate("migrate-1", deadPid());
-    expect(forceReleaseGate()).toMatchObject({ kind: "released", gate: { run_id: "migrate-1" } });
+    expect(forceReleaseGate(migrationSite())).toMatchObject({
+      kind: "released",
+      gate: { run_id: "migrate-1" },
+    });
     expect(readMigrationGate()).toBeNull();
   });
 
   test("releases a gate whose pid was reused by an unrelated process", () => {
     writeGate("migrate-1", process.ppid, `${parentIdentity()}-earlier`);
-    expect(forceReleaseGate()).toMatchObject({ kind: "released", gate: { run_id: "migrate-1" } });
+    expect(forceReleaseGate(migrationSite())).toMatchObject({
+      kind: "released",
+      gate: { run_id: "migrate-1" },
+    });
     expect(readMigrationGate()).toBeNull();
   });
 
   test("refuses while the recorded holder is provably alive", () => {
     writeGate("migrate-1", process.ppid, parentIdentity());
-    expect(() => forceReleaseGate()).toThrow(MigrationGateBusyError);
+    expect(() => forceReleaseGate(migrationSite())).toThrow(MigrationGateBusyError);
     expect(readMigrationGate()?.run_id).toBe("migrate-1");
   });
 
   test("releases a gate with no start identity, which cannot prove its holder alive", () => {
     writeGate("migrate-1", process.ppid);
-    expect(forceReleaseGate()).toMatchObject({ kind: "released", gate: { run_id: "migrate-1" } });
+    expect(forceReleaseGate(migrationSite())).toMatchObject({
+      kind: "released",
+      gate: { run_id: "migrate-1" },
+    });
     expect(readMigrationGate()).toBeNull();
   });
 
   test("does nothing when no gate is held", () => {
-    expect(forceReleaseGate()).toEqual({ kind: "none" });
+    expect(forceReleaseGate(migrationSite())).toEqual({ kind: "none" });
   });
 });
 
 describe("releaseGateFor", () => {
   test("leaves a gate another run took over", () => {
-    holdGateFor(vault, "run-1");
+    holdGateFor(vault, migrationSite(), "run-1");
     writeGate("run-2", deadPid());
-    releaseGateFor(vault, "run-1");
+    releaseGateFor(vault, migrationSite(), "run-1");
     expect(readMigrationGate()?.run_id).toBe("run-2");
-    releaseGateFor(vault, "run-2");
+    releaseGateFor(vault, migrationSite(), "run-2");
     expect(readMigrationGate()).toBeNull();
   });
 });

@@ -53,6 +53,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { searchMembers } from "../../helpers/search-members.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(60_000);
 
@@ -116,7 +117,7 @@ function plantRunInProgress(runId: string): void {
 
 /** An automatic attempt that started and never reported how it ended. */
 function plantAttempt(): void {
-  recordAutoMigrationAttempt(bench.vault, new Date());
+  recordAutoMigrationAttempt(bench.vault, migrationSite(), new Date());
 }
 
 /** An entry no surface maps: every dry run refuses from now on. */
@@ -127,7 +128,7 @@ function strayEntry(): void {
 /** What the report says the next start does. */
 function nextStart(): string {
   forgetMachineStateCache();
-  return autoMigrationReport({ vault: bench.vault }).nextStart;
+  return autoMigrationReport({ at: migrationSite(), vault: bench.vault }).nextStart;
 }
 
 function plan(): string | null {
@@ -199,13 +200,13 @@ describe("a stopped run's gate the attempt could not open", () => {
     expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.refused);
     expect(readMigrationGate()?.run_id).toBe(RUN);
     // The refusal did not replace the attempt's record: the gate is owed.
-    expect(readAutoMigrationFailure(bench.vault)?.attempt).toBe(true);
+    expect(readAutoMigrationFailure(bench.vault, migrationSite())?.attempt).toBe(true);
 
     process.env[AUTO_ENV] = "false";
     expect(plan()).toBe("start");
     runAutoStoreMigration(bench.vault, { settleMs: 0, configPath: defaultConfigPath() });
     expect(readMigrationGate()).toBeNull();
-    expect(readAutoMigrationFailure(bench.vault)?.attempt).toBe(false);
+    expect(readAutoMigrationFailure(bench.vault, migrationSite())?.attempt).toBe(false);
     expect(plan()).toBe(AUTO_MIGRATION_SPAWN.disabled);
   });
 
@@ -216,12 +217,12 @@ describe("a stopped run's gate the attempt could not open", () => {
       throw Object.assign(new Error("EBUSY: resource busy"), { code: "EBUSY" });
     });
     try {
-      expect(releaseStoppedRunGate(bench.vault, RUN)).toBe(false);
+      expect(releaseStoppedRunGate(bench.vault, migrationSite(), RUN)).toBe(false);
     } finally {
       refused.mockRestore();
     }
     expect(readMigrationGate()?.run_id).toBe(RUN);
-    expect(releaseStoppedRunGate(bench.vault, RUN)).toBe(true);
+    expect(releaseStoppedRunGate(bench.vault, migrationSite(), RUN)).toBe(true);
     expect(readMigrationGate()).toBeNull();
   });
 
@@ -305,7 +306,7 @@ describe("a live migration of another vault", () => {
 /** Whether this machine switched to the store. */
 function switchedNow(): boolean {
   forgetMachineStateCache();
-  const read = ownMigrationRunRead(bench.env["OPEN_SECOND_BRAIN_CONFIG"]);
+  const read = ownMigrationRunRead(migrationSite(bench.env["OPEN_SECOND_BRAIN_CONFIG"]));
   return read.kind === "run" && read.run.switched;
 }
 
@@ -357,7 +358,7 @@ describe("a stopped run's gate, row by row of the gate decision", () => {
       plantRunInProgress(RUN);
       plantDeadGate(RUN);
       // The refusal's record, written before the gate was opened: no attempt marker.
-      recordAutoMigrationFailure(bench.vault, "refused", {
+      recordAutoMigrationFailure(bench.vault, migrationSite(), "refused", {
         manualCommand: "o2b brain migrate-store",
         now: new Date(),
       });
@@ -421,11 +422,11 @@ describe("a stopped run's gate, row by row of the gate decision", () => {
         atStep: (step) => {
           if (step !== "lock-claimed") return;
           // Meanwhile another pass refused the attempt and opened the gate.
-          recordAutoMigrationFailure(bench.vault, "refused", {
+          recordAutoMigrationFailure(bench.vault, migrationSite(), "refused", {
             manualCommand: "o2b brain migrate-store",
             now: new Date(),
           });
-          releaseStoppedRunGate(bench.vault, RUN);
+          releaseStoppedRunGate(bench.vault, migrationSite(), RUN);
         },
       },
       configPath: defaultConfigPath(),
@@ -442,7 +443,7 @@ describe("every surface restates the gate decision", () => {
     plantDeadGate(RUN);
     emptyPayload();
     forgetMachineStateCache();
-    const report = autoMigrationReport({ vault: bench.vault });
+    const report = autoMigrationReport({ at: migrationSite(), vault: bench.vault });
     expect(report.state).toBe("failed");
     expect(report.nextStart).toBe("opens the stopped run's gate in the background");
   });
@@ -456,14 +457,14 @@ describe("every surface restates the gate decision", () => {
     });
     expect(dry.outcome).toBe(UPDATE_STORE_MIGRATION.refused);
     expect(dry.manual_command).toBe(AUTO_MIGRATION_ROLLBACK_COMMAND);
-    expect(readAutoMigrationFailure(bench.vault)).toBeNull();
+    expect(readAutoMigrationFailure(bench.vault, migrationSite())).toBeNull();
     expect(readMigrationGate()?.run_id).toBe(`rollback-${RUN}`);
   });
 
   test("an opted-out failure whose stopped gate the next start opens never says the run changed nothing", () => {
     process.env[AUTO_ENV] = "false";
     plantRunInProgress(RUN);
-    recordAutoMigrationFailure(bench.vault, "an earlier attempt failed", {
+    recordAutoMigrationFailure(bench.vault, migrationSite(), "an earlier attempt failed", {
       manualCommand: "o2b brain migrate-store",
       now: new Date(),
     });

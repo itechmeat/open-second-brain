@@ -39,6 +39,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { searchMembers } from "../../helpers/search-members.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 const DEVICE = "dev-a";
 const ENV_KEYS = [
@@ -184,9 +185,9 @@ describe("a start queries no process identity", () => {
 
   test("a legacy machine whose worker runs: it starts nothing", async () => {
     const pid = liveHolder();
-    mkdirSync(dirname(autoMigrationLockPath(vault)), { recursive: true });
+    mkdirSync(dirname(autoMigrationLockPath(vault, migrationSite())), { recursive: true });
     writeFileSync(
-      autoMigrationLockPath(vault),
+      autoMigrationLockPath(vault, migrationSite()),
       JSON.stringify({ token: "t", pid, started: "test:worker", since: new Date().toISOString() }),
     );
     const watch = watchStart();
@@ -217,6 +218,7 @@ describe("a start queries no process identity", () => {
   test("a machine waiting for another device's store: it starts nothing", async () => {
     recordAutoMigrationWaiting(
       vault,
+      migrationSite(),
       { missing: [], firstMachines: ["dev-b"], awaitsStore: true },
       new Date(),
     );

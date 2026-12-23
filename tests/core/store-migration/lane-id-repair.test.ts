@@ -35,6 +35,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 let lane: LaneEnv | null = null;
 afterEach(() => {
@@ -80,7 +81,7 @@ describe("a page filed under the id of the file beside it", () => {
     // Before: the page reads by no path, and the file reads the page.
     expect(readLanePage(vault, page)).toBeNull();
 
-    expect(repairLaneEntryIds(vault)).toEqual([
+    expect(repairLaneEntryIds(vault, migrationSite())).toEqual([
       { from: "entities/x.json", to: "entities/x.json.md", left: "restored" },
     ]);
     expect(readLanePage(vault, page)?.body).toBe("The page.\n");
@@ -94,7 +95,7 @@ describe("a page filed under the id of the file beside it", () => {
     ]);
     // Repaired once: a second run finds nothing.
     const records = lane.laneRecords().length;
-    expect(repairLaneEntryIds(vault)).toEqual([]);
+    expect(repairLaneEntryIds(vault, migrationSite())).toEqual([]);
     expect(lane.laneRecords()).toHaveLength(records);
   });
 
@@ -129,7 +130,7 @@ describe("the repair stays repaired", () => {
     lane = makeLaneEnv("store");
     const { vault } = lane;
     imported(lane, "x.json", "Brain/entities/x.json.md", { kind: "note" }, "The page.\n");
-    repairLaneEntryIds(vault);
+    repairLaneEntryIds(vault, migrationSite());
     const page = join(vault, "Brain", "entities", "x.json.md");
     expect(removeLanePage(vault, page, SNAPSHOT_GATE)).toBe(true);
     expect(planned(lane).records).toEqual([]);
@@ -141,7 +142,7 @@ describe("the repair stays repaired", () => {
     const { vault } = lane;
     imported(lane, "x.json", "Brain/entities/x.json", { a: 1 }, "");
     imported(lane, "x.json", "Brain/entities/x.json.md", { kind: "note" }, "Mine.\n", "human");
-    repairLaneEntryIds(vault);
+    repairLaneEntryIds(vault, migrationSite());
     expect(
       JSON.parse(readLaneText(vault, join(vault, "Brain", "entities", "x.json")) ?? "null"),
     ).toEqual({
@@ -155,7 +156,7 @@ describe("the repair stays repaired", () => {
     const { vault } = lane;
     imported(lane, "x.json", "Brain/entities/x.json.md", { kind: "note" }, "The page.\n");
     const before = lane.laneRecords().length;
-    expect(repairLaneEntryIds(vault)).toEqual([]);
+    expect(repairLaneEntryIds(vault, migrationSite())).toEqual([]);
     expect(lane.laneRecords()).toHaveLength(before);
   });
 });
@@ -176,9 +177,9 @@ describe("a pass that could not read every shard", () => {
     // Read once, then gone (sync is moving it): this pass cannot see it.
     readStreamRecords(lane.env.storeRoot, "shared", { stream: "events" });
     renameSync(shard, `${shard}.away`);
-    expect(repairLaneEntryIds(vault)).toEqual([]);
+    expect(repairLaneEntryIds(vault, migrationSite())).toEqual([]);
     renameSync(`${shard}.away`, shard);
-    expect(repairLaneEntryIds(vault)).toEqual([
+    expect(repairLaneEntryIds(vault, migrationSite())).toEqual([
       { from: "entities/x.json", to: "entities/x.json.md", left: "removed" },
     ]);
   });
@@ -206,7 +207,7 @@ describe("a page mis-filed after a finished pass", () => {
     lane = makeLaneEnv("store");
     const { vault } = lane;
     imported(lane, "a.json", "Brain/entities/a.json.md", { kind: "note" }, "First.\n");
-    expect(repairLaneEntryIds(vault)).toHaveLength(1);
+    expect(repairLaneEntryIds(vault, migrationSite())).toHaveLength(1);
     // A machine still on the earlier release imports another one later.
     imported(
       lane,
@@ -218,7 +219,7 @@ describe("a page mis-filed after a finished pass", () => {
       "dev-b",
     );
     expect(misfiled(vault)[0]?.message).toContain("the next `o2b brain dream`");
-    expect(repairLaneEntryIds(vault)).toEqual([
+    expect(repairLaneEntryIds(vault, migrationSite())).toEqual([
       { from: "entities/b.json", to: "entities/b.json.md", left: "removed" },
     ]);
     expect(misfiled(vault)).toEqual([]);
@@ -238,7 +239,7 @@ describe("the doctor", () => {
     lane = makeLaneEnv("store");
     imported(lane, "x.json", "Brain/entities/x.json.md", { kind: "note" }, "The page.\n");
     expect(misfiled(lane.vault)[0]?.message).toContain("the next `o2b brain dream`");
-    repairLaneEntryIds(lane.vault);
+    repairLaneEntryIds(lane.vault, migrationSite());
     expect(misfiled(lane.vault)).toEqual([]);
   });
 });
@@ -287,7 +288,7 @@ describe("review cases of the repair", () => {
     imported(lane, "x.json", "Brain/entities/x.json", { a: 1 }, "");
     removed(lane, "x.json", "human");
     imported(lane, "x.json", "Brain/entities/x.json.md", { kind: "note" }, "Page.\n", "human");
-    expect(repairLaneEntryIds(vault)).toEqual([
+    expect(repairLaneEntryIds(vault, migrationSite())).toEqual([
       { from: "entities/x.json", to: "entities/x.json.md", left: "removed" },
     ]);
     expect(readLaneText(vault, join(vault, "Brain", "entities", "x.json"))).toBeNull();
@@ -301,7 +302,7 @@ describe("review cases of the repair", () => {
     const { vault } = lane;
     imported(lane, "x.json", "Brain/entities/x.json.md", { kind: "note" }, "One.\n");
     imported(lane, "x.json.md", "Brain/entities/x.json.md.md", { kind: "note" }, "Two.\n");
-    repairLaneEntryIds(vault);
+    repairLaneEntryIds(vault, migrationSite());
     const at = (rel: string) => join(vault, "Brain", "entities", rel);
     expect(readLanePage(vault, at("x.json.md"))?.body).toBe("One.\n");
     expect(readLanePage(vault, at("x.json.md.md"))?.body).toBe("Two.\n");
@@ -317,10 +318,10 @@ describe("review cases of the repair", () => {
     readStreamRecords(lane.env.storeRoot, "shared", { stream: "events" });
     renameSync(shard, `${shard}.away`);
     const before = lane.laneRecords().length;
-    expect(repairLaneEntryIds(vault)).toEqual([]);
+    expect(repairLaneEntryIds(vault, migrationSite())).toEqual([]);
     expect(lane.laneRecords()).toHaveLength(before);
     renameSync(`${shard}.away`, shard);
-    repairLaneEntryIds(vault);
+    repairLaneEntryIds(vault, migrationSite());
     expect(
       JSON.parse(readLaneText(vault, join(vault, "Brain", "entities", "x.json")) ?? "null"),
     ).toEqual({
@@ -400,7 +401,7 @@ describe("the repair resolves each side as the register does", () => {
     const { vault } = lane;
     imported(lane, "x.json", "Brain/entities/x.json.md", { kind: "note" }, "Approved.\n", "human");
     imported(lane, "x.json", "Brain/entities/x.json.md", { kind: "note" }, "Draft.\n", "agent");
-    repairLaneEntryIds(vault);
+    repairLaneEntryIds(vault, migrationSite());
     expect(readLanePage(vault, join(vault, "Brain", "entities", "x.json.md"))?.body).toBe(
       "Approved.\n",
     );
@@ -412,7 +413,7 @@ describe("the repair resolves each side as the register does", () => {
     imported(lane, "x.json", "Brain/entities/x.json", { a: "human" }, "", "human");
     imported(lane, "x.json", "Brain/entities/x.json", { a: "agent" }, "", "agent");
     imported(lane, "x.json", "Brain/entities/x.json.md", { kind: "note" }, "Page.\n", "human");
-    repairLaneEntryIds(vault);
+    repairLaneEntryIds(vault, migrationSite());
     expect(
       JSON.parse(readLaneText(vault, join(vault, "Brain", "entities", "x.json")) ?? "null"),
     ).toEqual({ a: "human" });
@@ -431,7 +432,7 @@ describe("the repair across partitions", () => {
     const { vault } = lane;
     imported(lane, "x.json", "Brain/entities/x.json", { a: 1 }, "", "agent", "dev-a", "private");
     imported(lane, "x.json", "Brain/entities/x.json.md", { kind: "note" }, "Page.\n");
-    repairLaneEntryIds(vault);
+    repairLaneEntryIds(vault, migrationSite());
     expect(sharedValue(lane, "x.json")).toBeNull();
     expect(
       JSON.parse(readLaneText(vault, join(vault, "Brain", "entities", "x.json")) ?? "null"),
@@ -454,7 +455,7 @@ describe("the repair across partitions", () => {
       "private",
     );
     imported(lane, "x.json.md", "Brain/entities/x.json.md.md", { kind: "note" }, "Two.\n");
-    repairLaneEntryIds(vault);
+    repairLaneEntryIds(vault, migrationSite());
     expect(sharedValue(lane, "x.json.md")).toBeNull();
     expect(readLanePage(vault, join(vault, "Brain", "entities", "x.json.md"))?.body).toBe("One.\n");
     expect(readLanePage(vault, join(vault, "Brain", "entities", "x.json.md.md"))?.body).toBe(
