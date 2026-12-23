@@ -27,6 +27,7 @@ const policy = {
   buildCaptureBoundary: uncalled,
   classifyDurability: uncalled,
   isDeadLetterLane: () => true,
+  loadBrainConfigDetailedAt: uncalled,
   listPendingLane: uncalled,
   parseSignal: uncalled,
   parseStoreSignal: uncalled,

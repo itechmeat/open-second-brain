@@ -873,6 +873,7 @@ export function lintWrittenPages(
 ): PageLintReport {
   // A fault of the caller, refused before the report below could hold it as one more failure.
   requirePolicyOperations(opts?.policy, PAGE_LINT_MEMBERS, "lintWrittenPages");
+  requirePolicyOperations(opts, ["readable"], "lintWrittenPages");
   if (!((opts.policy.UNSTAGED_STATES as unknown) instanceof Set)) {
     throw new TypeError(
       "lintWrittenPages requires the policy value UNSTAGED_STATES from the caller",

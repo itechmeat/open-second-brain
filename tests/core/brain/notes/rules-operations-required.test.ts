@@ -404,7 +404,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     name: "collectDigestData",
-    members: MERGED_LINKS,
+    members: [...MERGED_LINKS, "memoryFolderPages"],
     invoke: (policy) =>
       renderDigest(vault, { policy, storePagesIn: () => [] }, defaultConfigPath()),
   },

@@ -407,6 +407,8 @@ export type ClassifyDeadLetterPort = StagedSignalsPort &
 
 /** The members a classification reads. */
 const CLASSIFY_POLICY_MEMBERS = Object.freeze([
+  // Read by the capture boundary, whose own catch would answer with the default exclusions.
+  "loadBrainConfigDetailedAt",
   "buildCaptureBoundary",
   "classifyDurability",
   "isDeadLetterLane",
@@ -414,7 +416,9 @@ const CLASSIFY_POLICY_MEMBERS = Object.freeze([
   "listPendingLane",
   "parseSignal",
   "parseStoreSignal",
-] as const satisfies ReadonlyArray<keyof ClassifyDeadLetterPort>);
+] as const satisfies ReadonlyArray<
+  keyof (import("../brain/policy/index.ts").RulePolicyPort & ClassifyDeadLetterPort)
+>);
 
 /** The members a forecast reads: those of the classification and the write approval lane. */
 const PLAN_POLICY_MEMBERS = Object.freeze([
@@ -769,7 +773,12 @@ export function applyRecovery(
 ): CommitExtractedSignalsResult {
   requirePolicyOperations(
     opts?.policy,
-    [...CLASSIFY_POLICY_MEMBERS, "commitExtractedSignals"],
+    [
+      ...PLAN_POLICY_MEMBERS,
+      "appendDecisionLedger",
+      "commitExtractedSignals",
+      "loadPermissionsDocumentFor",
+    ],
     "applyRecovery",
   );
   const classification = classifyDeadLetter(vault, record, opts, configPath);

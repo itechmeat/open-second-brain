@@ -35,6 +35,7 @@ const upkeep = await openUpkeep().groups(
   "lane",
   "laneState",
   "pageDuplicates",
+  "pageLint",
   "payloads",
   "sourceRemoval",
   "staleDependencies",
@@ -73,6 +74,7 @@ const GATE_READERS = [
 ];
 const GATE_FACTS = ["BRAIN_STORAGE_DEFAULTS", "STORE_SETTINGS_SOURCE"];
 const CLASSIFY = [
+  "loadBrainConfigDetailedAt",
   "buildCaptureBoundary",
   "classifyDurability",
   "isDeadLetterLane",
@@ -104,6 +106,36 @@ const LANE = [
   "safeguardFor",
 ];
 const LANE_FACTS = ["boardHost", "env", "platformDirsEnv"];
+/** What the dream task hands on to the rule writers. */
+const DREAM_POLICY = [
+  "ClaimWindowRefusal",
+  "FrontmatterTierConflictError",
+  "appendClaimEvent",
+  "appendDecisionLedger",
+  "buildClaimGraph",
+  "buildEntityIndex",
+  "carryOverBrainSetting",
+  "correctionEndState",
+  "getBrainSettingAt",
+  "guardEntityMerge",
+  "isValidityPoint",
+  "listDeadEnds",
+  "loadBrainConfig",
+  "loadBrainConfigDetailedAt",
+  "loadGuardrailsConfigSafe",
+  "loadIntegrityConfigForWrite",
+  "loadIntegrityConfigSafe",
+  "loadNotesConfigSafe",
+  "loadPermissionsDocumentFor",
+  "loadSchemaPack",
+  "mergeFrontmatterTiered",
+  "readClaimEvents",
+  "resolveLessonsPromotionScopes",
+  "resolvePermission",
+  "resolveWriteApprovalLane",
+  "whatContests",
+  "whatReplaced",
+];
 const CAPABILITY = ["resolveSemanticCapability", "semanticCapabilityIsBlocked"];
 const SWITCH = ["resolveMaintenanceCustomTasksSwitch"];
 const SWITCH_FACTS = ["MAINTENANCE_CUSTOM_TASKS_CONFIG_KEY", "MAINTENANCE_CUSTOM_TASKS_ENV"];
@@ -266,7 +298,13 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     entry: "applyRecovery",
-    operations: [...CLASSIFY, "commitExtractedSignals"],
+    operations: [
+      ...CLASSIFY,
+      "appendDecisionLedger",
+      "commitExtractedSignals",
+      "loadPermissionsDocumentFor",
+      "resolveWriteApprovalLane",
+    ],
     call: (policy) => upkeep.applyRecovery(vault, {} as never, { policy } as never, configPath),
   },
   {
@@ -348,6 +386,40 @@ const ENTRIES: ReadonlyArray<Entry> = [
     operations: ["readSettingsInStore"],
     call: (policy) =>
       upkeep.runBrainWatchdog(vault, configPath, { policy, platformDirsEnv, remediate: true }),
+  },
+  {
+    entry: "runBrainWatchdog",
+    operations: [],
+    facts: ["platformDirsEnv"],
+    call: (port) =>
+      upkeep.runBrainWatchdog(vault, configPath, {
+        ...(port as Port),
+        policy: { readSettingsInStore: () => false },
+        remediate: true,
+      } as never),
+  },
+  {
+    entry: "lintWrittenPages",
+    operations: ["readable"],
+    // No page: the empty report must not hide the missing predicate.
+    call: (port) =>
+      upkeep.lintWrittenPages(vault, [], { ...(port as Port), policy: testRulePolicy } as never),
+  },
+  {
+    entry: "collectWideningCandidates",
+    operations: ["readable"],
+    call: ({ readable }: Port) =>
+      upkeep.collectWideningCandidates({} as never, vault, [], readable as never),
+  },
+  {
+    entry: "outsideReferences",
+    operations: ["resolveVault"],
+    call: (port) => upkeep.outsideReferences(vault, configPath, port),
+  },
+  {
+    entry: "buildLaneTasks",
+    operations: DREAM_POLICY,
+    call: (policy) => upkeep.buildLaneTasks(laneOptions({ policy }), capability),
   },
   {
     entry: "buildForgetPlan",
