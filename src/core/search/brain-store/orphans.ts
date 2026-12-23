@@ -19,7 +19,7 @@ import type { Store } from "../store.ts";
 import { getRecord } from "../store/brain-records.ts";
 import type { ResolvedSearchConfig } from "../types.ts";
 import { ingestRecord, removeRecord } from "./ingest.ts";
-import type { IndexedStore } from "./location.ts";
+import type { IndexedStore } from "../../store/index-location.ts";
 import type { ShardStat } from "./shard-scan.ts";
 
 /** Records a shard no longer holds: record id to the shard key it was credited to. */

@@ -41,28 +41,98 @@
  * producing device, when the item is handed ({@link boardQuestionServed}).
  */
 
+import type {
+  DreamGroupsOf,
+  DreamPlace,
+  DreamWorkContext,
+  DreamWorkFunctions,
+  DreamWorkState,
+  ProduceSpec,
+} from "../dream/index.ts";
+import { requirePolicyOperations } from "../paths/index.ts";
 import { lstatSync, statSync } from "node:fs";
 
-import { readDreamOwner } from "../dream/owner/owner.ts";
-import type { DreamWorkState } from "../dream/queue/fold.ts";
-import {
-  dreamQueueForPass,
-  dreamWorkItemBody,
-  produceWork,
-  readDreamWork,
-  type ProduceSpec,
-} from "../dream/queue/queue.ts";
-import { dreamWorkInputHash } from "../dream/queue/records.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { readTopicsOf, type TopicRead } from "../topics/read.ts";
+import type { TopicRead, TopicsGroupsOf } from "../topics/index.ts";
 import { readLocal } from "./action-writes.ts";
 import { COLUMN_DONE, STATE_DEFERRED } from "./constants.ts";
 import type { BoardCard } from "./fold-types.ts";
 import { isDelegatedTurn, type SourceTurn } from "./provenance.ts";
 import { boardHeld } from "./read.ts";
-import { hashRegularPrefix } from "./regular-file.ts";
+import { hashRegularPrefix } from "../fs/index.ts";
 import { offerReturned } from "./scan-ledger.ts";
+
+/**
+ * The functions of the daily pass the board calls, from the groups `queue`
+ * and `owner` of the door of the dream module. The caller has loaded them;
+ * the board imports none.
+ */
+export type BoardDreamFunctions = Pick<
+  DreamGroupsOf<"queue" | "owner">,
+  | "dreamQueueForPass"
+  | "dreamWorkItemBody"
+  | "produceWork"
+  | "readDreamOwner"
+  | "readDreamWork"
+  | "recheckAccepted"
+  | "withDreamPassLock"
+>;
+
+/** What the questions of the board read of the topics, from the groups `fold` and `reads` of the topics door. */
+export type BoardTopicReads = Pick<TopicsGroupsOf<"fold" | "reads">, "foldTopics" | "readTopicsOf">;
+
+/** The members of {@link BoardTopicReads}, checked by name. */
+export const BOARD_TOPIC_READS = Object.freeze([
+  "foldTopics",
+  "readTopicsOf",
+] as const satisfies ReadonlyArray<keyof BoardTopicReads>);
+
+/** What the registration hands a work operation of the board. */
+export interface BoardWorkDeps {
+  /** Spells the terminal effect of an answer that cannot be applied. */
+  readonly rejected: (reason: string) => string;
+}
+
+/** `deps`, or a refusal by name before the operation exists. */
+export function requireBoardWorkDeps(deps: BoardWorkDeps, operation: string): BoardWorkDeps {
+  requirePolicyOperations(deps, ["rejected"], operation);
+  return deps;
+}
+
+/** The reads of the topics the queue of an item was made with, or a refusal by name. */
+export function boardTopicsOf(
+  context: Pick<DreamWorkContext, "boardTopics">,
+  operation: string,
+): BoardTopicReads {
+  requirePolicyOperations(context.boardTopics, BOARD_TOPIC_READS, operation);
+  return context.boardTopics as BoardTopicReads;
+}
+
+/** What {@link produceBoardItem} calls of the pass. */
+export const PRODUCE_DREAM = Object.freeze([
+  "readDreamOwner",
+  "readDreamWork",
+  "dreamWorkItemBody",
+  "dreamQueueForPass",
+  "produceWork",
+] as const satisfies ReadonlyArray<keyof BoardDreamFunctions>);
+
+/** `dream` with the functions `members` names, or a refusal by name before any read or write. */
+export function requireBoardDream<K extends keyof BoardDreamFunctions>(
+  dream: Pick<BoardDreamFunctions, K>,
+  operation: string,
+  members: ReadonlyArray<K>,
+): Pick<BoardDreamFunctions, K> {
+  requirePolicyOperations(dream, members, operation);
+  return dream;
+}
+
+/** The functions of the queue a work operation is handed in its context, checked the same way. */
+export function requireDreamWork(work: DreamWorkFunctions, operation: string): DreamWorkFunctions {
+  requirePolicyOperations(work, ["dreamWorkInputHash"], operation);
+  return work;
+}
 
 export const BOARD_CANDIDATES_OPERATION = "board-candidates";
 export const BOARD_SAME_OPERATION = "board-same";
@@ -233,8 +303,11 @@ export function subjectParts(subject: string): readonly [string, string] | null 
 }
 
 /** The cards of this device's board by id, `null` while the board is not read whole. */
-function cardsOf(store: StoreHandle): ReadonlyMap<string, BoardCard> | null {
-  const local = readLocal(store);
+function cardsOf(
+  store: StoreHandle,
+  { foldTopics }: BoardTopicReads,
+): ReadonlyMap<string, BoardCard> | null {
+  const local = readLocal(store, foldTopics);
   return local.incomplete.length > 0 ? null : local.fold.cards;
 }
 
@@ -260,10 +333,11 @@ function sameBuilt(
   store: StoreHandle,
   subject: string,
   read: BoardItemRead,
+  topicReads: BoardTopicReads,
 ): QuestionBuilt | typeof UNAVAILABLE | null {
   const ids = subjectParts(subject);
   if (ids === null) return null;
-  const cards = read.cards ?? cardsOf(store);
+  const cards = read.cards ?? cardsOf(store, topicReads);
   if (cards === null) return UNAVAILABLE;
   const pair = ids.map((id) => cards.get(id));
   if (pair.some((card) => card === undefined || !openForQuestion(card))) return null;
@@ -289,12 +363,13 @@ function routeBuilt(
   store: StoreHandle,
   subject: string,
   read: BoardItemRead,
+  topicReads: BoardTopicReads,
 ): QuestionBuilt | typeof UNAVAILABLE | null {
   const ids = subjectParts(subject);
   if (ids === null) return null;
-  const cards = read.cards ?? cardsOf(store);
+  const cards = read.cards ?? cardsOf(store, topicReads);
   if (cards === null) return UNAVAILABLE;
-  const topics = read.topics ?? readTopicsOf(store);
+  const topics = read.topics ?? topicReads.readTopicsOf(store);
   if (topics.unreadable.length > 0) return UNAVAILABLE;
   const card = cards.get(ids[0]);
   const topic = topics.fold.topics.get(ids[1]);
@@ -326,9 +401,10 @@ function questionBuilt(
   operation: string,
   subject: string,
   read: BoardItemRead,
+  topicReads: BoardTopicReads,
 ): QuestionBuilt | typeof UNAVAILABLE | null {
-  if (operation === BOARD_SAME_OPERATION) return sameBuilt(store, subject, read);
-  if (operation === BOARD_ROUTE_OPERATION) return routeBuilt(store, subject, read);
+  if (operation === BOARD_SAME_OPERATION) return sameBuilt(store, subject, read, topicReads);
+  if (operation === BOARD_ROUTE_OPERATION) return routeBuilt(store, subject, read, topicReads);
   return null;
 }
 
@@ -344,9 +420,13 @@ export function boardQuestionServed(
   operation: string,
   subject: string,
   inputHash: string,
+  work: DreamWorkFunctions,
+  topicReads: BoardTopicReads,
 ): Readonly<Record<string, unknown>> | null {
+  const { dreamWorkInputHash } = requireDreamWork(work, "boardQuestionServed");
+  requirePolicyOperations(topicReads, BOARD_TOPIC_READS, "boardQuestionServed");
   if (privateWithheld() || !boardHeld(store)) return null;
-  const built = questionBuilt(store, operation, subject, {});
+  const built = questionBuilt(store, operation, subject, {}, topicReads);
   if (built === null || "unavailable" in built) return null;
   if (dreamWorkInputHash(built.spec.input) !== inputHash) return null;
   return { ...built.spec.payload, ...built.shown };
@@ -364,6 +444,7 @@ export function boardItemSpec(
   store: StoreHandle,
   operation: string,
   subject: string,
+  topicReads: BoardTopicReads,
   offer?: CandidatesOffer,
   read: BoardItemRead = {},
 ): BoardItemSpecAnswer {
@@ -371,7 +452,7 @@ export function boardItemSpec(
   if (operation === BOARD_CANDIDATES_OPERATION) {
     return offer === undefined ? null : candidatesSpec(store, subject, offer);
   }
-  const built = questionBuilt(store, operation, subject, read);
+  const built = questionBuilt(store, operation, subject, read, topicReads);
   return built === null || "unavailable" in built ? built : built.spec;
 }
 
@@ -384,11 +465,17 @@ export type ProduceBoardItemAnswer =
 /** What a producer asks for: an item of `operation` about `subject`. */
 export interface BoardItemRequest {
   readonly vault: string | null;
+  /** The machine the pass runs on, for the queue. */
+  readonly place: DreamPlace;
   readonly operation: string;
   readonly subject: string;
   readonly offer?: CandidatesOffer;
   /** Who writes the item record; `o2b` when absent. */
   readonly writer?: string;
+  /** The functions of the pass, from its entry. */
+  readonly dream: Pick<BoardDreamFunctions, (typeof PRODUCE_DREAM)[number]>;
+  /** What a question reads of the topics, from the entry of the pass. */
+  readonly topics: BoardTopicReads;
   /** What the producer already read for this pass, whole ({@link BoardItemRead}). */
   readonly read?: BoardItemRead;
 }
@@ -403,6 +490,9 @@ export function produceBoardItem(
   store: StoreHandle,
   request: BoardItemRequest,
 ): ProduceBoardItemAnswer {
+  const { dreamQueueForPass, dreamWorkItemBody, produceWork, readDreamOwner, readDreamWork } =
+    requireBoardDream(request.dream, "produceBoardItem", PRODUCE_DREAM);
+  requirePolicyOperations(request.topics, BOARD_TOPIC_READS, "produceBoardItem");
   const none = { status: "none" as const };
   let owner;
   try {
@@ -412,7 +502,8 @@ export function produceBoardItem(
   }
   if (owner === null || owner.device !== store.device) return none;
   const read = request.read ?? {};
-  const built = boardItemSpec(store, request.operation, request.subject, request.offer, read);
+  const { operation, subject, topics, offer } = request;
+  const built = boardItemSpec(store, operation, subject, topics, offer, read);
   if (built === null || "unavailable" in built) return none;
   const queued = read.queue ?? readDreamWork(store);
   if (queued.unreadable.length > 0) return none;
@@ -435,7 +526,9 @@ export function produceBoardItem(
     }
     const queue = dreamQueueForPass(store, owner, {
       vault: request.vault,
+      place: request.place,
       writer: request.writer ?? "o2b",
+      boardTopics: request.topics,
     });
     const made = produceWork(queue, { ...built, occurrence });
     return { status: made.created ? "produced" : "open", id: made.id, inputHash: body.input_hash };

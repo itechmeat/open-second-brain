@@ -558,6 +558,27 @@ export function configuredStore(configPath?: string): StoreInspection | null {
 }
 
 /**
+ * What a look at this machine's store finds. One that is there and does
+ * not open (a broken identity file, a held partition that lost its own) is
+ * `damaged`, never `absent`: {@link configuredStore} answers `null` for both, and
+ * advice to initialise a store must not be given over a damaged one. A
+ * root that does not resolve holds no store.
+ */
+export function lookAtConfiguredStore(configPath?: string): "absent" | "present" | "damaged" {
+  let root: string;
+  try {
+    root = resolveConfiguredStoreRoot(configPath).root;
+  } catch {
+    return "absent";
+  }
+  try {
+    return inspectStore(root) === null ? "absent" : "present";
+  } catch {
+    return "damaged";
+  }
+}
+
+/**
  * The entities of the configured store, or `null` when no store can be
  * read. With `until`, only what lies below that boundary
  * ({@link StoreEntitiesOptions.until}).

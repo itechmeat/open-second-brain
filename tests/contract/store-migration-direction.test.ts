@@ -1,15 +1,15 @@
 /**
  * Which files the store migration unit takes past a door, and from whom:
- * files of a host, files of a module the unit may not import, inner files
- * of a declared module, forwarding files, and the files of search, which
- * has no door yet. The classes are those of the boundary measurement
+ * none. A file of a host, of a module the unit may not import, an inner
+ * file of a declared module or a forwarding file would be listed under its
+ * class. The classes are those of the boundary measurement
  * (`bun run boundaries:measure -- --module core/store-migration`); this
  * list adds which file of the unit holds each import.
  *
- * The list only shrinks. An edge that is gone leaves the list in the same
- * change; a new one is a finding, never a new line.
+ * The list is empty and stays so: a new edge is a finding, never a line.
  */
 import { expect, setDefaultTimeout, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { moduleListing } from "../../scripts/boundaries/measure-module.ts";
@@ -19,64 +19,12 @@ setDefaultTimeout(60_000);
 
 const UNIT = "core/store-migration";
 const UNIT_ROOT = `src/${UNIT}/`;
-const SEARCH_ROOT = "src/core/search/";
 const ROOT = join(import.meta.dir, "..", "..");
 
 /** By class, the file taken (below `src/core/`) and the files of the unit that take it. */
 type Edges = Record<string, Record<string, string[]>>;
 
-const EDGES: Edges = {
-  host: {
-    "config.ts": [
-      "auto-probe",
-      "auto-removal",
-      "auto-report",
-      "cohort-here",
-      "gate-state",
-      "lane-id-repair",
-      "migrate",
-      "move-into-vault",
-    ],
-    "runtime/device-config.ts": ["migrate", "outcome", "rollback"],
-    "runtime/permission-warnings.ts": ["outcome"],
-    "runtime/platform-dirs.ts": [
-      "auto-state",
-      "auto-worker",
-      "lane-id-repair",
-      "move-into-vault",
-      "relocation-surface",
-    ],
-    "runtime/process-alive.ts": [
-      "auto-removal-notice",
-      "auto-state",
-      "gate-state",
-      "quiesce",
-      "spill-map",
-    ],
-    "runtime/process-identity.ts": ["auto-state", "auto-worker", "gate-state", "quiesce"],
-  },
-  later: {
-    "surface/procedural-graph.ts": ["retire-adopted"],
-  },
-  inner: {
-    "brain/policy/defaults.ts": ["brain-settings"],
-    "brain/policy/permissions/document-source.ts": ["outcome"],
-    "brain/policy/permissions/document.ts": ["brain-settings"],
-    "brain/policy/permissions/legacy-conflict.ts": ["outcome"],
-    "brain/policy/settings-keys.ts": ["brain-settings"],
-    "brain/secrets/owner-only-copy.ts": ["backup", "local-state"],
-    "claims/schema-pack-store.ts": ["brain-settings"],
-    "rules/preference.ts": ["exporters", "row-records"],
-  },
-  search: {
-    "search/brain-store/constants.ts": ["dry-run"],
-    "search/brain-store/record-text.ts": ["migration-records"],
-    "search/freshen.ts": ["surface-map"],
-    "search/index-estimate.ts": ["dry-run"],
-    "search/store-family.ts": ["legacy-claims", "legacy-scan"],
-    "search/store/writer-lock.ts": ["state-migrate"],
-  },
-};
+const EDGES: Edges = {};
 
 function currentEdges(): Edges {
   const measured = measureTree(ROOT);
@@ -91,15 +39,26 @@ function currentEdges(): Edges {
       .map((edge) => edge.from.slice(UNIT_ROOT.length, -".ts".length));
     (out[marker] ??= {})[target.slice("src/core/".length)] = [...new Set(from)].toSorted();
   };
-  for (const { marker, path } of result.listing.markers) {
-    if (!path.startsWith(SEARCH_ROOT)) add(marker, path);
-  }
-  for (const edge of inputs.graph.edges) {
-    if (edge.from.startsWith(UNIT_ROOT) && edge.to.startsWith(SEARCH_ROOT)) add("search", edge.to);
-  }
+  for (const { marker, path } of result.listing.markers) add(marker, path);
   return out;
 }
 
-test("the unit takes no file past a door but the listed ones", () => {
+test("the unit takes no file past a door", () => {
   expect(currentEdges()).toEqual(EDGES);
+});
+
+/** What composes the machine and the process the unit works with: its callers', never its own. */
+const COMPOSERS =
+  /\b(?:machinePlace|storeMachinePlace|processFacts|machineStateRoot|processDirsEnv|defaultConfigPath|resolveDeviceId|resolveAppendShardId|resolveConfiguredStoreRoot|homedir|hostname)\b|\bprocess\.(?:pid|env|once|kill)\b/;
+
+test("no file of the unit reads the machine or the process past its caller", () => {
+  const found: string[] = [];
+  for (const rel of new Bun.Glob("**/*.ts").scanSync(join(ROOT, UNIT_ROOT))) {
+    const text = readFileSync(join(ROOT, UNIT_ROOT, rel), "utf8");
+    for (const [index, line] of text.split("\n").entries()) {
+      if (/^\s*(?:\/\/|\/?\*)/.test(line)) continue;
+      if (COMPOSERS.test(line)) found.push(`${rel}:${index + 1}: ${line.trim()}`);
+    }
+  }
+  expect(found).toEqual([]);
 });

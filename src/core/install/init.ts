@@ -55,13 +55,17 @@ import {
 } from "../brain/paths.ts";
 import { vaultIdentityPath, writeVaultIdentity } from "../brain/vault-identity.ts";
 import { legacyLogSeed } from "../brain/vault-seed.ts";
-import {
-  DEFAULT_BRAIN_CONFIG,
-  formatPrimaryAgentYamlValue,
-} from "../brain/policy/config-exports.ts";
+import { BRAIN_CONFIG_SCHEMA_VERSION, formatPrimaryAgentYamlValue } from "../paths/index.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../brain/config-template.ts";
 import { renderBrainManual } from "../brain/manifest.ts";
-import { ensureBrainStore, type EnsureBrainStoreResult } from "../upkeep/init-store.ts";
+import {
+  ensureBrainStore,
+  requireNewBrainClaims,
+  type EnsureBrainStoreResult,
+  type DreamOwnerClaim,
+  type ViewWriterClaim,
+  type ViewWriterRoleOperations,
+} from "./init-store.ts";
 import { recordFreshInstallSwitch, type FreshSwitchOutcome } from "../store/fresh-switch.ts";
 import { storeOnlyMode } from "../store/store-only.ts";
 import { stampBaseTemplates } from "../vault-adapter/index.ts";
@@ -343,6 +347,16 @@ function stampStarterCopy(vault: string, placed: ReadonlyArray<string>): void {
 }
 
 export interface BootstrapBrainOptions {
+  /**
+   * Claims the view writer role (`claimViewWriter` of the view). An init
+   * without a vault creates the store and is refused by name without it.
+   */
+  readonly claimViewWriter?: ViewWriterClaim;
+  /**
+   * Claims the dream owner role (`claimDreamOwnerOnCreate` of the dream),
+   * under the same rule as {@link claimViewWriter}.
+   */
+  readonly claimDreamOwnerOnCreate?: DreamOwnerClaim;
   /** Overwrite `_brain.yaml` and `_BRAIN.md` if they already exist. */
   readonly force?: boolean;
   /**
@@ -366,6 +380,8 @@ export interface BootstrapBrainOptions {
    * idempotent and won't disturb the rest of the file).
    */
   readonly primaryAgent?: string;
+  /** The operations of the view writer role, under the same rule as {@link claimViewWriter}. */
+  readonly viewWriterRole?: ViewWriterRoleOperations;
   /**
    * Drop the bundled starter set (8 preferences, 3 retired, 1 inbox
    * signal, 2 log days) into the freshly initialised `Brain/`.
@@ -443,6 +459,8 @@ export function bootstrapBrain(
 ): BootstrapBrainResult {
   const force = opts.force ?? false;
   const configPath = opts.configPath ?? defaultConfigPath();
+  // Only an init without a vault creates a store.
+  if (vault === null) requireNewBrainClaims(opts, "an init without a vault");
 
   // Refuse to run before the vault has been registered. The machine
   // config carries the `vault:` field every subsequent `o2b brain *`
@@ -465,7 +483,15 @@ export function bootstrapBrain(
       throw new Error("--starter drops example pages into a vault, and no vault is configured");
     }
     refusePrimaryAgentWithoutTree(opts.primaryAgent);
-    const store = ensureBrainStore({ configPath, dreamOwnerFor: { vault: null } });
+    const store = ensureBrainStore({
+      configPath,
+      claimViewWriter: opts.claimViewWriter!,
+      viewWriterRole: opts.viewWriterRole!,
+      dreamOwnerFor: {
+        vault: null,
+        claimDreamOwnerOnCreate: opts.claimDreamOwnerOnCreate!,
+      },
+    });
     // The switch record that keeps a fresh install store-only, as `o2b
     // init` writes it. It never fails the init (the store exists, and the
     // next init records the switch), but its outcome is reported, so a
@@ -580,7 +606,7 @@ export function bootstrapBrain(
   // 3. `Brain/_BRAIN.md` — operating manual rendered from template.
   const manualPath = brainManualPath(vault);
   const manualRel = vaultRelative(manualPath, vault);
-  const manualBody = renderBrainManual(vault, DEFAULT_BRAIN_CONFIG);
+  const manualBody = renderBrainManual(vault, { schema_version: BRAIN_CONFIG_SCHEMA_VERSION });
   if (existsSync(manualPath)) {
     if (force) {
       atomicWriteFileSync(manualPath, manualBody);

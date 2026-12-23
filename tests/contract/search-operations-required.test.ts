@@ -57,6 +57,7 @@ import { Store } from "../../src/core/search/store.ts";
 import { WALK_SCOPE_MEMBERS, walkVault, type WalkScope } from "../../src/core/search/walker.ts";
 import { reindexStartInput } from "../../src/cli/helpers.ts";
 import { openDecisionModel } from "../../src/core/decision-model/index.ts";
+import { captureSessionLifecycleEvent } from "../../src/core/brain/session-lifecycle.ts";
 import { collectRuntimeNotices } from "../../src/core/brain/runtime-notices.ts";
 import { defaultRecallRetriever } from "../../src/core/delivery/recall-inject.ts";
 import { buildStoreStatusBlock } from "../../src/core/delivery/store-status.ts";
@@ -80,13 +81,34 @@ import {
   walkScope,
   searchOperations,
 } from "../helpers/search-ports.ts";
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { searchMembers } from "../helpers/search-members.ts";
+import { hygieneScanPort } from "../helpers/upkeep-ports.ts";
+
+/** A setting that names a stored value; no value stands in a test. */
+const NAMED_REFERENCE = "$secret:example-name";
+
+/** The variables that override the settings the cases write; every case starts without them. */
+const VARIABLES = [
+  "OPEN_SECOND_BRAIN_EMBEDDING_PROVIDER",
+  "OPEN_SECOND_BRAIN_SEARCH_RERANK_KIND",
+] as const;
 
 let env: ReturnType<typeof createTempVault>;
+let saved: Record<string, string | undefined>;
 beforeEach(() => {
   env = createTempVault("search-operations");
+  saved = Object.fromEntries(VARIABLES.map((name) => [name, process.env[name]]));
+  for (const name of VARIABLES) delete process.env[name];
 });
-afterEach(() => env.cleanup());
+afterEach(() => {
+  for (const name of VARIABLES) {
+    const value = saved[name];
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  }
+  env.cleanup();
+});
 
 /**
  * `port` without `member`, every function that is left recorded: a refusal
@@ -107,7 +129,7 @@ function without<T extends object>(port: T, member: keyof T, used: string[]): T 
   ) as T;
 }
 
-/** Run `call` with the port short of each member in turn and require the refusal by name. */
+/** Run `call` with the port short of each member in turn, and without it, and require the refusal. */
 async function expectEachRequired<T extends object>(
   port: T,
   members: ReadonlyArray<keyof T & string>,
@@ -127,7 +149,47 @@ async function expectEachRequired<T extends object>(
     expect((refusal as Error).message).toContain(member);
     expect(used).toEqual([]);
   }
+  let absent: unknown;
+  try {
+    await call(undefined as never);
+  } catch (error) {
+    absent = error;
+  }
+  expect(absent).toBeInstanceOf(MissingOperationError);
 }
+
+describe("what a session capture reads of search", () => {
+  const capture = (ports: {
+    readonly stampReads?: PackStampReads;
+    readonly searchOperations?: SearchConfigOperations;
+  }) =>
+    captureSessionLifecycleEvent(
+      env.vault,
+      { hook_event_name: "SessionStart", session_id: "s-1" },
+      {
+        stampReads,
+        searchOperations,
+        ...ports,
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        configPath: join(env.vault, "machine-config.yaml"),
+        env: {},
+        agent: "claude",
+      },
+    );
+
+  test("the stamp reads and the configuration operations are required by name", async () => {
+    await expectEachRequired<PackStampReads>(stampReads, PACK_STAMP_READ_MEMBERS, (reads) =>
+      capture({ stampReads: reads }),
+    );
+    await expectEachRequired<SearchConfigOperations>(
+      searchOperations,
+      SEARCH_CONFIG_MEMBERS.always,
+      (operations) => capture({ searchOperations: operations }),
+    );
+  });
+});
 
 describe("record reads of a query", () => {
   test("a query by preference or topic refuses a missing read by name", async () => {
@@ -222,6 +284,27 @@ describe("the scope of a walk", () => {
     await expectEachRequired<WalkScope>(walkScope, WALK_SCOPE_MEMBERS, (scope) =>
       measureVault(env.vault, restrictToOwner, processDirsEnv(), searchOperations, "unused", scope),
     );
+    // A vault that is not there: the refusal comes before the measurement looks at it.
+    const configPath = join(env.vault, "machine-config.yaml");
+    const measureAbsent = (operations: SearchConfigOperations) =>
+      measureVault(
+        join(env.vault, "absent"),
+        restrictToOwner,
+        processDirsEnv(),
+        operations,
+        configPath,
+        walkScope,
+      );
+    const needs = [
+      ["", SEARCH_CONFIG_MEMBERS.always],
+      [`embedding_api_key: ${JSON.stringify(NAMED_REFERENCE)}\n`, SEARCH_CONFIG_MEMBERS.custody],
+      ["search_rerank_kind: decision-model\n", SEARCH_CONFIG_MEMBERS.decision],
+    ] as const;
+    for (const [settings, members] of needs) {
+      writeFileSync(configPath, settings);
+      // oxlint-disable-next-line no-await-in-loop -- one configuration at a time
+      await expectEachRequired<SearchConfigOperations>(searchOperations, members, measureAbsent);
+    }
   });
 
   test("an index that does not open is still an unmeasured count", async () => {
@@ -370,7 +453,7 @@ describe("operations of a search configuration", () => {
   test("a resolution refuses each member its configuration needs by name", async () => {
     configure("");
     await expectEachRequired(searchOperations, SEARCH_CONFIG_MEMBERS.always, resolveWith);
-    configure('embedding_api_key: "$secret:example-name"\n');
+    configure(`embedding_api_key: ${JSON.stringify(NAMED_REFERENCE)}\n`);
     await expectEachRequired(searchOperations, SEARCH_CONFIG_MEMBERS.custody, resolveWith);
     configure("search_rerank_kind: decision-model\n");
     await expectEachRequired(searchOperations, SEARCH_CONFIG_MEMBERS.decision, resolveWith);
@@ -417,7 +500,11 @@ describe("operations of a search configuration", () => {
       }),
     );
     await each((port) =>
-      detectSemanticDedup(env.vault, { ...host, searchOperations: port }, configPath),
+      detectSemanticDedup(
+        env.vault,
+        { operations: hygieneScanPort, ...host, searchOperations: port },
+        configPath,
+      ),
     );
     await each((port) =>
       detectSemanticDocumentDedup(env.vault, { ...host, searchOperations: port }, configPath),
@@ -480,6 +567,9 @@ describe("operations of a search configuration", () => {
       searchOperations,
     );
     expect(evidence.state).toBe("unreadable");
-    expect((await detectSemanticDedup(env.vault, host, configPath)).method).toBe("lexical");
+    expect(
+      (await detectSemanticDedup(env.vault, { ...host, operations: hygieneScanPort }, configPath))
+        .method,
+    ).toBe("lexical");
   });
 });

@@ -238,6 +238,23 @@ export const BRAIN_RESTORE_STAGING_PREFIX = ".restore-staging-";
  */
 export const DERIVED_STORE_DIR = ".open-second-brain";
 
+/** The claim a reader takes before it starts a background run of the index; the child releases it (`search/freshen.ts`). */
+export const FRESHEN_CLAIM_FILE = "freshen.claim";
+
+/**
+ * The pending-write marker a forced refresh claim leaves when a run is
+ * already in flight (`freshen-pending.json`, beside the state file) -
+ * the claim held, or the index writer lock probed held, which is the
+ * same run mid-pass. The claim's exclusivity means exactly one run is in flight, and
+ * that run may have scanned past the write before it landed - its stamp
+ * cannot prove it saw the write, and until the next interval its
+ * freshness suppresses freshen-on-read. The marker is the queue: the
+ * child reads it before releasing the claim and runs one bounded extra
+ * incremental pass when the marker is newer than its scan start. See
+ * `settleFreshenPending` of `search/freshen.ts`.
+ */
+export const FRESHEN_PENDING_FILE = "freshen-pending.json";
+
 /** The folders of a vault's state that hold secrets and signing keys. */
 export const SECRET_FOLDERS = [`${DERIVED_STORE_DIR}/secrets`, `${DERIVED_STORE_DIR}/keys`];
 

@@ -20,15 +20,16 @@
  */
 
 import { Database, type Statement } from "bun:sqlite";
-import { existsSync, mkdirSync, readdirSync, rmdirSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, rmdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { closeDatabase } from "../sqlite-close.ts";
 import { gcHintTick } from "../store/gc-hint.ts";
-import { processAlive } from "../runtime/process-alive.ts";
+import type { ProcessFacts } from "./place.ts";
 
 /** The folder of the scratch files, inside the migration folder. */
 export const SCRATCH_DIR = "scratch";
+const SCRATCH_DIR_MODE = 0o700;
 const SCRATCH_FILE_RE = /^scratch-(\d+)-[0-9a-z]+\.sqlite$/;
 
 /** Entries a map holds in memory before it moves to disk. */
@@ -56,12 +57,13 @@ export class MigrationScratch {
 
   constructor(
     private readonly dir: string,
+    private readonly at: Pick<ProcessFacts, "pid" | "processAlive">,
     options: { readonly spillAt?: number } = {},
   ) {
     this.spillAt = Math.max(0, options.spillAt ?? SPILL_AT_ENTRIES);
     // A killed run's file goes now, not only once this run's maps grow: a
     // resumed run that never moves a map to disk removes it too.
-    sweepDeadScratch(join(dir, SCRATCH_DIR));
+    sweepDeadScratch(join(dir, SCRATCH_DIR), at);
   }
 
   private failure: { readonly error: unknown } | null = null;
@@ -94,7 +96,7 @@ export class MigrationScratch {
     const folder = join(this.dir, SCRATCH_DIR);
     const path = join(
       folder,
-      `scratch-${process.pid}-${Math.random().toString(36).slice(2, 10)}.sqlite`,
+      `scratch-${this.at.pid}-${Math.random().toString(36).slice(2, 10)}.sqlite`,
     );
     let db: Database | null = null;
     try {
@@ -151,11 +153,18 @@ export class MigrationScratch {
  * Create the scratch file at `path` in `folder`, making the folder first.
  * Another run's close may remove the folder once it is empty
  * ({@link removeEmptyScratchFolder}) between the `mkdir` and the create:
- * then it is made again, a bounded number of times.
+ * then it is made again, a bounded number of times. The file holds what the
+ * maps hold, private pages among it, and SQLite creates it with the mode of
+ * any other file: the folder is the owner's alone, one another run made too.
  */
 function openScratchFile(folder: string, path: string): Database {
   for (let attempt = 0; ; attempt++) {
-    mkdirSync(folder, { recursive: true });
+    mkdirSync(folder, { recursive: true, mode: SCRATCH_DIR_MODE });
+    try {
+      chmodSync(folder, SCRATCH_DIR_MODE);
+    } catch {
+      // Removed since (made again below), or no modes here.
+    }
     try {
       return new Database(path, { create: true });
     } catch (error) {
@@ -189,7 +198,10 @@ function removeScratchFile(path: string): void {
 }
 
 /** Delete the scratch files of processes that are gone (a run killed before its end). */
-export function sweepDeadScratch(folder: string): void {
+export function sweepDeadScratch(
+  folder: string,
+  at: Pick<ProcessFacts, "pid" | "processAlive">,
+): void {
   let names: string[];
   try {
     names = readdirSync(folder);
@@ -200,7 +212,7 @@ export function sweepDeadScratch(folder: string): void {
     const match = SCRATCH_FILE_RE.exec(name);
     if (match === null) continue;
     const pid = Number(match[1]);
-    if (pid === process.pid || processAlive(pid)) continue;
+    if (pid === at.pid || at.processAlive(pid)) continue;
     removeScratchFile(join(folder, name));
   }
 }

@@ -35,6 +35,16 @@ import {
   recordHeldPartitions,
 } from "../../../src/core/store/held-ledger.ts";
 import { migrationAvailability } from "../../../src/core/store/migration-availability.ts";
+import { initStore } from "../../../src/core/store/store-init.ts";
+import { inspectStore } from "../../../src/core/store/store-inspect.ts";
+import { laneLockTarget } from "../../../src/core/store/lane-fold-cache.ts";
+import { ledgerPath as quarantineLedgerPath } from "../../../src/core/store/shard-quarantine.ts";
+import {
+  addQuarantine,
+  releaseQuarantine,
+} from "../../../src/core/store/shard-quarantine-write.ts";
+import { readPartition } from "../../../src/core/store/state-digest.ts";
+import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
 import {
   assertStoreIdentityForWrite,
   readStoreBindings,
@@ -52,7 +62,9 @@ import {
   openStore,
 } from "../../../src/core/store/store-open.ts";
 import {
+  partitionDir,
   resolveConfiguredStoreRoot,
+  stateDirsOf,
   storesStateDir,
   vaultStoreRoot,
 } from "../../../src/core/store/store-paths.ts";
@@ -61,6 +73,7 @@ import {
   lateWritesPending,
   pendingRelocation,
   relocateStore,
+  type RelocationPlace,
 } from "../../../src/core/store/store-relocation.ts";
 import {
   storeWrite,
@@ -81,6 +94,7 @@ import {
   ownEventsShard,
   type OldDefaultMachine,
 } from "./fixtures/old-default-store.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -246,15 +260,75 @@ describe("the records of this machine under explicit folders", () => {
   });
 });
 
+describe("the reads of a store under the folders it was opened with", () => {
+  test("an open store names the folders, an inspected one names none", () => {
+    const store = openStore({ root: machine.a.externalStore, device: DEVICE, dirs });
+    expect(stateDirsOf(store)).toEqual({ storesStateDir: storesStateDir(dirs) });
+    expect(stateDirsOf({})).toBeUndefined();
+    expect(stateDirsOf({ storeId: store.storeId, deviceStateDir: "/elsewhere/other" })).toBe(
+      undefined,
+    );
+  });
+
+  test("a shard seen there and gone is named there, and is unknown to other folders", () => {
+    const store = openStore({ root: machine.a.externalStore, device: DEVICE, dirs });
+    const own = { dirs: stateDirsOf(store) };
+    const root = partitionDir(store.root, "shared");
+    expect(readPartition(root, own).length).toBeGreaterThan(0);
+    const before = readStreamRecords(store.root, "shared", { stream: "events" }, own);
+    expect(before.unreadable).toEqual([]);
+    rmSync(ownEventsShard(store.root));
+    expect(
+      readStreamRecords(store.root, "shared", { stream: "events" }, own).unreadable,
+    ).toHaveLength(1);
+    expect(decoyFiles()).toEqual([]);
+    expect(readStreamRecords(store.root, "shared", { stream: "events" }).unreadable).toEqual([]);
+  });
+
+  test("a line set aside there is skipped there only", () => {
+    const store = openStore({ root: machine.a.externalStore, device: DEVICE, dirs });
+    const own = stateDirsOf(store);
+    const line = {
+      partition: "shared",
+      shard: "events/dev-a/x.jsonl",
+      offset: 0,
+      sha256: "0".repeat(64),
+      kind: "corrupt-line",
+      reason: "fixture",
+    } as const;
+    expect(addQuarantine(store.root, line, new Date(), own)).toBe("quarantined");
+    expect(existsSync(quarantineLedgerPath(store.root, dirs))).toBe(true);
+    expect(existsSync(quarantineLedgerPath(store.root))).toBe(false);
+    expect(releaseQuarantine(store.root, "shared", line.shard, 0, own)).toBe("released");
+    expect(decoyFiles()).toEqual([]);
+  });
+
+  test("a store is made and inspected there, and a lane lock lies there", () => {
+    const root = join(machine.fleet.parent, "fresh-store");
+    const made = initStore({ root, dirs });
+    expect(inspectStore(root, dirs)?.storeId).toBe(made.storeId);
+    expect(laneLockTarget("/lane", "", dirs)).not.toBe(laneLockTarget("/lane"));
+    expect(decoyFiles()).toEqual([]);
+  });
+});
+
 describe("the move of the store under an explicit place", () => {
+  /** The machine of the fixture, whose folders the environment does not name. */
+  const place = (): RelocationPlace => ({
+    dirs,
+    vault: () => machine.a.vault,
+    storeLocation: () => resolveConfiguredStoreRoot(configPath, machine.a.vault, dirs),
+    recordedDevice: () => DEVICE,
+  });
+
   test("moves the store owed there, binds it there, and carries late lines there", () => {
     const { a } = machine;
-    const owed = pendingRelocation(configPath, dirs);
+    const owed = pendingRelocation(place());
     expect(owed).toMatchObject({ from: a.externalStore, to: a.vaultStore });
     // The environment names a machine that owes nothing.
-    expect(relocateStore({ configPath }).kind).toBe("not-needed");
+    expect(relocateStore({ place: migrationSite(configPath) }).kind).toBe("not-needed");
 
-    const outcome = relocateStore({ place: { owed, device: DEVICE, dirs } });
+    const outcome = relocateStore({ place: place() });
     expect(outcome.kind).toBe("relocated");
     expect(readStoreBindings(storeIdentityPath(dirs)).map((b) => b.root)).toContain(a.vaultStore);
     expect(readVaultBindings(vaultBindingPath(dirs)).map((b) => b.root)).toContain(a.vaultStore);
@@ -264,19 +338,22 @@ describe("the move of the store under an explicit place", () => {
 
     const old = ownEventsShard(a.externalStore);
     appendFileSync(old, lateLine(old, RUN));
-    const root = resolveConfiguredStoreRoot(configPath, a.vault, dirs);
-    const place = { root, device: DEVICE, dirs };
-    expect(lateWritesPending(configPath)).toBe(false);
-    expect(lateWritesPending(place)).toBe(true);
-    expect(carryLateWrites(place)).toEqual({ carried: 1, waiting: 0 });
-    expect(lateWritesPending(place)).toBe(false);
+    expect(lateWritesPending(migrationSite(configPath))).toBe(false);
+    expect(lateWritesPending(place())).toBe(true);
+    expect(carryLateWrites(place())).toEqual({ carried: 1, waiting: 0 });
+    expect(lateWritesPending(place())).toBe(false);
     expect(readFileSync(ownEventsShard(a.vaultStore), "utf8")).toContain(RUN);
     expect(decoyFiles()).toEqual([]);
   });
 
   test("a place that owes nothing moves nothing", () => {
     const { a } = machine;
-    const outcome = relocateStore({ configPath, place: { owed: null, device: DEVICE, dirs } });
+    const outcome = relocateStore({
+      place: {
+        ...place(),
+        storeLocation: () => ({ ...place().storeLocation(), relocationPending: false }),
+      },
+    });
     expect(outcome.kind).toBe("not-needed");
     expect(existsSync(vaultStoreRoot(a.vault))).toBe(false);
   });

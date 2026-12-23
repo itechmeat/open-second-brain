@@ -2,7 +2,7 @@
  * `_brain.yaml` in the store (design D14 item 3): the import of the file
  * into shared settings records and device config lines. Every key the
  * Brain config validator reads is classified once, in
- * `../brain/policy/settings-keys.ts` (re-exported here):
+ * `../brain/policy/settings-keys.ts` (read through the caller's `SettingsImport`):
  *
  *  - `shared` keys become `setting-set` records in the `settings` stream
  *    of `shared`, under `brain.<block>.<field>` (`brain.<key>` for a
@@ -32,21 +32,13 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import {
-  PERMISSIONS_DOCUMENT_REL,
-  PERMISSIONS_DOCUMENT_SETTING,
-} from "../brain/policy/permissions/document.ts";
-
 import { brainConfigPath } from "../brain/paths.ts";
 import { VAULT_MAP_REL, VAULT_MAP_SETTING } from "../paths/index.ts";
-import { DEFAULT_BRAIN_CONFIG } from "../brain/policy/defaults.ts";
-import { brainConfigKey, brainKeyHome } from "../brain/policy/settings-keys.ts";
 import {
   SCHEMA_DECIDED_RECORDS_FIELD,
   SCHEMA_IMPORT_BASELINE_ACTION,
   SCHEMA_MUTATION_AUDIT_DIR,
 } from "../audit/attestation/store-facts.ts";
-import { schemaRecordAttestation, STORE_SCHEMA_PACK_SOURCE } from "../claims/schema-pack-store.ts";
 import { parseBrainYaml } from "../brain/yaml-parse.ts";
 import { canonicalJson } from "../integrity/index.ts";
 import { brainSettingKey } from "../text/index.ts";
@@ -65,25 +57,22 @@ import { foldSettings } from "../store/fold-settings.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import { describeUnseen } from "./journal.ts";
+import { requireSettingsImport, type SettingsImport } from "./migration-host.ts";
+import { stateDirsOf } from "../store/store-paths.ts";
 
-// The classification lives in a leaf module so the settings reader
-// (`brain/policy/settings-source.ts`) can import it without closing an
-// import cycle through this module's record builders.
-export {
-  BRAIN_YAML_KEYS,
-  brainConfigKey,
-  brainKeyHome,
-  type BrainKeyHome,
-  type BrainKeyRule,
-} from "../brain/policy/settings-keys.ts";
 export { brainSettingKey };
 
 /**
  * Whether `value` equals the shipped default of `block.field` (or of the
  * scalar `block`). A key with no shipped default counts as changed.
  */
-function isDefault(block: string, field: string | undefined, value: unknown): boolean {
-  const defaults = DEFAULT_BRAIN_CONFIG as unknown as Record<string, unknown>;
+function isDefault(
+  shipped: SettingsImport["DEFAULT_BRAIN_CONFIG"],
+  block: string,
+  field: string | undefined,
+  value: unknown,
+): boolean {
+  const defaults = shipped as unknown as Record<string, unknown>;
   let fallback: unknown = defaults[block];
   if (field !== undefined) {
     fallback =
@@ -143,7 +132,17 @@ export function importBrainSettings(
   vault: string,
   store: StoreHandle,
   agent: string,
+  operations: SettingsImport,
 ): BrainSettingsImport {
+  const {
+    PERMISSIONS_DOCUMENT_REL,
+    PERMISSIONS_DOCUMENT_SETTING,
+    DEFAULT_BRAIN_CONFIG,
+    brainConfigKey,
+    brainKeyHome,
+    schemaRecordAttestation,
+    STORE_SCHEMA_PACK_SOURCE,
+  } = requireSettingsImport(operations);
   const path = brainConfigPath(vault);
   const result = {
     written: [] as string[],
@@ -160,7 +159,12 @@ export function importBrainSettings(
   const pending: string[] = [];
   for (const partition of STORE_PARTITIONS) {
     if (!store.partitions.has(partition)) continue;
-    const read = readStreamRecords(store.root, partition, { stream: "settings" });
+    const read = readStreamRecords(
+      store.root,
+      partition,
+      { stream: "settings" },
+      { dirs: stateDirsOf(store) },
+    );
     for (const rel of read.unreadable) unreadable.push(`${partition}/${rel}`);
     for (const blob of read.pendingBlobs) pending.push(`${partition} settings blob ${blob}`);
     for (const record of read.records) {
@@ -234,7 +238,7 @@ export function importBrainSettings(
       continue;
     }
     if (home === "drop" || value === null || value === undefined) continue;
-    if (isDefault(block, field, value)) {
+    if (isDefault(DEFAULT_BRAIN_CONFIG, block, field, value)) {
       result.defaults.push(yamlKey);
       continue;
     }
@@ -260,7 +264,9 @@ export function importBrainSettings(
     result.written.push(key);
     if (block === "schema") schemaAttestations.push(schemaRecordAttestation(written.record));
   }
-  if (schemaAttestations.length > 0) appendSchemaBaseline(store, agent, schemaAttestations);
+  if (schemaAttestations.length > 0) {
+    appendSchemaBaseline(store, agent, STORE_SCHEMA_PACK_SOURCE, schemaAttestations);
+  }
   return result;
 }
 
@@ -269,12 +275,17 @@ export function importBrainSettings(
  * bound to its content (`<id>:<digest>`), in `shared` like every apply's
  * attesting row (`../brain/schema-mutate-store.ts`).
  */
-function appendSchemaBaseline(store: StoreHandle, agent: string, attestations: string[]): void {
+function appendSchemaBaseline(
+  store: StoreHandle,
+  agent: string,
+  target: string,
+  attestations: string[],
+): void {
   const record = {
     timestamp: new Date().toISOString(),
     actor: agent,
     action: SCHEMA_IMPORT_BASELINE_ACTION,
-    target: STORE_SCHEMA_PACK_SOURCE,
+    target,
     ok: true,
     details: { [SCHEMA_DECIDED_RECORDS_FIELD]: attestations },
   };

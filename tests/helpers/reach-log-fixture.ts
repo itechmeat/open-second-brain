@@ -194,7 +194,10 @@ export function buildReachLogFixture(
 }
 
 /** A server at the reach given, or with no reach minted at all (a remote caller). */
-export function reachServer(f: ReachLogFixture, reach?: TransportReach): MCPServer {
+export function reachServer(
+  f: Pick<ReachLogFixture, "vault" | "configPath">,
+  reach?: TransportReach,
+): MCPServer {
   process.env["OPEN_SECOND_BRAIN_CONFIG"] = f.configPath;
   const config = { vault: f.vault, configPath: f.configPath };
   return reach === undefined ? new MCPServer(config) : new MCPServer(config, { reach });

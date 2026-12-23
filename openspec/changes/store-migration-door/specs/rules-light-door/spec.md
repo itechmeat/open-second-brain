@@ -4,12 +4,12 @@
 
 ### Requirement: The handle has its pinned groups
 
-The handle `openRules()` returns SHALL have the method `groups` and one method per group, 23 in all: `facts`, `signals`, `preferencePages`, `preferences`, `pages`, `pageRecords`, `gates`, `checks`, `vaultMap`, `subjects`, `evidence`, `lifecycle`, `expiry`, `digests`, `capture`, `extraction`, `standing`, `trust`, `mirror`, `prefilter`, `retrieval`, `recordReads` and `preferenceText`, each typed by the group interface of its name. `vaultMap` SHALL load `gates/role-tokens.ts` alone and `pageRecords` SHALL load `memory-page-records.ts` alone.
+The handle `openRules()` returns SHALL have the method `groups` and one method per group, 24 in all: `facts`, `signals`, `preferencePages`, `preferences`, `pages`, `pageRecords`, `gates`, `checks`, `vaultMap`, `subjects`, `evidence`, `lifecycle`, `expiry`, `digests`, `capture`, `extraction`, `standing`, `trust`, `mirror`, `prefilter`, `retrieval`, `recordReads`, `pinnedRead` and `preferenceText`, each typed by the group interface of its name. `vaultMap` SHALL load `gates/role-tokens.ts` alone and `pageRecords` SHALL load `memory-page-records.ts` alone.
 
 #### Scenario: The handle is opened
 
 - **WHEN** `openRules()` returns
-- **THEN** its keys are the 23 group names and `groups`, each a function
+- **THEN** its keys are the 24 group names and `groups`, each a function
 
 ### Requirement: Every rule operation is a member of one group
 

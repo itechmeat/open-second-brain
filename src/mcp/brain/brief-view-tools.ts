@@ -1,6 +1,10 @@
+import { boardStoreSource } from "../../core/maintenance/board-store.ts";
+import "../../core/maintenance/board-dream-work.ts";
+import { MissingOperationError } from "../../core/paths/index.ts";
+import { openDream } from "../../core/dream/index.ts";
 import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
 import { contextVault, openRulePolicy } from "../tool-contract.ts";
-import { defaultConfigPath } from "../../core/config.ts";
+import { defaultConfigPath, machinePlace } from "../../core/config.ts";
 /**
  * The per-view brief handlers (task 3.19): the morning brief, the
  * compiled digest, the daily, weekly and monthly reviews, the operator
@@ -41,7 +45,6 @@ import { buildWeeklySynthesis, weeklyBoard } from "../../core/brain/temporal/wee
 import { loadTemporalConfigSafe } from "../../core/brain/policy/config-exports.ts";
 import { resolveOwnerScopeDelivery } from "../../core/rules/preferences-collect.ts";
 import { renderDigest, type DigestFormat } from "../../core/delivery/digest.ts";
-import { dream } from "../../core/dream/dream.ts";
 import {
   buildOperatorSummary,
   type SummaryDoctorPass,
@@ -50,7 +53,7 @@ import type { VerificationDeltaEntry } from "../../core/rules/trust/compute-veri
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { doctorIssueRefs } from "../../core/brain/temporal/render/finding-refs.ts";
 import { type DoctorIssueNaming } from "../../core/brain/policy/signals/naming.ts";
-import type { ActionItem } from "../../core/upkeep/maintenance/action-scorer.ts";
+import type { ActionItem } from "../../core/rules/index.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import { isoDate } from "../../core/brain/time.ts";
@@ -59,8 +62,15 @@ import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach, type ServerContext } from "../tool-contract.ts";
+import { pledgesReadable } from "./pledge-tools.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
-import { eventAtReach, eventsAtReach, recordRefs, requestRefView } from "./reach-events.ts";
+import {
+  eventAtReach,
+  eventsAtReach,
+  logEntriesFor,
+  recordRefs,
+  requestRefView,
+} from "./reach-events.ts";
 import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { coerceAgentScope, coerceIsoDate, coerceFormat } from "../coerce.ts";
 import {
@@ -72,7 +82,6 @@ import {
 import type { ProgressSink } from "../../core/brain/progress.ts";
 import { OPERATION } from "../../core/brain/policy/index.ts";
 import { storePagesIn } from "../../core/rules/memory-pages.ts";
-import { operatorSummaryMaintenance } from "../../core/upkeep/maintenance/collect.ts";
 
 export const NO_TRIGGER_QUEUE_FAILURES: TriggerQueueFailures = Object.freeze({
   unreadable: Object.freeze([]),
@@ -110,7 +119,10 @@ export async function toolBrainMorningBrief(
       ...(readable !== undefined ? { readable } : {}),
       withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
       // The board's quiet questions at local reach only (change task-board, design L4.4).
-      includePrivateBoard: contextReach(ctx) === TRANSPORT_REACH.local,
+      privateBoard:
+        contextReach(ctx) === TRANSPORT_REACH.local
+          ? await boardStoreSource(ctx.configPath ?? undefined)
+          : null,
       lookbackDays,
       ...(maxCharsPerMemory !== undefined ? { maxCharsPerMemory } : {}),
       ...(maxTotalChars !== undefined ? { maxTotalChars } : {}),
@@ -239,12 +251,16 @@ export async function toolBrainDigest(
     defaultConfigPath(),
     policy,
   ).enforcedScope;
+  const { digestTopicReview } = await import("../rule-claims-operations.ts");
+  const topicReview = await digestTopicReview();
+  const boardStore = await boardStoreSource(ctx.configPath ?? undefined);
   const renderFor = (renderFormat: DigestFormat, readable?: (rel: string) => boolean) =>
     renderDigest(
       ctx.vault,
       {
         policy,
         storePagesIn,
+        topicReview,
         ...(since ? { since } : {}),
         until: effectiveUntil,
         format: renderFormat,
@@ -253,6 +269,7 @@ export async function toolBrainDigest(
         ...(readable !== undefined ? { readable } : {}),
         ...(restricted ? { withholdsPrivate: true } : {}),
         ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
+        boardStore,
       },
       defaultConfigPath(),
     );
@@ -385,9 +402,7 @@ export async function toolBrainDailyBrief(
   const dateCoerced = coerceIsoTimestampOrDate("brain_daily_brief", "date", dateRaw, "date-only");
   const date = dateCoerced ?? new Date().toISOString().slice(0, 10);
   const cfg = loadTemporalConfigSafe(ctx.vault, defaultConfigPath());
-  const index = buildTimelineIndex(ctx.vault, {
-    withholdsPrivate: requestRefView(ctx).withholdsPrivate === true,
-  });
+  const index = buildTimelineIndex(ctx.vault, logEntriesFor(requestRefView(ctx)));
   const brief = buildDailyBrief(index, ctx.vault, date, {
     offsetHours: cfg.daily_window_offset_hours,
   });
@@ -437,9 +452,7 @@ export async function toolBrainWeeklySynthesis(
   );
   const weekEnd = weekEndCoerced ?? new Date().toISOString().slice(0, 10);
   const cfg = loadTemporalConfigSafe(ctx.vault, defaultConfigPath());
-  const index = buildTimelineIndex(ctx.vault, {
-    withholdsPrivate: requestRefView(ctx).withholdsPrivate === true,
-  });
+  const index = buildTimelineIndex(ctx.vault, logEntriesFor(requestRefView(ctx)));
   const synth = buildWeeklySynthesis(index, ctx.vault, weekEnd, cfg);
   const atReach = periodRowsAtReach(ctx, index, {
     since: synth.windowStart,
@@ -474,7 +487,11 @@ export async function toolBrainWeeklySynthesis(
   // The board field after the snapshot, at local reach only (task-board WP11, design L4.1).
   const board =
     contextReach(ctx) === TRANSPORT_REACH.local
-      ? weeklyBoard(ctx.vault, { windowStart: synth.windowStart, windowEnd: synth.windowEnd })
+      ? weeklyBoard(ctx.vault, {
+          windowStart: synth.windowStart,
+          windowEnd: synth.windowEnd,
+          source: await boardStoreSource(ctx.configPath ?? undefined),
+        })
       : null;
   return {
     ...envelope,
@@ -508,7 +525,9 @@ export async function toolBrainMonthlyReview(
   const refs = requestRefView(ctx);
   const report = buildMonthlyReview(ctx.vault, {
     ...(month ? { month } : {}),
-    ...(refs.filtersNothing ? {} : { eventAtReach: (ev) => eventAtReach(refs, ev) }),
+    ...(refs.filtersNothing
+      ? {}
+      : { ...logEntriesFor(refs), eventAtReach: (ev) => eventAtReach(refs, ev) }),
   });
   return {
     schema_version: report.schema_version,
@@ -578,17 +597,25 @@ export async function toolBrainOperatorSummary(
   let dreamSummary;
   let dreamError: string | undefined;
   const policy = await openRulePolicy();
+  // Below local reach the preview is planned over the records the caller
+  // may read, as `brain_dream` plans it: what a pass would do with a
+  // withheld signal is told by a count, a warning or a drafted id.
+  const readable = readableAtContextReachOrUndefined(ctx);
   if (includeDream) {
+    const { dream, loadDreamOperations } = await openDream().groups("pass", "operations");
+    const operations = await loadDreamOperations();
     try {
       // The one view behind this dispatcher that runs a consolidation
       // pass. It is a DRY RUN, and it still walks the whole Brain tree,
       // so it is the slow half of an operator summary on a large vault.
       dreamSummary = dream(ctx.vault, {
+        operations,
         policy,
-        configPath: ctx.configPath ?? defaultConfigPath(),
+        place: machinePlace(ctx.configPath ?? undefined),
         platformDirsEnv: processDirsEnv(),
         warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
         dryRun: true,
+        ...(readable !== undefined ? { previewReadable: readable } : {}),
         // A dry run is still a full synchronous pass over the Brain tree,
         // so it is bounded on the same terms as `brain_dream` itself -
         // the budget the operator set for `dream` governs every MCP call
@@ -597,6 +624,8 @@ export async function toolBrainOperatorSummary(
         ...(onProgress !== undefined ? { onProgress } : {}),
       });
     } catch (err) {
+      // An operation this tool left out is no failure of the pass: it is refused by name.
+      if (err instanceof MissingOperationError) throw err;
       // Surface the failure so callers know the dashboard is missing
       // verification + dream signals; do not silently produce a
       // partial envelope.
@@ -607,13 +636,16 @@ export async function toolBrainOperatorSummary(
   // them - answer at the caller's reach, through the view brain_doctor
   // filters its own findings and actions by, and so do the verification
   // entries, which name the records the dream claimed. The dry-run
-  // dream's own warning, uncertain and quarantined counts are taken over
-  // the whole Brain layer and name no record.
+  // dream's own counts are taken over the records its preview admits.
   const view = everyArtifactRefView(
     gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
     reachView(ctx.vault, contextReach(ctx)),
   );
-  const readable = readableAtContextReachOrUndefined(ctx);
+  const { operatorSummaryMaintenance } = await (
+    await import("../../core/upkeep/index.ts")
+  )
+    .openUpkeep()
+    .actions();
   const summary = buildOperatorSummary(ctx.vault, {
     storePagesIn,
     maintenance: operatorSummaryMaintenance(
@@ -686,8 +718,9 @@ export async function toolBrainToday(
   // them, before the limit and the totals.
   const refs = requestRefView(ctx);
   // Obligation pages, pledge pages and open-loop notes are listed only
-  // when the caller may read them, before the totals.
-  const readable = readableAtContextReachOrUndefined(ctx);
+  // when the caller may read them, before the totals; a pledge, when it
+  // may also read the page the pledge quotes.
+  const readable = pledgesReadable(ctx);
   const policy = {
     ...(await openRulePolicy()),
     ...(await (await import("../rule-claims-operations.ts")).policyGroups("scope")),
@@ -701,8 +734,13 @@ export async function toolBrainToday(
     platformDirsEnv: processDirsEnv(),
     now: new Date(),
     // The board section at local reach only (task-board WP11, design L4).
-    board: contextReach(ctx) === TRANSPORT_REACH.local,
-    ...(refs.filtersNothing ? {} : { eventAtReach: (ev) => eventAtReach(refs, ev) }),
+    board:
+      contextReach(ctx) === TRANSPORT_REACH.local
+        ? await boardStoreSource(ctx.configPath ?? undefined)
+        : null,
+    ...(refs.filtersNothing
+      ? {}
+      : { ...logEntriesFor(refs), eventAtReach: (ev) => eventAtReach(refs, ev) }),
     ...(readable === undefined ? {} : { readable }),
     ...(lookbackDays !== undefined ? { activityLookbackDays: lookbackDays } : {}),
     ...(limit !== undefined ? { activityLimit: limit } : {}),

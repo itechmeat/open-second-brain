@@ -42,7 +42,12 @@ import {
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
-import { noteWriteResult, parseFrontmatterArg, writeBatchErrorToMcp } from "./notes-tools.ts";
+import {
+  loadWriteLint,
+  noteWriteResult,
+  parseFrontmatterArg,
+  writeBatchErrorToMcp,
+} from "./notes-tools.ts";
 import { refuseAgentClaim, tokenAgent } from "./agent-claim.ts";
 import { readableAtContextReach } from "./reach-readable.ts";
 import { toolPath } from "./device-path.ts";
@@ -283,6 +288,8 @@ async function toolBrainWriteBatch(
   )
     .openNotes()
     .batch();
+  // Loaded before the write: a failed load leaves nothing written.
+  const lint = await loadWriteLint();
   let batch: WriteBatchResult;
   // Set exactly when a request ID was supplied: the core's receipted
   // overload always carries the status, so nothing here invents one.
@@ -318,7 +325,7 @@ async function toolBrainWriteBatch(
     receipt?.status === WRITE_BATCH_RECEIPT_STATUS.duplicate
       ? []
       : batch.results.filter(committedNotePage).map((r) => r.path);
-  return noteWriteResult(ctx, writtenPages, {
+  return noteWriteResult(ctx, lint, writtenPages, {
     applied: batch.applied,
     results: batch.results.map((r) => serializeResult(ctx, r)),
     done: true,

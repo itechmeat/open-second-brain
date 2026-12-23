@@ -1,10 +1,5 @@
 import { sortedDistinctLiterals } from "../../egress/literals.ts";
 
-export interface SecretReference {
-  readonly raw: string;
-  readonly name: string;
-}
-
 export interface SecretReferenceStatus {
   readonly configKey: string;
   readonly name: string;
@@ -22,54 +17,25 @@ export interface SecretReferenceStatus {
 
 export type SecretProvider = Readonly<Record<string, string | undefined>>;
 
-import { SecretReferenceError, isSecretReferenceValue } from "../../paths/index.ts";
+import {
+  SecretReferenceError,
+  invalidSecretReferenceBody,
+  isSecretReferenceValue,
+  parseSecretReference,
+  storeSecretName,
+} from "../../paths/index.ts";
+import type { SecretReference } from "../../paths/index.ts";
 
-export { SecretReferenceError, isSecretReferenceValue };
+export {
+  SecretReferenceError,
+  invalidSecretReferenceBody,
+  isSecretReferenceValue,
+  parseSecretReference,
+  storeSecretName,
+};
+export type { SecretReference };
 
-/**
- * The reference body spells every name the custody store can hold (its
- * slugs are lowercase with `-` and `_`, starting alphanumeric) plus the
- * uppercase env-style names the environment fallback answers with. The
- * body's CASE is preserved: the store leg of a resolution normalizes it
- * ({@link storeSecretName}); the environment leg stays case-sensitive.
- */
-const SECRET_REFERENCE_RE = /^\$secret:([A-Za-z0-9_][A-Za-z0-9_-]*)$/;
-/** The syntax prefix every named-secret reference starts with. */
-const REFERENCE_PREFIX = "$secret:";
 const REDACTED = "***REDACTED***";
-
-/**
- * The name a reference resolves through the custody STORE under: the store
- * normalizes names at set time (trim, lowercase - a slug), so the store leg
- * of a lookup normalizes the reference body the same way. Deliberately NOT
- * applied to the environment leg: env lookup is case-sensitive, so
- * `$secret:BRAVE` answers store entry `brave` but environment variable
- * `BRAVE` and nothing else.
- */
-export function storeSecretName(name: string): string {
-  return name.trim().toLowerCase();
-}
-
-export function parseSecretReference(value: unknown): SecretReference | null {
-  if (typeof value !== "string") return null;
-  const match = SECRET_REFERENCE_RE.exec(value.trim());
-  if (!match) return null;
-  return Object.freeze({ raw: value.trim(), name: match[1]! });
-}
-
-/**
- * The reference body of a reference-SHAPED value the grammar cannot spell
- * (e.g. the spaced `has space` in `$secret:has space`), or null when the
- * value is not reference-shaped at all. This is the name the runtime
- * refusal names, so the inspection surfaces can show the same identifier
- * the operator must fix (rename the store entry, or change the config
- * value to a spellable reference).
- */
-export function invalidSecretReferenceBody(value: unknown): string | null {
-  if (!isSecretReferenceValue(value)) return null;
-  const body = (value as string).trim().slice(REFERENCE_PREFIX.length);
-  return body.length > 0 ? body : null;
-}
 
 export function resolveSecretReference(
   value: string,

@@ -1,15 +1,18 @@
 import { describe, expect, test } from "bun:test";
 
+import { detectHookRuntime } from "../../hooks/lib/host-context-ceiling.ts";
 import {
-  detectHookRuntime,
+  detectHookRuntimeOnDemand,
   isArtifactToolName,
   isBrainEventToolName,
   runsPulsePagePost,
   runsPulseToolWrite,
   runsPulseWrite,
   summarizeTurn,
+  type HookRuntime,
 } from "../../hooks/lib/detect.ts";
-import { PULSE_WEB_PORT, PULSE_WEB_PORT_MOVES } from "../../src/core/pages/pulse/web-port.ts";
+import { PULSE_WEB_PORT_MOVES } from "../../src/core/pages/pulse/web-port.ts";
+import { PULSE_WEB_PORT } from "../../src/core/pages/pulse/web-settings.ts";
 import { caseText, stringOnly, type ShellCase } from "../helpers/shell-case.ts";
 import { ORDINARY_COMMANDS } from "./fixtures/ordinary-commands.ts";
 
@@ -248,6 +251,36 @@ describe("summarizeTurn", () => {
     );
     expect(s).toEqual({ hadArtifact: true, hadBrainEvent: false });
   });
+});
+
+describe("detectHookRuntimeOnDemand", () => {
+  const env = { HOME: "/home/dev" };
+  const payloads: ReadonlyArray<readonly [string, unknown, HookRuntime]> = [
+    ["no object", null, "unknown"],
+    ["an empty payload", {}, "unknown"],
+    [
+      "a Claude Code transcript",
+      { transcript_path: "/home/dev/.claude/projects/-w/a.jsonl" },
+      "claudecode",
+    ],
+    [
+      "a Codex transcript",
+      { transcript_path: "/home/dev/.codex/sessions/2026/11/01/rollout-a.jsonl" },
+      "codex",
+    ],
+    [
+      "a Claude Code tool call with its transcript elsewhere",
+      { transcript_path: "/custom/a.jsonl", session_id: "s", cwd: "/w", tool_use_id: "t" },
+      "claudecode",
+    ],
+    ["a transcript of no known host", { transcript_path: "/custom/a.jsonl" }, "unknown"],
+  ];
+  for (const [name, payload, runtime] of payloads) {
+    test(`${name} is ${runtime}, as detectHookRuntime answers`, async () => {
+      expect(await detectHookRuntimeOnDemand(payload, env)).toBe(runtime);
+      expect(detectHookRuntime(payload, env)).toBe(runtime);
+    });
+  }
 });
 
 describe("detectHookRuntime", () => {

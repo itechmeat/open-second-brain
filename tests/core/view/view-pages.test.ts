@@ -6,18 +6,19 @@
  * quoted source lines stay in the language they were written in. Nothing
  * private reaches a page.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { runViewPass } from "../../../src/core/view/render.ts";
 import { isoWeek } from "../../../src/core/view/pages.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedLogEvent, seedPreference, seedSetting } from "./fixtures/seed.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 const MON = Date.UTC(2026, 10, 2, 9, 0, 0); // Monday of ISO week 45
 const DAY = 86_400_000;
@@ -58,7 +59,10 @@ function render(): void {
   for (let i = 0; i < 2; i++) {
     clock += 1000;
     runViewPass(a, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
+      rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -268,9 +272,27 @@ describe("view pages", () => {
   test("with no view folder configured, the writer writes no page", () => {
     seed();
     claimViewWriter(a, { agent: "t", now });
-    runViewPass(a, { pulse: PULSE_VIEW_OPERATIONS, target: null, vault: null, agent: "t", now });
+    runViewPass(a, {
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
+      rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
+      target: null,
+      vault: null,
+      agent: "t",
+      now,
+    });
     expect(
-      runViewPass(a, { pulse: PULSE_VIEW_OPERATIONS, target: null, vault: null, agent: "t", now }),
+      runViewPass(a, {
+        pulse: VIEW_PULSE,
+        board: VIEW_BOARD,
+        rules: VIEW_RULES,
+        topics: VIEW_TOPICS,
+        target: null,
+        vault: null,
+        agent: "t",
+        now,
+      }),
     ).toEqual({
       status: "no-target",
     });

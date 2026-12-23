@@ -23,7 +23,19 @@ export {
   resolveNotePathIn,
 } from "./context.ts";
 export type { NoteContext, TimeContext } from "./context.ts";
-export { SecretReferenceError, isSecretReferenceValue } from "./secret-reference.ts";
+export {
+  SECRET_STORE_KEYFILE_MISSING_CODE,
+  SECRET_STORE_LOCKED_CODE,
+  SECRET_STORE_PASSPHRASE_ENV,
+  SecretReferenceError,
+  SecretStoreKeyfileMissingError,
+  SecretStoreLockedError,
+  invalidSecretReferenceBody,
+  isSecretReferenceValue,
+  parseSecretReference,
+  storeSecretName,
+} from "./secret-reference.ts";
+export type { SecretReference } from "./secret-reference.ts";
 export { WRITE_LANE } from "./freeze-lane.ts";
 export type { WriteLane } from "./freeze-lane.ts";
 export { HARNESS_ID, HARNESS_IDS, isHarnessId } from "./harness.ts";
@@ -58,6 +70,23 @@ export {
   SESSION_DETECT_HEAD_BYTES,
   SESSION_DETECT_HEAD_LINES,
   SESSION_FILE_EXTENSION,
+  CLAUDE_SESSION_ROOTS_KEY,
+  claudeSessionRootsSetting,
+  claudeSessionRootsSettingOf,
+  readSessionDetectHead,
+  tryReadSessionDetectHead,
+  DREAM_EXECUTOR_SERVER_NAME,
+  DREAM_EXECUTOR_TOOLS,
+  DREAM_RUN_ENV,
+  DREAM_SESSION_WORD,
+  DREAM_TOKEN_ENV,
+  DREAM_WORK_ANSWER,
+  DREAM_WORK_FINISH,
+  DREAM_WORK_TAKE,
+  beginsWithDreamSessionLine,
+  dreamSessionLine,
+  dreamSessionRunOf,
+  insideDreamSession,
 } from "./session-adapter.ts";
 export type { SessionAdapterId, SessionToolCall, SessionTurn } from "./session-adapter.ts";
 export {
@@ -70,7 +99,11 @@ export {
   skillBenchmarkRelPath,
 } from "./skill-benchmark-path.ts";
 export {
+  DEFAULT_TREND_WINDOWS,
+  FRESHNESS_TRENDS,
   MS_PER_DAY,
+  classifyFreshnessTrend,
+  parseFreshnessTrend,
   VALID_FROM_KEY,
   VALID_UNTIL_KEY,
   boundaryToMs,
@@ -78,7 +111,14 @@ export {
   isValidAt,
   msToWholeDays,
 } from "./time.ts";
-export type { ValidityBounds } from "./time.ts";
+export type {
+  ClassifyFreshnessTrendInput,
+  FreshnessTrend,
+  FreshnessTrendReport,
+  TrendEvidenceEvent,
+  TrendWindows,
+  ValidityBounds,
+} from "./time.ts";
 export {
   APP_DIR_NAME,
   cacheBaseDir,
@@ -89,6 +129,7 @@ export {
   isWindows,
   noVaultRootFrom,
   MissingOperationError,
+  requireMembers,
   requireOperationFacts,
   requireOwnerProtection,
   requirePlatformDirsEnv,
@@ -107,6 +148,8 @@ export type {
   PlatformDirsEnv,
 } from "./platform-dirs.ts";
 export {
+  commandForGivenConfig,
+  commandLineConfig,
   configPathFromEnv,
   ConfigReadError,
   discoverConfigAt,
@@ -114,10 +157,12 @@ export {
   operationConfigPath,
   parseSimpleYaml,
   resolveDefaultConfigPath,
+  takesConfigFlag,
   UnsupportedPlatformError,
+  withCommandLineConfig,
   withConfigFile,
 } from "./config-file.ts";
-export type { ConfigFileDiscovery, ConfigPathEnv } from "./config-file.ts";
+export type { CommandLineConfig, ConfigFileDiscovery, ConfigPathEnv } from "./config-file.ts";
 export {
   ANSWER_QUOTE_CHECK_DEFAULT,
   ANSWER_QUOTE_CHECK_MODES,
@@ -170,14 +215,44 @@ export {
   resolvePointerVault,
 } from "./vault-pointer.ts";
 export type { PointerProbe, ProfilesRegistry, VaultPointer } from "./vault-pointer.ts";
-export { DEVICE_HOOK_AUDIT_DIR } from "./device-state.ts";
+export { DEVICE_HOOK_AUDIT_DIR, DREAM_OWNER_STATE_DIR, DREAM_PASS_LOCK } from "./device-state.ts";
 export {
   configuredViewTarget,
   configuredViewTargetDirWith,
+  isRetiringPageShape,
+  isTopicArchivePage,
+  isTopicMainPage,
+  LEGACY_VIEW_DEFAULT_DIR,
+  pageFileInside,
+  RESERVED_DEVICE_NAME_RE,
   resolveViewTargetFrom,
+  retiringPageFile,
+  topicPageNames,
+  VIEW_ABOUT_ME_PAGE,
+  VIEW_BOARD_BASE,
+  VIEW_BOARD_CARDS_DIR,
+  VIEW_BOARD_PAGE,
+  VIEW_BOARD_PREFIX,
+  VIEW_BOARD_PROJECTS_DIR,
+  VIEW_DECISIONS_DIR,
+  VIEW_DECISIONS_PAGE,
   VIEW_DEFAULT_DIR,
+  VIEW_HISTORY_DIR,
+  VIEW_PAGE_EXT,
+  VIEW_PROJECTS_DIR,
+  VIEW_PULSE_PAGE,
+  VIEW_REPORTS_DIR,
+  VIEW_RULES_PAGE,
+  VIEW_SOURCES_DIR,
   VIEW_TARGET_CONFIG_KEY,
   VIEW_TARGET_OFF_VALUES,
+  VIEW_TEMP_PREFIX,
+  VIEW_TOPIC_ARCHIVE_PAGE,
+  VIEW_TOPIC_ARCHIVE_SUFFIX,
+  VIEW_TOPIC_ARCHIVE_SUFFIX_SPACED,
+  VIEW_TOPIC_PAGE,
+  VIEW_STATE_DIR,
+  VIEW_TOPICS_DIR,
   ViewTargetError,
 } from "./view-target.ts";
 export type {
@@ -196,6 +271,10 @@ export {
 } from "./board-host.ts";
 export type {
   BoardHost,
+  BoardHostMember,
+  RepositoryLayoutView,
+  SessionRootsContext,
+  SessionRootView,
   SessionAdapterView,
   SessionHost,
   SessionLedgerView,
@@ -212,6 +291,7 @@ export {
   strictestVisibility,
   strictestVisibilityOf,
   BRAIN_TOMBSTONE_STATUS,
+  retiredPageKeys,
   LIFECYCLE_STATUS_KEY,
   LIFECYCLE_STATUS_KEY_NORMALIZED,
   MAX_CHAIN_DEPTH,
@@ -269,7 +349,13 @@ export {
 } from "./sharded-file-name.ts";
 export { destinationRefusal, destinationRefused } from "./destination-refusal.ts";
 export type { DestinationRefusalOptions } from "./destination-refusal.ts";
-export { BRAIN_HEALTH_DEFAULTS } from "./health-defaults.ts";
+export {
+  BRAIN_HEALTH_DEFAULTS,
+  STORAGE_CRITICAL_DAYS_DEFAULT,
+  STORAGE_CRITICAL_PERCENT_DEFAULT,
+  STORAGE_WARN_DAYS_DEFAULT,
+  STORAGE_WARN_PERCENT_DEFAULT,
+} from "./health-defaults.ts";
 export {
   DEFAULT_SCHEMA_VOCAB,
   SCHEMA_VOCAB_CATEGORIES,
@@ -307,6 +393,18 @@ export { BRAIN_LOG_EVENT_KIND } from "./log-event-kinds.ts";
 export { BRAIN_SIGNAL_SIGN } from "./signal-sign.ts";
 export type { BrainSignalSign } from "./signal-sign.ts";
 export type { ResolvedBrainHealthConfig } from "./health-defaults.ts";
+export type { ResolvedBrainInstallConfig } from "./policy-vocabulary.ts";
+export {
+  BRAIN_CONFIG_SCHEMA_VERSION,
+  BRAIN_INSTALL_DEFAULTS,
+  INSTALL_HOOK_TIMEOUT_SECONDS_DEFAULT,
+  INSTALL_HOOK_TIMEOUT_SECONDS_MAX,
+  INSTALL_HOOK_TIMEOUT_SECONDS_MIN,
+  INSTALL_TOOL_PROFILE_DEFAULT,
+  INSTALL_TOOL_PROFILE_NAMES,
+  assertNoYamlUnsafeChars,
+  formatPrimaryAgentYamlValue,
+} from "./policy-vocabulary.ts";
 export {
   STANDING_RULES_MAX_CHARS_DEFAULT,
   STANDING_RULES_MAX_CHARS_MIN,
@@ -355,6 +453,8 @@ export {
   UNCONFIRMED_WINDOW_DAYS_DEFAULT,
   MINED_KEY_MAX_LENGTH,
   VAULT_ADAPTER_REQUIRED_CODE,
+  BOARD_INBOX_EXPIRY_DAYS_DEFAULT,
+  BOARD_SETTINGS,
 } from "./policy-vocabulary.ts";
 export {
   VAULT_MAP_SETTING,
@@ -385,6 +485,7 @@ export type {
   RecoveryCoverage,
   LessonsPromotionScopesOrigin,
   ReviewLane,
+  BoardSetting,
 } from "./policy-vocabulary.ts";
 export { canonicalPermissionTarget, resolvePermission } from "./permission-resolve.ts";
 export type {
@@ -481,3 +582,42 @@ export type {
   LineMatches,
   ResolvedOpts,
 } from "./host-memory-facts.ts";
+export {
+  DEFAULT_FACT_ROLLUP_THRESHOLD,
+  DEFAULT_ROLLUP_IDENTITY_THRESHOLD,
+  JACCARD_MERGE_SUGGEST_THRESHOLD,
+  DREAM_GATE,
+  DREAM_GATE_NAMES,
+  DREAM_NOT_OWNER_CODE,
+  DREAM_REPLAY_BEHIND_CODE,
+  DREAM_STEP,
+  DREAM_STEP_RUNNABLE,
+} from "./policy-vocabulary.ts";
+export type { DreamGateName, DreamStep } from "./policy-vocabulary.ts";
+export {
+  ATTESTATION_CHECK_CODE,
+  BRAIN_CONFIG_SUPPORTED_VERSIONS,
+  CUSTOM_TASK_MAX,
+  DEAD_WEIGHT_MAX_LIMIT,
+  DEFAULT_SCAN_IDS,
+  ENTITY_QUOTE_VARIANT_COLLISION_CODE,
+  GIT_TRACKED_DERIVED_STATE_CODE,
+  HYGIENE_DETECTOR_IDS,
+  LANE_TASKS,
+  LINT_CONSOLIDATE_KIND,
+  MAINTENANCE_BUSY_MINUTES,
+  MAINTENANCE_BUSY_MINUTES_MAX,
+  MAINTENANCE_BUSY_THRESHOLD,
+  MAINTENANCE_BUSY_THRESHOLD_MAX,
+  MAINTENANCE_JOURNAL_CAP,
+  RECEIPT_CONTENT_DRIFT_CODE,
+  STORAGE_CAPACITY_CRITICAL_CODE,
+  STORAGE_CAPACITY_UNMEASURED_CODE,
+  STORAGE_CAPACITY_WARN_CODE,
+  STORE_MISSING_CODE,
+  STORE_SHARD_CORRUPT_LINE_CODE,
+  isHygieneDetectorId,
+} from "./policy-vocabulary.ts";
+export type { HygieneDetectorId, LaneTask } from "./policy-vocabulary.ts";
+export { STORAGE_ERROR_CODES, StorageCapacityError } from "./policy-errors.ts";
+export type { StorageErrorCode } from "./policy-errors.ts";

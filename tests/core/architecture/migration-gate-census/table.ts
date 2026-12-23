@@ -120,7 +120,9 @@ export const OUTSIDE = Object.freeze({
     "store and other machines write to it during a migration too. On a machine that keeps its " +
     "pages the content writers among them (topics, the board, the pulse board, the subjects of " +
     "rules, content repairs) are refused by the gate as a page write is " +
-    "(`assertStoreNativeWrite`), which `tests/core/store/store-native-stop.test.ts` drives.",
+    "(`assertStoreNativeWrite`), which `tests/core/store/store-native-stop.test.ts` drives, and " +
+    "the changes of the dream work queue are refused by it on every machine " +
+    "(`assertDreamMayWrite`), which `tests/core/brain/dream-owner/stopped-brain.test.ts` drives.",
   view:
     "renders or recovers the human view, which only a switched machine writes; on a machine " +
     "that has not switched it changes nothing in the vault.",
@@ -762,12 +764,13 @@ export const CLI_CENSUS: Readonly<Record<string, CliRow>> = Object.freeze({
   "dream agent show": r,
   "dream owner": o("store"),
   "dream queue": r,
-  "dream queue approve": u("fixtureState"),
-  "dream queue cancel": u("fixtureState"),
-  "dream queue reject": u("fixtureState"),
-  "dream queue retry": u("fixtureState"),
+  "dream queue approve": o("store"),
+  "dream queue cancel": o("store"),
+  "dream queue reject": o("store"),
+  "dream queue retry": o("store"),
   "dream run": w(V, ["dream", "run"]),
   "dream status": r,
+  "store clock restore": o("store"),
   "store init": o("store"),
   "store move-into-vault": o("store"),
   "store partition leave": o("store"),
@@ -1160,7 +1163,7 @@ export const WORKER_SPAWN_SITES: Readonly<Record<string, SpawnSite>> = Object.fr
   },
   // Runs the operator's change command in a process group of its own,
   // awaited and stopped with what it started at its time limit (design D7).
-  "src/core/pulse/trigger-run.ts": {
+  "src/core/runtime/pulse-command.ts": {
     calls: 1,
     starts: ["pulse change command (the operator's own)"],
   },

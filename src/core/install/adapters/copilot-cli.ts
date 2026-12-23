@@ -29,7 +29,7 @@ import { callerSpawnEnv } from "../../runtime/connection-context.ts";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { HOST_FILE_WRITE, atomicWriteFileSync, hostFileExists } from "../../fs-atomic.ts";
 import { INSTALL_TARGET_ID } from "../../runtime/host-facts.ts";
 import {
   handshakeNote,
@@ -40,8 +40,7 @@ import {
   probeRefutes,
 } from "../host-probe.ts";
 import { mergeMcpServers, removeMcpServers, O2B_KEY_FULL, O2B_KEY_WRITER } from "../json-merge.ts";
-import { payloadForHost } from "../payload-host.ts";
-import { expectedPayloadFromEnv, payloadKeyEquals } from "../payload-equals.ts";
+import { expectedPayloadFromEnv, payloadForHost, payloadKeyEquals } from "../payload-host.ts";
 import { assertManifestWritable, recordEntry, readManifest, removeEntry } from "../manifest.ts";
 import { defaultRegistry } from "../registry.ts";
 import {
@@ -224,7 +223,7 @@ function applyViaFile(
   const merged = mergeMcpServers(current, payload);
   if (!dryRun) {
     ensureParent(path);
-    atomicWriteFileSync(path, merged);
+    atomicWriteFileSync(path, merged, HOST_FILE_WRITE);
   }
   stderr.write(`copilot-cli: wrote MCP config to ${path} (file-fallback mode)\n`);
   return path;
@@ -260,10 +259,10 @@ function uninstallViaFile(
   // resolution when the manifest entry didn't carry one. This keeps
   // uninstall deterministic across XDG_CONFIG_HOME / HOME changes.
   const path = storedPath ?? fallbackPath(env);
-  if (!existsSync(path)) return { path, touched: false };
+  if (!hostFileExists(path)) return { path, touched: false };
   const current = readFileSync(path, "utf8");
   const next = removeMcpServers(current);
-  if (!dryRun && next !== current) atomicWriteFileSync(path, next);
+  if (!dryRun && next !== current) atomicWriteFileSync(path, next, HOST_FILE_WRITE);
   return { path, touched: next !== current };
 }
 
@@ -520,10 +519,11 @@ export const copilotCliAdapter: InstallAdapter = {
         fix_hint: "o2b install --target copilot-cli --apply",
       };
     }
+    // Outside the try: a setting that cannot be read is no fault of the file.
+    const expected = expectedPayloadFromEnv(env, TARGET);
     try {
       const parsed = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
       const block = (parsed["mcpServers"] ?? {}) as Record<string, unknown>;
-      const expected = expectedPayloadFromEnv(env, TARGET);
       if (
         payloadKeyEquals(
           block[O2B_KEY_FULL] as Record<string, unknown> | undefined,

@@ -20,7 +20,7 @@ import {
   MIGRATION_COHORT_KIND,
   MIGRATION_DONE_KIND,
 } from "../../../src/core/store-migration/migration-records.ts";
-import { readViewWriter } from "../../../src/core/topics/writer-state.ts";
+import { readViewWriter } from "../../helpers/view-writer.ts";
 import { readVaultBindings } from "../../../src/core/vault-adapter/vault-binding.ts";
 import { MIGRATION_STEP, runMigration, type MigrationHooks } from "./fixtures/migrate.ts";
 import { BENCH_DEVICE, makeMigrationBench, type MigrationBench } from "./fixtures/migration-env.ts";

@@ -8,7 +8,6 @@
  * move to their names, with the user's files and a pending edit, even
  * when the old page was already gone.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import {
   existsSync,
@@ -34,9 +33,11 @@ import { runViewPass } from "../../../src/core/view/render.ts";
 import { sameFileStats } from "../../../src/core/view/retire.ts";
 import { VIEW_FIXED_WORDS } from "../../../src/core/view/constants.ts";
 import { bytesSum, loadBase, writeBase } from "../../../src/core/view/view-records.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedLaneEntry, seedLaneRemove, seedTopicRecord } from "./fixtures/seed.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 const T0 = Date.UTC(2026, 10, 2, 9, 0, 0);
 let clock = T0;
@@ -56,7 +57,10 @@ function render(passes = 2): void {
   for (let i = 0; i < passes; i++) {
     clock += 1000;
     runViewPass(a, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
+      rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -540,7 +544,10 @@ describe("pages leaving the view: review follow-ups", () => {
     mkdirSync(blocked, { recursive: true });
     claimViewWriter(a, { agent: "t", now });
     let report = runViewPass(a, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
+      rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -549,7 +556,10 @@ describe("pages leaving the view: review follow-ups", () => {
     for (let i = 0; i < 2 && report.status !== "rendered"; i++) {
       clock += 1000;
       report = runViewPass(a, {
-        pulse: PULSE_VIEW_OPERATIONS,
+        pulse: VIEW_PULSE,
+        board: VIEW_BOARD,
+        rules: VIEW_RULES,
+        topics: VIEW_TOPICS,
         target: m.view("dev-a"),
         vault: null,
         agent: "t",
@@ -572,7 +582,10 @@ describe("pages leaving the view: review follow-ups", () => {
     claimViewWriter(a, { agent: "t", now });
     clock += 1000;
     const report = runViewPass(a, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
+      rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",

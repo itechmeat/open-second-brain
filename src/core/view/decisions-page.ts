@@ -34,9 +34,7 @@ import { DAY_MS } from "../store/constants.ts";
 import { compareRecords, type StoreRecord } from "../store/envelope.ts";
 import { compareCodeUnits } from "../store/compare.ts";
 import { textCarriesPrivateRegion, valueCarriesPrivateRegion } from "../store/private-region.ts";
-import { PULSE_OUTSIDE_ID } from "../pulse/constants.ts";
-import { foldPulse, type FoldedItem } from "../pulse/fold.ts";
-import { isPulseRecordKind, isPulseV2RecordKind } from "../pulse/records.ts";
+import type { FoldedItem } from "../pulse/index.ts";
 import {
   VIEW_DECISIONS_DIR,
   VIEW_DECISIONS_PAGE,
@@ -44,6 +42,7 @@ import {
   VIEW_PAGE_EXT,
 } from "./constants.ts";
 import type { ViewStrings } from "./i18n.ts";
+import type { ViewPulseOperations } from "./ports.ts";
 import {
   FIXED_LINE_KEY_PREFIX,
   idLine,
@@ -103,18 +102,25 @@ function boardDecisionOf(item: FoldedItem, project: string | null): BoardDecisio
  * The owner's decisions on the pulse board of the shared records `shared`
  * (the board's stream among them), folded at `now`.
  */
-export function boardDecisions(shared: ReadonlyArray<StoreRecord>, now: number): BoardDecision[] {
+export function boardDecisions(
+  shared: ReadonlyArray<StoreRecord>,
+  now: number,
+  pulse: Pick<
+    ViewPulseOperations,
+    "PULSE_OUTSIDE_ID" | "foldPulse" | "isPulseRecordKind" | "isPulseV2RecordKind"
+  >,
+): BoardDecision[] {
   const records = shared.filter(
     (r) =>
-      (isPulseRecordKind(r.kind) || isPulseV2RecordKind(r.kind)) &&
+      (pulse.isPulseRecordKind(r.kind) || pulse.isPulseV2RecordKind(r.kind)) &&
       !valueCarriesPrivateRegion(r.body),
   );
   if (records.length === 0) return [];
-  const fold = foldPulse(records, { now });
+  const fold = pulse.foldPulse(records, { now });
   const out: BoardDecision[] = [];
   for (const item of fold.items.values()) {
     const group = fold.groups.get(item.project);
-    const outside = item.projectId === PULSE_OUTSIDE_ID || group?.kind === "outside";
+    const outside = item.projectId === pulse.PULSE_OUTSIDE_ID || group?.kind === "outside";
     const name = outside ? null : (group?.name ?? item.project);
     const decision = boardDecisionOf(item, name);
     if (decision !== null) out.push(decision);

@@ -57,22 +57,10 @@
  * the candidates.
  */
 
+import type { EmbeddingSunsetSurvey, EmbeddingSunsetVerdict } from "../../search/index.ts";
 import { MissingOperationError } from "../../paths/index.ts";
-import { resolveSearchConfig } from "../../search/search-config.ts";
-import { resolveEmbeddingSunsetDeclaration } from "../policy/config-exports.ts";
-import {
-  classifyEmbeddingSunset,
-  EMBEDDING_SUNSET,
-  EMBEDDING_SUNSET_SOURCE,
-  EMBEDDING_SUNSET_SURVEY,
-  EMBEDDING_SUNSET_SURVEY_HORIZON_DAYS,
-  EMBEDDING_SUNSET_UNDETERMINED_REASON,
-  type EmbeddingSunsetSurvey,
-  type EmbeddingSunsetVerdict,
-} from "../../search/embeddings/sunset.ts";
-import { LOCAL_EMBEDDING_MODEL } from "../../search/embeddings/signature.ts";
 import type { DoctorIssue } from "../types.ts";
-import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
+import type { DoctorCheck, DoctorCheckContext, DoctorFindings, DoctorPolicy } from "./check.ts";
 import { pushUncertain } from "../../integrity/index.ts";
 
 /** A decommission date is declared and is inside the warning window. */
@@ -101,6 +89,14 @@ const MIGRATION_COST =
   "changing the model invalidates every stored vector, so the migration is a full re-embed of " +
   "the corpus";
 
+/** The vocabulary of the survey the messages are worded by. */
+type SunsetFacts = Pick<
+  DoctorPolicy,
+  | "EMBEDDING_SUNSET_SOURCE"
+  | "EMBEDDING_SUNSET_SURVEY_HORIZON_DAYS"
+  | "EMBEDDING_SUNSET_UNDETERMINED_REASON"
+>;
+
 /**
  * The provenance clause every message carries.
  *
@@ -109,8 +105,8 @@ const MIGRATION_COST =
  * a published announcement, and the sentence that lets an operator judge
  * how much to trust it.
  */
-function provenance(verdict: EmbeddingSunsetVerdict): string {
-  if (verdict.source !== EMBEDDING_SUNSET_SOURCE.declaration) {
+function provenance(verdict: EmbeddingSunsetVerdict, policy: SunsetFacts): string {
+  if (verdict.source !== policy.EMBEDDING_SUNSET_SOURCE.declaration) {
     return `this rests on a decommission survey last reviewed ${verdict.surveyed_at}, which records model strings and identifies nobody's endpoint`;
   }
   const base =
@@ -125,7 +121,7 @@ function provenance(verdict: EmbeddingSunsetVerdict): string {
   return `${base}. Note the disagreement: that survey, reviewed ${verdict.surveyed_at}, ${held} - one of the two is out of date`;
 }
 
-function announcedMessage(verdict: EmbeddingSunsetVerdict): string {
+function announcedMessage(verdict: EmbeddingSunsetVerdict, policy: SunsetFacts): string {
   const days = verdict.days_remaining ?? 0;
   const when =
     days < 0
@@ -133,25 +129,25 @@ function announcedMessage(verdict: EmbeddingSunsetVerdict): string {
       : `${days} days away, inside the ${EMBEDDING_SUNSET_WARNING_WINDOW_DAYS}-day window`;
   return (
     `the configured embedding model ${verdict.model} has an announced decommission date of ` +
-    `${verdict.sunset_at}, ${when}. Plan the move now: ${MIGRATION_COST}. Note ${provenance(verdict)}`
+    `${verdict.sunset_at}, ${when}. Plan the move now: ${MIGRATION_COST}. Note ${provenance(verdict, policy)}`
   );
 }
 
-function undeterminedMessage(verdict: EmbeddingSunsetVerdict): string {
+function undeterminedMessage(verdict: EmbeddingSunsetVerdict, policy: SunsetFacts): string {
   switch (verdict.reason) {
-    case EMBEDDING_SUNSET_UNDETERMINED_REASON.modelUnresolved:
+    case policy.EMBEDDING_SUNSET_UNDETERMINED_REASON.modelUnresolved:
       return (
         "semantic search is enabled but the configuration resolved no embedding model, so there " +
-        `was nothing to check for an announced decommission. ${provenance(verdict)}`
+        `was nothing to check for an announced decommission. ${provenance(verdict, policy)}`
       );
-    case EMBEDDING_SUNSET_UNDETERMINED_REASON.surveyStale:
+    case policy.EMBEDDING_SUNSET_UNDETERMINED_REASON.surveyStale:
       return (
         `the decommission survey covers ${verdict.model} and records no announcement, but it was ` +
-        `reviewed ${verdict.surveyed_at}, more than ${EMBEDDING_SUNSET_SURVEY_HORIZON_DAYS} days ` +
+        `reviewed ${verdict.surveyed_at}, more than ${policy.EMBEDDING_SUNSET_SURVEY_HORIZON_DAYS} days ` +
         "ago. A negative is a claim about the world and it expires, so this build will not report " +
         "it as a clean bill of health"
       );
-    case EMBEDDING_SUNSET_UNDETERMINED_REASON.surveyEntryMalformed:
+    case policy.EMBEDDING_SUNSET_UNDETERMINED_REASON.surveyEntryMalformed:
       return (
         `the decommission survey entry for ${verdict.model} carries a date this build cannot ` +
         "parse, so no verdict was reached. That is a defect in the shipped table rather than in " +
@@ -181,15 +177,14 @@ function unsurveyedMessage(verdict: EmbeddingSunsetVerdict): string {
  * check reads rather than logic it owns, so injecting it makes every
  * verdict reachable from a test without editing the shipped table.
  */
-export function makeEmbeddingSunsetCheck(
-  survey: EmbeddingSunsetSurvey = EMBEDDING_SUNSET_SURVEY,
-): DoctorCheck {
+export function makeEmbeddingSunsetCheck(survey?: EmbeddingSunsetSurvey): DoctorCheck {
   return {
     failSoft: true,
     run(ctx: DoctorCheckContext, out: DoctorFindings): void {
+      const { policy } = ctx;
       let semantic;
       try {
-        semantic = resolveSearchConfig({
+        semantic = policy.resolveSearchConfig({
           vault: ctx.vault,
           configPath: ctx.configPath,
           protectToOwner: ctx.protectToOwner,
@@ -219,45 +214,45 @@ export function makeEmbeddingSunsetCheck(
       // The local embedder ships inside this build and carries no model
       // string in the configuration, so it is named the way the index
       // names it rather than reported as unresolved.
-      const model = semantic.provider === "local" ? LOCAL_EMBEDDING_MODEL : semantic.model;
+      const model = semantic.provider === "local" ? policy.LOCAL_EMBEDDING_MODEL : semantic.model;
       // The operator's layer, read straight off the context rather than
       // loaded here: `_brain.yaml` is already resolved once per pass, and
       // a second read could disagree with the one every other check saw.
       // A vault with no declaration yields `null`, which means "consult
       // the survey" and never "no shutdown exists".
-      const declared = resolveEmbeddingSunsetDeclaration(ctx.config);
-      const verdict = classifyEmbeddingSunset(
+      const declared = policy.resolveEmbeddingSunsetDeclaration(ctx.config);
+      const verdict = policy.classifyEmbeddingSunset(
         model,
         ctx.now.getTime(),
-        survey,
+        survey ?? policy.EMBEDDING_SUNSET_SURVEY,
         declared ?? undefined,
       );
 
       switch (verdict.state) {
-        case EMBEDDING_SUNSET.noneAnnounced:
+        case policy.EMBEDDING_SUNSET.noneAnnounced:
           return;
-        case EMBEDDING_SUNSET.announced:
+        case policy.EMBEDDING_SUNSET.announced:
           if ((verdict.days_remaining ?? 0) > EMBEDDING_SUNSET_WARNING_WINDOW_DAYS) return;
           out.issues.push({
             severity: "warning",
             code: EMBEDDING_MODEL_SUNSET_ANNOUNCED_CODE,
             path: ctx.configPath ?? ctx.vault,
             target: verdict.model ?? "",
-            message: announcedMessage(verdict),
+            message: announcedMessage(verdict, policy),
           } satisfies DoctorIssue);
           return;
-        case EMBEDDING_SUNSET.unsurveyed:
+        case policy.EMBEDDING_SUNSET.unsurveyed:
           pushUncertain(out.uncertain, {
             code: EMBEDDING_MODEL_SUNSET_UNSURVEYED_CODE,
             path: ctx.configPath ?? ctx.vault,
             message: unsurveyedMessage(verdict),
           });
           return;
-        case EMBEDDING_SUNSET.undetermined:
+        case policy.EMBEDDING_SUNSET.undetermined:
           pushUncertain(out.uncertain, {
             code: EMBEDDING_MODEL_SUNSET_UNDETERMINED_CODE,
             path: ctx.configPath ?? ctx.vault,
-            message: undeterminedMessage(verdict),
+            message: undeterminedMessage(verdict, policy),
           });
           return;
       }

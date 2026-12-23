@@ -115,6 +115,7 @@ export type StaticRuleId =
   | "D2"
   | "D3"
   | "D4"
+  | "D7"
   | "M1"
   | "M2"
   | "M3"

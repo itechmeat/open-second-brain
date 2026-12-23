@@ -28,9 +28,12 @@
 
 import {
   appendFileSync,
+  chmodSync,
   closeSync,
+  lstatSync,
   mkdirSync,
   openSync,
+  readdirSync,
   readFileSync,
   readSync,
   rmSync,
@@ -50,7 +53,7 @@ import {
 } from "../store/state-digest.ts";
 import type { StoreRecord } from "../store/envelope.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { partitionDir } from "../store/store-paths.ts";
+import { partitionDir, stateDirsOf } from "../store/store-paths.ts";
 import {
   dualWriteFromVault,
   markVault,
@@ -62,9 +65,18 @@ import {
 } from "./journal-scope.ts";
 import { migratedMark, writtenWhileSwitched } from "./migration-records.ts";
 import { SpillMap, type MigrationScratch, type ReadonlySpillMap } from "./spill-map.ts";
-import { MIGRATION_STATE_DIR } from "../state/layout.ts";
+import { MIGRATION_BACKUP_DIR, MIGRATION_STATE_DIR } from "../state/layout.ts";
+import type { HeldStore } from "./place.ts";
 
 const JOURNAL_FILE = "journal.jsonl";
+/** The items no import could read, raw, in the backup folder (`backup.ts`). */
+export const UNPARSEABLE_FILE = "unparseable.jsonl";
+/** The watermark of the transition import (`transition-watermark.ts`), one per vault after this stem. */
+export const WATERMARK_FILE = "transition-watermark";
+/** What the passes read of the legacy files (`incremental-reads.ts`). */
+export const INCREMENTAL_READS_FILE = "incremental-reads.json";
+/** These name private items or hold them: their owner's alone. */
+export const RUN_RECORD_MODE = 0o600;
 /** The run state file in the migration folder. */
 export const MIGRATION_STATE_FILE = "state.json";
 const STATE_FILE = MIGRATION_STATE_FILE;
@@ -358,6 +370,37 @@ export function readJournal(
   return out;
 }
 
+/**
+ * Close the journal, the kept unreadable items, the watermarks and the state
+ * of the reads to everyone but their owner: earlier releases wrote them with
+ * the mode of any other file, and no folder above them has to be closed.
+ * Called by a run, by an import and by the session-start look at the legacy
+ * tree. A file system without modes keeps what it has.
+ */
+export function closeRunRecords(dir: string): void {
+  let names: string[];
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return;
+  }
+  const records = names.filter(
+    (name) =>
+      name === JOURNAL_FILE ||
+      name === INCREMENTAL_READS_FILE ||
+      (name.startsWith(WATERMARK_FILE) && name.endsWith(".json")),
+  );
+  for (const rel of [...records, join(MIGRATION_BACKUP_DIR, UNPARSEABLE_FILE)]) {
+    const path = join(dir, rel);
+    try {
+      const stat = lstatSync(path, { throwIfNoEntry: false });
+      if (stat?.isFile() === true && (stat.mode & 0o077) !== 0) chmodSync(path, RUN_RECORD_MODE);
+    } catch {
+      // Not this account's file, or no modes here.
+    }
+  }
+}
+
 export function appendJournal(dir: string, row: JournalRow): void {
   appendJournalRows(dir, [row]);
 }
@@ -366,7 +409,9 @@ export function appendJournal(dir: string, row: JournalRow): void {
 export function appendJournalRows(dir: string, rows: ReadonlyArray<JournalRow>): void {
   if (rows.length === 0) return;
   mkdirSync(dir, { recursive: true });
-  appendFileSync(join(dir, JOURNAL_FILE), rows.map((row) => `${JSON.stringify(row)}\n`).join(""));
+  appendFileSync(join(dir, JOURNAL_FILE), rows.map((row) => `${JSON.stringify(row)}\n`).join(""), {
+    mode: RUN_RECORD_MODE,
+  });
 }
 
 /**
@@ -493,13 +538,12 @@ function withDiskRows(journal: Journal, dir: string, scope: JournalScope): Journ
  * needs them twice (the journal and the dual-write pool) passes the same
  * read to both.
  */
-export function heldRecordsByPartition(
-  store: Pick<StoreHandle, "root" | "partitions">,
-): Map<StorePartition, StoreRecord[]> {
+export function heldRecordsByPartition(store: HeldStore): Map<StorePartition, StoreRecord[]> {
   const out = new Map<StorePartition, StoreRecord[]>();
   for (const partition of store.partitions) {
     const records: StoreRecord[] = [];
     for (const shard of readPartition(partitionDir(store.root, partition), {
+      dirs: stateDirsOf(store),
       onUnreadable: () => {},
     })) {
       // Appended one by one: spreading a shard of several hundred thousand
@@ -567,7 +611,7 @@ export interface UnseenShards {
  * caller that needs only part of each shard never holds the whole store.
  */
 export function forEachHeldShard(
-  store: Pick<StoreHandle, "root" | "partitions">,
+  store: HeldStore,
   onShard: (partition: StorePartition, shard: PartitionShard) => void,
 ): UnseenShards {
   return walkHeld(store, (partition, root, options, onTotals) =>
@@ -585,7 +629,7 @@ export function forEachHeldShard(
  * every record a migration imported.
  */
 export function forEachHeldRecord(
-  store: Pick<StoreHandle, "root" | "partitions">,
+  store: HeldStore,
   onRecord: (
     partition: StorePartition,
     record: StoreRecord,
@@ -603,7 +647,7 @@ export function forEachHeldRecord(
 
 /** The partition walk both held reads share, and the unseen shards it names. */
 function walkHeld(
-  store: Pick<StoreHandle, "root" | "partitions">,
+  store: HeldStore,
   read: (
     partition: StorePartition,
     root: string,
@@ -618,6 +662,7 @@ function walkHeld(
       partition,
       partitionDir(store.root, partition),
       {
+        dirs: stateDirsOf(store),
         onUnreadable: ({ rel, incomplete }) => {
           if (rel.split("/")[0] === DIGEST_STREAM) return;
           (incomplete === true ? partial : unreadable).push(`${partition}/${rel}`);
@@ -642,7 +687,7 @@ function walkHeld(
 }
 
 /** Every held record, and the shards whose records it could not all see. */
-export function readHeldRecords(store: Pick<StoreHandle, "root" | "partitions">): {
+export function readHeldRecords(store: HeldStore): {
   readonly records: StoreRecord[];
   readonly unseen: UnseenShards;
 } {
@@ -653,7 +698,7 @@ export function readHeldRecords(store: Pick<StoreHandle, "root" | "partitions">)
   return { records, unseen };
 }
 
-export function unseenHeldShards(store: Pick<StoreHandle, "root" | "partitions">): UnseenShards {
+export function unseenHeldShards(store: HeldStore): UnseenShards {
   return forEachHeldRecord(store, () => {});
 }
 
@@ -663,4 +708,20 @@ export function describeUnseen(unseen: UnseenShards): string | null {
   if (all.length === 0) return null;
   const more = all.length > 5 ? `, and ${all.length - 5} more` : "";
   return `${all.length} store shard(s) cannot be read in full (${all.slice(0, 5).join(", ")}${more})`;
+}
+
+/**
+ * The lines of a file's raw bytes, split on `\n` without decoding, so a
+ * line keeps its exact bytes (a torn or non-UTF-8 line included). Line
+ * `n` is element `n - 1`, as in `text.split("\n")`.
+ */
+export function rawLines(bytes: Buffer): Buffer[] {
+  const out: Buffer[] = [];
+  let start = 0;
+  for (let at = bytes.indexOf(0x0a); at !== -1; at = bytes.indexOf(0x0a, start)) {
+    out.push(bytes.subarray(start, at));
+    start = at + 1;
+  }
+  out.push(bytes.subarray(start));
+  return out;
 }

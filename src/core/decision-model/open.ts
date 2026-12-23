@@ -77,7 +77,7 @@ export interface DecisionModelTopicQuestionsGroup extends Pick<
 
 /** The operations group: the closed topic operations. */
 export interface DecisionModelOperationsGroup extends Pick<
-  typeof import("./topic-operation-vocabulary.ts"),
+  typeof import("./questions-topics.ts"),
   "CLOSED_OPERATIONS" | "THRESHOLD_NAME" | "isClosedOperation" | "operationOfUse" | "useOfOperation"
 > {}
 
@@ -310,13 +310,13 @@ export function openDecisionModel(): DecisionModelHandle {
       };
     },
     async operations(): Promise<DecisionModelOperationsGroup> {
-      const topicOperationVocabulary = await import("./topic-operation-vocabulary.ts");
+      const questionsTopics = await import("./questions-topics.ts");
       return {
-        CLOSED_OPERATIONS: topicOperationVocabulary.CLOSED_OPERATIONS,
-        THRESHOLD_NAME: topicOperationVocabulary.THRESHOLD_NAME,
-        isClosedOperation: topicOperationVocabulary.isClosedOperation,
-        operationOfUse: topicOperationVocabulary.operationOfUse,
-        useOfOperation: topicOperationVocabulary.useOfOperation,
+        CLOSED_OPERATIONS: questionsTopics.CLOSED_OPERATIONS,
+        THRESHOLD_NAME: questionsTopics.THRESHOLD_NAME,
+        isClosedOperation: questionsTopics.isClosedOperation,
+        operationOfUse: questionsTopics.operationOfUse,
+        useOfOperation: questionsTopics.useOfOperation,
       };
     },
     async skillQuestions(): Promise<DecisionModelSkillQuestionsGroup> {

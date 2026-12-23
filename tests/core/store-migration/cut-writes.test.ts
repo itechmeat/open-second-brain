@@ -16,12 +16,12 @@ import {
   truncateSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { renderMigration } from "../../../src/cli/brain/verbs/migrate-store.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { placeDeviceTokens } from "../../../src/core/runtime/device-config.ts";
-import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { snapshotPath } from "../../../src/core/state/machine-state-paths.ts";
 import { migrationCatalogue } from "../../../src/core/store-migration/catalogue.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import { copyStateFile, placeVaultFiles } from "../../../src/core/store-migration/local-state.ts";
@@ -37,6 +37,8 @@ import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { makeLegacyVault, type LegacyVaultFixture } from "./fixtures/legacy-vault.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { rollback } from "./fixtures/outcome.ts";
+import { OWNER_COPIES, SEARCH_READS } from "../../helpers/store-migration-operations.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -59,6 +61,33 @@ function machine(): Machine {
   return a;
 }
 
+/** A skill to place, with `during` run once its copy has its name and before it is checked. */
+function racedSkill(during: (skill: string, copy: string) => void): {
+  readonly a: Machine;
+  readonly target: string;
+  readonly place: () => void;
+} {
+  const a = machine();
+  a.write("Brain/skills/one/SKILL.md", "first\n");
+  const skill = join(a.vault, "Brain", "skills", "one", "SKILL.md");
+  const target = join(a.vault, "skills", "one", "SKILL.md");
+  const place = (): void => {
+    const real = fs.linkSync;
+    const spy = spyOn(fs, "linkSync").mockImplementation(((
+      ...args: Parameters<typeof fs.linkSync>
+    ) => {
+      real(...args);
+      if (args[1] === target) during(skill, target);
+    }) as never);
+    try {
+      placeVaultFiles(a.vault, migrationCatalogue(a.vault));
+    } finally {
+      spy.mockRestore();
+    }
+  };
+  return { a, target, place };
+}
+
 /** Run a copy step whose writes the kernel refuses past 8 KiB. */
 function cutWrite(...args: string[]): string {
   const child = join(import.meta.dir, "fixtures", "cut-write-child.ts");
@@ -68,6 +97,8 @@ function cutWrite(...args: string[]): string {
     encoding: "utf8",
   });
   expect(run.status, run.stderr).toBe(4);
+  // The refused write stopped the step, not some failure before it.
+  expect(run.stdout).toMatch(/EFBIG|file too large/i);
   return run.stdout;
 }
 
@@ -82,7 +113,15 @@ function placedAt(a: Machine, config: string, dir: string): string {
 }
 
 describe("a run resumed without a readable backup", () => {
-  for (const damage of ["cut", "missing", "{}", "no rows", "another vault", "no copies"] as const) {
+  for (const damage of [
+    "cut",
+    "missing",
+    "{}",
+    "no rows",
+    "another vault",
+    "no copies",
+    "cut snapshot",
+  ] as const) {
     test(`manifest or copies damaged (${damage}): the backup is taken again and a rollback works`, () => {
       const a = machine();
       const kill = join(import.meta.dir, "fixtures", "kill-child.ts");
@@ -93,7 +132,10 @@ describe("a run resumed without a readable backup", () => {
       if (damage === "cut") truncateSync(manifest, 40);
       else if (damage === "missing") rmSync(manifest);
       else if (damage === "{}") writeFileSync(manifest, "{}\n");
-      else if (damage === "no copies") {
+      else if (damage === "cut snapshot") {
+        const copies = join(dirname(manifest), "snapshot");
+        truncateSync(join(copies, readdirSync(copies)[0]!), 40);
+      } else if (damage === "no copies") {
         const root = dirname(manifest);
         rmSync(join(root, readdirSync(join(root, "files")).length > 0 ? "files" : "snapshot"), {
           recursive: true,
@@ -110,6 +152,10 @@ describe("a run resumed without a readable backup", () => {
       expect(resumed.backup?.snapshot).toBeString();
       a.use();
       expect(JSON.parse(readFileSync(manifest, "utf8")).snapshot).toBe(resumed.backup!.snapshot);
+      // The archives in the vault are pruned in time: the backup's own copy has to do.
+      const archive = snapshotPath(a.vault, resumed.backup!.snapshot!);
+      rmSync(archive, { force: true });
+      rmSync(join(a.vault, "Brain", ".snapshots", basename(archive)), { force: true });
       expect(rollback(a.vault).restored_files).toBeGreaterThan(0);
     });
   }
@@ -136,6 +182,28 @@ describe("a copy the disk cut part way", () => {
     const again = placeVaultFiles(a.vault, migrationCatalogue(a.vault));
     expect(again.kept).toEqual([]);
     expect(readFileSync(join(a.vault, "skills", "big", "SKILL.md"), "utf8")).toBe(body);
+  });
+
+  test("a skill that changes while it is copied is not kept as the user's own", () => {
+    const { a, target, place } = racedSkill((skill) => writeFileSync(skill, "second\n"));
+    expect(place).toThrow(/does not match/);
+    expect(existsSync(target)).toBe(false);
+    expect(placeVaultFiles(a.vault, migrationCatalogue(a.vault)).kept).toEqual([]);
+    expect(readFileSync(target, "utf8")).toBe("second\n");
+  });
+
+  test("a skill removed while it is copied leaves no copy behind", () => {
+    const { target, place } = racedSkill((skill) => rmSync(skill));
+    expect(place).toThrow(/does not match/);
+    expect(existsSync(target)).toBe(false);
+  });
+
+  test("an edit of the copy made before it is checked stays", () => {
+    const { target, place } = racedSkill((_skill, copy) =>
+      writeFileSync(copy, "the user's edit\n"),
+    );
+    expect(place).toThrow(/does not match/);
+    expect(readFileSync(target, "utf8")).toBe("the user's edit\n");
   });
 
   test("a skill that differs is kept and named in the text report", () => {
@@ -214,7 +282,7 @@ describe("a copy the disk cut part way", () => {
     const umask = process.umask(0o077);
     try {
       placeVaultFiles(a.vault, migrationCatalogue(a.vault));
-      copyStateFile(from, root, "plain/SKILL.md", restrictToOwner, new Set());
+      copyStateFile(from, root, "plain/SKILL.md", OWNER_COPIES, new Set());
     } finally {
       process.umask(umask);
     }
@@ -241,19 +309,31 @@ describe("a copy the disk cut part way", () => {
   test.skipIf(IS_WINDOWS)("a state rollback: the next run restores the file", () => {
     legacy = makeLegacyVault("o2b-state-cut-");
     const rel = ".open-second-brain/hook-state/big";
-    const secret = ".open-second-brain/secrets/big";
+    const guarded = ".open-second-brain/secrets/big";
     const body = "B".repeat(64 * 1024);
     legacy.write(rel, body);
-    legacy.write(secret, body);
+    legacy.write(guarded, body);
     const destination = join(legacy.parent, "destination");
     applyStateMigration(
-      planStateMigration({ vault: legacy.vault, destination, env: {}, config: {} }),
-      restrictToOwner,
+      planStateMigration({
+        writerLockHeldAt: SEARCH_READS.isWriterLockHeld,
+        dirs: migrationSite().dirs,
+        vault: legacy.vault,
+        destination,
+        env: {},
+        config: {},
+      }),
+      OWNER_COPIES,
+      migrationSite(),
     );
     cutWrite("state", destination);
-    const again = applyStateRollback(planStateRollback({ destination }), restrictToOwner);
+    const again = applyStateRollback(
+      planStateRollback({ destination }),
+      OWNER_COPIES,
+      migrationSite(),
+    );
     expect(again.refused.filter((r) => r.code === "source_diverged")).toEqual([]);
-    for (const path of [rel, secret]) {
+    for (const path of [rel, guarded]) {
       expect(readFileSync(join(legacy.vault, path), "utf8")).toBe(body);
     }
   });

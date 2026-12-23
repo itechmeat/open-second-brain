@@ -33,6 +33,7 @@ import { runMigration } from "./fixtures/migrate.ts";
 import { readRemovalMarker } from "../../../src/core/rules/gates/legacy-archive.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeMigrationBench, type MigrationBench } from "./fixtures/migration-env.ts";
+import { MIGRATION_HOST, SEARCH_READS } from "../../helpers/store-migration-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -58,9 +59,12 @@ test("the migration carries the vault map into the operator's setting", () => {
   bench = makeMigrationBench("o2b-vault-map-");
   const { vault } = bench;
   bench.fx.write("Brain/_vault-map.yaml", MAP);
-  expect(planMigrationDryRun(vault).unmapped.map((e) => e.path)).not.toContain(
-    "Brain/_vault-map.yaml",
-  );
+  expect(
+    planMigrationDryRun(vault, {
+      preferenceText: MIGRATION_HOST.preferenceText,
+      search: SEARCH_READS,
+    }).unmapped.map((e) => e.path),
+  ).not.toContain("Brain/_vault-map.yaml");
 
   expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   const records = settingRecords(bench);

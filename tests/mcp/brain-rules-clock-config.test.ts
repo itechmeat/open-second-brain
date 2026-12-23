@@ -1,3 +1,4 @@
+import { testPlace } from "../helpers/dream-place.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The rule-subject check honours the caller's clock and configuration:
@@ -5,7 +6,6 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * clock, and the hygiene scan counts the rules of the store its
  * configuration names, not the default one.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -18,6 +18,8 @@ import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { toolBrainFeedback } from "../../src/mcp/brain/feedback-tool.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
+import { VIEW_PORTS } from "../helpers/view-ports.ts";
+import { hygieneScanPort } from "../helpers/upkeep-ports.ts";
 
 let env: StoreEnv;
 beforeEach(() => {
@@ -60,11 +62,11 @@ test("the nightly check stamps its strike with the pass's clock", async () => {
   withViewPass(
     {} as DreamRunSummary,
     {
-      configPath: env.configPath,
+      place: testPlace(env.configPath),
       now: PAST,
     } as DreamOptions,
     undefined,
-    PULSE_VIEW_OPERATIONS,
+    VIEW_PORTS,
     null,
   );
   const strikes = readRuleSubjects(env.configPath)!.strikes;
@@ -80,8 +82,11 @@ test("the hygiene scan counts the rules of the configured store", async () => {
     principle: "Lead with the result.",
   });
   expect(
-    runHygieneScan(env.vault, { now: new Date(), configPath: defaultConfigPath() }).rule_subjects
-      ?.unclassified,
+    runHygieneScan(env.vault, {
+      operations: hygieneScanPort,
+      now: new Date(),
+      configPath: defaultConfigPath(),
+    }).rule_subjects?.unclassified,
   ).toBe(1);
   // The default configuration names no store; the scan is given the one that does.
   const savedRoot = process.env[STORE_ROOT_ENV];
@@ -93,6 +98,7 @@ test("the hygiene scan counts the rules of the configured store", async () => {
   process.env["OPEN_SECOND_BRAIN_CONFIG"] = other;
   try {
     const report = runHygieneScan(env.vault, {
+      operations: hygieneScanPort,
       now: new Date(),
       configPath: env.configPath,
     } as Parameters<typeof runHygieneScan>[1]);

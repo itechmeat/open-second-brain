@@ -36,12 +36,35 @@ The directory `src/core/store-migration/` SHALL be the declared module `core/sto
 
 ### Requirement: Every value is a member of a group
 
-`openStoreMigration()` SHALL return a handle with the method `groups` and one method for each of its 12 groups: `run`, `plan`, `rollback`, `removal`, `gate`, `worker`, `removalWorker`, `update`, `transition`, `relocation`, `state` and `report`. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. Opening the handle SHALL load no file and hold no state.
+`openStoreMigration()` SHALL return a handle with the method `groups` and one method for each of its 16 groups: `run`, `plan`, `rollback`, `removal`, `gate`, `worker`, `workerLog`, `removalWorker`, `update`, `transition`, `laneRepair`, `relocation`, `state`, `report`, `diagnostics` and `sizes`.
+
+#### Scenario: The handle is opened
+
+- **WHEN** a fresh process opens the door and calls no group
+- **THEN** the handle holds one method for each named group, and no file of a group is loaded
+
+### Requirement: A group loads its pinned files
+
+Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. Opening the handle SHALL load no file and hold no state.
 
 #### Scenario: A group is loaded
 
 - **WHEN** a group method resolves in a fresh process
 - **THEN** its members are the pinned names, each identical to the export of its file
+
+### Requirement: The checks of a brain read the migration through the door
+
+The module `core/brain/doctor` SHALL import no file of this module but its door, for types. What its checks read of a migration SHALL arrive from the command or the tool that runs them, as members of the groups `diagnostics`, `report` and `sizes`, and the machine and the process SHALL arrive as one operation of the host record. A pass that lacks one of them SHALL refuse with an error that names the member, before its first check.
+
+#### Scenario: A pass without an operation of the migration
+
+- **WHEN** a caller runs a pass and leaves out one member of these groups
+- **THEN** the error names the member, no check has run and no file has changed
+
+#### Scenario: A command that needs only the graph
+
+- **WHEN** `brain explorer` finds a page it cannot read
+- **THEN** it stops with the name of the page and has opened neither the diagnosis nor the store migration
 
 ### Requirement: A run loads its code before it writes
 
@@ -56,6 +79,15 @@ A command, a hook or a worker that runs a writing operation of the module SHALL 
 
 - **WHEN** a dynamic import is added to a file of the module other than `open.ts`
 - **THEN** the door test fails and names the file
+
+### Requirement: The place is that of one configuration
+
+The place a caller composes for a configuration SHALL take the device, the store, the agent, the vault and the switches from that configuration, where no variable of the environment sets them.
+
+#### Scenario: A configuration that is not the default
+
+- **WHEN** the place is composed for a configuration that names another device than the default one
+- **THEN** the device it answers is the one of the given configuration
 
 ### Requirement: Dependencies follow the catalogue order
 
@@ -80,6 +112,11 @@ Every operation of another module, every process fact and every resolved place t
 - **WHEN** the automatic worker, the update step, the late import, the legacy scan or the lane repair runs without an operation
 - **THEN** the refusal reaches the caller, and no outcome, problem line or absent result stands in its place
 
+#### Scenario: An operation that misses one of its own
+
+- **WHEN** the reader of the procedural state of a removal, or the dream owner claim of a migration, is present and misses an operation of its own
+- **THEN** the removal refuses by that name before the first file leaves the vault, also when a folder of replaced versions exists, and the migration refuses by that name before the machine is switched
+
 #### Scenario: The refusals the module had before
 
 - **WHEN** the host record, the launcher, the owner protection or the platform folders are missing
@@ -93,6 +130,11 @@ Every operation of another module, every process fact and every resolved place t
 #### Scenario: A diagnostic meets the defect of another module
 
 - **WHEN** the doctor, the status or the notices of a session have every member of this module and an operation of another module is missing below one block
+- **THEN** the refusal of that operation leaves the diagnostic by name, as the search capability states, and a hook that calls it still ends without an error
+
+#### Scenario: A diagnostic meets an ordinary failure
+
+- **WHEN** one block of the doctor, the status or the notices fails for any other reason
 - **THEN** that block degrades as today and the others are shown
 
 #### Scenario: A failure that is absorbed today
@@ -328,6 +370,57 @@ The removal SHALL refuse while any cohort device has neither switched nor been r
 - **WHEN** the removal runs with `--force` and a store shard of a cohort device cannot be read
 - **THEN** the removal refuses
 
+### Requirement: A step looks again right before it writes
+
+A removal SHALL delete an original only while it equals its archived copy. A rollback SHALL look for a linked brain folder again after its late import. The repair of lane ids SHALL write only into the store it read, and a dream pass whose repair failed SHALL name the reason in its summary. A migration whose store changed while it waited for its gate SHALL stop before its first write.
+
+#### Scenario: A page is edited after its copy was made
+
+- **WHEN** a page changes between its copy into the archive and the deletion of its original
+- **THEN** the removal stops, and the edited page is in the vault
+
+#### Scenario: The brain folder becomes a link during a rollback
+
+- **WHEN** the brain folder is replaced by a link to another folder while the rollback imports late writes
+- **THEN** the rollback refuses, and the other folder is unchanged
+
+#### Scenario: Another store is configured during a repair
+
+- **WHEN** the configured store changes between the read and the write of the lane id repair
+- **THEN** no record is written into either store
+
+#### Scenario: Another store is configured while a migration waits
+
+- **WHEN** the configured store changes while a migration waits for its gate
+- **THEN** the migration stops, no record lands in either store and the gate is open
+
+### Requirement: The foreground maintenance works for the given configuration
+
+The foreground path of `ensureVaultCurrent` SHALL run the upgrade and the migration for the machine the given configuration names, whatever machine the process names.
+
+#### Scenario: The process names a machine that has switched
+
+- **WHEN** the foreground path is given the configuration of another, unswitched machine
+- **THEN** that machine is upgraded and migrated, and no file of the machine the process names changes
+
+### Requirement: The temporary files of a run are closed
+
+The watermark of the late import SHALL be replaced whole. The folder of the temporary database a run keeps its maps in SHALL be open to its owner only, also when the folder exists already.
+
+#### Scenario: A folder left open
+
+- **WHEN** a run needs the temporary database and its folder is open to others
+- **THEN** the folder is closed before the database is created
+
+### Requirement: The records of a run are their owner's alone
+
+The journal of a migration, the watermark of the late import and the state of its reads name private items, and the kept unreadable items hold their raw text. All SHALL be readable by their owner only from their first byte, where the file system has modes. A run, an import or the look at the legacy tree at a session start SHALL close the files an earlier release left open.
+
+#### Scenario: Files of an earlier release
+
+- **WHEN** a migration is resumed, late writes are imported, or a session start finds nothing to import, and those files are readable by others
+- **THEN** only their owner can read them afterwards
+
 ### Requirement: Late legacy writes are imported exactly once
 
 A switched machine SHALL import each legacy line written after its switch exactly once, whether the file grew, was edited in the middle or was delivered twice. A file whose bytes read before no longer match their checksum SHALL be read whole. An edit in place that changes neither size nor times within one tick of the volume's clock is outside this promise and stated as an assumption.
@@ -375,6 +468,11 @@ A freeze SHALL stand on both sides of a migration and of its rollback until an o
 
 - **WHEN** a machine is frozen after its switch and the migration is rolled back
 - **THEN** the vault holds that marker and refuses content writes until `o2b brain unfreeze`
+
+#### Scenario: A freeze lifted between two stopped attempts
+
+- **WHEN** an attempt that carried the freeze is stopped, the freeze is lifted, and the next attempt is stopped while it carries
+- **THEN** the attempt after it leaves the machine without a freeze
 
 #### Scenario: A freeze lifted after the switch
 

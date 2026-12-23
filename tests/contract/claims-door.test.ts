@@ -15,12 +15,12 @@ import ts from "typescript";
 
 import { openClaims } from "../../src/core/claims/index.ts";
 import { CLAIMS_GROUP_FILES, CLAIMS_READ_GROUP_FILES } from "../helpers/claims-groups.ts";
+import { sourcePath, sourceProgram } from "../helpers/source-program.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 setDefaultTimeout(60_000);
 const mkTemp = tempDirs();
 const REPO = resolve(import.meta.dir, "..", "..");
-const TSCONFIG = join(REPO, "tsconfig.json");
 const DOOR = join(REPO, "src", "core", "claims", "index.ts");
 
 interface Forwarded {
@@ -92,7 +92,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     types: ["MergeFrontmatterTieredOptions"],
   },
   "./entities/index-builder.ts": {
-    values: ["ENTITY_CONFLICT_KIND", "buildEntityIndex", "conflictClaimants"],
+    values: ["ENTITY_CONFLICT_KIND", "buildEntityIndex", "conflictClaimants", "entityIndexOver"],
     types: ["EntityIndex"],
   },
   "./entities/label-hygiene.ts": {
@@ -283,6 +283,49 @@ const READ_GROUPS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray
       "personNameComparisonForm",
     ],
   },
+  upkeepScan: {
+    "./truth/conflicts.ts": ["computeTruthStateWithConflicts"],
+    "./truth/store.ts": ["readClaimEvents"],
+    "./entities/status-scope.ts": ["ENTITY_STATUS_SCOPE", "entityStatusInScope"],
+    "./entities/types.ts": ["BRAIN_ENTITY_KIND"],
+  },
+  upkeepReads: {
+    "./entities/canonical.ts": [
+      "MIN_ANCHOR_FORM_LENGTH",
+      "entityMatchForms",
+      "matchFormVariants",
+      "matchVariantsOccurIn",
+      "normalizeEntityName",
+    ],
+    "./entities/index-builder.ts": ["buildEntityIndex"],
+    "./entities/lexicon.ts": ["resolveEntityLexicon"],
+    "./entities/status-scope.ts": ["ENTITY_STATUS_SCOPE", "entityStatusInScope"],
+  },
+  diagnosticReads: {
+    "./dead-ends.ts": ["listDeadEnds"],
+    "./entities/canonical.ts": [
+      "ENTITY_QUOTE_VARIANT_CAUSE",
+      "anyDiffersOnlyByQuoteVariant",
+      "normalizeEntityName",
+    ],
+    "./entities/index-builder.ts": [
+      "ENTITY_CONFLICT_KIND",
+      "buildEntityIndex",
+      "conflictClaimants",
+      "entityIndexOver",
+    ],
+    "./entities/label-hygiene.ts": ["findMalformedEntityLabels"],
+    "./entities/person-nicknames.ts": ["PERSON_NICKNAMES_ARTIFACT_REL"],
+    "./entities/person-variants.ts": ["isPersonCategory"],
+    "./entities/registry.ts": ["resolvePersonDerivedIndex"],
+    "./entities/semantic-dedup.ts": [
+      "entityLexicalAliasCandidates",
+      "resolveEntitySemanticDedupConfig",
+    ],
+    "./entities/status-scope.ts": ["ENTITY_STATUS_SCOPE", "entityStatusInScope"],
+    "./schema-integrity.ts": ["schemaMutationAuditDir"],
+    "./schema-mutate.ts": ["BRAIN_CONFIG_TARGET"],
+  },
 };
 /** The names the door forwarded from a kernel door before, by the door that declares each. */
 const KERNEL_NAMES: Readonly<Record<string, ReadonlyArray<string>>> = {
@@ -290,7 +333,7 @@ const KERNEL_NAMES: Readonly<Record<string, ReadonlyArray<string>>> = {
   "src/core/text/index.ts": ["normalizeSchemaToken", "readLabels"],
 };
 
-const MEMBER_COUNT = 142;
+const MEMBER_COUNT = 143;
 const TYPE_COUNT = 37;
 const PRIVATE_NAMES = ["__clearEntityIndexCache", "__clearEntityLexiconCache"] as const;
 /** The compiler codes of an import of a name a module does not export. */
@@ -329,11 +372,6 @@ function doorStatements(path: string): DoorStatements {
     }
   }
   return { values, types, origin };
-}
-
-function compilerOptions(): ts.CompilerOptions {
-  const config = ts.readConfigFile(TSCONFIG, ts.sys.readFile);
-  return ts.parseJsonConfigFileContent(config.config, ts.sys, REPO, undefined, TSCONFIG).options;
 }
 
 const HANDLER_FILES = [
@@ -465,7 +503,7 @@ describe("the door of core/claims", () => {
 
   test("no group holds a fact a kernel door declares, and that door exports it", async () => {
     for (const [door, names] of Object.entries(KERNEL_NAMES)) {
-      const kernel = (await import(join(REPO, door))) as Record<string, unknown>;
+      const kernel = (await import(sourcePath(door))) as Record<string, unknown>;
       for (const name of names) {
         expect([name, name in kernel, memberValues.includes(name)]).toEqual([name, true, false]);
       }
@@ -479,7 +517,7 @@ describe("the door of core/claims", () => {
       const dir = mkTemp("o2b-claims-door-private-");
       const file = join(dir, "case.ts");
       writeFileSync(file, `${source}\n`);
-      const program = ts.createProgram([file], compilerOptions());
+      const program = sourceProgram([file]);
       const sourceFile = program.getSourceFile(file)!;
       return [
         ...program.getSyntacticDiagnostics(sourceFile),
@@ -497,7 +535,7 @@ describe("the door of core/claims", () => {
 
   test("every handler reaches claims only through the door, except its recorded registration value", () => {
     for (const handler of HANDLER_FILES) {
-      const file = join(REPO, handler);
+      const file = sourcePath(handler);
       const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest);
       const inner: string[] = [];
       const visit = (node: ts.Node): void => {

@@ -21,8 +21,6 @@ import {
   normalizedFolderPlace,
 } from "../../store/lane-paths.ts";
 import { configuredStore } from "../../store/read/store-entities.ts";
-import { misfiledLaneIds } from "../../store-migration/lane-id-repair.ts";
-import { TRANSPORT_REACH } from "../../graph/transport-reach.ts";
 import { withholdsPrivate } from "./store-check.ts";
 import { pushUncertain } from "../../integrity/index.ts";
 import type {
@@ -50,11 +48,13 @@ export const laneIdMisfiledCheck: StoreSideDoctorCheck = {
       const [lane, ...rest] = key.split("/");
       return `${BRAIN_ROOT_REL}/${brainRelOfEntry(lane!, rest.join("/"))}`;
     };
-    const misfiled = misfiledLaneIds(ctx.configPath, {
-      sharedOnly: withholdsPrivate(ctx),
-    }).filter(
-      (r) => readable === undefined || (readable(pathOf(r.from)) && readable(pathOf(r.to))),
-    );
+    const misfiled = ctx.policy
+      .misfiledLaneIds(ctx.host.migrationSite(ctx.configPath), {
+        sharedOnly: withholdsPrivate(ctx),
+      })
+      .filter(
+        (r) => readable === undefined || (readable(pathOf(r.from)) && readable(pathOf(r.to))),
+      );
     if (misfiled.length === 0) return;
     const store = configuredStore(ctx.configPath);
     const named = misfiled
@@ -125,7 +125,7 @@ export const laneFolderCollisionCheck: DoctorCheck = {
     // Folder names of the vault, and how many: a local-reach fact. Below
     // local reach the finding is stated by name only, with no names or
     // figures.
-    if (ctx.reach !== undefined && ctx.reach !== TRANSPORT_REACH.local) {
+    if (withholdsPrivate(ctx)) {
       pushUncertain(out.uncertain, {
         code: LANE_FOLDER_UNIMPORTABLE_CODE,
         path: brain,

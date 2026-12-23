@@ -47,8 +47,8 @@ import { join } from "node:path";
 
 import { listVaultNotePaths, parseFrontmatterText } from "../../../vault.ts";
 import { extractTagValues, stripCode } from "../../../text/index.ts";
-import { hygieneFindingId } from "./id.ts";
-import type { HygieneFinding } from "../types.ts";
+import { hygieneFindingId, walkedPageShown } from "./id.ts";
+import type { HygieneDetectorContext, HygieneFinding } from "../types.ts";
 
 /**
  * The looser Obsidian-compatible rule, per the documented Obsidian tag
@@ -130,8 +130,14 @@ function compareStrings(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-export function detectTags(vault: string): ReadonlyArray<HygieneFinding> {
-  const documents = listVaultNotePaths(vault).map((path) => collectDocumentTags(vault, path));
+export function detectTags(
+  vault: string,
+  ctx: Pick<HygieneDetectorContext, "readable" | "visible"> = {},
+): ReadonlyArray<HygieneFinding> {
+  // A finding names every page of its group, so one the caller may not read
+  // is left out before the pages are grouped.
+  const notes = listVaultNotePaths(vault).filter((path) => walkedPageShown(ctx, path));
+  const documents = notes.map((path) => collectDocumentTags(vault, path));
 
   // Vault-wide aggregates, keyed for the three finding classes.
   const malformedDocs = new Map<string, string[]>();

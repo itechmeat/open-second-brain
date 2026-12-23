@@ -22,6 +22,8 @@ import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { MIGRATION_STEP, runMigration } from "./fixtures/migrate.ts";
 import { migrateStore, removeLegacy, rollback, runAutoLegacyRemoval } from "./fixtures/outcome.ts";
 import { updateStoreMigration } from "./fixtures/update-step.ts";
+import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(60_000);
 
@@ -73,7 +75,10 @@ const ENTRIES: ReadonlyArray<[string, (store: StoreHandle) => unknown, "throws" 
   ["the removal by force", () => removeLegacy(a.vault, { force: true }), "throws"],
   [
     "the late import over a store opened before the upgrade",
-    (store) => importLateLegacyWrites(a.vault, store, "t", null),
+    (store) =>
+      importLateLegacyWrites(a.vault, migrationSite(), store, "t", null, {
+        preferenceText: MIGRATION_HOST.preferenceText,
+      }),
     "throws",
   ],
   ["the removal worker", () => runAutoLegacyRemoval(a.vault), "reports"],
@@ -87,7 +92,7 @@ const ENTRIES: ReadonlyArray<[string, (store: StoreHandle) => unknown, "throws" 
       }),
     "reports",
   ],
-  ["the repair of lane entry ids", () => repairLaneEntryIds(a.vault), "reports"],
+  ["the repair of lane entry ids", () => repairLaneEntryIds(a.vault, migrationSite()), "reports"],
 ];
 
 for (const [name, run, form] of ENTRIES) {
@@ -111,7 +116,7 @@ test("the move of the store into the vault", () => {
     machine.a.use();
     upgrade(machine.a.externalStore);
     const before = [treeSnapshot(machine.a.vault), treeSnapshot(machine.a.externalStore)];
-    const result = moveStoreIntoVault();
+    const result = moveStoreIntoVault({ at: migrationSite() });
     expect(result.kind).toBe("refused");
     expect(JSON.stringify(result)).toMatch(REFUSAL);
     expect([treeSnapshot(machine.a.vault), treeSnapshot(machine.a.externalStore)]).toEqual(before);

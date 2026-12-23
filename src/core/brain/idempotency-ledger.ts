@@ -47,9 +47,10 @@ import {
   shardedFileName,
   type LedgerShardGrammar,
 } from "./ledger-shards.ts";
+import { withConfigFile } from "../paths/index.ts";
 import { BRAIN_ROOT_REL, ensureInsideVault } from "./paths.ts";
 import { acquireLockSync } from "./sync-lockfile.ts";
-import { isoSecond } from "./time.ts";
+import { isoSecondAt } from "../paths/index.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 import { receiptMatchAtReach } from "./idempotency-reach.ts";
 import { processDirsEnv } from "../runtime/platform-dirs.ts";
@@ -57,7 +58,7 @@ import { dualWrite, type DualWriteRecord } from "../store/dual-write.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { readLedgerRows } from "../store/read/ledger-rows.ts";
 import { isStoreOnly } from "../store/store-only.ts";
-import { storesStateDir } from "../store/store-paths.ts";
+import { resolveConfiguredStoreRoot, storesStateDir } from "../store/store-paths.ts";
 import { storeWrite } from "../store/store-write.ts";
 import { DUAL_WRITE_LEDGERS, ledgerRowRecord } from "../store/dual-write-records.ts";
 import { rowNamesPrivatePage } from "../store/reference-privacy.ts";
@@ -90,6 +91,27 @@ export const RECEIPT_OPAQUE_FIELDS: ReadonlySet<string> = new Set([
   "write_id",
   "pending_id",
 ]);
+
+/** The machine config a receipt is read or written under; absent, the running operation's. */
+export interface ReceiptPlace {
+  readonly configPath?: string;
+}
+
+/**
+ * The place of a batch's receipt: the config the batch was given when it
+ * names another store than the running operation's. Where both name one
+ * store the receipt stays with the running operation, whose config alone
+ * says whether a machine that still keeps vault files copies it there. A
+ * root that cannot be resolved leaves the given config to decide.
+ */
+export function batchReceiptPlace(configPath: string): ReceiptPlace {
+  try {
+    const given = resolveConfiguredStoreRoot(configPath).root;
+    return given === resolveConfiguredStoreRoot().root ? {} : { configPath };
+  } catch {
+    return { configPath };
+  }
+}
 
 /** Hard cap on a client key. Long enough for `<session-id>:<slug>` joins. */
 const KEY_MAX_LEN = 256;
@@ -125,7 +147,7 @@ export interface RememberKeyInput {
   /** See {@link IdempotencyRecord.namespace}. Absent keeps the shared key space. */
   readonly namespace?: string;
   readonly contentHash: string;
-  /** Canonical UTC ISO-8601; defaults to `isoSecond(new Date())`. Drives the
+  /** Canonical UTC ISO-8601; defaults to `isoSecondAt({ nowMs: Date.now() })`. Drives the
    * month shard, so a backfilled write lands in its real month. */
   readonly createdAt?: string;
   readonly ref?: Readonly<Record<string, unknown>>;
@@ -246,6 +268,15 @@ export function lookupKey(
   vault: string | null,
   key: string,
   namespace?: string,
+  place: ReceiptPlace = {},
+): IdempotencyRecord | null {
+  return withConfigFile(place.configPath, () => lookupUnderConfig(vault, key, namespace));
+}
+
+function lookupUnderConfig(
+  vault: string | null,
+  key: string,
+  namespace: string | undefined,
 ): IdempotencyRecord | null {
   const normalised = normaliseKey(key);
   const matches = (record: IdempotencyRecord): boolean =>
@@ -265,10 +296,18 @@ export function lookupKey(
  * outcomes. Only `inserted` appends a line; `duplicate_match` and
  * `payload_mismatch` write nothing.
  */
-export function rememberKey(vault: string | null, input: RememberKeyInput): RememberKeyResult {
+export function rememberKey(
+  vault: string | null,
+  input: RememberKeyInput,
+  place: ReceiptPlace = {},
+): RememberKeyResult {
+  return withConfigFile(place.configPath, () => rememberUnderConfig(vault, input));
+}
+
+function rememberUnderConfig(vault: string | null, input: RememberKeyInput): RememberKeyResult {
   const key = normaliseKey(input.key);
   const contentHash = requireHash(input.contentHash);
-  const createdAt = input.createdAt ?? isoSecond(new Date());
+  const createdAt = input.createdAt ?? isoSecondAt({ nowMs: Date.now() });
   const month = monthOf(createdAt);
   const candidate: IdempotencyRecord = Object.freeze({
     key,

@@ -9,7 +9,7 @@
  * is the operator's decision.
  */
 
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -30,6 +30,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/ru
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../../helpers/search-ports.ts";
 
 let vault: string;
@@ -44,21 +45,27 @@ afterEach(() => {
   rmSync(vault, { recursive: true, force: true });
 });
 
-function findings(): ReadonlyArray<DoctorIssue> {
-  const report = runDoctor(
+function pass(withheld: { readonly withholdsPrivate?: boolean } = {}) {
+  return runDoctor(
     vault,
     {
+      ...withheld,
       searchOperations,
       policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     },
     defaultConfigPath(),
   );
+}
+
+function findings(): ReadonlyArray<DoctorIssue> {
+  const report = pass();
   return [...report.warnings, ...report.errors].filter(
     (issue) => issue.code === MCP_TOKEN_PLACEHOLDER_AGENT_CODE,
   );
@@ -86,6 +93,17 @@ describe("the doctor's row for tokens under a placeholder agent name", () => {
     expect(message).not.toContain("mcp_token_bob");
   });
 
+  test("a pass that withholds private records and names no reach says neither which nor how many", () => {
+    plantAgentToken(vault, "mcp_token_codex", "codex");
+    const report = pass({ withholdsPrivate: true });
+    const said = [...report.warnings, ...report.errors, ...(report.uncertain ?? [])].filter(
+      (row) => row.code === MCP_TOKEN_PLACEHOLDER_AGENT_CODE,
+    );
+    expect(said).toHaveLength(1);
+    expect(said[0]!.message).toContain("some active MCP tokens");
+    expect(JSON.stringify(report)).not.toContain("mcp_token_codex");
+  });
+
   test("is silent once such a token is revoked", () => {
     plantAgentToken(vault, "mcp_token_codex", "codex", "revoked");
     expect(findings()).toEqual([]);
@@ -106,6 +124,7 @@ describe("the row on a machine whose brain is the store", () => {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         protectToOwner: restrictToOwner,
         configPath,
         env: process.env,

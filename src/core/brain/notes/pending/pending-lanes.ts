@@ -41,7 +41,7 @@ import { basename, dirname, join } from "node:path";
 
 import { atomicCreateFileSyncExclusive, FileAlreadyExistsError } from "../../../fs-atomic.ts";
 import { ensureInsideVault } from "../../../path-safety.ts";
-import { parseFrontmatter, writeFrontmatterAtomic } from "../../../vault.ts";
+import { parseFrontmatter, readPageToReplace, writeFrontmatterAtomic } from "../../../vault.ts";
 import type { FrontmatterMap } from "../../../types.ts";
 import type { PermissionSubject } from "../../policy/index.ts";
 import type { BrainDirs } from "../../paths.ts";
@@ -68,6 +68,7 @@ import {
   lanePagesInStore,
   listLaneFiles,
   parseLanePage,
+  readLanePageToReplace,
   readLaneFile,
   moveLanePage,
   removeLanePage,
@@ -672,7 +673,8 @@ export type PendingLaneRejectOptions = PendingResolutionWrites &
 /**
  * The staged page's frontmatter and body: none for a store-only signal
  * (its fields are the fold's), the lane page of a staged note or ingest
- * page, the file of a staged signal on an unswitched machine.
+ * page, the file of a staged signal on an unswitched machine. One that
+ * cannot be read throws: the retired copy replaces it.
  */
 function readStaged(
   vault: string,
@@ -681,8 +683,7 @@ function readStaged(
   asLanePage: boolean,
 ): readonly [FrontmatterMap, string] {
   if (storeOnly) return [{}, ""];
-  if (asLanePage) return parseLanePage(vault, src);
-  return parseFrontmatter(src);
+  return asLanePage ? readLanePageToReplace(vault, src) : readPageToReplace(src);
 }
 
 export interface PendingLaneRejectResult {

@@ -54,17 +54,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
-  isLaneTask,
-  LANE_TASK,
   LANE_TASKS,
   MAINTENANCE_BUSY_MINUTES_MAX,
   MAINTENANCE_BUSY_THRESHOLD_MAX,
-} from "../../src/core/upkeep/maintenance/lane.ts";
-import { MAINTENANCE_JOURNAL_CAP } from "../../src/core/upkeep/maintenance/journal.ts";
-import {
+  MAINTENANCE_JOURNAL_CAP,
   CUSTOM_TASK_MAX,
-  CUSTOM_TASKS_OFF_NOTICE,
-} from "../../src/core/upkeep/maintenance/custom-tasks.ts";
+} from "../../src/core/paths/index.ts";
+import { isLaneTask, LANE_TASK } from "../../src/core/upkeep/maintenance/lane.ts";
 import { isOperation } from "../../src/core/brain/policy/safeguard.ts";
 import { writeSignal } from "../../src/core/rules/signal.ts";
 import { writeFrontmatterAtomic } from "../../src/core/vault.ts";
@@ -708,11 +704,13 @@ describe("declared custom tasks are retried and refused the same way on both sur
       ),
     );
     const off = toolPayload(await callTool({ operation: "status" }));
-    expect(off["notice"]).toBe(CUSTOM_TASKS_OFF_NOTICE);
+    expect(off["notice"]).toBe("custom tasks declared but maintenance_custom_tasks is off");
     const cli = await runCli(["brain", "maintenance", "status", "--vault", vault, "--json"], {
       env: { OPEN_SECOND_BRAIN_CONFIG: configPath },
     });
-    expect((JSON.parse(cli.stdout) as { notice?: string }).notice).toBe(CUSTOM_TASKS_OFF_NOTICE);
+    expect((JSON.parse(cli.stdout) as { notice?: string }).notice).toBe(
+      "custom tasks declared but maintenance_custom_tasks is off",
+    );
   });
 });
 

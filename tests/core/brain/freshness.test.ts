@@ -10,7 +10,15 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -101,10 +109,24 @@ describe("checkPageFreshness", () => {
   });
 
   // chmod cannot deny access on Windows (read-only attribute only) or to root.
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "a source in a folder that is closed is stale, never orphaned",
+    () => {
+      mkdirSync(join(vault, "closed"));
+      writeFileSync(join(vault, "closed", "one.md"), "text", "utf8");
+      const page = writeDerivedPage("Brain/derived/closed-page.md", ["closed/one.md"]);
+      chmodSync(join(vault, "closed"), 0o000);
+      try {
+        expect(checkPageFreshness(vault, page)?.status).toBe("stale");
+      } finally {
+        chmodSync(join(vault, "closed"), 0o755);
+      }
+    },
+  );
+
   test.skipIf(CHMOD_CANNOT_DENY)("an unreadable source is stale, never orphaned", () => {
     const src = writeSource("notes/locked.md", "alpha");
     const page = writeDerivedPage("Brain/derived/page.md", ["notes/locked.md"]);
-    const { chmodSync } = require("node:fs") as typeof import("node:fs");
     chmodSync(src, 0o000);
     try {
       const freshness = checkPageFreshness(vault, page);
@@ -168,3 +190,23 @@ describe("handoff notes carry the contract", () => {
     expect(checkPageFreshness(vault, result.path)?.status).toBe("fresh");
   });
 });
+
+// A symlink needs a privilege Windows does not give by default.
+test.skipIf(process.platform === "win32")(
+  "a source spelled through the real place of a linked vault is judged as the page it is",
+  () => {
+    writeSource("notes/closed.md", "alpha");
+    writeDerivedPage("Brain/derived/page.md", [join(realpathSync(vault), "notes/closed.md")]);
+    writeSource("notes/closed.md", "alpha CHANGED");
+    const link = `${vault}-link`;
+    symlinkSync(vault, link);
+    try {
+      expect(scanFreshness(link).stale).toHaveLength(1);
+      const bounded = scanFreshness(link, (rel) => rel !== "notes/closed.md");
+      expect(bounded.stale).toEqual([]);
+      expect(bounded.orphaned).toHaveLength(1);
+    } finally {
+      rmSync(link);
+    }
+  },
+);

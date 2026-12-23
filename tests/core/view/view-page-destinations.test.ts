@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import {
   existsSync,
+  linkSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -29,21 +30,26 @@ import {
   writeCaptureNote,
 } from "../../../src/core/sources/capture/capture-note.ts";
 import { drainInbox } from "../../../src/core/sources/capture/inbox-drain.ts";
-import { evaluateIngestAdmission } from "../../../src/core/upkeep/storage/gate.ts";
+import { VIEW_TARGET_CONFIG_KEY } from "../../../src/core/paths/index.ts";
 import { VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { linkGraphSettings } from "../../helpers/policy-capabilities.ts";
 import { testPortabilityPolicy } from "../../helpers/portability-policy.ts";
 import { testMarkerGrammar, testRulePolicy } from "../../helpers/rule-policy.ts";
 import { runCli } from "../../helpers/run-cli.ts";
+import {
+  uninstallKnowledgePackGuarded as uninstallKnowledgePack,
+  viewGuardInputs,
+} from "../../helpers/view-guard.ts";
+import { admitIngest } from "../../helpers/upkeep-ports.ts";
 
 const {
   OKF_PAGE_DIRS,
   installKnowledgePack,
+  previewKnowledgePack,
   readKnowledgePack,
   sealKnowledgePack,
   selectKnowledgePack,
-  uninstallKnowledgePack,
   writeOkfBundle,
 } = await openPortability().groups("knowledgePack", "okf");
 /** The folder the module stages imported pages under, as its contract names it. */
@@ -125,13 +131,146 @@ test("a page of another machine's view is refused by its own id line", async () 
   );
 });
 
+test.each([
+  ["a symbolic link", symlinkSync],
+  ["a hard link", linkSync],
+] as const)("an export through %s of another name leaves the page as it is", async (_n, link) => {
+  const page = join(vault, "rules.md");
+  const dump = join(vault, "dump.json");
+  writeFileSync(page, PAGE);
+  try {
+    link(page, dump);
+  } catch {
+    return; // this system makes no such link
+  }
+  const result = await runCli(["export-config", "--output", dump]);
+  expect(result.returncode).not.toBe(0);
+  expect(result.stderr).toContain("human view");
+  expect(readFileSync(page, "utf8")).toBe(PAGE);
+});
+
+test("an export through a link plants no missing page of the view", async () => {
+  process.env[VIEW_TARGET_ENV] = vault;
+  const dump = join(vault, "dump.json");
+  try {
+    symlinkSync(join(vault, "rules.md"), dump);
+  } catch {
+    return; // this system makes no such link
+  }
+  await expect(assertDestinationOutsideView(dump)).rejects.toThrow(/human view/);
+  // A link to a file that is no page stays a destination.
+  symlinkSync(join(vault, "mine.json"), join(vault, "other.json"));
+  await assertDestinationOutsideView(join(vault, "other.json"));
+});
+
+test("an export below a link into the view plants no page and no folder of it", async () => {
+  const view = join(vault, "o2b-memory");
+  process.env[VIEW_TARGET_ENV] = view;
+  mkdirSync(view);
+  const shortcut = join(vault, "shortcut");
+  try {
+    symlinkSync(view, shortcut, "junction");
+  } catch {
+    return; // this system makes no such link
+  }
+  const page = join(shortcut, "rules.md");
+  const result = await runCli(["export-config", "--output", page]);
+  expect(result.returncode).not.toBe(0);
+  expect(result.stderr).toContain("human view");
+  expect(existsSync(page)).toBe(false);
+  await expect(assertDestinationOutsideView(join(shortcut, "reports"), "folder")).rejects.toThrow(
+    /human view/,
+  );
+});
+
+test("links in a circle end the look at a destination", async () => {
+  const names = ["a.json", "b.json", "c.json"].map((n) => join(vault, n));
+  try {
+    names.forEach((name, i) => symlinkSync(names[(i + 1) % names.length]!, name));
+  } catch {
+    return; // this system makes no such link
+  }
+  await assertDestinationOutsideView(names[0]!);
+});
+
+test("the view of the configuration the command names is judged, not the default one", async () => {
+  delete process.env[VIEW_TARGET_ENV];
+  const config = join(vault, "given.yaml");
+  writeFileSync(config, `vault: ${vault}\nview_target: ${vault}\n`);
+  const page = join(vault, "rules.md");
+  await assertDestinationOutsideView(page);
+  const result = await runCli(["export-config", "--config", config, "--output", page]);
+  expect(result.returncode).not.toBe(0);
+  expect(result.stderr).toContain("human view");
+  expect(existsSync(page)).toBe(false);
+});
+
 test("the config export leaves a page as it is", async () => {
   writeFileSync(join(vault, "rules.md"), PAGE);
   const result = await runCli(["export-config", "--output", join(vault, "rules.md")]);
-  expect(result.returncode).toBe(1);
+  expect(result.returncode).toBe(2);
+  expect(result.stderr).toStartWith("error: ");
   expect(result.stderr).toContain("page of the human view");
+  expect(result.stderr).not.toContain("    at ");
   expect(readFileSync(join(vault, "rules.md"), "utf8")).toBe(PAGE);
 });
+
+test("the config export judges its destination by the configuration it is given", async () => {
+  const view = join(vault, "pages");
+  const own = join(vault, "own.yaml");
+  writeFileSync(own, `vault: ${vault}\n${VIEW_TARGET_CONFIG_KEY}: ${view}\n`);
+  delete process.env[VIEW_TARGET_ENV];
+  const output = join(view, "rules.md");
+  const result = await runCli(["export-config", "--config", own, "--output", output]);
+  expect(result.returncode).toBe(2);
+  expect(result.stderr).toContain("human view folder");
+  expect(existsSync(output)).toBe(false);
+});
+
+test("the earlier name of the default folder is the view until the new one stands", async () => {
+  process.env[VIEW_TARGET_ENV] = join(vault, "o2b-memory");
+  mkdirSync(join(vault, "brain-view", "topics"), { recursive: true });
+  const page = () => assertDestinationOutsideView(join(vault, "brain-view", "rules.md"));
+  const folder = () => assertDestinationOutsideView(join(vault, "brain-view", "topics"), "folder");
+  await expect(page()).rejects.toThrow(/human view folder/);
+  await expect(folder()).rejects.toThrow(/human view folder/);
+  mkdirSync(join(vault, "o2b-memory"));
+  await page();
+  await folder();
+});
+
+test.skipIf(process.platform === "win32")(
+  "a link to a page is that page, present or missing, whatever the link is called",
+  async () => {
+    process.env[VIEW_TARGET_ENV] = join(vault, "pages");
+    mkdirSync(join(vault, "pages"));
+    writeFileSync(join(vault, "pages", "rules.md"), PAGE);
+    const links = {
+      "a.md": "rules.md",
+      "b.json": "rules.md",
+      "c.md": "about-me.md",
+      "d.json": "about-me.md",
+    };
+    for (const [link, page] of Object.entries(links)) {
+      symlinkSync(join(vault, "pages", page), join(vault, link));
+      await expect(assertDestinationOutsideView(join(vault, link))).rejects.toThrow(/human view/);
+    }
+    // The refusal names the page, not the link to it.
+    process.env[VIEW_TARGET_ENV] = "none";
+    await expect(assertDestinationOutsideView(join(vault, "b.json"))).rejects.toThrow(
+      /^rules\.md is a page of the human view/,
+    );
+    process.env[VIEW_TARGET_ENV] = join(vault, "pages");
+    // A link on the way is followed before the step up after it.
+    mkdirSync(join(vault, "pages", "topics"));
+    symlinkSync(join(vault, "pages", "topics"), join(vault, "sub"));
+    symlinkSync("sub/../about-me.md", join(vault, "e.md"));
+    await expect(assertDestinationOutsideView(join(vault, "e.md"))).rejects.toThrow(/human view/);
+    // A link that leads round to itself is judged, not followed for ever.
+    symlinkSync(join(vault, "loop.md"), join(vault, "loop.md"));
+    await assertDestinationOutsideView(join(vault, "loop.md"));
+  },
+);
 
 test("an idea whose note would be a page stays staged", () => {
   process.env[VIEW_TARGET_ENV] = join(vault, "captured");
@@ -145,7 +284,7 @@ test("an idea whose note would be a page stays staged", () => {
     policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
-    admitIngest: evaluateIngestAdmission,
+    admitIngest,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "t",
@@ -169,25 +308,21 @@ test("the privacy restamp names a page it passes over and stamps the rest", () =
   expect(readFileSync(join(vault, "rules.md"), "utf8")).toBe(marked + PAGE);
 });
 
-/** What a writer reads from its caller to ask the guard. */
-const guard = () => ({
-  policy: testPortabilityPolicy,
-  platformDirsEnv: processDirsEnv(),
-  configPath: defaultConfigPath(),
-});
-
-/** A pack that holds one note, `rules.md`. */
-function packOfRulesNote() {
+/** A pack that holds one note, `rules.md`, sealed with `body` as its text. */
+function packOfRulesNote(body = "A note.\n") {
   const from = join(vault, "pack-source");
   mkdirSync(join(from, "Brain"), { recursive: true });
-  writeFileSync(join(from, "rules.md"), "---\ntitle: Rules\n---\nA note.\n");
+  writeFileSync(join(from, "rules.md"), `---\ntitle: Rules\n---\nA note.\n`);
   const selected = selectKnowledgePack(from, ["rules.md"], { policy: testPortabilityPolicy });
   const sealed = sealKnowledgePack({
     name: "team",
     version: "1",
     selection: selected.selection,
     okfManifest: selected.okfManifest,
-    pageFiles: selected.pageFiles,
+    pageFiles: selected.pageFiles.map((file) => ({
+      ...file,
+      contents: file.contents.replace("A note.\n", body),
+    })),
     preferences: [],
   });
   const dir = join(vault, "pack");
@@ -198,9 +333,10 @@ function packOfRulesNote() {
 test("a pack neither stages nor removes a page when the view is the review folder", () => {
   const rules = `${OKF_REVIEW_REL}/rules.md`;
   const pack = packOfRulesNote();
-  const install = () => installKnowledgePack(vault, pack, guard(), defaultConfigPath()).pages;
+  const install = () =>
+    installKnowledgePack(vault, pack, viewGuardInputs(), defaultConfigPath()).pages;
   const uninstall = (confirm: boolean) =>
-    uninstallKnowledgePack(vault, "team", SNAPSHOT_GATE, { ...guard(), confirm });
+    uninstallKnowledgePack(vault, "team", SNAPSHOT_GATE, { confirm });
 
   process.env[VIEW_TARGET_ENV] = join(vault, OKF_REVIEW_REL);
   const refused = install();
@@ -216,8 +352,59 @@ test("a pack neither stages nor removes a page when the view is the review folde
   expect(kept.kept.map(({ entry, reason }) => [entry.path, reason])).toEqual([
     [rules, "view_page"],
   ]);
+  expect(kept.kept[0]!.detail).toContain("human view folder");
   expect(kept.deleted).toEqual([]);
   expect(existsSync(join(vault, rules))).toBe(true);
   process.env[VIEW_TARGET_ENV] = "none";
   expect(uninstall(true).deleted).toEqual([rules]);
+});
+
+test("a pack of an earlier release that carries a page says so before and at the install", () => {
+  process.env[VIEW_TARGET_ENV] = "none";
+  const rules = `${OKF_REVIEW_REL}/rules.md`;
+  const pack = packOfRulesNote(PAGE);
+  const install = () =>
+    installKnowledgePack(vault, pack, viewGuardInputs(), defaultConfigPath()).pages;
+  expect(previewKnowledgePack(vault, pack, testPortabilityPolicy).conflicts).toEqual([
+    { kind: "page", id: "rules.md", reason: "view_page", detail: rules },
+  ]);
+  const refused = install();
+  expect(refused.written).toEqual([]);
+  expect(refused.errors.map((error) => error.path)).toEqual([rules]);
+  // One an earlier release staged is skipped as any staged page is.
+  mkdirSync(join(vault, OKF_REVIEW_REL), { recursive: true });
+  writeFileSync(join(vault, rules), PAGE);
+  expect(
+    previewKnowledgePack(vault, pack, testPortabilityPolicy).conflicts.map((c) => c.reason),
+  ).toEqual(["review_target_exists"]);
+  expect(install()).toEqual({ written: [], skipped: [rules], errors: [] });
+});
+
+test("an export names the pages it leaves out", async () => {
+  process.env[VIEW_TARGET_ENV] = "none";
+  writeFileSync(join(vault, "quoted.md"), PAGE);
+  writeFileSync(join(vault, "note.md"), "A note.\n");
+  const out = join(vault, "exports");
+  mkdirSync(out);
+  for (const argv of [
+    ["okf-export", "--out", join(out, "bundle")],
+    ["graph-export", "--out", join(out, "graph.json")],
+    ["bank-export", "--out", join(out, "bank.json")],
+  ]) {
+    const run = await runCli(["brain", ...argv, "--vault", vault]);
+    expect(run.returncode).toBe(0);
+    expect(run.stderr).toContain("page(s) of the human view left out");
+    expect(run.stderr).toContain("quoted.md");
+  }
+  const { nodes } = JSON.parse(readFileSync(join(out, "graph.json"), "utf8")) as {
+    nodes: Array<{ path: string }>;
+  };
+  expect(nodes.map((node) => node.path)).toContain("note.md");
+  expect(nodes.map((node) => node.path)).not.toContain("quoted.md");
+  expect(
+    selectKnowledgePack(vault, ["note.md", "quoted.md"], { policy: testPortabilityPolicy }).blocked,
+  ).toEqual([{ kind: "page", id: "quoted.md", reason: "view_page" }]);
+  expect(() =>
+    selectKnowledgePack(vault, ["quoted.md"], { policy: testPortabilityPolicy }),
+  ).toThrow(/blocked .*human view/);
 });

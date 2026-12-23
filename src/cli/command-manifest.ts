@@ -12,8 +12,8 @@ import {
   addInheritedFlags,
   composeCommands,
   INHERITED_JSON_FLAG,
+  ROOT_VERSION_FLAG,
   type CliCommandManifest,
-  type CliFlagManifest,
   type CliRootManifest,
 } from "./registrations/compose.ts";
 import { COMMAND_OWNERS } from "./registrations/owners.ts";
@@ -23,18 +23,7 @@ export type {
   CliFlagManifest,
   CliRootManifest,
 } from "./registrations/compose.ts";
-export { INHERITED_JSON_FLAG } from "./registrations/compose.ts";
-
-/**
- * The root synonym for `o2b version`. It is declared here and not only
- * handled in `main.ts` because the completion scripts and `o2b help
- * --json` are built from this manifest: a flag the manifest never heard
- * of is a flag no shell offers.
- */
-export const ROOT_VERSION_FLAG: CliFlagManifest = Object.freeze({
-  name: "version",
-  type: "boolean",
-});
+export { INHERITED_JSON_FLAG, ROOT_VERSION_FLAG } from "./registrations/compose.ts";
 
 export const CLI_COMMAND_MANIFEST: CliRootManifest = Object.freeze({
   command: "o2b",

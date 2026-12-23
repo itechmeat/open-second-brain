@@ -7,11 +7,12 @@
  * their notes; `--json` returns the structured envelope for tooling.
  */
 
+import { openDream } from "../../../core/dream/index.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
+import { MissingOperationError } from "../../../core/paths/index.ts";
 import { searchConfigOperations } from "../../helpers.ts";
-import { defaultConfigPath } from "../../../core/config.ts";
+import { defaultConfigPath, machinePlace } from "../../../core/config.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
-import { dream } from "../../../core/dream/dream.ts";
 import {
   buildOperatorSummary,
   renderOperatorSummaryMarkdown,
@@ -25,11 +26,10 @@ import {
   doctorReadOperations,
   mergedLinkOperations,
 } from "../helpers.ts";
-import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { storePagesIn } from "../../../core/rules/memory-pages.ts";
-import { operatorSummaryMaintenance } from "../../../core/upkeep/maintenance/collect.ts";
+import { loadDiagnosticHost } from "../../../core/serving/index.ts";
 
 export async function cmdBrainSummary(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
@@ -50,19 +50,24 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
     topActionsN = n;
   }
 
-  const policy = { ...(await openRulePolicy()), ...(await doctorReadOperations()) };
+  const policy = await doctorReadOperations();
   let dreamSummary;
   let dreamError: string | undefined;
   if (!flags["skip-dream"]) {
+    const { dream, loadDreamOperations } = await openDream().groups("operations", "pass");
+    const operations = await loadDreamOperations();
     try {
       dreamSummary = dream(vault, {
-        configPath: defaultConfigPath(),
-        policy,
+        operations,
+        place: machinePlace(defaultConfigPath()),
+        policy: { ...policy, ...(await openRulePolicy()) },
         platformDirsEnv: processDirsEnv(),
         warn: permissionWarningSinkFor(vault),
         dryRun: true,
       });
     } catch (err) {
+      // A caller that lacks an operation is a defect, not a failed pass.
+      if (err instanceof MissingOperationError) throw err;
       // Surface the failure rather than silently producing a partial
       // dashboard. stderr keeps the human-readable text channel
       // separate from the structured payload; the `dream_error`
@@ -73,11 +78,22 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
   }
 
   const searchOperations = await searchConfigOperations(defaultConfigPath());
+  const diagnosticHost = await loadDiagnosticHost();
   const { attestationIndexStampReader } = await (
     await import("../../../core/search/index.ts")
   )
     .openSearch()
     .stamp();
+  const { operatorSummaryMaintenance } = await (
+    await import("../../../core/upkeep/index.ts")
+  )
+    .openUpkeep()
+    .actions();
+  const { runDoctor } = await (
+    await import("../../../core/brain/doctor/index.ts")
+  )
+    .openDoctor()
+    .pass();
   const summary = buildOperatorSummary(vault, {
     storePagesIn,
     maintenance: operatorSummaryMaintenance(await mergedLinkOperations()),
@@ -89,10 +105,12 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
           policy,
           env: process.env,
           ...options,
+          issuesOnly: true,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+          host: diagnosticHost,
           searchOperations,
         },
         defaultConfigPath(),

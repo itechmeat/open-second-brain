@@ -20,11 +20,21 @@ import {
   CLOSE_REASONS,
   columnLabel,
 } from "../../../src/core/board/constants.ts";
+import * as board from "../../../src/core/board/constants.ts";
+import * as paths from "../../../src/core/paths/index.ts";
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
 const CONSTANTS = "src/core/board/constants.ts";
 
 describe("board vocabulary", () => {
+  test("each page name the board keeps is the name of the paths door", () => {
+    const names = Object.keys(board).filter((name) => name.startsWith("VIEW_") && name in paths);
+    expect(names.length).toBe(6);
+    const values = (module: Readonly<Record<string, unknown>>) =>
+      names.map((name) => [name, module[name]]);
+    expect(values(board)).toEqual(values(paths));
+  });
+
   test("the five columns in board order", () => {
     expect([...BOARD_COLUMNS]).toEqual(["inbox", "todo", "doing", "waiting", "done"]);
   });

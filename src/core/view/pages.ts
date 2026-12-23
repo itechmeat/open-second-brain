@@ -47,9 +47,9 @@ import {
 import { parseHlc } from "../store-engine/index.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
 import { compareCodeUnits } from "../store/compare.ts";
-import { isDecisionEvent } from "../topics/held-decisions.ts";
-import { decisionEventTitle, type DecisionTitles } from "../topics/decision-titles.ts";
+import type { DecisionTitles } from "../topics/index.ts";
 import { VIEW_HISTORY_DIR, VIEW_PAGE_EXT } from "./constants.ts";
+import type { ViewTopicOperations } from "./ports.ts";
 import type { ViewStrings } from "./i18n.ts";
 import { plainText } from "../text/index.ts";
 
@@ -170,12 +170,15 @@ const VIEW_EVENT_TYPES: ReadonlySet<unknown> = new Set([
  * sessions, injections), and the render's read keeps only these, so it
  * never holds the whole log.
  */
-export function isViewInput(record: StoreRecord): boolean {
+export function isViewInput(
+  record: StoreRecord,
+  topics: Pick<ViewTopicOperations, "isDecisionEvent">,
+): boolean {
   return (
     record.kind !== LOG_EVENT_KIND ||
     VIEW_EVENT_TYPES.has(record.body["event_type"]) ||
     // Topic pages show a held decision's outcome (`topics/held-decisions.ts`).
-    isDecisionEvent(record)
+    topics.isDecisionEvent(record)
   );
 }
 
@@ -275,11 +278,12 @@ function decisionEntryText(
   payload: unknown,
   choiceField: string,
   titles: DecisionTitles,
+  topics: Pick<ViewTopicOperations, "decisionEventTitle">,
 ): string | null {
   const choice = textField(payload, choiceField);
   const fields =
     typeof payload === "object" && payload !== null ? (payload as Record<string, unknown>) : {};
-  const named = decisionEventTitle(fields, titles, false);
+  const named = topics.decisionEventTitle(fields, titles, false);
   const title = named === null || plainText(named) === "" ? null : plainText(named);
   if (choice === null || title === null) return choice;
   return /[?:!.]$/u.test(title) ? `${title} ${choice}` : `${title}: ${choice}`;
@@ -332,6 +336,7 @@ export function viewEntries(
    * was forgotten (removed or tombstoned) is not shown.
    */
   titles: DecisionTitles,
+  topics: Pick<ViewTopicOperations, "decisionEventTitle">,
 ): ViewEntry[] {
   const entries: ViewEntry[] = [];
   const hiddenNotes = historyHiddenNotes(shared);
@@ -362,6 +367,7 @@ export function viewEntries(
         payload,
         type === DECISION_RECORD_EVENT ? "chosen" : "choice",
         titles,
+        topics,
       );
       if (text === null) continue;
       const review = textField(payload, "review_date") ?? undefined;

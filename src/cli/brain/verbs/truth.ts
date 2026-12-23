@@ -110,11 +110,6 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
   // Each operation loads the groups it reads.
   const claimsHandle = (await import("../../../core/claims/index.ts")).openClaims();
 
-  const { parseTimeBounds } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .timeRange();
   try {
     switch (op) {
       case "ingest": {
@@ -290,6 +285,11 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
         // Bounds parse through the shared time-bounds wrapper - the same
         // parser the MCP events operation refuses with - mapped to the
         // INVALID_PARAMS-equivalent exit-2 usage error.
+        const { parseTimeBounds } = await (
+          await import("../../../core/search/index.ts")
+        )
+          .openSearch()
+          .timeRange();
         let sinceMs: number | null;
         let untilMs: number | null;
         try {

@@ -338,7 +338,7 @@ Operations of the module on one vault SHALL NOT change what the module reports f
 
 #### Scenario: Two vaults in one process
 
-- **WHEN** indexing, searches, feedback, catch-up and status reads alternate between two temporary vaults with the same note names, so that every value of the state list is filled
+- **WHEN** indexing, searches, feedback, catch-up and status reads alternate between two temporary vaults with the same note names, so that every value of the state list that can carry a result from one vault to another is filled
 - **THEN** each vault's index, results, learned weights and status reflect only the operations made on it
 
 ### Requirement: Surfaces and stored data stay as they were

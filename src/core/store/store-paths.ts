@@ -368,13 +368,51 @@ export function resolveConfiguredStoreRoot(
 }
 
 /**
+ * This machine as an operation on its store takes it from its caller: the
+ * folders, and what the machine config and the environment say. What a run
+ * can change (it writes the device id on first use, creates the store,
+ * edits the config) is a function, asked at the moment it is needed.
+ */
+export interface MachinePlace {
+  /** The platform, the home folder and the environment every folder is derived from. */
+  readonly dirs: PlatformDirsEnv;
+  /** The machine config. */
+  readonly configPath: string;
+  /** The configured vault, or null. */
+  readonly vault: () => string | null;
+  /** The device id records are written under, made on first use; `""` when the machine has none. */
+  readonly device: () => string;
+  /** The device id as it is recorded, or null. Writes nothing. */
+  readonly recordedDevice: () => string | null;
+  /** The agent records are written under. */
+  readonly agent: () => string;
+  /** The store root of the configured vault, or of `vault` when it is named. */
+  readonly storeLocation: (vault?: string | null) => ResolvedStoreRoot;
+  /** Whether the automatic migration may run, and why it is off when that is no plain opt-out. */
+  readonly autoMigration: () => { readonly enabled: boolean; readonly problem: string | null };
+  /** Whether the legacy tree may leave the vault on its own. */
+  readonly autoLegacyRemoval: () => boolean;
+}
+
+/**
  * What {@link resolveConfiguredStoreRoot} reads by default, as it is now:
- * the environment that names a store, and the stamp of the machine config.
- * Equal answers mean the same store is configured.
+ * the environment that names a store, the stamp of the machine config, and
+ * the vault the environment, a project pointer or the active profile names,
+ * since the default root lies in it. Equal answers mean the same store is
+ * configured.
  */
 export function configuredStoreStamp(): string {
   const path = defaultConfigPath();
-  return `${processDirsEnv().env[STORE_ROOT_ENV] ?? ""}\u0000${path}\u0000${fileStampNow(path) ?? "absent"}`;
+  const config = fileStampNow(path) ?? "absent";
+  // The config's own `vault` key is left out: the stamp of the config covers it.
+  let vault: string;
+  try {
+    vault = resolveVault(path, { discovery: { path, exists: false, data: {} } }) ?? "";
+  } catch {
+    // No working folder to look for a project pointer from: the lookup itself answers for that.
+    vault = "unresolved";
+  }
+  return [processDirsEnv().env[STORE_ROOT_ENV] ?? "", path, config, vault].join("\u0000");
 }
 
 /**
@@ -392,18 +430,43 @@ export function fileStampNow(path: string): string | null {
   }
 }
 
+/** The directory of every store's state, known already: the one an open store was opened with. */
+export interface OpenedStateDirs {
+  readonly storesStateDir: string;
+}
+
+/** Where this machine's store state lies: the platform folders, or the directory itself. */
+export type StateDirs = PlatformDirsEnv | OpenedStateDirs;
+
+/**
+ * The state folders the descriptor `store` was opened with, or `undefined`
+ * for an inspected store, which names none. A device state directory of
+ * another shape than the open gives (`<stores state>/<store id>`) names none
+ * either.
+ */
+export function stateDirsOf(store: {
+  readonly storeId?: string;
+  readonly deviceStateDir?: string;
+}): OpenedStateDirs | undefined {
+  const { deviceStateDir, storeId } = store;
+  if (deviceStateDir === undefined || storeId === undefined) return undefined;
+  const paths = pathsFor(process.platform);
+  return paths.basename(deviceStateDir) === storeId
+    ? { storesStateDir: paths.dirname(deviceStateDir) }
+    : undefined;
+}
+
 /** The device-local directory holding every store's state: `<state base>/open-second-brain/stores`. */
-export function storesStateDir(source: PlatformDirsEnv = processDirsEnv()): string {
+export function storesStateDir(source: StateDirs = processDirsEnv()): string {
+  if ("storesStateDir" in source) return source.storesStateDir;
   return pathsFor(source.platform).join(stateBaseDir(source), APP_DIR_NAME, STORE_STATE_DIR);
 }
 
 /** The device-local state directory of store `storeId`: `<state base>/open-second-brain/stores/<id>`. */
-export function deviceStateDirFor(
-  storeId: string,
-  source: PlatformDirsEnv = processDirsEnv(),
-): string {
+export function deviceStateDirFor(storeId: string, source: StateDirs = processDirsEnv()): string {
   if (!isUlid(storeId)) throw new Error(`store id "${storeId}" is not a ULID`);
-  return pathsFor(source.platform).join(storesStateDir(source), storeId);
+  const platform = "platform" in source ? source.platform : process.platform;
+  return pathsFor(platform).join(storesStateDir(source), storeId);
 }
 
 /**

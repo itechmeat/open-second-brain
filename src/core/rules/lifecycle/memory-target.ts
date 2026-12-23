@@ -136,7 +136,7 @@ export function lifecycleStoreOnly(vault: string, configPath?: string): boolean 
  * write replaces the vault marker; the vault identity guard otherwise.
  */
 export function assertLifecycleWrite(vault: string, configPath?: string): void {
-  if (lifecycleStoreOnly(vault, configPath)) assertStoreContentWrite(vault);
+  if (lifecycleStoreOnly(vault, configPath)) assertStoreContentWrite(vault, configPath);
   else assertVaultIdentityForWrite(vault);
 }
 

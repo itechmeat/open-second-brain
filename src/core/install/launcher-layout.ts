@@ -33,7 +33,7 @@ import {
   isWindows,
   type PlatformDirsEnv,
 } from "../runtime/platform-dirs.ts";
-import { readOwnRegularFile } from "../board/regular-file.ts";
+import { readOwnRegularFile } from "../fs/index.ts";
 import { readSeenFile } from "./installed-version.ts";
 import { underPluginCache } from "./origin.ts";
 

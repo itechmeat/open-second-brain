@@ -31,9 +31,8 @@ import { join } from "node:path";
 
 import { isToolResponseError } from "../src/core/brain/tool-outcome.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
-import { detectHookRuntime, isArtifactToolName } from "./lib/detect.ts";
-import { postWriteNudge, postWriteReminder } from "./lib/messages.ts";
-import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
+import { detectHookRuntimeOnDemand, isArtifactToolName } from "./lib/detect.ts";
+import { postWriteNudge, postWriteReminder, SHORT_CONTEXT_CHARS } from "./lib/messages.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 
 /** Markers older than this are pruned opportunistically. */
@@ -105,7 +104,7 @@ async function main(): Promise<void> {
   if (isToolResponseError(payload.tool_response)) return;
 
   const filePath = extractFilePath(payload.tool_input);
-  const runtime = detectHookRuntime(payload);
+  const runtime = await detectHookRuntimeOnDemand(payload);
 
   // Session cadence (token-diet, t_9cc4f400): the full reminder
   // teaches the contract once per session; afterwards a <= 200-char
@@ -121,10 +120,14 @@ async function main(): Promise<void> {
 
   const text = steadyState ? postWriteNudge() : postWriteReminder({ toolName, filePath, runtime });
 
+  const additionalContext =
+    text.length <= SHORT_CONTEXT_CHARS
+      ? text
+      : (await import("./lib/host-context-ceiling.ts")).fitHostContextFor(payload, text);
   const out = {
     hookSpecificOutput: {
       hookEventName: "PostToolUse",
-      additionalContext: fitHostContextFor(payload, text),
+      additionalContext,
     },
   };
   process.stdout.write(JSON.stringify(out) + "\n");

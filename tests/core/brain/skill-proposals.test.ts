@@ -8,8 +8,10 @@ import { appendContinuityRecord } from "../../../src/core/audit/continuity/store
 import {
   procedurePath,
   skillProposalAcceptedPath,
+  skillProposalPendingPath,
   skillProposalRejectedPath,
 } from "../../../src/core/brain/paths.ts";
+import { parseFrontmatter, writeFrontmatterAtomic } from "../../../src/core/vault.ts";
 import { proposalWatermarkPath } from "../../../src/core/state/machine-state-paths.ts";
 import {
   acceptSkillProposal,
@@ -166,6 +168,18 @@ describe("skill proposal learning", () => {
     expect(existsSync(skillProposalAcceptedPath(vault, target!.slug))).toBe(true);
     expect(existsSync(procedurePath(vault, target!.slug))).toBe(true);
     expect(listPendingSkillProposals(vault).some((item) => item.slug === target!.slug)).toBe(false);
+  });
+
+  test("the procedure of a reserved proposal is reserved", () => {
+    seedCorePatterns(vault);
+    learnSkillProposals(vault, { now: new Date("2026-06-01T12:00:00Z"), minSupport: 3 });
+    const { slug } = listPendingSkillProposals(vault)[0]!;
+    const path = skillProposalPendingPath(vault, slug);
+    const [meta, body] = parseFrontmatter(path);
+    writeFrontmatterAtomic(path, { ...meta, access: "secret" }, body, { overwrite: true });
+    const accepted = acceptSkillProposal(vault, slug, SNAPSHOT_GATE);
+    expect(parseFrontmatter(accepted.proposalPath)[0]["access"]).toBe("secret");
+    expect(parseFrontmatter(accepted.procedurePath!)[0]["visibility"]).toEqual(["private"]);
   });
 
   test("reject moves proposal and prevents unchanged reappearance", () => {

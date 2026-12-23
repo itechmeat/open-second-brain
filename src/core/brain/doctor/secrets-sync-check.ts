@@ -24,9 +24,9 @@ import {
   formatAttestationKeysSyncExposure,
   formatAttestationWrappedKeysSyncExposure,
   formatSecretsSyncExposure,
+  isEnvelopeBytes,
   secretsSyncExposure,
-} from "../secrets/sync-exposure.ts";
-import { isEnvelopeBytes } from "../secrets/envelope.ts";
+} from "../secrets/index.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 

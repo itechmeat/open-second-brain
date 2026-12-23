@@ -40,6 +40,22 @@ export const CUTS_PATH = `${BOUNDARIES_DIR}/cycle-cuts.jsonl`;
 /** Files under `boundaries/` other capabilities define, besides `recorded.txt` and the baseline. */
 export const OTHER_DATA_FILES: ReadonlyArray<string> = [CUTS_PATH];
 
+/** The directory of the lists of the callers. */
+export const CALLERS_DIR = `${BOUNDARIES_DIR}/callers`;
+/** The extension of the list of a caller. */
+export const CALLER_LIST_SUFFIX = ".txt";
+/** The loads the gate cannot follow and the edges between callers. */
+export const CALLER_LOADS_PATH = `${CALLERS_DIR}/loads.jsonl`;
+
+/** Whether a path has the form of a file of the lists of the callers. */
+export function isCallerListPath(path: string): boolean {
+  if (path === CALLER_LOADS_PATH) return true;
+  const prefix = `${CALLERS_DIR}/`;
+  if (!path.startsWith(prefix) || !path.endsWith(CALLER_LIST_SUFFIX)) return false;
+  const name = path.slice(prefix.length, -CALLER_LIST_SUFFIX.length);
+  return name !== "" && !name.includes("/");
+}
+
 /** The text of a file with each CRLF read as LF, or `null` when it holds a bare carriage return. */
 export function normaliseText(raw: string): string | null {
   const text = raw.split(CRLF).join(LINE_FEED);
@@ -177,7 +193,9 @@ export function parseStore(
   const unknownFiles: string[] = [];
   const baselinePrefix = `${BASELINE_DIR}/`;
   for (const [path, text] of [...raw].toSorted(([a], [b]) => compareCodeUnits(a, b))) {
-    if (path === RECORDED_PATH || OTHER_DATA_FILES.includes(path)) continue;
+    if (path === RECORDED_PATH || OTHER_DATA_FILES.includes(path) || isCallerListPath(path)) {
+      continue;
+    }
     if (path.startsWith(baselinePrefix) && path.endsWith(BASELINE_SUFFIX)) {
       baselineFiles.push(
         readBaselineFile(path, path.slice(baselinePrefix.length).split("/"), text),

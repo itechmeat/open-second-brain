@@ -25,16 +25,34 @@
  * file because they are tiny and called by every verb.
  */
 
+import type { DreamStatusOperations } from "../../core/dream/index.ts";
 import {
   defaultConfigPath,
   resolveAgentName,
   resolveTimezone,
   resolveVault,
+  MAINTENANCE_CUSTOM_TASKS_CONFIG_KEY,
+  MAINTENANCE_CUSTOM_TASKS_ENV,
+  machinePlace,
+  resolveMaintenanceCustomTasksSwitch,
+  resolveMaintenanceEmbeddings,
 } from "../../core/config.ts";
 import { formatLocalTimestamp } from "../../core/brain/present-time.ts";
-import { isoSecond } from "../../core/brain/time.ts";
+import { isoSecondAt } from "../../core/paths/index.ts";
 import { noVaultRoot } from "../../core/runtime/platform-dirs.ts";
 import { servedVault, configuredVaultMissing } from "../../core/store/store-only.ts";
+import type {
+  EntityAliasVerdictPort,
+  SemanticHealthPolicy,
+  DoctorReadsPort,
+  DoctorRepairPort,
+  DoctorDreamPort,
+  DoctorMigrationPort,
+  DoctorBoardPort,
+  DoctorTopicsPort,
+  DoctorViewPort,
+  DoctorUpkeepPort,
+} from "../../core/brain/doctor/index.ts";
 import type { PolicyGroupName, PolicyGroupsOf } from "../../core/brain/policy/index.ts";
 import type {
   SessionSubmitPolicy,
@@ -57,10 +75,21 @@ import type {
 } from "../../core/brain/notes/index.ts";
 import type { MarkerGrammarPort } from "../../core/brain/text/neutralize-markdown.ts";
 import type { IntakeReviewPort } from "../../core/sources/intake/intake-reach.ts";
-import type { PageLintPolicy } from "../../core/upkeep/page-lint.ts";
-import type { StagedSignalsPort } from "../../core/upkeep/dead-letter-recovery.ts";
-import type { MergedLinkPolicy } from "../../core/upkeep/lint-consolidate.ts";
-import type { PageMergePolicy } from "../../core/upkeep/page-dedup.ts";
+import type {
+  PageLintPolicy,
+  StagedSignalsPort,
+  MaintenanceCollectPolicy,
+  CustomTaskSettingsPort,
+  DeadLetterPort,
+  DedupVerdictPort,
+  HygieneApplyPort,
+  HygieneScanPort,
+  PayloadReferencesPort,
+  StoreMemoryPort,
+  LaneTaskBuildOptions,
+  PageMergePolicy,
+} from "../../core/upkeep/index.ts";
+import type { SnapshotHygieneScan } from "../../core/brain/temporal/operator-snapshot.ts";
 import type {
   BankExportPolicy,
   BankImportPolicy,
@@ -72,7 +101,7 @@ import type {
   SourceReadPort,
 } from "../../core/brain/portability/index.ts";
 import type { BacklinkIndexPort, OrphanSessionPort } from "../../core/brain/link-graph/index.ts";
-import type { RuleCallerPort } from "../../core/rules/index.ts";
+import type { RuleCallerPort, RulesDreamScanGroup } from "../../core/rules/index.ts";
 
 import { CliError, parseFlags, type FlagsSchema } from "../argparse.ts";
 import {
@@ -286,7 +315,7 @@ export function upgradeRenderers(): Promise<typeof import("./upgrade-render.ts")
 export function localTimeFields(configPath: string | null): Record<string, string> {
   const tz = resolveTimezone(configPath ?? undefined);
   if (tz === null) return {};
-  return { timezone: tz, local_time: formatLocalTimestamp(isoSecond(new Date()), tz) };
+  return { timezone: tz, local_time: formatLocalTimestamp(isoSecondAt({ nowMs: Date.now() }), tz) };
 }
 
 /**
@@ -382,16 +411,25 @@ export async function openLoopOperations(): Promise<
   };
 }
 
-/** The merge chain walk and its failure class the merged link pass reads. */
-export async function mergedLinkOperations(): Promise<MergedLinkPolicy> {
+/** The merge chain, the preference pages and the folder pages the duplicate and lint scans read. */
+export async function mergedLinkOperations(): Promise<MaintenanceCollectPolicy> {
   const notes = await (
     await import("../../core/brain/notes/index.ts")
   )
     .openNotes()
     .groups("pageIds");
+  const rules = await (
+    await import("../../core/rules/index.ts")
+  )
+    .openRules()
+    .groups("preferencePages", "pages");
   return {
     MergeChainError: notes.MergeChainError,
     resolveCanonicalId: notes.resolveCanonicalId,
+    memoryFolderPages: rules.memoryFolderPages,
+    preferencesStoreOnly: rules.preferencesStoreOnly,
+    rewriteStorePreference: rules.rewriteStorePreference,
+    storePreferencePages: rules.storePreferencePages,
   };
 }
 
@@ -453,21 +491,63 @@ export async function noteLifecycleOperations(): Promise<
   };
 }
 
-/** The record views, the notes operations and the link graph operations the doctor pass reads. */
+/** What a pass and a repair of the doctor read of the store migration. */
+async function doctorMigrationReads(): Promise<DoctorMigrationPort> {
+  const migration = await (
+    await import("../../core/store-migration/index.ts")
+  )
+    .openStoreMigration()
+    .groups("diagnostics", "report", "sizes");
+  return migration;
+}
+
+/**
+ * What the doctor pass reads from other modules: the diagnostic groups of
+ * the settings, the rules, the claims and the search index, three groups of
+ * upkeep, the reads of the store migration, the record views, the notes
+ * operations and the link graph operations. The work of the queue is
+ * registered, the topics before the board.
+ */
 export async function doctorReadOperations(): Promise<
-  BasenameReadPolicy &
+  DoctorReadsPort &
+    DoctorUpkeepPort &
+    DoctorMigrationPort &
+    BasenameReadPolicy &
     RetiredReadPolicy &
     NotesRecordReadsGroup &
     Pick<NotesPageIdsGroup, "pageIdToPath" | "reportMergeChain"> &
     MarkerGrammarPort &
     BacklinkIndexPort &
-    OrphanSessionPort
+    OrphanSessionPort &
+    StoreMemoryPort &
+    PayloadReferencesPort &
+    RulesDreamScanGroup &
+    DoctorDreamPort &
+    DoctorTopicsPort &
+    DreamStatusOperations["decisions"] &
+    DreamStatusOperations["settings"] &
+    DoctorViewPort &
+    DoctorBoardPort
 > {
+  const { openDream } = await import("../../core/dream/index.ts");
+  const { openTopics } = await import("../../core/topics/index.ts");
+  // The reads of the dream come first: their file of the rollups registers its
+  // operation, which an executor is offered before those of the topics.
+  const dreamReads = await openDream().diagnostics();
+  const topics = openTopics();
+  await (await topics.work()).registerTopicWork();
+  const titles = await topics.titles();
+  const role = await topics.viewWriter();
+  const { openBoard } = await import("../../core/board/index.ts");
+  const board = await openBoard().groups("names", "health");
+  const view = await (await import("../../core/view/index.ts")).openView().writerFacts();
+  await import("../../core/maintenance/board-dream-work.ts");
+  const dream = await (await openDream().operations()).loadDreamStatusOperations();
   const rules = await (
     await import("../../core/rules/index.ts")
   )
     .openRules()
-    .groups("pages", "pageRecords", "preferences", "signals");
+    .groups("diagnosticReads", "dreamScan", "pages", "pageRecords", "preferences", "signals");
   const links = await (
     await import("../../core/brain/link-graph/index.ts")
   )
@@ -478,14 +558,52 @@ export async function doctorReadOperations(): Promise<
   )
     .openNotes()
     .groups("markers", "pageIds", "recordReads");
+  const claims = await (await import("../../core/claims/index.ts")).openClaims().diagnosticReads();
+  const search = await (await import("../../core/search/index.ts")).openSearch().diagnostics();
+  const settings = await (
+    await import("../../core/brain/policy/index.ts")
+  )
+    .openPolicy({ vault: null, configPath: "unused" })
+    .diagnosticSettings();
+  const upkeep = await (
+    await import("../../core/upkeep/index.ts")
+  )
+    .openUpkeep()
+    .groups("payloads", "staleDependencies", "storageSizes");
+  const migration = await doctorMigrationReads();
   return {
+    ...dreamReads,
+    ...titles,
+    ...migration,
+    ...settings,
+    ...rules,
+    ...claims,
+    ...search,
+    ...upkeep,
+    VIEW_WRITER_KINDS: role.VIEW_WRITER_KINDS,
+    foldViewWriter: role.foldViewWriter,
+    chooseBoardFamilyNames: board.chooseBoardFamilyNames,
+    entryTaking: board.entryTaking,
+    captureHealth: board.captureHealth,
+    VIEW_PASS_KIND: view.VIEW_PASS_KIND,
+    VIEW_RENDER_KIND: view.VIEW_RENDER_KIND,
+    VIEW_WRITER_HERE_COMMAND: view.VIEW_WRITER_HERE_COMMAND,
+    VIEW_WRITER_SILENCE_DAYS: view.VIEW_WRITER_SILENCE_DAYS,
+    VIEW_WRITER_SILENCE_MS: view.VIEW_WRITER_SILENCE_MS,
     storeRecordPages: rules.storeRecordPages,
     UNSTAGED_STATES: rules.UNSTAGED_STATES,
     storeRetiredRecords: rules.storeRetiredRecords,
     parseRetired: rules.parseRetired,
     storePagesIn: rules.storePagesIn,
+    memoryFromStore: rules.memoryFromStore,
+    resolveVault,
     storeMemoryRead: rules.storeMemoryRead,
     parseSignal: rules.parseSignal,
+    buildChainLookup: rules.buildChainLookup,
+    legacyMemoryPage: rules.legacyMemoryPage,
+    parsePreferenceMeta: rules.parsePreferenceMeta,
+    parseSignalPage: rules.parseSignalPage,
+    storeMemoryPages: rules.storeMemoryPages,
     buildBacklinkIndex: links.buildBacklinkIndex,
     ORPHAN_SESSION_SITE: links.ORPHAN_SESSION_SITE,
     collectKnownSessionIds: links.collectKnownSessionIds,
@@ -496,6 +614,36 @@ export async function doctorReadOperations(): Promise<
     pageIdToPath: notes.pageIdToPath,
     reportMergeChain: notes.reportMergeChain,
     markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR,
+    decisionModelModeFor: dream.decisions.decisionModelModeFor,
+    decisionThresholdsPathFor: dream.decisions.decisionThresholdsPathFor,
+    mayShareRecord: dream.decisions.mayShareRecord,
+    resolveDecisionModelConfig: dream.decisions.resolveDecisionModelConfig,
+    loadBrainConfig: dream.settings.loadBrainConfig,
+  };
+}
+
+/** What a repair and a remediation take beyond the pass: the rule writers and the repair codes. */
+export async function doctorRepairOperations(): Promise<DoctorRepairPort> {
+  const work = await (await import("../../core/rules/index.ts")).openRules().diagnosticWork();
+  const signals = await (
+    await import("../../core/brain/policy/index.ts")
+  )
+    .openPolicy({ vault: null, configPath: "unused" })
+    .diagnosticSignals();
+  return {
+    storePreferenceRecords: work.storePreferenceRecords,
+    memoryFromStore: work.memoryFromStore,
+    storeMemoryPageAt: work.storeMemoryPageAt,
+    routePreferencePage: work.routePreferencePage,
+    preferenceLockTarget: work.preferenceLockTarget,
+    preferencesStoreOnly: work.preferencesStoreOnly,
+    loadPreference: work.loadPreference,
+    parsePreference: work.parsePreference,
+    preferencePrivacy: work.preferencePrivacy,
+    preferenceStoreRecords: work.preferenceStoreRecords,
+    storeFieldsOf: work.storeFieldsOf,
+    REPAIR_CODE: signals.REPAIR_CODE,
+    resolveSignal: signals.resolveSignal,
   };
 }
 
@@ -519,7 +667,13 @@ export async function pageLintOperations(): Promise<PageLintPolicy> {
   )
     .openNotes()
     .groups("artifacts", "pageIds", "recordReads");
+  const claims = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("schemaPack");
   return {
+    loadSchemaPack: claims.loadSchemaPack,
     storeRecordPages: rules.storeRecordPages,
     UNSTAGED_STATES: rules.UNSTAGED_STATES,
     collectAllBasenames: notes.collectAllBasenames,
@@ -553,13 +707,18 @@ export async function pendingSignalReads(): Promise<PendingSignalReads> {
 }
 
 /** The listing of the staged signals and the signal readers it takes, for the dead letters. */
-export async function stagedSignalOperations(): Promise<StagedSignalsPort> {
+export async function stagedSignalOperations(): Promise<StagedSignalsPort & DeadLetterPort> {
+  const rules = await (
+    await import("../../core/rules/index.ts")
+  )
+    .openRules()
+    .groups("upkeepRecovery");
   const { listPendingLane } = await (
     await import("../../core/brain/notes/index.ts")
   )
     .openNotes()
     .pending();
-  return { ...(await pendingSignalReads()), listPendingLane };
+  return { ...rules, ...(await pendingSignalReads()), listPendingLane };
 }
 
 /** The ledger append an applied or rejected page of the queue reads. */
@@ -756,4 +915,133 @@ export async function packStampOperations(): Promise<PackStampReads> {
   const policy = await policyGroups("settingReads");
   const rules = await (await import("../../core/rules/index.ts")).openRules().groups("recordReads");
   return { ...policy, listPreferenceFiles: rules.listPreferenceFiles };
+}
+
+/** What a hygiene scan reads of the rules and the claims. */
+export async function hygieneScanOperations(): Promise<HygieneScanPort> {
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("upkeepScan");
+  const claims = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("upkeepScan");
+  return { ...rules, ...claims };
+}
+
+/** The hygiene scan of an operator snapshot, bound to its operations. */
+export async function snapshotHygieneScan(): Promise<SnapshotHygieneScan> {
+  const operations = await hygieneScanOperations();
+  const { runHygieneScan } = await (
+    await import("../../core/upkeep/index.ts")
+  )
+    .openUpkeep()
+    .hygieneScan();
+  return (vault, options) => runHygieneScan(vault, { ...options, operations });
+}
+
+/** What the application of a hygiene plan calls beside the policy of its writes. */
+export async function hygieneApplyOperations(): Promise<HygieneApplyPort> {
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("upkeepWork");
+  const claims = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("ledger", "upkeepReads");
+  return {
+    ...rules,
+    appendClaimEvent: claims.appendClaimEvent,
+    buildEntityIndex: claims.buildEntityIndex,
+    normalizeEntityName: claims.normalizeEntityName,
+  };
+}
+
+/** What the semantic report reads when no pass runs. */
+export async function semanticHealthOperations(): Promise<SemanticHealthPolicy> {
+  const settings = await (
+    await import("../../core/brain/policy/index.ts")
+  )
+    .openPolicy({ vault: null, configPath: "unused" })
+    .diagnosticSettings();
+  const rules = await (await import("../../core/rules/index.ts")).openRules().diagnosticReads();
+  const search = await (await import("../../core/search/index.ts")).openSearch().diagnostics();
+  return { ...settings, ...rules, extractEntities: search.extractEntities };
+}
+
+/** The operations of the decision model a verdict on duplicates calls. */
+const decisionOperations: DedupVerdictPort["decisionOperations"] = async () => {
+  const decisions = await import("../../core/decision-model/index.ts");
+  return decisions.openDecisionModel().groups("advisory", "questions", "verdicts");
+};
+
+/** What the verdicts on duplicates read; the decision operations load only for a pair to judge. */
+export function dedupVerdictOperations(scan: HygieneScanPort): DedupVerdictPort {
+  return {
+    memoryFromStore: scan.memoryFromStore,
+    parsePreference: scan.parsePreference,
+    parsePreferenceMeta: scan.parsePreferenceMeta,
+    storePagesIn: scan.storePagesIn,
+    decisionOperations,
+  };
+}
+
+/** What the verdicts on alias candidates read; the decision operations load only for a candidate. */
+export function entityAliasVerdictOperations(
+  reads: Omit<EntityAliasVerdictPort, "decisionOperations">,
+): EntityAliasVerdictPort {
+  return {
+    ENTITY_STATUS_SCOPE: reads.ENTITY_STATUS_SCOPE,
+    buildEntityIndex: reads.buildEntityIndex,
+    decisionOperations,
+    entityLexicalAliasCandidates: reads.entityLexicalAliasCandidates,
+    entityStatusInScope: reads.entityStatusInScope,
+    resolveEntitySemanticDedupConfig: reads.resolveEntitySemanticDedupConfig,
+  };
+}
+
+/** The switch of the custom maintenance tasks, read from the configuration. */
+export const customTaskSettings: CustomTaskSettingsPort = {
+  MAINTENANCE_CUSTOM_TASKS_CONFIG_KEY,
+  MAINTENANCE_CUSTOM_TASKS_ENV,
+  resolveMaintenanceCustomTasksSwitch,
+};
+
+/** What the tasks of the maintenance lane take from their caller, bound to `configPath`. */
+export async function laneTaskOperations(
+  configPath: string,
+): Promise<
+  Pick<
+    LaneTaskBuildOptions,
+    | "agentHost"
+    | "customTaskRunner"
+    | "customTaskSettings"
+    | "maintenanceEmbeddings"
+    | "relinkOperations"
+    | "newSnapshotGate"
+    | "dreamProcess"
+    | "place"
+  >
+> {
+  const claims = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("upkeepReads", "extraction");
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("signals");
+  const { AGENT_PROGRAMS } = await import("../../core/runtime/run-program.ts");
+  const { RUNNING_PROCESS } = await import("../../core/runtime/process-alive.ts");
+  const { createCustomTaskRunner } = await import("../../core/runtime/custom-task-host.ts");
+  const { oneRecoveryPointGate } = await import("../../core/snapshots/snapshot-gate.ts");
+  return {
+    agentHost: AGENT_PROGRAMS,
+    dreamProcess: RUNNING_PROCESS,
+    place: machinePlace(configPath),
+    customTaskRunner: createCustomTaskRunner,
+    customTaskSettings,
+    maintenanceEmbeddings: resolveMaintenanceEmbeddings,
+    relinkOperations: {
+      ...claims,
+      parseSignal: rules.parseSignal,
+    },
+    newSnapshotGate: () => oneRecoveryPointGate(() => ({ configPath })),
+  };
 }

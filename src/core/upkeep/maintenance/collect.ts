@@ -17,26 +17,25 @@
  * thin report because a scan refused.
  */
 
-import { requirePolicyOperations } from "../../paths/index.ts";
+import { MissingOperationError, requirePolicyOperations } from "../../paths/index.ts";
 import {
   lintConsolidate,
-  MERGED_LINK_POLICY_MEMBERS,
-  type MergedLinkPolicy,
+  LINT_CONSOLIDATE_POLICY_MEMBERS,
+  type LintConsolidatePolicy,
 } from "../lint-consolidate.ts";
 import { findDuplicateCandidates } from "../page-dedup.ts";
-import { computeTokenFootprint } from "../../audit/token-footprint.ts";
+import type { PageDuplicatesPort } from "../ports.ts";
+import { vaultRelative } from "../../path-safety.ts";
+import { computeTokenFootprint, type FootprintStorePages } from "../../audit/token-footprint.ts";
 import { scoreActions, type ActionItem } from "./action-scorer.ts";
 
 import type {
   MaintenanceCollectError,
   MaintenanceCollectSignal,
   OperatorSummaryMaintenance,
-} from "../../rules/trust/maintenance-action.ts";
+} from "../../rules/index.ts";
 
-export type {
-  MaintenanceCollectError,
-  MaintenanceCollectSignal,
-} from "../../rules/trust/maintenance-action.ts";
+export type { MaintenanceCollectError, MaintenanceCollectSignal } from "../../rules/index.ts";
 
 /**
  * The same failure with a closed message: the scan name plus the errno
@@ -52,9 +51,18 @@ export function closedCollectError(error: MaintenanceCollectError): MaintenanceC
   };
 }
 
+/** What the duplicate and lint scans of a collection read from their caller. */
+export type MaintenanceCollectPolicy = LintConsolidatePolicy & PageDuplicatesPort;
+
+/** The members of {@link MaintenanceCollectPolicy}, asked for by name before the first scan. */
+export const MAINTENANCE_COLLECT_POLICY_MEMBERS = Object.freeze([
+  ...LINT_CONSOLIDATE_POLICY_MEMBERS,
+  "memoryFolderPages",
+] as const satisfies ReadonlyArray<keyof MaintenanceCollectPolicy>);
+
 export interface CollectMaintenanceActionsOptions {
-  /** The merge chain operations the lint scan reads from its caller. */
-  readonly policy: MergedLinkPolicy;
+  /** The operations the duplicate and lint scans read from their caller. */
+  readonly policy: MaintenanceCollectPolicy;
   /**
    * Observes each per-signal collection failure as it is absorbed. The scan
    * stays fail-soft either way; the doctor, digest and operator-summary
@@ -65,7 +73,7 @@ export interface CollectMaintenanceActionsOptions {
    */
   readonly onError?: (error: MaintenanceCollectError) => void;
   /** The store pages that would sit in one legacy folder; supplied by the caller. */
-  readonly storePagesIn: (vault: string, dir: string) => ReadonlyArray<{ readonly text: string }>;
+  readonly storePagesIn: FootprintStorePages;
   /**
    * Whether the caller may see an artifact reference - a page id, a
    * vault-relative path, or a wikilink-spelled one; the same grammar
@@ -79,7 +87,8 @@ export interface CollectMaintenanceActionsOptions {
    * fewer actions (or none) while visible lower-ranked ones existed, a
    * shortfall that itself hinted at withheld rows. Omitted, every
    * candidate is ranked and the output is byte-identical to the plain
-   * call.
+   * call. Below local reach the token footprint measures
+   * only the pages it keeps.
    */
   readonly visible?: (ref: string | null | undefined) => boolean;
   /**
@@ -102,6 +111,7 @@ function collectSignal<T>(
   try {
     return run();
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     const code = (err as NodeJS.ErrnoException | null)?.code;
     onError({
       signal,
@@ -117,17 +127,32 @@ export function collectMaintenanceActions(
   opts: CollectMaintenanceActionsOptions,
 ): ReadonlyArray<ActionItem> {
   // Each scan below is fail-soft: a missing operation refuses the call instead.
-  requirePolicyOperations(opts?.policy, MERGED_LINK_POLICY_MEMBERS, "collectMaintenanceActions");
+  requirePolicyOperations(
+    opts?.policy,
+    MAINTENANCE_COLLECT_POLICY_MEMBERS,
+    "collectMaintenanceActions",
+  );
+  requirePolicyOperations(opts, ["storePagesIn"], "collectMaintenanceActions");
   const onError = opts.onError ?? (() => {});
   // An omitted predicate sees everything: the fallback keeps an
   // unscoped call's output byte-identical to the pre-predicate shape.
   const visible = opts.visible ?? (() => true);
+  // The file as well as the id it claims: two files may claim one id, and
+  // only one of them be the caller's to see.
+  // Below local reach only: at local reach the footprint and the groups are
+  // those of the whole brain, the owner gate on included.
+  const bounded = opts.withholdsPrivate === true && opts.visible !== undefined;
+  const pageVisible = (path: string): boolean => !bounded || visible(vaultRelative(path, vault));
   let dedupCandidates: Array<{ canonicalId: string; secondaryCount: number }> = [];
   let staleByLifecycle: Array<{ id: string; ageDays: number }> = [];
   let brokenLinks: Array<{ path: string; from: string }> = [];
   let tokenFootprint: { total: number; warnThreshold: number } | undefined;
 
-  const dedup = collectSignal("dedup", onError, () => findDuplicateCandidates(vault));
+  const dedup = collectSignal("dedup", onError, () =>
+    // Bounded before the pages are grouped: a page the caller may not see
+    // may be the oldest of a group whose other members it may.
+    findDuplicateCandidates(vault, opts.policy, pageVisible),
+  );
   if (dedup !== undefined) {
     dedupCandidates = dedup.candidates
       // A hidden canonical drops the whole row: its id is the row's
@@ -146,7 +171,7 @@ export function collectMaintenanceActions(
   );
   if (lint !== undefined) {
     staleByLifecycle = lint.demotions
-      .filter((d) => visible(d.id))
+      .filter((d) => visible(d.id) && pageVisible(d.path))
       .map((d) => ({
         id: d.id,
         ageDays: d.ageDays,
@@ -160,6 +185,7 @@ export function collectMaintenanceActions(
   const footprint = collectSignal("token-footprint", onError, () =>
     computeTokenFootprint(vault, {
       withholdsPrivate: opts.withholdsPrivate === true,
+      ...(bounded ? { pageVisible } : {}),
       storePagesIn: opts.storePagesIn,
     }),
   );
@@ -185,8 +211,10 @@ export function collectMaintenanceActions(
  * summary. The summary absorbs a failed collection, so a missing
  * operation is refused here.
  */
-export function operatorSummaryMaintenance(policy: MergedLinkPolicy): OperatorSummaryMaintenance {
-  requirePolicyOperations(policy, MERGED_LINK_POLICY_MEMBERS, "operatorSummaryMaintenance");
+export function operatorSummaryMaintenance(
+  policy: MaintenanceCollectPolicy,
+): OperatorSummaryMaintenance {
+  requirePolicyOperations(policy, MAINTENANCE_COLLECT_POLICY_MEMBERS, "operatorSummaryMaintenance");
   return Object.freeze({
     collect: (vault, opts) => collectMaintenanceActions(vault, { ...opts, policy }),
     closedError: closedCollectError,

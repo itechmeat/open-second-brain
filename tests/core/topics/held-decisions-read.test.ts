@@ -13,12 +13,12 @@ import { join } from "node:path";
 import { dreamAnswered } from "../../helpers/closed-answers.ts";
 import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
-import { runTopicShowWithPage } from "../../../src/core/view/topic-show.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { lowestTopicBar } from "../../helpers/topic-bar.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import type { Fleet, Machine } from "../store-migration/fixtures/fleet.ts";
 import { callTool, serverIn, switchedMachine } from "./fixtures/record-project.ts";
+import { runTopicShowWithPage } from "../../helpers/view-topics.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 

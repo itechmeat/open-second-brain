@@ -30,6 +30,7 @@ import {
   makeMigrationBench,
   type MigrationBench,
 } from "../store-migration/fixtures/migration-env.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 describe("a start's worker on its claim", () => {
   test("a hand-over that fails after the worker started leaves the claim", () => {
@@ -71,52 +72,63 @@ describe("the start that spawned a worker sees it exit", () => {
 
   /** A start's claim, handed to worker `pid`. */
   function handed(pid: number): string {
-    const token = claimAutoMigrationLock(bench.vault, new Date(), {
+    const token = claimAutoMigrationLock(bench.vault, migrationSite(), new Date(), {
       judge: AUTO_MIGRATION_LOCK_JUDGE.cheap,
     });
     expect(token).not.toBeNull();
-    expect(handAutoMigrationLock(bench.vault, token!, pid, null)).toBe(true);
+    expect(handAutoMigrationLock(bench.vault, migrationSite(), token!, pid, null)).toBe(true);
     return token!;
   }
 
   test("a worker that never confirmed its claim: recorded with its exit, the claim removed", () => {
     const token = handed(4242);
-    writeFileSync(autoMigrationWorkerLogPath(bench.vault), "boom\n");
+    writeFileSync(autoMigrationWorkerLogPath(bench.vault, migrationSite()), "boom\n");
 
-    expect(settleExitedAutoMigrationWorker(bench.vault, token, 4242, "exit code 127")).toBe(true);
+    expect(
+      settleExitedAutoMigrationWorker(bench.vault, migrationSite(), token, 4242, "exit code 127"),
+    ).toBe(true);
 
-    const failure = readAutoMigrationFailure(bench.vault);
+    const failure = readAutoMigrationFailure(bench.vault, migrationSite());
     expect(failure!.error).toContain("exited before it started (exit code 127)");
     expect(failure!.error).toContain("its error output: boom");
-    expect(existsSync(autoMigrationLockPath(bench.vault))).toBe(false);
+    expect(existsSync(autoMigrationLockPath(bench.vault, migrationSite()))).toBe(false);
   });
 
   test("a worker that confirmed its claim: nothing is recorded, the claim is its own", () => {
     const token = handed(4242);
-    expect(handAutoMigrationLock(bench.vault, token, 4242, null, true)).toBe(true);
+    expect(handAutoMigrationLock(bench.vault, migrationSite(), token, 4242, null, true)).toBe(true);
 
-    expect(settleExitedAutoMigrationWorker(bench.vault, token, 4242, "exit code 0")).toBe(false);
+    expect(
+      settleExitedAutoMigrationWorker(bench.vault, migrationSite(), token, 4242, "exit code 0"),
+    ).toBe(false);
 
-    expect(readAutoMigrationFailure(bench.vault)).toBeNull();
-    expect(existsSync(autoMigrationLockPath(bench.vault))).toBe(true);
+    expect(readAutoMigrationFailure(bench.vault, migrationSite())).toBeNull();
+    expect(existsSync(autoMigrationLockPath(bench.vault, migrationSite()))).toBe(true);
   });
 
   test("a parent's late hand-over keeps the worker's confirmation", () => {
     const token = handed(4242);
-    expect(handAutoMigrationLock(bench.vault, token, 4242, null, true)).toBe(true);
-    expect(handAutoMigrationLock(bench.vault, token, 4242, null)).toBe(true);
+    expect(handAutoMigrationLock(bench.vault, migrationSite(), token, 4242, null, true)).toBe(true);
+    expect(handAutoMigrationLock(bench.vault, migrationSite(), token, 4242, null)).toBe(true);
 
-    expect(settleExitedAutoMigrationWorker(bench.vault, token, 4242, "exit code 0")).toBe(false);
+    expect(
+      settleExitedAutoMigrationWorker(bench.vault, migrationSite(), token, 4242, "exit code 0"),
+    ).toBe(false);
   });
 
   test("a spawn failure is recorded with its error under the start's claim", () => {
-    const token = claimAutoMigrationLock(bench.vault, new Date(), {
+    const token = claimAutoMigrationLock(bench.vault, migrationSite(), new Date(), {
       judge: AUTO_MIGRATION_LOCK_JUDGE.cheap,
     });
-    recordAutoMigrationSpawnFailure(bench.vault, "ENOENT: no such file", new Date());
-    releaseAutoMigrationLock(bench.vault, token!);
+    recordAutoMigrationSpawnFailure(
+      bench.vault,
+      migrationSite(),
+      "ENOENT: no such file",
+      new Date(),
+    );
+    releaseAutoMigrationLock(bench.vault, migrationSite(), token!);
 
-    const failure = readAutoMigrationFailure(bench.vault);
+    const failure = readAutoMigrationFailure(bench.vault, migrationSite());
     expect(failure!.error).toBe(
       "the automatic migration worker could not be started: ENOENT: no such file",
     );
@@ -137,8 +149,8 @@ describe("a start never waits for the claim's mutex", () => {
   });
 
   test("a busy mutex: the start claims nothing", () => {
-    mkdirSync(dirname(autoMigrationLockPath(bench.vault)), { recursive: true });
-    const release = acquireDirLock(autoMigrationLockPath(bench.vault), {
+    mkdirSync(dirname(autoMigrationLockPath(bench.vault, migrationSite())), { recursive: true });
+    const release = acquireDirLock(autoMigrationLockPath(bench.vault, migrationSite()), {
       staleMs: 60_000,
       budgetMs: 1000,
       label: "test",
@@ -146,13 +158,17 @@ describe("a start never waits for the claim's mutex", () => {
     });
     try {
       expect(
-        claimAutoMigrationLock(bench.vault, new Date(), { judge: AUTO_MIGRATION_LOCK_JUDGE.cheap }),
+        claimAutoMigrationLock(bench.vault, migrationSite(), new Date(), {
+          judge: AUTO_MIGRATION_LOCK_JUDGE.cheap,
+        }),
       ).toBeNull();
     } finally {
       release();
     }
     expect(
-      claimAutoMigrationLock(bench.vault, new Date(), { judge: AUTO_MIGRATION_LOCK_JUDGE.cheap }),
+      claimAutoMigrationLock(bench.vault, migrationSite(), new Date(), {
+        judge: AUTO_MIGRATION_LOCK_JUDGE.cheap,
+      }),
     ).not.toBeNull();
   });
 });

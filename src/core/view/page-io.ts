@@ -51,7 +51,7 @@ import {
   writeSync,
 } from "node:fs";
 import type { BigIntStats } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, extname, join } from "node:path";
 
 import { READ_NO_FOLLOW_FLAGS } from "../derived-store-guard.ts";
 import { syncConflictOriginalName } from "../brain/ledger-shards.ts";
@@ -131,19 +131,40 @@ export type ReplaceOutcome =
   /** The page changed after it was checked; nothing was replaced. */
   | { readonly status: "changed" }
   /** The page is the new text. `replaced`: the bytes it replaced (`null`: there was no page). */
-  | { readonly status: "placed"; readonly replaced: Buffer | null; readonly discard: () => void }
+  | ({ readonly status: "placed" } & ReplacedPage)
   /** The page was renamed away, but a new page appeared before the new text could take its name. */
-  | {
-      readonly status: "lost-race";
-      readonly replaced: Buffer | null;
-      readonly discard: () => void;
-    };
+  | ({ readonly status: "lost-race" } & ReplacedPage);
+
+/**
+ * The page a replacement captured, under a temp name until its caller
+ * settles it: `discard` once its bytes are stored, `undo` or `setAside` when
+ * they may not be.
+ */
+export interface ReplacedPage {
+  readonly replaced: Buffer | null;
+  readonly discard: () => void;
+  /**
+   * Put the page back under its name (see {@link takeBack}). Answers the file
+   * `keeper` made when a newer save holds the name, else `null`.
+   */
+  readonly undo: (keeper?: PageKeeper) => string | null;
+  /** Lay the page aside through `keeper`; answers the file that holds it. */
+  readonly setAside: (keeper?: PageKeeper) => string;
+}
+
+/**
+ * Gives the captured file `away` of the page at `path` a lasting name, and
+ * answers it: {@link keepAsCopy} (the default), a copy the next pass reads,
+ * or {@link keepOutOfView}.
+ */
+export type PageKeeper = (away: string, path: string) => string;
 
 export interface ReplaceHooks {
   /**
-   * Called after the re-check and before the page is captured. A seam
-   * only so a test can land a sync tool's write in that window, which no
-   * test can hit by timing; production never sets it.
+   * Called after the re-check and before the page is captured, and again
+   * before {@link ReplacedPage} `undo` captures the new text. A seam only
+   * so a test can land a sync tool's write in that window, which no test
+   * can hit by timing; production never sets it.
    */
   readonly beforeCapture?: (path: string) => void;
 }
@@ -153,8 +174,8 @@ export interface ReplaceHooks {
  * name. A write that fails once the file is created removes it: a partial
  * file of ours never stays under the name.
  */
-function writeExclusive(path: string, bytes: Buffer): void {
-  const fd = openSync(path, "wx");
+function writeExclusive(path: string, bytes: Buffer, mode?: number): void {
+  const fd = openSync(path, "wx", mode);
   try {
     let written = 0;
     while (written < bytes.length) written += writeSync(fd, bytes, written);
@@ -208,11 +229,17 @@ export function replacePage(
       }
     }
     const discard = (): void => removeQuietly(away);
+    const undo = (keeper: PageKeeper = keepAsCopy): string | null => {
+      hooks.beforeCapture?.(path);
+      return captured ? takeBack(away, path, bytes, keeper) : null;
+    };
+    const setAside = (keeper: PageKeeper = keepAsCopy): string => keeper(away, path);
+    const page: ReplacedPage = { replaced, discard, undo, setAside };
     try {
       linkSync(temp, path);
     } catch (err) {
       const code = errnoCode(err);
-      if (code === "EEXIST") return { status: "lost-race", replaced, discard };
+      if (code === "EEXIST") return { status: "lost-race", ...page };
       if (code === undefined || !NO_LINK_CODES.has(code)) {
         if (replaced !== null) restore(away, path);
         throw err;
@@ -224,12 +251,12 @@ export function replacePage(
       try {
         writeExclusive(path, bytes);
       } catch (writeErr) {
-        if (errnoCode(writeErr) === "EEXIST") return { status: "lost-race", replaced, discard };
+        if (errnoCode(writeErr) === "EEXIST") return { status: "lost-race", ...page };
         if (replaced !== null) restore(away, path);
         throw writeErr;
       }
     }
-    return { status: "placed", replaced, discard };
+    return { status: "placed", ...page };
   } finally {
     removeQuietly(temp);
   }
@@ -255,6 +282,75 @@ function restore(away: string, path: string): void {
     }
   }
   removeQuietly(away);
+}
+
+/**
+ * Give the page at `path` back the bytes captured under `away`, in place of
+ * `placed`, the text the writer put there. Whatever else stands under the
+ * name is a save newer than the captured one: it stays, and `keeper` keeps
+ * the captured bytes. Answers the file it made, else `null`.
+ */
+function takeBack(away: string, path: string, placed: Buffer, keeper: PageKeeper): string | null {
+  let current: CapturedPage | null = null;
+  try {
+    current = capturePage(path);
+  } catch {
+    // What stands under the name cannot be taken away now: it keeps it.
+    return keeper(away, path);
+  }
+  if (current !== null && !current.bytes.equals(placed)) {
+    current.restore();
+    if (!current.bytes.equals(readRegular(away))) return keeper(away, path);
+    removeQuietly(away);
+    return null;
+  }
+  restore(away, path);
+  // Another save took the name in the instant it was free.
+  const kept = lstatOrNull(away) !== null ? keeper(away, path) : null;
+  current?.discard();
+  return kept;
+}
+
+/** The time and a random mark, as the name of a set-aside copy carries them. */
+function copyStamp(): string {
+  const stamp = new Date()
+    .toISOString()
+    .replace(/[-:]|\..*$/gu, "")
+    .replace("T", "-");
+  return `${stamp}-${randomBytes(4).toString("hex").toUpperCase()}`;
+}
+
+/**
+ * Name the captured file `away` a conflict copy of the page at `path`, the
+ * way a sync tool does. It keeps its temp name when no copy can be made.
+ * Answers the name it has then.
+ */
+function keepAsCopy(away: string, path: string): string {
+  const ext = extname(path);
+  const copy = join(dirname(path), `${basename(path, ext)}.sync-conflict-${copyStamp()}${ext}`);
+  restore(away, copy);
+  return lstatOrNull(away) === null ? copy : away;
+}
+
+/**
+ * A {@link PageKeeper} that moves the captured file into `dir`, a folder of
+ * this device's own state, readable by its owner alone: no sync tool carries
+ * it and no pass reads it. When it cannot, the file keeps its temp name in
+ * the view folder, which no pass reads either.
+ */
+export function keepOutOfView(dir: string): PageKeeper {
+  return (away, path) => {
+    const ext = extname(path);
+    const held = join(dir, `${basename(path, ext)}-${copyStamp()}${ext}`);
+    try {
+      mkdirSync(dir, { recursive: true, mode: 0o700 });
+      writeExclusive(held, readRegular(away), 0o600);
+    } catch {
+      return away;
+    }
+    removeQuietly(away);
+    return held;
+  };
 }
 
 /** A page taken out of its name, its bytes captured, until the caller settles it. */

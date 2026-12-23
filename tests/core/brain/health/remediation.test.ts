@@ -9,13 +9,16 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * cap. The single auto-safe action is a lossless content-hash re-stamp.
  */
 
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../../helpers/doctor-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
+  appendFileSync,
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   renameSync,
   rmSync,
   statSync,
@@ -25,6 +28,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { MissingOperationError } from "../../../../src/core/paths/index.ts";
 import { computeContentHash } from "../../../../src/core/integrity/index.ts";
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
 import { parsePreference, writePreference } from "../../../../src/core/rules/preference.ts";
@@ -46,7 +50,10 @@ afterEach(() => {
   rmSync(vault, { recursive: true, force: true });
 });
 
-function writeDriftedPref(slug: string): void {
+function writeDriftedPref(
+  slug: string,
+  status: "confirmed" | "unconfirmed" = BRAIN_PREFERENCE_STATUS.confirmed,
+): void {
   writePreference(
     vault,
     {
@@ -55,8 +62,8 @@ function writeDriftedPref(slug: string): void {
       principle: "always write tests first in production code",
       created_at: "2026-05-01T00:00:00Z",
       unconfirmed_until: "2026-05-08T00:00:00Z",
-      confirmed_at: "2026-05-08T00:00:00Z",
-      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      ...(status === "confirmed" ? { confirmed_at: "2026-05-08T00:00:00Z" } : {}),
+      status,
       evidenced_by: [],
       content_hash: "0000000000000000000000000000000000000000000000000000000000000000",
     },
@@ -110,6 +117,7 @@ describe("applyRemediation", () => {
     writeDriftedPref("a-drift");
     const plan = planRemediation({ ...allFindings, driftedSlugs: ["a-drift"] }, { stepCap: 10 });
     const outcome = applyRemediation(vault, plan, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       dryRun: true,
     });
@@ -124,6 +132,7 @@ describe("applyRemediation", () => {
     writeDriftedPref("a-drift");
     const plan = planRemediation({ ...allFindings, driftedSlugs: ["a-drift"] }, { stepCap: 10 });
     const outcome = applyRemediation(vault, plan, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       dryRun: false,
     });
@@ -132,6 +141,31 @@ describe("applyRemediation", () => {
     const pref = parsePreference(brainDirs(vault).preferences + "/pref-a-drift.md");
     expect(pref.content_hash).toBe(computeContentHash(pref.principle, pref.scope));
     expect(pref.principle).toBe("always write tests first in production code");
+  });
+
+  test("a rule that is not confirmed keeps its stamp, also when a step names it", () => {
+    writeDriftedPref("settled");
+    writeDriftedPref("tentative", BRAIN_PREFERENCE_STATUS.unconfirmed);
+    const path = join(brainDirs(vault).preferences, "pref-tentative.md");
+    const before = readFileSync(path, "utf8");
+    expect(before).toContain("_content_hash");
+    const plan = planRemediation(
+      {
+        driftedSlugs: ["settled", "tentative"],
+        contradictions: [],
+        staleClaims: [],
+        conceptGaps: [],
+      },
+      { stepCap: 10 },
+    );
+    const out = applyRemediation(vault, plan, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      dryRun: false,
+    });
+    expect(out.applied.map((s) => s.target)).toEqual(["settled"]);
+    expect(out.skipped.map((s) => s.target)).toEqual(["tentative"]);
+    expect(readFileSync(path, "utf8")).toBe(before);
   });
 
   test("the step cap bounds how many auto-safe steps are applied", () => {
@@ -147,6 +181,7 @@ describe("applyRemediation", () => {
       { stepCap: 1 },
     );
     const outcome = applyRemediation(vault, plan, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       dryRun: false,
     });
@@ -204,6 +239,7 @@ describe("harden-permissions (D2)", () => {
     expect(permStep!.classification).toBe("auto-safe");
 
     const outcome = applyRemediation(vault, plan, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       dryRun: false,
     });
@@ -229,6 +265,7 @@ describe("harden-permissions (D2)", () => {
       { stepCap: 10 },
     );
     const outcome = applyRemediation(vault, plan, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       dryRun: true,
     });
@@ -236,6 +273,61 @@ describe("harden-permissions (D2)", () => {
     // File is untouched under dry-run.
     expect(statSync(wideFile).mode & 0o777).toBe(0o644);
   });
+
+  for (const [place, inside] of [
+    ["outside the vault", false],
+    ["in the vault beside Brain", true],
+  ] as const) {
+    test.skipIf(process.platform === "win32")(
+      `a link put in place of a planned entry is not followed: target ${place}`,
+      () => {
+        const elsewhere = inside
+          ? join(vault, "notes")
+          : mkdtempSync(join(tmpdir(), "o2b-remediation-out-"));
+        const mode = (path: string) => (statSync(path).mode & 0o777).toString(8);
+        try {
+          const folder = join(brainDirs(vault).brain, "shared-folder");
+          const file = join(brainDirs(vault).brain, "shared.md");
+          const page = join(elsewhere, "page.md");
+          for (const path of [folder, elsewhere]) {
+            mkdirSync(path, { recursive: true });
+            chmodSync(path, 0o755);
+          }
+          for (const path of [file, page, join(folder, "page.md")]) {
+            writeFileSync(path, "text\n");
+            chmodSync(path, 0o644);
+          }
+          const plan = planRemediation(
+            {
+              driftedSlugs: [],
+              contradictions: [],
+              staleClaims: [],
+              conceptGaps: [],
+              widePermissions: collectWidePermissions(vault),
+            },
+            { stepCap: 100 },
+          );
+          const targets = ["Brain/shared-folder", "Brain/shared.md", "Brain/shared-folder/page.md"];
+          expect(plan.steps.map((s) => s.target)).toEqual(expect.arrayContaining(targets));
+
+          rmSync(folder, { recursive: true });
+          rmSync(file);
+          symlinkSync(elsewhere, folder);
+          symlinkSync(page, file);
+          const out = applyRemediation(vault, plan, {
+            policy: testRulePolicy,
+            platformDirsEnv: processDirsEnv(),
+            dryRun: false,
+          });
+          expect([mode(elsewhere), mode(page)]).toEqual(["755", "644"]);
+          expect(out.applied.map((s) => s.target).filter((t) => targets.includes(t))).toEqual([]);
+        } finally {
+          if (existsSync(elsewhere)) chmodSync(elsewhere, 0o755);
+          if (!inside) rmSync(elsewhere, { recursive: true, force: true });
+        }
+      },
+    );
+  }
 
   test("a folder replaced by a link after the plan: its target keeps its mode", () => {
     if (!posix) return;
@@ -260,6 +352,7 @@ describe("harden-permissions (D2)", () => {
         chmodSync(file, 0o644);
         symlinkSync(folder, preferences);
         const outcome = applyRemediation(vault, plan, {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           dryRun: false,
         });
@@ -289,7 +382,11 @@ describe("harden-permissions (D2)", () => {
       },
       { stepCap: 10 },
     );
-    applyRemediation(vault, plan, { platformDirsEnv: processDirsEnv(), dryRun: false });
+    applyRemediation(vault, plan, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      dryRun: false,
+    });
     // The second collection sees a hardened tree.
     const second = collectWidePermissions(vault, { platform: "linux" });
     expect(second.some((f) => f.path === "Brain/preferences/wide.md")).toBe(false);
@@ -305,4 +402,52 @@ describe("harden-permissions (D2)", () => {
     expect(logged.length).toBe(1);
     expect(logged[0]).toMatch(/win32/i);
   });
+});
+
+test("a page left as it is is a skipped step that says why", () => {
+  writeDriftedPref("a-drift");
+  const page = join(brainDirs(vault).preferences, "pref-a-drift.md");
+  appendFileSync(page, Buffer.from([0xe9, 0x0a]));
+  const before = readFileSync(page);
+  const findings = {
+    driftedSlugs: ["a-drift"],
+    contradictions: [],
+    staleClaims: [],
+    conceptGaps: [],
+  };
+  // The preview says the same as the run.
+  for (const dryRun of [true, false]) {
+    const outcome = applyRemediation(vault, planRemediation(findings, { stepCap: 10 }), {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      dryRun,
+    });
+    expect(outcome.applied).toEqual([]);
+    expect(outcome.skipped.map((s) => s.detail)).toEqual([
+      expect.stringContaining("left as it is: the page is not valid UTF-8"),
+    ]);
+    expect(readFileSync(page)).toEqual(before);
+  }
+});
+
+test("a lock whose target the caller cannot name is refused, not taken for a held lock", () => {
+  writeDriftedPref("locked");
+  const plan = planRemediation(
+    { driftedSlugs: ["locked"], contradictions: [], staleClaims: [], conceptGaps: [] },
+    { stepCap: 5 },
+  );
+  const run = (error: Error) =>
+    applyRemediation(vault, plan, {
+      policy: {
+        ...testRulePolicy,
+        preferenceLockTarget: () => {
+          throw error;
+        },
+      },
+      dryRun: false,
+      platformDirsEnv: processDirsEnv(),
+    });
+  expect(() => run(new MissingOperationError("no lock target"))).toThrow("no lock target");
+  // Any other failure of the lock leaves the step for a later run.
+  expect(run(new Error("held")).skipped.map((step) => step.target)).toEqual(["locked"]);
 });

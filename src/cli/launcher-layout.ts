@@ -8,7 +8,7 @@
 
 import { isAbsolute, join, resolve } from "node:path";
 
-import { readOwnRegularFile } from "../core/board/regular-file.ts";
+import { readOwnRegularFile } from "../core/fs/index.ts";
 import { LAUNCHER_FILE_MAX_BYTES } from "../core/install/launcher-layout.ts";
 
 /**

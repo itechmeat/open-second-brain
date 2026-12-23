@@ -4,6 +4,11 @@
  * answers what a fresh read answers, after every change, and keeps the
  * part built from an unchanged planning read.
  */
+import {
+  closedProduceSpec,
+  readTopicQuestionState,
+  testTopicOperations,
+} from "../../helpers/topic-operations.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
 import * as foldModule from "../../../src/core/dream/queue/fold.ts";
@@ -11,10 +16,8 @@ import { dreamWorkReads } from "../../../src/core/dream/queue/operations.ts";
 import * as queueModule from "../../../src/core/dream/queue/queue.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import {
-  closedProduceSpec,
   closedQuestion,
   closedQuestions,
-  readTopicQuestionState,
   type TopicQuestionState,
 } from "../../../src/core/topics/decide-operations.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
@@ -86,7 +89,7 @@ describe("readTopicQuestionState with kept reads", () => {
     // the note although nothing was appended since.
     const second = f.note("A second note");
     const read = queueModule.readDreamWorkLater;
-    const unreadable = spyOn(queueModule, "readDreamWorkLater").mockImplementation(
+    const unreadable = spyOn(testTopicOperations, "readDreamWorkLater").mockImplementation(
       (store, options) => {
         const result = read(store, options);
         return {

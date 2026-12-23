@@ -33,6 +33,9 @@ import {
 import { dirname, join, relative } from "node:path";
 import ts from "typescript";
 
+import { boardStoreWith } from "../../../src/core/maintenance/board-store.ts";
+import { OWN_STORE } from "../../helpers/own-store.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { readLocal, seenFor } from "../../../src/core/board/action-writes.ts";
 import {
   BOARD_STREAM,
@@ -71,6 +74,9 @@ import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { clockForward, DAY } from "./fixtures/actions.ts";
 import { evidenceEntry } from "./fixtures/records.ts";
+import { BOARD_FOLD, BOARD_TOPICS } from "../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 const REPO = join(import.meta.dir, "..", "..", "..");
 
@@ -136,7 +142,7 @@ function create(card: string, over: Record<string, unknown> = {}): BoardWrite {
 }
 
 const cli = (vault: string | null, writes: BoardWrite[]): BoardWriteAnswer =>
-  writeBoardRecords(vault, writes, { channel: "cli" });
+  writeBoardRecords(vault, writes, { source: OWN_STORE, channel: "cli", boardHost: BOARD_HOST });
 
 // ----- finding 1 ---------------------------------------------------------------
 
@@ -169,7 +175,7 @@ describe("the writer's judge refuses an undo of a target already undone (finding
     ]);
     expect(refusal(u2)).toEqual({ refused: "unknown-target", index: 0 });
     expect(storeState(env.storeRoot)).toEqual(before);
-    const read = fold(readBoardFold(env.vault)).fold.cards.get(card)!;
+    const read = fold(readBoardFold(env.vault, { source: OWN_STORE })).fold.cards.get(card)!;
     expect([read.state, read.claims.length]).toEqual(["done", 0]);
   });
 });
@@ -192,7 +198,7 @@ describe("a batch the unread part of this device's board could change is refused
       const [made] = written(cli(env.vault, [create(held, { title: "Pack the books" })]));
       chmodSync(unreadable, 0o000);
       try {
-        expect(fold(readBoardFold(env.vault)).unreadable).toEqual([
+        expect(fold(readBoardFold(env.vault, { source: OWN_STORE })).unreadable).toEqual([
           "private/board/dev-a/2001-01.jsonl",
         ]);
         const before = storeState(join(env.storeRoot, "private"));
@@ -262,7 +268,7 @@ describe("a record whose body is a blob that is not there leaves the board not w
     if (!("written" in answer)) throw new Error(`refused: ${JSON.stringify(answer)}`);
     expect(answer.written[0]!.spilled).toBe(true);
     rmSync(blobPath(partitionDir(env.storeRoot, "private"), answer.written[0]!.record.sum));
-    const read = fold(readBoardFold(env.vault));
+    const read = fold(readBoardFold(env.vault, { source: OWN_STORE }));
     expect(read.fold.cards.has(card)).toBe(false);
     expect(read.unreadable).toEqual([
       `private/board/dev-a/${answer.written[0]!.rel.split("/").at(-1)}`,
@@ -285,7 +291,7 @@ describe("a store that exists and cannot be inspected is not 'no store' (finding
     // A corrupt identity file: the partitions can no longer be told apart.
     writeFileSync(join(env.storeRoot, "private", STORE_IDENTITY_FILE), "{ not json");
     const before = storeState(env.storeRoot);
-    const read = fold(readBoardFold(env.vault));
+    const read = fold(readBoardFold(env.vault, { source: OWN_STORE }));
     expect(read.unreadable).toEqual([BOARD_UNREADABLE_STORE]);
     expect(read.fold.cards.size).toBe(0);
     expect(() => cli(env!.vault, [create(newCardId(Date.now() + 1))])).toThrow(StoreIdentityError);
@@ -305,31 +311,41 @@ describe("a store that exists and cannot be inspected is not 'no store' (finding
       project: null,
       captureProject: null,
     };
-    expect(() => buildBoard(env!.vault, { audience: "local", ...options })).toThrow(
-      StoreIdentityError,
-    );
-    expect(() => buildBoard(env!.vault, { audience: "vault", ...options })).toThrow(
-      StoreIdentityError,
-    );
+    expect(() =>
+      buildBoard(env!.vault, { source: OWN_STORE, audience: "local", ...options }),
+    ).toThrow(StoreIdentityError);
+    expect(() =>
+      buildBoard(env!.vault, { source: OWN_STORE, audience: "vault", ...options }),
+    ).toThrow(StoreIdentityError);
     const identity = `c-${card.slice(-8).toLowerCase()}`;
-    expect(() => completeItem(env!.vault, identity, { actor: "human" })).toThrow(
-      StoreIdentityError,
-    );
-    expect(() => completeItem(env!.vault, "pledge:renew-the-policy", { actor: "human" })).toThrow(
-      StoreIdentityError,
-    );
+    expect(() =>
+      completeItem(env!.vault, identity, {
+        topics: BOARD_TOPICS,
+        source: OWN_STORE,
+        actor: "human",
+        boardHost: BOARD_HOST,
+      }),
+    ).toThrow(StoreIdentityError);
+    expect(() =>
+      completeItem(env!.vault, "pledge:renew-the-policy", {
+        topics: BOARD_TOPICS,
+        source: OWN_STORE,
+        actor: "human",
+        boardHost: BOARD_HOST,
+      }),
+    ).toThrow(StoreIdentityError);
     expect(storeState(env.storeRoot)).toEqual(before);
   });
 
   test("no store keeps the one fixed answer", () => {
     env = makeStoreEnv("o2b-board-no-store-review-", { legacyTree: false, partitions: [] });
-    expect(fold(readBoardFold(env.vault))).toMatchObject({ unreadable: [] });
+    expect(fold(readBoardFold(env.vault, { source: OWN_STORE }))).toMatchObject({ unreadable: [] });
     expect(refusal(cli(env.vault, [create(newCardId(Date.now()))])).refused).toBe("needs-private");
   });
 
   test("a store without private keeps the one fixed answer", () => {
     env = makeStoreEnv("o2b-board-shared-review-", { legacyTree: false, partitions: ["shared"] });
-    expect(fold(readBoardFold(env.vault))).toMatchObject({ unreadable: [] });
+    expect(fold(readBoardFold(env.vault, { source: OWN_STORE }))).toMatchObject({ unreadable: [] });
     expect(refusal(cli(env.vault, [create(newCardId(Date.now()))])).refused).toBe("needs-private");
   });
 });
@@ -354,7 +370,7 @@ describe("every record of one batch lands in one shard (finding 5)", () => {
         { kind: "card-move", body: { card, to: "doing", seen: {} } },
         { kind: "card-note", body: { card, progress: "started", seen: {} } },
       ],
-      { channel: "cli", store },
+      { source: OWN_STORE, channel: "cli", store, boardHost: BOARD_HOST },
     );
     if (!("written" in answer)) throw new Error(`refused: ${JSON.stringify(answer)}`);
     const month = new Date(lastMs).toISOString().slice(0, 7);
@@ -380,7 +396,12 @@ describe("the store handle a caller gives (findings 6 and 7)", () => {
     assertStoreIdentityForWrite(root, store.storeId, "dev-b");
     const before = storeState(root);
     expect(() =>
-      writeBoardRecords(null, [create(newCardId(Date.now()))], { channel: "cli", store }),
+      writeBoardRecords(null, [create(newCardId(Date.now()))], {
+        source: OWN_STORE,
+        channel: "cli",
+        store,
+        boardHost: BOARD_HOST,
+      }),
     ).toThrow(StoreIdentityMismatchError);
     expect(storeState(root)).toEqual(before);
   });
@@ -411,7 +432,10 @@ describe("the store handle a caller gives (findings 6 and 7)", () => {
 function candidate(e: StoreEnv) {
   const id = newCardId(Date.now());
   written(cli(e.vault, [create(id, { column: "inbox", origin: "candidate" })]));
-  const local = readLocal(configuredBoardStore(e.configPath)!);
+  const local = readLocal(
+    configuredBoardStore(boardStoreWith(e.configPath, BOARD_FOLD))!,
+    BOARD_TOPICS.foldTopics,
+  );
   const held = local.fold.cards.get(id)!;
   const expiry: BoardWrite = {
     kind: CARD_EXPIRE_KIND,
@@ -427,10 +451,16 @@ describe("the judge stamps a batch at the time the appender will (lead ruling on
     const { id, expiry, last } = candidate(e);
     // The wall clock stays where it is; this device's clock is a month and a day ahead.
     clockForward(e.storeRoot, last + 31 * DAY);
-    const answer = writeBoardRecords(e.vault, [expiry], { channel: "rule" });
+    const answer = writeBoardRecords(e.vault, [expiry], {
+      source: OWN_STORE,
+      channel: "rule",
+      boardHost: BOARD_HOST,
+    });
     const [record] = written(answer);
     expect(parseHlc(record!.hlc)!.physical).toBeGreaterThanOrEqual(last + 31 * DAY);
-    expect(fold(readBoardFold(e.vault)).fold.cards.get(id)!.state).toBe("expired");
+    expect(fold(readBoardFold(e.vault, { source: OWN_STORE })).fold.cards.get(id)!.state).toBe(
+      "expired",
+    );
   });
 
   test("a clock ahead by less than the threshold: refused expiry-not-due and nothing written (a judge at the wall clock refuses it too)", () => {
@@ -439,12 +469,22 @@ describe("the judge stamps a batch at the time the appender will (lead ruling on
     const { id, expiry, last } = candidate(e);
     clockForward(e.storeRoot, last + 29 * DAY);
     const before = storeState(e.storeRoot);
-    expect(refusal(writeBoardRecords(e.vault, [expiry], { channel: "rule" }))).toEqual({
+    expect(
+      refusal(
+        writeBoardRecords(e.vault, [expiry], {
+          source: OWN_STORE,
+          channel: "rule",
+          boardHost: BOARD_HOST,
+        }),
+      ),
+    ).toEqual({
       refused: REFUSAL_EXPIRY_NOT_DUE,
       index: 0,
     });
     expect(storeState(e.storeRoot)).toEqual(before);
-    expect(fold(readBoardFold(e.vault)).fold.cards.get(id)!.state).toBe("inbox");
+    expect(fold(readBoardFold(e.vault, { source: OWN_STORE })).fold.cards.get(id)!.state).toBe(
+      "inbox",
+    );
   });
 
   test("finding 2 of the review of the WP8 fixes: the newest record more than the drift bound ahead, this device's clock at the wall clock: the judge stamps as the appender, behind it, and refuses an expiry the fold would not apply", () => {
@@ -458,11 +498,21 @@ describe("the judge stamps a batch at the time the appender will (lead ruling on
     clockForward(e.storeRoot, Date.now());
     const before = storeState(e.storeRoot);
     // Judged one past the newest record it would be due; stamped as the appender stamps, it is not.
-    expect(refusal(writeBoardRecords(e.vault, [expiry], { channel: "rule" }))).toEqual({
+    expect(
+      refusal(
+        writeBoardRecords(e.vault, [expiry], {
+          source: OWN_STORE,
+          channel: "rule",
+          boardHost: BOARD_HOST,
+        }),
+      ),
+    ).toEqual({
       refused: REFUSAL_EXPIRY_NOT_DUE,
       index: 0,
     });
     expect(storeState(e.storeRoot)).toEqual(before);
-    expect(fold(readBoardFold(e.vault)).fold.cards.get(id)!.state).toBe("inbox");
+    expect(fold(readBoardFold(e.vault, { source: OWN_STORE })).fold.cards.get(id)!.state).toBe(
+      "inbox",
+    );
   });
 });

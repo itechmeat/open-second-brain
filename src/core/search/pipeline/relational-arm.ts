@@ -254,7 +254,8 @@ function callerVerdict(
       : {}),
     ...(opts.scope !== undefined ? { scope: opts.scope } : {}),
   });
-  const ctx = { vault, store, frontmatterCache: cache };
+  // The arm passes no degree predicate on, so no filter reads the graph.
+  const ctx = { vault, store, frontmatterCache: cache, snapshot: undefined };
   const verdicts = new Map<number, boolean>();
   return (ref) => {
     const known = verdicts.get(ref.documentId);

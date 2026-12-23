@@ -6,7 +6,7 @@
  * legacy day files plus the dual write; the log reader facade returns the
  * event either way.
  */
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -42,6 +42,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/ru
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../../helpers/search-ports.ts";
 
 const { collectKnownSessionIds } = await openLinkGraph().sessionRefs();
@@ -185,7 +186,9 @@ describe("the forget plan over store log days", () => {
       eventType: "note",
       body: { text: `read ${source}`, agent: "@t" },
     });
-    const kinds = buildForgetPlan(env.vault, { source }).entries.map((e) => e.kind);
+    const kinds = buildForgetPlan(env.vault, { operations: testRulePolicy, source }).entries.map(
+      (e) => e.kind,
+    );
     expect(kinds).toContain("log");
   });
 });
@@ -366,6 +369,7 @@ describe("doctor on a machine whose fail-open writes did not land", () => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

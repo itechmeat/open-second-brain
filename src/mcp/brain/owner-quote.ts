@@ -6,6 +6,8 @@
  * makes a sentence up is asked to restate it with the owner's exact one.
  */
 
+import { MissingOperationError } from "../../core/paths/index.ts";
+import { PULSE_HOST_FACTS, pulseQuoteOperations } from "../../core/maintenance/pulse-operations.ts";
 import { homedir } from "node:os";
 
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
@@ -28,16 +30,21 @@ export async function ownerQuoteOfSession(
     return undefined;
   }
   try {
+    const quotes = await pulseQuoteOperations();
     const transcript = await readCallerTranscript({
       env: callerEnv(),
       harness: ctx.ruleScope?.harness ?? null,
       home: callerEnv()[process.platform === "win32" ? "USERPROFILE" : "HOME"] || homedir(),
       sessions: BOARD_HOST.sessions,
+      quotes,
+      host: PULSE_HOST_FACTS,
       ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
     });
     if (transcript === null) return undefined;
-    return ownerQuoteProblem(raw, transcript);
-  } catch {
+    return ownerQuoteProblem(raw, transcript, quotes);
+  } catch (err) {
+    // An operation this server did not pass is a defect, never "no log here".
+    if (err instanceof MissingOperationError) throw err;
     return undefined;
   }
 }

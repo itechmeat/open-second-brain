@@ -11,6 +11,7 @@ import { join } from "node:path";
 
 import {
   createStoreResources,
+  initStore,
   inspectStore,
   listShardFiles,
   listShards,
@@ -94,6 +95,32 @@ describe("a location is checked before any disk access", () => {
       });
     }
   }
+
+  for (const [what, options] of [
+    ["is missing", {}],
+    ["is missing and a store id is given", { storeId: STORE_A }],
+    ["is no function", { newStoreId: STORE_A }],
+  ] as const) {
+    test(`initStore refuses an identifier source that ${what}`, () => {
+      const fresh = place(mkTemp, "o2b-door-refuse-init-");
+      const before = snapshot(join(fresh.root, ".."));
+      const seen = instrument();
+      expect(() => initStore(fresh, options as never)).toThrow("newStoreId must be a function");
+      expect(seen.calls()).toBe(0);
+      expect(snapshot(join(fresh.root, ".."))).toEqual(before);
+    });
+  }
+
+  test("a given store id draws no identifier", () => {
+    const fresh = place(mkTemp, "o2b-door-refuse-init-id-");
+    let drawn = 0;
+    const newStoreId = (): string => {
+      drawn += 1;
+      return STORE_A;
+    };
+    expect(initStore(fresh, { storeId: STORE_A, newStoreId }).storeId).toBe(STORE_A);
+    expect(drawn).toBe(0);
+  });
 
   test("a read-only open refuses a device and seen recording before any disk access", () => {
     const seen = instrument();

@@ -1,4 +1,5 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { readTopicQuestionState, produceTopicQuestions } from "../../helpers/topic-operations.ts";
+import { testPlace } from "../../helpers/dream-place.ts";
 /**
  * What the device-local "asked" set did, the queue now holds (change
  * `dream-closed-questions`, design D4, D5, D6): an answer that decides
@@ -14,8 +15,6 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
 
 import { runDecisionExecutor } from "../../../src/core/dream/queue/decision-executor.ts";
-import { readTopicQuestionState } from "../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../src/core/topics/decide-produce.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import { ask, plan } from "./fixtures/closed-run.ts";
@@ -95,19 +94,15 @@ describe("what the queue remembers", () => {
     };
     let failed = false;
     try {
-      await runDecisionExecutor(
-        f.queue,
-        {
-          platformDirsEnv: processDirsEnv(),
-          protectToOwner: restrictToOwner,
-          until: Number.POSITIVE_INFINITY,
-          clock: failing,
-          configPath: f.configPath,
-          provider: first,
-          env: f.env("event_kind:enforce"),
-        },
-        defaultConfigPath(),
-      );
+      await runDecisionExecutor(f.queue, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        until: Number.POSITIVE_INFINITY,
+        clock: failing,
+        place: testPlace(f.configPath),
+        provider: first,
+        env: f.env("event_kind:enforce"),
+      });
     } catch {
       failed = true;
     }

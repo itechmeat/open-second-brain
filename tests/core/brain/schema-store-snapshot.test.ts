@@ -46,6 +46,7 @@ import { refuseDocumentDeny } from "../../../src/core/rules/write-disposition.ts
 import { resolveAgentName } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { writeSharedSettingEntries } from "../../helpers/policy-capabilities.ts";
+import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {
@@ -101,7 +102,12 @@ function importedStore(prefix: string): StoreEnv {
     "schema_version: 1\nschema:\n  page_types:\n    - paper\n    - memo\n",
   );
   tick();
-  importBrainSettings(e.vault, openStore({ root: e.storeRoot, device: "dev-a" }), "migrator");
+  importBrainSettings(
+    e.vault,
+    openStore({ root: e.storeRoot, device: "dev-a" }),
+    "migrator",
+    MIGRATION_HOST.settings,
+  );
   switchDevice(e.storeRoot);
   return e;
 }
@@ -411,7 +417,12 @@ describe("an imported compound attribute key with spaces around its dot", () => 
         "  attributes:\n    - paper . year=Publication year\n",
     );
     tick();
-    importBrainSettings(e.vault, openStore({ root: e.storeRoot, device: "dev-a" }), "migrator");
+    importBrainSettings(
+      e.vault,
+      openStore({ root: e.storeRoot, device: "dev-a" }),
+      "migrator",
+      MIGRATION_HOST.settings,
+    );
     switchDevice(e.storeRoot);
     expect(loadSchemaPack(e.vault).attributes).toEqual({ paper: { year: "Publication year" } });
 

@@ -7,7 +7,7 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import { resolveViewTargetFrom, ViewTargetError } from "../../../src/core/view/target.ts";
+import { resolveViewTargetFrom, ViewTargetError } from "../../../src/core/paths/index.ts";
 
 const posixSource = (target: string) => ({
   platform: "linux",

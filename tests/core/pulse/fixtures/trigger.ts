@@ -3,11 +3,11 @@
  * names the command, the command line of `trigger-command.ts`, and the
  * calls it recorded.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-/** The fixture command (`trigger-command.ts`). */
-export const TRIGGER_COMMAND = join(import.meta.dir, "trigger-command.ts");
+/** The fixture command (`trigger-command.ts`), resolved here: a test that uses it depends on that file. */
+export const TRIGGER_COMMAND = realpathSync(join(import.meta.dir, "trigger-command.ts"));
 
 /**
  * The command line that runs the fixture under this runtime, recording to

@@ -4,13 +4,12 @@
  * D19.5, D19.6, L4.6; spec board-vault-view "The family retires only its
  * own files", "The board files are owned names of the view").
  */
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import * as projection from "../../../src/core/board/projection.ts";
 import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { BOARD_NAME_TAKEN_CODE } from "../../../src/core/brain/doctor/board-check.ts";
 import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/policy/signals/registry.ts";
@@ -19,7 +18,6 @@ import { openStore } from "../../../src/core/store/store-open.ts";
 import { catchUp } from "../../../src/core/view/catch-up.ts";
 import { VIEW_DEFAULT_DIR } from "../../../src/core/view/constants.ts";
 import { listReplacedVersions } from "../../../src/core/view/recover.ts";
-import { projectPageName } from "../../../src/core/view/board-names.ts";
 import { lastRender, loadBase } from "../../../src/core/view/view-records.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../../src/core/serving/index.ts";
@@ -30,7 +28,11 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { VIEW_BOARD } from "../../helpers/pulse-operations.ts";
+
+const { projectPageName } = VIEW_BOARD;
 
 let bed: BoardBed | undefined;
 let env: StoreEnv | undefined;
@@ -131,21 +133,16 @@ describe("the family's own retirement", () => {
     const { b, web } = twoProjects("o2b-board-retire-partial-");
     const page = projectPage(b, "web");
     b.topicStatus(web, "on-hold");
-    const real = projection.buildBoard;
-    const spy = spyOn(projection, "buildBoard").mockImplementation((vault, options) => {
-      const answer = real(vault, options);
+    const buildBoard: typeof VIEW_BOARD.buildBoard = (vault, options) => {
+      const answer = VIEW_BOARD.buildBoard(vault, options);
       return "refused" in answer ? answer : { ...answer, partial: { sources: ["shared"] } };
-    });
-    try {
-      const report = b.pass();
-      expect(existsSync(join(b.view(), page))).toBe(true);
-      expect(
-        report.status === "rendered" &&
-          report.pages.filter((p) => isFamilyFile(p.page)).map((p) => p.status),
-      ).toEqual(["deferred"]);
-    } finally {
-      spy.mockRestore();
-    }
+    };
+    const report = b.pass({ board: { ...VIEW_BOARD, buildBoard } });
+    expect(existsSync(join(b.view(), page))).toBe(true);
+    expect(
+      report.status === "rendered" &&
+        report.pages.filter((p) => isFamilyFile(p.page)).map((p) => p.status),
+    ).toEqual(["deferred"]);
   });
 });
 
@@ -220,6 +217,7 @@ describe("a name already taken", () => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         configPath: e.configPath,

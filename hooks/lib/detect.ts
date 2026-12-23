@@ -17,7 +17,6 @@ import type { ToolCall } from "./transcript.ts";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 
-import { resolveSessionRootsFor, SESSION_RUNTIME_ID } from "../../src/core/runtime/host-facts.ts";
 import { OWNER_SETTINGS } from "../../src/core/store/constants.ts";
 
 // Canonical tool names that mutate files across runtimes.
@@ -2248,8 +2247,9 @@ export function runsPulseToolWrite(command: string): boolean {
 /**
  * An address of the pulse page's write routes (item 9 of the header; change
  * pulse-notices, design D8): a colon; a port from 7857 to 7866, the page's
- * default port and the nine it moves to (`PULSE_WEB_PORT`,
- * `PULSE_WEB_PORT_MOVES`, `src/core/pages/pulse/web-port.ts`), written with any
+ * default port and the nine it moves to (`PULSE_WEB_PORT` of
+ * `src/core/pages/pulse/web-settings.ts`, `PULSE_WEB_PORT_MOVES` of
+ * `src/core/pages/pulse/web-port.ts`), written with any
  * number of leading zeros and not followed by a digit; any run of
  * characters that are neither white space nor a quote; then `/seen` or
  * `/order`, not followed by a letter, a digit or one of `_`, `-`, `.`, `%`,
@@ -2324,7 +2324,8 @@ const CLAUDE_TRANSCRIPT_NEEDLES = ["/.claude/projects/", "/.claude/sessions/"] a
  *      every audit row the lane writes - and it outranks the
  *      apply_patch shape, which an opencode patch payload shares.
  *   3. `transcript_path` substring (`/.claude/projects/`, `/.claude/sessions/`).
- *   4. `transcript_path` under a Codex session root from host-facts.
+ *   4. `transcript_path` under a Codex session root: the one fact of the
+ *      host layer, asked of the caller and only at this step.
  *   5. Claude Code distinctive triple (`session_id` + `cwd` + `tool_use_id`).
  *   6. Claude Code Stop shape: `hook_event_name === "Stop"` with
  *      `stop_hook_active` and `last_assistant_message` but no `turn_id`
@@ -2339,9 +2340,10 @@ const CLAUDE_TRANSCRIPT_NEEDLES = ["/.claude/projects/", "/.claude/sessions/"] a
  * (`null`, primitives, missing fields, wrong types) resolve to `"unknown"`
  * without throwing — the hook never crashes on detection.
  */
-export function detectHookRuntime(
+export function runtimeOfPayload(
   payload: unknown,
-  env: Record<string, string | undefined> = process.env,
+  env: Record<string, string | undefined>,
+  sessionRootsOfCodex: () => ReadonlyArray<string>,
 ): HookRuntime {
   if (payload === null || typeof payload !== "object") return "unknown";
   const p = payload as Record<string, unknown>;
@@ -2367,11 +2369,7 @@ export function detectHookRuntime(
     if (CLAUDE_TRANSCRIPT_NEEDLES.some((n) => tp.includes(n))) {
       return "claudecode";
     }
-    const roots = resolveSessionRootsFor(SESSION_RUNTIME_ID.codex, {
-      home: env["HOME"] ?? env["USERPROFILE"] ?? homedir(),
-      env,
-    });
-    if (roots.some((root) => isTranscriptUnderSessionRoot(tp, root.path))) {
+    if (sessionRootsOfCodex().some((root) => isTranscriptUnderSessionRoot(tp, root))) {
       return "codex";
     }
   }
@@ -2404,6 +2402,41 @@ export function detectHookRuntime(
   }
 
   return "unknown";
+}
+
+/** The folders Codex writes its transcripts to, by the host facts handed in. */
+export function codexSessionRoots(
+  facts: Pick<
+    typeof import("../../src/core/runtime/host-facts.ts"),
+    "resolveSessionRootsFor" | "SESSION_RUNTIME_ID"
+  >,
+  env: Record<string, string | undefined>,
+): ReadonlyArray<string> {
+  return facts
+    .resolveSessionRootsFor(facts.SESSION_RUNTIME_ID.codex, {
+      home: env["HOME"] ?? env["USERPROFILE"] ?? homedir(),
+      env,
+    })
+    .map((root) => root.path);
+}
+
+/**
+ * `detectHookRuntime` of `./host-context-ceiling.ts` for a hook that needs
+ * nothing else of the host: the host facts are loaded only for a payload
+ * whose transcript lies outside Claude Code's folders.
+ */
+export async function detectHookRuntimeOnDemand(
+  payload: unknown,
+  env: Record<string, string | undefined> = process.env,
+): Promise<HookRuntime> {
+  let asked = false;
+  const runtime = runtimeOfPayload(payload, env, () => {
+    asked = true;
+    return [];
+  });
+  if (!asked) return runtime;
+  const facts = await import("../../src/core/runtime/host-facts.ts");
+  return runtimeOfPayload(payload, env, () => codexSessionRoots(facts, env));
 }
 
 function resolveTranscriptPath(path: string): string {

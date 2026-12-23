@@ -116,6 +116,21 @@ function remove(path: string, removed: string[]): void {
   }
 }
 
+/**
+ * Load what {@link sharedUpdateStep} takes on demand, for an update that
+ * writes before the step runs: the files on disk may be another release's by
+ * then. A machine without the socket folder has no process to ask, and loads
+ * nothing.
+ */
+export async function loadSharedUpdateStep(
+  env: Readonly<Record<string, string | undefined>>,
+): Promise<void> {
+  const dir = sharedSocketDir(env);
+  if (!existsSync(dir)) return;
+  // The inspection of handed-over processes loads the control channel with it.
+  await Promise.all([loadSharedLock(), findHandedOverProcesses(dir, 5000)]);
+}
+
 /** Hand over (or, uninstalling, drain) the older shared processes of this install. */
 export async function sharedUpdateStep(
   input: SharedUpdateInput,

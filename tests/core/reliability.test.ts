@@ -15,7 +15,7 @@ import {
 } from "../../src/core/brain/ledger-shards.ts";
 import { withFileLock } from "../../src/core/reliability/lock.ts";
 import { REDACTION_PLACEHOLDER } from "../../src/core/redactor.ts";
-import { buildProbeReport } from "../../src/core/reliability/probe.ts";
+import { buildProbeReport } from "../../src/core/upkeep/watchdog.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { withDeviceId, useUnshardedLegacyLog } from "../helpers/device-id.ts";
 

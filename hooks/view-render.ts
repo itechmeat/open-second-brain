@@ -15,16 +15,17 @@
  * store is open), and every path exits 0.
  */
 
-import { PULSE_VIEW_OPERATIONS } from "../src/core/maintenance/pulse-operations.ts";
+import {
+  VIEW_PASS_HOST,
+  viewRenderBoard,
+  viewRenderPulse,
+  noteMissingPulseOperation,
+} from "../src/core/maintenance/pulse-operations.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
 import { resolveVault } from "../src/core/config.ts";
-import {
-  autoViewAudit,
-  runAutoViewPass,
-  type AutoViewResult,
-} from "../src/core/view/auto-render.ts";
-import { deviceHookAuditDir } from "./lib/device-audit-dir.ts";
+import type { AutoViewResult } from "../src/core/view/index.ts";
+import { viewPassSteps } from "../src/core/maintenance/view-pass-steps.ts";
 import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { readHookInput } from "./lib/stdin.ts";
 import {
@@ -32,6 +33,7 @@ import {
   trustVerifiedPrefixes,
 } from "../src/core/store/verified-prefixes.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
+import { deviceHookAuditDir } from "./lib/device-audit-dir.ts";
 
 const HOOK = "view-render";
 
@@ -75,12 +77,33 @@ async function main(): Promise<void> {
     } catch {
       // the payload carries nothing this hook needs
     }
-    const result = runAutoViewPass({
-      pulse: PULSE_VIEW_OPERATIONS,
+    const { openRules } = await import("../src/core/rules/index.ts");
+    const { preferencePageBody, withPreferenceProse, ...rules } = await openRules().groups(
+      "personRules",
+      "preferenceText",
+    );
+    const { openStoreMigration } = await import("../src/core/store-migration/index.ts");
+    const { runAutoTransition } = await openStoreMigration().transition();
+    const topics = await (
+      await import("../src/core/topics/index.ts")
+    )
+      .openTopics()
+      .groups("fold", "pages", "viewWriter");
+    const view = await (await import("../src/core/view/index.ts")).openView().auto();
+    const result = view.runAutoViewPass({
+      pulse: await viewRenderPulse(),
+      board: await viewRenderBoard(),
+      host: VIEW_PASS_HOST,
+      steps: viewPassSteps({
+        preferenceText: { preferencePageBody, withPreferenceProse },
+        runAutoTransition,
+      }),
+      rules,
+      topics,
       trigger: "session-start",
       budgetMs: Math.floor(ceilingMs / 2),
     });
-    if (result !== null && needsAudit(result)) audit("view_render", ...autoViewAudit(result));
+    if (result !== null && needsAudit(result)) audit("view_render", ...view.autoViewAudit(result));
   } finally {
     // What the catch-up verified is kept now, not at exit: a hook killed
     // at its ceiling keeps it.
@@ -93,5 +116,6 @@ async function main(): Promise<void> {
 // (`verified-prefixes.ts`): the catch-up reads every shard.
 trustVerifiedPrefixes();
 main().catch((err) => {
+  noteMissingPulseOperation("view-render", err);
   audit("view_render", false, { status: "error", error: (err as Error)?.message ?? String(err) });
 });

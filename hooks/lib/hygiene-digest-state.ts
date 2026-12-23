@@ -35,7 +35,7 @@ import {
   readRegularFileNoFollow,
 } from "../../src/core/derived-store-guard.ts";
 import { HYGIENE_DIGEST_SEVERITIES } from "./hygiene-digest-text.ts";
-import type { HygieneFinding } from "../../src/core/upkeep/hygiene/types.ts";
+import type { HygieneFinding } from "../../src/core/upkeep/index.ts";
 
 /**
  * The vault's hook-surface directory name. `hooks/lib/session-state.ts`

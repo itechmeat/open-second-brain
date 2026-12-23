@@ -42,21 +42,15 @@ import {
   showIntention,
 } from "../../core/commitments/intentions.ts";
 import { isAlreadyRecorded } from "../../core/brain/repeat-call.ts";
-import { resolveSessionScope } from "../../core/brain/session-scope.ts";
+import { resolveSessionScope } from "../../core/text/index.ts";
 import { MCPError } from "../protocol.ts";
-import { INVALID_PARAMS } from "../../core/serving/index.ts";
+import { INVALID_PARAMS, loadDiagnosticHost } from "../../core/serving/index.ts";
 import { TOOL_ERROR_CODE } from "../tool-error-codes.ts";
-import {
-  contextReach,
-  type ServerContext,
-  type ToolDefinition,
-  openRulePolicy,
-} from "../tool-contract.ts";
+import { contextReach, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { lanePath, laneVault } from "./lane-vault.ts";
-import { runDoctor } from "../../core/brain/doctor/run.ts";
 import { callerEnv } from "../../core/runtime/connection-context.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
@@ -228,23 +222,27 @@ async function toolBrainTrigger(
     gatedOwnerScopeView(vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
     reachView(vault, contextReach(ctx)),
   );
-  const { attestationIndexStampReader } = await (
-    await import("../../core/search/index.ts")
-  )
-    .openSearch()
-    .stamp();
   if (operation === "scan") {
     // Only a scan runs the doctor pass, so only it loads what the pass reads.
-    const policy = {
-      ...(await openRulePolicy()),
-      ...(await (await import("../rule-claims-operations.ts")).doctorReadOperations()),
-    };
+    const diagnosticHost = await loadDiagnosticHost();
+    const { attestationIndexStampReader } = await (
+      await import("../../core/search/index.ts")
+    )
+      .openSearch()
+      .stamp();
+    const { doctorReadOperations } = await import("../rule-claims-operations.ts");
+    const policy = await doctorReadOperations();
     const cooldownDays = resolveTriggerCooldownDays(ctx.configPath ?? undefined);
     // The sources run over the records this caller may read, so the
     // `candidates` total counts none it may not, and a scan from a remote
     // caller writes no trigger about a withheld record.
     const readable = readableAtContextReachOrUndefined(ctx);
     const searchOperations = await searchConfigOperations(defaultConfigPath());
+    const { runDoctor } = await (
+      await import("../../core/brain/doctor/index.ts")
+    )
+      .openDoctor()
+      .pass();
     const result = scanTriggers(vault, {
       now,
       cooldownDays,
@@ -256,15 +254,18 @@ async function toolBrainTrigger(
             policy,
             env: callerEnv(),
             ...options,
+            issuesOnly: true,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+            host: diagnosticHost,
             searchOperations,
           },
           defaultConfigPath(),
         ),
       ...(readable !== undefined ? { readable } : {}),
+      ...(view.filtersNothing ? {} : { claimVisible: view.visible }),
     });
     return {
       operation,

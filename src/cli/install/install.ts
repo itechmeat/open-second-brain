@@ -42,7 +42,11 @@ import { readSingleLine } from "../brain/rollback-prompt.ts";
 import type { LaneConsentVerdict } from "../../core/brain/policy/index.ts";
 import { defaultConfigPath, discoverConfig, resolveVault } from "../../core/config.ts";
 import { defaultRegistry } from "../../core/install/registry.ts";
-import { VAULT_NOT_CONFIGURED_REASON, buildInstallEnv } from "../../core/install/env.ts";
+import {
+  VAULT_NOT_CONFIGURED_REASON,
+  buildInstallEnv,
+  openInstallBlockReader,
+} from "../../core/install/env.ts";
 import { assertNotRunnerCache } from "../../core/install/origin.ts";
 // The canonical adapter set registers itself into `defaultRegistry` at
 // module-load time via this barrel (single source of the adapter list).
@@ -208,10 +212,11 @@ export function resolveInstallVault(explicitVault: string | null, configPath: st
  * resolution: `--vault` then the canonical resolver, and the `--config`
  * the whole run is parameterised by.
  */
-function installEnvForArgs(args: ParsedInstallArgs): InstallEnv {
+async function installEnvForArgs(args: ParsedInstallArgs): Promise<InstallEnv> {
   return buildInstallEnv({
     vault: resolveInstallVault(args.vault, args.config),
     configPath: args.config,
+    loadInstallBlockSafe: await openInstallBlockReader(),
   });
 }
 
@@ -223,7 +228,7 @@ async function buildApplyOpts(
   // A destination the caller names is no way past a migration gate.
   if (args.out !== null) {
     assertDestinationOutsideGatedVault(args.out);
-    await assertDestinationOutsideView(args.out);
+    await assertDestinationOutsideView(args.out, "file", [], args.config);
   }
   return {
     dryRun: args.dryRun,
@@ -274,23 +279,27 @@ function loadPayload(args: ParsedInstallArgs, env: InstallEnv) {
  * function. This verb supplies only what it alone owns: the resolved vault
  * and the live adapter registry.
  */
-async function ownershipFor(env: InstallEnv, configPath: string): Promise<DataOwnership> {
+async function ownershipMeasure(
+  configPath: string,
+): Promise<(env: InstallEnv) => Promise<DataOwnership>> {
   const { resolveSearchConfig } = await (
     await import("../../core/search/index.ts")
   )
     .openSearch()
     .config();
-  return measureDataOwnership(
-    {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      vault: env.vault,
-      configPath,
-      adapterTargets: defaultRegistry.targets(),
-      searchOperations: await searchConfigOperations(configPath),
-    },
-    { resolveSearchConfig },
-  );
+  const searchOperations = await searchConfigOperations(configPath);
+  return (env) =>
+    measureDataOwnership(
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        vault: env.vault,
+        configPath,
+        adapterTargets: defaultRegistry.targets(),
+        searchOperations,
+      },
+      { resolveSearchConfig },
+    );
 }
 
 export async function cmdInstall(argv: string[]): Promise<number> {
@@ -320,8 +329,8 @@ export async function cmdInstall(argv: string[]): Promise<number> {
   return await runTarget(args);
 }
 
-function runDetect(args: ParsedInstallArgs): number {
-  const env = installEnvForArgs(args);
+async function runDetect(args: ParsedInstallArgs): Promise<number> {
+  const env = await installEnvForArgs(args);
   const results = defaultRegistry.detectAll(env);
   if (args.json) {
     process.stdout.write(renderDetectJson(results));
@@ -367,7 +376,7 @@ function resolveTarget(value: string): InstallTargetId | null {
  * refusals are usage refusals, and each one names the flag and the
  * spelling it wanted.
  */
-function runFriction(args: ParsedInstallArgs): number {
+async function runFriction(args: ParsedInstallArgs): Promise<number> {
   const wantsDiff = args.base !== null || args.compare !== null;
   if (wantsDiff && args.target !== null) {
     process.stderr.write(
@@ -390,7 +399,7 @@ function runFriction(args: ParsedInstallArgs): number {
     if (value !== null && resolveTarget(value) === null) return refuseUnknownTarget(flag, value);
   }
 
-  const env = installEnvForArgs(args);
+  const env = await installEnvForArgs(args);
   let payload;
   try {
     payload = loadPayload(args, env);
@@ -478,7 +487,7 @@ function augmentPlanWithInstructionStep(
 async function runTarget(args: ParsedInstallArgs): Promise<number> {
   const adapter = defaultRegistry.get(args.target!);
   if (!adapter) return refuseUnknownTarget("--target", args.target!);
-  const env = installEnvForArgs(args);
+  const env = await installEnvForArgs(args);
   if (args.apply) {
     try {
       assertNotRunnerCache(env.origin);
@@ -537,7 +546,7 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
   // that names its config with --config leaves the unit alone.
   const unitPlan = args.configExplicit
     ? { step: null, note: `pulse watch service: ${PULSE_WATCH_UNIT_LEFT_FOR_CONFIG}` }
-    : planPulseWatchUnit(args.config);
+    : await planPulseWatchUnit(args.config);
   const renderedPlan: InstallPlan = {
     ...withInstruction,
     steps: [...withInstruction.steps, ...(unitPlan.step === null ? [] : [unitPlan.step])],
@@ -605,6 +614,9 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
 
   let instructionApply: ReturnType<typeof applyInstructionBlock> | null = null;
   try {
+    // Loaded before anything is written: a failed load leaves the machine
+    // untouched instead of losing the receipt of a finished install.
+    const measureOwnership = await ownershipMeasure(args.config);
     const result = adapter.apply(plan, payload, env, opts);
     // t_ba41a78a B3: the instruction write runs after the adapter apply,
     // under the SAME consent verdict - the prompt above covered both
@@ -625,11 +637,11 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
     // dry run writes and runs nothing.
     const watchUnit = args.configExplicit
       ? pulseWatchUnitLeftAlone()
-      : pulseWatchUnitUpkeep({ configPath: args.config, dryRun: opts.dryRun });
+      : await pulseWatchUnitUpkeep({ configPath: args.config, dryRun: opts.dryRun });
     // An apply that returned changed the machine, so the close fires
     // unconditionally here - unlike verify, where exit 0 also covers a
     // runtime nobody installed.
-    const ownership = await ownershipFor(env, args.config);
+    const ownership = await measureOwnership(env);
     if (args.json) {
       // The instruction-block outcome rides the apply payload (the
       // uninstall payload has carried the same-named field since its step
@@ -704,7 +716,7 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
 }
 
 async function runCheck(args: ParsedInstallArgs): Promise<number> {
-  const env = installEnvForArgs(args);
+  const env = await installEnvForArgs(args);
   // `verify()` reads the per-vault sidecar manifest. With an unset vault,
   // every adapter would silently report "not-installed" off a bogus path
   // and the operator gets no signal that the vault is unconfigured.
@@ -730,16 +742,27 @@ async function runCheck(args: ParsedInstallArgs): Promise<number> {
   // the operator never asked for that runtime - so a close fired on the
   // code would be the entire output of a run where the install did
   // nothing, congratulating an operator on a brain nothing points at.
-  const ownership = results.some((r) => r.status === "ok")
-    ? await ownershipFor(env, args.config)
-    : null;
+  let ownership: DataOwnership | null = null;
+  let unmeasured = false;
+  if (results.some((r) => r.status === "ok")) {
+    try {
+      ownership = await (await ownershipMeasure(args.config))(env);
+    } catch (exc) {
+      // The verify results stand on their own: they are still shown.
+      unmeasured = true;
+      process.stderr.write(
+        `error: the data ownership could not be measured: ${(exc as Error).message ?? exc}\n`,
+      );
+    }
+  }
   if (args.json) {
     process.stdout.write(renderVerifyJson(results, ownership));
   } else {
     process.stdout.write(renderVerifyTable(results));
     if (ownership !== null) process.stdout.write(renderDataOwnership(ownership));
   }
-  return exitCodeForVerify(results);
+  const code = exitCodeForVerify(results);
+  return unmeasured && code === INSTALL_EXIT.ok ? INSTALL_EXIT.runtimeError : code;
 }
 
 /**

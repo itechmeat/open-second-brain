@@ -250,12 +250,16 @@ void readFileSync;
     "dev-a",
     `${new Date(BASE).toISOString().slice(0, 7)}.jsonl`,
   );
-  const stamps = readFileSync(shard, "utf8")
+  const lines = readFileSync(shard, "utf8")
     .trim()
     .split("\n")
-    .map((l) => (JSON.parse(l) as { hlc: string }).hlc);
-  if (new Set(stamps).size !== stamps.length) verdict(false, "duplicate-stamp");
-  else verdict(true);
+    .map((l) => JSON.parse(l) as { id: string; hlc: string });
+  const expected = [0, 100].flatMap((base) => [1, 2, 3].map((n) => recordId(base + n)));
+  const found = lines.map((l) => l.id).toSorted();
+  if (new Set(lines.map((l) => l.hlc)).size !== lines.length) verdict(false, "duplicate-stamp");
+  else if (JSON.stringify(found) !== JSON.stringify(expected.toSorted())) {
+    verdict(false, "acknowledged-line-missing");
+  } else verdict(true);
 } else if (scenario === "reply") {
   const p = place("reply");
   init(p);

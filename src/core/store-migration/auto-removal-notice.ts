@@ -14,12 +14,12 @@ import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import { MissingOperationError } from "../paths/index.ts";
-import { processAlive } from "../runtime/process-alive.ts";
+import { MissingOperationError, requireMembers } from "../paths/index.ts";
 import { STORE_VAULT_DIR } from "../store/constants.ts";
 import { legacyRootPresent } from "./auto-probe.ts";
 import { autoMigrationStateDir, printable, reportableText } from "./auto-state.ts";
 import { requireDetachedLauncher, type DetachedCommandLauncher } from "./detached-launcher.ts";
+import type { ProcessFacts, StatePlace } from "./place.ts";
 
 /** The worker's entry flag on `o2b brain migrate-store`. Not an operator flag. */
 export const AUTO_LEGACY_REMOVAL_FLAG = "--auto-remove-legacy";
@@ -85,21 +85,31 @@ export interface AutoRemovalState {
   readonly shown_removed?: boolean;
 }
 
-function statePath(vault: string): string {
-  return join(autoMigrationStateDir(vault), STATE_FILE);
+/** This machine, and the look at the process a removal lock names. */
+export type RemovalNoticePlace = StatePlace & Pick<ProcessFacts, "processAlive">;
+
+const CONSUMER = "the automatic removal of the legacy tree";
+
+/** Refuse by name a caller that left out its folders or its look at a process, before a catch can hide it. */
+function requirePlace(at: RemovalNoticePlace): void {
+  requireMembers(at, ["dirs", "processAlive"], CONSUMER);
 }
 
-export function lockPath(vault: string): string {
-  return join(autoMigrationStateDir(vault), LOCK_FILE);
+function statePath(vault: string, at: StatePlace): string {
+  return join(autoMigrationStateDir(vault, at), STATE_FILE);
+}
+
+export function lockPath(vault: string, at: StatePlace): string {
+  return join(autoMigrationStateDir(vault, at), LOCK_FILE);
 }
 
 /** The worker's error output, beside its state. */
-export function autoLegacyRemovalLogPath(vault: string): string {
-  return join(autoMigrationStateDir(vault), LOG_FILE);
+export function autoLegacyRemovalLogPath(vault: string, at: StatePlace): string {
+  return join(autoMigrationStateDir(vault, at), LOG_FILE);
 }
 
-function cutPath(vault: string): string {
-  return join(autoMigrationStateDir(vault), CUT_FILE);
+function cutPath(vault: string, at: StatePlace): string {
+  return join(autoMigrationStateDir(vault, at), CUT_FILE);
 }
 
 /** The last check of this device's own migration cut: when, and whether it ended. */
@@ -108,9 +118,9 @@ interface OwnCutCheck {
   readonly done: boolean;
 }
 
-function readOwnCutCheck(vault: string): OwnCutCheck | null {
+function readOwnCutCheck(vault: string, at: StatePlace): OwnCutCheck | null {
   try {
-    const parsed = JSON.parse(readFileSync(cutPath(vault), "utf8")) as Partial<OwnCutCheck>;
+    const parsed = JSON.parse(readFileSync(cutPath(vault, at), "utf8")) as Partial<OwnCutCheck>;
     if (typeof parsed.at !== "string" || typeof parsed.done !== "boolean") return null;
     return { at: parsed.at, done: parsed.done };
   } catch {
@@ -118,10 +128,11 @@ function readOwnCutCheck(vault: string): OwnCutCheck | null {
   }
 }
 
-export function writeOwnCutCheck(vault: string, check: OwnCutCheck): void {
+export function writeOwnCutCheck(vault: string, at: StatePlace, check: OwnCutCheck): void {
+  requireMembers(at, ["dirs"], CONSUMER);
   try {
-    mkdirSync(autoMigrationStateDir(vault), { recursive: true });
-    atomicWriteFileSync(cutPath(vault), `${JSON.stringify(check)}\n`);
+    mkdirSync(autoMigrationStateDir(vault, at), { recursive: true });
+    atomicWriteFileSync(cutPath(vault, at), `${JSON.stringify(check)}\n`);
   } catch {
     // asked again at a later start
   }
@@ -133,8 +144,8 @@ export function writeOwnCutCheck(vault: string, check: OwnCutCheck): void {
  * wait for (`recordOwnSwitchCut`), so turning the removal off here must
  * not hold theirs. Asked until one check ended, at most once an hour.
  */
-function ownCutCheckOwed(vault: string, nowMs: number): boolean {
-  const last = readOwnCutCheck(vault);
+function ownCutCheckOwed(vault: string, at: StatePlace, nowMs: number): boolean {
+  const last = readOwnCutCheck(vault, at);
   if (last === null) return true;
   if (last.done) return false;
   const age = nowMs - Date.parse(last.at);
@@ -142,9 +153,12 @@ function ownCutCheckOwed(vault: string, nowMs: number): boolean {
 }
 
 /** The last attempt's record, or null when there is none or it cannot be read. */
-export function readAutoRemovalState(vault: string): AutoRemovalState | null {
+export function readAutoRemovalState(vault: string, at: StatePlace): AutoRemovalState | null {
+  requireMembers(at, ["dirs"], CONSUMER);
   try {
-    const parsed = JSON.parse(readFileSync(statePath(vault), "utf8")) as Partial<AutoRemovalState>;
+    const parsed = JSON.parse(
+      readFileSync(statePath(vault, at), "utf8"),
+    ) as Partial<AutoRemovalState>;
     if (typeof parsed.at !== "string" || typeof parsed.outcome !== "string") return null;
     return parsed as AutoRemovalState;
   } catch {
@@ -152,9 +166,9 @@ export function readAutoRemovalState(vault: string): AutoRemovalState | null {
   }
 }
 
-export function writeState(vault: string, state: AutoRemovalState): void {
-  mkdirSync(autoMigrationStateDir(vault), { recursive: true });
-  atomicWriteFileSync(statePath(vault), `${JSON.stringify(state)}\n`);
+export function writeState(vault: string, at: StatePlace, state: AutoRemovalState): void {
+  mkdirSync(autoMigrationStateDir(vault, at), { recursive: true });
+  atomicWriteFileSync(statePath(vault, at), `${JSON.stringify(state)}\n`);
 }
 
 interface LockBody {
@@ -162,9 +176,10 @@ interface LockBody {
   readonly at: number;
 }
 
-export function readLock(vault: string): LockBody | null {
+export function readLock(vault: string, at: StatePlace): LockBody | null {
+  requireMembers(at, ["dirs"], CONSUMER);
   try {
-    const parsed = JSON.parse(readFileSync(lockPath(vault), "utf8")) as Partial<LockBody>;
+    const parsed = JSON.parse(readFileSync(lockPath(vault, at), "utf8")) as Partial<LockBody>;
     if (typeof parsed.pid === "number" && typeof parsed.at === "number") {
       return { pid: parsed.pid, at: parsed.at };
     }
@@ -175,15 +190,21 @@ export function readLock(vault: string): LockBody | null {
 }
 
 /** Whether a live worker holds the removal lock of `vault` (judged by pid, as a start judges). */
-export function lockHeld(vault: string, nowMs: number): boolean {
-  const lock = readLock(vault);
-  return lock !== null && nowMs - lock.at < LOCK_STALE_MS && processAlive(lock.pid);
+export function lockHeld(vault: string, at: RemovalNoticePlace, nowMs: number): boolean {
+  requirePlace(at);
+  const lock = readLock(vault, at);
+  return lock !== null && nowMs - lock.at < LOCK_STALE_MS && at.processAlive(lock.pid);
 }
 
 /** Whether an automatic removal worker of `vault` runs now (its lock judged by pid). */
-export function autoLegacyRemovalRunning(vault: string, now: Date = new Date()): boolean {
+export function autoLegacyRemovalRunning(
+  vault: string,
+  at: RemovalNoticePlace,
+  now: Date = new Date(),
+): boolean {
+  requirePlace(at);
   try {
-    return lockHeld(vault, now.getTime());
+    return lockHeld(vault, at, now.getTime());
   } catch {
     return false;
   }
@@ -196,14 +217,20 @@ export function autoLegacyRemovalRunning(vault: string, now: Date = new Date()):
  * established that this machine switched, and passes the setting
  * (`autoLegacyRemovalSetting`) as `enabled`.
  */
-export function shouldStartAutoLegacyRemoval(vault: string, enabled: boolean, now: Date): boolean {
+export function shouldStartAutoLegacyRemoval(
+  vault: string,
+  at: RemovalNoticePlace,
+  enabled: boolean,
+  now: Date,
+): boolean {
+  requirePlace(at);
   if (!legacyRootPresent(vault)) return false;
   const nowMs = now.getTime();
-  if (lockHeld(vault, nowMs)) return false;
+  if (lockHeld(vault, at, nowMs)) return false;
   // Off: a worker only for this device's own cut, which the other
   // devices' removals need whatever this machine's setting says.
-  if (!enabled) return ownCutCheckOwed(vault, nowMs);
-  const last = readAutoRemovalState(vault);
+  if (!enabled) return ownCutCheckOwed(vault, at, nowMs);
+  const last = readAutoRemovalState(vault, at);
   if (last !== null) {
     const age = nowMs - Date.parse(last.at);
     const wait = last.outcome === "refused" ? AUTO_REMOVAL_REFUSED_RETRY_MS : AUTO_REMOVAL_RETRY_MS;
@@ -229,7 +256,12 @@ export interface AutoLegacyRemovalStart {
  * at the same moment start one worker, and a worker that dies is asked
  * again only after the retry interval. Returns whether a worker started.
  */
-export function startAutoLegacyRemoval(vault: string, start: AutoLegacyRemovalStart): boolean {
+export function startAutoLegacyRemoval(
+  vault: string,
+  at: RemovalNoticePlace,
+  start: AutoLegacyRemovalStart,
+): boolean {
+  requirePlace(at);
   const launcher = requireDetachedLauncher(start.launcher, "automatic legacy removal");
   const { enabled, configPath, now, env } = start;
   if (typeof enabled !== "boolean" || env === undefined) {
@@ -237,13 +269,13 @@ export function startAutoLegacyRemoval(vault: string, start: AutoLegacyRemovalSt
       "the automatic legacy removal requires its setting and the environment of its worker",
     );
   }
-  if (!shouldStartAutoLegacyRemoval(vault, enabled, now)) return false;
+  if (!shouldStartAutoLegacyRemoval(vault, at, enabled, now)) return false;
   if (enabled) {
-    const last = readAutoRemovalState(vault);
-    writeState(vault, { ...carried(last), at: now.toISOString(), outcome: "attempt" });
+    const last = readAutoRemovalState(vault, at);
+    writeState(vault, at, { ...carried(last), at: now.toISOString(), outcome: "attempt" });
   } else {
     // Held off for an hour, as an attempt is, while the worker runs.
-    writeOwnCutCheck(vault, { at: now.toISOString(), done: false });
+    writeOwnCutCheck(vault, at, { at: now.toISOString(), done: false });
   }
   launcher.spawn(
     [...launcher.command(), "brain", "migrate-store", "--vault", vault, AUTO_LEGACY_REMOVAL_FLAG],
@@ -252,7 +284,7 @@ export function startAutoLegacyRemoval(vault: string, start: AutoLegacyRemovalSt
         ...env,
         ...(configPath !== undefined ? { OPEN_SECOND_BRAIN_CONFIG: configPath } : {}),
       },
-      stderrLog: autoLegacyRemovalLogPath(vault),
+      stderrLog: autoLegacyRemovalLogPath(vault, at),
     },
   );
   return true;
@@ -293,18 +325,18 @@ function describeDevice(d: AutoRemovalPendingDevice): string {
  * What a finished removal did, as a clause that follows "moved": the
  * session line says it alone, or after the migration's own news.
  */
-export function removedClause(state: AutoRemovalState): string {
+export function removedClause(state: AutoRemovalState, at: StatePlace): string {
   return (
     "the legacy Brain/ tree out of the vault, since every device that wrote it has switched " +
-    `or is retired (its archive is ${printable(reportableText(state.archive ?? ""))}` +
-    `${replacedClause(state)})`
+    `or is retired (its archive is ${printable(reportableText(state.archive ?? "", at))}` +
+    `${replacedClause(state, at)})`
   );
 }
 
 /** Where the versions of files a move replaced are kept, as a clause, or nothing. */
-function replacedClause(state: AutoRemovalState): string {
+function replacedClause(state: AutoRemovalState, at: StatePlace): string {
   if (state.replaced === undefined) return "";
-  const folder = printable(reportableText(state.replaced));
+  const folder = printable(reportableText(state.replaced, at));
   return `; versions of files the move replaced are kept in ${folder}`;
 }
 
@@ -320,6 +352,7 @@ export interface AutoRemovalNotice {
 /** The line for `state`, or null when there is nothing to say today. Pure. */
 export function autoRemovalNoticeFor(
   state: AutoRemovalState,
+  at: StatePlace,
   now: Date,
   treePresent: boolean,
 ): AutoRemovalNotice | null {
@@ -328,8 +361,8 @@ export function autoRemovalNoticeFor(
     return {
       code: "legacy_tree_removed",
       severity: "info",
-      message: `Open Second Brain moved ${removedClause(state)}.`,
-      clause: removedClause(state),
+      message: `Open Second Brain moved ${removedClause(state, at)}.`,
+      clause: removedClause(state, at),
     };
   }
   if (!treePresent || state.shown_day === localDay(now)) return null;
@@ -343,7 +376,7 @@ export function autoRemovalNoticeFor(
           "have arrived on this machine";
     // What holds it, bounded: a device that must update or move its store,
     // or a log that cannot be read, which more sync time never settles.
-    const reason = reportableText(state.reason ?? "");
+    const reason = reportableText(state.reason ?? "", at);
     const why =
       reason === ""
         ? ""
@@ -354,7 +387,7 @@ export function autoRemovalNoticeFor(
       message:
         `The legacy Brain/ tree stays in the vault until ${whose}. They travel with the ` +
         `vault's sync, in the hidden ${STORE_VAULT_DIR}/ folder; the tree leaves by itself ` +
-        `once they are here${replacedClause(state)}.${why}`,
+        `once they are here${replacedClause(state, at)}.${why}`,
       clause: "",
     };
   }
@@ -370,18 +403,18 @@ export function autoRemovalNoticeFor(
         `${devices} ${one ? "runs" : "run"} Open Second Brain 2.0 or later: update ` +
         `${one ? "that machine" : "each of those machines"} and the tree leaves by itself (or, ` +
         "for a machine that is gone for good, run o2b store device retire <device>)" +
-        `${replacedClause(state)}.`,
+        `${replacedClause(state, at)}.`,
       clause: "",
     };
   }
   if (state.outcome === "refused") {
-    const reason = reportableText(state.reason ?? "");
+    const reason = reportableText(state.reason ?? "", at);
     const clipped = reason.length <= 200 ? reason : `${reason.slice(0, 197)}...`;
     return {
       code: "legacy_tree_refused",
       severity: "warning",
       message:
-        `The legacy Brain/ tree stays in the vault: ${clipped}${replacedClause(state)}. After that is fixed it leaves ` +
+        `The legacy Brain/ tree stays in the vault: ${clipped}${replacedClause(state, at)}. After that is fixed it leaves ` +
         `by itself, or run ${REMOVE_LEGACY_COMMAND}.`,
       clause: "",
     };
@@ -404,19 +437,22 @@ export interface PendingAutoRemovalNotice {
  */
 export function peekAutoRemovalNotice(
   vault: string,
+  at: StatePlace,
   enabled: boolean,
   now: Date = new Date(),
 ): PendingAutoRemovalNotice | null {
+  requireMembers(at, ["dirs"], CONSUMER);
   try {
     if (!enabled) return null;
-    const state = readAutoRemovalState(vault);
+    const state = readAutoRemovalState(vault, at);
     if (state === null) return null;
-    const line = autoRemovalNoticeFor(state, now, legacyRootPresent(vault));
+    const line = autoRemovalNoticeFor(state, at, now, legacyRootPresent(vault));
     if (line === null) return null;
     const commit = (): void => {
       try {
         writeState(
           vault,
+          at,
           line.code === "legacy_tree_removed"
             ? { ...state, shown_removed: true }
             : { ...state, shown_day: localDay(now) },
@@ -438,16 +474,17 @@ export function peekAutoRemovalNotice(
  */
 export function takeAutoRemovalNotice(
   vault: string,
+  at: StatePlace,
   enabled: boolean,
   now: Date = new Date(),
 ): AutoRemovalNotice | null {
-  const pending = peekAutoRemovalNotice(vault, enabled, now);
+  const pending = peekAutoRemovalNotice(vault, at, enabled, now);
   if (pending === null) return null;
   pending.commit();
   return pending.line;
 }
 
 /** Forget the automatic removal's record of `vault` (tests and a manual removal). */
-export function clearAutoRemovalState(vault: string): void {
-  rmSync(statePath(vault), { force: true });
+export function clearAutoRemovalState(vault: string, at: StatePlace): void {
+  rmSync(statePath(vault, at), { force: true });
 }

@@ -15,9 +15,10 @@ import { describe, expect, test } from "bun:test";
 import { foldBoard } from "../../../src/core/board/fold.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { at, createBody, idsOf, placed, T0, ulidAt } from "./fixtures/records.ts";
+import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 
 const proposals = (records: ReadonlyArray<StoreRecord>): string[] =>
-  foldBoard(placed(records), { device: "dev-a", inboxExpiryDays: 14 }).proposals.map(
+  foldBoard(placed(records), { ...BOARD_FOLD, device: "dev-a", inboxExpiryDays: 14 }).proposals.map(
     (p) => p.record,
   );
 

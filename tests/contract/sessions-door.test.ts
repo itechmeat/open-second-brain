@@ -10,6 +10,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import ts from "typescript";
 
+import { sourceProgram } from "../helpers/source-program.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 // Compiling the synthetic consumers type-checks everything the door loads.
@@ -18,7 +19,6 @@ setDefaultTimeout(60_000);
 const mkTemp = tempDirs();
 
 const REPO = resolve(import.meta.dir, "..", "..");
-const TSCONFIG = join(REPO, "tsconfig.json");
 const DOOR = join(REPO, "src", "core", "brain", "sessions", "index.ts");
 
 interface Forwarded {
@@ -105,11 +105,6 @@ function doorStatements(path: string): DoorStatements {
   return { values, types, origin };
 }
 
-function compilerOptions(): ts.CompilerOptions {
-  const config = ts.readConfigFile(TSCONFIG, ts.sys.readFile);
-  return ts.parseJsonConfigFileContent(config.config, ts.sys, REPO, undefined, TSCONFIG).options;
-}
-
 interface CompileCase {
   readonly name: string;
   readonly source: string;
@@ -144,7 +139,7 @@ function compileCases(): Map<string, number[]> {
     writeFileSync(file, `${c.source}\n`);
     return file;
   });
-  const program = ts.createProgram(files, compilerOptions());
+  const program = sourceProgram(files);
   const codes = new Map<string, number[]>();
   for (const [index, file] of files.entries()) {
     const sourceFile = program.getSourceFile(file);
@@ -204,7 +199,7 @@ describe("the door of core/brain/sessions", () => {
   });
 
   test("every type name is a type only, and every value statement carries a value", () => {
-    const program = ts.createProgram([DOOR], compilerOptions());
+    const program = sourceProgram([DOOR]);
     const checker = program.getTypeChecker();
     const symbol = checker.getSymbolAtLocation(program.getSourceFile(DOOR)!)!;
     const meanings = new Map<string, ts.SymbolFlags>();

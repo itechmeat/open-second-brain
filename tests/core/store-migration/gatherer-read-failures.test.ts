@@ -36,6 +36,7 @@ import {
   makeMigrationBench,
   type MigrationBench,
 } from "./fixtures/migration-env.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(30_000);
 
@@ -70,7 +71,7 @@ afterEach(() => {
 });
 
 function gather() {
-  return gatherGate({ vault: bench.vault, asker: "worker", now: new Date() });
+  return gatherGate({ at: migrationSite(), vault: bench.vault, asker: "worker", now: new Date() });
 }
 
 describe("a read that fails is its own state", () => {
@@ -103,18 +104,18 @@ describe("a read that fails is its own state", () => {
       backed_up: true,
     });
     lock(dir);
-    const read = ownMigrationRunRead();
+    const read = ownMigrationRunRead(migrationSite());
     expect(read.kind === "run" && read.run.state.kind).toBe("unreadable");
     expect(gather().state.run).toEqual({ phase: "unreadable" });
   });
 
   onPosix("the attempt record: a record folder that cannot be listed is not 'no record'", () => {
-    recordAutoMigrationFailure(bench.vault, "disk full", {
+    recordAutoMigrationFailure(bench.vault, migrationSite(), "disk full", {
       manualCommand: "o2b brain migrate-store",
       now: new Date(),
     });
-    lock(autoMigrationStateDir(bench.vault));
-    expect(attemptSeen(bench.vault, new Date(), true).kind).not.toBe("none");
+    lock(autoMigrationStateDir(bench.vault, migrationSite()));
+    expect(attemptSeen(bench.vault, migrationSite(), new Date(), true).kind).not.toBe("none");
   });
 
   onPosix("the legacy tree: a vault that cannot be read is not 'nothing to migrate'", () => {
@@ -125,13 +126,13 @@ describe("a read that fails is its own state", () => {
   });
 
   onPosix("the claim: a claim that cannot be read is unreadable, not lost", () => {
-    const token = claimAutoMigrationLock(bench.vault, new Date(), {
+    const token = claimAutoMigrationLock(bench.vault, migrationSite(), new Date(), {
       judge: AUTO_MIGRATION_LOCK_JUDGE.exact,
     });
     expect(token).not.toBeNull();
-    expect(autoMigrationClaimOwnership(bench.vault, token!)).toBe("owned");
-    lock(autoMigrationLockPath(bench.vault));
-    expect(autoMigrationClaimOwnership(bench.vault, token!)).toBe("unreadable");
+    expect(autoMigrationClaimOwnership(bench.vault, migrationSite(), token!)).toBe("owned");
+    lock(autoMigrationLockPath(bench.vault, migrationSite()));
+    expect(autoMigrationClaimOwnership(bench.vault, migrationSite(), token!)).toBe("unreadable");
   });
 
   onPosix("the setting: a machine config that cannot be read is off, with the reason", () => {
@@ -144,12 +145,12 @@ describe("a read that fails is its own state", () => {
 });
 
 test("the claim: another token's claim is lost, no claim is lost", () => {
-  expect(autoMigrationClaimOwnership(bench.vault, "0".repeat(32))).toBe("lost");
-  const token = claimAutoMigrationLock(bench.vault, new Date(), {
+  expect(autoMigrationClaimOwnership(bench.vault, migrationSite(), "0".repeat(32))).toBe("lost");
+  const token = claimAutoMigrationLock(bench.vault, migrationSite(), new Date(), {
     judge: AUTO_MIGRATION_LOCK_JUDGE.exact,
   });
-  expect(autoMigrationClaimOwnership(bench.vault, "0".repeat(32))).toBe("lost");
-  expect(autoMigrationClaimOwnership(bench.vault, token!)).toBe("owned");
+  expect(autoMigrationClaimOwnership(bench.vault, migrationSite(), "0".repeat(32))).toBe("lost");
+  expect(autoMigrationClaimOwnership(bench.vault, migrationSite(), token!)).toBe("owned");
 });
 
 test("the attempt record on a switched machine: a store-arrival wait is moot to both reads", () => {
@@ -159,11 +160,24 @@ test("the attempt record on a switched machine: a store-arrival wait is moot to 
   const now = new Date();
   recordAutoMigrationWaiting(
     bench.vault,
+    migrationSite(),
     { missing: [], firstMachines: ["dev-b"], awaitsStore: true },
     now,
   );
-  const cheap = gatherGate({ vault: bench.vault, asker: "start", now, switched: true });
-  const full = gatherGate({ vault: bench.vault, asker: "worker", now, switched: true });
+  const cheap = gatherGate({
+    at: migrationSite(),
+    vault: bench.vault,
+    asker: "start",
+    now,
+    switched: true,
+  });
+  const full = gatherGate({
+    at: migrationSite(),
+    vault: bench.vault,
+    asker: "worker",
+    now,
+    switched: true,
+  });
   expect(cheap.state.record?.kind).toBe("none");
   expect(cheap.decision).toEqual({ act: "none", why: "nothing-left" });
   expect(full.decision).toEqual({ act: "none", why: "nothing-left" });

@@ -339,6 +339,8 @@ interface BuildBundleInput {
   readonly now: Date;
   /** Candidate filter handed to the pack (absolute paths); absent keeps every candidate. */
   readonly visible?: (absPath: string) => boolean;
+  /** Leave out the session rows flagged `private`; absent keeps every row. */
+  readonly withholdPrivate?: boolean;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
 }
@@ -404,6 +406,7 @@ function buildBundle(
             query: signal,
             sessionId: input.sessionId,
             limit: DEFAULT_SESSION_HITS,
+            ...(input.withholdPrivate === true ? { withholdPrivate: true } : {}),
           },
           { caseInsensitiveIndex, NO_MATCH_OFFSET, charSpanToLineSpan, snippetAround },
         ).hits
@@ -910,6 +913,8 @@ export async function buildReaderAnticipatoryContext(
         agentScope: input.agentScope,
         now: input.now,
         visible: input.visible,
+        // The session rows follow the rule of the session recall tools.
+        withholdPrivate: true,
       },
       bundleReads,
     ).context,

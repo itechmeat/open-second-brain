@@ -7,7 +7,7 @@
  * holds the store, and the doctor reports all three conditions.
  */
 
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -52,9 +52,13 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { testPortabilityPolicy } from "../../helpers/portability-policy.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { searchMembers } from "../../helpers/search-members.ts";
+import { replaceVaultIdentity } from "../../helpers/vault-identity.ts";
+import { VaultIdentityMismatchError } from "../../../src/core/brain/vault-identity.ts";
+import { payloadPort } from "../../helpers/upkeep-ports.ts";
 
 let vault: string;
 
@@ -181,7 +185,7 @@ describe("session import externalizes before the row is written", () => {
     expect(whole).toContain(refs[0]!);
     expect(readAll(refs[0]!, 500)).toBe(BLOB);
     // The blob is live through the whole-text payload that names it.
-    expect(buildPayloadInventory(vault).orphans).toHaveLength(0);
+    expect(buildPayloadInventory(vault, defaultConfigPath(), payloadPort).orphans).toHaveLength(0);
   });
 
   test("an ordinary turn is stored byte-identically, with no payload", () => {
@@ -193,7 +197,7 @@ describe("session import externalizes before the row is written", () => {
     const row = continuityRows().find((r) => r["kind"] === "session_turn")!;
     expect((row["payload"] as Record<string, unknown>)["text"]).toBe("hi");
     expect((row["payload"] as Record<string, unknown>)["payload_refs"]).toBeUndefined();
-    expect(buildPayloadInventory(vault).stored).toHaveLength(0);
+    expect(buildPayloadInventory(vault, defaultConfigPath(), payloadPort).stored).toHaveLength(0);
   });
 
   test("secrets are redacted and private regions stripped before a payload file is written", () => {
@@ -268,7 +272,7 @@ describe("inventory, gc and doctor", () => {
 
   test("the inventory separates live, orphaned and missing payloads", () => {
     const { live, orphan, missing } = seed();
-    const inventory = buildPayloadInventory(vault);
+    const inventory = buildPayloadInventory(vault, defaultConfigPath(), payloadPort);
     expect(inventory.stored.map((e) => e.ref).toSorted()).toEqual([live, orphan].toSorted());
     expect(inventory.orphans.map((e) => e.ref)).toEqual([orphan]);
     expect(inventory.missing.map((e) => e.ref)).toEqual([missing]);
@@ -282,13 +286,21 @@ describe("inventory, gc and doctor", () => {
 
     ageFile(orphanFile);
 
-    const dry = collectPayloadGarbage(vault, { apply: false, configPath: defaultConfigPath() });
+    const dry = collectPayloadGarbage(vault, {
+      operations: payloadPort,
+      apply: false,
+      configPath: defaultConfigPath(),
+    });
     expect(dry.applied).toBe(false);
     expect(dry.orphans.map((e) => e.ref)).toEqual([orphan]);
     expect(dry.snapshot).toBeNull();
     expect(readdirSync(payloadsDir(vault))).toHaveLength(2);
 
-    const applied = collectPayloadGarbage(vault, { apply: true, configPath: defaultConfigPath() });
+    const applied = collectPayloadGarbage(vault, {
+      operations: payloadPort,
+      apply: true,
+      configPath: defaultConfigPath(),
+    });
     expect(applied.removed).toEqual([
       `Brain/.payloads/${orphan.slice("osb-payload://".length)}.txt`,
     ]);
@@ -308,6 +320,7 @@ describe("inventory, gc and doctor", () => {
     setMtime(orphanFile, now.getTime() - PAYLOAD_GC_GRACE_MS + 60_000);
 
     const young = collectPayloadGarbage(vault, {
+      operations: payloadPort,
       apply: true,
       now,
       configPath: defaultConfigPath(),
@@ -318,9 +331,85 @@ describe("inventory, gc and doctor", () => {
     expect(existsSync(orphanFile)).toBe(true);
 
     setMtime(orphanFile, now.getTime() - PAYLOAD_GC_GRACE_MS - 1);
-    const old = collectPayloadGarbage(vault, { apply: true, now, configPath: defaultConfigPath() });
+    const old = collectPayloadGarbage(vault, {
+      operations: payloadPort,
+      apply: true,
+      now,
+      configPath: defaultConfigPath(),
+    });
     expect(old.removed).toEqual([`Brain/.payloads/${orphan.slice("osb-payload://".length)}.txt`]);
     expect(existsSync(orphanFile)).toBe(false);
+  });
+
+  test("a payload only another payload names is kept while that one is referenced", () => {
+    const { orphan } = seed();
+    const holder = new PayloadRegistry({
+      vault,
+      maxInlineChars: 10_000,
+      maxTextChars: 10,
+    }).externalizeOversized(`A long turn that quotes [payload: ${orphan} chars=5].`).payloads[0]!
+      .ref;
+    const page = join(vault, "holder.md");
+    writeFileSync(page, `# Holder\n\n[payload: ${holder} chars=5]\n`);
+    const files = [orphan, holder].map((ref) =>
+      payloadPath(vault, ref.slice("osb-payload://".length)),
+    );
+    expect(readFileSync(files[1]!, "utf8")).toContain(orphan);
+    for (const file of files) ageFile(file);
+    const gc = () =>
+      collectPayloadGarbage(vault, {
+        operations: payloadPort,
+        apply: true,
+        configPath: defaultConfigPath(),
+      }).removed.length;
+    expect(gc()).toBe(0);
+    expect(files.map((file) => existsSync(file))).toEqual([true, true]);
+    // Without the page nothing names the outer one, so both go.
+    rmSync(page);
+    expect(gc()).toBe(2);
+  });
+
+  test("a payload a page names after the plan and before the lock is kept", () => {
+    const { orphan } = seed();
+    const orphanFile = payloadPath(vault, orphan.slice("osb-payload://".length));
+    ageFile(orphanFile);
+    let reads = 0;
+    const result = collectPayloadGarbage(vault, {
+      operations: payloadPort,
+      apply: true,
+      // The first two reads, of the look at an empty store and of the
+      // inventory, precede the walk, and the third follows it, while the
+      // recovery point is still to come: another writer lands a page there.
+      get configPath() {
+        reads += 1;
+        if (reads === 3) {
+          writeFileSync(join(vault, "late.md"), `# Late\n\n[payload: ${orphan} chars=5]\n`);
+        }
+        return defaultConfigPath();
+      },
+    });
+    // The recovery point exists, so the payload was planned for removal.
+    expect([reads > 3, result.snapshot === null]).toEqual([true, false]);
+    expect(result.removed).toEqual([]);
+    expect(existsSync(orphanFile)).toBe(true);
+  });
+
+  test("gc of a vault whose identity changed is refused before anything is taken or removed", () => {
+    const { orphan } = seed();
+    const orphanFile = payloadPath(vault, orphan.slice("osb-payload://".length));
+    ageFile(orphanFile);
+    const snapshots = join(brainDirs(vault).brain, ".snapshots");
+    replaceVaultIdentity(vault);
+    const gc = (apply: boolean) =>
+      collectPayloadGarbage(vault, {
+        operations: payloadPort,
+        apply,
+        configPath: defaultConfigPath(),
+      });
+    expect(() => gc(true)).toThrow(VaultIdentityMismatchError);
+    expect([existsSync(orphanFile), existsSync(snapshots)]).toEqual([true, false]);
+    // The preview reads only, so it still says what an apply would remove.
+    expect(gc(false).orphans.map((e) => e.ref)).toEqual([orphan]);
   });
 
   test("a put that finds the payload already stored makes it young again", () => {
@@ -333,9 +422,11 @@ describe("inventory, gc and doctor", () => {
     registry.externalizeOversized(blob);
     expect(lstatMtime(file)).toBeGreaterThanOrEqual(before - 1000);
     expect(
-      collectPayloadGarbage(vault, { apply: false, configPath: defaultConfigPath() }).deferred.map(
-        (e) => e.ref,
-      ),
+      collectPayloadGarbage(vault, {
+        operations: payloadPort,
+        apply: false,
+        configPath: defaultConfigPath(),
+      }).deferred.map((e) => e.ref),
     ).toEqual([ref]);
   });
 
@@ -358,7 +449,11 @@ describe("inventory, gc and doctor", () => {
       writeFileSync(lockFile, "held by another writer\n");
       try {
         expect(() =>
-          collectPayloadGarbage(vault, { apply: true, configPath: defaultConfigPath() }),
+          collectPayloadGarbage(vault, {
+            operations: payloadPort,
+            apply: true,
+            configPath: defaultConfigPath(),
+          }),
         ).toThrow(/lock busy/);
         expect(existsSync(orphanFile)).toBe(true);
         expect(() => importSessionRecall(vault, turn("t9", `c ${"QUJE".repeat(400)}`))).toThrow(
@@ -375,7 +470,11 @@ describe("inventory, gc and doctor", () => {
         importSessionRecall(vault, turn("t9", `c ${"QUJE".repeat(400)}`)).rawTurns,
       ).toHaveLength(1);
       expect(
-        collectPayloadGarbage(vault, { apply: true, configPath: defaultConfigPath() }).removed,
+        collectPayloadGarbage(vault, {
+          operations: payloadPort,
+          apply: true,
+          configPath: defaultConfigPath(),
+        }).removed,
       ).toHaveLength(1);
       expect(existsSync(lockFile)).toBe(false);
     },
@@ -399,6 +498,7 @@ describe("inventory, gc and doctor", () => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

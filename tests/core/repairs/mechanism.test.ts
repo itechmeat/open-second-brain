@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { foldSettings, settingValue } from "../../../src/core/store/fold-settings.ts";
-import { compareVersions } from "../../../src/core/install/semver.ts";
+import { compareVersions } from "../../../src/core/text/index.ts";
 import {
   idle,
   currentFingerprint,

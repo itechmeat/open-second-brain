@@ -24,6 +24,7 @@ import { runMigration } from "./fixtures/migrate.ts";
 import { MigrationScratch } from "../../../src/core/store-migration/spill-map.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeMigrationBench, type MigrationBench } from "./fixtures/migration-env.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -35,7 +36,7 @@ class FailingScratch extends MigrationScratch {
     private readonly failAt: number,
     spillAt = 0,
   ) {
-    super(dir, { spillAt });
+    super(dir, migrationSite(), { spillAt });
   }
   override wrote(): void {
     this.writes += 1;

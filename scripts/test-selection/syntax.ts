@@ -130,6 +130,17 @@ export function isImportMeta(node: ts.Expression): boolean {
   );
 }
 
+/** Whether a statement is `if (import.meta.main) ...` with no other branch: code that runs only when its file is started. */
+export function isMainGuard(statement: ts.Statement): statement is ts.IfStatement {
+  return (
+    ts.isIfStatement(statement) &&
+    statement.elseStatement === undefined &&
+    ts.isPropertyAccessExpression(statement.expression) &&
+    statement.expression.name.text === "main" &&
+    isImportMeta(statement.expression.expression)
+  );
+}
+
 // `-\S+` covers `--flag` too; a second optional dash made the repetition
 // ambiguous, and a run of dashes backtracked exponentially.
 const RUNNER_TEXT = /^\s*(?:bun|bunx|node|npx)(?:\.exe)?\s+(?:-\S+\s+)*test\b/;

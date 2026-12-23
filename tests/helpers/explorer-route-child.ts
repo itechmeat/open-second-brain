@@ -8,8 +8,10 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "./host-inputs.ts";
-import { testRulePolicy } from "./rule-policy.ts";
+import { diagnosticHost } from "./diagnostic-host.ts";
+import { doctorRulePolicy as testRulePolicy } from "./doctor-policy.ts";
 import { searchOperations } from "./search-ports.ts";
+import { snapshotHygieneScan } from "./upkeep-ports.ts";
 
 const [vault, configPath, route] = process.argv.slice(2) as [string, string, string];
 const inputs = {
@@ -17,16 +19,18 @@ const inputs = {
   policy: testRulePolicy,
   protectToOwner: restrictToOwner,
   platformDirsEnv: processDirsEnv(),
-  searchOperations,
 };
 const server = buildLiveServer(vault, 0, {
+  hygieneScan: snapshotHygieneScan,
   ...inputs,
+  searchOperations: async () => searchOperations,
   doctorPass: (target, options) =>
     runDoctor(
       target,
       {
         ...inputs,
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         env: process.env,
         ...options,

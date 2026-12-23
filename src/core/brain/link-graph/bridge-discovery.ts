@@ -29,10 +29,14 @@ import { toPosix } from "../../path-safety.ts";
 import { isoSecondAt, MAINTENANCE_LANE_REACH, resolveNotePathIn } from "../../paths/index.ts";
 import type { PolicyHandle, Safeguard, VaultScopeRules } from "../policy/index.ts";
 import {
+  editFrontmatterText,
   formatFrontmatter,
+  FrontmatterEditError,
   listVaultPages,
   parseFrontmatter,
-  writeFrontmatterAtomic,
+  parseFrontmatterText,
+  readPageForEdit,
+  writeEditedPage,
 } from "../../vault.ts";
 import type {
   ClaimsEntityScopeGroup,
@@ -40,7 +44,12 @@ import type {
   SchemaPack,
 } from "../../claims/index.ts";
 import { OPERATION, progressCounter, withProgress, type ProgressCounter } from "../progress.ts";
-import { assertLaneWrite, readLaneText, writeLaneText } from "../../store/lane-pages.ts";
+import {
+  assertLaneWrite,
+  readLaneText,
+  rewriteLaneText,
+  writeLaneText,
+} from "../../store/lane-pages.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 
 export const BRIDGE_DEFAULT_MIN_SIMILARITY = 0.8;
@@ -262,7 +271,7 @@ export function writeBridgeProposals(
     },
     lines.join("\n"),
   );
-  writeLaneText(vault, path, content);
+  rewriteLaneText(vault, path, content);
   return path;
 }
 
@@ -389,7 +398,17 @@ export function acceptBridge(
   const sourceAbs = resolveNotePathIn(notes, source, { mustExist: true });
   resolveNotePathIn(notes, target, { mustExist: true });
 
-  const [meta, body] = parseFrontmatter(sourceAbs);
+  // The error names no page; the one it is about is the source.
+  const ofSource = <T>(run: () => T): T => {
+    try {
+      return run();
+    } catch (err) {
+      if (!(err instanceof FrontmatterEditError)) throw err;
+      throw new FrontmatterEditError(`${source} was left as it is: ${err.message}`, { cause: err });
+    }
+  };
+  const raw = ofSource(() => readPageForEdit(sourceAbs));
+  const [meta] = parseFrontmatterText(raw);
   const targetBase = noteId(target);
   const targetFull = target.replace(/\.md$/u, "");
   const ambiguous = countBasenameMatches(vault, targetBase, target, opts) > 1;
@@ -427,8 +446,8 @@ export function acceptBridge(
   }
 
   const next = [...items, link];
-  const metadata = { ...meta, related: next.length === 1 ? next[0]! : next };
-  writeFrontmatterAtomic(sourceAbs, metadata, body, { overwrite: true });
+  const related = next.length === 1 ? next[0]! : next;
+  ofSource(() => writeEditedPage(sourceAbs, raw, editFrontmatterText(raw, { related })));
   return Object.freeze({ changed: true, related: Object.freeze(next) });
 }
 

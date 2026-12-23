@@ -1,0 +1,93 @@
+/**
+ * `o2b brain doctor --repair --apply` on pages another process holds: the
+ * fix the preview showed is named as left for a later run, in the text and
+ * in the JSON, with the exit code of any run that repairs less than it
+ * planned, and the next run makes it.
+ */
+
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { acquireLockSync } from "../../src/core/brain/sync-lockfile.ts";
+import { preferencePath } from "../../src/core/brain/paths.ts";
+import { openInstall } from "../../src/core/install/index.ts";
+import { preferencePage } from "../helpers/private-entry-pair.ts";
+import { runCli } from "../helpers/run-cli.ts";
+
+const { bootstrapBrain } = await openInstall().brain();
+
+const DEAD = "sig-never-written";
+const TARGETS = [
+  "Brain/log/dream-runs/run-cut.jsonl",
+  `Brain/preferences/pref-tabs.md::_evidenced_by::${DEAD}`,
+];
+
+let base: string;
+let vault: string;
+let pages: ReadonlyArray<string>;
+
+beforeEach(() => {
+  base = mkdtempSync(join(tmpdir(), "o2b-doctor-left-"));
+  vault = join(base, "vault");
+  mkdirSync(vault);
+  writeFileSync(join(base, "config.yaml"), `vault: ${vault}\n`);
+  bootstrapBrain(vault);
+  const runs = join(vault, "Brain", "log", "dream-runs");
+  mkdirSync(runs, { recursive: true });
+  const run = join(runs, "run-cut.jsonl");
+  writeFileSync(
+    run,
+    `${JSON.stringify({ phase: "started", at: "2026-07-18T00:00:00.000Z", run_id: "run-cut" })}\n`,
+  );
+  writeFileSync(
+    preferencePath(vault, "tabs"),
+    preferencePage("pref-tabs").replace(
+      "tags: []",
+      `tags: []
+_evidenced_by: ["[[${DEAD}]]"]`,
+    ),
+  );
+  pages = [run, preferencePath(vault, "tabs")];
+});
+
+afterEach(() => rmSync(base, { recursive: true, force: true }));
+
+const repair = (...args: string[]) =>
+  runCli(["brain", "doctor", "--vault", vault, "--repair", ...args], {
+    env: { OPEN_SECOND_BRAIN_CONFIG: join(base, "config.yaml") },
+  });
+
+test("a fix whose page is in use is named as left for a later run, which makes it", async () => {
+  const before = pages.map((page) => readFileSync(page, "utf8"));
+  const locks = pages.map((page) => acquireLockSync(page));
+  try {
+    const preview = JSON.parse((await repair("--json")).stdout);
+    expect(preview.applied.map((f: { target: string }) => f.target)).toEqual(TARGETS);
+    expect(preview.leftForLater).toBeUndefined();
+
+    const json = await repair("--apply", "--yes", "--json");
+    expect(json.returncode).toBe(0);
+    const outcome = JSON.parse(json.stdout);
+    expect(outcome.applied).toEqual([]);
+    expect(outcome.consent).toBe("unchanged");
+    expect(outcome.leftForLater.map((f: { target: string }) => f.target)).toEqual(TARGETS);
+    for (const left of outcome.leftForLater) expect(left.reason).toContain("in use");
+
+    const text = await repair("--apply", "--yes");
+    expect(text.returncode).toBe(0);
+    expect(text.stdout).not.toContain("nothing to fix");
+    expect(text.stdout.match(/^\[left for a later run\] /gm)).toHaveLength(2);
+    expect(text.stdout).toContain(DEAD);
+    expect(text.stdout).toContain("2 left for a later run");
+    expect(pages.map((page) => readFileSync(page, "utf8"))).toEqual(before);
+  } finally {
+    for (const lock of locks) lock.release();
+  }
+
+  const later = JSON.parse((await repair("--apply", "--yes", "--json")).stdout);
+  expect(later.applied.map((f: { target: string }) => f.target)).toEqual(TARGETS);
+  expect(later.leftForLater).toBeUndefined();
+  for (const page of pages) expect(existsSync(`${page}.lock`)).toBe(false);
+});

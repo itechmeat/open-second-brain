@@ -10,7 +10,7 @@
  * answer, and it never edits anything.
  */
 
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -23,7 +23,8 @@ import {
   gitTrackedStateCheck,
   probeDerivedStoreGitState,
 } from "../../../../src/core/brain/doctor/git-tracked-state-check.ts";
-import { GIT_TRACKED_DERIVED_STATE_CODE } from "../../../../src/core/brain/policy/signals/check-codes.ts";
+import { derivedStoreGitState } from "../../../../src/core/project-history/git/reader.ts";
+import { GIT_TRACKED_DERIVED_STATE_CODE } from "../../../../src/core/paths/index.ts";
 import { ensureVaultGitignoreEntries } from "../../../../src/core/brain/gitignore-guard.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
@@ -31,6 +32,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/ru
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../../helpers/search-ports.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
@@ -98,6 +100,7 @@ function findingsOf(severity: "error" | "warning"): ReadonlyArray<DoctorIssue> {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -296,6 +299,7 @@ describe("the git tracked-state doctor check", () => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -318,7 +322,7 @@ describe("the probe underneath the check", () => {
       // An empty PATH: execFileSync("git") cannot resolve, every git
       // call in the probe fails, and the probe refuses to guess.
       process.env.PATH = tmp;
-      const probe = probeDerivedStoreGitState(vault);
+      const probe = probeDerivedStoreGitState(vault, { derivedStoreGitState });
       expect(probe).toBeNull();
       const out = { issues: [] as DoctorIssue[], uncertain: [] };
       expect(() => gitTrackedStateCheck.run(probeContext(), out)).not.toThrow();
@@ -334,6 +338,38 @@ describe("the probe underneath the check", () => {
   });
 });
 
+describe("the git reader answers the three questions of the check", () => {
+  const read = (folder: string) => derivedStoreGitState(folder, ".open-second-brain");
+
+  test("in a repository, in a linked worktree and in a folder without git", () => {
+    withStore();
+    expect(read(vault)).toBeNull();
+    git(vault, "init");
+    expect(read(vault)).toEqual({ tracked: [], ignored: false });
+    ensureVaultGitignoreEntries(vault);
+    expect(read(vault)).toEqual({ tracked: [], ignored: true });
+    git(vault, "add", "-f", ".open-second-brain/brain.sqlite");
+    gitRepoWithCommit();
+    const linked = join(tmp, "linked");
+    git(vault, "worktree", "add", "--detach", linked);
+    const tracked = [".open-second-brain/brain.sqlite"];
+    expect([read(vault)?.tracked, read(linked)?.tracked]).toEqual([tracked, tracked]);
+  }, 20000);
+
+  test("without git on the machine", () => {
+    withStore();
+    git(vault, "init");
+    const savedPath = process.env.PATH;
+    try {
+      process.env.PATH = tmp;
+      expect(read(vault)).toBeNull();
+    } finally {
+      if (savedPath === undefined) delete process.env.PATH;
+      else process.env.PATH = savedPath;
+    }
+  }, 20000);
+});
+
 /** A minimal context: the check reads nothing but `vault`. */
 function probeContext(): Parameters<typeof gitTrackedStateCheck.run>[0] {
   return {
@@ -341,6 +377,7 @@ function probeContext(): Parameters<typeof gitTrackedStateCheck.run>[0] {
     policy: testRulePolicy,
     protectToOwner: restrictToOwner,
     readIndexStamp: attestationIndexStamp,
+    host: diagnosticHost,
     platformDirsEnv: processDirsEnv(),
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     vault,

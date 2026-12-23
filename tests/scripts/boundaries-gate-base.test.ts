@@ -117,7 +117,11 @@ describe("growth against a base", () => {
     const base = treeOf(GATE_TREE);
     const result = check(copyOf(BASE), base);
     expect(result.code).toBe(0);
-    expect(result.stdout).toBe("boundaries: ok\n");
+    expect(result.stdout).toBe(
+      "boundaries: ok\n" +
+        "callers cli: flat roots 0 files, 0 edges; units 0 files, 0 edges\n" +
+        "callers mcp: flat roots 0 files, 0 edges; units 0 files, 0 edges\n",
+    );
   });
 
   test("case 15: a count raised by hand above the base is grown", () => {

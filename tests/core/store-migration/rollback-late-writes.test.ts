@@ -22,7 +22,7 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const MAIN = join(import.meta.dir, "..", "..", "..", "src", "cli", "main.ts");
 const LATE_WRITER = join(import.meta.dir, "fixtures", "late-writer.ts");
-const KILL_CHILD = join(import.meta.dir, "fixtures", "kill-child.ts");
+const KILL_CHILD = join(import.meta.dir, "fixtures", "rollback-late-child.ts");
 
 let fleet: Fleet | null = null;
 afterEach(() => {
@@ -143,6 +143,44 @@ describe("a record another process writes while the rollback runs", () => {
     }
   });
 
+  test("leaves the page of a signal forgotten and captured again where it was written", () => {
+    const a = switched();
+    const path = "Brain/inbox/2026-11-08-again.md";
+    const capture = (principle: string): void => {
+      appendRecord(a.store(), {
+        partition: "shared",
+        stream: "events",
+        kind: "signal",
+        agent: "t",
+        body: {
+          id: "sig-again",
+          path,
+          staged: false,
+          frontmatter: { id: "sig-again", topic: "again", principle },
+          raw: "After.",
+        },
+      });
+    };
+    capture("First rule");
+    appendRecord(a.store(), {
+      partition: "shared",
+      stream: "events",
+      kind: "signal-removed",
+      agent: "t",
+      body: { authority: "human", signal: "sig-again" },
+    });
+    capture("Second rule");
+    const result = rollback(a.vault, {
+      hooks: {
+        afterReplayed: (n) => {
+          if (n === 1) late(a, "log", "late note");
+        },
+      },
+    });
+    expectWrittenBack(a, result, "late note");
+    expect(readFileSync(join(a.vault, ...path.split("/")), "utf8")).toContain("Second rule");
+  });
+
   test("with no legacy form, is counted", () => {
     const a = switched();
     let id = "";
@@ -220,7 +258,7 @@ describe("a rollback stopped in its second read", () => {
     for (const past of [1, 2]) {
       const a = switched();
       const child = Bun.spawnSync(
-        [process.execPath, KILL_CHILD, "rollback-late", a.vault, String(plain.count + past), MAIN],
+        [process.execPath, KILL_CHILD, a.vault, String(plain.count + past), MAIN],
         { env: { ...process.env }, stderr: "pipe" },
       );
       expect([child.exitCode === 3, child.success]).toEqual([false, false]);

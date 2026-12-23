@@ -12,12 +12,33 @@ import { describe, expect, test } from "bun:test";
 
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
-import { reviewedEdits } from "../../../src/core/view/corrections.ts";
 import { VIEW_STRINGS } from "../../../src/core/view/i18n.ts";
 import type { PageLine } from "../../../src/core/view/pages.ts";
-import { topicPages } from "../../../src/core/view/topic-pages.ts";
 import { rec, seededRandom, seededUlid } from "../store/fixtures/fold-records.ts";
 import { page26 } from "./fixtures/topic-page-2-6.ts";
+import * as viewCorrections from "../../../src/core/view/corrections.ts";
+import * as viewTopicPageFile from "../../../src/core/view/topic-pages.ts";
+import { VIEW_TOPICS } from "../../helpers/view-ports.ts";
+
+// The functions of the view with the operations of the topics as production fills them.
+function reviewedEdits(
+  page: string,
+  base: ReadonlyArray<string>,
+  keys: ReadonlyArray<string | null>,
+  edited: ReadonlyArray<string>,
+  options?: Parameters<typeof viewCorrections.reviewedEdits>[5],
+): ReturnType<typeof viewCorrections.reviewedEdits> {
+  return viewCorrections.reviewedEdits(page, base, keys, edited, VIEW_TOPICS, options);
+}
+
+function topicPages(
+  storeId: string,
+  fold: Parameters<typeof viewTopicPageFile.topicPages>[1],
+  strings: Parameters<typeof viewTopicPageFile.topicPages>[2],
+  options?: Parameters<typeof viewTopicPageFile.topicPages>[4],
+): ReturnType<typeof viewTopicPageFile.topicPages> {
+  return viewTopicPageFile.topicPages(storeId, fold, strings, VIEW_TOPICS, options);
+}
 
 const T0 = Date.UTC(2026, 10, 2, 9, 0, 0);
 const ids = seededRandom(7);

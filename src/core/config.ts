@@ -35,9 +35,17 @@ import {
   SKILL_REWRITE_MODE_ENV_KEY,
   skillRewriteModeFrom,
   ViewTargetError,
+  BrainConfigError,
+  requireOwnerProtection,
 } from "./paths/index.ts";
-import type { ConfigPathEnv, SkillRewriteMode, ViewTarget, ViewTargetHost } from "./paths/index.ts";
-import { requireOwnerProtection, type OwnerProtection } from "./brain/secrets/owner-protection.ts";
+import type {
+  ConfigPathEnv,
+  PlatformDirsEnv,
+  SkillRewriteMode,
+  ViewTarget,
+  ViewTargetHost,
+  OwnerProtection,
+} from "./paths/index.ts";
 
 export {
   UnsupportedPlatformError,
@@ -48,11 +56,14 @@ export { ConfigReadError } from "./paths/index.ts";
 import { ConfigReadError } from "./paths/index.ts";
 export type { ConfigPathEnv };
 import { parseBrainYaml } from "./brain/yaml-parse.ts";
-import { BrainConfigError } from "./brain/policy/errors.ts";
 import { BRAIN_CONFIG_FILE, BRAIN_ROOT_REL } from "./brain/path-constants.ts";
 import { isWikiLinkFormat, WIKI_LINK_FORMATS, type WikiLinkFormat } from "./text/index.ts";
 import type { LinkOutputFormat } from "./brain/wikilink.ts";
-import { STORE_DUAL_WRITE_CONFIG_KEY, STORE_DUAL_WRITE_ENV } from "./store/constants.ts";
+import {
+  FALLBACK_AGENT_NAME,
+  STORE_DUAL_WRITE_CONFIG_KEY,
+  STORE_DUAL_WRITE_ENV,
+} from "./store/constants.ts";
 import type { ConfigDiscovery } from "./types.ts";
 import { lockDirSync } from "./fs-lock.ts";
 
@@ -208,6 +219,47 @@ export const VIEW_TARGET_HOST: ViewTargetHost = Object.freeze({
 
 export { ViewTargetError };
 
+/** What a caller hands to a portable operation that reads this machine under one configuration. */
+export interface MachinePlace {
+  readonly configPath: string;
+  readonly dirs: () => PlatformDirsEnv;
+  readonly config: () => ConfigDiscovery;
+  readonly vault: (discovery?: ConfigDiscovery) => string | null;
+  readonly machineVault: (discovery: ConfigDiscovery) => string | null;
+  readonly readDeviceId: () => string | null;
+  readonly resolveDeviceId: () => string;
+  readonly agentName: () => string;
+  readonly viewTarget: ViewTargetHost;
+  readonly retireSiblings: () => boolean;
+  readonly resolveSecret: typeof resolveConfiguredSecret;
+  readonly writeWarning: (line: string) => void;
+  readonly at: (configPath: string) => MachinePlace;
+}
+
+/**
+ * This machine under the config at `configPath` (absent: the one this
+ * process resolves now). Each member is the resolver of this module of the
+ * same name, called when it is asked, so a setting that changes is seen.
+ */
+export function machinePlace(configPath?: string): MachinePlace {
+  const path = configPath ?? defaultConfigPath();
+  return {
+    configPath: path,
+    dirs: processDirsEnv,
+    config: () => discoverConfig(path),
+    vault: (discovery) => resolveVault(path, discovery === undefined ? {} : { discovery }),
+    machineVault: machineConfiguredVault,
+    readDeviceId: () => readDeviceId(path),
+    resolveDeviceId: () => resolveDeviceId(path),
+    agentName: () => resolveAgentName(path),
+    viewTarget: VIEW_TARGET_HOST,
+    retireSiblings: () => resolveNearDuplicateRetireSiblingsEnabled(path),
+    resolveSecret: resolveConfiguredSecret,
+    writeWarning: (line) => void process.stderr.write(line),
+    at: machinePlace,
+  };
+}
+
 /**
  * The device config data the secret-literal scan reads for the env legs
  * of `$secret:` references (`resolvedSecretLiterals` in
@@ -255,7 +307,10 @@ export function setConfigValue(key: string, value: string, path?: string): strin
       .map(([k, v]) => `${k}: "${v}"`)
       .join("\n") + "\n";
   ensureConfigDirectory(resolved);
-  atomicWriteText(resolved, body, { mode: configWriteMode(resolved, discovery.exists) });
+  atomicWriteText(resolved, body, {
+    mode: configWriteMode(resolved, discovery.exists),
+    followLink: true,
+  });
   return resolved;
 }
 
@@ -279,7 +334,10 @@ export function setConfigJsonValue(key: string, value: unknown, path?: string): 
       .map(([k, v]) => `${k}: "${v}"`)
       .join("\n") + "\n";
   ensureConfigDirectory(resolved);
-  atomicWriteText(resolved, body, { mode: configWriteMode(resolved, discovery.exists) });
+  atomicWriteText(resolved, body, {
+    mode: configWriteMode(resolved, discovery.exists),
+    followLink: true,
+  });
   return resolved;
 }
 
@@ -2513,4 +2571,48 @@ export function resolveSkillRewriteJudgeCmd(configPath?: string): string | undef
   const env = process.env[SKILL_REWRITE_JUDGE_CMD_ENV_KEY]?.trim();
   const raw = env || discoverConfig(configPath).data[SKILL_REWRITE_JUDGE_CMD_CONFIG_KEY]?.trim();
   return raw !== undefined && raw !== "" ? raw : undefined;
+}
+
+/**
+ * This process's machine as storage and the store migration take it from
+ * their caller (`MachinePlace` of `store/store-paths.ts`), by the machine
+ * config at `configPath` (default: the resolved one). `storeRoot` finds the
+ * store root of a configuration; the caller hands it over, because storage
+ * is not reached from here.
+ */
+export function storeMachinePlace<Root>(
+  storeRoot: (
+    configPath: string | undefined,
+    vault: string | null | undefined,
+    dirs: PlatformDirsEnv,
+  ) => Root,
+  configPath?: string,
+) {
+  const dirs = processDirsEnv();
+  return {
+    dirs,
+    configPath: configPath ?? defaultConfigPath(),
+    vault: () => resolveVault(configPath),
+    device: () => {
+      try {
+        return resolveDeviceId(configPath);
+      } catch {
+        return "";
+      }
+    },
+    recordedDevice: () => readDeviceId(configPath),
+    agent: () => {
+      try {
+        return resolveAgentName(configPath);
+      } catch {
+        return FALLBACK_AGENT_NAME;
+      }
+    },
+    storeLocation: (vault?: string | null) => storeRoot(configPath, vault, dirs),
+    autoMigration: () => {
+      const setting = autoStoreMigrationSetting(configPath);
+      return { enabled: setting.enabled, problem: describeAutoStoreMigrationProblem(setting) };
+    },
+    autoLegacyRemoval: () => autoLegacyRemovalSetting(configPath).enabled,
+  };
 }

@@ -83,7 +83,7 @@ export function storeCommit(
   if (typeof ctx.forgetDreamOwnerCheck !== "function") {
     throw new TypeError("storeCommit requires ctx.forgetDreamOwnerCheck from the caller");
   }
-  assertStoreContentWrite(ctx.vault);
+  assertStoreContentWrite(ctx.vault, ctx.configPath);
   const bodies = bodiesOf(ctx, changes);
   // A shared setting is read from `shared` only, so a value that would
   // route the record to `private` is refused rather than written where no

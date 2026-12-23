@@ -6,7 +6,7 @@
  * within its pinned figure. A figure includes the eager closure of each
  * light door the command loads at its demand point, two files each for the
  * portability door and the rules door, an accepted load of the owned,
- * non-hot routes: no route loads more than two files beyond the base.
+ * non-hot routes: no route loads more files than on the base.
  */
 import {
   afterAll,
@@ -36,6 +36,7 @@ import { defaultConfigSnapshotGate } from "../../src/core/snapshots/snapshot-gat
 import { compress } from "../../src/core/text/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runInProcess } from "../helpers/in-process-cli.ts";
+import { processEnvCopy } from "../helpers/run-cli.ts";
 import { testPortabilityPolicy as policy } from "../helpers/portability-policy.ts";
 import { traceCliRoute } from "../helpers/route-load-trace.ts";
 import {
@@ -64,9 +65,6 @@ const portability = await openPortability().groups(
 
 const DOOR = "src/core/brain/portability/index.ts";
 const OPENER = "src/core/brain/portability/open.ts";
-
-/** The most an owned route may load beyond its base figure: the closure of one light door. */
-const DOOR_FLOOR = 2;
 
 /** Run a command in process, as the setup of a route, and return its output. */
 interface Run {
@@ -169,7 +167,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "export", "--format", "json"],
     opens: true,
-    pin: 348,
+    pin: 325,
     base: 367,
   },
   {
@@ -180,7 +178,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "export", "--format", "llms-txt"],
     opens: true,
-    pin: 348,
+    pin: 325,
     base: 367,
   },
   {
@@ -191,7 +189,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "bank-export"],
     opens: true,
-    pin: 362,
+    pin: 338,
     base: 410,
   },
   {
@@ -225,7 +223,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return ["brain", "bank-import", under(f, "bank.json")];
     },
     opens: true,
-    pin: 429,
+    pin: 405,
     base: 448,
   },
   {
@@ -237,7 +235,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "graph-export"],
     opens: true,
-    pin: 314,
+    pin: 291,
     base: 327,
   },
   {
@@ -266,7 +264,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return ["brain", "graph-import", under(f, "graph.json"), "--json"];
     },
     opens: true,
-    pin: 366,
+    pin: 347,
     base: 406,
   },
   {
@@ -282,7 +280,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: (f) => ["brain", "okf-export", "--out", under(f, "okf")],
     opens: true,
-    pin: 330,
+    pin: 307,
     base: 342,
   },
   {
@@ -312,7 +310,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return ["brain", "okf-import", under(f, "okf")];
     },
     opens: true,
-    pin: 330,
+    pin: 314,
     base: 342,
   },
   {
@@ -326,7 +324,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "knowledge-pack", "list", "--json"],
     opens: true,
-    pin: 399,
+    pin: 377,
     base: 488,
   },
   {
@@ -361,7 +359,7 @@ const ROUTES: ReadonlyArray<Route> = [
       ...["--out", under(f, "pack"), "--json"],
     ],
     opens: true,
-    pin: 414,
+    pin: 392,
     base: 488,
   },
   {
@@ -376,7 +374,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: async (f, run) => ["brain", "knowledge-pack", "preview", await packOf(f, run)],
     opens: true,
-    pin: 414,
+    pin: 392,
     base: 488,
   },
   {
@@ -391,7 +389,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: async (f, run) => ["brain", "knowledge-pack", "install", await packOf(f, run)],
     opens: true,
-    pin: 473,
+    pin: 452,
     base: 513,
   },
   {
@@ -426,7 +424,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return ["brain", "knowledge-pack", "uninstall", "demo", "--confirm"];
     },
     opens: true,
-    pin: 461,
+    pin: 440,
     base: 488,
   },
   {
@@ -444,7 +442,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "project", "list", "--json"],
     opens: true,
-    pin: 310,
+    pin: 287,
     base: 319,
   },
   {
@@ -468,7 +466,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "project", "status", "--json"],
     opens: true,
-    pin: 310,
+    pin: 287,
     base: 319,
   },
   {
@@ -484,7 +482,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "source", "list", "--json"],
     opens: true,
-    pin: 310,
+    pin: 287,
     base: 320,
   },
   {
@@ -496,7 +494,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "sources", "--json"],
     opens: true,
-    pin: 337,
+    pin: 314,
     base: 347,
   },
   {
@@ -511,7 +509,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: (f) => ["brain", "explorer", "--export", under(f, "explorer.html")],
     opens: true,
-    pin: 1018,
+    pin: 415,
     base: 1111,
   },
   {
@@ -528,7 +526,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return ["brain", "codec", "--compress", "--in", under(f, "codec.txt")];
     },
     opens: false,
-    pin: 308,
+    pin: 285,
     base: 320,
   },
   {
@@ -541,7 +539,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["vault", "profile", "list", "--json"],
     opens: true,
-    pin: 315,
+    pin: 292,
     base: 327,
   },
   {
@@ -555,7 +553,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["vault", "map", "--json"],
     opens: false,
-    pin: 365,
+    pin: 346,
     base: 409,
   },
 ];
@@ -604,7 +602,7 @@ function runnerOf(f: Fixture): Run {
   const full: Run["full"] = (args) =>
     withEnv(f, async () => {
       const result = await runInProcess(main, [...args], {
-        env: { ...(process.env as Record<string, string>) },
+        env: processEnvCopy(),
         cwd: f.root,
       });
       expect([args.join(" "), result.returncode, result.stderr]).toEqual([
@@ -640,7 +638,7 @@ describe("the command routes of the portability door", () => {
         route.opens,
       ]);
       expect(trace.files.length).toBeLessThanOrEqual(route.pin);
-      expect(route.pin - route.base).toBeLessThanOrEqual(DOOR_FLOOR);
+      expect(route.pin).toBeLessThanOrEqual(route.base);
     });
   }
 });

@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { DREAM_RUN_ENV, DREAM_TOKEN_ENV } from "../../src/core/dream/queue/dream-session.ts";
+import { DREAM_RUN_ENV, DREAM_TOKEN_ENV } from "../../src/core/paths/index.ts";
 import { produceWork, type ProduceSpec } from "../../src/core/dream/queue/queue.ts";
 import { readDreamOwner } from "../../src/core/dream/owner/owner.ts";
 import {
@@ -18,11 +18,11 @@ import {
   readDreamRun,
   readDreamRunCalls,
 } from "../../src/core/dream/queue/run-record.ts";
+import { dreamSessionTask } from "../../src/core/dream/queue/dream-session.ts";
 import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
 import { INSTALL_TOOL_PROFILE_NAMES } from "../../src/core/brain/policy/blocks/install.ts";
 import {
   DREAM_EXECUTOR_PROFILE,
-  dreamSessionTask,
   openDreamExecutor,
   type DreamExecutorServer,
 } from "../../src/mcp/dream-executor.ts";
@@ -35,6 +35,8 @@ import {
 } from "../helpers/dream-queue-fixtures.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { closedFixture, type ClosedFixture } from "../core/topics/fixtures/closed-fixture.ts";
+import { testDreamExecutor, testDreamOperations } from "../helpers/dream-operations.ts";
+import { BOARD_TOPICS } from "../helpers/board-topics.ts";
 
 let f: ClosedFixture;
 let ops: FixtureOperations;
@@ -94,7 +96,15 @@ function newRun(
 }
 
 function open(env: Record<string, string | undefined>): ReturnType<typeof openDreamExecutor> {
-  return openDreamExecutor({ env, configPath: f.configPath, vault: null, now: f.still });
+  return openDreamExecutor({
+    preferencePageProse: testDreamOperations.preferencePageProse,
+    boardTopics: BOARD_TOPICS,
+    dream: testDreamExecutor,
+    env,
+    configPath: f.configPath,
+    vault: null,
+    now: f.still,
+  });
 }
 
 function serverFor(run: { record: { run: string }; token: string }): DreamExecutorServer {

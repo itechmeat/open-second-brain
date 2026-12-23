@@ -35,6 +35,7 @@ import {
   LinkedVaultStoreFolderError,
   NoStoreError,
   RelocatedStoreUnavailableError,
+  StoreFormatError,
   StoreIdentityError,
   StoreOpenError,
   type StoreInspection,
@@ -46,6 +47,7 @@ export {
   LinkedVaultStoreFolderError,
   NoStoreError,
   RelocatedStoreUnavailableError,
+  StoreFormatError,
   StoreIdentityError,
   StoreOpenError,
 };

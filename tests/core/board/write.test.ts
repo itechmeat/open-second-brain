@@ -16,6 +16,8 @@ import { chmodSync, existsSync, readdirSync, readFileSync, renameSync, statSync 
 import { join, relative } from "node:path";
 import ts from "typescript";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import {
   BOARD_NEEDS_PRIVATE,
   BOARD_STREAM,
@@ -39,6 +41,9 @@ import { openStore, type StoreHandle } from "../../../src/core/store/store-open.
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { evidenceEntry } from "./fixtures/records.ts";
+import { BOARD_FOLD } from "../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 const REPO = join(import.meta.dir, "..", "..", "..");
 
@@ -156,7 +161,12 @@ const write = (
   channel: BoardWriteChannel = "mcp",
   store?: StoreHandle,
 ): BoardWriteAnswer =>
-  writeBoardRecords(vault, writes, { channel, agent: "agent-1", ...(store ? { store } : {}) });
+  writeBoardRecords(vault, writes, {
+    source: OWN_STORE,
+    channel,
+    agent: "agent-1",
+    ...(store ? { store } : {}),
+  });
 
 // ----- the local rule (design L1) ---------------------------------------------
 
@@ -247,7 +257,7 @@ describe("the local rule: every board record is private and this device's (desig
         retryValue("k-kind", "on-board"),
       ].toSorted(),
     );
-    const read = fold(readBoardFold(env.vault));
+    const read = fold(readBoardFold(env.vault, { source: OWN_STORE }));
     expect(read.unreadable).toEqual([]);
     expect(read.fold.cards.get(card)!.state).toBe("done");
     expect(read.fold.cards.get(privateTitle)!.title).toContain("<private>");
@@ -378,7 +388,7 @@ describe("the device rule: another device's board shard is left alone (design L1
     const ours = newCardId(Date.now() + 1);
     const [made] = written(write(env.vault, [create(ours)]));
     expect(theirBytes().equals(before)).toBe(true);
-    const read = fold(readBoardFold(env.vault));
+    const read = fold(readBoardFold(env.vault, { source: OWN_STORE }));
     expect([...read.fold.cards.keys()]).toEqual([ours]);
     expect(read.fold.retries.has("k-theirs")).toBe(false);
     expect(read.fold.history.has(theirs)).toBe(false);
@@ -440,7 +450,10 @@ describe("a machine without the private partition has no board (design L2)", () 
     env = makeStoreEnv("o2b-board-shared-read-", { legacyTree: false, partitions: ["shared"] });
     const handle = openStore({ root: env.storeRoot, device: "dev-a" });
     const before = storeState(env.storeRoot);
-    for (const answer of [readBoardFold(env.vault), readBoardFold(null, { store: handle })]) {
+    for (const answer of [
+      readBoardFold(env.vault, { source: OWN_STORE }),
+      readBoardFold(null, { ...BOARD_FOLD, store: handle }),
+    ]) {
       const read = fold(answer);
       expect(read.unreadable).toEqual([]);
       expect(read.fold.cards.size).toBe(0);
@@ -455,7 +468,7 @@ describe("a machine without the private partition has no board (design L2)", () 
   test("readBoardFold on a machine with no store answers an empty fold and creates no folder", () => {
     env = makeStoreEnv("o2b-board-nostore-read-", { legacyTree: false, partitions: [] });
     const before = storeState(env.storeRoot);
-    const read = fold(readBoardFold(env.vault));
+    const read = fold(readBoardFold(env.vault, { source: OWN_STORE }));
     expect(read).toMatchObject({ unreadable: [] });
     expect(read.fold.cards.size).toBe(0);
     expect(storeState(env.storeRoot)).toEqual(before);
@@ -481,11 +494,13 @@ describe("a caller below local reach (design L3, second line of defence)", () =>
     const before = storeState(env.storeRoot);
     const spy = spyOn(streamRead, "readStreamRecords");
     try {
-      const answer = withPrivateWithheld(true, () => readBoardFold(env!.vault));
+      const answer = withPrivateWithheld(true, () =>
+        readBoardFold(env!.vault, { source: OWN_STORE }),
+      );
       expect(answer).toEqual({ refused: "local-only" });
       expect(spy).toHaveBeenCalledTimes(0);
       // The spy sees the reads of a local caller: the count above is not vacuous.
-      fold(readBoardFold(env.vault));
+      fold(readBoardFold(env.vault, { source: OWN_STORE }));
       expect(spy.mock.calls.length).toBeGreaterThan(0);
     } finally {
       spy.mockRestore();
@@ -552,16 +567,16 @@ describe("the writer's store, channels and batches", () => {
             },
           },
         ],
-        { store, channel: "rule" },
+        { source: OWN_STORE, store, channel: "rule", boardHost: BOARD_HOST },
       ),
     );
     expect(ruled!.body["authority"]).toBe("model");
     expect(boardRecords(root, "private").map(([, r]) => r.id)).toContain(ruled!.id);
     expect(storeState(env.storeRoot)).toEqual(configuredBefore);
     expect(existsSync(boardFolder(env.storeRoot, "private"))).toBe(false);
-    const read = fold(readBoardFold(null, { store }));
+    const read = fold(readBoardFold(null, { ...BOARD_FOLD, store }));
     expect(read.fold.cards.get(card)!.state).toBe("todo");
-    expect(fold(readBoardFold(env.vault)).fold.cards.size).toBe(0);
+    expect(fold(readBoardFold(env.vault, { source: OWN_STORE })).fold.cards.size).toBe(0);
   });
 
   test("authority follows the channel: a named other authority or rule is refused authority-mismatch", () => {
@@ -658,7 +673,7 @@ describe("the writer's store, channels and batches", () => {
       const [made] = written(write(env.vault, [create(card, { title: "Pack the books" })], "cli"));
       chmodSync(unreadable, 0o000);
       try {
-        const read = fold(readBoardFold(env.vault));
+        const read = fold(readBoardFold(env.vault, { source: OWN_STORE }));
         expect(read.unreadable).toEqual(["private/board/dev-a/2001-01.jsonl"]);
         expect(read.fold.cards.has(parent)).toBe(false);
         const before = storeState(join(env.storeRoot, "private"));

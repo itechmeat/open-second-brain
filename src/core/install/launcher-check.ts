@@ -12,9 +12,7 @@
  * checkout never had a launcher.
  *
  * Pure in its inputs: the root, the machine's folders and the bin folder
- * arrive as options (the production defaults are the running code's root
- * and the process's own folders, its home as the environment names it),
- * and nothing here writes.
+ * arrive as options, supplied by `o2b doctor`, and nothing here writes.
  */
 
 import { lstatSync, readFileSync, type Stats } from "node:fs";
@@ -23,12 +21,7 @@ import { join } from "node:path";
 import type { CheckResult } from "../types.ts";
 import { machineEntry, readInstallRecord, type InstallRecord } from "./installed-version.ts";
 import { installOrigin } from "./origin.ts";
-import {
-  isWindows,
-  processDirsEnv,
-  userBinDir,
-  type PlatformDirsEnv,
-} from "../runtime/platform-dirs.ts";
+import { isWindows, userBinDir, type PlatformDirsEnv } from "../paths/index.ts";
 import {
   CLI_NAMES,
   LAUNCHER_FORMAT,
@@ -48,11 +41,8 @@ export const LAUNCHER_CHECK_NAME = "cli_launcher";
 export interface LauncherCheckOptions {
   /** The running code's root, or `null` when it cannot be found. */
   readonly root: string | null;
-  /**
-   * The machine's folders; by default the running process's, with the home
-   * as the environment names it (HOME, USERPROFILE on Windows).
-   */
-  readonly dirs?: PlatformDirsEnv;
+  /** The machine's folders, with the home as the environment names it. */
+  readonly dirs: PlatformDirsEnv;
   /** The bin folder of the entries; `~/.local/bin` by default. */
   readonly bindir?: string;
 }
@@ -192,21 +182,9 @@ function differences(input: {
   return found;
 }
 
-/**
- * The process's folders with the home as the environment names it (HOME,
- * USERPROFILE on Windows), as the board's verbs read it: Bun fixes
- * `os.homedir()` when the process starts, while the environment is the
- * one the process runs with now. With neither set, `os.homedir()`.
- */
-function environmentDirs(): PlatformDirsEnv {
-  const dirs = processDirsEnv();
-  const named = dirs.env[isWindows(dirs) ? "USERPROFILE" : "HOME"];
-  return named ? { ...dirs, home: named } : dirs;
-}
-
 /** The `cli_launcher` check. */
 export function checkLauncher(options: LauncherCheckOptions): CheckResult {
-  const dirs = options.dirs ?? environmentDirs();
+  const { dirs } = options;
   const bindir = options.bindir ?? userBinDir(dirs);
   const platform = dirs.platform;
   const dir = launcherDir(dirs);

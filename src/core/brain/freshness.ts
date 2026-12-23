@@ -20,11 +20,13 @@
  * mismatch) is reported, never thrown.
  */
 
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { basename, isAbsolute, join } from "node:path";
+import { readFileSync, statSync } from "node:fs";
+import { basename, isAbsolute, join, relative, resolve } from "node:path";
 
 import { sha256Hex } from "../integrity/index.ts";
-import { EXCLUDED_FILES, listVaultPages } from "../vault.ts";
+import { landingPath } from "../fs/index.ts";
+import { pathIsInside, posixRel } from "../path-safety.ts";
+import { EXCLUDED_FILES, listVaultPages, parseFrontmatter } from "../vault.ts";
 import { insideBrain } from "../store/lane-entry-store.ts";
 import { lanePagesInStore, listLaneTree, parseLanePage } from "../store/lane-pages.ts";
 import { BRAIN_ROOT_REL } from "./path-constants.ts";
@@ -64,21 +66,46 @@ export interface FreshnessReport {
 }
 
 function resolveSourcePath(vault: string, source: string): string {
-  return isAbsolute(source) ? source : join(vault, source);
+  // Resolved once, so that the path judged is the path read.
+  return resolve(isAbsolute(source) ? source : join(vault, source));
 }
 
 function hashSource(vault: string, source: string): string {
   const path = resolveSourcePath(vault, source);
   try {
-    if (!existsSync(path)) return MISSING_SOURCE_HASH;
     if ((statSync(path).mode & 0o444) === 0) return UNREADABLE_SOURCE_HASH;
     return sha256Hex(readFileSync(path, "utf8"));
-  } catch {
+  } catch (err) {
+    // Only an answer that nothing is there means gone. A folder above the
+    // source that this process may not enter looks absent to `existsSync`.
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ENOTDIR") return MISSING_SOURCE_HASH;
     // A transient permission / I/O failure is NOT a deleted source -
     // it must never feed orphan detection (and the cleanup/archive
     // path behind it).
     return UNREADABLE_SOURCE_HASH;
   }
+}
+
+/** May the caller read the vault file at this vault-relative path? */
+type Readable = ((rel: string) => boolean) | undefined;
+
+/**
+ * Whether the caller may know the state of a recorded source. A file of the
+ * vault is judged by `readable`, as it is spelled and where its links land;
+ * a source outside the vault holds no page.
+ */
+function sourceShown(vault: string, source: string, readable: Readable): boolean {
+  if (readable === undefined) return true;
+  const root = resolve(vault);
+  const path = resolveSourcePath(vault, source);
+  const places = [
+    [root, path],
+    [landingPath(root), landingPath(path)],
+  ] as const;
+  return places.every(
+    ([base, at]) => !pathIsInside(at, base) || readable(posixRel(relative(base, at))),
+  );
 }
 
 /**
@@ -130,14 +157,21 @@ export function checkPageFreshness(vault: string, pagePath: string): PageFreshne
   return freshnessOf(vault, pagePath, contract);
 }
 
-function freshnessOf(vault: string, pagePath: string, contract: SourceStamp): PageFreshness {
+function freshnessOf(
+  vault: string,
+  pagePath: string,
+  contract: SourceStamp,
+  readable?: Readable,
+): PageFreshness {
   const changed: string[] = [];
   const missing: string[] = [];
   const unreadable: string[] = [];
   for (let i = 0; i < contract.source_paths.length; i++) {
     const source = contract.source_paths[i]!;
     const recorded = contract.source_hashes[i]!;
-    const current = hashSource(vault, source);
+    const current = sourceShown(vault, source, readable)
+      ? hashSource(vault, source)
+      : MISSING_SOURCE_HASH;
     if (current === MISSING_SOURCE_HASH) {
       // Gone is gone - even a source that was already missing at
       // derivation leaves the page without a living origin.
@@ -175,9 +209,9 @@ function freshnessOf(vault: string, pagePath: string, contract: SourceStamp): Pa
  * store no longer reads), plus every lane page the store holds, under
  * the walk's own skip-file rule. An unswitched machine walks the vault.
  */
-function freshnessPagePaths(vault: string): string[] {
+function freshnessPagePaths(vault: string, inStore: boolean): string[] {
   const walked = listVaultPages(vault, { reach: MAINTENANCE_LANE_REACH }).map((p) => p.path);
-  if (!lanePagesInStore(vault)) return walked;
+  if (!inStore) return walked;
   const brainRoot = join(vault, BRAIN_ROOT_REL);
   const skip = new Set(EXCLUDED_FILES.map((name) => name.toLowerCase()));
   const lanes = listLaneTree(vault, brainRoot, ".md").filter(
@@ -188,17 +222,22 @@ function freshnessPagePaths(vault: string): string[] {
 
 /**
  * Walk every markdown page in the vault and classify the ones carrying
- * the contract. On-demand and read-only.
+ * the contract. On-demand and read-only. For a caller below local reach,
+ * `readable` makes a source the caller may not read answer as a missing one.
  */
-export function scanFreshness(vault: string): FreshnessReport {
-  const pages = freshnessPagePaths(vault);
+export function scanFreshness(vault: string, readable?: (rel: string) => boolean): FreshnessReport {
+  // Asked once: the answer chose where the pages were listed, and a scan
+  // that writes nothing reads each of them where it was listed.
+  const inStore = lanePagesInStore(vault);
+  const pages = freshnessPagePaths(vault, inStore);
   let withContract = 0;
   let fresh = 0;
   const stale: PageFreshness[] = [];
   const orphaned: string[] = [];
   const invalid: string[] = [];
   for (const path of pages) {
-    const [meta] = parseLanePage(vault, path);
+    const [meta] =
+      inStore && insideBrain(vault, path) ? parseLanePage(vault, path) : parseFrontmatter(path);
     const contract = readContract(meta);
     if (contract === "absent") continue;
     if (contract === "invalid") {
@@ -206,7 +245,7 @@ export function scanFreshness(vault: string): FreshnessReport {
       continue;
     }
     withContract++;
-    const freshness = freshnessOf(vault, path, contract);
+    const freshness = freshnessOf(vault, path, contract, readable);
     if (freshness.status === "fresh") fresh++;
     else if (freshness.status === "orphaned") orphaned.push(path);
     else stale.push(freshness);

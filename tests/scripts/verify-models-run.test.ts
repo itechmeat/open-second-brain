@@ -706,7 +706,7 @@ const RULE_LIFECYCLE_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
 /** The protocol of the dream owner model. */
 const DREAM_OWNER_PROTOCOL = "dream-owner";
 
-/** The 13 dream owner checks (`verification/dream-owner/checks.json`) as the runner reports them. */
+/** The 24 dream owner checks (`verification/dream-owner/checks.json`) as the runner reports them. */
 const DREAM_OWNER_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
   ["dream-owner", "convergence", "invariant", "convergence", 10, "PASS", "PASS"],
   ["dream-owner", "convergence-control", "control", "convergence", 10, "FAIL", "FAIL"],
@@ -745,6 +745,41 @@ const DREAM_OWNER_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
   ],
   ["dream-owner", "handoverContinuity-witness", "witness", "handoverUnreached", 10, "FAIL", "FAIL"],
   ["dream-owner", "handoverContinuity-crash", "witness", "crashUnreached", 10, "FAIL", "FAIL"],
+  ["dream-owner", "localGate-start-control", "control", "localGateSound", 10, "FAIL", "FAIL"],
+  [
+    "dream-owner",
+    "localGate-start-witness",
+    "witness",
+    "startRefusedUnreached",
+    10,
+    "FAIL",
+    "FAIL",
+  ],
+  ["dream-owner", "quiescentAgreement-split", "witness", "supersededUnreached", 10, "FAIL", "FAIL"],
+  [
+    "dream-owner",
+    "handoverContinuity-admission",
+    "witness",
+    "admissionWaitUnreached",
+    10,
+    "FAIL",
+    "FAIL",
+  ],
+  ["dream-owner", "convergenceArrival", "invariant", "convergenceArrival", 10, "PASS", "PASS"],
+  [
+    "dream-owner",
+    "convergenceArrival-control",
+    "control",
+    "convergenceArrival",
+    10,
+    "FAIL",
+    "FAIL",
+  ],
+  ["dream-owner", "convergenceArrival-witness", "witness", "arrivalUnreached", 10, "FAIL", "FAIL"],
+  ["dream-owner", "releaseSound", "invariant", "releaseSound", 10, "PASS", "PASS"],
+  ["dream-owner", "releaseSound-control", "control", "releaseSound", 10, "FAIL", "FAIL"],
+  ["dream-owner", "releaseSound-witness", "witness", "releaseNoneUnreached", 10, "FAIL", "FAIL"],
+  ["dream-owner", "releaseSound-unread", "witness", "releaseUnreadUnreached", 10, "FAIL", "FAIL"],
 ];
 
 /** The protocol of the secret custody model. */

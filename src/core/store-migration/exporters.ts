@@ -60,7 +60,7 @@ import {
   BRAIN_ROOT_REL,
 } from "../brain/path-constants.ts";
 import { preferencePath, retiredPath, validateSlug } from "../brain/paths.ts";
-import { preferencePageBody } from "../rules/preference.ts";
+import type { PreferenceBodies } from "./destinations.ts";
 import { PREFERENCE_TEXT_FIELD } from "../store/preference-fields.ts";
 import { brainRelOfEntry, lanePlaceOf } from "../store/lane-paths.ts";
 import { rawParsesBack, renderLaneText } from "../store/lane-raw.ts";
@@ -207,9 +207,16 @@ function asFrontmatter(value: unknown): FrontmatterMap {
 
 /**
  * Remove the page of a forgotten signal from the restored tree, wherever
- * its state moved it. A path that leaves `Brain/` removes nothing.
+ * its state moved it. A path that leaves `Brain/` removes nothing, and a page
+ * of `live`, the place of a signal the fold holds (one captured again after it
+ * was forgotten), stays: it is written over when the plan writes that signal.
  */
-function forgetSignalPage(vault: string, record: StoreRecord, before?: BeforeReplace): void {
+function forgetSignalPage(
+  vault: string,
+  record: StoreRecord,
+  live: ReadonlySet<string>,
+  before?: BeforeReplace,
+): void {
   const rel = record.body["path"];
   const page = brainPath(vault, rel);
   if (page === null) return;
@@ -217,9 +224,11 @@ function forgetSignalPage(vault: string, record: StoreRecord, before?: BeforeRep
   const id = signalIdOf(record);
   for (const dir of SIGNAL_PAGE_DIRS) {
     const moved = brainPath(vault, `${dir}/${name}`);
-    if (moved !== null && moved !== page) removeSignalPageOf(vault, moved, id, before);
+    if (moved !== null && moved !== page && !live.has(moved)) {
+      removeSignalPageOf(vault, moved, id, before);
+    }
   }
-  remove(vault, page, before);
+  if (!live.has(page)) remove(vault, page, before);
 }
 
 /**
@@ -416,6 +425,7 @@ function preferenceBody(
   text: unknown,
   isRetired: boolean,
   keepBody: string | undefined,
+  { preferencePageBody }: PreferenceBodies,
 ): string {
   if (typeof text === "string") return preferencePageBody(frontmatter, text, isRetired);
   if (keepBody !== undefined) return parseFrontmatterWithNotices(keepBody)[1];
@@ -431,6 +441,7 @@ function exportPreferences(
   ids: ReadonlySet<string>,
   all: ReadonlyArray<StoreRecord>,
   before: BeforeReplace | undefined,
+  bodies: PreferenceBodies,
 ): void {
   const fold = foldPreferences(all);
   for (const id of ids) {
@@ -452,7 +463,7 @@ function exportPreferences(
     const { [PREFERENCE_TEXT_FIELD]: text, ...fields } = state.fields;
     const frontmatter = { ...fields, ...state.counters } as FrontmatterMap;
     const keepBody = [target, other].find((p) => existsSync(p));
-    const body = preferenceBody(frontmatter, text, isRetired, keepBody);
+    const body = preferenceBody(frontmatter, text, isRetired, keepBody, bodies);
     write(vault, target, formatFrontmatter(frontmatter, body), before);
     if (existsSync(other)) remove(vault, other, before);
   }
@@ -587,6 +598,7 @@ export function exportRecords(
   device: string,
   plan: ExportPlan,
   journal: ExportJournal,
+  bodies: PreferenceBodies,
 ): RefusedRecord[] {
   const { done, beforeReplace } = journal;
   const refused: RefusedRecord[] = [];
@@ -599,9 +611,16 @@ export function exportRecords(
   // the restored tree may still hold is removed: the rollback must not
   // bring back what a user asked to forget.
   const signals = foldSignals(plan.all.filter((r) => SIGNAL_FAMILY.has(r.kind)));
+  const live = new Set<string>();
+  if (signals.voided.size > 0) {
+    for (const id of signals.signals.keys()) {
+      const target = signalTarget(vault, signals, id);
+      if (target !== null && "path" in target) live.add(target.path);
+    }
+  }
   for (const record of plan.all) {
     if (record.kind === SIGNAL_KIND && signals.voided.has(record.id)) {
-      forgetSignalPage(vault, record, beforeReplace);
+      forgetSignalPage(vault, record, live, beforeReplace);
     }
   }
   const signalTargets = new Map<string, { readonly path: string; readonly name: string }>();
@@ -646,7 +665,7 @@ export function exportRecords(
     else if (!done.has(record.id)) journal.onRecord(record);
   }
   if (signalTargets.size > 0) exportSignals(vault, signals, signalTargets, beforeReplace);
-  if (prefs.size > 0) exportPreferences(vault, prefs, plan.all, beforeReplace);
+  if (prefs.size > 0) exportPreferences(vault, prefs, plan.all, beforeReplace, bodies);
   if (pinned.length > 0) {
     exportPinned(
       vault,

@@ -11,6 +11,8 @@
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { resolveBoardProject } from "../../../src/core/board/project-resolver.ts";
 import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
@@ -18,6 +20,8 @@ import { gitSandbox, type GitSandbox } from "../brain/git/fixtures/layouts.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { agentCapture, capture, captured, cards, one } from "./fixtures/capture.ts";
 import { cardCreate, writeBoard } from "./fixtures/projection.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 // Every case starts git processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -60,7 +64,12 @@ describe("a board of the release before keeps its groups", () => {
     ]);
     expect(groups()).toEqual(["checkout-a", "notes"]);
 
-    const options = { reach: "local" as const, homeDir: home };
+    const options = {
+      reach: "local" as const,
+      homeDir: home,
+      boardHost: BOARD_HOST,
+      source: OWN_STORE,
+    };
     for (const [dir, key] of [
       [notes, "notes"],
       [checkout, "checkout-a"],
@@ -83,7 +92,12 @@ describe("a board of the release before keeps its groups", () => {
 
   test("on an empty board the clone and its worktree take the remote's name", () => {
     const { e, home, checkout, feature } = setup("o2b-board-earlier-empty-");
-    const options = { reach: "local" as const, homeDir: home };
+    const options = {
+      reach: "local" as const,
+      homeDir: home,
+      boardHost: BOARD_HOST,
+      source: OWN_STORE,
+    };
     for (const dir of [checkout, feature]) {
       expect(resolveBoardProject(dir, e.vault, options)).toEqual({
         key: "atlas",

@@ -33,13 +33,13 @@ import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../src/core/store/local-
 import { initStore } from "../../src/core/store/store-init.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { newUlid } from "../../src/core/store/ulid.ts";
-import { renderPulsePage } from "../../src/core/view/pulse-page.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { lingerGuardEnv } from "../helpers/hook-linger.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import { TEST_DEVICE_ID } from "../helpers/test-vault.ts";
 import { snapshotOn } from "../core/pulse/fixtures/machines.ts";
+import { renderPulsePage } from "../helpers/pulse-page.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 

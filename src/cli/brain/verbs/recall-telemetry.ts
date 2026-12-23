@@ -7,7 +7,8 @@ import {
   RECALL_TELEMETRY_STATUSES,
   type RecallTelemetryFilter,
 } from "../../../core/audit/continuity/telemetry-facts.ts";
-import { computeDeadWeight, DEAD_WEIGHT_MAX_LIMIT } from "../../../core/upkeep/dead-weight.ts";
+import { DEAD_WEIGHT_MAX_LIMIT } from "../../../core/paths/index.ts";
+import { computeDeadWeight } from "../../../core/upkeep/dead-weight.ts";
 import {
   listGateTelemetry,
   summarizeGateTelemetry,
@@ -15,18 +16,25 @@ import {
   RECALL_CHANNELS,
 } from "../../../core/audit/gate-telemetry.ts";
 import { computeMemoryCostMeter } from "../../../core/audit/memory-cost-meter.ts";
-import { CliError, brainVerbContext, parse } from "../helpers.ts";
+import { CliError, brainVerbContext, parse, policyGroups } from "../helpers.ts";
 
 export async function cmdBrainRecallTelemetry(argv: string[]): Promise<number> {
   const subcommand = argv[0];
   const rest = argv.slice(1);
   if (subcommand === "list") return listTelemetry(rest);
-  const { summarizeRecallTelemetry } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .recallTelemetry();
-  if (subcommand === "summary") return summarizeTelemetry(rest, { summarizeRecallTelemetry });
+  if (subcommand === "summary") {
+    let summarizeRecallTelemetry: SearchGroupsOf<"recallTelemetry">["summarizeRecallTelemetry"];
+    try {
+      ({ summarizeRecallTelemetry } = await (
+        await import("../../../core/search/index.ts")
+      )
+        .openSearch()
+        .recallTelemetry());
+    } catch (exc) {
+      throw new CliError(`brain recall-telemetry summary failed: ${(exc as Error).message ?? exc}`);
+    }
+    return summarizeTelemetry(rest, { summarizeRecallTelemetry });
+  }
   // Gate-decision telemetry (Workspace Insight Suite, t_65036e02).
   if (subcommand === "gate-list") return listGate(rest);
   if (subcommand === "gate-summary") return summarizeGate(rest);
@@ -209,7 +217,7 @@ function costMeter(argv: string[]): number {
  * recall ever surfaced. The CLI is the owner reach, so the fold is
  * unfiltered by construction - no visibility predicate is passed.
  */
-function deadWeight(argv: string[]): number {
+async function deadWeight(argv: string[]): Promise<number> {
   const { flags } = parseTelemetryFlags(argv);
   // Record-only filters have no complement meaning; reject rather than
   // silently ignore, mirroring the cost verb above. `--limit` is the one
@@ -231,6 +239,7 @@ function deadWeight(argv: string[]): number {
     "--limit",
   );
   const report = computeDeadWeight(vault, config, {
+    policy: await policyGroups("scope"),
     ...(since !== undefined ? { since } : {}),
     ...(until !== undefined ? { until } : {}),
     ...(rawLimit !== undefined ? { deadLimit: Math.min(rawLimit, DEAD_WEIGHT_MAX_LIMIT) } : {}),

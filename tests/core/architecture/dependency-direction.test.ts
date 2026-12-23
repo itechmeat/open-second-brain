@@ -630,6 +630,9 @@ const DOCTOR_OWNER = "core/brain/doctor";
 /** The live repair driver, whose public operations only composition binds. */
 const REPAIR_DRIVER = "src/core/brain/doctor/repair.ts";
 
+/** The door of the doctor: its opener and types; `*` is the opener reached through a dynamic import. */
+const DOCTOR_DOOR = "src/core/brain/doctor/index.ts";
+
 /** The live doctor provider. */
 const DOCTOR_PROVIDER = "src/core/brain/doctor/run.ts";
 
@@ -727,65 +730,64 @@ interface Binding extends Pair {
 
 /**
  * The named composition bindings of the doctor on the source tree. Each
- * file binds the doctor provider beside the command or tool that runs it
- * and passes narrow operations on; no other entry file imports the
+ * file reaches the door of the doctor beside the command or tool that runs
+ * it and passes narrow operations on; no other entry file imports the
  * doctor, and no file below the entries does.
  */
 const DOCTOR_BINDINGS: ReadonlyArray<Binding> = [
-  { from: "src/cli/brain/verbs/doctor.ts", to: DOCTOR_PROVIDER, names: ["runDoctor"] },
   {
-    from: "src/cli/brain/verbs/doctor.ts",
-    to: DOCTOR_EXITS,
-    names: ["NO_EXIT_KEY", "noExitReasons"],
+    from: "src/cli/brain/helpers.ts",
+    to: DOCTOR_DOOR,
+    names: [
+      "DoctorBoardPort",
+      "DoctorDreamPort",
+      "DoctorMigrationPort",
+      "DoctorReadsPort",
+      "DoctorRepairPort",
+      "DoctorTopicsPort",
+      "DoctorUpkeepPort",
+      "DoctorViewPort",
+      "EntityAliasVerdictPort",
+      "SemanticHealthPolicy",
+    ],
+  },
+  {
+    from: "src/mcp/rule-claims-operations.ts",
+    to: DOCTOR_DOOR,
+    names: [
+      "DoctorBoardPort",
+      "DoctorDreamPort",
+      "DoctorMigrationPort",
+      "DoctorReadsPort",
+      "DoctorRepairPort",
+      "DoctorTopicsPort",
+      "DoctorUpkeepPort",
+      "DoctorViewPort",
+      "EntityAliasVerdictPort",
+    ],
   },
   {
     from: "src/cli/brain/verbs/doctor.ts",
-    to: DOCTOR_ENTITY_ALIAS,
-    names: ["annotateEntityAliasIssues"],
+    to: DOCTOR_DOOR,
+    names: [
+      "*",
+      "DoctorExitsGroup",
+      "DoctorPolicy",
+      "DoctorRemediationGroup",
+      "DoctorRepairPolicy",
+      "RepairOutcome",
+      "RunDoctorResult",
+    ],
   },
-  {
-    from: "src/cli/brain/verbs/doctor.ts",
-    to: HEALTH_REMEDIATION,
-    names: ["applyRemediation", "collectDriftedSlugs", "collectWidePermissions", "planRemediation"],
-  },
-  {
-    from: "src/cli/brain/verbs/doctor.ts",
-    to: REPAIR_DRIVER,
-    names: ["applyRepair", "RepairOutcome"],
-  },
-  { from: "src/cli/brain/verbs/explorer.ts", to: DOCTOR_PROVIDER, names: ["runDoctor"] },
-  { from: "src/cli/brain/verbs/health.ts", to: DOCTOR_PROVIDER, names: ["runDoctor"] },
-  { from: "src/cli/brain/verbs/status.ts", to: DOCTOR_PROVIDER, names: ["runDoctor"] },
-  { from: "src/cli/brain/verbs/summary.ts", to: DOCTOR_PROVIDER, names: ["runDoctor"] },
-  { from: "src/cli/brain/verbs/trigger.ts", to: DOCTOR_PROVIDER, names: ["runDoctor"] },
-  {
-    from: "src/cli/brain/verbs/vitals.ts",
-    to: DOCTOR_PROVIDER,
-    names: ["computeSemanticHealth"],
-  },
-  { from: "src/mcp/brain/brief-tools.ts", to: DOCTOR_PROVIDER, names: ["runDoctor"] },
-  { from: "src/mcp/brain/health-tools.ts", to: DOCTOR_PROVIDER, names: ["runDoctor"] },
-  {
-    from: "src/mcp/brain/health-tools.ts",
-    to: DOCTOR_EXITS,
-    names: ["NO_EXIT_KEY", "noExitReasons"],
-  },
-  {
-    from: "src/mcp/brain/health-tools.ts",
-    to: DOCTOR_ENTITY_ALIAS,
-    names: ["annotateEntityAliasIssues"],
-  },
-  {
-    from: "src/mcp/brain/health-tools.ts",
-    to: HEALTH_RECONCILE,
-    names: ["foldSemanticHealthVerdict"],
-  },
-  { from: "src/mcp/brain/health-tools.ts", to: REPAIR_DRIVER, names: ["applyRepair"] },
-  {
-    from: "src/mcp/brain/workspace-tools.ts",
-    to: DOCTOR_PROVIDER,
-    names: ["runDoctor"],
-  },
+  { from: "src/cli/brain/verbs/explorer.ts", to: DOCTOR_DOOR, names: ["*"] },
+  { from: "src/cli/brain/verbs/health.ts", to: DOCTOR_DOOR, names: ["*"] },
+  { from: "src/cli/brain/verbs/status.ts", to: DOCTOR_DOOR, names: ["*"] },
+  { from: "src/cli/brain/verbs/summary.ts", to: DOCTOR_DOOR, names: ["*"] },
+  { from: "src/cli/brain/verbs/trigger.ts", to: DOCTOR_DOOR, names: ["*"] },
+  { from: "src/cli/brain/verbs/vitals.ts", to: DOCTOR_DOOR, names: ["*"] },
+  { from: "src/mcp/brain/brief-tools.ts", to: DOCTOR_DOOR, names: ["*"] },
+  { from: "src/mcp/brain/health-tools.ts", to: DOCTOR_DOOR, names: ["*", "RunDoctorResult"] },
+  { from: "src/mcp/brain/workspace-tools.ts", to: DOCTOR_DOOR, names: ["*"] },
 ];
 
 /**
@@ -1518,15 +1520,15 @@ describe("the doctor rule on the source tree", () => {
     expect(report.unusedBindings).toEqual([]);
   });
 
-  test("the pairs to the repair driver are the bindings of its public operations alone", () => {
-    expect(report.signals).toEqual([
-      { from: "src/cli/brain/verbs/doctor.ts", to: REPAIR_DRIVER },
-      { from: "src/mcp/brain/health-tools.ts", to: REPAIR_DRIVER },
+  test("the repair driver is reached through the door alone", () => {
+    expect(report.signals.map(({ from }) => from).toSorted()).toEqual([
+      DOCTOR_DOOR,
+      "src/core/brain/doctor/open.ts",
     ]);
     expect(report.forbiddenSignals).toEqual([]);
-    expect(
-      sourceDoctorTree.namesOf("src/mcp/brain/health-tools.ts", REPAIR_DRIVER).map((n) => n.name),
-    ).toEqual(["applyRepair"]);
+    expect(sourceDoctorTree.namesOf(DOCTOR_DOOR, REPAIR_DRIVER).map((n) => n.name)).toEqual([
+      "RepairOutcome",
+    ]);
   });
 
   test("the original and the corrected mapping give the doctor rule the same answer", () => {
@@ -1540,6 +1542,8 @@ describe("the doctor rule on the source tree", () => {
       (edge) =>
         !edge.external &&
         isPlannedDoctorFile(edge.from) &&
+        // The door forwards types of its own files and nothing else.
+        !(edge.from === DOCTOR_DOOR && edge.kinds.every((kind) => kind === "type")) &&
         !sourceDoctorTree.shims.has(edge.from) &&
         edge.forms.includes(RE_EXPORT) &&
         (edge.to === REPAIR_DRIVER || sourceDoctorTree.ownerOf(edge.to) !== DOCTOR_OWNER),
@@ -1955,11 +1959,13 @@ const SERVING_LEAVES: ReadonlyArray<string> = [
 /**
  * What the serving door may not reach by static run-time imports: the
  * transports and the drain, the token lookup, the shared control, lock,
- * C library, listener, descriptor channel and watch module, the
+ * C library, listener, descriptor channel and watch module, the host
+ * record of the diagnostics, the
  * configuration, the install environment, the token store, the pulse
  * watch, and the built-ins they load.
  */
 const SERVING_HEAVY: ReadonlyArray<string> = [
+  "src/core/serving/diagnostic-host.ts",
   "src/core/serving/http.ts",
   "src/core/serving/stdio.ts",
   "src/core/serving/drain.ts",
@@ -2329,7 +2335,7 @@ const HOST_RESIDUE: ReadonlyArray<HostPair> = [
     names: ["processDirsEnv"],
   },
   {
-    from: "core/upkeep/init-store.ts",
+    from: "core/install/init-store.ts",
     to: "core/config.ts",
     names: [
       "isUsableLocalDeviceId",
@@ -3422,7 +3428,7 @@ const STORAGE_OWNERSHIP_CORRECTIONS: ReadonlyArray<{
   readonly original: string;
   readonly corrected: string;
 }> = [
-  { path: "src/core/upkeep/init-store.ts", original: STORAGE_OWNER, corrected: "core/upkeep" },
+  { path: "src/core/install/init-store.ts", original: STORAGE_OWNER, corrected: "core/install" },
   {
     path: "src/core/upkeep/payload-inventory.ts",
     original: STORAGE_OWNER,
@@ -3563,7 +3569,7 @@ const STORAGE_TOPICS_FOLD = "src/core/topics/fold.ts";
 const STORAGE_TOPICS_INDEX = "src/core/topics/index.ts";
 const STORAGE_SIGNAL = "src/core/rules/signal.ts";
 const STORAGE_EXPIRE = "src/core/brain/lifecycle/expire.ts";
-const STORAGE_INIT = "src/core/upkeep/init-store.ts";
+const STORAGE_INIT = "src/core/install/init-store.ts";
 const STORAGE_PROBE = "src/core/runtime/probe.ts";
 const STORAGE_DIGEST = "src/core/store/digest.ts";
 const STORAGE_STATUS = "src/core/store/status.ts";
@@ -3581,8 +3587,8 @@ const STORAGE_CATALOGUE = catalogue(
   fixtureRow(STORAGE_OWNER, "storage", [STORAGE_RECORDS, STORAGE_STATE_LAYOUT, STORAGE_FLAT_LOG]),
   fixtureRow("core/rules", "domain", [STORAGE_EXPIRE, STORAGE_SIGNAL]),
   fixtureRow("core/topics", "domain", [STORAGE_TOPICS_FOLD, STORAGE_TOPICS_INDEX]),
-  fixtureRow("core/upkeep", "domain", [STORAGE_INIT]),
   fixtureRow("core/machine", "host", [STORAGE_PROBE]),
+  fixtureRow("core/install", "host", [STORAGE_INIT]),
 );
 
 /** Storage that imports kernel and storage code only, and domain code that imports storage. */

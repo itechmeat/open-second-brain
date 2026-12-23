@@ -29,7 +29,6 @@
  * here writes anything.
  */
 
-import { resolveDeviceId } from "../config.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import {
   SETTING_BOARD_CAPTURE,
@@ -38,28 +37,24 @@ import {
 } from "../store/constants.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
-import { heldPartitionsChecked, inspectStore, type StoreHandle } from "../store/store-open.ts";
-import { deviceStateDirFor, resolveConfiguredStoreRoot } from "../store/store-paths.ts";
-import { TOPIC_STREAM } from "../topics/constants.ts";
+import { heldPartitionsChecked, type StoreHandle } from "../store/store-open.ts";
 import {
   BOARD_INBOX_EXPIRY_DAYS_DEFAULT,
+  MissingOperationError,
+  requirePolicyOperations,
+} from "../paths/index.ts";
+import {
   BOARD_NEEDS_PRIVATE,
   BOARD_STREAM,
   REFUSAL_LOCAL_ONLY,
+  TOPIC_STREAM,
 } from "./constants.ts";
-import { foldBoard, type BoardFold, type BoardPlacedRecord } from "./fold.ts";
+import { foldBoard, type BoardFold, type BoardPlacedRecord, type BoardTopicFold } from "./fold.ts";
 
 export { BOARD_NEEDS_PRIVATE };
 
 /** The `unreadable` entry of a store that exists and cannot be inspected (review of WP2, finding 3). */
 export const BOARD_UNREADABLE_STORE = "store";
-
-export interface ReadBoardOptions {
-  /** The store handle to read instead of the configured store (design D26). */
-  readonly store?: StoreHandle;
-  /** The machine config the configured store is resolved from. */
-  readonly configPath?: string;
-}
 
 /** This device's board, and the shards that could not be read in full. */
 export interface BoardRead {
@@ -128,49 +123,162 @@ export type ConfiguredBoardStoreLook =
   | { readonly error: unknown };
 
 /**
- * Look at the configured store without opening it: a handle built from a
+ * The configured store of one call, made by the caller for one
+ * configuration, and the fold of the topics that every read of the board
+ * needs. It reads nothing until one of its functions is called.
+ */
+export interface BoardStoreSource extends BoardTopicFold {
+  /** A read-only look: the handle, none, or the error of a store or a device id that cannot be read. */
+  readonly look: () => ConfiguredBoardStoreLook;
+  /** The store opened for a write of `vault`, its identity checked, or `null` when there is none. */
+  readonly openWriter: (vault: string | null) => StoreHandle | null;
+  /** The store root, known also when no store can be opened. */
+  readonly root: (vault: string | null) => string;
+  /**
+   * The machine config the caller was started for, `undefined` for the
+   * machine's own: handed on to functions of other modules, never read here.
+   */
+  readonly configPath: string | undefined;
+}
+
+/** The configuration of a call that already has its store: a source, or the path and the topic fold. */
+export type BoardConfiguration =
+  | {
+      readonly source: BoardStoreSource;
+      readonly configPath?: undefined;
+      readonly foldTopics?: undefined;
+    }
+  | (BoardTopicFold & { readonly configPath: string | undefined; readonly source?: undefined });
+
+/** The store of a call: a source, with or without an open handle, or a handle and its configuration. */
+export type BoardStoreTarget =
+  | {
+      readonly source: BoardStoreSource;
+      /** The handle to use instead of the store the source looks at (design D26). */
+      readonly store?: StoreHandle;
+      readonly configPath?: undefined;
+      readonly foldTopics?: undefined;
+    }
+  | (BoardTopicFold & {
+      readonly store: StoreHandle;
+      readonly configPath: string | undefined;
+      readonly source?: undefined;
+    });
+
+/** The store of a call that hands no configuration on: an open handle and the topic fold are enough. */
+export type BoardStoreChoice =
+  | {
+      readonly source: BoardStoreSource;
+      readonly store?: StoreHandle;
+      readonly foldTopics?: undefined;
+    }
+  | (BoardTopicFold & { readonly store: StoreHandle; readonly source?: undefined });
+
+/** The functions of a {@link BoardStoreSource}. */
+export type BoardStoreMember = "look" | "openWriter" | "root";
+
+/** `source` with the functions `members` names and its path, or a refusal before any read or write. */
+export function requireBoardStoreSource(
+  source: BoardStoreSource | undefined,
+  operation: string,
+  members: ReadonlyArray<BoardStoreMember>,
+): BoardStoreSource {
+  if (source === undefined || source === null) {
+    throw new MissingOperationError(
+      `${operation} requires the source of the store from its caller`,
+    );
+  }
+  requirePolicyOperations(source, [...members, "foldTopics"], operation);
+  if (!("configPath" in source)) {
+    throw new MissingOperationError(
+      `${operation} requires configPath from the source of the store`,
+    );
+  }
+  return source;
+}
+
+/** Refuse a call that names neither a source nor an open handle, before any read or write. */
+export function requireBoardStoreChoice(target: BoardStoreChoice, operation: string): void {
+  if (target.source !== undefined || target.store === undefined) {
+    requireBoardStoreSource(target.source, operation, ["look"]);
+  } else {
+    requirePolicyOperations(target, ["foldTopics"], operation);
+  }
+}
+
+/** The same for a call that hands its configuration on: a handle comes with the key `configPath`. */
+export function requireBoardStoreTarget(
+  target: BoardStoreTarget,
+  operation: string,
+  members: ReadonlyArray<BoardStoreMember> = ["look"],
+): void {
+  if (target.source !== undefined || target.store === undefined) {
+    requireBoardStoreSource(target.source, operation, members);
+  } else if (!("configPath" in target)) {
+    throw new MissingOperationError(`${operation} requires configPath beside an open store`);
+  } else {
+    requirePolicyOperations(target, ["foldTopics"], operation);
+  }
+}
+
+/** The store of a checked call; the source's own error when its store cannot be inspected. */
+export function boardStoreOf(target: BoardStoreChoice | BoardStoreTarget): StoreHandle | null {
+  if (target.source === undefined) return target.store;
+  return target.store ?? configuredBoardStore(target.source);
+}
+
+/** The configuration of a checked call. */
+export function boardConfigPath(target: BoardConfiguration | BoardStoreTarget): string | undefined {
+  return target.source === undefined ? target.configPath : target.source.configPath;
+}
+
+/** The fold of the topics of a checked call. */
+export function boardTopicFoldOf(
+  target: BoardConfiguration | BoardStoreChoice | BoardStoreTarget,
+): BoardTopicFold["foldTopics"] {
+  return target.source === undefined ? target.foldTopics : target.source.foldTopics;
+}
+
+/** The store of a checked call alone, to hand on to another entry. */
+export function boardTargetOf(target: BoardStoreTarget): BoardStoreTarget {
+  if (target.source === undefined) {
+    const { store, configPath, foldTopics } = target;
+    return { store, configPath, foldTopics };
+  }
+  return target.store === undefined
+    ? { source: target.source }
+    : { source: target.source, store: target.store };
+}
+
+/** `configPath` as the option of a function of another module that takes one. */
+export function configPathOption(configPath: string | undefined): { readonly configPath?: string } {
+  return configPath === undefined ? {} : { configPath };
+}
+
+/**
+ * Look at the store of `source` without opening it: a handle built from a
  * read-only inspection, which creates and refreshes nothing; `null` when
  * there is no store or no device id; the store's own error when it exists
  * and cannot be inspected, and the error of a device id that cannot be
  * resolved.
  */
-export function lookAtConfiguredBoardStore(configPath?: string): ConfiguredBoardStoreLook {
-  let store: StoreHandle | null = null;
-  try {
-    const found = inspectStore(resolveConfiguredStoreRoot(configPath).root);
-    if (found === null) return { store: null };
-    store = {
-      root: found.root,
-      storeId: found.storeId,
-      device: "",
-      deviceStateDir: deviceStateDirFor(found.storeId),
-      partitions: found.partitions,
-    };
-  } catch (error) {
-    return { error };
-  }
-  let device: string;
-  try {
-    device = resolveDeviceId(configPath);
-  } catch (error) {
-    // A device identity that cannot be resolved (an unreadable machine
-    // config) is its own error, never "no store" (lead ruling 8 on the
-    // review of the WP8 fixes).
-    return { error };
-  }
-  return { store: device === "" ? null : { ...store, device } };
+export function lookAtConfiguredBoardStore(source: BoardStoreSource): ConfiguredBoardStoreLook {
+  return source.look();
 }
 
+const storeOfLook = (look: ConfiguredBoardStoreLook): StoreHandle | null => {
+  if ("error" in look) throw look.error;
+  return look.store;
+};
+
 /**
- * The configured store as a handle (see {@link lookAtConfiguredBoardStore}),
+ * The store of `source` as a handle (see {@link lookAtConfiguredBoardStore}),
  * or `null` when there is none or this machine has no device id. A store
  * that exists and cannot be inspected throws its own error: no caller
  * answers it as "no store" (lead ruling on the review of WP2, finding 3).
  */
-export function configuredBoardStore(configPath?: string): StoreHandle | null {
-  const look = lookAtConfiguredBoardStore(configPath);
-  if ("error" in look) throw look.error;
-  return look.store;
+export function configuredBoardStore(source: Pick<BoardStoreSource, "look">): StoreHandle | null {
+  return storeOfLook(source.look());
 }
 
 /**
@@ -224,22 +332,27 @@ export function boardCaptureOn(store: StoreHandle): boolean {
  * the module docblock). `vault` may be `null`: the board lives in the
  * store, whose root the machine config names.
  */
-export function readBoardFold(
-  vault: string | null,
-  options: ReadBoardOptions = {},
-): BoardReadAnswer {
+export function readBoardFold(vault: string | null, options: BoardStoreChoice): BoardReadAnswer {
   void vault;
+  requireBoardStoreChoice(options, "readBoardFold");
   if (privateWithheld()) return { refused: REFUSAL_LOCAL_ONLY };
+  const foldTopics = boardTopicFoldOf(options);
   let store = options.store ?? null;
   if (options.store === undefined) {
-    const look = lookAtConfiguredBoardStore(options.configPath);
-    if ("error" in look) return { fold: foldBoard([]), unreadable: [BOARD_UNREADABLE_STORE] };
+    const look = lookAtConfiguredBoardStore(options.source!);
+    if ("error" in look)
+      return { fold: foldBoard([], { foldTopics }), unreadable: [BOARD_UNREADABLE_STORE] };
     store = look.store;
   }
-  if (store === null || !boardHeld(store)) return { fold: foldBoard([]), unreadable: [] };
+  if (store === null || !boardHeld(store))
+    return { fold: foldBoard([], { foldTopics }), unreadable: [] };
   const read = readBoardRecords(store);
   return {
-    fold: foldBoard(read.placed, { inboxExpiryDays: read.inboxExpiryDays, device: store.device }),
+    fold: foldBoard(read.placed, {
+      foldTopics,
+      inboxExpiryDays: read.inboxExpiryDays,
+      device: store.device,
+    }),
     unreadable: read.unreadable,
   };
 }

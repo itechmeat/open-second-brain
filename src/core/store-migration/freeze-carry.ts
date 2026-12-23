@@ -113,7 +113,9 @@ function printOf(found: Found): string | null {
  * an earlier attempt of this run, undefined when there was none: a marker
  * that attempt placed gives way to what the vault says now. A freeze the
  * device-local state held already stays. `note` is told what is carried
- * before anything is placed. Returns whether a marker was placed.
+ * before anything is placed, and only once the marker of the earlier attempt
+ * is gone: what the run state notes is always what a next attempt has to take
+ * away. Returns whether a marker was placed.
  */
 export function carryFreezeToDevice(
   vault: string,
@@ -124,8 +126,8 @@ export function carryFreezeToDevice(
 ): boolean {
   const local = localRoot(migrationDir);
   const found = markerAt(vault);
-  note(printOf(found));
   if (typeof noted === "string") rmSync(markerIn(local), { recursive: true, force: true });
+  note(printOf(found));
   if (found === null || markerAt(local) !== null) return false;
   atomicWriteFileSync(markerIn(local), carried(found, device));
   return true;

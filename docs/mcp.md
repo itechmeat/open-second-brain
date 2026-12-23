@@ -446,7 +446,7 @@ through unchanged:
 - the `brain_expire` refusals, sent under their error class names:
   `ExpirationValueError` (the date is not one the server can compare),
   `ExpirationTargetNotFoundError` (no signal or preference has that id)
-  and `InvalidExpirationTargetError` (the id has no addressable shape).
+  and `InvalidExpirationTargetError` (the id has no addressable shape, or its page cannot be changed safely; the message says which).
 
 The canonical list is `TOOL_ERROR_CODES` in `src/mcp/tool-error-codes.ts`.
 
@@ -1477,7 +1477,12 @@ once, and starts no shared process. Otherwise the forwarder:
    session's identity and the host's pipes stay with that session;
 3. sends a hello: protocol number, installed version, code root, the
    launcher's argv, its working folder and its whole environment, and
-   reads one line back;
+   reads one line back. A process that hangs up without an answer is one
+   that is ending: the forwarder connects again, within the bound of
+   step 2, and starts the next process when nothing listens any more. A
+   hello longer than the 1 MiB the process reads is never sent, since every
+   process would hang up on it: the session runs as a process of its own
+   at once;
 4. copies whole lines both ways, noting each request the session sends
    (a top-level `id`, a JSON number or string, and a top-level `method`;
    nested members and a line that is no JSON object are never taken for
@@ -2863,8 +2868,10 @@ records, one for each recorded change in call order, with human authority
 and the agent's name, are appended after the call's board records; a
 name another device set since the call was planned answers
 `already_recorded` there, and the rest of the call's names are still
-appended; when that append fails the answer carries `name_warning` and
-the board records stand. The server reads the session's log only for a write
+appended; when that append fails after a board record of the call was
+written the answer carries `name_warning` and
+the board records stand, and with no such record the call fails or is
+refused and records nothing. The server reads the session's log only for a write
 that holds a `name` or a `rename` change. Like `pulse.project_order`, the
 setting is operator-only and the fold rejects every record of it that
 another authority wrote.
@@ -4831,7 +4838,9 @@ format characters), when it contains NUL, or when it exceeds the cap.
 - Since v1.70.0 `brain_doctor` with `repair` runs the checks behind its
   plan over the pages and records the caller can read, so below local
   reach the `unfixable` counts (the removed-tool cap, the concept gaps)
-  are the counts a vault without the withheld pages gives.
+  are the counts a vault without the withheld pages gives. With `apply`, a
+  planned fix whose page is in use or whose records cannot be read whole is
+  listed in `repair.leftForLater` with its reason; the next run makes it.
 - Since v1.70.0 `brain_tension`, `brain_lifecycle` and `brain_expire`
   answer at the caller's reach; a local caller and the CLI see no
   change. Below local reach `brain_tension` `detect` reads only the notes

@@ -4,8 +4,9 @@ import { posix, resolve, win32 } from "node:path";
 
 import { configuredVaultKey, defaultConfigPath, discoverConfig } from "../core/config.ts";
 import { configuredStore } from "../core/store/read/store-entities.ts";
+import { MissingOperationError } from "../core/paths/index.ts";
 import { runDoctorSelftest } from "../core/install/doctor-selftest.ts";
-import { buildInstallEnv } from "../core/install/env.ts";
+import { buildInstallEnv, openInstallBlockReader } from "../core/install/env.ts";
 import { assertNotRunnerCache, installOrigin } from "../core/install/origin.ts";
 import { HOST_KINDS } from "../core/install/host-kinds.ts";
 import { manifestPath } from "../core/install/manifest.ts";
@@ -380,7 +381,13 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
     ...(agentName ? { VAULT_AGENT_NAME: agentName } : {}),
     ...(timezone ? { VAULT_TIMEZONE: timezone } : {}),
   };
-  let env = buildInstallEnv({ vault: selectedVault, configPath, env: environmentWithChoices });
+  const loadInstallBlockSafe = await openInstallBlockReader();
+  let env = buildInstallEnv({
+    vault: selectedVault,
+    configPath,
+    env: environmentWithChoices,
+    loadInstallBlockSafe,
+  });
   let payload = payloadFor(target, env);
   const adapter: InstallAdapter | undefined = isInstallTargetId(target)
     ? defaultRegistry.get(target)
@@ -461,6 +468,7 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
         vault: configuredVaultKey(configPath) ?? "",
         configPath,
         env: environmentWithChoices,
+        loadInstallBlockSafe,
       });
       payload = payloadFor(target, env);
     }
@@ -493,6 +501,7 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
           ...(applied.output ? { output: applied.output } : {}),
         });
       } catch (error) {
+        if (error instanceof MissingOperationError) throw error;
         steps.push({ name: "host", outcome: "failed", output: (error as Error).message });
         exitCode =
           error instanceof InstallError && error.kind === "user-modified-block"
@@ -538,11 +547,25 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
   }
 
   if (wrote) {
-    const selftest = await runDoctorSelftest({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      searchOperations: await searchConfigOperations(defaultConfigPath()),
-    });
+    // Everything is written by now: a load that fails is a failed step of
+    // the report, never the loss of the report.
+    let selftest: Pick<Awaited<ReturnType<typeof runDoctorSelftest>>, "ok"> & {
+      readonly stages: ReadonlyArray<{
+        readonly name: string;
+        readonly ok: boolean;
+        readonly message: string;
+      }>;
+    };
+    try {
+      selftest = await runDoctorSelftest({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        searchOperations: await searchConfigOperations(defaultConfigPath()),
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      selftest = { ok: false, stages: [{ name: "load", ok: false, message }] };
+    }
     const failedStages = selftest.stages
       .filter((stage) => !stage.ok)
       .map((stage) => `${stage.name}: ${stage.message}`);

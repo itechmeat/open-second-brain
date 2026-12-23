@@ -21,7 +21,6 @@
 
 import { privateWithheld } from "../store/caller-reach.ts";
 import { DAY_MS } from "../store/constants.ts";
-import type { StoreHandle } from "../store/store-open.ts";
 import { readLocal, seenFor } from "./action-writes.ts";
 import {
   CARD_EXPIRE_KIND,
@@ -32,13 +31,23 @@ import {
   RULE_EXPIRY,
   STATE_EXPIRED,
 } from "./constants.ts";
-import { boardHeld, boardShardsUnread, configuredBoardStore, readBoardRecords } from "./read.ts";
+import { requireBoardHost, type BoardHost } from "../paths/index.ts";
+import {
+  boardHeld,
+  boardShardsUnread,
+  boardStoreOf,
+  boardTopicFoldOf,
+  boardTargetOf,
+  readBoardRecords,
+  requireBoardStoreTarget,
+  type BoardStoreTarget,
+} from "./read.ts";
 import { writeBoardRecords, type BoardWrite } from "./write.ts";
 
-export interface ExpireInboxOptions {
-  /** The store handle to read and write instead of the configured store (design D26). */
-  readonly store?: StoreHandle;
-}
+export type ExpireInboxOptions = BoardStoreTarget & {
+  /** The host that names the agent of the records. */
+  readonly boardHost: Pick<BoardHost, "agentName">;
+};
 
 export interface ExpireInboxAnswer {
   /** The short identities of the cards expired, in fold order. */
@@ -59,18 +68,21 @@ const answer = (
 export function expireInbox(
   vault: string | null,
   nowMs: number,
-  options: ExpireInboxOptions = {},
+  options: ExpireInboxOptions,
 ): ExpireInboxAnswer {
+  const boardHost = requireBoardHost(options.boardHost, "expireInbox", ["agentName"]);
+  requireBoardStoreTarget(options, "expireInbox", ["look", "openWriter"]);
   if (privateWithheld()) return answer([], [], REFUSAL_LOCAL_ONLY);
   // The held check before any board record or setting is read (L2); a store
   // that exists and cannot be inspected throws its own error, never the
   // needs-private answer (lead ruling on the review of WP2, finding 3).
-  const store = options.store ?? configuredBoardStore();
+  const store = boardStoreOf(options);
+  const foldTopics = boardTopicFoldOf(options);
   if (store === null || !boardHeld(store)) return answer([], [], REFUSAL_NEEDS_PRIVATE);
   const read = readBoardRecords(store);
   const unread = boardShardsUnread(read.unreadable);
   if (unread.length > 0) return answer([], unread, null);
-  const local = readLocal(store);
+  const local = readLocal(store, foldTopics);
   // The fold of the second read may have met a shard the first read whole.
   if (local.incomplete.length > 0) return answer([], local.incomplete, null);
   const threshold = read.inboxExpiryDays * DAY_MS;
@@ -86,15 +98,16 @@ export function expireInbox(
   }
   if (writes.length === 0) return answer([], [], null);
   const written = writeBoardRecords(vault, writes, {
+    ...boardTargetOf(options),
     channel: "rule",
-    ...(options.store !== undefined ? { store: options.store } : {}),
+    boardHost,
   });
   if ("refused" in written) return answer([], [], written.refused);
   // What was done is read from the fold after the write, never from the
   // list of records this call meant to write (lead ruling 2 on the review
   // of the WP8 fixes): a record the appender stamped behind a later one is
   // written and not applied, and its card is not named.
-  const after = readLocal(store).fold;
+  const after = readLocal(store, foldTopics).fold;
   return answer(
     expired.filter(({ id }) => after.cards.get(id)?.state === STATE_EXPIRED).map((c) => c.identity),
     [],

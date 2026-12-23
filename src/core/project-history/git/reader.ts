@@ -102,6 +102,10 @@ interface RunGitOptions {
   readonly timeoutMs?: number;
   /** Discard git's stderr instead of inheriting the parent's. */
   readonly quiet?: boolean;
+  /** Text for git's standard input: a list too long for an argument list. */
+  readonly input?: string;
+  /** The most output taken, in bytes; 64 MiB when absent. Past it the run fails. */
+  readonly maxOutputBytes?: number;
   /**
    * The child's environment: the parent's (`inherit`, the default), or the
    * parent's without the variables that point git at another repository
@@ -135,7 +139,8 @@ function runGit(
   try {
     return execFileSync("git", ["-C", resolve(repoPath), ...args], {
       encoding: "utf8",
-      maxBuffer: 64 * 1024 * 1024,
+      maxBuffer: opts.maxOutputBytes ?? 64 * 1024 * 1024,
+      ...(opts.input !== undefined ? { input: opts.input } : {}),
       ...(env !== undefined ? { env } : {}),
       // SIGKILL rather than SIGTERM: a git process wedged on a stalled
       // network filesystem is exactly the case the bound exists for, and
@@ -153,6 +158,13 @@ function runGit(
   }
 }
 
+/** The `git log` run whose output {@link parseCommits} reads. */
+const LOG_ARGS: ReadonlyArray<string> = Object.freeze([
+  "log",
+  "--name-only",
+  "--pretty=format:%x01%H%x00%an%x00%ae%x00%aI%x00%s%x00%b%x02",
+]);
+
 /**
  * Read commits oldest-first. `null` when the directory is not a git
  * repo or git fails; `[]` for a repo with no commits (yet).
@@ -165,11 +177,7 @@ export function readCommits(
   if (opts.sinceSha !== undefined && !isFullSha(opts.sinceSha)) {
     throw new Error(`sinceSha must be a full 40-hex git sha, got: ${String(opts.sinceSha)}`);
   }
-  const args = [
-    "log",
-    "--name-only",
-    "--pretty=format:%x01%H%x00%an%x00%ae%x00%aI%x00%s%x00%b%x02",
-  ];
+  const args = [...LOG_ARGS];
   if (opts.maxCount !== undefined) {
     args.push(`--max-count=${Math.max(1, Math.floor(opts.maxCount))}`);
   }
@@ -182,6 +190,11 @@ export function readCommits(
     // as empty history rather than breakage when the repo itself is fine.
     return emptyRepoOrNull(repoPath);
   }
+  return Object.freeze(parseCommits(raw).toReversed());
+}
+
+/** The commits of a {@link LOG_ARGS} run, in the order git printed them. */
+function parseCommits(raw: string): GitCommit[] {
   const commits: GitCommit[] = [];
   for (const record of raw.split(RECORD_START)) {
     if (record.trim() === "") continue;
@@ -208,12 +221,107 @@ export function readCommits(
       }),
     );
   }
-  return Object.freeze(commits.toReversed());
+  return commits;
+}
+
+/**
+ * The named commits, in the order given. A record the parser cannot read
+ * is left out, as in {@link readCommits}; `null` when git fails. The names
+ * travel over standard input, since an argument list of them can pass what
+ * a system allows, and a list whose output is too much for one run is read
+ * in halves.
+ */
+export function readCommitsBySha(
+  repoPath: string,
+  shas: ReadonlyArray<string>,
+): ReadonlyArray<GitCommit> | null {
+  const odd = shas.find((sha) => !isFullSha(sha));
+  if (odd !== undefined) throw new Error(`not a full 40-hex git sha: ${odd}`);
+  if (shas.length === 0) return [];
+  const raw = runGit(repoPath, [...LOG_ARGS, "--no-walk=unsorted", "--stdin"], {
+    input: `${shas.join("\n")}\n`,
+  });
+  if (raw !== null) return parseCommits(raw);
+  if (shas.length === 1) return null;
+  const middle = Math.ceil(shas.length / 2);
+  const first = readCommitsBySha(repoPath, shas.slice(0, middle));
+  const second = first === null ? null : readCommitsBySha(repoPath, shas.slice(middle));
+  return first === null || second === null ? null : [...first, ...second];
+}
+
+/** One commit of the history of `HEAD`: its name and its parents'. */
+export interface GitHistoryEntry {
+  readonly sha: string;
+  readonly parents: ReadonlyArray<string>;
+}
+
+/**
+ * Names and parents of every commit reachable from `HEAD`, each after all
+ * of its parents, so `HEAD` is last. No commit is read, only the graph.
+ * `[]` when `HEAD` names no commit yet; `null` when the directory is no
+ * repository or git fails, a `HEAD` whose commit is damaged included.
+ */
+export function readHistoryGraph(repoPath: string): ReadonlyArray<GitHistoryEntry> | null {
+  if (!isGitRepo(repoPath)) return null;
+  if (readHeadSha(repoPath) === null) {
+    // `HEAD` that names an object but gives no commit is damage, not a
+    // repository without commits.
+    const named = runGit(repoPath, ["rev-parse", "--verify", "-q", "HEAD"], { quiet: true });
+    return named === null && isRepository(repoPath) ? [] : null;
+  }
+  const raw = runGit(repoPath, ["rev-list", "--topo-order", "--reverse", "--parents", "HEAD"], {
+    maxOutputBytes: Number.POSITIVE_INFINITY,
+  });
+  if (raw === null) return null;
+  return raw
+    .split("\n")
+    .filter((line) => line !== "")
+    .map((line) => {
+      const [sha, ...parents] = line.trim().split(" ");
+      return { sha: sha!, parents };
+    });
+}
+
+/** The commit `HEAD` names; `null` when it names none yet, or git fails. */
+export function readHeadSha(repoPath: string): string | null {
+  if (!isGitRepo(repoPath)) return null;
+  const raw = runGit(repoPath, ["rev-parse", "--verify", "-q", "HEAD^{commit}"], { quiet: true });
+  const sha = raw?.trim();
+  return isFullSha(sha) ? sha : null;
+}
+
+/**
+ * What can give a commit other parents than its own object names: the
+ * replacement refs, as text. `null` when the history can change under an
+ * unchanged `HEAD` in a way this does not show (a shallow clone, a grafts
+ * file), or git fails.
+ */
+export function readParentOverrides(repoPath: string): string | null {
+  const probe = runGit(repoPath, [
+    "rev-parse",
+    "--is-shallow-repository",
+    "--git-path",
+    "info/grafts",
+  ]);
+  const [shallow, grafts] = (probe ?? "").split("\n");
+  if (shallow !== "false" || !grafts || existsSync(resolve(repoPath, grafts))) return null;
+  return runGit(repoPath, ["for-each-ref", "--format=%(refname) %(objectname)", "refs/replace"]);
+}
+
+/** Names of the commits reachable from `head`, newest first; `null` when git fails. */
+export function readNewestShas(repoPath: string, head: string): ReadonlyArray<string> | null {
+  if (!isFullSha(head)) throw new Error(`not a full 40-hex git sha: ${head}`);
+  const raw = runGit(repoPath, ["rev-list", head], { maxOutputBytes: Number.POSITIVE_INFINITY });
+  return raw === null ? null : raw.split("\n").filter((line) => isFullSha(line));
+}
+
+/** Whether git runs and takes the directory for a repository, whatever its history. */
+export function isRepository(repoPath: string): boolean {
+  return isGitRepo(repoPath) && runGit(repoPath, ["rev-parse", "--git-dir"]) !== null;
 }
 
 function emptyRepoOrNull(repoPath: string): ReadonlyArray<GitCommit> | null {
-  const probe = runGit(repoPath, ["rev-parse", "--git-dir"]);
-  return probe === null ? null : Object.freeze([]);
+  return isRepository(repoPath) ? Object.freeze([]) : null;
 }
 
 /**
@@ -462,6 +570,48 @@ export function readGitRepositoryLayout(
     else if (key === "core.worktree" && value !== "") worktree = resolve(commonDir, value);
   }
   return Object.freeze({ ...layout, bare, worktree });
+}
+
+// ----- The state of a folder that is to stay out of git ---------------------
+
+/** What git says about the derived store of a vault. */
+export interface DerivedStoreGitState {
+  /** Paths under the store in the git index, relative to the vault. */
+  readonly tracked: ReadonlyArray<string>;
+  /** Whether the store folder is covered by an ignore rule. */
+  readonly ignored: boolean;
+}
+
+/**
+ * Whether git tracks anything below `storeDir`, a folder of `vault` named
+ * relative to it, and whether it ignores the folder. `null` when `vault` is
+ * not inside a working tree or git cannot answer one of the questions.
+ *
+ * Tracking is asked of the index, never of `git status`, which leaves out
+ * ignored files in a linked worktree. Whether the folder exists is the
+ * caller's question.
+ */
+export function derivedStoreGitState(vault: string, storeDir: string): DerivedStoreGitState | null {
+  const inside = runGit(vault, ["rev-parse", "--is-inside-work-tree"], { quiet: true });
+  if (inside === null || inside.trim() !== "true") return null;
+  const listed = runGit(vault, ["ls-files", "-z", "--", storeDir], { quiet: true });
+  if (listed === null) return null;
+  const ignored = isIgnored(vault, storeDir);
+  if (ignored === null) return null;
+  return { tracked: listed.split("\0").filter((path) => path.length > 0), ignored };
+}
+
+/** The exit code of `check-ignore`: 0 is ignored, 1 is not, anything else is no answer. */
+function isIgnored(vault: string, path: string): boolean | null {
+  try {
+    execFileSync("git", ["-C", resolve(vault), "check-ignore", "-q", "--", path], {
+      stdio: ["ignore", "ignore", "ignore"],
+    });
+    return true;
+  } catch (error) {
+    const status = (error as NodeJS.ErrnoException & { status?: number | null }).status;
+    return status === 1 ? false : null;
+  }
 }
 
 /** True when the (validated) sha resolves to a commit in this repo. */

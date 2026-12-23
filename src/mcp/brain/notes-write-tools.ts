@@ -31,17 +31,12 @@ import type {
 } from "../../core/brain/notes/index.ts";
 import type { ReadableRef } from "../../core/brain/near-duplicate.ts";
 import { nextCommandField } from "../../core/brain/next-step.ts";
-import {
-  lintWrittenPages,
-  pageLintField,
-  type LintWrittenPagesOptions,
-  type PageLintField,
-} from "../../core/upkeep/page-lint.ts";
-import {
-  collectWideningCandidates,
-  wideningUnavailable,
-  type WideningResult,
-} from "../../core/upkeep/page-lint-widening.ts";
+import type {
+  LintWrittenPagesOptions,
+  PageLintField,
+  WideningResult,
+  UpkeepPageLintGroup,
+} from "../../core/upkeep/index.ts";
 import { resolveNearDuplicateWriteWideningEnabled } from "../../core/config.ts";
 import { ROUTE_STAGE, timeStage, timeStageSync } from "../../core/route-scope.ts";
 import { rethrowVaultFrozen } from "../frozen-refusal.ts";
@@ -112,6 +107,8 @@ export async function toolBrainCreateNote(
     .create();
   const searchOperations = await searchConfigOperations(ctx.configPath ?? defaultConfigPath());
 
+  // Loaded before the write: a failed load leaves nothing written.
+  const lint = await loadWriteLint();
   const { claimNoteWriteRefresh } = await (
     await import("../../core/search/index.ts")
   )
@@ -149,7 +146,7 @@ export async function toolBrainCreateNote(
     // the pending id and the queue command that publishes it, and names
     // no page for the lint because nothing was published.
     if (res.outcome === "staged") {
-      return await noteWriteResult(ctx, [], {
+      return await noteWriteResult(ctx, lint, [], {
         created: false,
         outcome: "staged",
         staged: true,
@@ -178,7 +175,7 @@ export async function toolBrainCreateNote(
           ctx.configPath ?? defaultConfigPath(),
         )
       : null;
-    return await noteWriteResult(ctx, res.created ? [res.path] : [], {
+    return await noteWriteResult(ctx, lint, res.created ? [res.path] : [], {
       created: res.created,
       outcome: res.outcome,
       path: res.path,
@@ -288,12 +285,14 @@ export async function toolBrainUpdateNote(
     ...(allowEmpty !== undefined ? { allowEmpty } : {}),
   };
   const searchOperations = await searchConfigOperations(ctx.configPath ?? defaultConfigPath());
-  const result = await runSingleWrite(ctx, op, "brain_update_note");
+  // Loaded before the write: a failed load leaves nothing written.
+  const lint = await loadWriteLint();
   const { claimNoteWriteRefresh } = await (
     await import("../../core/search/index.ts")
   )
     .openSearch()
     .freshness();
+  const result = await runSingleWrite(ctx, op, "brain_update_note");
   // The flag comes off the kernel result rather than being restated here:
   // one fact, one source. A skipped update wrote no bytes, so it names no
   // page for the lint and carries no audit half - the same shape a
@@ -315,7 +314,7 @@ export async function toolBrainUpdateNote(
         ctx.configPath ?? defaultConfigPath(),
       )
     : null;
-  return noteWriteResult(ctx, result.updated ? [result.path] : [], {
+  return noteWriteResult(ctx, lint, result.updated ? [result.path] : [], {
     updated: result.updated,
     path: result.path,
     ...(result.updated ? auditFields(result) : {}),
@@ -336,12 +335,14 @@ export async function toolBrainAppendNote(
   const content = coerceStr(args, "content", true)!;
   const op: AppendNoteOperation = { kind: "append_note", path, content };
   const searchOperations = await searchConfigOperations(ctx.configPath ?? defaultConfigPath());
-  const result = await runSingleWrite(ctx, op, "brain_append_note");
+  // Before the write: a group that cannot be loaded leaves nothing written.
+  const lint = await loadWriteLint();
   const { claimNoteWriteRefresh } = await (
     await import("../../core/search/index.ts")
   )
     .openSearch()
     .freshness();
+  const result = await runSingleWrite(ctx, op, "brain_append_note");
   // Skipped-append receipts follow the skipped-update shape: no bytes
   // landed, so no page to lint and no audit half to mistake.
   //
@@ -361,7 +362,7 @@ export async function toolBrainAppendNote(
         ctx.configPath ?? defaultConfigPath(),
       )
     : null;
-  return noteWriteResult(ctx, result.appended ? [result.path] : [], {
+  return noteWriteResult(ctx, lint, result.appended ? [result.path] : [], {
     appended: result.appended,
     path: result.path,
     ...(result.appended ? auditFields(result) : {}),
@@ -476,6 +477,31 @@ export async function runSingleWrite<K extends SingleNoteOperation["kind"]>(
   return only as Extract<NoteOpResult, { readonly kind: K }>;
 }
 
+/** The page lint of a write receipt, with the operations it reads. */
+export interface WriteLint extends Pick<
+  UpkeepPageLintGroup,
+  "collectWideningCandidates" | "lintWrittenPages" | "pageLintField" | "wideningUnavailable"
+> {
+  readonly policy: LintWrittenPagesOptions["policy"];
+}
+
+/**
+ * Load the page lint of a receipt. A handler asks for it before its write,
+ * so a load that fails refuses the call and never hides a committed write.
+ */
+export async function loadWriteLint(): Promise<WriteLint> {
+  const { collectWideningCandidates, lintWrittenPages, pageLintField, wideningUnavailable } =
+    await (await import("../../core/upkeep/index.ts")).openUpkeep().pageLint();
+  const policy = await (await import("../rule-claims-operations.ts")).pageLintOperations();
+  return {
+    policy,
+    collectWideningCandidates,
+    lintWrittenPages,
+    pageLintField,
+    wideningUnavailable,
+  };
+}
+
 /**
  * The one write-result envelope, adopted by all four note-write tools
  * (evidence-at-the-boundary, task A4).
@@ -510,15 +536,16 @@ export async function runSingleWrite<K extends SingleNoteOperation["kind"]>(
  */
 export async function noteWriteResult<T extends Record<string, unknown>>(
   ctx: ServerContext,
+  lint: WriteLint,
   pages: ReadonlyArray<string>,
   receipt: T,
 ): Promise<T & PageLintField> {
   if (pages.length === 0) return receipt;
   const readable = readableAtContextReach(ctx);
   const widening = await timeStage(ROUTE_STAGE.nearDuplicateLookup, () =>
-    widenNearDuplicates(ctx, pages, readable),
+    widenNearDuplicates(ctx, lint, pages, readable),
   );
-  const policy = await (await import("../rule-claims-operations.ts")).pageLintOperations();
+  const { policy, lintWrittenPages, pageLintField } = lint;
   const opts: LintWrittenPagesOptions =
     widening === undefined
       ? { policy, readable }
@@ -542,18 +569,19 @@ export async function noteWriteResult<T extends Record<string, unknown>>(
  */
 export async function widenNearDuplicates(
   ctx: ServerContext,
+  { wideningUnavailable, collectWideningCandidates }: WriteLint,
   pages: ReadonlyArray<string>,
   readable: ReadableRef,
 ): Promise<WideningResult | undefined> {
   const configPath = ctx.configPath ?? defaultConfigPath();
   if (!resolveNearDuplicateWriteWideningEnabled(configPath)) return undefined;
   let config: ResolvedSearchConfig;
-  const { resolveSearchConfig } = await (
-    await import("../../core/search/index.ts")
-  )
-    .openSearch()
-    .config();
   try {
+    const { resolveSearchConfig } = await (
+      await import("../../core/search/index.ts")
+    )
+      .openSearch()
+      .config();
     config = resolveSearchConfig({
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),

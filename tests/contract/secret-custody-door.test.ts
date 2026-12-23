@@ -12,6 +12,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import ts from "typescript";
 
+import { sourceProgram } from "../helpers/source-program.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 // Compiling the synthetic consumers type-checks everything the door loads.
@@ -20,7 +21,6 @@ setDefaultTimeout(60_000);
 const mkTemp = tempDirs();
 
 const REPO = resolve(import.meta.dir, "..", "..");
-const TSCONFIG = join(REPO, "tsconfig.json");
 const DOOR = join(REPO, "src", "core", "brain", "secrets", "index.ts");
 
 interface Forwarded {
@@ -56,6 +56,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     ],
     types: [],
   },
+  "./owner-copy.ts": { values: ["copyOwnerOnly", "ensureOwnerOnlyRoot"], types: [] },
   "./exec.ts": { values: ["runWithSecret", "SecretExecDeniedError"], types: [] },
   "./bundle.ts": {
     values: [
@@ -102,7 +103,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./context.ts": { values: [], types: ["SecretContext", "SecretInvocation"] },
 };
 
-const VALUE_COUNT = 46;
+const VALUE_COUNT = 48;
 const TYPE_COUNT = 3;
 
 /** Names the door keeps private: the raw store read, the exec resolver, a reference name nobody moved for. */
@@ -142,11 +143,6 @@ function doorStatements(path: string): DoorStatements {
     }
   }
   return { values, types, origin };
-}
-
-function compilerOptions(): ts.CompilerOptions {
-  const config = ts.readConfigFile(TSCONFIG, ts.sys.readFile);
-  return ts.parseJsonConfigFileContent(config.config, ts.sys, REPO, undefined, TSCONFIG).options;
 }
 
 interface CompileCase {
@@ -290,7 +286,7 @@ function compileCases(): Map<string, number[]> {
     writeFileSync(file, `${c.source}\n`);
     return file;
   });
-  const program = ts.createProgram(files, compilerOptions());
+  const program = sourceProgram(files);
   const codes = new Map<string, number[]>();
   for (const [index, file] of files.entries()) {
     const sourceFile = program.getSourceFile(file);
@@ -308,7 +304,7 @@ function compileCases(): Map<string, number[]> {
 }
 
 describe("the door of core/brain/secrets", () => {
-  test("the inventory holds 46 values and 3 types", () => {
+  test("the inventory holds 48 values and 3 types", () => {
     expect([expectedValues.length, expectedTypes.length]).toEqual([VALUE_COUNT, TYPE_COUNT]);
   });
 
@@ -348,7 +344,7 @@ describe("the door of core/brain/secrets", () => {
   });
 
   test("every type name is a type only, and every value statement carries a value", () => {
-    const program = ts.createProgram([DOOR], compilerOptions());
+    const program = sourceProgram([DOOR]);
     const checker = program.getTypeChecker();
     const symbol = checker.getSymbolAtLocation(program.getSourceFile(DOOR)!)!;
     const meanings = new Map<string, ts.SymbolFlags>();

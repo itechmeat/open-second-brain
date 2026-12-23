@@ -55,6 +55,7 @@ import {
   writeRulesBlock,
 } from "../../../src/core/install/rules-block.ts";
 import type { InstallEnv } from "../../../src/core/install/types.ts";
+import { loadInstallBlockSafe } from "../../helpers/install-settings.ts";
 
 let tmp: string;
 
@@ -78,6 +79,7 @@ function envFor(vault: string): InstallEnv {
     cwd: tmp,
     env: {},
     now: new Date(APPLIED_AT_MS),
+    loadInstallBlockSafe,
   };
 }
 

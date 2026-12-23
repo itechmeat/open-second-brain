@@ -49,6 +49,7 @@ import {
   UPDATE_STORE_MIGRATION,
 } from "./fixtures/update-step.ts";
 import { MIGRATE_STORE_COMMAND } from "../../../src/core/store/migration-availability.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 const NOW = new Date("2026-11-19T12:00:00.000Z");
 
@@ -70,6 +71,7 @@ const FAILURE: AutoMigrationFailure = {
 /** A legacy machine with something to migrate, a failure recorded. */
 function facts(over: Partial<ReportFacts> = {}): ReportFacts {
   return {
+    dirs: migrationSite().dirs,
     now: NOW,
     switched: false,
     interrupted: false,
@@ -474,7 +476,7 @@ describe("answer x surface", () => {
     test(`${label}: report, doctor, notice, update dry run, start`, () => {
       const report = reportOf(row.d, row.f);
       expect([label, "report", report.state]).toEqual([label, "report", row.report]);
-      expect([label, "doctor", migrationFindingKind(report)]).toEqual([
+      expect([label, "doctor", migrationFindingKind(report, AUTO_MIGRATION_STATE)]).toEqual([
         label,
         "doctor",
         row.finding,
@@ -512,6 +514,7 @@ describe("answer x surface", () => {
       }
 
       const tail = failureNoticeTail(row.d, {
+        at: migrationSite(),
         setting: !(row.d.act === "none" && row.d.why === "disabled"),
         failure: row.f.failure ?? FAILURE,
         stoppedGate: row.f.stoppedGate,

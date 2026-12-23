@@ -13,7 +13,7 @@
  * verified and that are proven unchanged; nothing is read from or written
  * to disk; outside it, and after it, every line is checked.
  */
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
 import { createHash } from "node:crypto";
@@ -32,7 +32,7 @@ import { fileURLToPath } from "node:url";
 
 import { RACY_WINDOW_MS } from "../../../src/core/fs/index.ts";
 import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
-import { STORE_SHARD_CORRUPT_LINE_CODE } from "../../../src/core/brain/policy/signals/check-codes.ts";
+import { STORE_SHARD_CORRUPT_LINE_CODE } from "../../../src/core/paths/index.ts";
 import { buildOperatorSnapshot } from "../../../src/core/brain/temporal/operator-snapshot.ts";
 import { appendRecords } from "../../../src/core/store/appender.ts";
 import { readShard } from "../../../src/core/store/reader.ts";
@@ -59,7 +59,9 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { snapshotHygieneScan } from "../../helpers/upkeep-ports.ts";
 
 // The concurrency case spawns processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -752,6 +754,7 @@ describe("the process-local scope (withVerifiedOnce)", () => {
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
           configPath: defaultConfigPath(),
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -766,6 +769,7 @@ describe("the process-local scope (withVerifiedOnce)", () => {
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
           configPath: defaultConfigPath(),
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -791,6 +795,7 @@ describe("the process-local scope (withVerifiedOnce)", () => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -807,6 +812,7 @@ describe("the process-local scope (withVerifiedOnce)", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
+            host: diagnosticHost,
             configPath: defaultConfigPath(),
             env: process.env,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -826,6 +832,7 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     // A clean store: the second snapshot trusts what the first verified.
     const plain = JSON.stringify(
       await buildOperatorSnapshot(env.vault, {
+        hygieneScan: snapshotHygieneScan,
         searchOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
@@ -834,11 +841,11 @@ describe("the process-local scope (withVerifiedOnce)", () => {
           runDoctor(
             target,
             {
-              searchOperations,
               policy: testRulePolicy,
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
               readIndexStamp: attestationIndexStamp,
+              host: diagnosticHost,
               configPath: defaultConfigPath(),
               env: process.env,
               ...options,
@@ -853,6 +860,7 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     // than once, so each build verifies the store once and trusts the rest.
     const plainStart = counts();
     const outside = await buildOperatorSnapshot(env.vault, {
+      hygieneScan: snapshotHygieneScan,
       searchOperations,
       policy: testRulePolicy,
       configPath: defaultConfigPath(),
@@ -862,11 +870,11 @@ describe("the process-local scope (withVerifiedOnce)", () => {
         runDoctor(
           target,
           {
-            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
+            host: diagnosticHost,
             configPath: defaultConfigPath(),
             env: process.env,
             ...options,
@@ -879,6 +887,7 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     const firstStart = counts();
     const first = await withVerifiedOnceAsync(() =>
       buildOperatorSnapshot(env!.vault, {
+        hygieneScan: snapshotHygieneScan,
         searchOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
@@ -887,11 +896,11 @@ describe("the process-local scope (withVerifiedOnce)", () => {
           runDoctor(
             target,
             {
-              searchOperations,
               policy: testRulePolicy,
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
               readIndexStamp: attestationIndexStamp,
+              host: diagnosticHost,
               configPath: defaultConfigPath(),
               env: process.env,
               ...options,
@@ -906,6 +915,7 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     const secondStart = counts();
     const second = await withVerifiedOnceAsync(() =>
       buildOperatorSnapshot(env!.vault, {
+        hygieneScan: snapshotHygieneScan,
         searchOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
@@ -914,11 +924,11 @@ describe("the process-local scope (withVerifiedOnce)", () => {
           runDoctor(
             target,
             {
-              searchOperations,
               policy: testRulePolicy,
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
               readIndexStamp: attestationIndexStamp,
+              host: diagnosticHost,
               configPath: defaultConfigPath(),
               env: process.env,
               ...options,
@@ -944,6 +954,7 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     changeByte(path, "event 3", "event X");
     const corruptPlain = JSON.stringify(
       await buildOperatorSnapshot(env.vault, {
+        hygieneScan: snapshotHygieneScan,
         searchOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
@@ -952,11 +963,11 @@ describe("the process-local scope (withVerifiedOnce)", () => {
           runDoctor(
             target,
             {
-              searchOperations,
               policy: testRulePolicy,
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
               readIndexStamp: attestationIndexStamp,
+              host: diagnosticHost,
               configPath: defaultConfigPath(),
               env: process.env,
               ...options,
@@ -969,6 +980,7 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     );
     const scoped = await withVerifiedOnceAsync(() =>
       buildOperatorSnapshot(env!.vault, {
+        hygieneScan: snapshotHygieneScan,
         searchOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
@@ -977,11 +989,11 @@ describe("the process-local scope (withVerifiedOnce)", () => {
           runDoctor(
             target,
             {
-              searchOperations,
               policy: testRulePolicy,
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
               readIndexStamp: attestationIndexStamp,
+              host: diagnosticHost,
               configPath: defaultConfigPath(),
               env: process.env,
               ...options,

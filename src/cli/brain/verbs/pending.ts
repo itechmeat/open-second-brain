@@ -13,6 +13,7 @@
  * surfaced as exit 2 (not a silent no-op).
  */
 
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
 import type { NotesPendingGroup, PendingViewGuard } from "../../../core/brain/notes/index.ts";
 import { REVIEW_LANE, REVIEW_LANES, isReviewLane } from "../../../core/brain/policy/write-gate.ts";
@@ -27,6 +28,7 @@ import {
   pendingSignalReads,
   pendingPageOperations,
   pendingResolutionOperations,
+  viewGuardOperations,
 } from "../helpers.ts";
 
 /** The `--lane` values, in registry order plus the all-lane wildcard. */
@@ -143,10 +145,11 @@ async function resolutionWrites(
 
 /** The view folder guard an applied note asks, judged by the machine config of the command. */
 async function viewGuard(configPath: string): Promise<PendingViewGuard> {
-  const { viewFolderRefusal } = await import("../../../core/view/vault-guard.ts");
+  const { viewFolderRefusalWith } = await viewGuardOperations();
+  const host = processDirsEnv();
   return {
     viewFolderRefusal: (vault, relPath, surface) =>
-      viewFolderRefusal(vault, relPath, surface, { configPath }),
+      viewFolderRefusalWith(vault, relPath, surface, host, { configPath }),
   };
 }
 

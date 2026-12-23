@@ -25,7 +25,6 @@ import { BRAIN_RESTORE_STAGING_PREFIX } from "../../../src/core/brain/path-const
 import { isAtomicWriteTemp } from "../../../src/core/fs-atomic.ts";
 import { writeVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
 import { migrationGatePath, readMigrationGate } from "../../../src/core/migration-gate.ts";
-import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import {
   readMigrationBackup,
   restoreMigrationBackups,
@@ -48,6 +47,7 @@ import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { rollback } from "./fixtures/outcome.ts";
 import { cutInHalf, STOPPED, stopFs, treeOf, type StoppedFs } from "./fixtures/stopped-fs.ts";
+import { OWNER_COPIES } from "../../helpers/store-migration-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -289,6 +289,8 @@ for (const torn of ["", '{"run_id":"mig', "null"]) {
     faults = null;
     const dir = migrationDir(m.a.store());
     writeFileSync(join(dir, ROLLBACK_RESTORE_FILE), torn);
+    // A copy a rollback of an earlier migration made is not this one's.
+    mkdirSync(join(dir, "rollback-kept", "2020-01-01T00-00-00-000Z"));
     if (process.platform !== "win32") {
       expect(statSync(join(dir, "rollback-kept")).mode & 0o777).toBe(0o700);
     }
@@ -349,13 +351,32 @@ test("a file changed outside Brain since the switch is kept and named before its
   }
 });
 
+test("a folder that becomes a link while the backup is put back receives nothing", () => {
+  const m = migrated();
+  const backup = readMigrationBackup(migrationDir(m.a.store()))!;
+  const row = backup.files.find((f) => f.path.startsWith(".open-second-brain/secrets/"))!;
+  m.a.write(row.path, "changed since the switch\n");
+  const folder = join(m.a.vault, ".open-second-brain", "secrets");
+  const outside = join(m.a.vault, "..", "outside");
+  mkdirSync(outside);
+  const swap = (path: string): void => {
+    if (dirname(path) !== folder) return;
+    rmSync(folder, { recursive: true });
+    symlinkSync(outside, folder, "junction");
+  };
+  expect(() => restoreMigrationBackups(m.a.vault, backup, OWNER_COPIES, swap)).toThrow(
+    /leads out of the vault by a link, so it was not put back/,
+  );
+  expect(readdirSync(outside)).toEqual([]);
+});
+
 test("a stop while a backed-up file is put back leaves the file that was there", () => {
   const m = migrated();
   const backup = readMigrationBackup(migrationDir(m.a.store()))!;
   expect(backup.files.some((row) => row.path.startsWith("Brain/"))).toBe(true);
   const before = legacyTree(m.brain);
   faults = stopFs(1, [m.brain]);
-  expect(() => restoreMigrationBackups(m.a.vault, backup, restrictToOwner)).toThrow(STOPPED);
+  expect(() => restoreMigrationBackups(m.a.vault, backup, OWNER_COPIES)).toThrow(STOPPED);
   faults.restore();
   faults = null;
   // Nor is a copy of the backup, which may hold a secret, left beside it.
@@ -390,7 +411,7 @@ test("a backed-up file whose name fills the file system is restored", () => {
     return real(...args);
   }) as never);
   try {
-    expect(restoreMigrationBackups(vault, backup, restrictToOwner)).toBe(1);
+    expect(restoreMigrationBackups(vault, backup, OWNER_COPIES)).toBe(1);
   } finally {
     spy.mockRestore();
   }

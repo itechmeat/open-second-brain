@@ -35,7 +35,7 @@ import {
   lockSiblingOriginal,
   writerTempOriginals,
 } from "../fs-atomic.ts";
-import { isStoreFamilyEntry } from "../search/store-family.ts";
+import { isStoreFamilyEntry } from "../sqlite-file-set.ts";
 import { OS_METADATA_NAMES } from "../store/legacy-tree.ts";
 import type { Locator } from "./destinations.ts";
 

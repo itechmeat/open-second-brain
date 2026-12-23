@@ -56,7 +56,7 @@ import { isPrivateFrontmatter } from "../store/private-page.ts";
 import { isTombstoned } from "../paths/index.ts";
 import { parseHlc } from "../store-engine/index.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
-import { LEGACY_DEVICE_FIELD, migratedMark } from "../store-migration/migration-records.ts";
+import { LEGACY_DEVICE_FIELD, migratedMark } from "../store/lane-records.ts";
 import {
   decisionEventTitle,
   isDecisionPageRecord,
@@ -131,8 +131,8 @@ const SIGNAL_RECORDS: ReadonlySet<string> = new Set([
 ]);
 
 /** What a candidate record is: a note, a signal or a decision event. */
-export type { TopicCandidateKind } from "../dream/topic-plan-types.ts";
-import type { TopicCandidateKind } from "../dream/topic-plan-types.ts";
+export type { TopicCandidateKind } from "../dream/index.ts";
+import type { TopicCandidateKind } from "../dream/index.ts";
 
 export interface TopicCandidate {
   readonly id: string;
@@ -336,7 +336,9 @@ export function signalStanding(
         (r) =>
           privateIds.has(r.id) ||
           valueCarriesPrivateRegion(r.body) ||
-          isPrivateFrontmatter(obj(r.body["frontmatter"])),
+          isPrivateFrontmatter(obj(r.body["frontmatter"])) ||
+          // A state record carries the fields it changes: a later one may open the signal again.
+          isPrivateFrontmatter(obj(r.body["fields"])),
       )
     ) {
       for (const capture of held) isPrivate.add(capture.id);

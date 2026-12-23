@@ -5,7 +5,8 @@
  * trust input is threaded through.
  */
 
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { OWN_STORE } from "../../helpers/own-store.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -13,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { DigestJson } from "../../../src/core/delivery/digest.ts";
-import { renderDigest } from "../../../src/core/delivery/digest.ts";
+import { renderDigest } from "../../helpers/topic-review.ts";
 import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import type { DreamRunSummary } from "../../helpers/dream.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
@@ -21,6 +22,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { storePagesIn } from "../../../src/core/rules/memory-pages.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 
@@ -62,6 +64,7 @@ describe("digest trust integration", () => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -83,6 +86,7 @@ describe("digest trust integration", () => {
     const r = renderDigest(
       vault,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         format: "json",
@@ -106,6 +110,7 @@ describe("digest trust integration", () => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -116,6 +121,7 @@ describe("digest trust integration", () => {
     const r = renderDigest(
       vault,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         format: "markdown",
@@ -131,7 +137,7 @@ describe("digest trust integration", () => {
   test("no trust inputs: digest stays bit-identical to v0.10.15 surface", () => {
     const r = renderDigest(
       vault,
-      { policy: testRulePolicy, storePagesIn, format: "json" },
+      { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, format: "json" },
       defaultConfigPath(),
     );
     const payload = JSON.parse(r.content) as DigestJson;

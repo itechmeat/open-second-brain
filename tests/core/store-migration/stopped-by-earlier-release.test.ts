@@ -155,8 +155,17 @@ describe("a migration release 2.6.4 was stopped in", () => {
     const outcome = migrateStore(vault, { ...FAST, resume: true });
     expect(outcome).toMatchObject({ mode: "migration", ok: true, run_id: run.run_id });
     expectFinished(vault);
-    // The backup of the release is the one a rollback goes back to.
-    if (backup !== null) expect(readMigrationBackup(dir)).toEqual(backup);
+    // The release noted no hash of its snapshot, so nothing shows that the
+    // copy is whole. The device has not switched: the backup is taken again,
+    // of the same files of the same vault.
+    if (backup !== null) {
+      expect(backup.snapshot_sha256).toBeUndefined();
+      expect(readMigrationBackup(dir)).toEqual({
+        ...backup,
+        snapshot: expect.any(String),
+        snapshot_sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+      });
+    }
   });
 
   test.each(AFTER_THE_SWITCH)("at %s has its switch finished", (stop) => {

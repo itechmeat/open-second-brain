@@ -3,7 +3,7 @@
  * topic takes, shared by topic naming and the human view.
  */
 
-import { scopedRuleKey } from "../rules/scoped-rule-key.ts";
+import { scopedRuleKey } from "../text/index.ts";
 import { PRIVATE_REGION_PLACEHOLDER, stripPrivateRegions } from "../redactor.ts";
 import { compareCodeUnits } from "../store/compare.ts";
 import {

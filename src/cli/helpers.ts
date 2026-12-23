@@ -1,21 +1,24 @@
-import { defaultConfigPath } from "../core/config.ts";
+/**
+ * Shared CLI utilities used across subcommand modules.
+ */
+
+import { readFileSync, statSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
+
+import { resolveVault } from "../core/config.ts";
+import { isViewPageFile, isViewPageText, ViewPageWriteError } from "../core/fs-atomic.ts";
+import { isPathInsideResolved, landingPath } from "../core/fs/index.ts";
+import { configuredViewTargetDirWith, LEGACY_VIEW_DEFAULT_DIR } from "../core/paths/index.ts";
+import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
+import { CliError } from "./argparse.ts";
 import type {
   ReindexStartInput,
   SearchConfigOperations,
   SearchGroupsOf,
 } from "../core/search/index.ts";
-/**
- * Shared CLI utilities used across subcommand modules.
- */
-
-import { basename, dirname, join, resolve } from "node:path";
-
-import { resolveVault } from "../core/config.ts";
-import { isViewPageFile, ViewPageWriteError } from "../core/fs-atomic.ts";
-import { isPathInsideResolved } from "../core/fs/index.ts";
-import { configuredViewTargetDirWith } from "../core/paths/index.ts";
-import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
-import { CliError } from "./argparse.ts";
+import type { OwnerCopies } from "../core/store-migration/index.ts";
+import type { DreamPassMigration } from "../core/upkeep/index.ts";
+import type { ViewPassSteps } from "../core/view/index.ts";
 
 export const NO_VAULT_ERROR =
   "error: no vault configured. Pass --vault <path> explicitly, " +
@@ -254,33 +257,106 @@ export async function searchConfigOperations(configPath: string): Promise<Search
   return operations;
 }
 
+/**
+ * The owner-only copies a state move, a migration, a rollback and a removal
+ * take from their caller: those of the custody capability, with the
+ * restriction of this platform.
+ */
+export async function ownerCopies(): Promise<OwnerCopies> {
+  const [{ restrictToOwner }, { copyOwnerOnly, ensureOwnerOnlyRoot }] = await Promise.all([
+    import("../core/runtime/owner-acl.ts"),
+    import("../core/brain/secrets/index.ts"),
+  ]);
+  return { protectToOwner: restrictToOwner, copyOwnerOnly, ensureOwnerOnlyRoot };
+}
+
+/**
+ * The steps a view pass runs before it renders: the import of late legacy
+ * writes with what it takes of the rules module, and the collection after
+ * it, loaded before the pass begins.
+ */
+export async function viewSteps(): Promise<ViewPassSteps> {
+  const { openRules } = await import("../core/rules/index.ts");
+  const preferenceText = await openRules().preferenceText();
+  const { openStoreMigration } = await import("../core/store-migration/index.ts");
+  const { runAutoTransition } = await openStoreMigration().transition();
+  const { viewPassSteps } = await import("../core/maintenance/view-pass-steps.ts");
+  return viewPassSteps({ preferenceText, runAutoTransition });
+}
+
+/** What a live dream pass takes of the store migration: the import of late legacy writes and the repair of misfiled lane ids. */
+export async function dreamTransitionImport(): Promise<DreamPassMigration> {
+  const { importLateWrites } = await viewSteps();
+  const { openStoreMigration } = await import("../core/store-migration/index.ts");
+  const { repairLaneEntryIds } = await openStoreMigration().laneRepair();
+  return { importLateWrites, repairLaneEntryIds };
+}
+
+/** The stderr line naming the notes an export left out as pages of the human view. */
+export function viewPageOmissionNotice(paths: ReadonlyArray<string>): string {
+  return (
+    `note: ${paths.length} page(s) of the human view left out, known by the view's id line ` +
+    `in their text: ${paths.join(", ")}\n`
+  );
+}
+
 /** A file name a file system may open as a Markdown page: ignored characters, trailing dots and streams included. */
 const MARKDOWN_FILE_RE = /\.md(?:[. ]*|:.*)$/iu;
+
+/** Whether a file system may open the file at `path` as a Markdown page. */
+function namesMarkdown(path: string): boolean {
+  return MARKDOWN_FILE_RE.test(basename(path).replace(/\p{Default_Ignorable_Code_Point}/gu, ""));
+}
+
+/** Whether the file at `path` has a second name and holds a page of the human view. */
+function isHardLinkToViewPage(path: string): boolean {
+  try {
+    return statSync(path).nlink > 1 && isViewPageText(readFileSync(path, "utf8"));
+  } catch {
+    return false; // absent, or the write itself says what stands in its way
+  }
+}
 
 /**
  * Refuse a destination the caller named (an export's `--out`) when it is a
  * page of the human view, present or missing, or, with `folder`, a folder
  * of the view: the view would read the export as the owner's edit. A file
- * that is no Markdown page is none of the view's inputs and is not judged.
- * `holds` names the folders an export makes in its destination: each is
- * judged as the destination is.
+ * that is no Markdown page, by its own name or the one a link leads to, is
+ * none of the view's inputs and is not judged, unless it is a second name of
+ * a page. `holds` names the folders an
+ * export makes in its destination: each is judged as the destination is.
+ * `configPath` is the machine config the command was given, if any.
  */
 export async function assertDestinationOutsideView(
   destination: string,
   kind: "file" | "folder" = "file",
   holds: ReadonlyArray<string> = [],
+  configPath?: string,
 ): Promise<void> {
-  for (const name of holds) await assertDestinationOutsideView(join(destination, name), kind);
+  for (const name of holds) {
+    await assertDestinationOutsideView(join(destination, name), kind, [], configPath);
+  }
   const path = resolve(destination);
   const host = processDirsEnv();
   if (kind === "file") {
-    const name = basename(path).replace(/\p{Default_Ignorable_Code_Point}/gu, "");
-    if (!MARKDOWN_FILE_RE.test(name)) return;
-    if (isViewPageFile(path)) throw new ViewPageWriteError(path);
+    if (isHardLinkToViewPage(path)) {
+      throw new CliError(
+        `${destination} is a link to a page of the human view, which the export would overwrite; ` +
+          "name another destination",
+      );
+    }
+    const places = [path, landingPath(path)];
+    if (!places.some(namesMarkdown)) return;
+    // Where the path lands first: that names the page, not a link to it.
+    const page = places.toReversed().find(isViewPageFile);
+    if (page !== undefined) throw new CliError(new ViewPageWriteError(page).message);
   } else {
-    // A folder outside the view needs no page name to be judged.
-    const view = configuredViewTargetDirWith(host);
-    if (view === null || !isPathInsideResolved(path, view, host.platform)) return;
+    // A folder outside the view, and outside the name the default view
+    // folder had before, needs no page name to be judged.
+    const view = configuredViewTargetDirWith(host, configPath);
+    if (view === null) return;
+    const folders = [view, join(dirname(view), LEGACY_VIEW_DEFAULT_DIR)];
+    if (!folders.some((folder) => isPathInsideResolved(path, folder, host.platform))) return;
   }
   const { viewFolderRefusalWith } = await (
     await import("../core/rules/index.ts")
@@ -290,6 +366,7 @@ export async function assertDestinationOutsideView(
   // Judged from the destination's own folder: the view may stand anywhere.
   const refusal = viewFolderRefusalWith(dirname(path), basename(path), "an export", host, {
     container: kind === "folder",
+    ...(configPath !== undefined ? { configPath } : {}),
   });
   if (refusal !== null) throw new CliError(refusal);
 }

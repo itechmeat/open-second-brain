@@ -3,7 +3,8 @@
  * damaged: the removal marker is one per vault, an unreadable record is
  * never taken for "there is none", and the next command says what to do.
  */
-import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import {
   appendFileSync,
   copyFileSync,
@@ -20,15 +21,21 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-import { AUTO_LEGACY_REMOVAL_ENV, AUTO_STORE_MIGRATION_ENV } from "../../../src/core/config.ts";
+import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
+import {
+  AUTO_LEGACY_REMOVAL_ENV,
+  AUTO_STORE_MIGRATION_ENV,
+  defaultConfigPath,
+} from "../../../src/core/config.ts";
 import type { OwnerProtection } from "../../../src/core/paths/index.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { legacyArchivePath } from "../../../src/core/store/legacy-kept.ts";
 import { exportRecords } from "../../../src/core/store-migration/exporters.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
-import { rollback as realRollback } from "../../../src/core/store-migration/outcome.ts";
+import { rollback as realRollback } from "../../../src/core/store-migration/rollback-outcome.ts";
 import { RollbackRefusedError } from "../../../src/core/store-migration/rollback.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
+import { createSnapshot } from "../../../src/core/snapshots/snapshot.ts";
 import { snapshotPath } from "../../../src/core/state/machine-state-paths.ts";
 import { writeRemovalMarker } from "../../../src/core/store/removal-marker.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
@@ -36,6 +43,9 @@ import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { removeLegacy, rollback, runAutoLegacyRemoval } from "./fixtures/outcome.ts";
+import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
+import { UNDO_OPERATIONS } from "../../helpers/store-migration-operations.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -59,10 +69,11 @@ afterEach(() => {
   }
 });
 
-function switched(): Machine {
+function switched(prepare?: (a: Machine) => void): Machine {
   fleet = makeFleet(["dev-a"]);
   const a = fleet.machine("dev-a");
   a.use();
+  prepare?.(a);
   expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
   a.use();
   return a;
@@ -216,6 +227,22 @@ describe("the records of a rollback", () => {
     expect(existsSync(inMigration(a, "rollback.json"))).toBe(false);
   });
 
+  test("a state record that cannot be read refuses, and says the tree may be restored already", () => {
+    const a = switched();
+    logNote(a, "first note", 1);
+    killedRollback(a, 1);
+    const path = inMigration(a, "rollback.json");
+    const text = readFileSync(path, "utf8");
+    rmSync(path);
+    // A folder in its place fails the read on every system, for every user.
+    mkdirSync(path);
+    expect(() => rollback(a.vault)).toThrow(/may have restored the legacy tree already/);
+    rmSync(path, { recursive: true });
+    writeFileSync(path, text);
+    rollback(a.vault);
+    expect(timesIn(logText(a), "first note")).toBe(1);
+  });
+
   test("a journal that is there and cannot be read refuses, and writes nothing twice", () => {
     const a = switched();
     logNote(a, "first note", 1);
@@ -291,6 +318,7 @@ describe("the records of a rollback", () => {
       "dev-a",
       { records: [record], all: [record] },
       { done: new Set(), started: new Map(), onStart: () => {}, onRecord: () => {} },
+      MIGRATION_HOST.preferenceText,
     );
     expect(refused).toEqual([]);
     const lines = readFileSync(shard, "utf8").trimEnd().split("\n");
@@ -320,6 +348,25 @@ describe("the snapshot archive", () => {
     expect(lstatSync(`${archive}.damaged`).size).toBe(40);
   });
 
+  test("an archive that extracts but is another one gives way too", () => {
+    const page = "Brain/preferences/pref-open.md";
+    let other = "";
+    const a = switched((machine) => {
+      const before = readFileSync(join(machine.vault, page), "utf8");
+      machine.write(page, "---\nid: pref-open\nprinciple: Another tree\n---\n");
+      const reason = { reason: BRAIN_SNAPSHOT_REASON.dream };
+      const taken = createSnapshot(machine.vault, "other-tree", reason, defaultConfigPath()).path;
+      other = join(dirname(machine.vault), "other.tar.zst");
+      renameSync(taken, other);
+      machine.write(page, before);
+    });
+    const archive = cutArchive(a);
+    copyFileSync(other, archive);
+    rollback(a.vault);
+    expect(readFileSync(`${archive}.damaged`).equals(readFileSync(other))).toBe(true);
+    expect(readFileSync(join(a.vault, page), "utf8")).not.toContain("Another tree");
+  });
+
   test("with the backup's copy damaged too, the one in the vault is used", () => {
     const a = switched();
     cutArchive(a);
@@ -334,7 +381,27 @@ describe("the snapshot archive", () => {
     truncateSync(join(a.vault, "Brain", ".snapshots", basename(archive)), 60);
     const page = join(a.vault, "Brain", "preferences", "pref-open.md");
     const before = lstatSync(page).ino;
-    expect(() => rollback(a.vault)).toThrow();
+    const shown: string[] = [];
+    const real = fs.renameSync;
+    const spy = spyOn(fs, "renameSync").mockImplementation((from, to) => {
+      if (String(from) !== `${archive}.damaged`) shown.push(String(to));
+      real(from, to);
+    });
+    const realLink = fs.linkSync;
+    const linkSpy = spyOn(fs, "linkSync").mockImplementation((from, to) => {
+      shown.push(String(to));
+      realLink(from, to);
+    });
+    try {
+      expect(() => rollback(a.vault)).toThrow(
+        `Put a whole copy of it at ${archive} from a backup or another device, then roll back again`,
+      );
+    } finally {
+      linkSpy.mockRestore();
+      spy.mockRestore();
+    }
+    // No other archive stands under the snapshot's name, not even for a moment.
+    expect(shown).not.toContain(archive);
     expect(lstatSync(page).ino).toBe(before);
     expect(lstatSync(archive).size).toBe(40);
   });
@@ -357,7 +424,10 @@ describe("the snapshot archive", () => {
     renameSync(archive, `${archive}.damaged`);
     rmSync(copyOf(a));
     rmSync(join(a.vault, "Brain", ".snapshots", basename(archive)), { force: true });
-    expect(() => rollback(a.vault)).toThrow(`${archive}.damaged`);
+    const wayOut = `Put a whole copy of it at ${archive} from a backup or another device`;
+    expect(() => rollback(a.vault)).toThrow(`kept as ${archive}.damaged. ${wayOut}`);
+    rmSync(`${archive}.damaged`);
+    expect(() => rollback(a.vault)).toThrow(`is gone. ${wayOut}`);
   });
 });
 
@@ -405,13 +475,25 @@ describe("the backup restore of a rollback", () => {
     expect(lstatSync(page).ino).toBe(before);
   });
 
+  test("a manifest path that climbs out of Brain/ refuses before the tree is touched", () => {
+    const a = switched();
+    const manifest = inMigration(a, join("backup", "manifest.json"));
+    const parsed = JSON.parse(readFileSync(manifest, "utf8"));
+    const row = { path: "Brain/../../outside.md", sha256: "0", bytes: 0 };
+    writeFileSync(manifest, JSON.stringify({ ...parsed, files: [...parsed.files, row] }));
+    const page = join(a.vault, "Brain", "preferences", "pref-open.md");
+    const before = lstatSync(page).ino;
+    expect(() => rollback(a.vault)).toThrow(/a path outside the vault/);
+    expect(lstatSync(page).ino).toBe(before);
+  });
+
   test.skipIf(!IS_WINDOWS)("the secrets folder is restricted to its owner", () => {
     const a = switched();
     const restricted: string[] = [];
     const protectToOwner = Object.assign((path: string) => restricted.push(path) > 0, {
       warn: () => {},
     }) as unknown as OwnerProtection;
-    realRollback(a.vault, { protectToOwner });
+    realRollback(a.vault, { at: migrationSite(), ...UNDO_OPERATIONS, protectToOwner });
     expect(restricted).toContain(join(a.vault, ".open-second-brain", "secrets"));
   });
 

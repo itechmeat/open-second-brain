@@ -1,4 +1,7 @@
+callers flat-roots
 cuts
+module core/board
+module core/brain/doctor
 module core/brain/link-graph
 module core/brain/notes
 module core/brain/policy
@@ -7,13 +10,21 @@ module core/brain/secrets
 module core/brain/sessions
 module core/claims
 module core/decision-model
+module core/dream
 module core/fs
+module core/install
 module core/integrity
 module core/paths
+module core/pulse
 module core/rules
 module core/search
+module core/serving
 module core/store-engine
+module core/store-migration
 module core/text
+module core/topics
+module core/upkeep
+module core/view
 rule C2
 rule C3
 rule D2

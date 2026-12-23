@@ -14,9 +14,12 @@
  */
 
 import { createHash } from "node:crypto";
+import { realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 
+import { pathIsInsideOn } from "../path-safety.ts";
 import { noVaultRoot, processDirsEnv } from "../runtime/platform-dirs.ts";
+import { StoreFormatError } from "../store-engine/index.ts";
 import { STORE_IDENTITY_FILE, STORE_PARTITIONS } from "../store/constants.ts";
 import { withoutSeenRecording } from "../store/seen-shards.ts";
 import { storeOnlyMode, type StoreOnlyMode, type StoreOnlyOptions } from "../store/store-only.ts";
@@ -129,7 +132,14 @@ function storeAt(root: string): StoreIdentity | null {
     const read: StoreIdentity = { id: storeId, file: from.file, stamp: from.stamp };
     STORES.set(root, read);
     return read;
-  } catch {
+  } catch (err) {
+    // A store of a newer format is not opened, but it names where this machine's state lies.
+    if (err instanceof StoreFormatError && err.storeId !== null) {
+      const stamp = files.find(({ file }) => file === err.path)?.stamp ?? null;
+      const read: StoreIdentity = { id: err.storeId, file: err.path, stamp };
+      STORES.set(root, read);
+      return read;
+    }
     return known;
   }
 }
@@ -174,6 +184,32 @@ export function deviceLocalStateRoot(configPath?: string): string {
  */
 export function vaultKey(vault: string): string {
   return createHash("sha256").update(resolve(vault)).digest("hex").slice(0, VAULT_KEY_CHARS);
+}
+
+/** The real path of `path` (links and junctions resolved), or `path` when it cannot be resolved. */
+export function realOrSelf(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+}
+
+/**
+ * Whether two vault paths name the same folder, by the platform's own
+ * rules: case-insensitive on Windows, exact elsewhere, and on the host with
+ * links and junctions resolved.
+ */
+export function sameVaultPath(
+  a: string,
+  b: string,
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  const rules = platform === "win32" ? "win32" : "posix";
+  const host = platform === process.platform;
+  const left = host ? realOrSelf(a) : a;
+  const right = host ? realOrSelf(b) : b;
+  return pathIsInsideOn(rules, left, right) && pathIsInsideOn(rules, right, left);
 }
 
 /** `fresh/<vault key>` of `vault`, below a device state directory. */

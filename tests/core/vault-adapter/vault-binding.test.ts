@@ -24,6 +24,9 @@ import { DEVICE_SWITCHED_KIND } from "../../../src/core/store/store-only.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { assertNoteVaultForWrite } from "../../../src/core/vault-adapter/index.ts";
 import {
+  bindingFilesSetAside,
+  realPathOf,
+  vaultsBoundToStore,
   bindVaultToStore,
   vaultBindingPath,
   vaultBindingStatus,
@@ -126,6 +129,63 @@ describe("binding a store-only vault", () => {
       n.startsWith(`${VAULT_BINDING_FILE}.unreadable-`),
     );
     expect(kept).toHaveLength(1);
+  });
+
+  test("the vaults bound to a store are read below the folders the caller names", () => {
+    const e = fresh("o2b-vbind-place-");
+    const here = bindVaultToStore(e.vault, { configPath: e.configPath })!;
+    const env = { ...process.env, XDG_STATE_HOME: join(e.parent, "elsewhere") };
+    const dirs = { platform: process.platform, env, home: join(e.parent, "elsewhere") };
+    expect(vaultsBoundToStore(e.storeRoot, here.store_id, dirs)).toEqual([]);
+    const store = { root: e.storeRoot, storeId: here.store_id, device: "dev-there" };
+    const first = join(e.parent, "first-vault");
+    mkdirSync(first);
+    bindVaultToStore(first, { store, dirs });
+    expect(bindVaultToStore(e.vault, { store, dirs })!.earlier?.map((one) => one.vault)).toEqual([
+      realPathOf(first),
+    ]);
+    const bound = vaultsBoundToStore(e.storeRoot, here.store_id, dirs).map((one) => one.vault);
+    expect(bound.toSorted()).toEqual([realPathOf(e.vault), realPathOf(first)].toSorted());
+    // The process's own list knows nothing of the other place.
+    expect(vaultsBoundToStore(e.storeRoot, here.store_id).map((one) => one.vault)).toEqual([
+      here.vault,
+    ]);
+  });
+
+  test("a bind that drops a damaged entry keeps a copy of the file", () => {
+    const e = fresh("o2b-vbind-entry-");
+    bindVaultToStore(e.vault, { configPath: e.configPath });
+    const { bindings } = JSON.parse(readFileSync(vaultBindingPath(), "utf8")) as {
+      bindings: object[];
+    };
+    const damaged = [[...bindings, { vault: 1 }], [{ ...bindings[0], earlier: "lost" }]].map(
+      (list) => JSON.stringify({ bindings: list }),
+    );
+    for (const text of damaged) {
+      writeFileSync(vaultBindingPath(), text);
+      bindVaultToStore(e.vault, { configPath: e.configPath });
+      const [copy, ...more] = bindingFilesSetAside();
+      expect(more).toEqual([]);
+      const path = join(dirname(vaultBindingPath()), copy!);
+      expect(readFileSync(path, "utf8")).toBe(text);
+      rmSync(path);
+      expect(vaultBindingStatus(e.vault, { configPath: e.configPath }).state).toBe("match");
+    }
+    bindVaultToStore(e.vault, { configPath: e.configPath });
+    expect(bindingFilesSetAside()).toEqual([]);
+  });
+
+  test("an earlier vault on another volume with the same file id is not taken for a move", () => {
+    const e = fresh("o2b-vbind-volume-");
+    bindVaultToStore(e.vault, { configPath: e.configPath });
+    const file = JSON.parse(readFileSync(vaultBindingPath(), "utf8")) as {
+      bindings: Array<{ vault: string; dev: string | null }>;
+    };
+    const away = join(e.parent, "away");
+    file.bindings[0] = { ...file.bindings[0]!, vault: away, dev: "0" };
+    writeFileSync(vaultBindingPath(), JSON.stringify(file));
+    const binding = bindVaultToStore(e.vault, { configPath: e.configPath });
+    expect(binding!.earlier?.map((one) => one.vault)).toEqual([away]);
   });
 
   test("a rollback's unbind leaves an unreadable binding file in place", () => {

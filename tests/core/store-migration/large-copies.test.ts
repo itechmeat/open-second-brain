@@ -11,7 +11,6 @@ import { basename, dirname, join } from "node:path";
 
 import { atomicCopyFileSync, isFileDrift } from "../../../src/core/fs-atomic.ts";
 import { sha256HexOfFile } from "../../../src/core/integrity/index.ts";
-import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { buildManifest } from "../../../src/core/brain/manifest.ts";
 import { filesCutShort, sameEntry } from "../../../src/core/store-migration/backup.ts";
 import { migrationCatalogue } from "../../../src/core/store-migration/catalogue.ts";
@@ -28,6 +27,8 @@ import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeFleet } from "./fixtures/fleet.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { rollback } from "./fixtures/outcome.ts";
+import { OWNER_COPIES, SEARCH_READS } from "../../helpers/store-migration-operations.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -83,12 +84,20 @@ describe("large files are copied in steps", () => {
     const digests = files.map((rel) => writeLarge(join(vault, ...rel.split("/"))));
     const at = (root: string) => files.map((rel) => sha256HexOfFile(join(root, ...rel.split("/"))));
     const steps = wholeFileSteps(() => {
-      const plan = planStateMigration({ vault, destination, env: {}, config: {}, now: new Date() });
+      const plan = planStateMigration({
+        writerLockHeldAt: SEARCH_READS.isWriterLockHeld,
+        dirs: migrationSite().dirs,
+        vault,
+        destination,
+        env: {},
+        config: {},
+        now: new Date(),
+      });
       expect(plan.refusals).toEqual([]);
-      applyStateMigration(plan, restrictToOwner);
+      applyStateMigration(plan, OWNER_COPIES, migrationSite());
       expect(at(destination)).toEqual(digests);
       for (const rel of files) fs.rmSync(join(vault, ...rel.split("/")), { force: true });
-      applyStateRollback(planStateRollback({ destination }), restrictToOwner);
+      applyStateRollback(planStateRollback({ destination }), OWNER_COPIES, migrationSite());
     });
     expect(at(vault)).toEqual(digests);
     expect(steps).toEqual([]);
@@ -200,6 +209,70 @@ describe("atomicCopyFileSync", () => {
     }
     expect(isFileDrift(error)).toBe(true);
     expect(fs.readFileSync(target, "utf8")).toBe("before");
+  });
+
+  test("a file made right before the copy gets its name is not replaced", () => {
+    const [source, target] = [join(dir, "source"), join(dir, "target")];
+    fs.writeFileSync(source, "copy");
+    const publish = (["linkSync", "renameSync"] as const).map((name) => {
+      const real = fs[name] as (from: fs.PathLike, to: fs.PathLike) => void;
+      return spyOn(fs, name).mockImplementation(((from: string, to: string) => {
+        if (to === target) fs.writeFileSync(target, "made meanwhile");
+        real(from, to);
+      }) as never);
+    });
+    let error: unknown;
+    try {
+      atomicCopyFileSync(source, target, { expectBefore: null });
+    } catch (caught) {
+      error = caught;
+    } finally {
+      for (const spy of publish) spy.mockRestore();
+    }
+    expect(isFileDrift(error)).toBe(true);
+    expect(fs.readFileSync(target, "utf8")).toBe("made meanwhile");
+    expect(fs.readdirSync(dir).toSorted()).toEqual(["source", "target"]);
+  });
+
+  test("on Windows the temp name is removed once another process lets go of it", () => {
+    const [source, target] = [join(dir, "source"), join(dir, "target")];
+    fs.writeFileSync(source, "copy");
+    const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+    const real = fs.unlinkSync;
+    let held = 2;
+    const unlink = spyOn(fs, "unlinkSync").mockImplementation((path) => {
+      if (String(path).endsWith(".tmp") && (held -= 1) >= 0) {
+        throw Object.assign(new Error("EBUSY: resource busy"), { code: "EBUSY" });
+      }
+      real(path);
+    });
+    Object.defineProperty(process, "platform", { ...platform, value: "win32" });
+    let written: string;
+    try {
+      written = atomicCopyFileSync(source, target, { expectBefore: null });
+    } finally {
+      Object.defineProperty(process, "platform", platform);
+      unlink.mockRestore();
+    }
+    expect(held).toBeLessThan(0);
+    expect(written).toBe(sha256HexOfFile(target));
+    expect(fs.readdirSync(dir).toSorted()).toEqual(["source", "target"]);
+  });
+
+  test("without hard links a copy still lands, and only where nothing is", () => {
+    const [source, target] = [join(dir, "source"), join(dir, "target")];
+    fs.writeFileSync(source, "copy");
+    const link = spyOn(fs, "linkSync").mockImplementation((() => {
+      throw Object.assign(new Error("ENOTSUP: operation not supported"), { code: "ENOTSUP" });
+    }) as never);
+    try {
+      atomicCopyFileSync(source, target, { expectBefore: null });
+      expect(fs.readFileSync(target, "utf8")).toBe("copy");
+      expect(() => atomicCopyFileSync(source, target, { expectBefore: null })).toThrow(/changed/);
+    } finally {
+      link.mockRestore();
+    }
+    expect(fs.readdirSync(dir).toSorted()).toEqual(["source", "target"]);
   });
 
   test.skipIf(IS_WINDOWS)("the temp file has the final mode before its first byte", () => {

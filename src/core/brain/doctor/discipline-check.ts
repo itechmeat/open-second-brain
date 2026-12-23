@@ -1,12 +1,8 @@
+import { MissingOperationError } from "../../paths/index.ts";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { brainConfigExists } from "../../brain/policy/load.ts";
-import { loadBrainConfig } from "../policy/config-exports.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
-import { findLegacyDisciplineJobs } from "../../discipline/legacy-jobs.ts";
-import * as disciplineReport from "../../discipline/report.ts";
-import { yesterdayWindow } from "../../discipline/window.ts";
 import { acquireProcessLock } from "../../store/process-lock.ts";
 import { storesStateDir } from "../../store/store-paths.ts";
 import { vaultKey } from "../../state/layout.ts";
@@ -56,10 +52,13 @@ export const disciplineDoctorCheck: StoreSideDoctorCheck = {
   failSoft: true,
   run(ctx: StoreSideCheckContext, out: DoctorFindings): void {
     if (withholdsPrivate(ctx)) return;
-    if (ctx.vault === null || !brainConfigExists(ctx.vault, ctx.configPath)) return;
-    const config = loadBrainConfig(ctx.vault, ctx.configPath).discipline_report;
+    // This check only advises, and a miss writes its cache: a repair, its
+    // preview and a count, which drop the advice, leave the machine state alone.
+    if (ctx.issuesOnly === true) return;
+    if (ctx.vault === null || !ctx.policy.brainConfigExists(ctx.vault, ctx.configPath)) return;
+    const config = ctx.policy.loadBrainConfig(ctx.vault, ctx.configPath).discipline_report;
     if (!config?.enabled) return;
-    const date = yesterdayWindow(ctx.now, config.timezone).localDate;
+    const date = ctx.host.yesterdayWindow(ctx.now, config.timezone).localDate;
     const path = cachePath(ctx.vault, date);
     const before = cachedStatus(path, date);
     if (before !== null) {
@@ -78,7 +77,7 @@ export const disciplineDoctorCheck: StoreSideDoctorCheck = {
           emit(status, date, ctx.vault, out);
           return;
         }
-        const result = disciplineReport.runDisciplineReport({
+        const result = ctx.host.runDisciplineReport({
           configPath: ctx.configPath,
           vault: ctx.vault,
           now: ctx.now,
@@ -92,7 +91,8 @@ export const disciplineDoctorCheck: StoreSideDoctorCheck = {
       } finally {
         release();
       }
-    } catch {
+    } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
       return;
     }
   },
@@ -104,7 +104,7 @@ export const legacyDisciplineJobsCheck: StoreSideDoctorCheck = {
     // The jobs file and its job ids are this machine's own: a caller below
     // local reach gets neither.
     if (withholdsPrivate(ctx)) return;
-    const found = findLegacyDisciplineJobs();
+    const found = ctx.host.findLegacyDisciplineJobs();
     if (found === null) return;
     out.uncertain.push({
       code: "discipline-legacy-jobs",

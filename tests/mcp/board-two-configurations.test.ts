@@ -8,7 +8,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { openInstall } from "../../src/core/install/index.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
@@ -17,6 +17,8 @@ import { changedPaths, treeEntries } from "../helpers/vault-digest.ts";
 import { card, milestone, pledge, topic, writeSource } from "../core/board/fixtures/projection.ts";
 import { switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
+
+const { bootstrapBrain } = await openInstall().brain();
 
 interface Brain {
   readonly dir: string;

@@ -13,7 +13,12 @@
  * extractor is unchanged.
  */
 
-import { parseFrontmatter, writeFrontmatterAtomic } from "../vault.ts";
+import {
+  editFrontmatterText,
+  parseFrontmatterText,
+  readPageForEdit,
+  writeEditedPage,
+} from "../vault.ts";
 import type { CallerNamedWriteCheck } from "./labels.ts";
 import { assertStandingRulesNotTargeted } from "../brain/paths.ts";
 import { normalizeSchemaToken } from "../text/index.ts";
@@ -67,6 +72,8 @@ export interface AssignNoteAttributeOptions {
   readonly pack: SchemaPack;
   /** The caller-named write check; see {@link CallerNamedWriteCheck}. */
   readonly governWritePath: CallerNamedWriteCheck;
+  /** Run every check, the change of the page included, and write nothing. */
+  readonly dryRun?: true;
 }
 
 export interface RemoveNoteAttributeOptions {
@@ -163,7 +170,7 @@ export function assignNoteAttribute(
 ): NoteAttributeResult {
   const governWritePath = requireWriteCheck(opts, "assignNoteAttribute");
   // Vault-identity write guard (context-integrity-gates, Unit J).
-  assertVaultIdentityForWrite(vault);
+  if (opts.dryRun !== true) assertVaultIdentityForWrite(vault);
   // The note-target envelope's walls, applied at this seam because the
   // file is reached through the weaker `resolveNotePath`: the operator's
   // standing rules and the write binding's own config are refused by
@@ -172,7 +179,8 @@ export function assignNoteAttribute(
   assertStandingRulesNotTargeted(vault, relPath, ATTR_ASSIGN_SURFACE);
   governWritePath(vault, relPath, ATTR_ASSIGN_SURFACE, configPath);
   const path = resolveNotePathIn({ vaultRoot: vault }, relPath);
-  const [metadata, body] = parseFrontmatter(path);
+  const raw = readPageForEdit(path);
+  const [metadata] = parseFrontmatterText(raw);
   const rawType = metadata["type"];
   if (typeof rawType !== "string" || normalizeSchemaToken(rawType).length === 0) {
     throw new Error(`note declares no type in frontmatter: ${relPath}`);
@@ -185,7 +193,8 @@ export function assignNoteAttribute(
   );
   const changed = !sameEntries(existing, next);
   if (changed) {
-    writeFrontmatterAtomic(path, { ...metadata, attributes: next }, body, { overwrite: true });
+    const text = editFrontmatterText(raw, { attributes: next });
+    if (opts.dryRun !== true) writeEditedPage(path, raw, text);
   }
   return { path: relPath, attributes: next, changed };
 }
@@ -206,15 +215,14 @@ export function removeNoteAttribute(
   governWritePath(vault, relPath, ATTR_REMOVE_SURFACE, configPath);
   const field = normalizeSchemaToken(opts.field);
   const path = resolveNotePathIn({ vaultRoot: vault }, relPath);
-  const [metadata, body] = parseFrontmatter(path);
+  const raw = readPageForEdit(path);
+  const [metadata] = parseFrontmatterText(raw);
   const existing = readAttributeEntries(metadata);
   const next = existing.filter((entry) => !entry.startsWith(`${field}=`));
   const removed = next.length !== existing.length;
   if (removed) {
-    const nextMetadata = { ...metadata };
-    if (next.length > 0) nextMetadata["attributes"] = next;
-    else delete nextMetadata["attributes"];
-    writeFrontmatterAtomic(path, nextMetadata, body, { overwrite: true });
+    const change = { attributes: next.length > 0 ? next : null };
+    writeEditedPage(path, raw, editFrontmatterText(raw, change));
   }
   return { path: relPath, attributes: next, changed: removed, removed };
 }

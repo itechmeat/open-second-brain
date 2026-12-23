@@ -30,7 +30,12 @@ import {
 } from "../migration-gate.ts";
 import { Database } from "bun:sqlite";
 
-import { defaultConfigPath, resolveAutoLegacyRemoval } from "../config.ts";
+import {
+  defaultConfigPath,
+  machinePlace,
+  resolveAutoLegacyRemoval,
+  storeMachinePlace,
+} from "../config.ts";
 import {
   o2bCommand,
   spawnFreshenChild,
@@ -38,6 +43,7 @@ import {
   spawnSelfDetachedChild,
 } from "./o2b-command.ts";
 import { brainConfigPath } from "../brain/paths.ts";
+import { callerEnv } from "../runtime/connection-context.ts";
 import {
   mintSelfHealRunId,
   recordSelfHealSpawn,
@@ -54,6 +60,7 @@ import {
   claimSelfHealUpgradeLock,
   readSelfHealUpgradeFailure,
   releaseSelfHealUpgradeLock,
+  upgradePlace,
   selfHealUpgradeBackoffActive,
 } from "./self-heal-upgrade-state.ts";
 import { configuredStore } from "../store/read/store-entities.ts";
@@ -66,17 +73,14 @@ import {
   claimAutoMigrationLock,
   claimMutexBudgetMs,
   handAutoMigrationLock,
-  type LostAutoMigrationWorker,
   recordAutoMigrationSpawnFailure,
   recordLostAutoMigrationWorker,
   releaseAutoMigrationLock,
   settleExitedAutoMigrationWorker,
   underOwnAutoMigrationClaim,
 } from "../store-migration/auto-state.ts";
-import type { GateNone } from "../store-migration/gate-decision.ts";
 import { gatherGate } from "../store-migration/gate-state.ts";
 import { hostDetachedLauncher } from "./detached-launcher.ts";
-import type { StoreMigrationHost } from "../store-migration/migration-host.ts";
 import { startAutoLegacyRemoval } from "../store-migration/auto-removal-notice.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
 import {
@@ -84,6 +88,16 @@ import {
   MissingOperationError,
   type PlatformDirsEnv,
 } from "../paths/index.ts";
+import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
+import { processFacts } from "../runtime/process-identity.ts";
+import { machineStateRoot } from "../state/machine-state.ts";
+import type {
+  GateNone,
+  LostAutoMigrationWorker,
+  MigrationSite,
+  StatePlace,
+  StoreMigrationHost,
+} from "../store-migration/index.ts";
 
 /**
  * The flag that tells the child to record its own terminal outcome. It
@@ -275,11 +289,43 @@ function readLastIndexedAt(
   }
 }
 
+/** Names the machine config to this process and to a worker it starts. */
+const CONFIG_ENV = "OPEN_SECOND_BRAIN_CONFIG";
+
 /** The live environment a worker starts with; the config path travels the way every verb reads it. */
 function workerEnvironment(configPath?: string): NodeJS.ProcessEnv {
   return {
     ...process.env,
-    ...(configPath !== undefined ? { OPEN_SECOND_BRAIN_CONFIG: configPath } : {}),
+    ...(configPath !== undefined ? { [CONFIG_ENV]: configPath } : {}),
+  };
+}
+
+/**
+ * Run `step` as a process of the machine `configPath` names. The upgrade and
+ * the migration a caller runs in this process write what asks the process
+ * which machine it is, such as the place of their recovery snapshots and the
+ * brain log; a worker of the same work gets the configuration through its
+ * environment. The step is synchronous, so no other work of this process
+ * reads the setting it stands under.
+ */
+function asMachineOf<T>(configPath: string, step: () => T): T {
+  const env = callerEnv();
+  const before = env[CONFIG_ENV];
+  env[CONFIG_ENV] = configPath;
+  try {
+    return step();
+  } finally {
+    if (before === undefined) delete env[CONFIG_ENV];
+    else env[CONFIG_ENV] = before;
+  }
+}
+
+/** This machine and this process, as the store migration takes them. */
+function migrationSiteOf(configPath: string | undefined): MigrationSite {
+  return {
+    ...storeMachinePlace(resolveConfiguredStoreRoot, configPath),
+    ...processFacts(),
+    stateRoot: machineStateRoot,
   };
 }
 
@@ -307,7 +353,7 @@ function startSelfHealUpgrade(
   // caller's check is left alone and nothing is started.
   if (!existsSync(brainConfigPath(vault))) return null;
   if (migrationGateRefuses(vault)) return SELF_HEAL_UPGRADE_SPAWN.skippedMigrationGate;
-  if (selfHealUpgradeBackoffActive(readSelfHealUpgradeFailure(vault), now)) {
+  if (selfHealUpgradeBackoffActive(readSelfHealUpgradeFailure(vault, upgradePlace()), now)) {
     return SELF_HEAL_UPGRADE_SPAWN.skippedBackoff;
   }
   let token: string | null;
@@ -382,7 +428,13 @@ export function planAutoMigrationStart(
   now: Date,
   switched: boolean,
 ): AutoMigrationSpawnDecision | typeof AUTO_MIGRATION_START | null {
-  const { decision } = gatherGate({ vault, configPath, asker: "start", now, switched });
+  const { decision } = gatherGate({
+    vault,
+    at: migrationSiteOf(configPath),
+    asker: "start",
+    now,
+    switched,
+  });
   if (decision.act === "spawn") return AUTO_MIGRATION_START;
   if (decision.act !== "none") {
     // The start's decision is only ever spawn or none (or gather, which
@@ -470,9 +522,10 @@ function spawnAutoMigrationWorker(
   configPath: string | undefined,
   now: Date,
 ): AutoMigrationSpawnDecision {
+  const at = migrationSiteOf(configPath);
   // Judged without an identity query: a start never waits on a subprocess.
   let lost: LostAutoMigrationWorker | null = null;
-  const token = claimAutoMigrationLock(vault, now, {
+  const token = claimAutoMigrationLock(vault, at, now, {
     judge: AUTO_MIGRATION_LOCK_JUDGE.cheap,
     onLostWorker: (worker) => {
       lost = worker;
@@ -484,8 +537,8 @@ function spawnAutoMigrationWorker(
     // query tells, which a start never runs: a worker that claims with the
     // exact judge decides (and answers that it is not its turn when the
     // holder still runs).
-    if (!autoMigrationClaimUndecided(vault, now)) return AUTO_MIGRATION_SPAWN.skippedRunning;
-    spawnWorker(vault, configPath, AUTO_MIGRATION_SELF_CLAIM);
+    if (!autoMigrationClaimUndecided(vault, at, now)) return AUTO_MIGRATION_SPAWN.skippedRunning;
+    spawnWorker(vault, at, configPath, AUTO_MIGRATION_SELF_CLAIM);
     return AUTO_MIGRATION_SPAWN.spawned;
   }
   const lostWorker: LostAutoMigrationWorker | null = lost;
@@ -496,32 +549,34 @@ function spawnAutoMigrationWorker(
     try {
       underOwnAutoMigrationClaim(
         vault,
+        at,
         token,
-        () => recordLostAutoMigrationWorker(vault, lostWorker, now),
+        () => recordLostAutoMigrationWorker(vault, at, lostWorker, now),
         claimMutexBudgetMs(AUTO_MIGRATION_LOCK_JUDGE.cheap),
       );
     } finally {
-      releaseAutoMigrationLock(vault, token);
+      releaseAutoMigrationLock(vault, at, token);
     }
     return AUTO_MIGRATION_SPAWN.workerLost;
   }
   startOnClaim({
     start: () => {
-      const proc = spawnWorker(vault, configPath, token);
-      watchWorker(vault, token, proc);
+      const proc = spawnWorker(vault, at, configPath, token);
+      watchWorker(vault, at, token, proc);
       return proc.pid;
     },
     // The claim now names the worker, so it stays live after this start's
     // process ends and goes stale the moment the worker is gone. Its start
     // identity is the worker's to stamp: reading it here could cost an
     // external query (Windows) on the start's path.
-    handOver: (pid) => void handAutoMigrationLock(vault, token, pid, null),
-    release: () => releaseAutoMigrationLock(vault, token),
+    handOver: (pid) => void handAutoMigrationLock(vault, at, token, pid, null),
+    release: () => releaseAutoMigrationLock(vault, at, token),
     failed: (e) =>
       underOwnAutoMigrationClaim(
         vault,
+        at,
         token,
-        () => recordAutoMigrationSpawnFailure(vault, message(e), now),
+        () => recordAutoMigrationSpawnFailure(vault, at, message(e), now),
         claimMutexBudgetMs(AUTO_MIGRATION_LOCK_JUDGE.cheap),
       ),
   });
@@ -535,7 +590,12 @@ function spawnAutoMigrationWorker(
  * keeps this process alive and never waits for the claim's mutex; a start
  * that ends first leaves the record to the next start.
  */
-function watchWorker(vault: string, token: string, proc: ReturnType<typeof Bun.spawn>): void {
+function watchWorker(
+  vault: string,
+  at: StatePlace,
+  token: string,
+  proc: ReturnType<typeof Bun.spawn>,
+): void {
   const pid = proc.pid;
   void proc.exited.then(
     (code) => {
@@ -543,7 +603,7 @@ function watchWorker(vault: string, token: string, proc: ReturnType<typeof Bun.s
         proc.signalCode !== null && proc.signalCode !== undefined
           ? `signal ${proc.signalCode}`
           : `exit code ${code}`;
-      settleExitedAutoMigrationWorker(vault, token, pid, exit);
+      settleExitedAutoMigrationWorker(vault, at, token, pid, exit);
     },
     () => {},
   );
@@ -588,6 +648,7 @@ export function startOnClaim(steps: {
 /** Start the detached worker for `vault` on the claim `token` (or its own). */
 function spawnWorker(
   vault: string,
+  at: StatePlace,
   configPath: string | undefined,
   token: string,
 ): ReturnType<typeof Bun.spawn> {
@@ -596,7 +657,7 @@ function spawnWorker(
   // small device-local log that a failure names. Each spawn opens a new
   // attempt in it and keeps the last few before it (`worker-log.ts`): a
   // worker started after a killed one keeps what the killed run wrote.
-  const log = autoMigrationWorkerLogPath(vault);
+  const log = autoMigrationWorkerLogPath(vault, at);
   try {
     mkdirSync(dirname(log), { recursive: true });
   } catch {
@@ -807,14 +868,20 @@ async function ensureVaultCurrentJudged(
 
   // The migration this process runs itself, with its operations, is loaded
   // before anything is changed. A start loads neither: the worker does.
-  const migrateHere = background
-    ? null
-    : await Promise.all([
-        import("../store-migration/auto-worker.ts"),
-        opts.storeMigrationHost(),
-      ]).then(([{ runAutoStoreMigration }, host]) => (): void => {
-        runAutoStoreMigration(vault, { host, configPath: opts.configPath });
-      });
+  let migrateHere: (() => void) | null = null;
+  if (!background) {
+    const { runAutoStoreMigration } = await (
+      await import("../store-migration/index.ts")
+    )
+      .openStoreMigration()
+      .worker();
+    const host = await opts.storeMigrationHost();
+    migrateHere = () => {
+      asMachineOf(opts.configPath, () =>
+        runAutoStoreMigration(vault, { host, at: migrationSiteOf(opts.configPath) }),
+      );
+    };
+  }
 
   // A store 2.0.0 left at the per-user default outside the vault is never
   // moved from here: a person runs `o2b store move-into-vault` with the
@@ -851,9 +918,8 @@ async function ensureVaultCurrentJudged(
         }
       } else {
         // The same machine config this run judged store-only mode by.
-        const upgrade = runSelfHealUpgrade(
-          vault,
-          opts.configPath !== undefined ? { configPath: opts.configPath } : {},
+        const upgrade = asMachineOf(opts.configPath, () =>
+          runSelfHealUpgrade(vault, { configPath: opts.configPath }),
         );
         brainUpgradeOutcome = upgrade.outcome;
         brainUpgraded = upgrade.filesUpdated;
@@ -884,7 +950,7 @@ async function ensureVaultCurrentJudged(
         // 1d. Nothing left to finish: the legacy tree leaves the vault once
         //     the cohort allows (`auto-removal.ts`), in its own worker.
         if (migrationSpawn === null) {
-          startAutoLegacyRemoval(vault, {
+          startAutoLegacyRemoval(vault, migrationSiteOf(opts.configPath), {
             enabled: resolveAutoLegacyRemoval(opts.configPath),
             configPath: opts.configPath,
             now: new Date(),
@@ -981,8 +1047,9 @@ async function ensureVaultCurrentJudged(
   //    settings records read, and a release written only on the owner's
   //    device under its pass lock, so a pass in progress is never cut.
   try {
-    maintainDreamOwner(vault, opts.configPath);
+    asMachineOf(opts.configPath, () => maintainDreamOwner(vault, machinePlace(opts.configPath)));
   } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     errors.push(`dream-owner: ${message(e)}`);
   }
 

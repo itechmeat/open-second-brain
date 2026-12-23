@@ -281,6 +281,15 @@ export async function scanInline(
       continue;
     }
     const discovery = discoverMarkersDetailed(content);
+    malformed += discovery.malformed;
+    // A named-field rejection on a ROUTED kind is an operator mistake with
+    // a destination behind it, so it is surfaced by name instead of only
+    // counted. Rejections of the other kinds keep their historical
+    // count-only treatment, which `--strict` already turns into an exit.
+    for (const issue of discovery.issues) {
+      if (!ROUTED_MARKER_KINDS.has(issue.kind)) continue;
+      errors.push({ path: filePath, message: issue.message });
+    }
     // Consuming a marker rewrites its line, and a line changed on a page of
     // the human view is read back as the owner's edit: nothing is taken
     // from such a page, and the refusal names it.
@@ -292,18 +301,16 @@ export async function scanInline(
             "markers on a page of the human view are not consumed: the view writer owns the page; move them to a note",
         });
       }
+      if (discovery.malformed > 0) {
+        errors.push({
+          path: filePath,
+          message:
+            "a marker on a page of the human view cannot be read; correct it and write it in a note",
+        });
+      }
       continue;
     }
-    malformed += discovery.malformed;
     const vaultRelSource = relative(vault, filePath).split(sep).join("/");
-    // A named-field rejection on a ROUTED kind is an operator mistake with
-    // a destination behind it, so it is surfaced by name instead of only
-    // counted. Rejections of the other kinds keep their historical
-    // count-only treatment, which `--strict` already turns into an exit.
-    for (const issue of discovery.issues) {
-      if (!ROUTED_MARKER_KINDS.has(issue.kind)) continue;
-      errors.push({ path: filePath, message: issue.message });
-    }
 
     const rewriteOps: RewriteOp[] = [];
 

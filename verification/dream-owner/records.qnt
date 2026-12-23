@@ -16,6 +16,9 @@ module dream_records {
   pure val DEVICE_ORDER = "deviceOrder"
   pure val NO_CLAIM_SETTLE = "noClaimSettle"
   pure val SKIP_WAIT_FOR_SYNC = "skipWaitForSync"
+  pure val ARRIVAL_ORDER = "arrivalOrder"
+  pure val START_UNCHECKED = "startUnchecked"
+  pure val SKIP_SECOND_READ = "skipSecondRead"
 
   type Step = { act: str, who: int, a: int, b: int, c: int }
 
@@ -51,6 +54,9 @@ module dream_records {
   pure val K_L0 = 8
   pure val K_L1 = 9
   pure val K_L2 = 10
+  /** The second request and its release when device 2 made it. */
+  pure val K_R2_OF_2 = 11
+  pure val K_L2_TO_2 = 12
 
   type OwnerFold = {
     owner: int,
@@ -109,12 +115,12 @@ module dream_records {
       { ...cleared, owner: NULL_DEV, period: cleared.period + 1 }
     }
 
-  pure def releaseOne(f: OwnerFold, req: int): OwnerFold =
+  pure def releaseOne(f: OwnerFold, req: int, heir: int): OwnerFold =
     if (f.owner != 0) f
     else if (f.pend == req) {
-      if (req == 1) { ...f, owner: 1, pend: 0, out1: OUT_GRANTED, p1: f.p1,
+      if (req == 1) { ...f, owner: heir, pend: 0, out1: OUT_GRANTED, p1: f.p1,
         period: f.period + 1 }
-      else { ...f, owner: 1, pend: 0, out2: OUT_GRANTED, p2: f.p2,
+      else { ...f, owner: heir, pend: 0, out2: OUT_GRANTED, p2: f.p2,
         period: f.period + 1 }
     } else f
 
@@ -128,8 +134,10 @@ module dream_records {
     else if (code == K_R1) requestOne(f, 1, 1, rule)
     else if (code == K_R2) requestOne(f, 1, 2, rule)
     else if (code == K_L0) relinquishOne(f)
-    else if (code == K_L1) releaseOne(f, 1)
-    else if (code == K_L2) releaseOne(f, 2)
+    else if (code == K_L1) releaseOne(f, 1, 1)
+    else if (code == K_L2) releaseOne(f, 2, 1)
+    else if (code == K_R2_OF_2) requestOne(f, 2, 2, rule)
+    else if (code == K_L2_TO_2) releaseOne(f, 2, 2)
     else f
 
   pure def sameOwner(a: OwnerFold, b: OwnerFold): bool =

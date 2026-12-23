@@ -40,6 +40,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { searchMembers } from "../../helpers/search-members.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 /** A fixed clock: nothing here advances it. */
 const NOW = new Date("2026-11-18T12:00:00.000Z");
@@ -87,7 +88,7 @@ const migrationNotices = (oneTime = false) =>
 describe("one line of the update a day at session start", () => {
   test("a session start shows it once a day; status shows it every time", () => {
     seedLegacy();
-    recordAutoMigrationFailure(vault, "the disk is full", {
+    recordAutoMigrationFailure(vault, migrationSite(), "the disk is full", {
       manualCommand: "o2b brain migrate-store",
       now: NOW,
     });
@@ -98,7 +99,7 @@ describe("one line of the update a day at session start", () => {
     expect(migrationNotices(false)).toHaveLength(1);
     // The next day (the device-local day stamp moved back one day): again.
     writeFileSync(
-      join(autoMigrationStateDir(vault), "update-notice.json"),
+      join(autoMigrationStateDir(vault, migrationSite()), "update-notice.json"),
       `${JSON.stringify({ day: "2000-01-01" })}\n`,
     );
     expect(migrationNotices(true)).toHaveLength(1);
@@ -106,8 +107,13 @@ describe("one line of the update a day at session start", () => {
 
   test("a start with the news that the brain moved shows that line alone", () => {
     seedLegacy();
-    recordAutoMigrationNotice(vault, { snapshot: "store-migration-run" }, NOW);
-    recordAutoMigrationWaiting(vault, { missing: [], firstMachines: ["dev-b"] }, NOW);
+    recordAutoMigrationNotice(vault, migrationSite(), { snapshot: "store-migration-run" }, NOW);
+    recordAutoMigrationWaiting(
+      vault,
+      migrationSite(),
+      { missing: [], firstMachines: ["dev-b"] },
+      NOW,
+    );
     const first = collectRuntimeNotices(
       vault,
       {
@@ -132,7 +138,7 @@ describe("the store migration's runtime notices", () => {
 
   test("a failed attempt: one short warning naming the reason and the command", () => {
     seedLegacy();
-    recordAutoMigrationFailure(vault, "x".repeat(2000), {
+    recordAutoMigrationFailure(vault, migrationSite(), "x".repeat(2000), {
       manualCommand: "o2b brain migrate-store",
       now: NOW,
     });
@@ -147,7 +153,7 @@ describe("the store migration's runtime notices", () => {
     // Something left to migrate, and a cooldown that has not run out: the
     // line restates what the next start does about it.
     seedLegacy();
-    recordAutoMigrationFailure(vault, "the disk is full", {
+    recordAutoMigrationFailure(vault, migrationSite(), "the disk is full", {
       manualCommand: "o2b brain migrate-store",
       now: new Date(),
     });
@@ -171,7 +177,7 @@ describe("the store migration's runtime notices", () => {
     // The home this process always knows, on every platform.
     seedLegacy();
     const home = homedir();
-    const path = autoMigrationStatePath(vault);
+    const path = autoMigrationStatePath(vault, migrationSite());
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(
       path,
@@ -192,18 +198,23 @@ describe("the store migration's runtime notices", () => {
 
   test("the record of an attempt whose worker still runs is not shown as a failure", () => {
     seedLegacy();
-    recordAutoMigrationAttempt(vault, NOW);
-    const token = claimAutoMigrationLock(vault, new Date());
+    recordAutoMigrationAttempt(vault, migrationSite(), NOW);
+    const token = claimAutoMigrationLock(vault, migrationSite(), new Date());
     try {
       expect(migrationNotices()).toEqual([]);
     } finally {
-      releaseAutoMigrationLock(vault, token!);
+      releaseAutoMigrationLock(vault, migrationSite(), token!);
     }
     expect(migrationNotices()).toHaveLength(1);
   });
 
   test("a waiting machine: one info line", () => {
-    recordAutoMigrationWaiting(vault, { missing: [], firstMachines: ["dev-b"] }, NOW);
+    recordAutoMigrationWaiting(
+      vault,
+      migrationSite(),
+      { missing: [], firstMachines: ["dev-b"] },
+      NOW,
+    );
     const notices = migrationNotices();
     expect(notices).toHaveLength(1);
     expect(notices[0]!.severity).toBe("info");
@@ -211,19 +222,19 @@ describe("the store migration's runtime notices", () => {
   });
 
   test("the success notice is for a session start only, and reading it clears nothing", () => {
-    recordAutoMigrationNotice(vault, { snapshot: "store-migration-run" }, NOW);
+    recordAutoMigrationNotice(vault, migrationSite(), { snapshot: "store-migration-run" }, NOW);
     expect(migrationNotices()).toEqual([]);
     const notices = migrationNotices(true);
     expect(notices).toHaveLength(1);
     expect(notices[0]!.message).toContain("store-migration-run");
     expect(notices[0]!.message).toContain("o2b brain migrate-store --rollback");
-    expect(readAutoMigrationNotice(vault)).not.toBeNull();
+    expect(readAutoMigrationNotice(vault, migrationSite())).not.toBeNull();
   });
 });
 
 describe("the session start", () => {
   test("shows the success notice once, then clears it", () => {
-    recordAutoMigrationNotice(vault, { snapshot: "store-migration-run" }, NOW);
+    recordAutoMigrationNotice(vault, migrationSite(), { snapshot: "store-migration-run" }, NOW);
 
     const first = assembleActiveContext(
       vault,
@@ -236,7 +247,7 @@ describe("the session start", () => {
       searchMembers,
     );
     expect(first).toContain("o2b brain migrate-store --rollback");
-    expect(readAutoMigrationNotice(vault)).toBeNull();
+    expect(readAutoMigrationNotice(vault, migrationSite())).toBeNull();
 
     const second = assembleActiveContext(
       vault,
@@ -252,7 +263,7 @@ describe("the session start", () => {
   });
 
   test("a start whose active digest cannot be read keeps the notice for the next one", () => {
-    recordAutoMigrationNotice(vault, { snapshot: "store-migration-run" }, NOW);
+    recordAutoMigrationNotice(vault, migrationSite(), { snapshot: "store-migration-run" }, NOW);
     // A digest that cannot be read: the assembly throws, and the session
     // gets the last-good cache, which never held this notice.
     const active = brainActivePath(vault);
@@ -271,11 +282,11 @@ describe("the session start", () => {
         searchMembers,
       ),
     ).toThrow();
-    expect(readAutoMigrationNotice(vault)).not.toBeNull();
+    expect(readAutoMigrationNotice(vault, migrationSite())).not.toBeNull();
   });
 
   test("a subagent's context neither shows nor clears it", () => {
-    recordAutoMigrationNotice(vault, { snapshot: "store-migration-run" }, NOW);
+    recordAutoMigrationNotice(vault, migrationSite(), { snapshot: "store-migration-run" }, NOW);
     const text = assembleActiveContext(
       vault,
       10_000,
@@ -286,13 +297,13 @@ describe("the session start", () => {
       searchMembers,
     );
     expect(text).not.toContain("o2b brain migrate-store --rollback");
-    expect(readAutoMigrationNotice(vault)).not.toBeNull();
+    expect(readAutoMigrationNotice(vault, migrationSite())).not.toBeNull();
   });
 });
 
 describe("two session starts at once", () => {
   test("only the one that consumes the notice shows it", async () => {
-    recordAutoMigrationNotice(vault, { snapshot: "store-migration-run" }, NOW);
+    recordAutoMigrationNotice(vault, migrationSite(), { snapshot: "store-migration-run" }, NOW);
     const child = join(import.meta.dir, "fixtures", "notice-session-child.ts");
     const go = join(root, "go");
     const outs = [join(root, "a"), join(root, "b")];
@@ -314,36 +325,41 @@ describe("two session starts at once", () => {
     await Promise.all(procs.map((p) => p.exited));
     const shown = outs.map((o) => readFileSync(o, "utf8")).filter((s) => s === "shown");
     expect(shown).toHaveLength(1);
-    expect(readAutoMigrationNotice(vault)).toBeNull();
+    expect(readAutoMigrationNotice(vault, migrationSite())).toBeNull();
   }, 60_000);
 });
 
 describe("guard: consuming the notice", () => {
   test("a session that rendered an older notice leaves a newer one in place", () => {
-    recordAutoMigrationNotice(vault, { snapshot: "first", runId: "run-1" }, NOW);
-    const rendered = readAutoMigrationNotice(vault)!;
+    recordAutoMigrationNotice(vault, migrationSite(), { snapshot: "first", runId: "run-1" }, NOW);
+    const rendered = readAutoMigrationNotice(vault, migrationSite())!;
     const later = new Date(NOW.getTime() + 1000);
-    recordAutoMigrationNotice(vault, { snapshot: "second", runId: "run-2" }, later);
-    expect(consumeAutoMigrationNotice(vault, rendered.at)).toBe(false);
-    expect(readAutoMigrationNotice(vault)?.snapshot).toBe("second");
+    recordAutoMigrationNotice(
+      vault,
+      migrationSite(),
+      { snapshot: "second", runId: "run-2" },
+      later,
+    );
+    expect(consumeAutoMigrationNotice(vault, migrationSite(), rendered.at)).toBe(false);
+    expect(readAutoMigrationNotice(vault, migrationSite())?.snapshot).toBe("second");
   });
 
   test("the mark of a notice already shown is never consumed as one", () => {
-    recordAutoMigrationAttempt(vault, NOW);
-    recordAutoMigrationNotice(vault, { snapshot: "first", runId: "run-1" }, NOW);
-    const rendered = readAutoMigrationNotice(vault)!;
-    expect(consumeAutoMigrationNotice(vault, rendered.at)).toBe(true);
+    recordAutoMigrationAttempt(vault, migrationSite(), NOW);
+    recordAutoMigrationNotice(vault, migrationSite(), { snapshot: "first", runId: "run-1" }, NOW);
+    const rendered = readAutoMigrationNotice(vault, migrationSite())!;
+    expect(consumeAutoMigrationNotice(vault, migrationSite(), rendered.at)).toBe(true);
     // The attempt is unfinished: the mark stays, and nothing is shown again.
-    expect(readAutoMigrationNotice(vault)).toBeNull();
-    expect(consumeAutoMigrationNotice(vault, rendered.at)).toBe(false);
-    recordAutoMigrationNotice(vault, { snapshot: "first", runId: "run-1" }, NOW);
-    expect(readAutoMigrationNotice(vault)).toBeNull();
+    expect(readAutoMigrationNotice(vault, migrationSite())).toBeNull();
+    expect(consumeAutoMigrationNotice(vault, migrationSite(), rendered.at)).toBe(false);
+    recordAutoMigrationNotice(vault, migrationSite(), { snapshot: "first", runId: "run-1" }, NOW);
+    expect(readAutoMigrationNotice(vault, migrationSite())).toBeNull();
   });
 });
 
 /** What a session killed right after its rename leaves: the notice under a claimed name. */
 function killedAfterRename(): string {
-  const path = autoMigrationNoticePath(vault);
+  const path = autoMigrationNoticePath(vault, migrationSite());
   const dead = spawnSync(process.execPath, ["-e", ""]).pid!;
   const claimed = `${path}.shown-${dead}-0badf00d`;
   renameSync(path, claimed);
@@ -352,7 +368,7 @@ function killedAfterRename(): string {
 
 describe("a session killed while it consumes the notice", () => {
   test("its notice is shown by the next session start, and the claimed file goes", () => {
-    recordAutoMigrationNotice(vault, { snapshot: "store-migration-run" }, NOW);
+    recordAutoMigrationNotice(vault, migrationSite(), { snapshot: "store-migration-run" }, NOW);
     const claimed = killedAfterRename();
     const text = assembleActiveContext(
       vault,
@@ -366,15 +382,18 @@ describe("a session killed while it consumes the notice", () => {
     );
     expect(text).toContain("o2b brain migrate-store --rollback");
     expect(existsSync(claimed)).toBe(false);
-    expect(readAutoMigrationNotice(vault)).toBeNull();
+    expect(readAutoMigrationNotice(vault, migrationSite())).toBeNull();
   });
 
   test("killed after its mark: the notice it never showed replaces the mark once", () => {
-    recordAutoMigrationAttempt(vault, NOW);
-    recordAutoMigrationNotice(vault, { snapshot: "first", runId: "run-1" }, NOW);
+    recordAutoMigrationAttempt(vault, migrationSite(), NOW);
+    recordAutoMigrationNotice(vault, migrationSite(), { snapshot: "first", runId: "run-1" }, NOW);
     const claimed = killedAfterRename();
     // The killed session wrote the mark of the run before it died.
-    writeFileSync(autoMigrationNoticePath(vault), JSON.stringify({ consumed_run: "run-1" }));
+    writeFileSync(
+      autoMigrationNoticePath(vault, migrationSite()),
+      JSON.stringify({ consumed_run: "run-1" }),
+    );
     const text = assembleActiveContext(
       vault,
       10_000,
@@ -388,28 +407,29 @@ describe("a session killed while it consumes the notice", () => {
     expect(text).toContain("o2b brain migrate-store --rollback");
     expect(existsSync(claimed)).toBe(false);
     // Shown now: the mark is back, and the notice is not shown again.
-    expect(readAutoMigrationNotice(vault)).toBeNull();
+    expect(readAutoMigrationNotice(vault, migrationSite())).toBeNull();
   });
 
   test("a newer notice written since is kept, and the claimed older one goes", () => {
-    recordAutoMigrationNotice(vault, { snapshot: "first", runId: "run-1" }, NOW);
+    recordAutoMigrationNotice(vault, migrationSite(), { snapshot: "first", runId: "run-1" }, NOW);
     const claimed = killedAfterRename();
     recordAutoMigrationNotice(
       vault,
+      migrationSite(),
       { snapshot: "second", runId: "run-2" },
       new Date(NOW.getTime() + 1000),
     );
-    recoverClaimedAutoMigrationNotices(vault);
+    recoverClaimedAutoMigrationNotices(vault, migrationSite());
     expect(existsSync(claimed)).toBe(false);
-    expect(readAutoMigrationNotice(vault)?.snapshot).toBe("second");
+    expect(readAutoMigrationNotice(vault, migrationSite())?.snapshot).toBe("second");
   });
 
   test("guard: a live session's claimed file is left alone", () => {
-    recordAutoMigrationNotice(vault, { snapshot: "first", runId: "run-1" }, NOW);
-    const path = autoMigrationNoticePath(vault);
+    recordAutoMigrationNotice(vault, migrationSite(), { snapshot: "first", runId: "run-1" }, NOW);
+    const path = autoMigrationNoticePath(vault, migrationSite());
     const claimed = `${path}.shown-${process.pid}-0badf00d`;
     renameSync(path, claimed);
-    recoverClaimedAutoMigrationNotices(vault);
+    recoverClaimedAutoMigrationNotices(vault, migrationSite());
     expect(existsSync(claimed)).toBe(true);
     expect(existsSync(path)).toBe(false);
   });
@@ -417,19 +437,20 @@ describe("a session killed while it consumes the notice", () => {
 
 describe("a notice written between the rename and the mark", () => {
   test("is kept: the mark never replaces it", () => {
-    recordAutoMigrationAttempt(vault, NOW);
-    recordAutoMigrationNotice(vault, { snapshot: "first", runId: "run-1" }, NOW);
-    const rendered = readAutoMigrationNotice(vault)!;
-    const consumed = consumeAutoMigrationNotice(vault, rendered.at, {
+    recordAutoMigrationAttempt(vault, migrationSite(), NOW);
+    recordAutoMigrationNotice(vault, migrationSite(), { snapshot: "first", runId: "run-1" }, NOW);
+    const rendered = readAutoMigrationNotice(vault, migrationSite())!;
+    const consumed = consumeAutoMigrationNotice(vault, migrationSite(), rendered.at, {
       afterRename: () => {
         recordAutoMigrationNotice(
           vault,
+          migrationSite(),
           { snapshot: "second", runId: "run-2" },
           new Date(NOW.getTime() + 1000),
         );
       },
     });
     expect(consumed).toBe(true);
-    expect(readAutoMigrationNotice(vault)?.snapshot).toBe("second");
+    expect(readAutoMigrationNotice(vault, migrationSite())?.snapshot).toBe("second");
   });
 });

@@ -30,6 +30,7 @@ export function renderUpgradePlanJson(plan: UpgradePlan): {
     after_size: number;
     error?: string;
     ahead_revision?: number;
+    not_repaired?: string;
   }>;
   digest: string;
 } {
@@ -44,6 +45,7 @@ export function renderUpgradePlanJson(plan: UpgradePlan): {
       after_size: f.after.length,
       ...(f.error ? { error: f.error } : {}),
       ...(f.aheadRevision !== undefined ? { ahead_revision: f.aheadRevision } : {}),
+      ...(f.notRepaired !== undefined ? { not_repaired: f.notRepaired } : {}),
     })),
     digest: plan.digest,
   };
@@ -51,6 +53,10 @@ export function renderUpgradePlanJson(plan: UpgradePlan): {
 
 export function printUpgradePlanText(plan: UpgradePlan): void {
   for (const f of plan.files) {
+    if (f.notRepaired !== undefined) {
+      info(`  ${f.path}: its corrupted principle was not repaired: ${f.notRepaired}`);
+      continue;
+    }
     if (f.status === "noop" && f.aheadRevision !== undefined) {
       info(`  ${describeManualRevisionAhead(f.path, f.aheadRevision)}`);
       continue;
@@ -67,7 +73,9 @@ export function printUpgradePlanText(plan: UpgradePlan): void {
     info(`  ${f.path}: update (${from} → ${f.after.length} bytes)`);
     info(renderUnifiedDiff(f.before ?? "", f.after, f.path));
   }
-  if (plan.pending === 0 && plan.errors === 0) {
+  const byHand = plan.files.filter((f) => f.notRepaired !== undefined).length;
+  if (byHand > 0) info(`upgrade: ${byHand} page(s) need a repair by hand.`);
+  if (plan.pending === 0 && plan.errors === 0 && byHand === 0) {
     ok("upgrade: all managed files match the current release.");
   } else if (plan.pending > 0) {
     ok(`upgrade: ${plan.pending} pending update(s); re-run with --apply --yes when ready.`);

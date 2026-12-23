@@ -1,3 +1,4 @@
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Owner-scope isolation on the preference-backed delivery surfaces
@@ -21,7 +22,7 @@ import { GATE_MODE } from "../../../src/core/integrity/stamp.ts";
 import { renderActive } from "../../../src/core/rules/active.ts";
 import { anticipatoryCachePath } from "../../../src/core/delivery/anticipatory-cache.ts";
 import { packContext } from "../../../src/core/delivery/context-pack.ts";
-import { renderDigest } from "../../../src/core/delivery/digest.ts";
+import { renderDigest } from "../../helpers/topic-review.ts";
 import { buildMorningBrief } from "../../../src/core/brain/temporal/morning-brief.ts";
 import { brainConfigPath, brainDirs } from "../../../src/core/brain/paths.ts";
 import { buildPreCompressPack } from "../../../src/core/delivery/pre-compress-pack.ts";
@@ -141,6 +142,7 @@ function renderAll(agentScope?: string): Record<string, string> {
     digest: renderDigest(
       vault,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         now: NOW,
@@ -377,6 +379,7 @@ test("a retired memory keeps its owner on every delivery surface", () => {
     renderDigest(
       vault,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         now: NOW,

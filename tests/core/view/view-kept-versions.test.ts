@@ -10,7 +10,6 @@
  * row writes its page as release 2.6.x wrote it in another language (test
  * data).
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -25,9 +24,8 @@ import { catchUpWhere } from "../../../src/core/view/catch-up.ts";
 import { VIEW_RENDER_KIND, VIEW_REPLACED_KIND } from "../../../src/core/view/constants.ts";
 import { pageLines } from "../../../src/core/view/corrections.ts";
 import { VIEW_STRINGS } from "../../../src/core/view/i18n.ts";
-import { isViewInput } from "../../../src/core/view/pages.ts";
+import { openView } from "../../../src/core/view/index.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
-import { topicPages } from "../../../src/core/view/topic-pages.ts";
 import {
   bytesSum,
   ingestVersion,
@@ -35,10 +33,30 @@ import {
   loadBase,
   writeBase,
 } from "../../../src/core/view/view-records.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedTopicRecord } from "./fixtures/seed.ts";
 import { as26 } from "./fixtures/topic-page-2-6.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import * as viewPages from "../../../src/core/view/pages.ts";
+import * as viewTopicPageFile from "../../../src/core/view/topic-pages.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
+
+// The functions of the view with the operations of the topics as production fills them.
+function isViewInput(record: Parameters<typeof viewPages.isViewInput>[0]): boolean {
+  return viewPages.isViewInput(record, VIEW_TOPICS);
+}
+
+function topicPages(
+  storeId: string,
+  fold: Parameters<typeof viewTopicPageFile.topicPages>[1],
+  strings: Parameters<typeof viewTopicPageFile.topicPages>[2],
+  options?: Parameters<typeof viewTopicPageFile.topicPages>[4],
+): ReturnType<typeof viewTopicPageFile.topicPages> {
+  return viewTopicPageFile.topicPages(storeId, fold, strings, VIEW_TOPICS, options);
+}
+
+const { listReplacedVersions } = await openView().recover();
 
 const T0 = Date.UTC(2026, 10, 2, 9, 0, 0);
 let clock = T0;
@@ -73,7 +91,10 @@ function rec(topic: string, kind: string, body: Record<string, unknown>, human =
 function pass(hooks?: { beforeCapture?: (path: string) => void }): void {
   clock += 1000;
   runViewPass(a, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
+    rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -244,6 +265,25 @@ describe("every version kept for recovery only", () => {
       expect(read(kept.page)).toContain("Second later note");
     });
   }
+
+  test.each([
+    ["on the page", (page: string) => pathOf(page)],
+    ["as a conflict copy", (page: string) => copyOf(page)],
+  ] as const)("met again %s once recover dropped it, it is kept again and not read", (_n, at) => {
+    seedMain();
+    const bytes = read(MAIN).replace("Status: Active", "Status: copied");
+    const kept = () => listReplacedVersions(a, MAIN, now).filter((v) => v.text === bytes).length;
+    writeFileSync(copyOf(MAIN), bytes);
+    pass();
+    expect(kept()).toBe(1);
+    clock += 40 * 86_400_000;
+    expect(kept()).toBe(0);
+    writeFileSync(at(MAIN), bytes);
+    pass();
+    expect(kept()).toBe(1);
+    expect(editRecords()).toEqual([]);
+    expect(read(MAIN)).toContain("Status: Active");
+  });
 
   test("the function itself: a version kept is marked, a version read is not", () => {
     seedMain();

@@ -31,14 +31,13 @@ import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { openRules } from "../../src/core/rules/index.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
-import { openSearch } from "../../src/core/search/index.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 import { dream } from "../helpers/dream.ts";
-import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../helpers/platform.ts";
-import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { attestationIndexStamp } from "../helpers/host-inputs.ts";
+import { diagnosticHost } from "../helpers/diagnostic-host.ts";
 import { searchOperations } from "../helpers/search-ports.ts";
-
-const { attestationIndexStampReader } = await openSearch().stamp();
+import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../helpers/platform.ts";
+import { doctorRulePolicy as testRulePolicy } from "../helpers/doctor-policy.ts";
 
 const { parsePreference, parseSignal, writePreference, writeSignal } = await openRules().groups(
   "preferences",
@@ -196,9 +195,10 @@ describe("a consumed signal whose name is taken in processed/", () => {
       vault,
       {
         ...context(),
-        protectToOwner: restrictToOwner,
-        readIndexStamp: attestationIndexStampReader(processDirsEnv()),
         searchOperations,
+        protectToOwner: restrictToOwner,
+        readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       },

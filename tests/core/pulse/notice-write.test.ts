@@ -30,7 +30,7 @@ import { BOARD_DEVICE, boardStore, type BoardStore } from "./fixtures/board-stor
 import { withChangeText } from "./fixtures/change-text.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { at, projectRec, raiseRec, ref, transitionRec } from "./fixtures/records.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../helpers/pulse-operations.ts";
 
 let board: BoardStore;
 // A run from a child session must not refuse these writes, and must keep its role.

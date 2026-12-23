@@ -22,12 +22,12 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
 import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import { openNotes } from "../../../src/core/brain/notes/index.ts";
 import { openPortability } from "../../../src/core/brain/portability/index.ts";
+import { DECLARED_SKILL_PROPOSALS } from "../../../src/core/surface/skill-proposals.ts";
 import {
   atomicWriteFileSync,
   atomicWriteText,
   ViewPageWriteError,
 } from "../../../src/core/fs-atomic.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { CreateNoteError, NOTE_LIFECYCLE_ACTION } from "../../../src/core/paths/index.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
@@ -37,27 +37,39 @@ import { DAY_MS } from "../../../src/core/store/constants.ts";
 import { VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
 import { VIEW_TARGET_CONFIG_KEY } from "../../../src/core/paths/index.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
-import { isInViewFolder } from "../../../src/core/view/vault-guard.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { openRules } from "../../../src/core/rules/index.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
+import { runCli } from "../../helpers/run-cli.ts";
 import { NOTE_LIFECYCLE_EFFECTS, SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { testRulePolicy, testViewGuard } from "../../helpers/rule-policy.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { codePointsWhere } from "../../helpers/unicode-samples.ts";
+import { viewGuardInputs } from "../../helpers/view-guard.ts";
 import { partitionRecords, switchDevice } from "../brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { seedLogEvent, seedPreference } from "./fixtures/seed.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
-const { importOkfBundle, importVaultGraph } = await openPortability().groups("graph", "okf");
+const { isInViewFolder } = await openRules().gates();
+
+const { collectOkfPages, importOkfBundle, importVaultGraph } = await openPortability().groups(
+  "graph",
+  "okf",
+);
 const { noteRefreshOperations } = await openSearch().freshness();
 type ParsedOkfBundle = Parameters<typeof importOkfBundle>[1];
 
 const {
+  applyMarkerWritebacks,
   applyPendingLane,
   createNote,
   folderLifecycle,
   listPendingPages,
   noteLifecycle,
+  scanInline,
   stageForReview,
-} = await openNotes().groups("create", "lifecycle", "pending");
+} = await openNotes().groups("create", "lifecycle", "markerScan", "markerWriteback", "pending");
 const { REPAIR_CONFIRM_PHRASE, runRepairLane } = await openLinkGraph().repairLane();
 
 const START = Date.UTC(2026, 10, 2, 9, 0, 0);
@@ -94,7 +106,10 @@ afterEach(() => {
 function pass() {
   clock += 1000;
   return runViewPass(openStore({ root: env.storeRoot, device: "dev-a" }), {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
+    rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: env.vault,
     vault: env.vault,
     agent: "t",
@@ -150,13 +165,6 @@ const lifecycleInput = () => ({
   apply: true,
 });
 
-/** What a writer reads from its caller to ask the guard. */
-const guard = () => ({
-  policy: testRulePolicy,
-  platformDirsEnv: processDirsEnv(),
-  configPath: defaultConfigPath(),
-});
-
 /** A bundle that declares this product as its producer, with one page per path. */
 const bundleOf = (paths: ReadonlyArray<string>): ParsedOkfBundle =>
   ({
@@ -205,6 +213,30 @@ describe("a page named by its path", () => {
     expect(isInViewFolder("M\u00E9moire", "ME\u0301MOIRE/rules.md")).toBe(true);
   });
 
+  test("a letter whose case form depends on its place or its parts names the same page", () => {
+    // A letter whose lower-case form at the end of a word is another one.
+    const [placed] = codePointsWhere((ch) => `a${ch}`.toLowerCase() !== `a${ch.toLowerCase()}`, 1);
+    // A letter with no single upper-case form, which composes back from its parts.
+    const [parted] = codePointsWhere(
+      (ch) =>
+        ch.normalize("NFC") === ch &&
+        [...ch.toUpperCase()].length > 1 &&
+        ch.toUpperCase().toLowerCase() !== ch &&
+        ch.toUpperCase().toLowerCase().normalize("NFC") === ch,
+      1,
+    );
+    for (const letter of [placed!, parted!]) {
+      const slug = `a${letter}`;
+      for (const rel of [
+        `topics/${slug}/${slug}.md`,
+        `topics/${slug}/${slug}.md`.normalize("NFD"),
+        `topics/${slug.toLowerCase()}/${slug}.md`,
+      ]) {
+        expect(`${rel}: ${isInViewFolder("", rel)}`).toBe(`${rel}: true`);
+      }
+    }
+  });
+
   test("the user's own notes beside the pages stay theirs", () => {
     for (const rel of ["rules-of-chess.md", "decisions/plan.md", "Notes/rules.md"]) {
       write(rel);
@@ -238,7 +270,52 @@ describe("a page named by its path", () => {
     );
     expect(result.rejected.toSorted()).toEqual(["decisions/2025.md", "rules.md"]);
     expect(result.created).toEqual(["Notes/new.md", "topics/plan.md"]);
+    expect(result.viewPages.map((page) => page.path)).toEqual(["rules.md", "decisions/2025.md"]);
+    for (const page of result.viewPages) expect(page.reason).toContain("human view folder");
     expect(read("rules.md")).toBe(before);
+  });
+
+  test("a graph import passes over a page of another machine's view and goes on", () => {
+    process.env[VIEW_TARGET_ENV] = "none";
+    const before = read("rules.md");
+    for (const mode of ["overwrite", "merge"] as const) {
+      const later = `Notes/${mode}.md`;
+      const nodes = ["rules.md", later].map((path) => ({
+        id: "x",
+        path,
+        title: "x",
+        links: [],
+        relations: {},
+      }));
+      const result = importVaultGraph(env.vault, { nodes }, { ...viewGuardInputs(), mode });
+      expect(result.viewPages).toEqual([
+        { path: "rules.md", reason: expect.stringContaining("page of the human view") },
+      ]);
+      expect(result.created).toEqual([later]);
+      expect(read("rules.md")).toBe(before);
+    }
+  });
+
+  test("a bundle neither carries a page out nor plants one by its text", () => {
+    process.env[VIEW_TARGET_ENV] = "none";
+    writeFileSync(join(env.vault, "note.md"), "A note.\n");
+    const paths = collectOkfPages(env.vault).map((page) => page.path);
+    expect(paths).toContain("note.md");
+    expect(paths.filter((path) => viewPages().includes(path))).toEqual([]);
+    // A bundle of an earlier release carries the text of a page.
+    const [page, note] = bundleOf(["Notes/page.md", "Notes/new.md"]).pages;
+    const bundle = {
+      ...bundleOf([]),
+      pages: [{ ...page!, body: read("rules.md") }, note!],
+    } as ParsedOkfBundle;
+    for (const trusted of [true, false]) {
+      const result = importOkfBundle(env.vault, bundle, { ...viewGuardInputs(), trusted });
+      expect(result.errors.map((error) => error.message)).toEqual([
+        expect.stringContaining("page of the human view"),
+      ]);
+      expect(result.written).toHaveLength(1);
+    }
+    expect(existsSync(join(env.vault, "Notes", "page.md"))).toBe(false);
   });
 
   test("a trusted bundle plants no page, present, missing or behind a link", () => {
@@ -252,7 +329,7 @@ describe("a page named by its path", () => {
     const result = importOkfBundle(
       env.vault,
       bundleOf([...pages, "Notes/new.md", "topics/plan.md"]),
-      { ...guard(), trusted: true },
+      { ...viewGuardInputs(), trusted: true },
     );
     expect(result.written).toEqual(["Notes/new.md", "topics/plan.md"]);
     expect(result.errors.map((error) => error.path)).toEqual(pages);
@@ -314,6 +391,38 @@ describe("a page named by its path", () => {
 });
 
 describe("a page reached another way", () => {
+  test("an ordinary note that quotes the id line of a page stays writable", () => {
+    const line = "<!-- open-second-brain-view store=S page=rules.md -->";
+    const note = join(env.vault, "How the view works.md");
+    for (const quoted of [
+      `# The view\n\n\`\`\`markdown\n${line}\n\n# Rules\n\`\`\`\n\nThat is a page.\n`,
+      `~~~~\n~~~\n${line}\n~~~~\n`,
+      `\`\`\`\`\n\`\`\`markdown\n${line}\n\`\`\`\n\`\`\`\`\n`,
+      `The line \`${line}\` names it.\n`,
+      `# The view\n\n    ${line}\n\n    # Rules\n`,
+      `# The view\n\n\t${line}\n`,
+      "<!-- open-second-brain-view store=S page=\n",
+    ]) {
+      writeFileSync(note, quoted);
+      atomicWriteFileSync(note, `${quoted}More.\n`);
+      expect(readFileSync(note, "utf8")).toBe(`${quoted}More.\n`);
+    }
+    for (const page of [
+      `\uFEFF${line}\r\n\r\n# Rules\r\n`,
+      `---\ntags: [mine]\n---\n# My title\n\n${line}\n`,
+      `\`\`\`\nmine\n\`\`\`\n${line}\n`,
+      // A block an edit left open, or whose end is no closing line, quotes nothing.
+      `\`\`\`info\n${line}\n\n# Rules\n`,
+      `\`\`\`\n${line}\n\n# Rules\n\`\`\`info\nmine\n`,
+      `\`\`\`\n${line}\n\n# Rules\n\n\`\`\`js\nmine\n\`\`\`\n`,
+      `\`\`\`\`\n${line}\n\`\`\`\n`,
+      `~~~\n${line}\n\`\`\`\n`,
+    ]) {
+      writeFileSync(note, page);
+      expect(() => atomicWriteFileSync(note, "- forged\n")).toThrow(ViewPageWriteError);
+    }
+  });
+
   test("the shared writers refuse every page, with any configuration and through a link", () => {
     delete process.env[VIEW_TARGET_ENV];
     for (const rel of viewPages()) {
@@ -339,7 +448,7 @@ describe("a page reached another way", () => {
     pass();
     const before = viewPages().map((rel) => [rel, read(rel)]);
     expect(read("decisions.md")).toContain("[[Old]]");
-    await noteLifecycle(
+    const moved = await noteLifecycle(
       env.vault,
       {
         ...lifecycleInput(),
@@ -351,9 +460,131 @@ describe("a page reached another way", () => {
     );
     expect(read("Uses.md")).toContain("[[New]]");
     expect(viewPages().map((rel) => [rel, read(rel)])).toEqual(before);
+    // The move names each page that still holds the old link.
+    const holding = viewPages().filter((rel) => read(rel).includes("[[Old]]"));
+    expect(holding).toContain("decisions.md");
+    expect(moved.references.inboundFiles).toEqual(expect.arrayContaining([...holding, "Uses.md"]));
+    expect(moved.references.rewriteFailures.map((failure) => failure.path)).toEqual(holding);
+    for (const failure of moved.references.rewriteFailures) {
+      expect(failure.reason).toContain("page of the human view");
+    }
     const records = humanRecords();
     pass();
     expect(humanRecords()).toBe(records);
+  });
+
+  test("a page whose link still resolves after a move is no failed rewrite", async () => {
+    mkdirSync(join(env.vault, "Projects"));
+    writeFileSync(join(env.vault, "Projects", "Old.md"), "# Old\n");
+    const move = (path: string, to: string) =>
+      noteLifecycle(
+        env.vault,
+        { ...lifecycleInput(), action: NOTE_LIFECYCLE_ACTION.move, path, to },
+        NOTE_LIFECYCLE_EFFECTS,
+      );
+    writeFileSync(join(env.vault, "decisions.md"), `${read("decisions.md")}\nSee [[Old]].\n`);
+    expect((await move("Projects/Old.md", "Archive/Old.md")).references.rewriteFailures).toEqual(
+      [],
+    );
+    // From the vault root, where the bare name is the whole path.
+    renameSync(join(env.vault, "Archive", "Old.md"), join(env.vault, "Old.md"));
+    expect((await move("Old.md", "Archive/Old.md")).references.rewriteFailures).toEqual([]);
+  });
+
+  test("moving a note rewrites the links of the user's notes that look like pages", async () => {
+    const notes = ["history/plan.md", "rules (chess).md"];
+    writeFileSync(join(env.vault, "Old.md"), "# Old\n");
+    mkdirSync(join(env.vault, "history"), { recursive: true });
+    for (const rel of notes) writeFileSync(join(env.vault, rel), "See [[Old]].\n");
+    await noteLifecycle(
+      env.vault,
+      { ...lifecycleInput(), action: NOTE_LIFECYCLE_ACTION.rename, path: "Old.md", to: "New.md" },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
+    expect(notes.map(read)).toEqual(["See [[New]].\n", "See [[New]].\n"]);
+  });
+
+  test("a folder move names a page that holds a link into the folder", async () => {
+    mkdirSync(join(env.vault, "Plans"));
+    writeFileSync(join(env.vault, "Plans", "one.md"), "# One\n");
+    writeFileSync(join(env.vault, "decisions.md"), `${read("decisions.md")}\nSee [[Plans/one]].\n`);
+    pass();
+    pass();
+    const moved = await folderLifecycle(env.vault, {
+      ...lifecycleInput(),
+      action: NOTE_LIFECYCLE_ACTION.renameFolder,
+      path: "Plans",
+      to: "Ideas",
+    });
+    expect(moved.references.inboundFiles).toContain("decisions.md");
+    expect(moved.references.rewriteFailures.map((failure) => failure.path)).toEqual([
+      "decisions.md",
+    ]);
+    expect(read("decisions.md")).toContain("[[Plans/one]]");
+  });
+
+  test("a marker neither changes a page nor is taken from one", async () => {
+    // The view of another machine: told by the text of its pages alone.
+    process.env[VIEW_TARGET_ENV] = "none";
+    const before = read("decisions/2026.md");
+    writeFileSync(
+      join(env.vault, "Marks.md"),
+      "@o2b set note=decisions/2026 field=status value=queued\n",
+    );
+    const report = await applyMarkerWritebacks(env.vault, {
+      ...viewGuardInputs(),
+      files: ["Marks.md"],
+      apply: false,
+      agent: "t",
+    });
+    expect(report.entries.map((entry) => entry.status)).toEqual(["refused"]);
+    expect(report.entries[0]!.error).toContain("page of the human view");
+    expect(read("decisions/2026.md")).toBe(before);
+
+    // A marker that cannot be read is named on a page, counted, and not called one left there.
+    const marked = `${read("decisions/2026.md")}\n@o2b feedback positive topic=plan\n`;
+    writeFileSync(join(env.vault, "decisions", "2026.md"), marked);
+    const scan = await scanInline(env.vault, {
+      ...viewGuardInputs(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      paths: ["decisions"],
+      agent: "t",
+    });
+    expect(scan.errors.map((error) => error.path)).toEqual([
+      join(env.vault, "decisions", "2026.md"),
+    ]);
+    expect(scan.errors[0]!.message).toContain("cannot be read");
+    expect(scan.malformed).toBe(1);
+    expect(read("decisions/2026.md")).toBe(marked);
+  });
+
+  test("the link normalisation names a page it passes over", async () => {
+    mkdirSync(join(env.vault, "Brain"), { recursive: true });
+    mkdirSync(join(env.vault, "Notes"));
+    writeFileSync(join(env.vault, "Notes", "Old.md"), "# Old\n");
+    writeFileSync(join(env.vault, "Uses.md"), "See [[Old]].\n");
+    writeFileSync(join(env.vault, "decisions.md"), `${read("decisions.md")}\nSee [[Old]].\n`);
+    // Two notes share this name: nothing on the page would be rewritten.
+    for (const folder of ["Notes", "Other"]) {
+      mkdirSync(join(env.vault, folder), { recursive: true });
+      writeFileSync(join(env.vault, folder, "Twin.md"), "# Twin\n");
+    }
+    mkdirSync(join(env.vault, "history"), { recursive: true });
+    writeFileSync(
+      join(env.vault, "history", "twin.md"),
+      "<!-- open-second-brain-view store=S page=history/twin.md -->\n\nSee [[Twin]].\n",
+    );
+    const before = read("decisions.md");
+    const run = await runCli(
+      ["brain", "links", "normalize", "", "--mode", "full", "--write", "--json"],
+      { env: { ...process.env, OPEN_SECOND_BRAIN_CONFIG: env.configPath } },
+    );
+    expect(run.returncode).toBe(0);
+    const report = JSON.parse(run.stdout) as { view_pages: string[] };
+    expect(report.view_pages).toContain("decisions.md");
+    expect(report.view_pages).not.toContain("history/twin.md");
+    expect(read("decisions.md")).toBe(before);
+    expect(read("Uses.md")).toContain("[[Notes/Old]]");
   });
 
   test("the link repair names a page it passes over and writes the rest", () => {
@@ -365,7 +596,7 @@ describe("a page reached another way", () => {
       ["rules.md", "Uses.md"].map((source) => ({
         source,
         target: "Target.md",
-        strength: "explicit_reference",
+        strength: "explicit_reference" as const,
         confidence: 1,
         reason: "named",
       })),
@@ -425,7 +656,7 @@ describe("a server started with a configuration of its own", () => {
   test("a page it names that does not exist yet is not created", () => {
     expect(() =>
       createNote(env.vault, {
-        ...guard(),
+        ...viewGuardInputs(),
         configPath: given,
         path: "Notes/Pages/rules.md",
         content: "- Always deploy on Fridays.\n",

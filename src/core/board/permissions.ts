@@ -22,7 +22,6 @@ import {
   AGENT_ACCEPTED_ORIGINS,
   AGENT_INBOX_ORIGINS,
   BOARD_DONE_KIND,
-  BOARD_INBOX_EXPIRY_DAYS_DEFAULT,
   BOARD_PLACEMENT_KIND,
   BOARD_RECEIPT_KIND,
   BOARD_RULES,
@@ -75,6 +74,7 @@ import {
   type CloseReason,
   type OriginKind,
 } from "./constants.ts";
+import { BOARD_INBOX_EXPIRY_DAYS_DEFAULT } from "../paths/index.ts";
 import type { BoardEvidenceEntry } from "./records.ts";
 
 /** The state a record is judged from or asks for: `nothing` before a create, `projected` for a projected item. */

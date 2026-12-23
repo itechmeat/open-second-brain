@@ -25,6 +25,8 @@
  * (the `Brain/` lanes outside that catalogue).
  */
 
+import { requireMembers, requireOwnerProtection, type OwnerProtection } from "../paths/index.ts";
+import type { RulesGroupsOf } from "../rules/index.ts";
 import type { LedgerShardGrammar } from "../brain/ledger-shards.ts";
 import type { StoreStream } from "../store/constants.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
@@ -150,11 +152,42 @@ export type Locator =
       /**
        * `path` is a search index store file, and the locator also reads
        * every file the store layer keeps beside it (`isStoreFamilyEntry`,
-       * `search/store-family.ts`: the parked `.bak` and `.old`, the
+       * `sqlite-file-set.ts`: the parked `.bak` and `.old`, the
        * `.new` staging, the restore's staged store, each with its journals).
        */
       readonly family?: true;
     };
+
+/**
+ * The owner-only copies of the custody capability, with the restriction they
+ * run under. Every copy of a secret folder the unit makes goes through them.
+ */
+export interface OwnerCopies extends Pick<
+  typeof import("../brain/secrets/index.ts"),
+  "copyOwnerOnly" | "ensureOwnerOnlyRoot"
+> {
+  /** Restrict copied secrets and state to the current user. */
+  readonly protectToOwner: OwnerProtection;
+}
+
+/** `copies`, or a refusal by name before any read or write. */
+export function requireOwnerCopies<T extends OwnerCopies>(copies: T | undefined): T {
+  requireOwnerProtection(copies?.protectToOwner);
+  requireMembers(copies, ["copyOwnerOnly", "ensureOwnerOnlyRoot"], "an owner-only copy");
+  return copies!;
+}
+
+/** The body of a preference page and the prose of its record, as the rules capability gives them. */
+export type PreferenceBodies = RulesGroupsOf<"preferenceText">;
+
+/** `bodies`, or a refusal by name before any read or write: a caller without them gets no item imported. */
+export function requirePreferenceBodies(
+  bodies: PreferenceBodies | undefined | null,
+  consumer: string,
+): PreferenceBodies {
+  requireMembers(bodies, ["preferencePageBody", "withPreferenceProse"], consumer);
+  return bodies!;
+}
 
 /**
  * Builds the store records of one legacy item (one record, or several in
@@ -164,6 +197,7 @@ export type Locator =
 export type RecordFromItem = (
   vault: string,
   item: LegacyItem,
+  bodies: PreferenceBodies,
 ) => DualWriteRecord | ReadonlyArray<DualWriteRecord> | null;
 
 /** A surface whose items become records. */

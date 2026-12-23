@@ -1,0 +1,10 @@
+{
+  "src/cli/brain/verbs/dream.ts": ["src/core/topics/open.ts"],
+  "src/cli/dream/owner.ts": ["src/core/topics/open.ts"],
+  "src/cli/topic.ts": ["src/core/topics/open.ts"],
+  "src/core/upkeep/maintenance/dream-pass-steps.ts": ["src/core/topics/open.ts"],
+  "src/core/upkeep/maintenance/lane-tasks.ts": ["src/core/topics/open.ts"],
+  "src/mcp/index.ts": ["src/core/topics/open.ts"],
+  "src/mcp/server.ts": ["src/core/topics/open.ts"],
+  "src/mcp/tools.ts": ["src/core/topics/open.ts"]
+}

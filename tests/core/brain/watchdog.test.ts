@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { runBrainWatchdog } from "../../../src/core/upkeep/watchdog.ts";
+import { machinePlaces, settingsPort } from "../../helpers/upkeep-ports.ts";
 
 let vault: string;
 
@@ -40,6 +41,8 @@ describe("runBrainWatchdog", () => {
     process.env.OPEN_SECOND_BRAIN_SEARCH_DB = relocated;
     try {
       const result = runBrainWatchdog(relocatedVault, defaultConfigPath(), {
+        policy: settingsPort,
+        ...machinePlaces(),
         now: new Date("2026-05-30T12:00:00Z"),
       });
       expect(result.report.checks).toContainEqual(
@@ -56,6 +59,8 @@ describe("runBrainWatchdog", () => {
     seedHealthyVault();
 
     const result = runBrainWatchdog(vault, defaultConfigPath(), {
+      policy: settingsPort,
+      ...machinePlaces(),
       now: new Date("2026-05-30T12:00:00Z"),
       attempt: 2,
     });
@@ -71,6 +76,8 @@ describe("runBrainWatchdog", () => {
     rmSync(brainDirs(vault).inbox, { recursive: true, force: true });
 
     const result = runBrainWatchdog(vault, defaultConfigPath(), {
+      policy: settingsPort,
+      ...machinePlaces(),
       now: new Date("2026-05-30T12:05:00Z"),
     });
 
@@ -95,6 +102,8 @@ describe("runBrainWatchdog", () => {
     mkdirSync(indexPath, { recursive: true });
 
     const result = runBrainWatchdog(vault, defaultConfigPath(), {
+      policy: settingsPort,
+      ...machinePlaces(),
       now: new Date("2026-05-30T12:07:00Z"),
     });
 
@@ -112,6 +121,8 @@ describe("runBrainWatchdog", () => {
     rmSync(brainDirs(vault).processed, { recursive: true, force: true });
 
     const result = runBrainWatchdog(vault, defaultConfigPath(), {
+      policy: settingsPort,
+      ...machinePlaces(),
       remediate: true,
       now: new Date("2026-05-30T12:10:00Z"),
     });
@@ -129,6 +140,8 @@ describe("runBrainWatchdog", () => {
     bootstrapBrain(vault);
 
     const refused = runBrainWatchdog(vault, defaultConfigPath(), {
+      policy: settingsPort,
+      ...machinePlaces(),
       restoreRunId: "run-1",
       now: new Date("2026-05-30T12:15:00Z"),
     });
@@ -138,6 +151,8 @@ describe("runBrainWatchdog", () => {
     );
 
     const allowed = runBrainWatchdog(vault, defaultConfigPath(), {
+      policy: settingsPort,
+      ...machinePlaces(),
       restoreRunId: "run-1",
       forceRestore: true,
       now: new Date("2026-05-30T12:16:00Z"),
@@ -146,6 +161,8 @@ describe("runBrainWatchdog", () => {
     expect(allowed.restore.command).toBe("o2b brain rollback run-1 --yes --force-rollback");
 
     const invalid = runBrainWatchdog(vault, defaultConfigPath(), {
+      policy: settingsPort,
+      ...machinePlaces(),
       restoreRunId: "run-1;rm",
       forceRestore: true,
       now: new Date("2026-05-30T12:17:00Z"),

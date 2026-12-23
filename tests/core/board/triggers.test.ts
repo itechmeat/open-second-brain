@@ -11,6 +11,7 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import * as projection from "../../../src/core/board/projection.ts";
 import * as boardRead from "../../../src/core/board/read.ts";
 import { raiseDueTriggers } from "../../../src/core/board/triggers.ts";
@@ -19,7 +20,9 @@ import { readTriggers, transitionTrigger } from "../../../src/core/commitments/t
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { withOperationPrivacy } from "../../../src/core/store/operation-scope.ts";
 import { switchDevice } from "../brain/store-only/fixtures.ts";
-import { ok } from "./fixtures/actions.ts";
+import { boardStoreWith } from "../../../src/core/maintenance/board-store.ts";
+import { dayFromToday, ok } from "./fixtures/actions.ts";
+import { changedIn, makeTwoBoards, wordOf } from "./fixtures/two-boards.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import {
   card,
@@ -33,6 +36,7 @@ import {
 } from "./fixtures/projection.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
 import { buildBoard } from "../../../src/core/board/projection.ts";
+import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 
 const NOW = new Date("2026-11-20T12:00:00Z");
 const TODAY = "2026-11-20";
@@ -60,7 +64,8 @@ function switched(prefix: string, options: Parameters<typeof makeStoreEnv>[1] = 
 const boardDue = (vault: string, now = NOW) =>
   readTriggers(vault, { now }).records.filter((record) => record.kind === "board_due");
 
-const raise = (vault: string, at: Date = NOW) => raiseDueTriggers(vault, at.getTime());
+const raise = (vault: string, at: Date = NOW) =>
+  raiseDueTriggers(vault, at.getTime(), { source: OWN_STORE });
 
 describe("raiseDueTriggers (11.3)", () => {
   test("projected items overdue or due soon become board_due triggers through createTriggers: urgency by distance, the cooldown key", () => {
@@ -247,6 +252,7 @@ describe("raiseDueTriggers (11.3)", () => {
     ).toThrow();
     milestone(owner, "m-2", "Importer beta out");
     const board = buildBoard(e.vault, {
+      source: OWN_STORE,
       audience: "vault",
       readable: () => true,
       now: NOW,
@@ -296,3 +302,19 @@ describe("raiseDueTriggers (11.3)", () => {
     }
   });
 });
+
+for (const stored of [false, true]) {
+  test(`the triggers land in the brain of the configuration handed over (${stored ? "served from the store" : "keeping its pages"})`, async () => {
+    // The environment names the other brain, and no scope covers for a missing path.
+    const two = makeTwoBoards({ switched: stored, day: dayFromToday(1) });
+    env = two.env;
+    const { own, other } = two;
+    const changed = await changedIn(two, other, () =>
+      raiseDueTriggers(own.vault, Date.now(), { source: boardStoreWith(own.config, BOARD_FOLD) }),
+    );
+    expect(changed).toEqual([]);
+    const { records } = readTriggers(own.vault, { now: new Date(), configPath: own.config });
+    expect(records.map((record) => record.kind)).toContain("board_due");
+    expect(JSON.stringify(records)).not.toContain(wordOf("other"));
+  });
+}

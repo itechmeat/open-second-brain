@@ -1,0 +1,11 @@
+--- a/src/core/dream/owner/gate.ts
++++ b/src/core/dream/owner/gate.ts
+@@ -392,7 +392,7 @@
+   const run = (): T => {
+     assertDreamMayWrite(vault);
+     let owner: DreamOwner | null = null;
+-    if (gate.status === "owner") owner = recheckDreamOwner(gate);
++    if (gate.status === "owner") owner = gate.owner;
+     else if (gate.store !== null) recheckUnboundDreamOwner(gate.store);
+     try {
+       return fn(owner);

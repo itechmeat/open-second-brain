@@ -15,7 +15,7 @@ import { PULSE_WEB_PORT_FILE } from "../../../../src/core/pages/pulse/web-port.t
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { openStore, type StoreHandle } from "../../../../src/core/store/store-open.ts";
 import { VIEW_PULSE_PAGE } from "../../../../src/core/view/constants.ts";
-import { claimViewWriter } from "../../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../../helpers/view-writer.ts";
 import type { TestStore } from "../../../helpers/test-store.ts";
 import { machines, type Machine } from "./machines.ts";
 import { freePortRun } from "./web-http.ts";

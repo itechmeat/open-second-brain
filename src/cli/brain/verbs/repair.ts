@@ -20,7 +20,11 @@
  * worker by itself (`run --worker`); a person never needs to.
  */
 
-import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
+import {
+  VIEW_PASS_HOST,
+  viewRenderBoard,
+  viewRenderPulse,
+} from "../../../core/maintenance/pulse-operations.ts";
 import { defaultConfigPath, resolveVault } from "../../../core/config.ts";
 import { repairsOff } from "../../../core/repairs/kill-switch.ts";
 import { readBackoffs, readJournal } from "../../../core/repairs/local-state.ts";
@@ -38,7 +42,7 @@ import {
   runRepairWorker,
 } from "../../../core/repairs/start.ts";
 import { undoRepairs, UndoSelectionError } from "../../../core/repairs/undo.ts";
-import { runAutoViewPass } from "../../../core/view/auto-render.ts";
+import { viewSteps } from "../../helpers.ts";
 import { fail, ok, okJson, parse, resolveBrainAgent, usageError } from "../helpers.ts";
 
 const USAGE =
@@ -46,6 +50,35 @@ const USAGE =
   "       o2b brain repair run [--dry-run] [--rule <id>] [--json]\n" +
   "       o2b brain repair undo (--run <id> | --rule <id>) [--target <target>] [--dry-run] [--json]\n" +
   "       o2b brain repair withdraw <rule> [--json]";
+
+/**
+ * The render of the pages after a repair pass, with everything it takes
+ * loaded: the pass is synchronous and loads nothing itself. Best effort: an
+ * operation this command left out of the pass is named on standard error,
+ * and the repairs go on.
+ */
+async function pageRender(configPath: string): Promise<() => void> {
+  const { openRules } = await import("../../../core/rules/index.ts");
+  const { openTopics } = await import("../../../core/topics/index.ts");
+  const { openView } = await import("../../../core/view/index.ts");
+  const ports = {
+    host: VIEW_PASS_HOST,
+    steps: await viewSteps(),
+    pulse: await viewRenderPulse(),
+    board: await viewRenderBoard(),
+    rules: await openRules().personRules(),
+    topics: await openTopics().groups("fold", "pages", "viewWriter"),
+  };
+  const boardPage = await ports.pulse.boardPage.load(configPath);
+  const view = await openView().auto();
+  return () => {
+    try {
+      view.runAutoViewPass({ ...ports, trigger: "worker", configPath, boardPage });
+    } catch (err) {
+      process.stderr.write(`the human view could not be rendered: ${(err as Error).message}\n`);
+    }
+  };
+}
 
 function printReport(report: RunReport): void {
   ok(`${report.dry ? "dry run" : "run"} ${report.runId}`);
@@ -142,19 +175,11 @@ export async function cmdBrainRepair(argv: string[]): Promise<number> {
       const dry = flags["dry-run"] === true;
       if (flags["worker"] === true) {
         // The detached worker a session start runs; quiet, never fails.
-        // The board page step is loaded before the worker, which renders
-        // synchronously; the pass itself loads nothing.
-        const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(config);
+        const render = await pageRender(config);
         runRepairWorker({
           configPath: config,
           vault: resolveVault(config),
-          render: () =>
-            void runAutoViewPass({
-              pulse: PULSE_VIEW_OPERATIONS,
-              trigger: "worker",
-              configPath: config,
-              boardPage,
-            }),
+          render,
         });
         return 0;
       }
@@ -171,21 +196,13 @@ export async function cmdBrainRepair(argv: string[]): Promise<number> {
         else printReport(report);
         return 0;
       }
-      // The board page step is loaded before the worker, which renders
-      // synchronously; the pass itself loads nothing.
-      const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(config);
+      const render = await pageRender(config);
       const worker = runRepairWorker({
         configPath: config,
         vault: resolveVault(config),
         costs: ["instant", "background", "agent"],
         ...(rule !== undefined ? { only: rule } : {}),
-        render: () =>
-          void runAutoViewPass({
-            pulse: PULSE_VIEW_OPERATIONS,
-            trigger: "worker",
-            configPath: config,
-            boardPage,
-          }),
+        render,
       });
       if (worker.status !== "ran" || worker.report === undefined) {
         return fail(

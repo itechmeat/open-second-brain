@@ -13,7 +13,7 @@ import { join } from "node:path";
 
 import type { FrontmatterMap } from "../types.ts";
 import { formatFrontmatter } from "../vault.ts";
-import { assertLaneWrite, writeLanePage } from "../store/lane-pages.ts";
+import { assertLaneWrite, withHeldFields, writeLanePage } from "../store/lane-pages.ts";
 import { computeSourceStamp } from "../brain/freshness.ts";
 import { isoDate, isoSecond } from "../brain/time.ts";
 import { resolveSessionScope } from "../text/index.ts";
@@ -156,7 +156,7 @@ export function writeHandoffNote(vault: string, input: WriteHandoffNoteInput): H
   // and control characters `JSON.stringify` alone left to chance. One
   // emitter, so a note this module writes and a note the vault reader
   // parses cannot disagree about quoting.
-  const metadata: FrontmatterMap = {
+  const rendered: FrontmatterMap = {
     session_id: input.sessionId,
     scope,
     agent: input.agent,
@@ -166,6 +166,8 @@ export function writeHandoffNote(vault: string, input: WriteHandoffNoteInput): H
       ? computeSourceStamp(vault, input.sourcePaths)
       : {}),
   };
+  // The stamp is written only when source paths were given.
+  const metadata = withHeldFields(vault, path, rendered, ["source_paths", "source_hashes"]);
   // `overwrite` because both callers re-derive in place: the SessionEnd
   // hook rewrites the day's note and the targeted-recompile executor
   // refreshes an existing one by path. The atomic writer creates the

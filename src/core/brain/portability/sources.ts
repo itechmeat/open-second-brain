@@ -63,9 +63,11 @@ function scanFolder(
   kind: SignalDirKind,
   buckets: Map<string, Bucket>,
   policy: SourceReadPort,
+  keep: ((page: { readonly path: string }) => boolean) | undefined,
 ): void {
   for (const page of policy.memoryFolderPages(vault, folder)) {
     if (!page.name.endsWith(".md")) continue;
+    if (keep !== undefined && !keep(page)) continue;
     let sig;
     try {
       const [meta, body] = page.read();
@@ -97,14 +99,20 @@ function scanFolder(
 
 /**
  * Aggregate the brain's signals into a per-source dashboard. Read-only.
+ * `keep`: whether the reader may read a signal page; a page it refuses
+ * is counted in no row, topic or total. Absent: every page.
  */
-export function aggregateSources(vault: string, policy: SourceReadPort): SourcesReport {
+export function aggregateSources(
+  vault: string,
+  policy: SourceReadPort,
+  keep?: (page: { readonly path: string }) => boolean,
+): SourcesReport {
   // Before the per-page `try` below, which leaves an unreadable page out.
   requirePolicyOperations(policy, SOURCE_READ_MEMBERS, "aggregateSources");
   const buckets = new Map<string, Bucket>();
-  scanFolder(vault, "inbox", "active", buckets, policy);
-  scanFolder(vault, "processed", "processed", buckets, policy);
-  scanFolder(vault, "archived", "archived", buckets, policy);
+  scanFolder(vault, "inbox", "active", buckets, policy, keep);
+  scanFolder(vault, "processed", "processed", buckets, policy, keep);
+  scanFolder(vault, "archived", "archived", buckets, policy, keep);
 
   const sources = [...buckets.values()]
     .map((b) => ({

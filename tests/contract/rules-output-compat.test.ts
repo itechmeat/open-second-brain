@@ -7,6 +7,7 @@
  * result are committed under `tests/fixtures/rules-output/`; this test
  * regenerates them from the same fixture and compares bytes.
  */
+import { PULSE_HOST_FACTS } from "../../src/core/maintenance/pulse-operations.ts";
 import { afterAll, beforeAll, describe, expect, setSystemTime, test } from "bun:test";
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,13 +16,15 @@ import { appendRecord } from "../../src/core/store/appender.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { runViewPass } from "../../src/core/view/render.ts";
-import { claimViewWriter } from "../../src/core/view/writer.ts";
+import { claimViewWriter } from "../helpers/view-writer.ts";
 import { NO_OUTDATED_SERVERS } from "../../src/core/pulse/outdated-marks.ts";
-import type { PulseViewOperations } from "../../src/core/pulse/view-operations.ts";
+import type { ViewPulseOperations } from "../../src/core/view/index.ts";
 import { maskTempRoot } from "../helpers/temp-root-mask.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import { mcpHarness } from "../helpers/in-process-mcp.ts";
 import { runCli } from "../helpers/run-cli.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../helpers/pulse-operations.ts";
 
 const FIXTURE_DIR = join(import.meta.dir, "..", "fixtures", "rules-output");
 const WRITE_FIXTURES = process.env["O2B_WRITE_RULES_OUTPUT"] === "1";
@@ -34,15 +37,18 @@ const DAY = 86_400_000;
 const mkTemp = tempDirs();
 
 /** The pulse operations a render pass needs; the pages of this fixture never use the pulse page. */
-const PULSE_VIEW: PulseViewOperations = {
+const PULSE_VIEW: ViewPulseOperations = {
+  ...VIEW_PULSE,
   renderPage: () => "",
   refreshPage: () => "nothing",
+  viewWriterOf: () => null,
   pageFile: () => null,
   pageLocation: () => null,
   launch: { o2bCommand: () => [], spawnSelfDetached: () => ({ pid: 0 }) },
   servedAddress: () => null,
   outdatedServers: () => NO_OUTDATED_SERVERS,
   boardPage: { load: async () => null },
+  host: PULSE_HOST_FACTS,
 };
 
 interface Fixture {
@@ -419,6 +425,9 @@ function makeFixture(prefix: string): Fixture {
     clock += 1000;
     runViewPass(store, {
       pulse: PULSE_VIEW,
+      board: VIEW_BOARD,
+      rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: viewDir,
       vault: null,
       agent: AGENT,

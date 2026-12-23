@@ -6,6 +6,7 @@
  * extracted structure or reads existing edges, and never calls an LLM.
  */
 
+import { boardStoreSource } from "../../core/maintenance/board-store.ts";
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import { contextRecordOrigin } from "./shared.ts";
@@ -39,12 +40,18 @@ import {
   type ToolDefinition,
   openRulePolicy,
 } from "../tool-contract.ts";
-import { captureItems } from "../../core/board/capture.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
-import { BOARD_NEEDS_PRIVATE, REFUSAL_NEEDS_PRIVATE } from "../../core/board/constants.ts";
+import {
+  BOARD_NEEDS_PRIVATE,
+  openBoard,
+  REFUSAL_NEEDS_PRIVATE,
+  type BoardCaptureGroup,
+} from "../../core/board/index.ts";
 import { boardCallWorkspace, boardHomeDir } from "./board-tools.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { readableAtContextReach } from "./reach-readable.ts";
+import type { BoardStoreSource } from "../../core/board/index.ts";
+import { logEntriesFor, recordReadable, requestRefView } from "./reach-events.ts";
 
 const SUMMARY_TOOL = "brain_session_summary";
 
@@ -241,7 +248,13 @@ const BOARD_SKIPPED_ALREADY_RECORDED = Object.freeze({ skipped: "already-recorde
  * capture right before it writes; never the record origin). The answer's
  * `board` field: the results, or why no card was written.
  */
-function checkpointBoardStep(ctx: ServerContext, sessionId: string, agent: string) {
+function checkpointBoardStep(
+  captureItems: BoardCaptureGroup["captureItems"],
+  ctx: ServerContext,
+  sessionId: string,
+  agent: string,
+  source: BoardStoreSource,
+) {
   return (steps: ReadonlyArray<string>): Readonly<Record<string, unknown>> => {
     const answer = captureItems(
       contextVault(ctx),
@@ -256,7 +269,7 @@ function checkpointBoardStep(ctx: ServerContext, sessionId: string, agent: strin
         homeDir: boardHomeDir(),
         session: sessionId,
         boardHost: BOARD_HOST,
-        ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
+        source,
       },
     );
     if (answer.refused !== null) {
@@ -326,6 +339,7 @@ async function toolBrainSessionCheckpoint(
 
   // Below local reach the board step does not run and nothing of the board is read (L3).
   const local = contextReach(ctx) === TRANSPORT_REACH.local;
+  const boardCapture = await openBoard().capture();
   try {
     const result = saveSessionCheckpoint(
       ctx.vault,
@@ -335,7 +349,18 @@ async function toolBrainSessionCheckpoint(
           ...(await (await import("../rule-claims-operations.ts")).logNoteOperation()),
         },
         platformDirsEnv: processDirsEnv(),
-        ...(local ? { boardStep: checkpointBoardStep(ctx, sessionIdRaw.trim(), agent) } : {}),
+        ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
+        ...(local
+          ? {
+              boardStep: checkpointBoardStep(
+                boardCapture.captureItems,
+                ctx,
+                sessionIdRaw.trim(),
+                agent,
+                await boardStoreSource(ctx.configPath ?? undefined),
+              ),
+            }
+          : {}),
         sessionId: sessionIdRaw.trim(),
         agent,
         signals,
@@ -389,6 +414,7 @@ async function toolBrainIdeaLineage(
     }
     maxDepth = maxDepthRaw;
   }
+  const refs = requestRefView(ctx);
   const { traceIdeaLineage, IdeaLineageError } = await import("../../core/brain/idea-lineage.ts");
   try {
     return serializeLineage(
@@ -400,6 +426,10 @@ async function toolBrainIdeaLineage(
           // A private continuity row is withheld from a remote caller as
           // if it did not exist, as in the session recall tools.
           ...(contextReach(ctx) === TRANSPORT_REACH.local ? {} : { withholdPrivate: true }),
+          // So is a preference it may not read, and a log event naming one.
+          ...(refs.filtersNothing
+            ? {}
+            : { ...logEntriesFor(refs), recordReadable: (id: string) => recordReadable(refs, id) }),
         },
       ),
     );

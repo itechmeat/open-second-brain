@@ -9,11 +9,17 @@ import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import { processDirsEnv } from "../runtime/platform-dirs.ts";
+import { requireMembers } from "../paths/index.ts";
 import { MOVE_INTO_VAULT_COMMAND, STORE_VAULT_DIR } from "../store/constants.ts";
 import { readRelocationMarker, relocationUnavailableReason } from "../store/relocation-target.ts";
 import { defaultStoreRoot, storesStateDir } from "../store/store-paths.ts";
-import { lateWritesPending, pendingRelocation } from "../store/store-relocation.ts";
+import {
+  lateWritesPending,
+  pendingRelocation,
+  RELOCATION_MEMBERS,
+  type RelocationPlace,
+} from "../store/store-relocation.ts";
+import type { StatePlace } from "./place.ts";
 
 /** The flag that runs only the carry of late writes. */
 export const MOVE_INTO_VAULT_CARRY_COMMAND = `${MOVE_INTO_VAULT_COMMAND} --carry`;
@@ -40,14 +46,16 @@ export interface RelocationState {
   readonly at: string;
 }
 
-export function relocationStatePath(): string {
-  return join(storesStateDir(processDirsEnv()), RELOCATION_STATE_FILE);
+export function relocationStatePath(at: StatePlace): string {
+  requireMembers(at, ["dirs"], "the record of the store's move");
+  return join(storesStateDir(at.dirs), RELOCATION_STATE_FILE);
 }
 
 /** The record, or null when there is none (or it cannot be read). */
-export function readRelocationState(): RelocationState | null {
+export function readRelocationState(at: StatePlace): RelocationState | null {
+  const path = relocationStatePath(at);
   try {
-    const parsed = JSON.parse(readFileSync(relocationStatePath(), "utf8")) as RelocationState;
+    const parsed = JSON.parse(readFileSync(path, "utf8")) as RelocationState;
     if (
       (parsed.kind === "refused" || parsed.kind === "failed" || parsed.kind === "carry-failed") &&
       typeof parsed.reason === "string"
@@ -60,9 +68,9 @@ export function readRelocationState(): RelocationState | null {
   }
 }
 
-export function writeRelocationState(state: RelocationState): void {
+export function writeRelocationState(at: StatePlace, state: RelocationState): void {
+  const path = relocationStatePath(at);
   try {
-    const path = relocationStatePath();
     mkdirSync(dirname(path), { recursive: true });
     atomicWriteFileSync(path, `${JSON.stringify(state, null, 2)}\n`);
   } catch {
@@ -71,11 +79,14 @@ export function writeRelocationState(state: RelocationState): void {
 }
 
 /** Drop the record when it is of one of `kinds` (a later run settled it). */
-export function clearRelocationState(kinds: ReadonlyArray<RelocationState["kind"]>): void {
-  const state = readRelocationState();
+export function clearRelocationState(
+  at: StatePlace,
+  kinds: ReadonlyArray<RelocationState["kind"]>,
+): void {
+  const state = readRelocationState(at);
   if (state === null || !kinds.includes(state.kind)) return;
   try {
-    rmSync(relocationStatePath(), { force: true });
+    rmSync(relocationStatePath(at), { force: true });
   } catch {
     // left for the next run
   }
@@ -137,9 +148,10 @@ export function lateWritesText(from: string, last: RelocationState | null): stri
  * `stat`s and one small read); a walk of this device's folders in the old
  * root after a move. Never throws.
  */
-export function relocationSurface(configPath?: string): RelocationSurface | null {
+export function relocationSurface(at: RelocationPlace): RelocationSurface | null {
+  requireMembers(at, RELOCATION_MEMBERS, "the line about the store's move");
   try {
-    const from = defaultStoreRoot(processDirsEnv());
+    const from = defaultStoreRoot(at.dirs);
     const read = readRelocationMarker(from);
     if (read.kind === "unreadable") {
       return {
@@ -154,8 +166,8 @@ export function relocationSurface(configPath?: string): RelocationSurface | null
         command: null,
       };
     }
-    const pending = pendingRelocation(configPath);
-    const last = readRelocationState();
+    const pending = pendingRelocation(at);
+    const last = readRelocationState(at);
     if (pending !== null) {
       return {
         code: "store_outside_vault",
@@ -165,7 +177,7 @@ export function relocationSurface(configPath?: string): RelocationSurface | null
         command: MOVE_INTO_VAULT_COMMAND,
       };
     }
-    if (read.kind === "valid" && lateWritesPending(configPath)) {
+    if (read.kind === "valid" && lateWritesPending(at)) {
       return {
         code: "store_late_writes",
         text: lateWritesText(from, last),

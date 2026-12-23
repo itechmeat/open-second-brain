@@ -24,6 +24,7 @@
  * {@link GATED_IMPORT_WAIT_MS}.
  */
 
+import { requirePreferenceBodies, type PreferenceBodies } from "./destinations.ts";
 import { dirname, join } from "node:path";
 
 import { mkdirSync } from "node:fs";
@@ -32,7 +33,7 @@ import { resolveLockWaitBudgetMs } from "../brain/sync-lockfile.ts";
 import { acquireProcessLock } from "../store/process-lock.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { convertPass, dualWritePool, type ConvertHooks } from "./convert.ts";
-import { loadJournalAndUnmarked, migrationDir } from "./journal.ts";
+import { closeRunRecords, loadJournalAndUnmarked, migrationDir } from "./journal.ts";
 import { MigrationScratch, SCRATCH_DIR, sweepDeadScratch } from "./spill-map.ts";
 import { gcHint } from "../store/gc-hint.ts";
 import { journalScopeFor } from "./backup.ts";
@@ -40,6 +41,8 @@ import type { JournalScope } from "./journal-scope.ts";
 import { loadIncrementalReads, saveIncrementalReads } from "./incremental-reads.ts";
 import { legacyDevices } from "./migration-records.ts";
 import { legacyFileStamps, recordImportWatermark } from "./transition-watermark.ts";
+import type { ImportPlace } from "./place.ts";
+import { requireMembers } from "../paths/index.ts";
 
 /** The most passes one transition import takes. */
 const TRANSITION_MAX_PASSES = 20;
@@ -64,6 +67,8 @@ export interface TransitionImportOptions {
    * from an archive, or under a rollback, does not.
    */
   readonly recordWatermark?: boolean;
+  /** For the preference pages it imports. */
+  readonly preferenceText: PreferenceBodies;
   /** Entries a per-item map holds in memory before it moves to disk (`MigrationOptions.spillAt`). */
   readonly spillAt?: number;
 }
@@ -86,14 +91,19 @@ export interface TransitionResult {
 /** Import late legacy writes into the store of a switched machine. */
 export function importLateLegacyWrites(
   vault: string,
+  at: ImportPlace,
   store: StoreHandle,
   agent: string,
   vaultId: string | null,
-  options: TransitionImportOptions = {},
+  options: TransitionImportOptions,
 ): TransitionResult {
+  // Before the lock, and past every catch that counts an item it cannot read.
+  requirePreferenceBodies(options?.preferenceText, "the import of late legacy writes");
+  requireMembers(at, ["dirs", "pid", "processAlive"], "the import of late legacy writes");
   const dir = migrationDir(store);
-  const release = acquireTransitionImportLock(dir, options.waitMs);
+  const release = acquireTransitionImportLock(dir, at, options.waitMs);
   try {
+    closeRunRecords(dir);
     // `vaultId` is the vault's marker id, read by the caller before the
     // removal moved the marker into its archive with the rest of the tree.
     const scope = journalScopeFor(options.identityOf ?? vault, store.device, dir, vaultId);
@@ -102,10 +112,11 @@ export function importLateLegacyWrites(
     // (`spill-map.ts`), so one late write costs no memory per item.
     const scratch = new MigrationScratch(
       dir,
+      at,
       options.spillAt !== undefined ? { spillAt: options.spillAt } : {},
     );
     try {
-      return importUnderLock(vault, store, agent, vaultId, dir, scope, options, scratch);
+      return importUnderLock(vault, at, store, agent, vaultId, dir, scope, options, scratch);
     } finally {
       scratch.close();
     }
@@ -124,20 +135,25 @@ const TRANSITION_LOCK = "transition-import";
  * files of processes that are gone are removed first: a killed import's
  * file can be hundreds of megabytes.
  */
-export function acquireTransitionImportLock(dir: string, waitMs?: number): () => void {
+export function acquireTransitionImportLock(
+  dir: string,
+  at: ImportPlace,
+  waitMs?: number,
+): () => void {
   const lockTarget = join(dir, TRANSITION_LOCK);
   mkdirSync(dirname(lockTarget), { recursive: true });
   const release = acquireProcessLock(lockTarget, {
-    budgetMs: waitMs ?? resolveLockWaitBudgetMs(),
+    budgetMs: waitMs ?? resolveLockWaitBudgetMs(at.dirs.env),
     label: "transition import lock",
     remedy: "another import of late legacy writes is running on this machine; retry once it ends",
   });
-  sweepDeadScratch(join(dir, SCRATCH_DIR));
+  sweepDeadScratch(join(dir, SCRATCH_DIR), at);
   return release;
 }
 
 function importUnderLock(
   vault: string,
+  at: ImportPlace,
   store: StoreHandle,
   agent: string,
   vaultId: string | null,
@@ -163,6 +179,7 @@ function importUnderLock(
     journal,
     scope,
     pool: dualWritePool(store, journal, scope, unmarked),
+    preferenceText: options.preferenceText,
     scratch,
     ...(hooks !== undefined ? { hooks } : {}),
     ...(incremental !== undefined ? { incremental } : {}),

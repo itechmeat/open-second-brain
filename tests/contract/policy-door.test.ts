@@ -6,11 +6,12 @@
  * synthetic consumer in a temporary directory.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import ts from "typescript";
 
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
+import { sourceProgram } from "../helpers/source-program.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 setDefaultTimeout(60_000);
@@ -18,7 +19,6 @@ setDefaultTimeout(60_000);
 const mkTemp = tempDirs();
 
 const REPO = resolve(import.meta.dir, "..", "..");
-const TSCONFIG = join(REPO, "tsconfig.json");
 const DOOR = join(REPO, "src", "core", "brain", "policy", "index.ts");
 
 interface Forwarded {
@@ -32,13 +32,19 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     values: ["openPolicy"],
     types: [
       "PolicyBindingGroup",
+      "PolicyBoardSettingsGroup",
       "PolicyCheckpointGroup",
+      "PolicyDiagnosticSettingsGroup",
+      "PolicyDiagnosticSignalsGroup",
       "PolicyContext",
       "PolicyGroupName",
       "PolicyGroupsOf",
       "PolicyHandle",
       "PolicyScopeGroup",
       "PolicySettingReadsGroup",
+      "PolicySettingsImportGroup",
+      "PolicyDreamSettingsGroup",
+      "PolicyUpkeepSettingsGroup",
       "RulePolicyPort",
     ],
   },
@@ -70,7 +76,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     types: ["BrainSettingView", "BrainSettingWrite"],
   },
   "./protect.ts": { values: [], types: ["ProtectCompute", "UnprotectResult"] },
-  "./signals/consent.ts": { values: [], types: ["LaneConsentVerdict"] },
+  "./signals/consent.ts": { values: [], types: ["LaneConsentVerdict", "RepairConsent"] },
   "./vault-scope/defaults.ts": { values: [], types: ["VaultPathRule", "VaultScopeRules"] },
   "./vault-scope/index.ts": { values: [], types: ["InspectResult", "VaultScope"] },
   "./write-gate.ts": { values: [], types: ["ReviewLane"] },
@@ -81,7 +87,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
 };
 
 const VALUE_COUNT = 9;
-const TYPE_COUNT = 31;
+const TYPE_COUNT = 38;
 
 /** A name an inner file of the module exports and the door keeps out. */
 const PRIVATE_NAME = "loadPermissionsDocument";
@@ -117,7 +123,9 @@ const GROUPS: Readonly<Record<string, ReadonlyArray<string>>> = {
     "resolveLinkGraph",
     "resolveSettingName",
     "setBrainSetting",
+    "setBrainSettingAt",
     "unsetBrainSetting",
+    "unsetBrainSettingAt",
     "writeSharedSettingEntries",
   ],
   permissions: [
@@ -147,6 +155,7 @@ const GROUPS: Readonly<Record<string, ReadonlyArray<string>>> = {
     "resolveVaultScope",
     "resolveVaultScopeAt",
     "walkVaultScope",
+    "walkVaultScopePaths",
   ],
   binding: [
     "GovernedPathWriteRefusedError",
@@ -155,8 +164,72 @@ const GROUPS: Readonly<Record<string, ReadonlyArray<string>>> = {
     "resolveWriteBinding",
     "writeBindingAdmits",
   ],
-  settingReads: ["loadIntegrityConfigSafe", "readBrainSettingsFromStore", "readSettingsInStore"],
+  settingReads: [
+    "loadBrainConfig",
+    "loadInstallBlockSafe",
+    "loadIntegrityConfigSafe",
+    "readBrainSettingsFromStore",
+    "readSettingsInStore",
+  ],
+  settingsImport: [
+    "BRAIN_YAML_KEYS",
+    "DEFAULT_BRAIN_CONFIG",
+    "PERMISSIONS_DOCUMENT_REL",
+    "PERMISSIONS_DOCUMENT_SETTING",
+    "brainConfigKey",
+    "brainKeyHome",
+    "legacyPermissionsConflict",
+    "storedPermissionsText",
+  ],
   checkpoint: ["throwIfAborted"],
+  dreamSettings: ["loadBrainConfig", "resolveGuardrails"],
+  boardSettings: [
+    "BrainSettingError",
+    "setBrainSetting",
+    "storeSettingEntriesPrivate",
+    "unsetBrainSetting",
+    "writeStoreSettingEntries",
+  ],
+  upkeepSettings: [
+    "BRAIN_STORAGE_DEFAULTS",
+    "KeyIndexCollector",
+    "MachineConfigUnreadableError",
+    "STORE_SETTINGS_SOURCE",
+    "capOutput",
+    "loadBrainConfig",
+    "loadBrainConfigDetailedAt",
+    "loadMaintenanceConfigSafe",
+    "loadStorageConfigSafe",
+    "parseStorageBlock",
+    "readRawBrainSettingsFromStore",
+    "readSettingsInStore",
+    "resolveHealth",
+    "resolveStorage",
+  ],
+  diagnosticSettings: [
+    "BRAIN_SESSION_PAYLOAD_DEFAULTS",
+    "INJECT_BUDGET_CHARS_DEFAULT",
+    "PERMISSIONS_DOCUMENT_REL",
+    "PERMISSIONS_SETTING_LABEL",
+    "PermissionsDocumentError",
+    "STORE_SETTINGS_SOURCE",
+    "brainConfigExists",
+    "denyRulesOutside",
+    "loadBrainConfig",
+    "loadBrainConfigDetailedAt",
+    "loadPermissionsDocument",
+    "loadPermissionsDocumentForAt",
+    "readSettingsInStore",
+    "resolveEmbeddingSunsetDeclaration",
+    "resolveHealth",
+    "resolveLessonsPromotionScopes",
+    "resolveSessionPayloadPolicy",
+    "resolveStorage",
+    "resolveVaultScopeAt",
+    "storedPermissionsText",
+    "walkVaultScopeAt",
+  ],
+  diagnosticSignals: ["REPAIR_CODE", "resolveSignal"],
 };
 
 interface DoorStatements extends Forwarded {
@@ -188,11 +261,6 @@ function doorStatements(path: string): DoorStatements {
   return { values, types, origin };
 }
 
-function compilerOptions(): ts.CompilerOptions {
-  const config = ts.readConfigFile(TSCONFIG, ts.sys.readFile);
-  return ts.parseJsonConfigFileContent(config.config, ts.sys, REPO, undefined, TSCONFIG).options;
-}
-
 const MISSING_EXPORT = [2305, 2724];
 const doorSpecifier = JSON.stringify(DOOR);
 
@@ -218,7 +286,7 @@ function compileCases(): Map<string, number[]> {
     writeFileSync(file, `${c.source}\n`);
     return file;
   });
-  const program = ts.createProgram(files, compilerOptions());
+  const program = sourceProgram(files);
   const codes = new Map<string, number[]>();
   for (const [index, file] of files.entries()) {
     const sourceFile = program.getSourceFile(file);
@@ -235,7 +303,7 @@ function compileCases(): Map<string, number[]> {
 }
 
 describe("the door of core/brain/policy", () => {
-  test("the inventory holds 9 values and 29 types", () => {
+  test(`the inventory holds ${VALUE_COUNT} values and ${TYPE_COUNT} types`, () => {
     expect([expectedValues.length, expectedTypes.length]).toEqual([VALUE_COUNT, TYPE_COUNT]);
   });
 
@@ -277,7 +345,7 @@ describe("the door of core/brain/policy", () => {
   });
 
   test("every type name is a type only, and every value statement carries a value", () => {
-    const program = ts.createProgram([DOOR], compilerOptions());
+    const program = sourceProgram([DOOR]);
     const checker = program.getTypeChecker();
     const symbol = checker.getSymbolAtLocation(program.getSourceFile(DOOR)!)!;
     const meanings = new Map<string, ts.SymbolFlags>();
@@ -314,7 +382,130 @@ describe("the door of core/brain/policy", () => {
     }
   });
 
-  test("the handle has nine promise groups, close and the exact group members", async () => {
+  test("the members of the read groups answer as the functions of their owners do", async () => {
+    const dir = mkTemp("o2b-policy-door-reads-");
+    const [vault, configPath] = [join(dir, "vault"), join(dir, "config.yaml")];
+    mkdirSync(join(vault, "Brain"), { recursive: true });
+    writeFileSync(configPath, `vault: ${JSON.stringify(vault)}\n`);
+    const settings =
+      'schema_version: 1\nstorage:\n  warn_percent: 61\nmaintenance:\n  window: "1-5"\n';
+    writeFileSync(join(vault, "Brain", "_brain.yaml"), settings);
+    const root = join(REPO, "src", "core", "brain", "policy");
+    const [load, source, keys, storage, health, safeguard, active, sessions, embeddings] =
+      await Promise.all(
+        [
+          "load.ts",
+          "settings-source.ts",
+          "key-index.ts",
+          "blocks/storage.ts",
+          "blocks/health.ts",
+          "safeguard.ts",
+          "blocks/active.ts",
+          "blocks/sessions.ts",
+          "blocks/embeddings.ts",
+        ].map((file) => import(join(root, file))),
+      );
+    const [stored, document, legacy, lessons, codes, registry, scope] = await Promise.all(
+      [
+        "permissions/document-source.ts",
+        "permissions/document.ts",
+        "permissions/legacy-conflict.ts",
+        "blocks/lessons.ts",
+        "signals/codes.ts",
+        "signals/registry.ts",
+        "vault-scope/index.ts",
+      ].map((file) => import(join(root, file))),
+    );
+    const owners: Readonly<Record<string, unknown>> = {
+      ...load,
+      ...source,
+      ...keys,
+      ...storage,
+      ...health,
+      ...safeguard,
+      ...active,
+      ...sessions,
+      ...embeddings,
+      ...stored,
+      ...document,
+      ...legacy,
+      ...lessons,
+      ...codes,
+      ...registry,
+      ...scope,
+      loadBrainConfigDetailedAt: load.loadBrainConfigDetailed,
+      readSettingsInStore: load.brainSettingsFromStore,
+      loadPermissionsDocumentForAt: stored.loadPermissionsDocumentFor,
+      resolveVaultScopeAt: scope.resolveVaultScope,
+      walkVaultScopeAt: scope.walkVaultScope,
+    };
+    const config = load.loadBrainConfig(vault, configPath);
+    const calls: Readonly<Record<string, ReadonlyArray<unknown>>> = {
+      brainConfigExists: [vault, configPath],
+      capOutput: ["abcdef", 3],
+      denyRulesOutside: [null, null, () => {}],
+      loadBrainConfig: [vault, configPath],
+      loadBrainConfigDetailedAt: [vault, configPath],
+      loadMaintenanceConfigSafe: [vault, configPath],
+      loadPermissionsDocument: [vault, () => {}],
+      loadPermissionsDocumentForAt: [vault, configPath, () => {}],
+      loadStorageConfigSafe: [vault, configPath],
+      parseStorageBlock: [
+        {
+          obj: { storage: { warn_percent: 7 } },
+          source: "s",
+          warnings: [],
+          keys: new keys.KeyIndexCollector(),
+        },
+      ],
+      readRawBrainSettingsFromStore: [{ configPath }],
+      readSettingsInStore: [vault, configPath],
+      resolveEmbeddingSunsetDeclaration: [config],
+      resolveHealth: [config],
+      resolveLessonsPromotionScopes: [configPath, {}],
+      resolveSessionPayloadPolicy: [config],
+      resolveSignal: ["no-such-code"],
+      resolveStorage: [config],
+      resolveVaultScopeAt: [vault, configPath],
+      storedPermissionsText: [configPath],
+      walkVaultScopeAt: [vault, scope.resolveVaultScope(vault, configPath)],
+    };
+    const answer = (fn: unknown, args: ReadonlyArray<unknown>): unknown => {
+      try {
+        const value = (fn as (...a: ReadonlyArray<unknown>) => unknown)(...args);
+        return {
+          value:
+            value instanceof Object && Symbol.iterator in value
+              ? [...(value as Iterable<unknown>)]
+              : value,
+        };
+      } catch (err) {
+        return { refused: [(err as Error).name, (err as Error).message] };
+      }
+    };
+    const handle = openPolicy({ vault: null, configPath: "unused" });
+    const called = new Set<string>();
+    for (const group of [
+      await handle.upkeepSettings(),
+      await handle.diagnosticSettings(),
+      await handle.diagnosticSignals(),
+    ]) {
+      for (const [name, member] of Object.entries(group)) {
+        const owner = owners[name];
+        expect([name, owner === undefined]).toEqual([name, false]);
+        if (calls[name] === undefined) expect([name, member === owner]).toEqual([name, true]);
+        else {
+          called.add(name);
+          expect([name, answer(member, calls[name])]).toEqual([name, answer(owner, calls[name])]);
+        }
+      }
+    }
+    expect([...called].toSorted()).toEqual(Object.keys(calls).toSorted());
+    expect((await handle.upkeepSettings()).resolveStorage(config).warn_percent).toBe(61);
+    handle.close();
+  });
+
+  test("the handle has thirteen promise groups, close and the exact group members", async () => {
     const handle = openPolicy({ vault: null, configPath: "/nonexistent/config.yaml" });
     expect(sorted(Object.keys(handle))).toEqual(
       sorted([
@@ -326,7 +517,13 @@ describe("the door of core/brain/policy", () => {
         "scope",
         "binding",
         "settingReads",
+        "settingsImport",
         "checkpoint",
+        "dreamSettings",
+        "boardSettings",
+        "upkeepSettings",
+        "diagnosticSettings",
+        "diagnosticSignals",
         "rulePolicy",
         "groups",
         "close",
@@ -356,5 +553,24 @@ describe("the door of core/brain/policy", () => {
     ).toBe("defaults");
     handle.close();
     await expect(handle.groups("scope")).rejects.toThrow(/closed/);
+  });
+
+  test("the setting reads answer what the settings file declares and refuse one with an invalid value", async () => {
+    const reads = await openPolicy({ vault: null, configPath: "unused" }).groups("settingReads");
+    const vault = mkTemp("o2b-policy-door-reads-");
+    const config = join(vault, "config.yaml");
+    writeFileSync(config, `vault: "${vault}"\n`);
+    expect(reads.loadInstallBlockSafe(vault, config)).toBeUndefined();
+    expect(reads.loadBrainConfig(vault, config)).not.toHaveProperty("install");
+
+    mkdirSync(join(vault, "Brain"));
+    const settings = join(vault, "Brain", "_brain.yaml");
+    writeFileSync(settings, "schema_version: 1\ninstall:\n  hook_timeout_seconds: 25\n");
+    expect(reads.loadInstallBlockSafe(vault, config)).toEqual({ hook_timeout_seconds: 25 });
+    expect(reads.loadBrainConfig(vault, config).install).toEqual({ hook_timeout_seconds: 25 });
+
+    writeFileSync(settings, "schema_version: 1\ninstall:\n  hook_timeout_seconds: 0\n");
+    expect(() => reads.loadInstallBlockSafe(vault, config)).toThrow(/hook_timeout_seconds/);
+    expect(() => reads.loadBrainConfig(vault, config)).toThrow(/hook_timeout_seconds/);
   });
 });

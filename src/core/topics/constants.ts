@@ -11,6 +11,7 @@
 
 /** The stream every topic record is written to. */
 export const TOPIC_STREAM = "topics" as const;
+export type TopicStream = typeof TOPIC_STREAM;
 
 export const TOPIC_CREATE_KIND = "topic-create";
 export const TOPIC_RENAME_KIND = "topic-rename";
@@ -22,6 +23,7 @@ export const TOPIC_QUESTION_RESOLVED_KIND = "question-resolved";
 export const TOPIC_LOG_KIND = "log-entry";
 export const TOPIC_MILESTONE_KIND = "milestone";
 export const TOPIC_MILESTONE_DONE_KIND = "milestone-done";
+export type TopicMilestoneDoneKind = typeof TOPIC_MILESTONE_DONE_KIND;
 export const TOPIC_ASSIGN_KIND = "assign";
 export const TOPIC_UNASSIGN_KIND = "unassign";
 export const TOPIC_MERGE_KIND = "merge";
@@ -206,3 +208,33 @@ export const RESERVED_DEVICE_NAME_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?
 
 /** The fence origin of topic text below local reach. */
 export const TOPIC_TEXT_ORIGIN = "stored text: agent-authored (topic records)";
+
+/** What `brain_topic` and `o2b topic` can be asked to do; a schema reads the list at load. */
+export const TOPIC_ACTIONS = Object.freeze([
+  "list",
+  "show",
+  "review",
+  "create",
+  "rename",
+  "status",
+  "goal",
+  "assign",
+  "unassign",
+  "merge",
+  "split",
+  "link",
+  "archive",
+  "undo",
+  "record",
+] as const);
+export type TopicAction = (typeof TOPIC_ACTIONS)[number];
+
+/** The kinds `record` writes. */
+export const TOPIC_RECORD_ACTION_KINDS = Object.freeze([
+  "decision",
+  "open-question",
+  "log-entry",
+  "milestone",
+  "question-resolved",
+  "milestone-done",
+] as const);

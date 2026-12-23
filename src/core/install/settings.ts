@@ -45,7 +45,8 @@
  * RUNNING server (`src/core/config.ts`), which is exactly the per-process
  * act it is good for.
  *
- * An UNREADABLE `_brain.yaml` refuses. {@link loadInstallBlockSafe}
+ * An UNREADABLE `_brain.yaml` refuses. The read the caller supplies
+ * (`loadInstallBlockSafe` of the policy module)
  * raises a {@link BrainConfigError} naming the parse failure and the
  * file, and nothing here catches it: an absent config is a vault with no
  * settings to contradict, but a malformed one is settings that exist and
@@ -57,17 +58,17 @@
  */
 
 import { discoverConfig, resolveDefaultConfigPath } from "../config.ts";
-import { loadInstallBlockSafe } from "../brain/policy/load.ts";
 import {
+  requirePolicyOperations,
   BRAIN_INSTALL_DEFAULTS,
   INSTALL_HOOK_TIMEOUT_SECONDS_MAX,
   INSTALL_HOOK_TIMEOUT_SECONDS_MIN,
   INSTALL_TOOL_PROFILE_NAMES,
-} from "../brain/policy/blocks/install.ts";
+} from "../paths/index.ts";
 import { RUNTIME_FACTS, type InstallTargetId } from "../runtime/host-facts.ts";
 import { CONFIG_ORIGIN, parseInteger, type ConfigOrigin } from "../validate.ts";
 import type { BrainInstallConfig } from "../brain/types.ts";
-import type { InstallEnv } from "./types.ts";
+import type { InstallBlockReader, InstallEnv } from "./types.ts";
 
 /** Machine-local `config.yaml` key for the generated hook entry timeout. */
 export const INSTALL_HOOK_TIMEOUT_CONFIG_KEY = "install_hook_timeout_seconds";
@@ -93,6 +94,8 @@ export interface InstallSettingsSource {
   readonly vault: string;
   /** The machine-local `config.yaml`. */
   readonly configPath: string;
+  /** The read of the vault tier, from the caller of the run. */
+  readonly loadInstallBlockSafe?: InstallBlockReader;
 }
 
 /** A resolved install setting and the layer that produced it. */
@@ -132,6 +135,9 @@ export function installSettingsSource(env: InstallEnv): InstallSettingsSource {
       home: env.home,
       env: env.env,
     }),
+    ...(env.loadInstallBlockSafe === undefined
+      ? {}
+      : { loadInstallBlockSafe: env.loadInstallBlockSafe }),
   };
 }
 
@@ -152,8 +158,11 @@ function resolveLayered<T>(
   parse: (raw: string, field: string) => T,
   fallback: T,
 ): ResolvedInstallSetting<T> {
+  // Named before the first read: every payload and hook limit passes here
+  // while a plan is built, so nothing has been written yet.
+  requirePolicyOperations(source, ["loadInstallBlockSafe"], "an install setting");
   // Raises on an unreadable `_brain.yaml`; absent yields `undefined`.
-  const block = loadInstallBlockSafe(source.vault, source.configPath);
+  const block = source.loadInstallBlockSafe!(source.vault, source.configPath);
   const declared = block === undefined ? undefined : fromVault(block);
   if (declared !== undefined) {
     return { value: declared, origin: CONFIG_ORIGIN.vaultConfig };

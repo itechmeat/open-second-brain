@@ -1,3 +1,4 @@
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * v0.10.16: `DigestJson` gains optional `trust_verdict` plus
@@ -13,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { DigestJson } from "../../../src/core/delivery/digest.ts";
-import { renderDigest } from "../../../src/core/delivery/digest.ts";
+import { renderDigest } from "../../helpers/topic-review.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { storePagesIn } from "../../../src/core/rules/memory-pages.ts";
 
@@ -32,7 +33,7 @@ describe("DigestJson trust-layer atoms", () => {
   test("clean vault: trust_verdict absent, counts zero", () => {
     const result = renderDigest(
       vault,
-      { policy: testRulePolicy, storePagesIn, format: "json" },
+      { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, format: "json" },
       defaultConfigPath(),
     );
     const payload = JSON.parse(result.content) as DigestJson;
@@ -44,7 +45,7 @@ describe("DigestJson trust-layer atoms", () => {
   test("markdown digest still renders without trust fields", () => {
     const result = renderDigest(
       vault,
-      { policy: testRulePolicy, storePagesIn, format: "markdown" },
+      { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, format: "markdown" },
       defaultConfigPath(),
     );
     expect(typeof result.content).toBe("string");

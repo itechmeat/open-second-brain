@@ -11,7 +11,7 @@
  *    size and the command that clears it, and that command (the removal)
  *    clears it although the cohort no longer matters: the tree is gone.
  */
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -21,6 +21,7 @@ import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { LEGACY_LOCAL_FILES_LEFT_CODE } from "../../../src/core/brain/doctor/migration-check.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
+import { describeBytes } from "../../../src/core/store-migration/sizes.ts";
 import { readMigrationBackup } from "../../../src/core/store-migration/backup.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import { MIGRATION_STREAM } from "../../../src/core/store-migration/migration-records.ts";
@@ -43,6 +44,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -133,7 +135,7 @@ describe("the report of a removal", () => {
       [...removed.skipped].toSorted(),
     );
     expect(removed.skipped_bytes).toBe(removed.skipped_sizes.reduce((n, s) => n + s.bytes, 0));
-    const text = removedLines(removed).join("\n");
+    const text = removedLines(removed, { describeBytes }).join("\n");
     expect(text).not.toContain("nothing was deleted");
     expect(text).toContain(`Deleted ${removed.skipped.length} rebuildable file(s)`);
     expect(text).toContain(".open-second-brain/brain.sqlite (");
@@ -163,6 +165,7 @@ describe("a machine whose tree left by sync", () => {
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
           configPath: defaultConfigPath(),
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -183,6 +186,7 @@ describe("a machine whose tree left by sync", () => {
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
           configPath: defaultConfigPath(),
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -211,10 +215,12 @@ describe("a machine whose tree left by sync", () => {
     expect(removed.moved).toEqual([".open-second-brain"]);
     expect(removed.skipped).toContain(".open-second-brain/brain.sqlite");
     expect(existsSync(join(b.vault, ".open-second-brain"))).toBe(false);
-    expect(removedLines(removed)[0]).toContain("The legacy tree had already left the vault");
+    expect(removedLines(removed, { describeBytes })[0]).toContain(
+      "The legacy tree had already left the vault",
+    );
     // The cohort as it stands, on this machine too: both switched, the
     // one retired by hand named as such (it used to read "switched: dev-a").
-    const text = removedLines(removed).join("\n");
+    const text = removedLines(removed, { describeBytes }).join("\n");
     expect(text).toContain("switched: dev-a, dev-b");
     expect(text).toContain("retired by hand: dev-c");
     expect(
@@ -227,6 +233,7 @@ describe("a machine whose tree left by sync", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
+            host: diagnosticHost,
             configPath: defaultConfigPath(),
             env: process.env,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -248,13 +255,13 @@ describe("a machine whose tree left by sync", () => {
     expect(removed.tree_already_left).toBe(true);
     expect(removed.retired_by_silence.map((d) => d.device)).toEqual(["dev-c"]);
     expect(removed.silence_threshold_days).toBe(10);
-    const text = removedLines(removed).join("\n");
+    const text = removedLines(removed, { describeBytes }).join("\n");
     expect(text).toContain("switched: dev-a, dev-b");
     expect(text).toContain("retired by silence (no evidence of life for more than 10 days");
     expect(text).toContain("dev-c (last evidence 2026-09-01)");
     expect(text).not.toContain("retired by hand");
   });
-  test("with nothing of the tree left, the removal succeeds and names the cohort as a removal does", () => {
+  test("with nothing of the tree left, the removal succeeds and names the cohort as a removal does", async () => {
     const { b } = treeLeftOnBoth("silence");
     // The deletion took this machine's leftover folder too (rsync --delete).
     rmSync(join(b.vault, ".open-second-brain"), { recursive: true, force: true });
@@ -275,7 +282,7 @@ describe("a machine whose tree left by sync", () => {
     };
     let code: number;
     try {
-      code = runRemoveLegacy(b.vault, process.env["OPEN_SECOND_BRAIN_CONFIG"]!, false, false);
+      code = await runRemoveLegacy(b.vault, process.env["OPEN_SECOND_BRAIN_CONFIG"]!, false, false);
     } finally {
       (process.stdout as unknown as { write: typeof realWrite }).write = realWrite;
     }

@@ -44,9 +44,16 @@ import {
 } from "node:fs";
 import { dirname, resolve } from "node:path";
 
+import {
+  SECRET_STORE_KEYFILE_MISSING_CODE,
+  SECRET_STORE_LOCKED_CODE,
+  SECRET_STORE_PASSPHRASE_ENV,
+  SecretStoreKeyfileMissingError,
+  SecretStoreLockedError,
+} from "../../paths/index.ts";
 import { atomicWriteText, renameWithRetry } from "../../fs-atomic.ts";
 import { type EncryptedValue, decryptValue, encryptValue } from "./value-cipher.ts";
-import { requireOwnerProtection, type OwnerProtection } from "./owner-protection.ts";
+import { requireOwnerProtection, type OwnerProtection } from "../../paths/index.ts";
 
 /** Envelope schema version. Bumped only on an incompatible field change. */
 export const KEYFILE_ENVELOPE_SCHEMA_VERSION = 1;
@@ -167,84 +174,16 @@ export class SecretEnvelopeError extends Error {
   }
 }
 
-/** Stable code every locked-store refusal carries. */
-export const SECRET_STORE_LOCKED_CODE = "secret_store_locked";
-
-/**
- * The environment variable a non-interactive host (the MCP server, a
- * cron-driven CLI) sets to hand the store its passphrase: the FIRST
- * key-bearing operation that meets the wrapped keyfile unwraps with it,
- * holds the DEK for the process, and DELETES the variable, so the
- * passphrase never lingers in the environment nor rides into a child
- * process. The value is consumed once per process whether or not it
- * unwraps.
- */
-export const SECRET_STORE_PASSPHRASE_ENV = "OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE";
-
-/**
- * A key-bearing operation met a wrapped keyfile and this process holds no
- * unlocked key for it. The remedy is one of: give the passphrase to the
- * key-bearing command itself (`--passphrase-from-env` or stdin - the
- * key-bearing verbs ingest it), set
- * {@link SECRET_STORE_PASSPHRASE_ENV} for a non-interactive host such as
- * the MCP server (read once at the first key operation, then dropped),
- * run the unlock op for this process, or unwrap the store back to a raw
- * keyfile.
- *
- * The MESSAGE is path-free by construction: the prose travels into model
- * context through consumers that surface error text verbatim (a config
- * probe's error list, a search refusal, a CLI catch), and the keyfile
- * path under the vault is exactly what `src/core/runtime/vault-path-field.ts`
- * degrades to keep out. The structured `keyPath` field stays for the
- * callers that legitimately name the file.
- */
-export class SecretStoreLockedError extends Error {
-  readonly code = SECRET_STORE_LOCKED_CODE;
-  readonly keyPath: string;
-
-  constructor(keyPath: string) {
-    super(
-      `the secret store is locked (the keyfile is passphrase-wrapped): pass the ` +
-        `passphrase to this command via --passphrase-from-env or stdin, or set ` +
-        `${SECRET_STORE_PASSPHRASE_ENV} for this process (a non-interactive host such ` +
-        `as the MCP server reads it once and drops it), or run ` +
-        `"o2b brain secret unlock" to unlock this process only - the passphrase is ` +
-        `never persisted; "o2b brain secret unwrap" writes the raw keyfile back`,
-    );
-    this.name = "SecretStoreLockedError";
-    this.keyPath = keyPath;
-  }
-}
-
-/** Stable code every missing-keyfile refusal carries. */
-export const SECRET_STORE_KEYFILE_MISSING_CODE = "secret_store_keyfile_missing";
-
-/**
- * A key-bearing read met a store that still holds entries whose keyfile
- * is gone. The sibling state of the locked refusal, and resolved the same
- * way: minting a fresh key over the surviving ciphertext would orphan
- * every stored value silently, with no error naming the mint, so a read
- * refuses by name and only a restored keyfile recovers the store.
- *
- * The MESSAGE is path-free for the same reason the locked refusal's is:
- * the prose travels into model context through consumers that surface
- * error text verbatim (a config probe's error list, a search refusal, a
- * CLI catch). The structured `keyPath` field stays for the callers that
- * legitimately name the file.
- */
-export class SecretStoreKeyfileMissingError extends Error {
-  readonly code = SECRET_STORE_KEYFILE_MISSING_CODE;
-  readonly keyPath: string;
-
-  constructor(keyPath: string) {
-    super(
-      `the secret store's keyfile is missing while the store still holds entries: ` +
-        `refusing to mint a fresh key over them - restore the keyfile to read the stored secrets`,
-    );
-    this.name = "SecretStoreKeyfileMissingError";
-    this.keyPath = keyPath;
-  }
-}
+// The two refusals of a store that cannot be read, their codes and the
+// variable the locked one names are facts of the paths kernel, which code
+// outside custody reads without loading it. One class through both paths.
+export {
+  SECRET_STORE_KEYFILE_MISSING_CODE,
+  SECRET_STORE_LOCKED_CODE,
+  SECRET_STORE_PASSPHRASE_ENV,
+  SecretStoreKeyfileMissingError,
+  SecretStoreLockedError,
+};
 
 // ----- The memory-only unlock holder -----------------------------------------
 

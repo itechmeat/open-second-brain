@@ -15,14 +15,17 @@
  * line of a held shard on this machine, lists and releases it (`store-shard.ts`).
  * `move-into-vault` moves a store that 2.0.0 left outside the vault into
  * the vault's reserved folder, run by a person with the agent sessions
- * closed (`store-move.ts`).
+ * closed (`store-move.ts`). `clock restore` sets this device's saved clock
+ * again when its file is damaged (`store-clock.ts`).
  */
 
+import { openDream } from "../core/dream/index.ts";
 import {
   ConfigReadError,
   resolveAgentName,
   resolveDeviceId,
   resolveVault,
+  machinePlace,
 } from "../core/config.ts";
 import { STORE_PARTITIONS, type StorePartition } from "../core/store/constants.ts";
 import { recordFreshInstallSwitch, type FreshSwitchOutcome } from "../core/store/fresh-switch.ts";
@@ -47,9 +50,10 @@ import {
   StoreRootInsideVaultError,
 } from "../core/store/store-paths.ts";
 import { newUlid } from "../core/store/ulid.ts";
+import { openTopics } from "../core/topics/index.ts";
+import type { ViewWriterRole } from "../core/view/index.ts";
 import { claimViewWriter } from "../core/view/writer.ts";
 import { isStoreOnly } from "../core/store/store-only.ts";
-import { claimDreamOwnerOnCreate } from "../core/dream/owner/create.ts";
 import { CliError, parseFlags } from "./argparse.ts";
 import { sortedReplacer } from "./helpers.ts";
 import { cmdStoreDevice, STORE_DEVICE_USAGE } from "./store-device.ts";
@@ -59,7 +63,8 @@ import { cmdStoreShard, STORE_SHARD_USAGE } from "./store-shard.ts";
 
 const INIT_USAGE =
   "usage: o2b store init [--partitions shared|shared,private] [--config <file>] [--json]";
-const USAGE = `${INIT_USAGE}\n${STORE_PATH_USAGE}\n${STORE_DEVICE_USAGE}\n${STORE_PARTITION_USAGE}\n${STORE_SHARD_USAGE}\n${STORE_MOVE_USAGE}`;
+const CLOCK_USAGE = "usage: o2b store clock restore [--force] [--config <file>] [--json]";
+const USAGE = `${INIT_USAGE}\n${STORE_PATH_USAGE}\n${STORE_DEVICE_USAGE}\n${STORE_PARTITION_USAGE}\n${STORE_SHARD_USAGE}\n${STORE_MOVE_USAGE}\n${CLOCK_USAGE}`;
 
 /** `refused` is an answer (the store exists, or is partial), not a broken argv. */
 const STORE_EXIT = Object.freeze({ ok: 0, refused: 1, usage: 2 } as const);
@@ -85,6 +90,9 @@ export async function handleStoreSubcommand(argv: ReadonlyArray<string>): Promis
     case "move-into-vault":
       // Loaded with its verb: it brings the store migration.
       return (await import("./store-move.ts")).cmdStoreMoveIntoVault(rest);
+    case "clock":
+      // Loaded for its own verb only: no other store command reads it.
+      return (await import("./store-clock.ts")).cmdStoreClock(rest, CLOCK_USAGE);
     default:
       process.stderr.write(`error: unknown store verb: ${verb}\n${USAGE}\n`);
       return STORE_EXIT.usage;
@@ -119,7 +127,7 @@ function renderResult(result: InitStoreResult): string {
   );
 }
 
-function cmdStoreInit(argv: ReadonlyArray<string>): number {
+async function cmdStoreInit(argv: ReadonlyArray<string>): Promise<number> {
   let partitions: StorePartition[];
   let configPath: string | undefined;
   let json: boolean;
@@ -141,6 +149,9 @@ function cmdStoreInit(argv: ReadonlyArray<string>): number {
     return STORE_EXIT.usage;
   }
 
+  // Loaded before the store is made: nothing loads between its first and last write.
+  const { claimDreamOwnerOnCreate } = await openDream().creation();
+  const viewWriterRole = await openTopics().viewWriter();
   try {
     const { root } = resolveConfiguredStoreRoot(configPath);
     const result = initStoreEngine(
@@ -152,13 +163,13 @@ function cmdStoreInit(argv: ReadonlyArray<string>): number {
     // claim is a no-op once a writer is known.
     const viewWriter =
       result.status === "created" || result.created.includes("shared")
-        ? claimOnCreate(root, result.partitions, configPath)
+        ? claimOnCreate(root, result.partitions, configPath, viewWriterRole)
         : null;
     // The dream owner is claimed by the same run, for a new brain only: a
     // vault that still holds a legacy tree is an existing brain (design D5).
     const dreamOwner =
       viewWriter !== null && result.partitions.includes("shared") && isNewBrain(configPath)
-        ? claimDreamOwnerOnCreate(root, configPath)
+        ? claimDreamOwnerOnCreate(root, machinePlace(configPath))
         : null;
     const freshSwitch = recordFreshSwitch(configPath);
     const lines = [renderResult(result)];
@@ -245,6 +256,7 @@ function claimOnCreate(
   root: string,
   partitions: ReadonlyArray<StorePartition>,
   configPath: string | undefined,
+  role: ViewWriterRole,
 ): { claimed: boolean; device: string | null; message: string } {
   // The claim is a settings record, and settings live in `shared`.
   if (!partitions.includes("shared")) {
@@ -275,7 +287,7 @@ function claimOnCreate(
       nextRecordId: (physicalMs) => newUlid(physicalMs),
     });
     try {
-      const claim = claimViewWriter(store, { agent: resolveAgentName(configPath) });
+      const claim = claimViewWriter(store, { agent: resolveAgentName(configPath), role });
       return claim.claimed
         ? { claimed: true, device, message: `This machine (${device}) renders the human view.` }
         : { claimed: false, device, message: `The human view is rendered by ${claim.writer}.` };

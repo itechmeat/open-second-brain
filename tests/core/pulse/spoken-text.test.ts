@@ -27,6 +27,7 @@ import {
   PULSE_STREAM,
   PULSE_TRANSITION_KIND,
 } from "../../../src/core/pulse/constants.ts";
+import { pulseDispatcherHost } from "../../../src/core/runtime/pulse-command.ts";
 import {
   pulseWrite,
   type PulseCaller,
@@ -93,7 +94,8 @@ import { readPulseSnapshot230 } from "./fixtures/snapshot-230-reader.ts";
 import { linesSessionRejection240 } from "./fixtures/lines-record-240-reader.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { commandCalls, commandLine, writeMachineConfig } from "./fixtures/trigger.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_HOST_FACTS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../helpers/pulse-operations.ts";
 
 // ---------------------------------------------------------------------------
 // The rule
@@ -1841,7 +1843,12 @@ describe("the change command's document", () => {
   });
 
   const dispatch = (): Promise<number> =>
-    runPulseDispatcher(commandHandle, { configPath: config, now: Date.now });
+    runPulseDispatcher(commandHandle, {
+      configPath: config,
+      now: Date.now,
+      host: pulseDispatcherHost(),
+      settings: PULSE_HOST_FACTS,
+    });
 
   test("a line change carries the sentence of its write: in the queue and in the document", async () => {
     writeWith({

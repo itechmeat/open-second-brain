@@ -24,7 +24,7 @@ import { lstatSync, type Stats } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { readOwnRegularBytes } from "../../board/regular-file.ts";
+import { readOwnRegularBytes } from "../../fs/index.ts";
 
 /** The schema of the board document. */
 export const PULSE_WEB_SCHEMA = 1;

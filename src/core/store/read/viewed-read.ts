@@ -16,7 +16,7 @@ import {
   visibleInView,
   type StoreReadView,
 } from "./read-view.ts";
-import { scanShard, shardScanGap } from "../reader.ts";
+import { fromCaller, rethrowCaller, scanShard, shardScanGap } from "../reader.ts";
 import { listShards } from "../shard-list.ts";
 import { partitionDir } from "../store-paths.ts";
 import { readStreamRecords, type StreamRead } from "./stream-read.ts";
@@ -98,10 +98,11 @@ export function readStreamViewed(
         shard.path,
         { partitionRoot, ...(offset > 0 ? { offset } : {}) },
         (r) => {
+          const kept = fromCaller(() => keep(r.record));
           if (r.bodyState === "pending") {
             // An input of a later window is left out by its kind alone;
             // any other kept kind may be state the window reads.
-            if (!keep(r.record) || isInputKind(r.record.kind) || seen.has(r.record.id)) return;
+            if (!kept || isInputKind(r.record.kind) || seen.has(r.record.id)) return;
             seen.add(r.record.id);
             skippedPending = true;
             pendingKinds.set(r.record.kind, (pendingKinds.get(r.record.kind) ?? 0) + 1);
@@ -109,13 +110,14 @@ export function readStreamViewed(
             if (typeof sha === "string" && !pendingBlobs.includes(sha)) pendingBlobs.push(sha);
             return;
           }
-          if (!keep(r.record) || isInputRecord(r.record) || seen.has(r.record.id)) return;
+          if (!kept || isInputRecord(r.record) || seen.has(r.record.id)) return;
           seen.add(r.record.id);
           records.push(r.record);
         },
       );
       if (shardScanGap(scan) !== null) unreadable.push(shard.rel);
-    } catch {
+    } catch (err) {
+      rethrowCaller(err);
       unreadable.push(shard.rel);
     }
   }

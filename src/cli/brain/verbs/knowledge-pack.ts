@@ -303,7 +303,9 @@ async function uninstallPack(argv: string[]): Promise<number> {
   }
   if (plan.kept.length > 0) {
     info(`  ${plan.kept.length} entr${plan.kept.length === 1 ? "y" : "ies"} kept:`);
-    for (const k of plan.kept) info(`    - ${k.entry.path} (${k.reason})`);
+    for (const k of plan.kept) {
+      info(`    - ${k.entry.path} (${k.reason})${k.detail === undefined ? "" : `: ${k.detail}`}`);
+    }
   }
   if (plan.snapshotRunId !== null) {
     ok(`  recovery point: snapshot ${plan.snapshotRunId}`);

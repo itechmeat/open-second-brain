@@ -54,7 +54,7 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { HOST_FILE_WRITE, atomicWriteFileSync, readHostFile } from "../../fs-atomic.ts";
 import { codexHome as resolveCodexHome, INSTALL_TARGET_ID } from "../../runtime/host-facts.ts";
 import { hasMcpServers, removeMcpServers, upsertMcpServers } from "../grok-config.ts";
 import type { GrokMcpEntry } from "../grok-config.ts";
@@ -65,11 +65,13 @@ import {
   probeRefutes,
   HOST_PROBE_RESULT,
 } from "../host-probe.ts";
-import { payloadWithRuntimeIdentity } from "../identity.ts";
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../json-merge.ts";
 import { assertManifestWritable, readManifest, recordEntry, removeEntry } from "../manifest.ts";
-import { expectedPayloadFromEnv } from "../payload-equals.ts";
-import { payloadForHost } from "../payload-host.ts";
+import {
+  expectedPayloadFromEnv,
+  payloadForHost,
+  payloadWithRuntimeIdentity,
+} from "../payload-host.ts";
 import { defaultRegistry } from "../registry.ts";
 import {
   InstallError,
@@ -305,7 +307,7 @@ function applyViaFile(
   if (!dryRun) {
     const dir = dirname(path);
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-    atomicWriteFileSync(path, next);
+    atomicWriteFileSync(path, next, HOST_FILE_WRITE);
   }
   stderr.write(`codex: wrote the MCP servers to ${path} (file-fallback mode)\n`);
 }
@@ -316,10 +318,10 @@ function applyViaFile(
  */
 function stripOurTables(env: InstallEnv, dryRun: boolean): boolean {
   const path = configPath(env);
-  const current = readFileOrEmpty(path);
+  const current = readHostFile(path);
   if (declaredServers(current).length === 0) return false;
   const next = removeMcpServers(current, SERVER_NAMES).replace(/\s*$/, "");
-  if (!dryRun) atomicWriteFileSync(path, next.length > 0 ? `${next}\n` : "");
+  if (!dryRun) atomicWriteFileSync(path, next.length > 0 ? `${next}\n` : "", HOST_FILE_WRITE);
   return true;
 }
 

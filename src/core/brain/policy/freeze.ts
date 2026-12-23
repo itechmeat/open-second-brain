@@ -27,6 +27,13 @@
  * is the whole point of it. `freeze` takes the same lane for symmetry
  * and because its own idempotence check, not the guard, is what makes a
  * second freeze a no-op.
+ *
+ * ## The marker first, then the entry
+ *
+ * A stop must take hold even where the log cannot be written (a full
+ * disk, a store that refuses writes), so the marker is changed first and
+ * an entry that fails afterwards undoes nothing. The result says so in
+ * `logError`: the freeze stands or is lifted, and the entry is missing.
  */
 
 import { unlinkSync } from "node:fs";
@@ -36,6 +43,7 @@ import {
   FREEZE_MARKER_SCHEMA_VERSION,
   VaultFrozenError,
   WRITE_LANE,
+  freezeMarkerBrokenLink,
   freezeMarkerExists,
   freezeMarkerUnexamined,
   frozenMarkerPath,
@@ -77,6 +85,8 @@ export interface FreezeVaultResult {
   readonly changed: boolean;
   readonly marker: FreezeMarker;
   readonly path: string;
+  /** Why the `freeze` entry is missing in the log; `null` when it was written or none was due. */
+  readonly logError: string | null;
 }
 
 export interface UnfreezeVaultOptions {
@@ -91,6 +101,18 @@ export interface UnfreezeVaultResult {
   readonly changed: boolean;
   /** What the marker said before it went, or `null` when there was none. */
   readonly marker: FreezeMarker | null;
+  /** Why the `unfreeze` entry is missing in the log; `null` when it was written or none was due. */
+  readonly logError: string | null;
+}
+
+/** Append the entry of a change that has already taken hold; the reason when it failed. */
+function logAfterChange(vault: string, entry: BrainLogEntry): string | null {
+  try {
+    appendLogEvent(vault, entry);
+    return null;
+  } catch (err) {
+    return err instanceof Error ? err.message : String(err);
+  }
 }
 
 /**
@@ -113,7 +135,7 @@ export function freezeVault(vault: string, opts: FreezeVaultOptions): FreezeVaul
   if (existing !== null && freezeMarkerUnexamined(existing)) {
     throw new VaultFrozenError(vaultFrozenNotice(vault, existing), existing);
   }
-  if (existing !== null) return { changed: false, marker: existing, path };
+  if (existing !== null) return { changed: false, marker: existing, path, logError: null };
 
   const agent = opts.agent;
   if (typeof agent !== "string" || agent.trim() === "") {
@@ -141,8 +163,7 @@ export function freezeVault(vault: string, opts: FreezeVaultOptions): FreezeVaul
       agent,
     },
   };
-  appendLogEvent(vault, entry);
-  return { changed: true, marker, path };
+  return { changed: true, marker, path, logError: logAfterChange(vault, entry) };
 }
 
 /**
@@ -159,7 +180,7 @@ export function unfreezeVault(vault: string, opts: UnfreezeVaultOptions): Unfree
   // presence is asked of the filesystem rather than of the parse: the
   // two answers agree everywhere except on a file this call must still
   // be able to remove.
-  if (!freezeMarkerExists(vault)) return { changed: false, marker: null };
+  if (!freezeMarkerExists(vault)) return { changed: false, marker: null, logError: null };
   const marker = readFreezeMarker(vault);
   const agent = opts.agent;
   if (typeof agent !== "string" || agent.trim() === "") {
@@ -168,8 +189,9 @@ export function unfreezeVault(vault: string, opts: UnfreezeVaultOptions): Unfree
   try {
     unlinkSync(frozenMarkerPath(vault));
   } catch (err) {
-    // The refusal that names what to make readable, not the bare errno.
-    if (marker !== null && freezeMarkerUnexamined(marker)) {
+    // The refusal that names what to make readable, not the bare errno. A
+    // link has no such refusal: its own way out is this command.
+    if (marker !== null && freezeMarkerUnexamined(marker) && !freezeMarkerBrokenLink(marker)) {
       throw new VaultFrozenError(vaultFrozenNotice(vault, marker), marker, { cause: err });
     }
     throw err;
@@ -185,6 +207,5 @@ export function unfreezeVault(vault: string, opts: UnfreezeVaultOptions): Unfree
       agent,
     },
   };
-  appendLogEvent(vault, entry);
-  return { changed: true, marker };
+  return { changed: true, marker, logError: logAfterChange(vault, entry) };
 }

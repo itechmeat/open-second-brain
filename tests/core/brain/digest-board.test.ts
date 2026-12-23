@@ -1,3 +1,7 @@
+import { TEST_DREAM } from "../../helpers/board-dream.ts";
+import { OWN_STORE } from "../../helpers/own-store.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
+import { testPlace } from "../../helpers/dream-place.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The quiet questions in the full digest, for a local reader only
@@ -15,7 +19,7 @@ import { join } from "node:path";
 
 import { runBoardDreamStep } from "../../../src/core/board/dream-step.ts";
 import { pendingDreamDigest } from "../../../src/core/delivery/digest-brief.ts";
-import { renderDigest } from "../../../src/core/delivery/digest.ts";
+import { renderDigest } from "../../helpers/topic-review.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../../src/core/graph/transport-reach.ts";
 import { readLaneText } from "../../../src/core/store/lane-pages.ts";
 import { cmdBrainDigest } from "../../../src/cli/brain/verbs/digest.ts";
@@ -25,6 +29,9 @@ import { DREAM_MARKER, dreamEnv, onDay, type DreamEnv } from "../board/fixtures/
 import { card, writeSource } from "../board/fixtures/projection.ts";
 import { verbOutput } from "./fixtures/board-briefs.ts";
 import { storePagesIn } from "../../../src/core/rules/memory-pages.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 let env: DreamEnv | undefined;
 const savedSnapshots = process.env["OPEN_SECOND_BRAIN_REPORT_SNAPSHOTS"];
@@ -44,6 +51,10 @@ function quietBoard(prefix: string, count: number): { d: DreamEnv; ids: string[]
     card(d.e.vault, `Quiet ${DREAM_MARKER} card ${i}`),
   );
   runBoardDreamStep({
+    topics: BOARD_TOPICS,
+    dream: TEST_DREAM,
+    boardHost: BOARD_HOST,
+    place: testPlace(),
     vault: d.e.vault,
     store: d.store(),
     nowMs: onDay(31).getTime(),
@@ -104,7 +115,7 @@ describe("renderDigest and its readers (12.3)", () => {
     const { d, ids } = quietBoard("o2b-digest-board-render-", 2);
     const local = renderDigest(
       d.e.vault,
-      { policy: testRulePolicy, storePagesIn, format: "markdown" },
+      { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, format: "markdown" },
       defaultConfigPath(),
     ).content;
     for (const id of ids) {
@@ -114,13 +125,19 @@ describe("renderDigest and its readers (12.3)", () => {
     }
     const remote = renderDigest(
       d.e.vault,
-      { policy: testRulePolicy, storePagesIn, format: "markdown", withholdsPrivate: true },
+      {
+        boardStore: OWN_STORE,
+        policy: testRulePolicy,
+        storePagesIn,
+        format: "markdown",
+        withholdsPrivate: true,
+      },
       defaultConfigPath(),
     ).content;
     expect(holdsBoard(remote, ids)).toEqual([]);
     const json = renderDigest(
       d.e.vault,
-      { policy: testRulePolicy, storePagesIn, format: "json" },
+      { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, format: "json" },
       defaultConfigPath(),
     ).content;
     expect(holdsBoard(json, ids)).toEqual([]);
@@ -128,10 +145,12 @@ describe("renderDigest and its readers (12.3)", () => {
 
   test("the session-start notice names the questions the full digest holds for a local reader", () => {
     const { d, ids } = quietBoard("o2b-digest-board-notice-", 2);
-    const notice = pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local)?.text ?? "";
+    const notice =
+      pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local, { source: OWN_STORE })
+        ?.text ?? "";
     const full = renderDigest(
       d.e.vault,
-      { policy: testRulePolicy, storePagesIn, format: "markdown" },
+      { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, format: "markdown" },
       defaultConfigPath(),
     ).content;
     expect(notice).toContain("full: o2b brain digest");
@@ -187,7 +206,7 @@ describe("the digest snapshot holds no board question (finding 5 of the seventh 
       }
       const json = renderDigest(
         d.e.vault,
-        { policy: testRulePolicy, storePagesIn, format: "json" },
+        { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, format: "json" },
         defaultConfigPath(),
       ).content;
       expect(holdsBoard(json, ids)).toEqual([]);

@@ -33,11 +33,14 @@ import { defaultConfigPath } from "../src/core/config.ts";
 
 import { sessionStamp } from "../src/core/delivery/agent-context/session-identity.ts";
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
-import { pulseSessionEnd } from "../src/core/pulse/handler.ts";
-import { pulseEarlierProjectOf, pulseProjectOf } from "../src/core/pulse/identity.ts";
+import { openPulse } from "../src/core/pulse/index.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
+import {
+  PULSE_HOST_FACTS,
+  pulseViewOperations,
+  noteMissingPulseOperation,
+} from "../src/core/maintenance/pulse-operations.ts";
 import { deviceHookAuditDir } from "./lib/device-audit-dir.ts";
-import { PULSE_VIEW_OPERATIONS } from "../src/core/maintenance/pulse-operations.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
 import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
@@ -90,19 +93,21 @@ async function main(): Promise<void> {
     const vault = target.hasVault ? target.vault : null;
     auditVault = vault;
     try {
+      const { pulseEarlierProjectOf, pulseProjectOf, pulseSessionEnd } = await openPulse().call();
       const cwd =
         typeof payload.cwd === "string" && payload.cwd.length > 0 ? payload.cwd : process.cwd();
       pulseSessionEnd({
         caller: {
-          project: pulseProjectOf(cwd, vault),
-          earlier: pulseEarlierProjectOf(cwd, vault),
+          project: pulseProjectOf(cwd, vault, PULSE_HOST_FACTS),
+          earlier: pulseEarlierProjectOf(cwd, vault, PULSE_HOST_FACTS),
           session,
           authority: "agent",
         },
-        view: PULSE_VIEW_OPERATIONS,
+        view: await pulseViewOperations(),
         configPath: defaultConfigPath(),
       });
     } catch (err) {
+      noteMissingPulseOperation(HOOK, err);
       audit(vault, "pulse_session_end", {
         error: err instanceof Error ? err.message : String(err),
       });

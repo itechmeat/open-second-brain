@@ -39,8 +39,8 @@ import { appendAuditRecord } from "../../reliability/audit.ts";
 import { canonicalJson } from "../../integrity/index.ts";
 import { SECRET_CUSTODY_AUDIT_DIR } from "../audit-dirs.ts";
 import { brainDirsForWrite } from "../paths.ts";
-import { isoSecondAt } from "../../paths/index.ts";
-import { requireOwnerProtection, type OwnerProtection } from "./owner-protection.ts";
+import { isoSecondAt, requireOwnerProtection } from "../../paths/index.ts";
+import type { OwnerProtection } from "../../paths/index.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { decryptValue, encryptValue, loadOrCreateKey, type EncryptedValue } from "./crypto.ts";
 import {

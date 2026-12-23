@@ -58,6 +58,12 @@ const CLASSES: ReadonlyArray<{
     fields: { root: "/old" },
   },
   {
+    name: "StoreFormatError",
+    legacy: storeOpen,
+    make: () => new door.StoreFormatError("/r/shared/store.json", 2, null),
+    fields: { path: "/r/shared/store.json", storeId: null },
+  },
+  {
     name: "StoreInitRefusal",
     legacy: storeInit,
     make: () => new door.StoreInitRefusal("exists", "there"),
@@ -90,12 +96,14 @@ const CLASSES: ReadonlyArray<{
 ];
 
 describe("the door's error classes", () => {
-  test("the list covers every error export of the door, StoreClosedError aside", () => {
+  test("the list covers every error export of the door, the engine's own two aside", () => {
     const errors = Object.entries(door)
       .filter(([, value]) => typeof value === "function" && value.prototype instanceof Error)
       .map(([name]) => name)
       .toSorted();
-    expect(errors).toEqual([...CLASSES.map((c) => c.name), "StoreClosedError"].toSorted());
+    expect(errors).toEqual(
+      [...CLASSES.map((c) => c.name), "StoreClockDamagedError", "StoreClosedError"].toSorted(),
+    );
   });
 
   for (const entry of CLASSES) {
@@ -126,6 +134,7 @@ describe("the door's error classes", () => {
   test("the open errors keep their hierarchy", () => {
     for (const name of [
       "NoStoreError",
+      "StoreFormatError",
       "StoreIdentityError",
       "HeldPartitionLostError",
       "LinkedVaultStoreFolderError",
@@ -147,5 +156,13 @@ describe("the door's error classes", () => {
     expect(closed.name).toBe("StoreClosedError");
     expect(closed.message).toContain("store handle");
     expect("StoreClosedError" in storeOpen).toBe(false);
+  });
+
+  test("StoreClockDamagedError names the file and the command that repairs it", () => {
+    const damaged = new door.StoreClockDamagedError("/t/clock/dev-a.json");
+    expect(damaged.name).toBe("StoreClockDamagedError");
+    expect(damaged.path).toBe("/t/clock/dev-a.json");
+    expect(damaged.message).toContain("/t/clock/dev-a.json");
+    expect(damaged.message).toContain("o2b store clock restore");
   });
 });

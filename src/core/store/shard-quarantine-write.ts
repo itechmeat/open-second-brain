@@ -5,7 +5,7 @@
  */
 
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import type { StorePartition } from "./constants.ts";
@@ -17,10 +17,9 @@ import {
   ledgerPath,
   QUARANTINE_LEDGER_VERSION,
   sameLine,
-  SHARD_QUARANTINE_DIR,
   type QuarantineLine,
 } from "./shard-quarantine.ts";
-import { storesStateDir } from "./store-paths.ts";
+import type { StateDirs } from "./store-paths.ts";
 
 /**
  * The ledger file exists but this release cannot rewrite it without losing
@@ -110,9 +109,13 @@ interface Change<T> {
  * back when it changed something. Throws
  * {@link QuarantineLedgerUnreadableError} for a ledger it cannot rewrite.
  */
-function update<T>(root: string, change: (lines: QuarantineLine[]) => Change<T>): T {
-  const path = ledgerPath(root);
-  mkdirSync(join(storesStateDir(), SHARD_QUARANTINE_DIR), { recursive: true });
+function update<T>(
+  root: string,
+  change: (lines: QuarantineLine[]) => Change<T>,
+  dirs?: StateDirs,
+): T {
+  const path = ledgerPath(root, dirs);
+  mkdirSync(dirname(path), { recursive: true });
   return withLocalLock(path, () => {
     const lines = loadStrict(path);
     const { result, write } = change(lines);
@@ -139,24 +142,29 @@ export function addQuarantine(
   root: string,
   line: Omit<QuarantineLine, "quarantined_at">,
   now: Date = new Date(),
+  dirs?: StateDirs,
 ): "quarantined" | "already" {
-  return update(root, (lines) => {
-    const at = lines.findIndex((l) => sameLine(l, line.partition, line.shard, line.offset));
-    const same = at !== -1 && lines[at]!.sha256 === line.sha256 && lines[at]!.kind === line.kind;
-    if (same) return { result: "already", write: false };
-    const entry: QuarantineLine = {
-      partition: line.partition,
-      shard: line.shard,
-      offset: line.offset,
-      sha256: line.sha256,
-      kind: line.kind,
-      reason: line.reason,
-      quarantined_at: now.toISOString(),
-    };
-    if (at === -1) lines.push(entry);
-    else lines[at] = entry;
-    return { result: "quarantined", write: true };
-  });
+  return update(
+    root,
+    (lines) => {
+      const at = lines.findIndex((l) => sameLine(l, line.partition, line.shard, line.offset));
+      const same = at !== -1 && lines[at]!.sha256 === line.sha256 && lines[at]!.kind === line.kind;
+      if (same) return { result: "already", write: false };
+      const entry: QuarantineLine = {
+        partition: line.partition,
+        shard: line.shard,
+        offset: line.offset,
+        sha256: line.sha256,
+        kind: line.kind,
+        reason: line.reason,
+        quarantined_at: now.toISOString(),
+      };
+      if (at === -1) lines.push(entry);
+      else lines[at] = entry;
+      return { result: "quarantined", write: true };
+    },
+    dirs,
+  );
 }
 
 /** Remove the entry of the line at `offset` of a shard; `not-quarantined` when there is none. */
@@ -165,11 +173,16 @@ export function releaseQuarantine(
   partition: StorePartition,
   shard: string,
   offset: number,
+  dirs?: StateDirs,
 ): "released" | "not-quarantined" {
-  return update(root, (lines) => {
-    const at = lines.findIndex((l) => sameLine(l, partition, shard, offset));
-    if (at === -1) return { result: "not-quarantined", write: false };
-    lines.splice(at, 1);
-    return { result: "released", write: true };
-  });
+  return update(
+    root,
+    (lines) => {
+      const at = lines.findIndex((l) => sameLine(l, partition, shard, offset));
+      if (at === -1) return { result: "not-quarantined", write: false };
+      lines.splice(at, 1);
+      return { result: "released", write: true };
+    },
+    dirs,
+  );
 }

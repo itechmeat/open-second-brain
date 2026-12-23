@@ -125,6 +125,15 @@ export function storeEntry(
   return storeEntries(configPath).get(laneEntryKey(lane, entry)) ?? null;
 }
 
+/**
+ * Whether the caller's fold leaves out an entry `shared` holds at `path`
+ * because it cannot tell whether that entry is still the current one.
+ */
+export function storeEntryWithheld(vault: string, path: string): boolean {
+  const { lane, entry } = placeOf(vault, path);
+  return laneStoreFold().withheldKeys?.has(laneEntryKey(lane, entry)) === true;
+}
+
 /** The live entry at the lane path `path` in the fold of every partition. */
 function wholeStoreEntry(vault: string, path: string, configPath?: string): LaneEntryValue | null {
   const { lane, entry } = placeOf(vault, path);

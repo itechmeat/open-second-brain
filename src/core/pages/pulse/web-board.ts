@@ -52,7 +52,7 @@ import type {
   SnapshotGroup,
   SnapshotItem,
   SnapshotSession,
-} from "../../pulse/types.ts";
+} from "../../pulse/index.ts";
 import { PULSE_WEB_OUTSIDE_NAME } from "./web-notify.ts";
 import {
   PULSE_WEB_SCHEMA,

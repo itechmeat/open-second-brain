@@ -16,6 +16,8 @@ export interface CheckerOutcome {
   readonly exitCode: number | null;
   readonly stdout: string;
   readonly stderr: string;
+  /** Whether the run was stopped at its limit. */
+  readonly timedOut?: boolean;
 }
 
 export const SUCCESS_MARKER = "[ok] No violation found";

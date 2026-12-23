@@ -41,7 +41,7 @@ import {
   withCheckpointLock,
   writeCheckpointObject,
 } from "../../brain/checkpoint-store.ts";
-import { isoSecond } from "../../brain/time.ts";
+import { isoSecondAt } from "../../paths/index.ts";
 
 /** Only schema version currently understood. Unknown versions are refused. */
 const SCHEMA_VERSION = 1 as const;
@@ -186,7 +186,7 @@ export function recordCompleted(
       plan_id: planId,
       source_dir: canonicalNotePath(sourceDir),
       completed,
-      updated_at: isoSecond(now),
+      updated_at: isoSecondAt({ nowMs: now.getTime() }),
     };
     return writeCheckpointObject(vault, path, serialize(next));
   });

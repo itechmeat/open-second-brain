@@ -34,6 +34,7 @@ export {
   formatAttestationKeysSyncExposure,
   formatAttestationWrappedKeysSyncExposure,
 } from "./sync-exposure.ts";
+export { copyOwnerOnly, ensureOwnerOnlyRoot } from "./owner-copy.ts";
 export { DEVICE_TOKEN_FILE, deviceTokenStorePath } from "./device-token-path.ts";
 export { resolveMergedValue, resolveNamedSecret } from "./secret-resolver.ts";
 export type { OwnerProtection } from "./owner-protection.ts";

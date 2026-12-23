@@ -24,9 +24,8 @@
  *    different files, no name differs from another only by case, and no
  *    Windows reserved name can form (`con` becomes `con-<hash>`).
  *
- * Imported only by `vault-guard.ts`, the intake, `board-family.ts` and
- * `board-check.ts`; the page, note and base modules receive every name
- * from `board-family.ts` as values.
+ * Imported only by `view-guard.ts`; the board's own files take the names
+ * from `src/core/board/board-names.ts`.
  */
 
 import { createHash } from "node:crypto";
@@ -40,7 +39,7 @@ import {
   VIEW_BOARD_PREFIX,
   VIEW_BOARD_PROJECTS_DIR,
   VIEW_TEMP_PREFIX,
-} from "./view-names.ts";
+} from "../../paths/index.ts";
 
 /** The family's four names, plain or prefixed. */
 export interface BoardFamilyNames {
@@ -85,14 +84,18 @@ function comparable(path: string): string {
 /**
  * The spellings of `path` under which a file system may open one file,
  * each in one comparable form: canonical composition, no character a file
- * system ignores, one case (upper then lower, so a letter with two lower
- * forms has one), and every component as written and as Windows opens it.
+ * system ignores, one case (upper then lower, letter by letter, so a
+ * letter with two lower forms has one wherever it stands in the name), and
+ * every component as written and as Windows opens it.
  * The guard of the view folder compares with it on every platform, since
  * a vault syncs to machines that read names by other rules.
  */
 export function openedSpellings(path: string): ReadonlySet<string> {
   const plain = comparable(path.replace(/\p{Default_Ignorable_Code_Point}/gu, ""));
-  const folded = comparable(plain.toUpperCase());
+  // Composed again last: a letter with no upper form of its own comes back in parts.
+  const folded = Array.from(plain.toUpperCase(), (letter) => letter.toLowerCase())
+    .join("")
+    .normalize("NFC");
   return new Set([folded, folded.split("/").map(openedName).join("/")]);
 }
 

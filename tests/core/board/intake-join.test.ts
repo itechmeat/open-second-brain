@@ -11,6 +11,7 @@
  */
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import {
   CARD_CREATE_KIND,
   CARD_EVIDENCE_KIND,
@@ -54,13 +55,15 @@ function setup(prefix: string): StoreEnv {
   return env;
 }
 
-const queue = (over: Partial<IntakeContext> = {}): IntakeContext => ({
-  channel: "queue",
-  agent: "dream-agent",
-  readable: () => true,
-  boardHost: BOARD_HOST,
-  ...over,
-});
+const queue = (over: Partial<IntakeContext> = {}) =>
+  ({
+    source: OWN_STORE,
+    channel: "queue",
+    agent: "dream-agent",
+    readable: () => true,
+    boardHost: BOARD_HOST,
+    ...over,
+  }) as IntakeContext;
 
 /** A Claude transcript of `turns` for `session` under lineage root `root`. */
 async function source(
@@ -86,7 +89,7 @@ function intake(
 }
 
 function cardsOf(e: StoreEnv) {
-  const read = readBoardFold(e.vault);
+  const read = readBoardFold(e.vault, { source: OWN_STORE });
   if ("refused" in read) throw new Error("refused");
   return [...read.fold.cards.values()];
 }
@@ -258,7 +261,13 @@ describe("corroboration (8.2b, design D7.3)", () => {
       async () => ({
         src: { kind: "session", session: "s-b", turns: null, lineageRoot: "root-b" },
         items: requestOf(),
-        ctx: { channel: "mcp", agent: "agent-a", readable: () => true, boardHost: BOARD_HOST },
+        ctx: {
+          source: OWN_STORE,
+          channel: "mcp",
+          agent: "agent-a",
+          readable: () => true,
+          boardHost: BOARD_HOST,
+        },
       }),
     ],
     ...(["discussion", "negation", "withdrawn"] as const).map(

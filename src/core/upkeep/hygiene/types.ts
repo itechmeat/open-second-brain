@@ -9,48 +9,8 @@
  * never throw past the scan boundary.
  */
 
-export const HYGIENE_DETECTOR_IDS = [
-  "conflicts",
-  "dedup",
-  "document-dedup",
-  "freshness",
-  "usefulness",
-  "slug-collisions",
-  "tags",
-  "frontmatter-tags",
-  "capture-scope",
-] as const;
-
-export type HygieneDetectorId = (typeof HYGIENE_DETECTOR_IDS)[number];
-
-/**
- * Detectors included when a scan requests NO explicit subset - the
- * default sweep. Distinct from {@link HYGIENE_DETECTOR_IDS}: a detector
- * can be registered (valid subset member, wired into the scan) yet kept
- * OUT of the default sweep when it is too noisy to run uninvited. One
- * mechanism, two explicit policies: `slug-collisions` is default-on
- * (fires only on actual same-stem groups), `tags` is opt-in (noisy on
- * vaults that tag loosely), `frontmatter-tags` is opt-in for the same
- * reason (legacy vaults with hand-written frontmatter are exactly the
- * vaults that hold malformed entries), and further noisy detectors
- * register as opt-in by staying out of this list. `capture-scope` is
- * default-on: it fires only on retrievable knowledge whose every
- * source is url-only. `document-dedup` is opt-in: its remediation is
- * the destructive-class `retire` action, so a vault asks for it
- * explicitly rather than finding retirement candidates in every
- * uninvited sweep.
- *
- * Members are compile-checked against the registered tuple; a registered
- * id missing here is simply default-off, never an error.
- */
-export const DEFAULT_SCAN_IDS: ReadonlyArray<HygieneDetectorId> = Object.freeze([
-  "conflicts",
-  "dedup",
-  "freshness",
-  "usefulness",
-  "slug-collisions",
-  "capture-scope",
-]);
+import type { HygieneDetectorId } from "../../paths/index.ts";
+import type { HygieneScanPort } from "../ports.ts";
 
 export type HygieneSeverity = "info" | "warning" | "action";
 
@@ -93,6 +53,8 @@ export interface HygieneDetectorContext {
   readonly now: Date;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
+  /** The rule and claim operations of the caller. */
+  readonly operations: HygieneScanPort;
   /**
    * May the caller read the vault file at this vault-relative path? Supplied
    * by a surface that answers at a reach narrower than the vault; a local
@@ -100,6 +62,15 @@ export interface HygieneDetectorContext {
    * file's presence treats a refused file as absent.
    */
   readonly readable?: (rel: string) => boolean;
+  /**
+   * May a caller below local reach see what this reference names, a page
+   * id, a path or a wikilink? A detector that names several pages in one
+   * finding leaves a refused one out first, since a finding with one refused
+   * page is dropped whole after the scan, and a claim is read only when its
+   * source is seen. Absent at local reach: a fault is looked for in the
+   * whole brain there.
+   */
+  readonly visible?: (ref: string) => boolean;
 }
 
 export type HygieneDetector = (
@@ -130,10 +101,4 @@ export interface HygieneScanReport {
     readonly strikes: Readonly<Record<string, number>>;
     readonly limit: number;
   };
-}
-
-export function isHygieneDetectorId(value: unknown): value is HygieneDetectorId {
-  return (
-    typeof value === "string" && (HYGIENE_DETECTOR_IDS as ReadonlyArray<string>).includes(value)
-  );
 }

@@ -66,12 +66,10 @@
  * shape `tests/core/architecture/import-cycles.test.ts` refuses.
  */
 
+import { MissingOperationError } from "../../paths/index.ts";
+import type { StaleDependencyRow } from "../../upkeep/index.ts";
 import type { DoctorCheck, DoctorPolicy } from "./check.ts";
 import { reportSweptFailure, SWEEP_ORIGIN } from "../../integrity/index.ts";
-import {
-  StaleDependencyReadError,
-  type StaleDependencyRow,
-} from "../../upkeep/hygiene/stale-dependency-join.ts";
 
 // ----- Constants ------------------------------------------------------------
 
@@ -150,15 +148,16 @@ export type StaleDependencyAudit = (
  * superseded, because then there is nothing whose consumers could have
  * gone stale and the unmeasured audit cost the operator nothing.
  */
-export function makeStaleDependencyCheck(audit: StaleDependencyAudit): DoctorCheck {
+export function makeStaleDependencyCheck(audit?: StaleDependencyAudit): DoctorCheck {
   return {
     failSoft: true,
     run({ vault, now, policy }, { issues, uncertain }) {
       let report;
       try {
-        report = audit(vault, { now, policy });
+        report = (audit ?? policy.auditStaleDependencies)(vault, { now, policy });
       } catch (err) {
-        const failure = asReadFailure(err);
+        if (err instanceof MissingOperationError) throw err;
+        const failure = asReadFailure(err, policy);
         reportSweptFailure(
           failure.path,
           failure.action,
@@ -229,8 +228,11 @@ interface StaleDependencyReadFailure {
  * carries none - an absent optional directory would otherwise be
  * reported as a subtree the doctor failed to enter.
  */
-function asReadFailure(err: unknown): StaleDependencyReadFailure {
-  if (err instanceof StaleDependencyReadError) {
+function asReadFailure(
+  err: unknown,
+  policy: Pick<DoctorPolicy, "StaleDependencyReadError">,
+): StaleDependencyReadFailure {
+  if (err instanceof policy.StaleDependencyReadError) {
     return { path: err.path, action: err.action, cause: err.cause };
   }
   return { path: UNKNOWN_FAILURE_PATH, action: "stale-dependency audit failed", cause: err };

@@ -33,7 +33,7 @@
  * surface because `failed_gates` flips).
  */
 
-import { withConfigFile, type PlatformDirsEnv } from "../paths/index.ts";
+import { withConfigFile, type PlatformDirsEnv, isoSecondAt } from "../paths/index.ts";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -41,11 +41,24 @@ import { sha256Hex } from "../integrity/index.ts";
 import { appendMetric } from "../audit/metrics.ts";
 import { brainDirs } from "../brain/paths.ts";
 import { dream, type DreamOptions, type DreamRunSummary } from "./dream.ts";
-import { requireDreamHost, type DreamHost } from "./dream-types.ts";
+import {
+  requireDreamHost,
+  requireDreamOperations,
+  type DreamHost,
+  type DreamOperations,
+} from "./dream-types.ts";
 import { assertNoWindowsBehind } from "./replay/behind.ts";
-import { assertDreamOwner, type DreamOwnerGate, underDreamPassLock } from "./owner/gate.ts";
+import {
+  assertDreamOwner,
+  DreamBundleNotArchivedError,
+  DreamNotOwnerError,
+  type DreamOwnerGate,
+  isDreamStop,
+  requireDreamPlace,
+  underDreamPassLock,
+} from "./owner/gate.ts";
+import type { DreamPlace } from "./place.ts";
 import { scanBrain } from "./dream-scan.ts";
-import { loadBrainConfig } from "../brain/policy/config-exports.ts";
 import {
   collectSalienceFoldSet,
   gateFoldSet,
@@ -53,7 +66,6 @@ import {
   resolveSalienceThreshold,
   type SalienceGateVerdict,
 } from "./salience-gate.ts";
-import { isoSecond } from "../brain/time.ts";
 import {
   assertLaneWrite,
   lanePageExists,
@@ -63,7 +75,6 @@ import {
   removeLaneTree,
   writeLaneText,
 } from "../store/lane-pages.ts";
-import { storePagesIn } from "../rules/memory-pages.ts";
 import { formatFrontmatter } from "../vault.ts";
 import { isStoreOnly } from "../store/store-only.ts";
 import { defaultConfigSnapshotGate } from "../snapshots/snapshot-gate.ts";
@@ -169,6 +180,8 @@ export interface DreamBundleInfo {
 }
 
 export interface DreamStageOptions {
+  /** The rules and settings operations of the pass (`loadDreamOperations`). */
+  readonly operations: DreamOperations;
   /** The policy operations the module reads from its caller. */
   readonly policy: import("../rules/index.ts").RuleCallerPort;
   /** Platform directories of the host, forwarded to the dream pass. */
@@ -190,11 +203,8 @@ export interface DreamStageOptions {
   readonly agentName?: string;
   /** Forwarded to the dream pass's link-candidate filter; see `DreamOptions.readable`. */
   readonly readable?: DreamOptions["readable"];
-  /**
-   * The machine config the dream owner gate reads the store and the
-   * device id from (`dream-owner/gate.ts`).
-   */
-  readonly configPath: string;
+  /** This machine under the config of the pass: its store, its owner role and its settings. */
+  readonly place: DreamPlace;
 }
 
 /**
@@ -203,11 +213,8 @@ export interface DreamStageOptions {
  * which syncs, so on a device that is not the owner they are refused
  * like a live pass, before anything is read or written.
  */
-function assertStagedOwner(vault: string, configPath: string | undefined): DreamOwnerGate {
-  return assertDreamOwner(vault, {
-    live: true,
-    ...(configPath !== undefined ? { configPath } : {}),
-  });
+function assertStagedOwner(vault: string, place: DreamPlace): DreamOwnerGate {
+  return assertDreamOwner(vault, { live: true, place });
 }
 
 function withStagedOwnerLock<T>(vault: string, gate: DreamOwnerGate, fn: () => T): T {
@@ -282,12 +289,17 @@ function appliedRoot(vault: string): string {
 }
 
 /** Active inbox signals (not processed/) with content hashes. */
-function scanSources(vault: string): DreamStageSource[] {
+function scanSources(
+  operations: DreamOperations,
+  vault: string,
+  configPath: string | undefined,
+): DreamStageSource[] {
   const inbox = brainDirs(vault).inbox;
-  if (isStoreOnly({ vault })) {
+  if (isStoreOnly({ vault, ...(configPath !== undefined ? { configPath } : {}) })) {
     // A store-only machine: the live inbox signals of the fold, each hashed
     // over the page it renders, so stage and apply compare like with like.
-    return storePagesIn(vault, inbox)
+    return operations
+      .storePagesIn(vault, inbox, configPath !== undefined ? { configPath } : {})
       .filter((page) => page.kind === "signal")
       .map((page) => ({
         path: page.rel,
@@ -396,23 +408,26 @@ function renderReport(
  * Read-only against live Brain state.
  */
 export function stageDream(vault: string, opts: DreamStageOptions): DreamStageBundle {
-  return withConfigFile(opts.configPath, () => stageUnderConfig(vault, opts));
+  requireDreamOperations(opts?.operations, "stageDream");
+  requireDreamPlace(opts.place, "stageDream");
+  return withConfigFile(opts.place.configPath, () => stageUnderConfig(vault, opts));
 }
 
 function stageUnderConfig(vault: string, opts: DreamStageOptions): DreamStageBundle {
-  const gate = assertStagedOwner(vault, opts.configPath);
+  const gate = assertStagedOwner(vault, opts.place);
   // The staged plan is today's: refused while a live pass would replay
   // missed windows first (dream replay design D1).
-  assertNoWindowsBehind(vault, opts.now, opts.configPath);
+  assertNoWindowsBehind(vault, opts.now, opts.place.configPath);
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertLaneWrite(vault);
   const summary = dream(
     vault,
     {
       now: opts.now,
-      configPath: opts.configPath,
+      place: opts.place,
       platformDirsEnv: opts.platformDirsEnv,
       warn: opts.warn,
+      operations: opts.operations,
       policy: opts.policy,
       dryRun: true,
       ...(opts.safeguard !== undefined ? { safeguard: opts.safeguard } : {}),
@@ -424,8 +439,8 @@ function stageUnderConfig(vault: string, opts: DreamStageOptions): DreamStageBun
   );
   const plan = projectDreamPlan(summary);
   const salience = projectSalienceGate(summary.salience_gate);
-  const sources = scanSources(vault);
-  const stagedAt = isoSecond(opts.now);
+  const sources = scanSources(opts.operations, vault, opts.place.configPath);
+  const stagedAt = isoSecondAt({ nowMs: opts.now.getTime() });
   // Second-resolution ids can collide (same --now, same second): take
   // the first free -N suffix instead of overwriting a prior bundle.
   const base = `stage-${stagedAt.replaceAll(/[:T]/g, "").replace("Z", "")}`;
@@ -554,7 +569,9 @@ export function validateDreamBundle(
   runId: string,
   opts: DreamStageOptions,
 ): DreamStageValidation {
-  return withConfigFile(opts.configPath, () => validateUnderConfig(vault, runId, opts));
+  requireDreamOperations(opts?.operations, "validateDreamBundle");
+  requireDreamPlace(opts.place, "validateDreamBundle");
+  return withConfigFile(opts.place.configPath, () => validateUnderConfig(vault, runId, opts));
 }
 
 function validateUnderConfig(
@@ -562,7 +579,7 @@ function validateUnderConfig(
   runId: string,
   opts: DreamStageOptions,
 ): DreamStageValidation {
-  assertNoWindowsBehind(vault, opts.now, opts.configPath);
+  assertNoWindowsBehind(vault, opts.now, opts.place.configPath);
   if (!isValidRunId(runId)) {
     return Object.freeze({
       valid: false,
@@ -595,9 +612,10 @@ function validateUnderConfig(
     vault,
     {
       now: opts.now,
-      configPath: opts.configPath,
+      place: opts.place,
       platformDirsEnv: opts.platformDirsEnv,
       warn: opts.warn,
+      operations: opts.operations,
       policy: opts.policy,
       dryRun: true,
       ...(opts.safeguard !== undefined ? { safeguard: opts.safeguard } : {}),
@@ -627,7 +645,9 @@ export function applyDreamBundle(
   runId: string,
   opts: DreamStageOptions,
 ): DreamStageApplyOutcome {
-  return withConfigFile(opts.configPath, () => applyUnderConfig(vault, runId, opts));
+  requireDreamOperations(opts?.operations, "applyDreamBundle");
+  requireDreamPlace(opts.place, "applyDreamBundle");
+  return withConfigFile(opts.place.configPath, () => applyUnderConfig(vault, runId, opts));
 }
 
 function applyUnderConfig(
@@ -637,8 +657,8 @@ function applyUnderConfig(
 ): DreamStageApplyOutcome {
   // Refused before the owner check: that check may already write.
   const host = requireDreamHost(opts.host);
-  const gate = assertStagedOwner(vault, opts.configPath);
-  assertNoWindowsBehind(vault, opts.now, opts.configPath);
+  const gate = assertStagedOwner(vault, opts.place);
+  assertNoWindowsBehind(vault, opts.now, opts.place.configPath);
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertLaneWrite(vault);
   const validation = validateDreamBundle(vault, runId, opts);
@@ -649,9 +669,10 @@ function applyUnderConfig(
     vault,
     {
       now: opts.now,
-      configPath: opts.configPath,
+      place: opts.place,
       platformDirsEnv: opts.platformDirsEnv,
       warn: opts.warn,
+      operations: opts.operations,
       policy: opts.policy,
       ...(opts.safeguard !== undefined ? { safeguard: opts.safeguard } : {}),
       ...(opts.onProgress !== undefined ? { onProgress: opts.onProgress } : {}),
@@ -660,7 +681,7 @@ function applyUnderConfig(
     host,
   );
 
-  return withStagedOwnerLock(vault, gate, () => {
+  const archive = (): DreamStageApplyOutcome => {
     const dir = join(stagedRoot(vault), runId);
     const manifest = readManifest(vault, dir);
     const appliedDir = join(appliedRoot(vault), runId);
@@ -668,7 +689,11 @@ function applyUnderConfig(
       writeLaneText(
         vault,
         join(dir, "manifest.json"),
-        JSON.stringify({ ...manifest, applied_at: isoSecond(opts.now) }, null, 2) + "\n",
+        JSON.stringify(
+          { ...manifest, applied_at: isoSecondAt({ nowMs: opts.now.getTime() }) },
+          null,
+          2,
+        ) + "\n",
       );
     }
     moveLaneTree(vault, dir, appliedDir, defaultConfigSnapshotGate());
@@ -676,7 +701,7 @@ function applyUnderConfig(
     try {
       appendMetric(vault, {
         surface: "dream_stage",
-        runAt: isoSecond(opts.now),
+        runAt: isoSecondAt({ nowMs: opts.now.getTime() }),
         payload: {
           action: "apply",
           run_id: runId,
@@ -691,7 +716,37 @@ function applyUnderConfig(
     }
 
     return Object.freeze({ applied: true, validation, summary });
-  });
+  };
+  try {
+    return withStagedOwnerLock(vault, gate, archive);
+  } catch (err) {
+    // The pass above is done, so the refusal's own words, that nothing was
+    // written or that the pass was refused, would be false here.
+    const applied =
+      `dream bundle ${runId} was applied and its changes stay; only moving it out of ` +
+      "Brain/dream/staged/ was refused, because ";
+    if (err instanceof DreamNotOwnerError) {
+      const why =
+        err.reason === "ownership-changed"
+          ? "the dream owner role moved meanwhile"
+          : "this device could not confirm the dream owner role any more";
+      const where =
+        err.owner === null
+          ? "on a device that may run live dream passes"
+          : `on ${err.owner.device}, the dream owner`;
+      err.message =
+        `${applied}${why}. Do not apply it again: remove it with ` +
+        `\`o2b brain dream discard ${runId}\` ${where}`;
+      throw err;
+    }
+    if (!isDreamStop(err)) throw err;
+    throw new DreamBundleNotArchivedError(
+      `${applied}the brain was frozen or a store migration took ` +
+        `this machine meanwhile. Do not apply it again: once writing goes on, remove it with ` +
+        `\`o2b brain dream discard ${runId}\``,
+      { cause: err },
+    );
+  }
 }
 
 // ----- retriage ------------------------------------------------------------
@@ -822,7 +877,9 @@ export function retriageDreamBundle(
   runId: string,
   opts: DreamStageOptions,
 ): DreamRetriageOutcome {
-  return withConfigFile(opts.configPath, () => retriageUnderConfig(vault, runId, opts));
+  requireDreamOperations(opts?.operations, "retriageDreamBundle");
+  requireDreamPlace(opts.place, "retriageDreamBundle");
+  return withConfigFile(opts.place.configPath, () => retriageUnderConfig(vault, runId, opts));
 }
 
 function retriageUnderConfig(
@@ -830,8 +887,8 @@ function retriageUnderConfig(
   runId: string,
   opts: DreamStageOptions,
 ): DreamRetriageOutcome {
-  const gate = assertStagedOwner(vault, opts.configPath);
-  assertNoWindowsBehind(vault, opts.now, opts.configPath);
+  const gate = assertStagedOwner(vault, opts.place);
+  assertNoWindowsBehind(vault, opts.now, opts.place.configPath);
   return withStagedOwnerLock(vault, gate, () => {
     if (!isValidRunId(runId)) {
       throw new DreamRetriageError(runId, "that is not an id this staging surface issues");
@@ -845,11 +902,15 @@ function retriageUnderConfig(
     }
     const staged = readStagedSalience(runId, manifest["salience"]);
 
-    const cfg = loadBrainConfig(vault, opts.configPath);
+    const cfg = opts.operations.loadBrainConfig(vault, opts.place.configPath);
     const currentThreshold = resolveSalienceThreshold(cfg);
     const items = collectSalienceFoldSet({
+      operations: opts.operations,
       vault,
-      preferences: scanBrain(vault).preferences,
+      preferences: scanBrain(vault, {
+        operations: opts.operations,
+        configPath: opts.place.configPath,
+      }).preferences,
       cfg,
       now: opts.now,
     });
@@ -922,12 +983,13 @@ function retriageUnderConfig(
 }
 
 /** Remove one staged bundle. True when it existed. */
-export function discardDreamBundle(vault: string, configPath: string, runId: string): boolean {
-  return withConfigFile(configPath, () => discardUnderConfig(vault, configPath, runId));
+export function discardDreamBundle(vault: string, place: DreamPlace, runId: string): boolean {
+  requireDreamPlace(place, "discardDreamBundle");
+  return withConfigFile(place.configPath, () => discardUnderConfig(vault, place, runId));
 }
 
-function discardUnderConfig(vault: string, configPath: string, runId: string): boolean {
-  const gate = assertStagedOwner(vault, configPath);
+function discardUnderConfig(vault: string, place: DreamPlace, runId: string): boolean {
+  const gate = assertStagedOwner(vault, place);
   return withStagedOwnerLock(vault, gate, () => {
     // Vault-identity write guard (context-integrity-gates, Unit J).
     assertLaneWrite(vault);
@@ -939,8 +1001,12 @@ function discardUnderConfig(vault: string, configPath: string, runId: string): b
   });
 }
 
-/** Staged + applied bundles, newest staged_at first. */
-export function listDreamBundles(vault: string): DreamBundleInfo[] {
+/** Staged + applied bundles of the brain `configPath` names, newest staged_at first. */
+export function listDreamBundles(vault: string, configPath?: string): DreamBundleInfo[] {
+  return withConfigFile(configPath, () => listUnderConfig(vault));
+}
+
+function listUnderConfig(vault: string): DreamBundleInfo[] {
   const out: DreamBundleInfo[] = [];
   for (const [root, status] of [
     [stagedRoot(vault), "staged"],

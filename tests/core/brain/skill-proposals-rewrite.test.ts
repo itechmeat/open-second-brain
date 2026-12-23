@@ -12,7 +12,7 @@
  */
 
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -31,6 +31,7 @@ import {
   skillBenchmarkRoundsDir,
   skillBenchmarkSpecPath,
   skillBenchmarkTasksPath,
+  skillProposalAcceptedPath,
 } from "../../../src/core/brain/paths.ts";
 import {
   skillAcceptJournalPath,
@@ -43,7 +44,9 @@ import {
   SKILL_REWRITE_SPLIT_RULE,
   SKILL_REWRITE_VERDICT,
 } from "../../../src/core/surface/skill-rewrite-spec.ts";
+import * as fsAtomic from "../../../src/core/fs-atomic.ts";
 import {
+  discardUnreadableSkillAcceptJournals,
   listPendingSkillProposals,
   readRewriteIncumbent,
   recoverSkillProposalAccepts,
@@ -471,6 +474,7 @@ describe("the journal captures prior content", () => {
       materializedPath: skillPath,
       skillsRoot,
       priorContentPath: priorPath,
+      priorSha256: sha256Hex(INCUMBENT_BODY),
     });
 
     const recovered = recoverSkillProposalAccepts(vault, SNAPSHOT_GATE);
@@ -810,6 +814,7 @@ describe("the rollback guards", () => {
         materializedExisted: true,
         materializedPath: victim,
         priorContentPath: priorPath,
+        priorSha256: sha256Hex(INCUMBENT_BODY),
       });
 
       expect(() => recoverSkillProposalAccepts(vault, SNAPSHOT_GATE)).toThrow(/materialized path/);
@@ -841,15 +846,76 @@ describe("the rollback guards", () => {
         priorContentPath: priorPath,
       });
     };
+    // The refusal comes before anything is undone, and names the way out.
+    const archive = skillProposalAcceptedPath(vault, slug);
+    mkdirSync(dirname(archive), { recursive: true });
+    writeFileSync(archive, "archive", "utf8");
     journal(true);
     expect(() => recoverSkillProposalAccepts(vault, SNAPSHOT_GATE)).toThrow(/materialized path/);
+    expect(() => recoverSkillProposalAccepts(vault, SNAPSHOT_GATE)).toThrow(/--discard-unreadable/);
     expect(existsSync(page)).toBe(false);
+    expect(readFileSync(archive, "utf8")).toBe("archive");
+    expect(discardUnreadableSkillAcceptJournals(vault)).toHaveLength(1);
+    expect(recoverSkillProposalAccepts(vault, SNAPSHOT_GATE)).toEqual([]);
 
     writeFileSync(page, "operator bytes", "utf8");
     journal(false);
     expect(readSkillAcceptJournals(vault).unreadable[0]?.detail).toContain("materialized_path");
     expect(() => recoverSkillProposalAccepts(vault, SNAPSHOT_GATE)).toThrow();
     expect(readFileSync(page, "utf8")).toBe("operator bytes");
+  });
+});
+
+describe("the pages of the brain are not the accept's", () => {
+  // Only the procedure page of the slug itself, or a skill page.
+  for (const name of ["pref-kept.md", "proc-another.md"]) {
+    test(`a marker that names Brain/procedures/${name} is no recovery input`, () => {
+      const { slug } = stagePromoted();
+      const page = join(vault, "Brain", "procedures", name);
+      mkdirSync(dirname(page), { recursive: true });
+      writeFileSync(page, "operator bytes", "utf8");
+      writeSkillAcceptJournal(vault, {
+        slug,
+        id: `prop-${slug}`,
+        phase: "materialize",
+        startedAt: "2026-06-01T09:00:00.000Z",
+        acceptedExisted: false,
+        materializedExisted: false,
+        materializedPath: page,
+      });
+      expect(() => recoverSkillProposalAccepts(vault, SNAPSHOT_GATE)).toThrow();
+      expect(readFileSync(page, "utf8")).toBe("operator bytes");
+      expect(discardUnreadableSkillAcceptJournals(vault)).toHaveLength(1);
+    });
+  }
+});
+
+describe("an accept that cannot write its second stamp", () => {
+  test("rolls its archive back, since the incumbent was never touched", () => {
+    const { slug, skillPath } = seedCompletedGateRound();
+    const write = fsAtomic.atomicWriteFileSync;
+    let kept = false;
+    const spy = spyOn(fsAtomic, "atomicWriteFileSync").mockImplementation((path, ...rest) => {
+      // The write after the copy of the incumbent is this machine's record.
+      if (kept) {
+        kept = false;
+        throw new Error("no space left");
+      }
+      const written = write(path, ...rest);
+      kept = String(path).endsWith(".prior.md");
+      return written;
+    });
+    try {
+      expect(() => acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { skillsRoot })).toThrow(
+        /^no space left$/,
+      );
+    } finally {
+      spy.mockRestore();
+    }
+    expect(readFileSync(skillPath, "utf8")).toBe(INCUMBENT_BODY);
+    expect(existsSync(skillProposalAcceptedPath(vault, slug))).toBe(false);
+    expect(readSkillAcceptJournals(vault).entries).toEqual([]);
+    expect(existsSync(pendingPathFor(slug))).toBe(true);
   });
 });
 
@@ -937,5 +1003,22 @@ describe("the benchmark paths", () => {
     expect(skillAcceptPriorContentPath(vault, "some-slug")).toBe(
       join(vault, "Brain", "skill-proposals", "accept-journal", "some-slug.prior.md"),
     );
+  });
+});
+
+describe("the reservation of an accepted page", () => {
+  test("a rewrite under another audience keeps the reservation of the skill it replaces", () => {
+    const { slug, skillPath } = seedCompletedGateRound();
+    const tagged = (path: string, visibility: string) =>
+      writeFileSync(
+        path,
+        readFileSync(path, "utf8").replace("---\n", `---\nvisibility: ${visibility}\n`),
+      );
+    tagged(skillPath, "private");
+    tagged(pendingPathFor(slug), "team");
+    acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { skillsRoot });
+    const [fm, body] = parseFrontmatter(skillPath);
+    expect(body).toContain("Candidate body");
+    expect([fm["visibility"]].flat()).toEqual(["private"]);
   });
 });

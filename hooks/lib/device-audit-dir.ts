@@ -1,17 +1,19 @@
 /**
- * Where a hook writes its audit on a machine with a store. A file of its
- * own, so that a hook that only audits loads no part of the view pass.
+ * The device-local hook audit of this machine's store. The hooks that keep
+ * an audit line outside the vault take the folder here, so none of them
+ * loads the view for it.
  */
+
 import { join } from "node:path";
 
+import { DEVICE_HOOK_AUDIT_DIR } from "../../src/core/paths/index.ts";
 import { inspectStore } from "../../src/core/store/store-inspect.ts";
 import { deviceStateDirFor, resolveConfiguredStoreRoot } from "../../src/core/store/store-paths.ts";
-import { DEVICE_HOOK_AUDIT_DIR } from "../../src/core/view/constants.ts";
 
 /**
  * The device-local hook audit of this machine's store
- * (`<device state>/hook-audit`, design D14 item 1), or `null` when no
- * store is in use here. Never synced.
+ * (`<device state>/hook-audit`), or `null` when no store is in use here.
+ * Never synced.
  */
 export function deviceHookAuditDir(configPath?: string): string | null {
   try {

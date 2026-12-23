@@ -1,3 +1,13 @@
+{"rule":"D1","file":"src/core/maintenance/board-dream-work.ts","target":"src/core/board/board-candidates-operation.ts"}
+{"rule":"D1","file":"src/core/maintenance/board-dream-work.ts","target":"src/core/board/board-questions-operations.ts"}
+{"rule":"D1","file":"src/core/maintenance/board-dream-work.ts","target":"src/core/dream/queue/operations.ts"}
 {"rule":"D1","file":"src/core/maintenance/ensure-current.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/maintenance/ensure-current.ts","target":"src/core/dream/owner/gate.ts"}
+{"rule":"D1","file":"src/core/maintenance/ensure-current.ts","target":"src/core/store-migration/auto-removal-notice.ts"}
+{"rule":"D1","file":"src/core/maintenance/ensure-current.ts","target":"src/core/store-migration/auto-state.ts"}
+{"rule":"D1","file":"src/core/maintenance/ensure-current.ts","target":"src/core/store-migration/gate-state.ts"}
+{"rule":"D1","file":"src/core/maintenance/ensure-current.ts","target":"src/core/store-migration/worker-log.ts"}
+{"rule":"D1","file":"src/core/maintenance/self-heal-upgrade-state.ts","target":"src/core/store-migration/upgrade-state.ts"}
+{"rule":"D1","file":"src/core/maintenance/self-heal-upgrade.ts","target":"src/core/store-migration/upgrade-state.ts"}
 {"rule":"D1","file":"src/core/maintenance/upgrade.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"R4","file":"src/core/maintenance/upgrade.ts","target":"src/core/brain/time.ts"}

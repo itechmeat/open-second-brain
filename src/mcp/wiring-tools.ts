@@ -42,7 +42,11 @@
 
 import type { LinkedProjectStatus } from "../core/brain/portability/index.ts";
 import { defaultConfigPath } from "../core/config.ts";
-import { VAULT_NOT_CONFIGURED_REASON, buildInstallEnv } from "../core/install/env.ts";
+import {
+  VAULT_NOT_CONFIGURED_REASON,
+  buildInstallEnv,
+  openInstallBlockReader,
+} from "../core/install/env.ts";
 import { defaultRegistry } from "../core/install/registry.ts";
 // The canonical adapter set registers itself into `defaultRegistry` at
 // module-load time through this barrel, exactly as the CLI verb does.
@@ -189,11 +193,12 @@ export function hostWiringEntry(
  * refusal carries the sentence `runCheck` gives, from the one constant
  * both surfaces read.
  */
-function viewHosts(ctx: ServerContext): Record<string, unknown> {
+async function viewHosts(ctx: ServerContext): Promise<Record<string, unknown>> {
   if (ctx.vault.trim() === "") throw new MCPError(INVALID_PARAMS, VAULT_NOT_CONFIGURED_REASON);
   const env = buildInstallEnv({
     vault: ctx.vault,
     configPath: ctx.configPath ?? defaultConfigPath(),
+    loadInstallBlockSafe: await openInstallBlockReader(),
   });
   return {
     vault_path: vaultPathField(ctx),

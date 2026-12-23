@@ -21,7 +21,7 @@ import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun
 import { existsSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-import { ensureBrainStore } from "../../../src/core/upkeep/init-store.ts";
+import { ensureBrainStore } from "../../../src/core/install/init-store.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { readVaultIdentity, writeVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
 import { legacyLogSeed } from "../../../src/core/brain/vault-seed.ts";
@@ -40,6 +40,7 @@ import * as migrationRecords from "../../../src/core/store-migration/migration-r
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeVaultFleet, type VaultFleet, type VaultMachine } from "./fixtures/vault-fleet.ts";
 import { runAutoLegacyRemoval } from "./fixtures/outcome.ts";
+import { VIEW_WRITER_ON_CREATE } from "../../helpers/view-writer.ts";
 
 // Whole migrations run here; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -114,7 +115,7 @@ describe("a store created in the vault before the vault had an identity marker",
     const oldest = join(a.vault, "Brain", "log", "2026-10-01.jsonl");
     const aside = join(a.home, "oldest.jsonl");
     renameSync(oldest, aside);
-    const created = ensureBrainStore();
+    const created = ensureBrainStore({ ...VIEW_WRITER_ON_CREATE });
     expect(created.status).toBe("created");
     // The marker was minted before the store, and the id derives from it.
     const pinned = readVaultIdentity(a.vault)!.vault_id;

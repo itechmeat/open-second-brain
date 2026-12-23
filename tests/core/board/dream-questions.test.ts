@@ -9,6 +9,8 @@
  * pass 700 lines with these). The routing rule itself:
  * `route-candidates.test.ts`.
  */
+import { TEST_DREAM } from "../../helpers/board-dream.ts";
+import { testPlace } from "../../helpers/dream-place.ts";
 import {
   afterEach,
   describe,
@@ -43,6 +45,8 @@ import {
   type OpsEnv,
 } from "./fixtures/dream-operations.ts";
 import { card, topic } from "./fixtures/projection.ts";
+import { TEST_WORK } from "../../helpers/dream-queue-fixtures.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -59,7 +63,9 @@ const setup = (prefix: string): OpsEnv => (env = opsEnv(prefix));
 
 /** The card of this device's board whose identity is `identity`. */
 const cardOf = (e: OpsEnv, identity: string) =>
-  [...readLocal(e.store()).fold.cards.values()].find((c) => c.identity === identity)!;
+  [...readLocal(e.store(), BOARD_TOPICS.foldTopics).fold.cards.values()].find(
+    (c) => c.identity === identity,
+  )!;
 
 /** The ordered pair subject of two card identities. */
 const pairOf = (e: OpsEnv, a: string, b: string) =>
@@ -160,7 +166,13 @@ describe("the production below local reach (the rules: every board entry point r
       for (const spy of spies) spy.mockRestore();
     });
     const answer = withPrivateWithheld(true, () =>
-      offerBoardQuestions({ vault: e.d.e.vault, store: e.store() }),
+      offerBoardQuestions({
+        topics: BOARD_TOPICS,
+        dream: TEST_DREAM,
+        place: testPlace(),
+        vault: e.d.e.vault,
+        store: e.store(),
+      }),
     );
     expect(answer).toEqual({ produced: 0 });
     expect(spies.map((spy) => spy.mock.calls.length)).toEqual([0, 0, 0]);
@@ -249,7 +261,7 @@ describe("board-route in the pass (14.1e)", () => {
     await boardPass(e);
     expect(cardOf(e, c).topic).toBe(shared);
     expect(fixedFields(e, c)).toEqual(before);
-    const local = readLocal(e.store());
+    const local = readLocal(e.store(), BOARD_TOPICS.foldTopics);
     const routed = local.fold.history
       .get(id)!
       .map((entry) => local.records.get(entry.record)?.body)
@@ -258,7 +270,14 @@ describe("board-route in the pass (14.1e)", () => {
     expect(routeTo(shared).applied?.effects?.length).toBe(1);
     // The card changed (its topic set): the private topic's question is stale.
     const other = routeTo(own);
-    const context = { store: e.store(), vault: e.d.e.vault, now: Date.now() };
+    const context = {
+      store: e.store(),
+      place: testPlace(),
+      vault: e.d.e.vault,
+      now: Date.now(),
+      work: TEST_WORK,
+      boardTopics: BOARD_TOPICS,
+    };
     expect(dreamWorkOperation(ROUTE)!.currentInput(other, context)).toBeNull();
   });
 
@@ -347,13 +366,13 @@ describe("the bound of board-same items (part B point 4)", () => {
 });
 
 describe("no threshold of the planner in the board's questions (14.1e)", () => {
-  test("a census of dream-operations.ts, route-candidates.ts and board-questions-operations.ts: no number but 0 and 1 in their code (comments and strings left out), and no import from the topic planner", () => {
-    const dir = join(import.meta.dir, "..", "..", "..", "src", "core", "board");
-    const planner = /from\s+"\.\.\/topics\/(?:plan|planning|candidates|plan-outcome)\.ts"/u;
+  test("a census of board-dream-work.ts, route-candidates.ts and board-questions-operations.ts: no number but 0 and 1 in their code (comments and strings left out), and no import from the topic planner", () => {
+    const dir = join(import.meta.dir, "..", "..", "..", "src", "core");
+    const planner = /from\s+"(?:\.\.\/)+topics\/(?:plan|planning|candidates|plan-outcome)\.ts"/u;
     for (const name of [
-      "dream-operations.ts",
-      "route-candidates.ts",
-      "board-questions-operations.ts",
+      "maintenance/board-dream-work.ts",
+      "board/route-candidates.ts",
+      "board/board-questions-operations.ts",
     ]) {
       const text = readFileSync(join(dir, name), "utf8");
       expect(planner.test(text)).toBe(false);

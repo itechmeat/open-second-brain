@@ -1,192 +1,113 @@
 /**
- * Two vaults, each with its own store and device state, worked on in one
- * process whose turns alternate: at every step boundary of a migration of
- * vault A, vault B takes a late import, a rollback or a removal, and the
- * other way round. Nothing one vault does shows in the other, and a third
- * vault that takes no turn stays as it was, byte for byte.
- *
- * No cache is dropped between the turns: a value kept by the process and
- * not by the vault is exactly what this would show.
+ * Two vaults in one process, each on a machine its caller names: folders,
+ * configuration, device and store of its own. Each operation of the store
+ * migration works on the machine it is handed and leaves the other one byte
+ * identical, while the environment of the process names the other one. The
+ * recovery snapshot is the exception: where it lies is asked of the process,
+ * so a run and a rollback beside a switched machine have the process name
+ * their own machine, as every route composes it.
  */
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, realpathSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { readMigrationGate } from "../../src/core/migration-gate.ts";
-import { deviceSwitchedHere } from "../../src/core/store/store-only.ts";
-import { migrationDir } from "../../src/core/store-migration/journal.ts";
-import { readVaultBindings } from "../../src/core/vault-adapter/vault-binding.ts";
+import { holdMigrationGate, readMigrationGate } from "../../src/core/migration-gate.ts";
+import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
+import { openStoreMigration } from "../../src/core/store-migration/index.ts";
 import {
-  MIGRATION_STEP,
-  runMigration,
-  type MigrationHooks,
-  type MigrationStep,
-} from "../core/store-migration/fixtures/migrate.ts";
+  givenMachine,
+  standingHost,
+  type GivenMachine,
+} from "../core/store-migration/fixtures/given-machine.ts";
 import {
-  BENCH_DEVICE,
+  dropUnparseable,
   makeMigrationBench,
   type MigrationBench,
 } from "../core/store-migration/fixtures/migration-env.ts";
-import { migrateStore, removeLegacy, rollback } from "../core/store-migration/fixtures/outcome.ts";
-import { runStateOf } from "../core/store-migration/fixtures/run-state.ts";
+import { UNDO_OPERATIONS } from "../helpers/store-migration-operations.ts";
 import { digestVaultTree } from "../helpers/vault-digest.ts";
 
-setDefaultTimeout(120_000);
+setDefaultTimeout(60_000);
 
-const FAST = { settleMs: 0 } as const;
-const STEPS = Object.values(MIGRATION_STEP);
-/** Before anything is copied, before the switch, and between the switch and its end. */
-const TURNS = [MIGRATION_STEP.gateClosed, MIGRATION_STEP.verified, MIGRATION_STEP.deviceSwitched];
-const lateItem = (n: number): string => `Brain/inbox/2026-11-08-late-${n}.md`;
+const migration = await openStoreMigration().groups("removal", "rollback", "run");
 
-let a: MigrationBench;
-let b: MigrationBench;
-let decoy: MigrationBench;
-
-/** Take one turn on `bench`: the process looks at its folders, then looks back. */
-function on<T>(bench: MigrationBench, turn: () => T): T {
-  const before = Object.keys(bench.env).map((key) => [key, process.env[key]] as const);
-  Object.assign(process.env, bench.env);
-  try {
-    return turn();
-  } finally {
-    for (const [key, value] of before) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
-  }
+interface Side {
+  readonly bench: MigrationBench;
+  readonly machine: GivenMachine;
+  readonly device: string;
 }
 
-function writeLate(bench: MigrationBench, n: number): string {
-  const rel = lateItem(n);
-  const id = `sig-late-${n}`;
-  bench.fx.write(rel, `---\nid: ${id}\ntopic: ${id}\nprinciple: Late ${n}\n---\nRaw.\n`);
-  return rel;
+let saved: Record<string, string | undefined>;
+let a: Side;
+let b: Side;
+
+function makeSide(device: string): Side {
+  const bench = makeMigrationBench(`o2b-two-vaults-${device}-`);
+  dropUnparseable(bench.vault);
+  const machine = givenMachine(join(bench.fx.parent, "given"), bench.vault, device);
+  // The snapshot module looks up the machine of the process by itself and
+  // notes where its index lies: noted before the runs, so no run adds it.
+  const index = join(machine.store().deviceStateDir, "index");
+  mkdirSync(index, { recursive: true });
+  writeFileSync(join(index, "store-root"), machine.storeRoot);
+  return { bench, device, machine };
 }
-
-const migrate = (bench: MigrationBench, hooks?: MigrationHooks): void =>
-  on(bench, () => {
-    const result = runMigration(bench.vault, {
-      ...FAST,
-      ...(hooks === undefined ? {} : { hooks }),
-    });
-    expect(result.ok).toBe(true);
-    expect(result.device).toBe(BENCH_DEVICE);
-  });
-
-/** The imported records by item; the read notes the shards it saw in the device state. */
-const items = (bench: MigrationBench): ReturnType<MigrationBench["byKey"]> =>
-  on(bench, () => bench.byKey());
-
-const switched = (bench: MigrationBench): boolean =>
-  on(bench, () => deviceSwitchedHere(bench.store(), BENCH_DEVICE));
-
-/** That `bench` migrated as it does alone: switched, bound to itself, each item once. */
-function expectMigrated(bench: MigrationBench): void {
-  on(bench, () => {
-    expect(switched(bench)).toBe(true);
-    expect(runStateOf(migrationDir(bench.store()))?.phase).toBe("done");
-    expect(readMigrationGate()).toBeNull();
-    expect(readVaultBindings().map((bound) => bound.vault)).toEqual([realpathSync(bench.vault)]);
-    for (const [key, records] of bench.byKey()) expect([key, records.length]).toEqual([key, 1]);
-  });
-}
-
-let decoyBefore: string;
 
 beforeEach(() => {
-  a = makeMigrationBench("o2b-two-a-");
-  b = makeMigrationBench("o2b-two-b-");
-  decoy = makeMigrationBench("o2b-two-decoy-");
-  migrate(b);
-  // Left switched, so its marker, binding and records are there to be taken for another's.
-  migrate(decoy);
-  decoyBefore = digestVaultTree(decoy.fx.parent, { mtime: true });
+  saved = { ...process.env };
+  a = makeSide("machine-a");
+  b = makeSide("machine-b");
 });
-
 afterEach(() => {
-  const after = digestVaultTree(decoy.fx.parent, { mtime: true });
-  for (const bench of [decoy, b, a]) bench.cleanup();
-  expect(after).toBe(decoyBefore);
+  b.bench.cleanup();
+  a.bench.cleanup();
+  for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
+  Object.assign(process.env, saved);
 });
 
-describe("a migration of one vault", () => {
-  test("and a late import of the other at every step boundary", () => {
-    const met: MigrationStep[] = [];
-    migrate(a, {
-      atStep: (step) => {
-        const rel = writeLate(b, met.length);
-        met.push(step);
-        const outcome = on(b, () => migrateStore(b.vault, FAST));
-        expect(outcome).toMatchObject({ mode: "transition", ok: true, bound: true, imported: 1 });
-        expect(items(b).get(rel)).toHaveLength(1);
-        // A's gate and run are A's, whatever B just did.
-        expect(on(b, readMigrationGate)).toBeNull();
-        expect(on(a, readMigrationGate)?.vault).toBe(realpathSync(a.vault));
-      },
-    });
-    expect(met).toEqual(STEPS);
-    expectMigrated(a);
-    expectMigrated(b);
-    for (let n = 0; n < STEPS.length; n++) expect(items(a).has(lateItem(n))).toBe(false);
+/** The process names `side`: its folders, its configuration, its device and its store. */
+function nameInEnvironment(side: Side): void {
+  Object.assign(process.env, side.machine.dirs.env, {
+    OPEN_SECOND_BRAIN_CONFIG: side.machine.at.configPath,
+    O2B_DEVICE_ID: side.device,
+    [STORE_ROOT_ENV]: side.machine.storeRoot,
   });
+}
 
-  test.each(TURNS)("and a rollback of the other at %s", (at) => {
-    const rel = writeLate(b, 0);
-    migrate(a, {
-      atStep: (step) => {
-        if (step !== at) return;
-        on(b, () => rollback(b.vault));
-      },
-    });
-    expectMigrated(a);
-    expect(switched(b)).toBe(false);
-    on(b, () => {
-      expect(runStateOf(migrationDir(b.store()))?.phase).toBe("rolled-back");
-      expect(readVaultBindings()).toEqual([]);
-      expect(readMigrationGate()).toBeNull();
-    });
-    // The late line was imported before the restore and written back after it.
-    expect(existsSync(join(b.vault, ...rel.split("/")))).toBe(true);
-    expect(items(a).has(rel)).toBe(false);
-  });
+/** The vault and the machine of `side`, every file with its bytes. */
+const state = (side: Side): string =>
+  [side.bench.vault, side.machine.root].map((path) => digestVaultTree(path)).join("\n");
 
-  test.each(TURNS)("and a removal of the other at %s", (at) => {
-    const rel = writeLate(b, 0);
-    migrate(a, {
-      atStep: (step) => {
-        if (step !== at) return;
-        const removal = on(b, () => removeLegacy(b.vault, { force: true }));
-        expect(removal.removed).toBe(true);
-      },
-    });
-    expectMigrated(a);
-    expect(existsSync(join(a.vault, "Brain"))).toBe(true);
-    expect(existsSync(join(b.vault, "Brain"))).toBe(false);
-    expect(switched(b)).toBe(true);
-    expect(items(b).get(rel)).toHaveLength(1);
-    expect(items(a).has(rel)).toBe(false);
-  });
-});
+/** Run `work` on one side while the process names `named`; `other` stays as it was. */
+function alone<T>(other: Side, work: () => T, named: Side = other): T {
+  nameInEnvironment(named);
+  const before = state(other);
+  const result = work();
+  expect(state(other)).toBe(before);
+  return result;
+}
 
-describe("a rollback of one vault", () => {
-  test("and a whole migration of the other inside it", () => {
-    let turned = false;
-    on(b, () =>
-      rollback(b.vault, {
-        hooks: {
-          afterSwitchCleared: () => {
-            turned = true;
-            migrate(a);
-          },
-        },
-      }),
+const migrate = ({ bench, device, machine }: Side) =>
+  migration.migrateStore(bench.vault, { at: machine.at, host: standingHost(device), settleMs: 0 });
+
+describe("two vaults in one process", () => {
+  test("are migrated in turn, and one goes back while the other stays switched", () => {
+    expect(alone(b, () => migrate(a))).toMatchObject({ ok: true, device: "machine-a" });
+    expect([a.machine.switched(), b.machine.switched()]).toEqual([true, false]);
+    expect(alone(a, () => migrate(b), b)).toMatchObject({ ok: true, device: "machine-b" });
+
+    alone(b, () => migration.rollback(a.bench.vault, { at: a.machine.at, ...UNDO_OPERATIONS }), a);
+    expect([a.machine.switched(), b.machine.switched()]).toEqual([false, true]);
+
+    const removed = alone(a, () =>
+      migration.removeLegacy(b.bench.vault, { at: b.machine.at, ...UNDO_OPERATIONS, force: true }),
     );
-    expect(turned).toBe(true);
-    expectMigrated(a);
-    expect(switched(b)).toBe(false);
-    // Rolled back while A migrated, B migrates again on its own.
-    migrate(b);
-    expectMigrated(b);
+    expect(removed.removed).toBe(true);
+  });
+
+  test("a gate held on one machine stops no run on the other", () => {
+    holdMigrationGate(a.bench.vault, "run-of-a", null, { dirs: a.machine.dirs });
+    expect(alone(a, () => migrate(b)).ok).toBe(true);
+    expect(readMigrationGate(a.machine.dirs)?.run_id).toBe("run-of-a");
   });
 });

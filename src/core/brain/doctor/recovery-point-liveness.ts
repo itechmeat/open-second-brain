@@ -62,7 +62,7 @@
  * every age below is pinnable from a test.
  */
 
-import { msToWholeDays } from "../time.ts";
+import { msToWholeDays } from "../../paths/index.ts";
 import {
   describeSnapshotEntrySkip,
   listSnapshots,

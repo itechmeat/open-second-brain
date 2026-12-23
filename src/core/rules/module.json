@@ -6,6 +6,7 @@
     "core/brain/secrets",
     "core/claims",
     "core/decision-model",
+    "core/fs",
     "core/integrity",
     "core/paths",
     "core/store-engine",

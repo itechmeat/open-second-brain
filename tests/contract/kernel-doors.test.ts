@@ -21,6 +21,7 @@ import type {
   ResolveNotePathOptions,
   TimeContext,
 } from "../../src/core/paths/index.ts";
+import { sourceProgram } from "../helpers/source-program.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 // Compiling the synthetic consumers loads the runtime type libraries once.
@@ -29,7 +30,6 @@ setDefaultTimeout(60_000);
 const mkTemp = tempDirs();
 
 const REPO = resolve(import.meta.dir, "..", "..");
-const TSCONFIG = join(REPO, "tsconfig.json");
 const doorPath = (module: string): string => join(REPO, "src", ...module.split("/"), "index.ts");
 
 interface Inventory {
@@ -73,7 +73,9 @@ interface Inventory {
  * The change `portability-module` lowers the read of a vault pointer against
  * the profile registry, the local search origin and the default trial window
  * to `core/paths`, and the prompt injection detector of the context guard to
- * `core/text`.
+ * `core/text`. The change `upkeep-and-diagnostics-doors` lowers the names of
+ * maintenance and diagnostics that help texts, tool schemas and error tables
+ * read while they load to `core/paths`.
  */
 const INVENTORY: Readonly<Record<string, Inventory>> = {
   "core/fs": {
@@ -92,6 +94,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "buildRepositoryBaseScope",
       "extendWithDirectoryIgnore",
       "formatIgnoreWarning",
+      "compareFiles",
       "isNestedRepositoryBoundary",
       "IgnoreScope",
       "parseIgnorePatterns",
@@ -104,6 +107,11 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "STORE_VAULT_DIR",
       "isPathInside",
       "isPathInsideResolved",
+      "inVault",
+      "landingPath",
+      "realPathKeyLookup",
+      "realPathOf",
+      "realPathResolver",
       "resolveLinks",
       "hashRegularFile",
       "hashRegularPrefix",
@@ -133,7 +141,10 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
   },
   "core/text": {
     values: [
+      "describe",
       "fencedLineMask",
+      "endsInsideOpenFence",
+      "closedFencedSpans",
       "nearestName",
       "normalizeCitationName",
       "normalizeForDedup",
@@ -342,16 +353,33 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "SESSION_DETECT_HEAD_BYTES",
       "SESSION_DETECT_HEAD_LINES",
       "SESSION_FILE_EXTENSION",
+      "CLAUDE_SESSION_ROOTS_KEY",
+      "claudeSessionRootsSetting",
+      "claudeSessionRootsSettingOf",
+      "readSessionDetectHead",
+      "tryReadSessionDetectHead",
       "SKILL_BENCHMARKS_DIR",
       "SKILL_BENCHMARKS_ROOT_REL",
       "SKILL_BENCHMARK_SPEC_FILE",
       "SKILL_BENCHMARK_TASKS_FILE",
       "SKILL_BENCH_SKILL_NAME_RE",
       "SKILL_REWRITE_ROUNDS_DIR",
+      "SECRET_STORE_KEYFILE_MISSING_CODE",
+      "SECRET_STORE_LOCKED_CODE",
+      "SECRET_STORE_PASSPHRASE_ENV",
       "SecretReferenceError",
+      "SecretStoreKeyfileMissingError",
+      "SecretStoreLockedError",
+      "invalidSecretReferenceBody",
       "isSecretReferenceValue",
+      "parseSecretReference",
+      "storeSecretName",
       "skillBenchmarkRelPath",
       "MS_PER_DAY",
+      "DEFAULT_TREND_WINDOWS",
+      "FRESHNESS_TRENDS",
+      "classifyFreshnessTrend",
+      "parseFreshnessTrend",
       "fileAgeMs",
       "msToWholeDays",
       "APP_DIR_NAME",
@@ -363,6 +391,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "isWindows",
       "noVaultRootFrom",
       "MissingOperationError",
+      "requireMembers",
       "requireOperationFacts",
       "requireOwnerProtection",
       "requirePlatformDirsEnv",
@@ -380,6 +409,10 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "operationConfigPath",
       "resolveDefaultConfigPath",
       "withConfigFile",
+      "commandForGivenConfig",
+      "commandLineConfig",
+      "takesConfigFlag",
+      "withCommandLineConfig",
       "UnsupportedPlatformError",
       "ANSWER_QUOTE_CHECK_DEFAULT",
       "ANSWER_QUOTE_CHECK_MODES",
@@ -423,13 +456,67 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "profilesPath",
       "readProfilesRegistry",
       "DEVICE_HOOK_AUDIT_DIR",
+      "DREAM_OWNER_STATE_DIR",
+      "DREAM_PASS_LOCK",
+      "DREAM_RUN_ENV",
+      "DREAM_TOKEN_ENV",
+      "DREAM_SESSION_WORD",
+      "insideDreamSession",
+      "dreamSessionLine",
+      "dreamSessionRunOf",
+      "beginsWithDreamSessionLine",
+      "DREAM_EXECUTOR_SERVER_NAME",
+      "DREAM_EXECUTOR_TOOLS",
+      "DREAM_WORK_ANSWER",
+      "DREAM_WORK_FINISH",
+      "DREAM_WORK_TAKE",
+      "DREAM_STEP",
+      "DREAM_STEP_RUNNABLE",
+      "DREAM_GATE",
+      "DREAM_GATE_NAMES",
+      "DREAM_NOT_OWNER_CODE",
+      "DREAM_REPLAY_BEHIND_CODE",
+      "DEFAULT_FACT_ROLLUP_THRESHOLD",
+      "DEFAULT_ROLLUP_IDENTITY_THRESHOLD",
+      "JACCARD_MERGE_SUGGEST_THRESHOLD",
       "configuredViewTarget",
       "configuredViewTargetDirWith",
       "resolveViewTargetFrom",
+      "LEGACY_VIEW_DEFAULT_DIR",
       "VIEW_DEFAULT_DIR",
       "VIEW_TARGET_CONFIG_KEY",
       "VIEW_TARGET_OFF_VALUES",
       "ViewTargetError",
+      "isRetiringPageShape",
+      "isTopicArchivePage",
+      "isTopicMainPage",
+      "LEGACY_VIEW_DEFAULT_DIR",
+      "pageFileInside",
+      "RESERVED_DEVICE_NAME_RE",
+      "retiringPageFile",
+      "topicPageNames",
+      "VIEW_ABOUT_ME_PAGE",
+      "VIEW_BOARD_BASE",
+      "VIEW_BOARD_CARDS_DIR",
+      "VIEW_BOARD_PAGE",
+      "VIEW_BOARD_PREFIX",
+      "VIEW_BOARD_PROJECTS_DIR",
+      "VIEW_DECISIONS_DIR",
+      "VIEW_DECISIONS_PAGE",
+      "VIEW_HISTORY_DIR",
+      "VIEW_PAGE_EXT",
+      "VIEW_PROJECTS_DIR",
+      "VIEW_PULSE_PAGE",
+      "VIEW_REPORTS_DIR",
+      "VIEW_RULES_PAGE",
+      "VIEW_SOURCES_DIR",
+      "VIEW_STATE_DIR",
+      "VIEW_TEMP_PREFIX",
+      "VIEW_TOPIC_ARCHIVE_PAGE",
+      "VIEW_TOPIC_ARCHIVE_SUFFIX",
+      "VIEW_TOPIC_ARCHIVE_SUFFIX_SPACED",
+      "VIEW_TOPIC_PAGE",
+      "VIEW_TOPICS_DIR",
       "BoardHostMissingError",
       "requireBoardHost",
       "requireSessionHost",
@@ -462,6 +549,15 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "destinationRefusal",
       "destinationRefused",
       "BRAIN_HEALTH_DEFAULTS",
+      "BRAIN_CONFIG_SCHEMA_VERSION",
+      "BRAIN_INSTALL_DEFAULTS",
+      "INSTALL_HOOK_TIMEOUT_SECONDS_DEFAULT",
+      "INSTALL_HOOK_TIMEOUT_SECONDS_MAX",
+      "INSTALL_HOOK_TIMEOUT_SECONDS_MIN",
+      "INSTALL_TOOL_PROFILE_DEFAULT",
+      "INSTALL_TOOL_PROFILE_NAMES",
+      "assertNoYamlUnsafeChars",
+      "formatPrimaryAgentYamlValue",
       "BRAIN_LOG_EVENT_KIND",
       "DEFAULT_NEGATION_MARKERS",
       "DEFAULT_SCHEMA_VOCAB",
@@ -582,11 +678,42 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "boundaryToMs",
       "isValidAt",
       "BRAIN_TOMBSTONE_STATUS",
+      "retiredPageKeys",
       "LIFECYCLE_STATUS_KEY",
       "LIFECYCLE_STATUS_KEY_NORMALIZED",
       "MAX_CHAIN_DEPTH",
       "MINED_KEY_MAX_LENGTH",
       "VAULT_ADAPTER_REQUIRED_CODE",
+      "BOARD_INBOX_EXPIRY_DAYS_DEFAULT",
+      "BOARD_SETTINGS",
+      "ATTESTATION_CHECK_CODE",
+      "BRAIN_CONFIG_SUPPORTED_VERSIONS",
+      "CUSTOM_TASK_MAX",
+      "DEAD_WEIGHT_MAX_LIMIT",
+      "DEFAULT_SCAN_IDS",
+      "ENTITY_QUOTE_VARIANT_COLLISION_CODE",
+      "GIT_TRACKED_DERIVED_STATE_CODE",
+      "HYGIENE_DETECTOR_IDS",
+      "LANE_TASKS",
+      "LINT_CONSOLIDATE_KIND",
+      "MAINTENANCE_BUSY_MINUTES",
+      "MAINTENANCE_BUSY_MINUTES_MAX",
+      "MAINTENANCE_BUSY_THRESHOLD",
+      "MAINTENANCE_BUSY_THRESHOLD_MAX",
+      "MAINTENANCE_JOURNAL_CAP",
+      "RECEIPT_CONTENT_DRIFT_CODE",
+      "STORAGE_CAPACITY_CRITICAL_CODE",
+      "STORAGE_CAPACITY_UNMEASURED_CODE",
+      "STORAGE_CAPACITY_WARN_CODE",
+      "STORAGE_CRITICAL_DAYS_DEFAULT",
+      "STORAGE_CRITICAL_PERCENT_DEFAULT",
+      "STORAGE_ERROR_CODES",
+      "STORAGE_WARN_DAYS_DEFAULT",
+      "STORAGE_WARN_PERCENT_DEFAULT",
+      "STORE_MISSING_CODE",
+      "STORE_SHARD_CORRUPT_LINE_CODE",
+      "StorageCapacityError",
+      "isHygieneDetectorId",
       "SUPERSEDED_BY_KEY",
       "TOMBSTONED_AT_KEY",
       "TOMBSTONE_REASON_KEY",
@@ -610,6 +737,8 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "tieredFieldsForKind",
     ],
     types: [
+      "DreamGateName",
+      "DreamStep",
       "NoteContext",
       "TimeContext",
       "WriteLane",
@@ -627,6 +756,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "OwnerRestriction",
       "OwnerWarning",
       "PlatformDirsEnv",
+      "CommandLineConfig",
       "ConfigFileDiscovery",
       "ConfigPathEnv",
       "DestinationRefusalOptions",
@@ -641,6 +771,10 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "ViewTargetOrigin",
       "ViewTargetSource",
       "BoardHost",
+      "BoardHostMember",
+      "RepositoryLayoutView",
+      "SessionRootsContext",
+      "SessionRootView",
       "SessionAdapterView",
       "SessionHost",
       "SessionLedgerView",
@@ -661,14 +795,20 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "NoteForContradiction",
       "BrainSignalSign",
       "ResolvedBrainHealthConfig",
+      "HygieneDetectorId",
+      "LaneTask",
+      "StorageErrorCode",
       "DestructiveBlastRadius",
       "RecoverabilityBlocker",
       "RecoverabilityFacts",
       "RecoverabilityState",
       "RecoverabilityVerdict",
+      "ResolvedBrainInstallConfig",
+      "SecretReference",
       "RecoveryCoverage",
       "LessonsPromotionScopesOrigin",
       "ReviewLane",
+      "BoardSetting",
       "BrainConfigLoadWarning",
       "WriteRefusalCode",
       "WriteRefusalVia",
@@ -698,6 +838,11 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "PermissionSubject",
       "PermissionVerdict",
       "ValidityBounds",
+      "ClassifyFreshnessTrendInput",
+      "FreshnessTrend",
+      "FreshnessTrendReport",
+      "TrendEvidenceEvent",
+      "TrendWindows",
       "ChainLookup",
       "ChainLookupEntry",
       "LifecycleState",
@@ -739,11 +884,6 @@ function doorStatements(path: string): Inventory {
     }
   }
   return { values, types };
-}
-
-function compilerOptions(): ts.CompilerOptions {
-  const config = ts.readConfigFile(TSCONFIG, ts.sys.readFile);
-  return ts.parseJsonConfigFileContent(config.config, ts.sys, REPO, undefined, TSCONFIG).options;
 }
 
 interface CompileCase {
@@ -826,7 +966,7 @@ function compileCases(): Map<string, number[]> {
     writeFileSync(file, `${c.source}\n`);
     return file;
   });
-  const program = ts.createProgram(files, compilerOptions());
+  const program = sourceProgram(files);
   const codes = new Map<string, number[]>();
   for (const [index, file] of files.entries()) {
     const sourceFile = program.getSourceFile(file);
@@ -874,7 +1014,7 @@ describe("named kernel doors", () => {
   });
 
   test("every type name is a type only, and every value statement carries a value", () => {
-    const program = ts.createProgram(Object.keys(INVENTORY).map(doorPath), compilerOptions());
+    const program = sourceProgram(Object.keys(INVENTORY).map(doorPath));
     const checker = program.getTypeChecker();
     for (const [module, expected] of Object.entries(INVENTORY)) {
       const symbol = checker.getSymbolAtLocation(program.getSourceFile(doorPath(module))!)!;
@@ -904,10 +1044,7 @@ describe("named kernel doors", () => {
   });
 
   test("a class listed as a value also supplies its type", () => {
-    const program = ts.createProgram(
-      [doorPath("core/fs"), doorPath("core/integrity")],
-      compilerOptions(),
-    );
+    const program = sourceProgram([doorPath("core/fs"), doorPath("core/integrity")]);
     const checker = program.getTypeChecker();
     for (const [module, name] of [
       ["core/fs", "IgnoreScope"],

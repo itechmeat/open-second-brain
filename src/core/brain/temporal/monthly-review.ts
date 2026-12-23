@@ -1,4 +1,4 @@
-import { buildTimelineIndex } from "./build-index.ts";
+import { buildTimelineIndex, type LogEntryAtReach } from "./build-index.ts";
 import { collectTransitions } from "./period-common.ts";
 import type { TemporalEvent } from "./types.ts";
 import { BRAIN_APPLY_RESULT, BRAIN_LOG_EVENT_KIND } from "../types.ts";
@@ -37,6 +37,8 @@ export interface BuildMonthlyReviewOptions {
    * counts as logged (the operator's own shell).
    */
   readonly eventAtReach?: (ev: TemporalEvent) => TemporalEvent | null;
+  /** The same for the log entries the month is indexed from. */
+  readonly entryAtReach?: LogEntryAtReach;
 }
 
 const MONTH_RE = /^\d{4}-\d{2}$/;
@@ -48,7 +50,10 @@ export function buildMonthlyReview(
   const now = options.now ?? new Date();
   const month = normalizeMonthlyReviewMonth(options.month ?? now.toISOString().slice(0, 7));
   const window = monthWindow(month);
-  const index = buildTimelineIndex(vault, window);
+  const index = buildTimelineIndex(vault, {
+    ...window,
+    ...(options.entryAtReach !== undefined ? { entryAtReach: options.entryAtReach } : {}),
+  });
   const atReach = options.eventAtReach;
   const events =
     atReach === undefined ? index.events : index.events.flatMap((ev) => atReach(ev) ?? []);

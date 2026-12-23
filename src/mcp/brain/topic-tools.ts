@@ -12,20 +12,17 @@
  * proposal mentions it. The work lives in `core/topics/actions.ts`.
  */
 
-import "../../core/board/dream-operations.ts";
+import "../../core/maintenance/board-dream-work.ts";
 import { callerEnv } from "../../core/runtime/connection-context.ts";
 import { writerSessionKey } from "../../core/delivery/agent-context/session-identity.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import {
-  runTopicAction,
+  openTopics,
   TOPIC_ACTIONS,
   TOPIC_RECORD_ACTION_KINDS,
-  TopicActionError,
+  TOPIC_STATUSES,
   type TopicActionInput,
-} from "../../core/topics/actions.ts";
-import { TOPIC_STATUSES } from "../../core/topics/constants.ts";
-import { runTopicShowWithPage } from "../../core/view/topic-show.ts";
-import { topicRefusalCode, TopicWriteError } from "../../core/topics/write.ts";
+} from "../../core/topics/index.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { MCPError } from "../protocol.ts";
@@ -126,14 +123,16 @@ function agentOf(ctx: ServerContext): string | undefined {
   return ctx.requestIdentity?.via === "token" ? ctx.requestIdentity.agent : ctx.agentName;
 }
 
-function toolBrainTopic(
+async function toolBrainTopic(
   ctx: ServerContext,
   args: Record<string, unknown>,
-): Record<string, unknown> {
+): Promise<Record<string, unknown>> {
   const action = coerceStr(args, "action", true)!;
   if (!(TOPIC_ACTIONS as ReadonlyArray<string>).includes(action)) {
     throw unknownOperationError(`${TOOL}: 'action' must be one of ${TOPIC_ACTIONS.join(", ")}`);
   }
+  const { runTopicAction, TopicActionError, topicRefusalCode, TopicWriteError } =
+    await openTopics().actions();
   try {
     const input = inputOf(args, action);
     const context = {
@@ -141,10 +140,29 @@ function toolBrainTopic(
       ...(agentOf(ctx) !== undefined ? { agent: agentOf(ctx)! } : {}),
       ...(sessionOf(ctx) !== undefined ? { session: sessionOf(ctx)! } : {}),
       servedVault: contextVault(ctx),
+      ...(action === "review"
+        ? {
+            reviewOperations: await (await openTopics().actions()).loadTopicReviewOperations(),
+          }
+        : {}),
     };
-    return action === "show"
-      ? runTopicShowWithPage(input, context)
-      : runTopicAction(input, context);
+    if (action !== "show") return runTopicAction(input, context);
+    const pages = await openTopics().groups("pages", "show");
+    const { runTopicShowWithPage } = await (
+      await import("../../core/view/index.ts")
+    )
+      .openView()
+      .topicPage();
+    // Named one by one: the censuses of what a tool reaches follow members, not a group.
+    return runTopicShowWithPage(input, context, {
+      heldRecordCounts: pages.heldRecordCounts,
+      heldRecordIds: pages.heldRecordIds,
+      renderedTopics: pages.renderedTopics,
+      runTopicShow: pages.runTopicShow,
+      topicArchivePath: pages.topicArchivePath,
+      topicFolders: pages.topicFolders,
+      topicPagePath: pages.topicPagePath,
+    });
   } catch (err) {
     if (err instanceof TopicActionError || err instanceof TopicWriteError) {
       throw new MCPError(INVALID_PARAMS, `${TOOL}: ${err.message}`, {

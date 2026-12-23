@@ -6,13 +6,13 @@
  */
 
 import type { DiagnosticSignal } from "./signal.ts";
+import { ENTITY_QUOTE_VARIANT_COLLISION_COMMAND } from "../../../text/index.ts";
 import {
   ENTITY_QUOTE_VARIANT_COLLISION_CODE,
-  ENTITY_QUOTE_VARIANT_COLLISION_COMMAND,
   GIT_TRACKED_DERIVED_STATE_CODE,
   STORE_SHARD_CORRUPT_LINE_CODE,
-} from "./check-codes.ts";
-import { LINT_CONSOLIDATE_KIND } from "./lint-kinds.ts";
+  LINT_CONSOLIDATE_KIND,
+} from "../../../paths/index.ts";
 
 export const EXIT_SIGNALS: ReadonlyArray<DiagnosticSignal> = [
   // --- Doctor classes the exit census found unregistered ---
@@ -119,6 +119,12 @@ export const EXIT_SIGNALS: ReadonlyArray<DiagnosticSignal> = [
     code: "vault-walk-entry-skipped",
     issueClass: "subtree the doctor could not read",
     nextCommand: "o2b brain doctor",
+    autoRepairable: false,
+  },
+  {
+    code: "store-clock-damaged",
+    issueClass: "a damaged saved clock of the store on this device",
+    nextCommand: "o2b store clock restore",
     autoRepairable: false,
   },
   {

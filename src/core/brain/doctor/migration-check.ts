@@ -35,43 +35,26 @@
  * removes the list the migration wrote.
  */
 
-import { resolveAutoLegacyRemoval } from "../../config.ts";
-import { relocationSurface } from "../../store-migration/relocation-surface.ts";
 import { pathPresent } from "../../vault-unexaminable.ts";
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from "node:fs";
 import { join } from "node:path";
 
-import {
-  legacyTreeRemovedRecords,
-  standingDoneRecords,
-} from "../../store-migration/migration-records.ts";
-import { readRemovalMarker } from "../../rules/gates/legacy-archive.ts";
-import { cohortStatusHere, migrationStoreHere } from "../../store-migration/cohort-here.ts";
-import type { CohortStatus } from "../../store-migration/cohort-status.ts";
-import { legacyDeviceEvidence } from "../../store-migration/device-evidence.ts";
+import type { AutoMigrationReport, CohortStatus } from "../../store-migration/index.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
 import { deviceSwitchedHere } from "../../store/store-only.ts";
 import { withholdsPrivate } from "./store-check.ts";
-import { readSyncCopiesArchive, syncCopiesListPath } from "../../store-migration/backup.ts";
-import { migrationDir } from "../../store-migration/journal.ts";
 import { readVaultIdentity } from "../vault-identity.ts";
 
 import {
   MIGRATE_STORE_COMMAND,
   migrationAvailability,
 } from "../../store/migration-availability.ts";
-import { interruptedSwitch, ownMigrationRunRead } from "../../store-migration/auto-probe.ts";
-import {
-  AUTO_MIGRATION_STATE,
-  autoMigrationReport,
-  type AutoMigrationReport,
-} from "../../store-migration/auto-report.ts";
 import { BRAIN_ROOT_REL, DERIVED_STORE_DIR } from "../path-constants.ts";
-import { describeBytes, treeBytes } from "../../store-migration/sizes.ts";
 import type {
   DoctorCheck,
   DoctorCheckContext,
   DoctorFindings,
+  DoctorPolicy,
   StoreSideCheckContext,
   StoreSideDoctorCheck,
 } from "./check.ts";
@@ -167,7 +150,7 @@ function headOf(path: string, bytes: number): string {
  * other's completion record before it started (the sync window).
  */
 function doubleFirstFinding(ctx: DoctorCheckContext, out: DoctorFindings): void {
-  const store = migrationStoreHere(ctx.configPath);
+  const store = ctx.policy.migrationStoreHere(ctx.host.migrationSite(ctx.configPath));
   if (store === null) return;
   const vaultId = readVaultIdentity(ctx.vault)?.vault_id ?? null;
   // Only completions still standing (a run a later rollback of its device
@@ -177,7 +160,8 @@ function doubleFirstFinding(ctx: DoctorCheckContext, out: DoctorFindings): void 
   // finding below matches only this vault's records.
   const devices = [
     ...new Set(
-      standingDoneRecords(store)
+      ctx.policy
+        .standingDoneRecords(store)
         .filter((r) => (r.body["vault_id"] ?? null) === vaultId)
         .map((r) => r.device),
     ),
@@ -198,10 +182,10 @@ function doubleFirstFinding(ctx: DoctorCheckContext, out: DoctorFindings): void 
 
 /** The advice on the conflict copies this device's migration kept, once it switched. */
 function keptCopiesFinding(ctx: DoctorCheckContext, out: DoctorFindings): void {
-  const store = migrationStoreHere(ctx.configPath);
+  const store = ctx.policy.migrationStoreHere(ctx.host.migrationSite(ctx.configPath));
   if (store === null || !deviceSwitchedHere(store, store.device)) return;
-  const dir = migrationDir(store);
-  const kept = readSyncCopiesArchive(dir);
+  const dir = ctx.policy.migrationDir(store);
+  const kept = ctx.policy.readSyncCopiesArchive(dir);
   if (kept === null) return;
   // Below local reach a copy's path can name a private page, and the count
   // and the device-local archive say what the caller cannot read: the
@@ -230,25 +214,26 @@ function keptCopiesFinding(ctx: DoctorCheckContext, out: DoctorFindings): void {
       `and imported none of them (${named}${n > 5 ? ", ..." : ""}): another version of a record ` +
       `or of a single document such as the pinned context. They are kept in ${kept.dir}; look at ` +
       "them and copy what you want into the brain. Nothing is waiting on them; remove " +
-      `${syncCopiesListPath(dir)} once you have looked, and this advice goes away.`,
+      `${ctx.policy.syncCopiesListPath(dir)} once you have looked, and this advice goes away.`,
   });
 }
 
 /** The two transition findings: devices still on the legacy layout, and a tree that came back. */
 function transitionFindings(ctx: DoctorCheckContext, out: DoctorFindings): void {
-  const store = migrationStoreHere(ctx.configPath);
+  const store = ctx.policy.migrationStoreHere(ctx.host.migrationSite(ctx.configPath));
   if (store === null) return;
   const brain = join(ctx.vault, BRAIN_ROOT_REL);
   if (!pathPresent(ctx.vault, brain)) return;
   const vaultId = readVaultIdentity(ctx.vault)?.vault_id ?? null;
-  const removedHere = readRemovalMarker(store, ctx.vault) !== null;
+  const removedHere = ctx.policy.readRemovalMarker(store, ctx.vault) !== null;
   // A record of another vault's removal must not match a tree with no
   // identity marker (the marker sat in the removed tree): with no id, only
   // this vault's own removal marker counts.
   const removedAnywhere =
-    vaultId !== null && legacyTreeRemovedRecords(store).some((r) => r.body["vault_id"] === vaultId);
+    vaultId !== null &&
+    ctx.policy.legacyTreeRemovedRecords(store).some((r) => r.body["vault_id"] === vaultId);
   if (removedHere || removedAnywhere) {
-    const returning = retiredBySilenceWriting(ctx.vault, store, vaultId);
+    const returning = retiredBySilenceWriting(ctx.vault, store, vaultId, ctx.policy);
     if (returning !== null) {
       out.issues.push({
         severity: "warning",
@@ -275,12 +260,16 @@ function transitionFindings(ctx: DoctorCheckContext, out: DoctorFindings): void 
   // The devices the legacy shards name, as the transition pass counts
   // them, beside the cohort record: a device that joined after it still
   // writes the tree. Retired by silence is derived here, never recorded.
-  const cohort = cohortStatusHere(ctx.vault, ctx.configPath, ctx.now);
+  const cohort = ctx.policy.cohortStatusHere(
+    ctx.vault,
+    ctx.host.migrationSite(ctx.configPath),
+    ctx.now,
+  );
   if (cohort === null) return;
   const states = cohortStates(cohort);
   // The tree leaves on its own unless this machine turned that off
   // (`auto_legacy_removal`, `store-migration/auto-removal.ts`).
-  const automaticRemoval = resolveAutoLegacyRemoval(ctx.configPath ?? undefined);
+  const automaticRemoval = ctx.host.resolveAutoLegacyRemoval(ctx.configPath ?? undefined);
   if (cohort.pending.length > 0) {
     const pending = cohort.pending.map((d) => d.device);
     out.uncertain.push({
@@ -330,13 +319,19 @@ export const legacyLocalFilesCheck: StoreSideDoctorCheck = {
     // Only where the tree has left: with Brain/ there, the transition
     // findings speak, and the removal moves both folders together.
     if (pathPresent(ctx.vault, join(ctx.vault, BRAIN_ROOT_REL))) return;
-    const store = withoutSeenRecording(() => migrationStoreHere(ctx.configPath));
+    const store = withoutSeenRecording(() =>
+      ctx.policy.migrationStoreHere(ctx.host.migrationSite(ctx.configPath)),
+    );
     if (store === null || !deviceSwitchedHere(store, store.device)) return;
-    leftoverLocalFinding(ctx.vault, out, withholdsPrivate(ctx));
+    leftoverLocalFinding(ctx.vault, out, ctx);
   },
 };
 
-function leftoverLocalFinding(vault: string, out: DoctorFindings, restricted: boolean): void {
+function leftoverLocalFinding(
+  vault: string,
+  out: DoctorFindings,
+  ctx: StoreSideCheckContext,
+): void {
   const folder = join(vault, DERIVED_STORE_DIR);
   let names: string[];
   try {
@@ -346,17 +341,17 @@ function leftoverLocalFinding(vault: string, out: DoctorFindings, restricted: bo
     return;
   }
   const entries = names
-    .map((name) => ({ name, bytes: treeBytes(join(folder, name)) }))
+    .map((name) => ({ name, bytes: ctx.policy.treeBytes(join(folder, name)) }))
     .toSorted((a, b) => b.bytes - a.bytes || a.name.localeCompare(b.name));
   if (entries.length === 0) return;
   const total = entries.reduce((sum, e) => sum + e.bytes, 0);
   const named = entries
     .slice(0, LEFTOVERS_SHOWN)
-    .map((e) => `${DERIVED_STORE_DIR}/${e.name} (${describeBytes(e.bytes)})`)
+    .map((e) => `${DERIVED_STORE_DIR}/${e.name} (${ctx.policy.describeBytes(e.bytes)})`)
     .join(", ");
   const more =
     entries.length > LEFTOVERS_SHOWN ? ` and ${entries.length - LEFTOVERS_SHOWN} more` : "";
-  const count = `${entries.length} entr${entries.length === 1 ? "y" : "ies"}, ${describeBytes(total)}`;
+  const count = `${entries.length} entr${entries.length === 1 ? "y" : "ies"}, ${ctx.policy.describeBytes(total)}`;
   const remedy =
     "The vault's sync never carried them, so the deletion that took the tree away did not " +
     "reach them, and nothing reads them since this machine switched to the brain store. Run " +
@@ -365,7 +360,7 @@ function leftoverLocalFinding(vault: string, out: DoctorFindings, restricted: bo
     "Nothing is removed until you run it.";
   // Below local reach the names and the folder are withheld, as the kept
   // conflict copies are: the count and the size say what is there.
-  if (restricted) {
+  if (withholdsPrivate(ctx)) {
     out.uncertain.push({
       code: LEGACY_LOCAL_FILES_LEFT_CODE,
       message:
@@ -398,6 +393,10 @@ function retiredBySilenceWriting(
   vault: string,
   store: StoreHandle,
   vaultId: string | null,
+  policy: Pick<
+    DoctorPolicy,
+    "legacyDeviceEvidence" | "legacyTreeRemovedRecords" | "readRemovalMarker"
+  >,
 ): Returning | null {
   const retired = new Map<string, number | null>();
   const note = (list: unknown, days: unknown): void => {
@@ -408,14 +407,16 @@ function retiredBySilenceWriting(
     }
   };
   if (vaultId !== null) {
-    for (const r of legacyTreeRemovedRecords(store)) {
+    for (const r of policy.legacyTreeRemovedRecords(store)) {
       if (r.body["vault_id"] === vaultId) {
         note(r.body["retired_by_silence"], r.body["silence_threshold_days"]);
       }
     }
   }
-  note(readRemovalMarker(store, vault)?.retired_by_silence, null);
-  const writing = [...legacyDeviceEvidence(vault).keys()].filter((d) => retired.has(d)).toSorted();
+  note(policy.readRemovalMarker(store, vault)?.retired_by_silence, null);
+  const writing = [...policy.legacyDeviceEvidence(vault).keys()]
+    .filter((d) => retired.has(d))
+    .toSorted();
   if (writing.length === 0) return null;
   return { devices: writing, thresholdDays: retired.get(writing[0]!) ?? null };
 }
@@ -467,12 +468,12 @@ function cohortStates(cohort: CohortStatus): string {
  * gate, a failed attempt) is a warning that counts; nothing to migrate or
  * a finished switch is no finding; anything else is advice.
  */
-export function migrationFindingKind(report: AutoMigrationReport): "warning" | "advice" | null {
-  if (report.state === AUTO_MIGRATION_STATE.failed) return "warning";
-  if (
-    report.state === AUTO_MIGRATION_STATE.notNeeded ||
-    report.state === AUTO_MIGRATION_STATE.done
-  ) {
+export function migrationFindingKind(
+  report: AutoMigrationReport,
+  states: DoctorPolicy["AUTO_MIGRATION_STATE"],
+): "warning" | "advice" | null {
+  if (report.state === states.failed) return "warning";
+  if (report.state === states.notNeeded || report.state === states.done) {
     return null;
   }
   return "advice";
@@ -491,7 +492,7 @@ export const STORE_LATE_WRITES_CODE = "store-late-writes";
  * marker that cannot be read is the store check's (`store-root-invalid`).
  */
 function relocationFinding(ctx: DoctorCheckContext, out: DoctorFindings): void {
-  const surface = relocationSurface(ctx.configPath);
+  const surface = ctx.policy.relocationSurface(ctx.host.migrationSite(ctx.configPath));
   if (surface?.code === "store_outside_vault") {
     out.issues.push({
       severity: "warning",
@@ -532,13 +533,13 @@ export const migrationCheck: DoctorCheck = {
     // closes the vault with nothing left to move, and a switch an attempt
     // did not finish is reported as that, bound or not, before anything
     // below would call it an unimported vault.
-    const auto = autoMigrationReport({
+    const auto = ctx.policy.autoMigrationReport({
       vault: ctx.vault,
-      configPath: ctx.configPath,
+      at: ctx.host.migrationSite(ctx.configPath),
       availability: m,
       now: ctx.now,
     });
-    if (migrationFindingKind(auto) === "warning") {
+    if (migrationFindingKind(auto, ctx.policy.AUTO_MIGRATION_STATE) === "warning") {
       // A failure is something to act on, so it counts.
       out.issues.push({
         severity: "warning",
@@ -551,7 +552,11 @@ export const migrationCheck: DoctorCheck = {
     if (!m.available) return;
     const steps = m.nextCommands.map((command) => `\`${command}\``).join(", then ");
     if (m.switched) {
-      if (interruptedSwitch(ownMigrationRunRead(ctx.configPath))) {
+      if (
+        ctx.policy.interruptedSwitch(
+          ctx.policy.ownMigrationRunRead(ctx.host.migrationSite(ctx.configPath)),
+        )
+      ) {
         out.uncertain.push({
           code: MIGRATION_AVAILABLE_CODE,
           path: brain,
@@ -585,11 +590,11 @@ export const migrationCheck: DoctorCheck = {
       "not switched to the brain store, so a migration is available.";
     let tail: string;
     if (
-      auto.state === AUTO_MIGRATION_STATE.running ||
-      auto.state === AUTO_MIGRATION_STATE.waiting
+      auto.state === ctx.policy.AUTO_MIGRATION_STATE.running ||
+      auto.state === ctx.policy.AUTO_MIGRATION_STATE.waiting
     ) {
       tail = ` ${auto.message[0]!.toUpperCase()}${auto.message.slice(1)}.`;
-    } else if (auto.state === AUTO_MIGRATION_STATE.rolledBack) {
+    } else if (auto.state === ctx.policy.AUTO_MIGRATION_STATE.rolledBack) {
       tail =
         " This machine was rolled back to the legacy layout, and the automatic migration " +
         `does not redo a rollback. Run ${steps} to see what it would move, then run the ` +

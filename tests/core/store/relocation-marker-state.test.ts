@@ -5,7 +5,7 @@
  * handle, nor `store init` uses either root while it stays unreadable.
  * And a relocation lock whose holder cannot be examined counts as held.
  */
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
-import { ensureBrainStore } from "../../../src/core/upkeep/init-store.ts";
+import { ensureBrainStore } from "../../../src/core/install/init-store.ts";
 import { collectRuntimeNotices } from "../../../src/core/brain/runtime-notices.ts";
 import { buildStoreStatusBlock } from "../../../src/core/delivery/store-status.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
@@ -37,8 +37,11 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { searchMembers } from "../../helpers/search-members.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
+import { VIEW_WRITER_ON_CREATE } from "../../helpers/view-writer.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -73,7 +76,7 @@ describe("a moved root whose relocation marker cannot be read", () => {
       machine = machineOnOldDefault();
       const { a } = machine;
       const stale = staleHandle(a);
-      expect(relocateStore().kind).toBe("relocated");
+      expect(relocateStore({ place: migrationSite() }).kind).toBe("relocated");
       const marker = join(a.externalStore, STORE_RELOCATED_FILE);
       writeFileSync(marker, damage(readFileSync(marker, "utf8")));
       const oldIds = recordIds(a.externalStore);
@@ -81,13 +84,15 @@ describe("a moved root whose relocation marker cannot be read", () => {
       a.use();
       // The resolver names the old root, and opening it refuses with the marker's path.
       expect(a.root()).toBe(a.externalStore);
-      expect(pendingRelocation()).toBeNull();
+      expect(pendingRelocation(migrationSite())).toBeNull();
       expect(() => openStore({ root: a.root(), device: "dev-a" })).toThrow(marker);
       expect(() => inspectStore(a.root())).toThrow(RelocatedStoreUnavailableError);
       // A handle opened before the move is refused the same way.
       expect(() => appendRecord(stale, EVENT)).toThrow(RelocatedStoreUnavailableError);
       // `store init` creates no store of another id beside it.
-      expect(() => ensureBrainStore()).toThrow(RelocatedStoreUnavailableError);
+      expect(() => ensureBrainStore({ ...VIEW_WRITER_ON_CREATE })).toThrow(
+        RelocatedStoreUnavailableError,
+      );
       expect(recordIds(a.externalStore)).toEqual(oldIds);
       expect(recordIds(a.vaultStore)).toEqual(newIds);
     });
@@ -97,7 +102,7 @@ describe("a moved root whose relocation marker cannot be read", () => {
     machine = machineOnOldDefault();
     const { a } = machine;
     staleHandle(a);
-    expect(relocateStore().kind).toBe("relocated");
+    expect(relocateStore({ place: migrationSite() }).kind).toBe("relocated");
     const marker = join(a.externalStore, STORE_RELOCATED_FILE);
     writeFileSync(marker, "{");
     a.use();
@@ -133,6 +138,7 @@ describe("a moved root whose relocation marker cannot be read", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
+            host: diagnosticHost,
             configPath: defaultConfigPath(),
             env: process.env,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

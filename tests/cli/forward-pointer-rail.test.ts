@@ -56,6 +56,7 @@ import { join, relative } from "node:path";
 import { DIAGNOSTIC_SIGNALS } from "../../src/core/brain/policy/signals/registry.ts";
 import { resolveNextStep } from "../../src/core/brain/next-step.ts";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { takesConfigFlag } from "../../src/core/paths/index.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 
@@ -135,16 +136,6 @@ const SANCTIONED: Readonly<Record<string, SanctionedPointer>> = Object.freeze({
       "that created those symlinks in the past. It is a mention of a command already run, not a " +
       "command to run next, and routing it through the rail would advise the operator to reinstall " +
       "the very symlinks the paragraph is about removing.",
-  },
-  "src/cli/state.ts :: o2b state rollback": {
-    count: 1,
-    reason:
-      "the undo line on a completed `state migrate --apply` receipt, which must name the " +
-      "destination the operator chose seconds earlier: `o2b state rollback --from <that dir>`. " +
-      "The rail resolves ONE structural command per diagnostic code and has no parameter through " +
-      "which a runtime path can enter, by design - so a registered signal here could only name a " +
-      "command that does not run. It sits beside the manifest path in the same receipt for the " +
-      "same reason: both are facts about the move that just happened.",
   },
   "src/cli/bootstrap/run.ts :: o2b bootstrap": {
     count: 1,
@@ -338,15 +329,14 @@ describe("the rail is the only forward-pointer mechanism", () => {
 
   test("the sanctioned table stays an exception", () => {
     // Every measured site is sanctioned (test one), so the table's size
-    // IS the number of unmigrated sites. Five was the ceiling this change
-    // inherited; 6-9 are the bootstrap receipt's four measured literals,
+    // IS the number of unmigrated sites. Four are left of those this rail
+    // inherited; 5-8 are the bootstrap receipt's four measured literals,
     // each interpolating runtime state (`--target`, `--name`) the rail
     // structurally cannot carry because it resolves one structural
-    // command per code with no parameter channel - the same argument the
-    // `state migrate` undo line makes. 10 is the unprotect preview's
-    // provenance header, the same not-a-pointer shape as its protect
-    // sibling one entry above. An eleventh needs its own argument.
-    expect(Object.keys(SANCTIONED).length).toBeLessThanOrEqual(10);
+    // command per code with no parameter channel. 9 is the unprotect
+    // preview's provenance header, the same not-a-pointer shape as its
+    // protect sibling one entry above. A tenth needs its own argument.
+    expect(Object.keys(SANCTIONED).length).toBeLessThanOrEqual(9);
   });
 });
 
@@ -417,6 +407,23 @@ describe("the migrated verbs emit through the rail", () => {
     const r = await runCli(["brain", "tune", "status", "--vault", vault]);
     expect(r.returncode).toBe(0);
     expect(r.stdout).toContain("next: o2b brain tune run --dataset <path>\n");
+  });
+
+  test("a next command is given --config only where it takes it", async () => {
+    const config = join(tmp, "config.yaml");
+    writeFileSync(config, `vault: ${vault}\n`);
+    const commands = new Set([...DIAGNOSTIC_SIGNALS.values()].map((s) => s.nextCommand));
+    const wrong: string[] = [];
+    for (const command of commands) {
+      // The unknown flag at the end keeps every one of them from running.
+      const words = [...command.split(" ").slice(1), "--config", config, "--none-such"];
+      // oxlint-disable-next-line no-await-in-loop -- in-process runs share process.stdout
+      const { stderr } = await runCli(words);
+      const refused = /unknown flag: --config\b/u.test(stderr);
+      if (!refused) expect(stderr).toContain("--none-such");
+      if (refused === takesConfigFlag(command)) wrong.push(command);
+    }
+    expect(wrong).toEqual([]);
   });
 
   test("the rail line stays off the machine stream", async () => {

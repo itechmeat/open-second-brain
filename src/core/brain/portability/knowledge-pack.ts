@@ -48,7 +48,7 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readdirSync, readFileSync, rmSync, type Dirent } from "node:fs";
 import { join, posix, relative } from "node:path";
 
-import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { atomicWriteFileSync, isViewPageText } from "../../fs-atomic.ts";
 import { EXCLUDED_DIRS, parseFrontmatterText } from "../../vault.ts";
 import type { FrontmatterMap } from "../../types.ts";
 import { pageVisibility } from "../../graph/visibility.ts";
@@ -280,6 +280,8 @@ export type KnowledgePackBlockReason =
   | "owner"
   /** The page is a staged import candidate nobody has reviewed. */
   | "unreviewed"
+  /** The text carries the id line of a page of the human view; an install refuses it. */
+  | "view_page"
   /**
    * The page carries the reserved `content_class: prompt-derived` stamp -
    * material an agent produced from a prompt, which the shared exports
@@ -432,7 +434,13 @@ export function selectKnowledgePack(
   }
 
   const pages: OkfPage[] = [];
-  for (const page of collectOkfPages(vault)) {
+  const blockViewPage = (page: OkfPage): void => {
+    const hits = parsed.filter((sel) => pageMatches(sel, page));
+    if (hits.length === 0) return;
+    for (const sel of hits) matched.add(sel.raw);
+    blocked.push({ kind: "page", id: page.path, reason: "view_page" });
+  };
+  for (const page of collectOkfPages(vault, blockViewPage)) {
     const hits = parsed.filter((sel) => pageMatches(sel, page));
     if (hits.length === 0) continue;
     for (const sel of hits) matched.add(sel.raw);
@@ -456,7 +464,11 @@ export function selectKnowledgePack(
   }
   if (preferences.length === 0 && pages.length === 0) {
     throw new KnowledgePackError(
-      "every selected entry was blocked as private; nothing is left to pack",
+      `every selected entry was blocked as private${
+        blocked.some((entry) => entry.reason === "view_page")
+          ? " or as a page of the human view"
+          : ""
+      }; nothing is left to pack`,
     );
   }
 
@@ -861,6 +873,8 @@ export type KnowledgePackConflictReason =
   | "topic_claimed"
   /** The review-lane target already exists; install skips it. */
   | "review_target_exists"
+  /** The page is one of the human view, by its text; install refuses it. */
+  | "view_page"
   /** A live page already sits at the recorded path (promotion would collide). */
   | "path_exists";
 
@@ -1026,6 +1040,8 @@ export function previewKnowledgePack(
     });
     if (vaultFileExists(vault, target)) {
       conflicts.push({ kind: "page", id: path, reason: "review_target_exists", detail: target });
+    } else if (isViewPageText(page.body)) {
+      conflicts.push({ kind: "page", id: path, reason: "view_page", detail: target });
     }
     if (vaultFileExists(vault, path)) {
       conflicts.push({ kind: "page", id: path, reason: "path_exists", detail: path });
@@ -1383,7 +1399,11 @@ export type KnowledgePackKeptReason =
   | "promoted"
   /** The page is still staged, but its content changed since install. */
   | "edited"
-  /** The page lies in the human view folder, which the view writer alone changes. */
+  /**
+   * The page lies in the human view folder, which the view writer alone
+   * changes, or the machine config that names the folder cannot be read;
+   * `detail` of the entry says which.
+   */
   | "view_page";
 
 export interface KnowledgePackUninstallPlan {
@@ -1395,6 +1415,8 @@ export interface KnowledgePackUninstallPlan {
   readonly kept: ReadonlyArray<{
     readonly entry: KnowledgePackInstalledEntry;
     readonly reason: KnowledgePackKeptReason;
+    /** The refusal of a `view_page` entry, in words. */
+    readonly detail?: string;
   }>;
   /** Paths actually removed this run (empty on a dry run). */
   readonly deleted: ReadonlyArray<string>;
@@ -1462,12 +1484,16 @@ export function uninstallKnowledgePack(
   // from it, so a confirmed run removes a rule only while that same read
   // is whole and still the store's current one.
   const fold = memoryEntities({ vault });
-  const inView = (path: string): boolean =>
+  const viewRefusal = (path: string): string | null =>
     opts.policy.viewFolderRefusalWith(vault, path, "a pack uninstall", opts.platformDirsEnv, {
       configPath: opts.configPath,
-    }) !== null;
+    });
   const remove: KnowledgePackInstalledEntry[] = [];
-  const kept: { entry: KnowledgePackInstalledEntry; reason: KnowledgePackKeptReason }[] = [];
+  const kept: {
+    entry: KnowledgePackInstalledEntry;
+    reason: KnowledgePackKeptReason;
+    detail?: string;
+  }[] = [];
   for (const entry of scanInstalled(vault, opts.policy)) {
     if (entry.stamp.slice(0, entry.stamp.lastIndexOf("@")) !== name) continue;
     if (entry.kind === "preference" && entry.localEvidence > 0) {
@@ -1476,10 +1502,10 @@ export function uninstallKnowledgePack(
       kept.push({ entry, reason: "promoted" });
     } else if (entry.kind === "page" && entry.edited) {
       kept.push({ entry, reason: "edited" });
-    } else if (entry.kind === "page" && inView(entry.path)) {
-      kept.push({ entry, reason: "view_page" });
     } else {
-      remove.push(entry);
+      const detail = entry.kind === "page" ? viewRefusal(entry.path) : null;
+      if (detail === null) remove.push(entry);
+      else kept.push({ entry, reason: "view_page", detail });
     }
   }
 

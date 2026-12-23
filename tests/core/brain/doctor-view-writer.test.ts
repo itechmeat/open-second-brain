@@ -4,8 +4,7 @@
  * command that moves the role; a writer that renders or sends its idle
  * heartbeat is not, and nothing is said while the store is not in use.
  */
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -18,13 +17,16 @@ import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.t
 import { STORE_DUAL_WRITE_ENV, STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
-import { claimViewWriter, requestViewWriter } from "../../../src/core/view/writer.ts";
+import { claimViewWriter, requestViewWriter } from "../../helpers/view-writer.ts";
 import { ensureStore } from "../store/fixtures/temp-store.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 const ENV_KEYS = [STORE_DUAL_WRITE_ENV, STORE_ROOT_ENV, "HOME", "XDG_STATE_HOME", "LOCALAPPDATA"];
 const NOW = Date.UTC(2026, 10, 6, 12, 0, 0);
@@ -87,6 +89,7 @@ function silent(at: number) {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -99,7 +102,10 @@ function silent(at: number) {
 
 function pass(store: StoreHandle, ms: number): void {
   runViewPass(store, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
+    rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: join(parent, "view"),
     vault: null,
     agent: "t",

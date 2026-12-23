@@ -16,6 +16,7 @@
 
 import { DIAGNOSTIC_SIGNALS } from "./policy/signals/registry.ts";
 import { type DiagnosticSignal } from "./policy/signals/signal.ts";
+import { commandForGivenConfig } from "../paths/index.ts";
 
 /**
  * A resolved forward pointer: the code that produced it, its human label,
@@ -33,8 +34,19 @@ export type NextStep = Readonly<Pick<DiagnosticSignal, "code" | "issueClass" | "
  * return (see the write-conflict advisory and the profile lookups), and
  * because any record-shaped absent value would have to carry a command
  * field - the one thing this function must never invent.
+ *
+ * On a command line given another config than the environment's, the
+ * command carries that config (`commandForGivenConfig`), so run as printed
+ * it acts on the brain the report is about.
  */
 export function resolveNextStep(code: string): NextStep | null {
+  const step = registeredNextStep(code);
+  if (step === null) return null;
+  return Object.freeze({ ...step, nextCommand: commandForGivenConfig(step.nextCommand) });
+}
+
+/** The next step of `code` as registered, whatever command line runs. */
+function registeredNextStep(code: string): NextStep | null {
   const signal = DIAGNOSTIC_SIGNALS.get(code);
   if (signal === undefined) return null;
   return Object.freeze({
@@ -65,9 +77,11 @@ export class UnregisteredNextStepError extends Error {
  * a registry that has drifted. Those callers resolve at module scope, so the
  * drift fails at import rather than inside the failure path it was meant to
  * explain. Mirrors `requireRepairCapability` in `applier-capability.ts`.
+ * A step resolved at import outlives the command line it was imported
+ * under, so it is the registered one, with no config of that line in it.
  */
 export function requireNextStep(code: string): NextStep {
-  const step = resolveNextStep(code);
+  const step = registeredNextStep(code);
   if (step === null) throw new UnregisteredNextStepError(code);
   return step;
 }

@@ -1,9 +1,18 @@
-import { test, expect, beforeEach, afterEach } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { test, expect, beforeEach, afterEach, spyOn } from "bun:test";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { parseFrontmatter, writeFrontmatter } from "../../../../src/core/vault.ts";
+import * as vaultModule from "../../../../src/core/vault.ts";
 import { readLogDay } from "../../../../src/core/brain/log-jsonl.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/brain/types.ts";
 import { isValidAt } from "../../../../src/core/paths/index.ts";
@@ -64,6 +73,27 @@ test("temporalReplace closes the predecessor and opens the successor at one shar
   expect(predMeta["valid_until"]).toBe(AT);
   expect(predMeta["superseded_by"]).toBe("[[pref-new]]");
   expect(succMeta["valid_from"]).toBe(AT);
+});
+
+test("both pages keep their comments, nested values and block text", () => {
+  mkdirSync(join(vault, "Notes"), { recursive: true });
+  const block = "# mine\nplace:\n  city: Lyon\nnote: |\n  one\n";
+  for (const name of ["old", "new"]) {
+    writeFileSync(join(vault, "Notes", `${name}.md`), `---\n${block}---\nText.\n`);
+  }
+  temporalReplace({
+    host: LIFECYCLE_HOST,
+    vault,
+    predecessor: "Notes/old.md",
+    successor: "Notes/new.md",
+    at: AT,
+    agent: "t",
+  });
+  for (const name of ["old", "new"]) {
+    const text = readFileSync(join(vault, "Notes", `${name}.md`), "utf8");
+    expect(text.startsWith(`---\n${block}valid_`)).toBe(true);
+    expect(text.endsWith("---\nText.\n")).toBe(true);
+  }
 });
 
 test("the interval is half-open: at the shared instant only the successor is valid", () => {
@@ -185,4 +215,85 @@ test("isValidAt treats absent bounds as unbounded on that side", () => {
   expect(
     isValidAt({ valid_until: "2026-01-01T00:00:00Z" }, Date.parse("2027-01-01T00:00:00Z")),
   ).toBe(false);
+});
+
+test("a successor that cannot be changed safely leaves the predecessor untouched", () => {
+  const pred = join(vault, writeFact("old"));
+  const succ = join(vault, writeFact("new"));
+  writeFileSync(succ, Buffer.concat([readFileSync(succ), Buffer.from([0xe9, 0x0a])]));
+  const before = statSync(pred, { bigint: true });
+  expect(() =>
+    temporalReplace({
+      host: LIFECYCLE_HOST,
+      vault,
+      predecessor: "Brain/preferences/pref-old.md",
+      successor: "Brain/preferences/pref-new.md",
+      at: AT,
+      agent: "t",
+    }),
+  ).toThrow(/: Brain\/preferences\/pref-new\.md was left as it is: .*not valid UTF-8/);
+  // Not written and rolled back: the file itself is the same one.
+  const { ino, mtimeNs } = statSync(pred, { bigint: true });
+  expect([ino, mtimeNs]).toEqual([before.ino, before.mtimeNs]);
+});
+
+/** Fail the write of `succ` after running `before`; other pages write for real. */
+function failSuccessorWrite(succ: string, before: () => void = () => {}) {
+  const real = vaultModule.writeEditedPage;
+  const refused = realpathSync(succ);
+  return spyOn(vaultModule, "writeEditedPage").mockImplementation(((path, raw, next) => {
+    if (realpathSync(path) === refused) {
+      before();
+      throw new vaultModule.FrontmatterEditError("successor refused");
+    }
+    return real(path, raw, next);
+  }) as typeof real);
+}
+
+test("a failed successor write rolls the predecessor back to its captured bytes", () => {
+  const pred = join(vault, writeFact("old"));
+  const succ = join(vault, writeFact("new"));
+  const predBefore = readFileSync(pred, "utf8");
+  const succBefore = readFileSync(succ, "utf8");
+  const spy = failSuccessorWrite(succ);
+  try {
+    expect(() =>
+      temporalReplace({
+        host: LIFECYCLE_HOST,
+        vault,
+        predecessor: "Brain/preferences/pref-old.md",
+        successor: "Brain/preferences/pref-new.md",
+        at: AT,
+        agent: "t",
+      }),
+    ).toThrow(/failed to write the fact pair/);
+  } finally {
+    spy.mockRestore();
+  }
+  expect(readFileSync(pred, "utf8")).toBe(predBefore);
+  expect(readFileSync(succ, "utf8")).toBe(succBefore);
+});
+
+test("rollback keeps a predecessor edited again after its write and reports the conflict", () => {
+  const pred = join(vault, writeFact("old"));
+  const succ = join(vault, writeFact("new"));
+  const succBefore = readFileSync(succ, "utf8");
+  const edited = "# newer edit\n";
+  const spy = failSuccessorWrite(succ, () => writeFileSync(pred, edited));
+  try {
+    expect(() =>
+      temporalReplace({
+        host: LIFECYCLE_HOST,
+        vault,
+        predecessor: "Brain/preferences/pref-old.md",
+        successor: "Brain/preferences/pref-new.md",
+        at: AT,
+        agent: "t",
+      }),
+    ).toThrow(/rollback of Brain\/preferences\/pref-old\.md was skipped because it changed again/);
+  } finally {
+    spy.mockRestore();
+  }
+  expect(readFileSync(pred, "utf8")).toBe(edited);
+  expect(readFileSync(succ, "utf8")).toBe(succBefore);
 });

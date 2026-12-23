@@ -13,7 +13,9 @@ import { listReferenceCandidates } from "../../scripts/relocation/references.ts"
 import { importersOf } from "../../scripts/relocation/steps.ts";
 import type { ImporterPair, Plan, Report } from "../../scripts/relocation/types.ts";
 import { isShimBytes, Workspace } from "../../scripts/relocation/workspace.ts";
+import { catalogue, declaration, shim } from "../helpers/boundaries-modules-fixture.ts";
 import { CLI_CHILD_LIMIT_MS, CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { IS_WINDOWS } from "../helpers/platform.ts";
 import { relocationFixtures, snapshotTree, UNTIL } from "../helpers/relocation-tree.ts";
 
 const { tree, planFile, plan } = relocationFixtures();
@@ -78,6 +80,34 @@ describe("the command line", () => {
       expect(bad.code).toBe(2);
       expect(bad.report.refusals.map((r) => r.code)).toEqual(["plan-invalid"]);
       expect(snapshotTree(root)).toEqual(before);
+    },
+    CLI_SPAWN_BUDGET_MS,
+  );
+
+  test.skipIf(IS_WINDOWS)(
+    "a report longer than a pipe holds reaches a reader that starts late",
+    async () => {
+      const imports = Array.from({ length: 1200 }, (_, index) => {
+        return `import * as a${index} from "../core/brain/time.ts";\n`;
+      });
+      const root = tree({
+        "docs/module-catalogue.json": catalogue({ name: "core/paths", layer: "kernel" }),
+        "src/core/paths/module.json": declaration("kernel"),
+        "src/core/paths/index.ts": `export const now = 1;\n`,
+        "src/core/brain/time.ts": shim("../paths/index.ts"),
+        "src/cli/a.ts": imports.join(""),
+      });
+      // A pipe of the shell, because this process would empty a pipe of its own at once.
+      const command = `"$0" "$1" doors --by-load-points --dry-run --json | { sleep 2; cat; }`;
+      const proc = Bun.spawn(["sh", "-c", command, process.execPath, SCRIPT], {
+        cwd: root,
+        stdout: "pipe",
+        stderr: "inherit",
+        timeout: CLI_CHILD_LIMIT_MS,
+      });
+      const text = await new Response(proc.stdout).text();
+      expect(text.length).toBeGreaterThan(2 * 65_536);
+      expect((JSON.parse(text) as Report).kept).toHaveLength(1200);
     },
     CLI_SPAWN_BUDGET_MS,
   );

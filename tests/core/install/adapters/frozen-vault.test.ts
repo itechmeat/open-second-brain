@@ -19,6 +19,7 @@ import { registerAllAdapters } from "../../../../src/core/install/adapters/all.t
 import { manifestPath } from "../../../../src/core/install/manifest.ts";
 import { buildPayload } from "../../../../src/core/install/payload.ts";
 import type { ApplyOpts, InstallEnv } from "../../../../src/core/install/types.ts";
+import { loadInstallBlockSafe } from "../../../helpers/install-settings.ts";
 
 let vault: string;
 let home: string;
@@ -42,6 +43,7 @@ function installEnv(): InstallEnv {
     cwd: home,
     env: { VAULT_AGENT_NAME: "claude-vps", VAULT_TIMEZONE: "UTC" },
     now: new Date("2026-05-20T12:00:00.000Z"),
+    loadInstallBlockSafe,
   };
 }
 

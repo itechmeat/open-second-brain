@@ -20,7 +20,7 @@ import { initStore as legacyInitStore } from "../../../src/core/store/store-init
 import { openStore as legacyOpenStore } from "../../../src/core/store/store-open.ts";
 import { storesStateDir } from "../../../src/core/store/store-paths.ts";
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
-import { VIEW_WRITER_REQUEST_KIND } from "../../../src/core/view/constants.ts";
+import { VIEW_WRITER_REQUEST_KIND } from "../../../src/core/topics/index.ts";
 import {
   claimSeen,
   claimSettled,
@@ -28,7 +28,7 @@ import {
   readViewWriter,
   releaseIfRequested,
   requestViewWriter,
-} from "../../../src/core/view/writer.ts";
+} from "../../helpers/view-writer.ts";
 import {
   appendRecord,
   createStoreResources,

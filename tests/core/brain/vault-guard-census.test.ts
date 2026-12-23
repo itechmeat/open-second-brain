@@ -42,6 +42,8 @@ const WRITE_CALL_RE = new RegExp(
       "atomicWriteText",
       "atomicCreateFileSyncExclusive",
       "writeFrontmatterAtomic",
+      "editPageFrontmatter",
+      "writeEditedPage",
       "withTempFile",
       "appendAuditRecord",
       "openSync",
@@ -183,7 +185,8 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
   "src/core/install/pretool-host-backup.ts":
     "host-settings backup executor. It writes only beside the caller-named " +
     "host target (its `.o2b-backups` folder under the same host client " +
-    "directory, each backup a stamped file inside it), outside any vault, " +
+    "directory, each backup a stamped file inside it, and the ignore marker of that folder), " +
+    "outside any vault, " +
     "and its one in-vault artifact - " +
     "the audit receipt - routes through the shared `appendAuditRecord` at " +
     "the caller-supplied audit root. A host settings file has no vault " +
@@ -283,7 +286,7 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "writes and releases the migration gate and progress files in the machine state root outside every vault; it is the gate itself and asks its own refusal rules.",
   "src/core/runtime/run-program.ts":
     "opens the optional child process log file in append mode at a caller-supplied log path outside every vault.",
-  "src/core/pulse/outdated-facts.ts":
+  "src/core/runtime/process-identity.ts":
     "never writes. It opens the process command file read-only to read the first argument of a recorded server.",
   "src/core/pulse/outdated-marks.ts":
     "writes and removes outdated-server mark files in the store's device state directory, outside every vault.",
@@ -309,7 +312,7 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "writes the content repairs journal, backoff and state records in the store's device-local repairs folder, outside every vault.",
   "src/core/repairs/runner.ts":
     "moves conflicting device-local files into the repairs attic and writes repair state and journal records in the device-local repairs folder; store records go through guarded store writes.",
-  "src/core/search/brain-store/location.ts":
+  "src/core/store/index-location.ts":
     "records the last store root read for a vault in the store's device state directory, outside every vault.",
   "src/core/search/brain-store/prefix-hash.ts":
     "never writes. It opens a store shard read-only and samples its head and tail bytes for a prefix hash.",
@@ -439,8 +442,6 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "writes the topic plan outcome record in the store's device state directory, outside every vault.",
   "src/core/topics/writer-state.ts":
     "writes the view writer release claim in the store's device state directory and appends a settings record through the guarded store writer.",
-  "src/core/brain/policy/trust.ts":
-    "creates the backup root ignore marker beside a caller-supplied host backup directory, outside every vault.",
   "src/core/vault.ts":
     "frontmatter writers over a caller-supplied absolute path; it builds no vault path and its vault page callers assert the vault identity ahead of the write, including the tiers restore verb, the lane page writer, the note writer and the admin policy writer.",
   "src/core/vault-adapter/bases.ts":
@@ -513,7 +514,7 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
   "src/core/brain/portability/profiles.ts": "writes the machine config directory, no vault",
   "src/core/brain/portability/recall-sources.ts": "writes the machine config directory, no vault",
   "src/core/install/pretool-host-backup.ts":
-    "writes beside the host settings file; its audit receipt goes through the shared appender",
+    "writes the backup and its ignore marker beside the host settings file; its audit receipt goes through the shared appender",
   "src/core/sources/provenance/content-class.ts":
     "its one call site asserted the vault identity ahead of the write",
   "src/core/claims/schema-mutate-store.ts": "store-only: writes nothing under the vault",
@@ -566,7 +567,7 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
   "src/core/migration-gate.ts": ASKS_THE_GATE,
   "src/core/runtime/run-program.ts":
     "writes only the caller-supplied process log outside the vault",
-  "src/core/pulse/outdated-facts.ts": "never writes; its open is read-only",
+  "src/core/runtime/process-identity.ts": "never writes; its open is read-only",
   "src/core/pulse/outdated-marks.ts": "writes only store device state outside the vault",
   "src/core/pulse/snapshot.ts": "writes only store device state outside the vault",
   "src/core/pulse/trigger-run.ts": "writes only store device state outside the vault",
@@ -581,7 +582,7 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
   "src/core/repairs/local-state.ts": "writes only device-local repairs state outside the vault",
   "src/core/repairs/runner.ts":
     "writes only device-local repairs state; store records go through storeWrite",
-  "src/core/search/brain-store/location.ts": "writes only store device state outside the vault",
+  "src/core/store/index-location.ts": "writes only store device state outside the vault",
   "src/core/search/brain-store/prefix-hash.ts": "never writes; its open is read-only",
   "src/core/search/build-progress.ts": "writes search index machine state outside the Brain tree",
   "src/core/search/freshen.ts": "writes search index machine state outside the Brain tree",
@@ -676,7 +677,6 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
   "src/core/store/store-write.ts": "writes store records through the identity checked store writer",
   "src/core/topics/plan-outcome.ts": "writes only store device state outside the vault",
   "src/core/topics/writer-state.ts": "writes only store device state outside the vault",
-  "src/core/brain/policy/trust.ts": "writes only a host backup ignore marker outside the vault",
   "src/core/vault.ts":
     "helper writes caller-supplied paths; its vault page callers assert vault identity, which asks the gate",
   "src/core/vault-adapter/bases.ts":

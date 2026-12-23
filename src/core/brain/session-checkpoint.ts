@@ -33,7 +33,12 @@
  */
 
 import type { RecordOrigin } from "./record-origin.ts";
-import { requirePolicyOperations, type PlatformDirsEnv } from "../paths/index.ts";
+import {
+  MissingOperationError,
+  requirePolicyOperations,
+  type PlatformDirsEnv,
+  withConfigFile,
+} from "../paths/index.ts";
 import { vaultRelative } from "../path-safety.ts";
 
 import type { NotesLogGroup } from "./notes/index.ts";
@@ -116,6 +121,11 @@ export interface SessionCheckpointInput {
    * answer never enters the receipt the idempotency remembers.
    */
   readonly boardStep?: (nextSteps: ReadonlyArray<string>) => Readonly<Record<string, unknown>>;
+  /**
+   * The machine config every record of the checkpoint is written under, and
+   * its receipt looked up; absent, the running operation's.
+   */
+  readonly configPath?: string;
   /** Platform directories of the host, forwarded to the signal writer. */
   readonly platformDirsEnv: PlatformDirsEnv;
 }
@@ -229,6 +239,14 @@ export function saveSessionCheckpoint(
 ): SessionCheckpointResult {
   // A failed item is collected below: a missing operation refuses the call instead.
   requirePolicyOperations(input?.policy, CHECKPOINT_POLICY_MEMBERS, "saveSessionCheckpoint");
+  return withConfigFile(input.configPath, () => saveUnderConfig(vault, input, writeOptions));
+}
+
+function saveUnderConfig(
+  vault: string,
+  input: SessionCheckpointInput,
+  writeOptions: Omit<WriteSignalOptions, "platformDirsEnv" | "policy">,
+): SessionCheckpointResult {
   const sessionId = input.sessionId.trim();
   if (sessionId.length === 0) {
     throw new SessionCheckpointError("session checkpoint requires a non-empty session id");
@@ -399,7 +417,8 @@ export function saveSessionCheckpoint(
 /**
  * The board step of a checkpoint that was not answered early (design
  * D6.5): its answer, or `undefined` when no step was given. A step that
- * throws is reported in the answer; it never fails the checkpoint.
+ * throws is reported in the answer and never fails the checkpoint, but for
+ * a missing operation of its caller, which is thrown on.
  */
 function runBoardStep(
   input: SessionCheckpointInput,
@@ -410,6 +429,7 @@ function runBoardStep(
   try {
     return input.boardStep(steps);
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return Object.freeze({ failed: err instanceof Error ? err.message : String(err) });
   }
 }

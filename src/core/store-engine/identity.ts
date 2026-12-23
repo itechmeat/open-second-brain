@@ -42,13 +42,13 @@ export function readStoreId(dir: string): string | null {
   } catch {
     throw new StoreIdentityError(`${join(dir, STORE_IDENTITY_FILE)} is not valid JSON`);
   }
-  const format =
-    typeof parsed === "object" && parsed !== null ? Reflect.get(parsed, "format") : undefined;
-  if (!isKnownStoreFormat(format)) {
-    throw new StoreFormatError(join(dir, STORE_IDENTITY_FILE), format);
-  }
   // Valid JSON that is no object (`null`, a number) carries no store id either.
-  const id = typeof parsed === "object" && parsed !== null ? Reflect.get(parsed, "store_id") : null;
+  const identity = typeof parsed === "object" && parsed !== null ? parsed : {};
+  const id: unknown = Reflect.get(identity, "store_id");
+  const format: unknown = Reflect.get(identity, "format");
+  if (!isKnownStoreFormat(format)) {
+    throw new StoreFormatError(join(dir, STORE_IDENTITY_FILE), format, isUlid(id) ? id : null);
+  }
   if (!isUlid(id)) {
     throw new StoreIdentityError(`${join(dir, STORE_IDENTITY_FILE)} carries no valid store_id`);
   }

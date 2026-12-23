@@ -6,13 +6,14 @@
  * shapes without the other importing it back.
  */
 
+import type { BoardStoreSource } from "../../board/index.ts";
 import type { TransportReach } from "../../graph/transport-reach.ts";
 import type { SearchConfigOperations } from "../../search/index.ts";
 import type { UncertainEntry } from "../../integrity/index.ts";
 import type { SemanticHealthReport } from "./health/reconcile.ts";
 import type { MarkdownNeutralizeMode } from "../text/neutralize-markdown.ts";
 import type { DoctorIssue, InstructionFileCeilingWarning, TrustVerdict } from "../types.ts";
-import type { OwnerProtection } from "../secrets/owner-protection.ts";
+import type { OwnerProtection } from "../secrets/index.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 export interface RunDoctorOptions {
@@ -45,6 +46,12 @@ export interface RunDoctorOptions {
    */
   readonly configPath: string;
   /**
+   * The store whose capture health the board check reads. Handed over by an
+   * entry that shows the doctor's uncertain findings; omitted, the check
+   * skips the capture health, whose one finding is of that kind.
+   */
+  readonly board?: BoardStoreSource;
+  /**
    * Environment record the runtime-gate twins resolve against (the
    * lessons promotion scopes). Required: the pass derives no record
    * itself, so the caller hands over the record it already holds.
@@ -72,13 +79,18 @@ export interface RunDoctorOptions {
    */
   readonly withholdsPrivate?: boolean;
   /**
+   * The caller reads errors and warnings alone. Passed through to
+   * {@link DoctorCheckContext.issuesOnly}. Omitted reads as false.
+   */
+  readonly issuesOnly?: boolean;
+  /**
    * Optional precomputed dream summary (v0.10.16). When supplied,
    * the doctor runs the verification-delta helper and folds the
    * counts into the trust verdict. When omitted, verification
    * defaults to all-zero counts and the trust verdict is computed
    * against doctor signals alone.
    */
-  readonly dreamSummary?: import("../../rules/trust/operator-summary.ts").OperatorDreamSummary;
+  readonly dreamSummary?: import("../../rules/index.ts").OperatorDreamSummary;
   /**
    * Optional resolved guardrail config (v0.10.16). When omitted,
    * `BRAIN_GUARDRAIL_DEFAULTS` are used. Drives the
@@ -110,6 +122,8 @@ export interface RunDoctorOptions {
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The search index stamp read, passed through to the context. */
   readonly readIndexStamp: (vault: string) => string | null;
+  /** What the checks read of the host, passed through to the context. */
+  readonly host: import("./host.ts").DoctorHost;
 }
 
 /**

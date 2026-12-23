@@ -17,14 +17,13 @@
 
 // ----- Decay thresholds -----------------------------------------------------
 
+import type { ChainCandidate, LowRecallSupersededInput } from "../dream/index.ts";
 import {
   CHAIN_DECAY_LOW_RECALL_MAX_APPLIED,
   CHAIN_DECAY_STALE_DAYS,
   effectiveStaleThresholdDays,
   isLowRecallSupersededAncestor,
   isSuperseded,
-  type ChainCandidate,
-  type LowRecallSupersededInput,
 } from "../dream/decay.ts";
 
 export {

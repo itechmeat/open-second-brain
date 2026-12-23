@@ -223,6 +223,23 @@ export class MissingOperationError extends TypeError {
 }
 
 /**
+ * Refuse `record` by name, before any effect, when its caller left out one
+ * of `members`. Only an absent member is refused: an empty text, a `false`
+ * and a `null` are values.
+ */
+export function requireMembers(
+  record: unknown,
+  members: ReadonlyArray<string>,
+  consumer: string,
+): void {
+  const found = record as Record<string, unknown> | null | undefined;
+  const missing = members.filter((name) => found?.[name] === undefined);
+  if (missing.length > 0) {
+    throw new MissingOperationError(`${consumer} requires ${missing.join(", ")} from its caller`);
+  }
+}
+
+/**
  * Refuse, before any read or write, a policy value that lacks an
  * operation the caller's envelope reads. A missing value, or one without
  * a member, fails here with a `TypeError` naming the member, never later

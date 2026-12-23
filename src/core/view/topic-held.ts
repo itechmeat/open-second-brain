@@ -24,8 +24,8 @@ import { LOG_EVENT_KIND, SIGNAL_KIND, type StorePartition } from "../store/const
 import type { StoreRecord } from "../store/envelope.ts";
 import { foldSignals, SIGNAL_REMOVED_KIND, SIGNAL_STATE_KIND } from "../store/fold-signals.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
-import { topicCandidates } from "../topics/candidates.ts";
-import type { TopicFold } from "../topics/fold.ts";
+import type { TopicFold } from "../topics/index.ts";
+import type { ViewTopicOperations } from "./ports.ts";
 import type { ViewCatchUp } from "./catch-up.ts";
 
 /** One held record a topic page lists. */
@@ -45,8 +45,12 @@ export interface ViewHeldRecord {
 const HISTORY_VERDICT_KIND = "history-verdict";
 const NOTE_EVENT = "note";
 
-function frontmatterOf(record: StoreRecord): Readonly<Record<string, unknown>> {
-  const value = record.body["frontmatter"];
+/** What a signal record says of its signal: a capture's `frontmatter`, or the `fields` a state record changes. */
+function statedBy(
+  record: StoreRecord,
+  key: "frontmatter" | "fields",
+): Readonly<Record<string, unknown>> {
+  const value = record.body[key];
   return typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
@@ -71,6 +75,7 @@ function signalHistoryComplete(read: ViewCatchUp): boolean {
 export function viewHeldRecords(
   read: ViewCatchUp,
   fold: TopicFold,
+  topics: Pick<ViewTopicOperations, "topicCandidates">,
 ): ReadonlyMap<string, ViewHeldRecord> {
   const held = new Set<string>();
   for (const [record, topic] of fold.assignments) if (topic !== null) held.add(record);
@@ -117,12 +122,14 @@ export function viewHeldRecords(
         (r) =>
           partitionOf.get(r.id) !== "shared" ||
           valueCarriesPrivateRegion(r.body) ||
-          isPrivateFrontmatter(frontmatterOf(r)),
+          isPrivateFrontmatter(statedBy(r, "frontmatter")) ||
+          // A later record may open the signal again.
+          isPrivateFrontmatter(statedBy(r, "fields")),
       ) || isPrivateFrontmatter(entity.frontmatter as Record<string, unknown>);
     if (!isPrivate) hiddenOrInputs.push(...captures);
   }
 
-  for (const candidate of topicCandidates(hiddenOrInputs, new Set())) {
+  for (const candidate of topics.topicCandidates(hiddenOrInputs, new Set())) {
     if (candidate.private || !held.has(candidate.id)) continue;
     if (candidate.kind !== "signal" && candidate.kind !== NOTE_EVENT) continue;
     out.set(candidate.id, {

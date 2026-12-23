@@ -19,6 +19,7 @@ import {
   releaseStoppedRunGate,
 } from "../../../src/core/store-migration/quiesce.ts";
 import { makeMigrationBench, type MigrationBench } from "./fixtures/migration-env.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(60_000);
 
@@ -89,18 +90,20 @@ describe("a gate release while another process holds the gate lock", () => {
   test("leaves the gate, reports busy, and a later start recovers it", async () => {
     deadHoldersGate();
     await lockHeldElsewhere();
-    expect(() => liftQuiesce(bench.vault, RUN)).toThrow(MigrationGateBusyError);
+    expect(() => liftQuiesce(bench.vault, migrationSite(), RUN)).toThrow(MigrationGateBusyError);
     expect(readMigrationGate()?.run_id).toBe(RUN);
     await lockFreed();
     // The next start opens a stopped run's gate under the lock.
-    expect(releaseStoppedRunGate(bench.vault, RUN)).toBe(true);
+    expect(releaseStoppedRunGate(bench.vault, migrationSite(), RUN)).toBe(true);
     expect(readMigrationGate()).toBeNull();
   });
 
   test("guard: a stopped run's gate is not opened while the lock is held elsewhere", async () => {
     deadHoldersGate();
     await lockHeldElsewhere();
-    expect(() => releaseStoppedRunGate(bench.vault, RUN)).toThrow(MigrationGateBusyError);
+    expect(() => releaseStoppedRunGate(bench.vault, migrationSite(), RUN)).toThrow(
+      MigrationGateBusyError,
+    );
     expect(readMigrationGate()?.run_id).toBe(RUN);
   });
 });

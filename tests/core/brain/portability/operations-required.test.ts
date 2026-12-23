@@ -6,7 +6,7 @@
  * (`restore-policy-required.test.ts`).
  */
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
@@ -31,6 +31,7 @@ import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
 import { tempDirs } from "../../../helpers/temp-dir.ts";
+import { digestVaultTree } from "../../../helpers/vault-digest.ts";
 
 const { importBankBundle } = await openPortability().bankImport();
 
@@ -131,27 +132,24 @@ function freshVault(): string {
   return vault;
 }
 
-const treeOf = (vault: string): ReadonlyArray<string> =>
-  readdirSync(vault, { recursive: true }).map(String).toSorted();
-
 for (const { name, members, run } of CASES) {
   describe(name, () => {
     test("refuses a missing value before any write", () => {
       const vault = freshVault();
-      const before = treeOf(vault);
+      const before = digestVaultTree(vault);
       expect(() => run(vault, undefined as never)).toThrow("missing the policy value");
-      expect(treeOf(vault)).toEqual(before);
+      expect(digestVaultTree(vault)).toEqual(before);
     });
 
     test.each([...members])("refuses a value without %s by name", (member) => {
       const vault = freshVault();
-      const before = treeOf(vault);
+      const before = digestVaultTree(vault);
       const lacking: Record<string, unknown> = { ...testPortabilityPolicy };
       delete lacking[member];
       const call = (): unknown => run(vault, lacking as never);
       expect(call).toThrow(TypeError);
       expect(call).toThrow(`requires the policy operation ${member} from the caller`);
-      expect(treeOf(vault)).toEqual(before);
+      expect(digestVaultTree(vault)).toEqual(before);
     });
   });
 }

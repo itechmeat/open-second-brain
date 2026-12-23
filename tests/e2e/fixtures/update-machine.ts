@@ -44,6 +44,7 @@ import { makeTreeWritable } from "../../helpers/writable-tree.ts";
 import { homeEnv } from "../../helpers/platform.ts";
 import { markedProcessesEnded, PROCESS_MARK_ENV } from "../../helpers/process-mark.ts";
 import { removeScratchFolder } from "../../helpers/scratch-removal.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const HOOK = resolve(HERE, "..", "..", "..", "hooks", "active-inject.ts");
@@ -188,12 +189,12 @@ function asMachine<T>(m: Machine, read: () => T): T {
 
 /** The migration worker's log of the machine's vault. */
 export function workerLog(m: Machine): string {
-  return asMachine(m, () => autoMigrationWorkerLogPath(m.vault));
+  return asMachine(m, () => autoMigrationWorkerLogPath(m.vault, migrationSite()));
 }
 
 /** The automatic removal worker's log of the machine's vault. */
 export function removalLog(m: Machine): string {
-  return asMachine(m, () => autoLegacyRemovalLogPath(m.vault));
+  return asMachine(m, () => autoLegacyRemovalLogPath(m.vault, migrationSite()));
 }
 
 /**
@@ -201,7 +202,9 @@ export function removalLog(m: Machine): string {
  * standing for the time that passes before a start asks again.
  */
 export function ageRemovalAttempt(m: Machine, minutes: number): void {
-  const path = asMachine(m, () => join(autoMigrationStateDir(m.vault), "legacy-removal.json"));
+  const path = asMachine(m, () =>
+    join(autoMigrationStateDir(m.vault, migrationSite()), "legacy-removal.json"),
+  );
   const state = JSON.parse(readFileSync(path, "utf8")) as { at: string };
   state.at = new Date(Date.parse(state.at) - minutes * 60_000).toISOString();
   writeFileSync(path, `${JSON.stringify(state)}\n`);
@@ -313,7 +316,7 @@ export function logFinished(path: string, done: (text: string) => boolean): Prom
  * went with it.
  */
 export function workerExited(m: Machine): Promise<void> {
-  const lock = asMachine(m, () => autoMigrationLockPath(m.vault));
+  const lock = asMachine(m, () => autoMigrationLockPath(m.vault, migrationSite()));
   const read = (): string => {
     try {
       return readFileSync(lock, "utf8");

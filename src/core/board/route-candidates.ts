@@ -22,8 +22,7 @@
  * so a short word such as "the" never counts by its length alone.
  */
 
-import type { TopicState } from "../topics/fold.ts";
-import type { TopicRead } from "../topics/read.ts";
+import type { TopicRead, TopicState } from "../topics/index.ts";
 import { openForQuestion } from "./board-item-spec.ts";
 import { BOARD_ROUTE_MIN_WORD, BOARD_ROUTE_TOPICS_PER_CARD } from "./constants.ts";
 import type { BoardCard } from "./fold-types.ts";

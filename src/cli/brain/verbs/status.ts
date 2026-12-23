@@ -6,10 +6,17 @@ import {
   buildOperatorSnapshot,
   renderOperatorSnapshot,
 } from "../../../core/brain/temporal/operator-snapshot.ts";
-import { brainVerbContext, fail, parse, openRulePolicy, doctorReadOperations } from "../helpers.ts";
-import { runDoctor } from "../../../core/brain/doctor/run.ts";
+import {
+  brainVerbContext,
+  fail,
+  parse,
+  doctorReadOperations,
+  openRulePolicy,
+  snapshotHygieneScan,
+} from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
+import { loadDiagnosticHost } from "../../../core/serving/index.ts";
 
 /**
  * `o2b brain status` - unified operator status snapshot (O3). Composes
@@ -27,14 +34,20 @@ export async function cmdBrainStatus(argv: string[]): Promise<number> {
   const { config, vault } = brainVerbContext(flags, { vault: "optional" });
 
   let snapshot;
-  const { attestationIndexStampReader } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .stamp();
   try {
+    const diagnosticHost = await loadDiagnosticHost();
+    const { attestationIndexStampReader } = await (
+      await import("../../../core/search/index.ts")
+    )
+      .openSearch()
+      .stamp();
     const policy = { ...(await openRulePolicy()), ...(await doctorReadOperations()) };
     const searchOperations = await searchConfigOperations(config);
+    const { runDoctor } = await (
+      await import("../../../core/brain/doctor/index.ts")
+    )
+      .openDoctor()
+      .pass();
     snapshot = await buildOperatorSnapshot(vault, {
       policy,
       platformDirsEnv: processDirsEnv(),
@@ -42,6 +55,7 @@ export async function cmdBrainStatus(argv: string[]): Promise<number> {
       protectToOwner: restrictToOwner,
       configPath: config,
       searchOperations,
+      hygieneScan: await snapshotHygieneScan(),
       doctorPass: (target, options) =>
         runDoctor(
           target,
@@ -50,10 +64,12 @@ export async function cmdBrainStatus(argv: string[]): Promise<number> {
             policy,
             env: process.env,
             ...options,
+            issuesOnly: true,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+            host: diagnosticHost,
             searchOperations,
           },
           config,

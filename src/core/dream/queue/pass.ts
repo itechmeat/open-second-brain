@@ -9,10 +9,10 @@
  * warning, and the next pass tries again.
  */
 
-import type { BoardHost } from "../../paths/index.ts";
+import { MissingOperationError } from "../../paths/index.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
 import type { DreamOwner } from "../owner/fold.ts";
-import type { DreamOptions, DreamQueuePass, DreamRunSummary } from "../dream-types.ts";
+import type { DreamHost, DreamOptions, DreamQueuePass, DreamRunSummary } from "../dream-types.ts";
 import type { RollupLadderPlan } from "../rollup-ladder.ts";
 import { applyAccepted, dreamQueueForPass, readDreamWork } from "./queue.ts";
 import { produceRollupWork } from "./rollup-work.ts";
@@ -29,7 +29,7 @@ export function openQueuePass(
   store: StoreHandle,
   owner: DreamOwner,
   opts: DreamOptions,
-  boardHost: BoardHost,
+  { boardHost, boardTopics }: Pick<DreamHost, "boardHost" | "boardTopics">,
 ): DreamQueuePass {
   const front = opts.closedQuestions;
   const writer = opts.agentName?.trim() || "o2b";
@@ -38,7 +38,9 @@ export function openQueuePass(
       vault,
       writer,
       boardHost,
-      ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+      boardTopics,
+      place: opts.place,
+      preferencePageProse: opts.operations.preferencePageProse,
     }),
     produced: 0,
     applied: 0,
@@ -48,10 +50,13 @@ export function openQueuePass(
   };
 }
 
-/** Apply the answers accepted since the last pass (top of the pass). */
-export function applyAtPassStart(pass: DreamQueuePass): void {
+/** Apply the answers accepted since the last pass (top of the pass), with what it read of the session logs. */
+export function applyAtPassStart(
+  pass: DreamQueuePass,
+  boardReads: DreamOptions["boardReads"],
+): void {
   try {
-    const result = applyAccepted(pass.queue);
+    const result = applyAccepted(pass.queue, boardReads !== undefined ? { boardReads } : {});
     pass.applied += result.applied.length;
     for (const failure of result.failed) {
       pass.warnings.push({
@@ -60,6 +65,7 @@ export function applyAtPassStart(pass: DreamQueuePass): void {
       });
     }
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     pass.warnings.push({ code: "dream-queue-apply-failed", message: message(err) });
   }
 }
@@ -86,6 +92,7 @@ export function produceAtPassEnd(
     }
     return true;
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     pass.warnings.push({ code: "dream-queue-produce-failed", message: message(err) });
     return false;
   }
@@ -106,6 +113,7 @@ export function withModelWork(summary: DreamRunSummary, pass: DreamQueuePass): D
       });
     }
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     pass.warnings.push({ code: "dream-queue-read-failed", message: message(err) });
   }
   const front = pass.front;

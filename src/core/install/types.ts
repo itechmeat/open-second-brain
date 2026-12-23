@@ -15,6 +15,7 @@ import type {
   ResolvedSessionRoot,
   SessionRuntimeId,
 } from "../runtime/host-facts.ts";
+import type { BrainInstallConfig } from "../brain/types.ts";
 import type { InstallOrigin } from "./origin.ts";
 
 // ---------- Constant sets (runtime checkable) ----------
@@ -70,7 +71,19 @@ export interface InstallEnv {
   readonly now: Date;
   /** Production environments come from buildInstallEnv; legacy hand-built callers omit it. */
   readonly origin?: InstallOrigin;
+  /**
+   * Reads the `install:` block of a vault's settings. A run that builds the
+   * payload of a target or reads its hook limit needs it and is refused by
+   * name without it (`./settings.ts`).
+   */
+  readonly loadInstallBlockSafe?: InstallBlockReader;
 }
+
+/** The read of the `install:` block, supplied by the caller of a run. */
+export type InstallBlockReader = (
+  vault: string,
+  configPath: string,
+) => BrainInstallConfig | undefined;
 
 export interface DetectResult {
   readonly target: string;

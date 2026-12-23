@@ -48,6 +48,8 @@ import { join, posix, relative } from "node:path";
 
 import { normalizeForQuoteComparison, quoteHaystack } from "../sources/distill/quote-spans.ts";
 import {
+  MissingOperationError,
+  readSessionDetectHead,
   requireSessionHost,
   requireViewTargetHost,
   SESSION_ADAPTER_ID,
@@ -56,9 +58,8 @@ import {
 } from "../paths/index.ts";
 import { isPathInside, isPathInsideResolved } from "../store/store-paths.ts";
 import { isBoardFamilyPath } from "./board-names.ts";
-import { inVault } from "../rules/gates/view-guard.ts";
 import { BOARD_STREAM } from "./constants.ts";
-import { readRegularHead, readSessionDetectHead } from "./regular-file.ts";
+import { inVault } from "../fs/index.ts";
 
 /** One turn of a session transcript, as the session adapters give it. */
 export interface SourceTurn {
@@ -124,10 +125,10 @@ export function marksDelegation(adapter: string | null | undefined): boolean {
  */
 export function detectedSessionAdapter(
   path: string | undefined,
-  sessions?: SessionHost,
+  sessions: SessionHost,
 ): string | null {
+  const host = requireSessionHost(sessions, "detectedSessionAdapter", ["detectAdapterFromHead"]);
   if (path === undefined) return null;
-  const host = requireSessionHost(sessions, "detectedSessionAdapter");
   // A regular file only: a FIFO is never opened for a read (review of WP12, ruling 5).
   return host.detectAdapterFromHead(readSessionDetectHead(path))?.id ?? null;
 }
@@ -141,13 +142,14 @@ export interface SessionTurnsRead {
 /**
  * The turns of the session transcript at `path`, read through the session
  * adapter that recognises its head, with that adapter's id; `null` when no
- * adapter does, or the file cannot be read or parsed.
+ * adapter does, or the file cannot be read or parsed. A host that lacks
+ * the detection is refused by its name: it is no unreadable transcript.
  */
 export async function readSessionTurns(
   path: string,
   sessions: SessionHost,
 ): Promise<SessionTurnsRead | null> {
-  const host = requireSessionHost(sessions, "readSessionTurns");
+  const host = requireSessionHost(sessions, "readSessionTurns", ["detectAdapterFromHead"]);
   try {
     const adapter = host.detectAdapterFromHead(readSessionDetectHead(path));
     if (adapter === null) return null;
@@ -163,7 +165,8 @@ export async function readSessionTurns(
       });
     }
     return { adapter: adapter.id, turns };
-  } catch {
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return null;
   }
 }
@@ -248,7 +251,9 @@ export function generatedSourceReason(
   scope: GeneratedSourceScope,
   viewTargets: ViewTargetHost,
 ): string | null {
-  const viewHost = requireViewTargetHost(viewTargets, "generatedSourceReason");
+  const viewHost = requireViewTargetHost(viewTargets, "generatedSourceReason", [
+    "configuredViewTargetDir",
+  ]);
   const stateBoard =
     scope.deviceStateDir === null ? null : join(scope.deviceStateDir, BOARD_STREAM);
   if (

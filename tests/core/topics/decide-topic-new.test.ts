@@ -7,6 +7,7 @@
  * waiting; a group below the thresholds is never asked about.
  */
 
+import { readTopicQuestionState } from "../../helpers/topic-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
@@ -15,7 +16,6 @@ import { CONTENT_QUARANTINE_KIND, recordTarget } from "../../../src/core/repairs
 import { appendRecords } from "../../../src/core/store/appender.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { TOPIC_CREATE_KIND, TOPIC_DECISION_KIND } from "../../../src/core/topics/constants.ts";
-import { readTopicQuestionState } from "../../../src/core/topics/decide-operations.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import { ask, plan, planAndWord } from "./fixtures/closed-run.ts";
@@ -161,6 +161,8 @@ describe("topic_new on the queue", () => {
     expect(fake.requests).toEqual([]);
     expect(f.items("topic-new")).toEqual([]);
     expect(creates()).toEqual([]);
+    // Neither count of what is left without a topic holds them.
+    expect(plan(f)).toMatchObject({ status: "planned", unheld: 2, shared: { unheld: 2 } });
   });
 
   test("a timeout leaves the item waiting with a retry time and creates nothing", async () => {

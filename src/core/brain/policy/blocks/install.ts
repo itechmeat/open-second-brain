@@ -16,73 +16,29 @@
  * that is not.
  */
 
-import type { BrainInstallConfig, ResolvedBrainInstallConfig } from "../../types.ts";
-import { BrainConfigError } from "../errors.ts";
-import { describe, readBoundedInt } from "../field-checks.ts";
+import type { BrainInstallConfig } from "../../types.ts";
+import { BrainConfigError } from "../../../paths/index.ts";
+import { describe } from "../../../text/index.ts";
+import { readBoundedInt } from "../field-checks.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
+import {
+  INSTALL_HOOK_TIMEOUT_SECONDS_MAX,
+  INSTALL_HOOK_TIMEOUT_SECONDS_MIN,
+  INSTALL_TOOL_PROFILE_NAMES,
+} from "../../../paths/index.ts";
+
+export {
+  BRAIN_INSTALL_DEFAULTS,
+  INSTALL_HOOK_TIMEOUT_SECONDS_DEFAULT,
+  INSTALL_HOOK_TIMEOUT_SECONDS_MAX,
+  INSTALL_HOOK_TIMEOUT_SECONDS_MIN,
+  INSTALL_TOOL_PROFILE_DEFAULT,
+  INSTALL_TOOL_PROFILE_NAMES,
+} from "../../../paths/index.ts";
 
 const BLOCK = "install";
 
-/**
- * Seconds a generated lifecycle hook entry may run before the host kills
- * it. Ten, because that is the value the shipped hook set
- * (`hooks/hooks.json`) and the grok generator both carried before this
- * block existed - so a vault that declares nothing regenerates exactly
- * the bytes it already has on disk.
- */
-export const INSTALL_HOOK_TIMEOUT_SECONDS_DEFAULT = 10;
-
-/**
- * One second is the floor. Zero is not "no timeout" in any host that
- * reads these entries - it is a hook that is killed before it can run -
- * and a negative number is not a duration at all.
- */
-export const INSTALL_HOOK_TIMEOUT_SECONDS_MIN = 1;
-
-/**
- * Ten minutes is the ceiling. Every hook in this tree runs inside a
- * session turn the operator is waiting on, so a larger number is a unit
- * error (milliseconds written where seconds belong) rather than an
- * intent, and accepting it would hang the host instead of the hook.
- */
-export const INSTALL_HOOK_TIMEOUT_SECONDS_MAX = 600;
-
-/**
- * The MCP tool-surface profile generated install content selects. `full`
- * is every tool advertised, which is what generated content selected
- * before this key existed.
- */
-export const INSTALL_TOOL_PROFILE_DEFAULT = "full";
-
-/**
- * The profile names `tool_profile` accepts.
- *
- * A second declaration of the `TOOL_SURFACE_PROFILES` key set, and
- * deliberately so: that table lives in `src/mcp/profiles.ts` and carries
- * the scope and window of each profile, which is an MCP concern, and
- * nothing under `src/core/` imports `src/mcp/`. What travels down here is
- * only the NAME vocabulary, and
- * `tests/core/brain/policy/install-block.test.ts` requires the two lists
- * to be equal so the copy cannot drift.
- */
-export const INSTALL_TOOL_PROFILE_NAMES: ReadonlyArray<string> = Object.freeze([
-  "full",
-  "writer",
-  "catalog",
-  "recall",
-  "minimal",
-]);
-
 const KNOWN_KEYS = ["hook_timeout_seconds", "tool_profile"] as const;
-
-/**
- * Defaults for an absent block: the output every vault generated before
- * the block existed.
- */
-export const BRAIN_INSTALL_DEFAULTS: ResolvedBrainInstallConfig = Object.freeze({
-  hook_timeout_seconds: INSTALL_HOOK_TIMEOUT_SECONDS_DEFAULT,
-  tool_profile: INSTALL_TOOL_PROFILE_DEFAULT,
-}) as ResolvedBrainInstallConfig;
 
 export function parseInstallBlock(ctx: BlockParseContext): BrainInstallConfig | undefined {
   const map = openBlock(ctx, BLOCK);

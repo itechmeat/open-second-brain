@@ -46,7 +46,7 @@ import {
   WINDOWS_RENAME_RETRY_BUDGET_MS,
 } from "../../fs-atomic.ts";
 import { SQLITE_SIBLING_SUFFIXES, unparkSqliteFileSet } from "../../sqlite-file-set.ts";
-import { STORE_PARK_MARKER_SUFFIX } from "../store-family.ts";
+import { STORE_PARK_MARKER_SUFFIX } from "../../sqlite-file-set.ts";
 import {
   probeVaultBacking,
   VAULT_BACKING_REMOTENESS,

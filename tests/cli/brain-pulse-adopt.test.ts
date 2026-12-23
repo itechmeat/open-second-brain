@@ -30,8 +30,6 @@ import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
 import { listShards } from "../../src/core/store/shard-list.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { partitionDir } from "../../src/core/store/store-paths.ts";
-import { renderPulsePage } from "../../src/core/view/pulse-page.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
@@ -50,6 +48,8 @@ import {
 } from "../core/pulse/fixtures/machines.ts";
 import { repoProject } from "../core/pulse/fixtures/project.ts";
 import { answerRec, closeRec, itemRec, ref, slotRec } from "../core/pulse/fixtures/records.ts";
+import { PULSE_VIEW_OPERATIONS } from "../helpers/pulse-operations.ts";
+import { renderPulsePage } from "../helpers/pulse-page.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 

@@ -247,6 +247,8 @@ const SHARED_WRITE_CALLS: ReadonlyArray<string> = Object.freeze([
   "atomicWriteText",
   "atomicCreateFileSyncExclusive",
   "writeFrontmatterAtomic",
+  "editPageFrontmatter",
+  "writeEditedPage",
   "writeFrontmatter",
   // The Brain log's append writer (`src/core/brain/log-append-io.ts`):
   // one append per event to a JSONL shard or its markdown twin.
@@ -411,15 +413,6 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "(what sync leaves after another machine's removal) is removed folder by folder with rmdir, " +
       "which refuses any folder a file is in.",
   },
-  "src/core/store-migration/transition-watermark.ts": {
-    categories: [C.machineArtifact],
-    calls: ["writeFileSync"],
-    reason:
-      "the automatic transition import keeps its hourly throttle stamp and its per-file watermark " +
-      "of the legacy tree (recorded by the migration and the transition imports at their final " +
-      "pass) as two small JSON files in the device-local migration folder; it reads the vault and " +
-      "writes nothing into it.",
-  },
   "src/core/store-migration/rollback.ts": {
     categories: [C.archiveTransfer, C.appendOnlyLedger, C.machineArtifact],
     calls: ["appendFileSync", "cpSync", "renameSync", "rmSync"],
@@ -434,7 +427,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
   "src/core/store-migration/backup.ts": {
     categories: [C.archiveTransfer, C.machineArtifact, C.retentionDelete],
-    calls: ["copyFileSync", "rmSync", "writeFileSync"],
+    calls: ["copyFileSync", "rmSync"],
     reason:
       "the migration backup copies the snapshot archive and every backup-class surface OUT of the " +
       "vault into the device-local migration folder, writes the unparseable-item archive there, " +
@@ -917,7 +910,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
   "src/core/brain/secrets/token-store.ts": {
     categories: [C.machineArtifact],
-    calls: ["renameSync", "writeFileSync"],
+    calls: ["renameSync", "rmSync", "writeFileSync"],
     reason:
       "hand-rolled tmp-plus-rename for the same reason its sibling store uses one: " +
       "the mcp-tokens.json swap must land at mode 0600 at CREATION, which " +
@@ -925,7 +918,16 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "writer would leave the hash-at-rest store world-readable for the length of " +
       "the swap. The write also drops the module's own mtime-cache entry - the " +
       "invalidation that lets a CLI-side rotation reach a running server on its " +
-      "next resolve - which no shared writer knows to do.",
+      "next resolve - which no shared writer knows to do. " +
+      "`rmSync` drops the empty new file when it cannot be restricted to its owner.",
+  },
+  "src/core/store-migration/local-state.ts": {
+    categories: [C.retentionDelete],
+    calls: ["rmSync"],
+    reason:
+      "removes the copy of an accepted skill this run just placed in the vault's skills " +
+      "folder when it does not match its source and still holds the bytes this run wrote; " +
+      "the source stays.",
   },
   "src/core/brain/secrets/envelope.ts": {
     categories: [C.machineArtifact],
@@ -1041,6 +1043,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   "src/core/snapshots/snapshot.ts": {
     categories: [C.archiveTransfer, C.retentionDelete],
     calls: [
+      "chmodSync",
       "cpSync",
       "linkSync",
       "renameSync",
@@ -1060,6 +1063,8 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "store. The unlink removes a partial store archive whose snapshot was refused. " +
       "The gzip fallback writes the archive one compressed member at a time (`writeSync` " +
       "on a descriptor opened `wx`) so a Brain tree of any size never sits in memory. " +
+      "The chmod closes the uncompressed payload in its temporary folder to others, since zstd " +
+      "gives the archive the mode of its input. " +
       "Both compressors write a partial name, and the archive is published under its " +
       "final name by an exclusive hard link (`linkSync`, or a checked rename where the " +
       "filesystem has no links), so a killed compression never leaves a torn archive.",
@@ -1292,7 +1297,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "non-empty directory, so the empty shell goes and a directory holding anything else " +
       "stays. The page moves and removals go through the lane page store.",
   },
-  "src/core/brain/policy/trust.ts": {
+  "src/core/install/pretool-host-backup.ts": {
     categories: [C.metadataOnly],
     calls: ["writeFileSync"],
     reason:
@@ -1628,6 +1633,8 @@ const DIRECT_ROWS = ROWS.filter((row) => row.directCalls.length > 0);
  * 94 -> 95: the shared MCP process (`src/core/serving/shared/server.ts`) removes its own socket in the user's runtime folder when it stops.
  * 100 -> 99: `src/core/store-migration/local-state.ts` copies skills and state through the shared atomic writer, so a stopped copy leaves no cut file.
  * 99 -> 100: `src/core/store-migration/freeze-carry.ts` removes the marker of a lifted freeze and opens an unreadable one.
+ * 100 -> 101: `src/core/store-migration/local-state.ts` removes its own skill copy that does not match its source.
+ * 101 -> 100: `src/core/store-migration/transition-watermark.ts` writes the watermark through the shared atomic writer, owner-only.
  */
 const DIRECT_WRITE_ROWS = 100;
 
@@ -1831,7 +1838,7 @@ const DIRECT_WRITE_ROWS = 100;
  * shared row the way `fs-atomic.ts` does for its own writers.
  *
  * 139 -> 140: the store-aware index location
- * (`src/core/search/brain-store/location.ts`) records the store root it
+ * (`src/core/store/index-location.ts`) records the store root it
  * last read in device-local state, through the shared atomic writer, so
  * an unknown probe keeps only an index of the same root.
  *
@@ -1932,8 +1939,10 @@ const DIRECT_WRITE_ROWS = 100;
  * dream-one-brain), through the shared atomic writer.
  * 134 -> 135: `src/core/store-migration/freeze-carry.ts` writes the freeze
  * marker a migration carries and a rollback brings back.
+ * 135 -> 136: `src/core/store-migration/transition-watermark.ts` writes the
+ * watermark of the transition import whole, owner-only.
  */
-const SHARED_HELPER_ROWS = 135;
+const SHARED_HELPER_ROWS = 136;
 
 // ----- Origin-channel coverage boundary (Unit C) ----------------------------
 
@@ -2075,6 +2084,8 @@ const STAMPED_PATHS: ReadonlySet<string> = new Set(
  * group 2) copies custody files with permission-restoring direct calls, custody state and no note.
  * 99 -> 98: the migration's skill and device-local copies (`src/core/store-migration/local-state.ts`) go through the shared atomic writer.
  * 98 -> 99: the freeze marker a migration carries (`src/core/store-migration/freeze-carry.ts`), a stop signal and no note.
+ * 99 -> 100: `src/core/store-migration/local-state.ts` removes its own skill copy that does not match its source.
+ * 100 -> 99: the watermark of the transition import (`src/core/store-migration/transition-watermark.ts`) goes through the shared atomic writer.
  */
 const UNSTAMPED_DIRECT_ROWS = 99;
 
@@ -2177,7 +2188,7 @@ const UNSTAMPED_DIRECT_ROWS = 99;
  * (`src/core/brain/log-append-io.ts`) is a shared row by its own
  * declaration and stamps nothing; `log.ts`, its caller, stamps.
  * 134 -> 135: the store-aware index location's remembered store root
- * (`src/core/search/brain-store/location.ts`) is device-local machine
+ * (`src/core/store/index-location.ts`) is device-local machine
  * state, not a note, and carries no origin channel.
  * 135 -> 136: the store-only predicate's switch marker
  * (`src/core/store/store-only.ts`) is device-local machine state, not a
@@ -2256,8 +2267,9 @@ const UNSTAMPED_DIRECT_ROWS = 99;
  * `processed/` (change dream-one-brain); the page keeps the origin channel
  * it was written with.
  * 130 -> 131: the freeze marker a migration carries, a stop signal and no note.
+ * 131 -> 132: the watermark of the transition import, device-local, and no note.
  */
-const UNSTAMPED_SHARED_ROWS = 131;
+const UNSTAMPED_SHARED_ROWS = 132;
 
 describe("in-vault write-site census", () => {
   test("every direct-fs write site carries a written exclusion", () => {

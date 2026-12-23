@@ -1,4 +1,5 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { readTopicQuestionState, produceTopicQuestions } from "../../helpers/topic-operations.ts";
+import { testPlace } from "../../helpers/dream-place.ts";
 /**
  * The model budget of a pass (change `dream-closed-questions`, design
  * D4; was the decide pass's per-use shares, design D10): the executor
@@ -11,17 +12,15 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import {
-  RELEASE_SHADOW,
-  runDecisionExecutor,
-} from "../../../src/core/dream/queue/decision-executor.ts";
+import { openDream } from "../../../src/core/dream/index.ts";
+import { runDecisionExecutor } from "../../../src/core/dream/queue/decision-executor.ts";
 import { MIN_REQUEST_MS } from "../../../src/core/decision-model/request-floor.ts";
-import { readTopicQuestionState } from "../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../src/core/topics/decide-produce.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { closedFixture, T0, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+
+const { RELEASE_SHADOW } = await openDream().executors();
 
 let f: ClosedFixture;
 
@@ -48,19 +47,15 @@ async function execute(
   clock: () => number,
   extraEnv: Record<string, string> = {},
 ) {
-  return runDecisionExecutor(
-    f.queue,
-    {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      until,
-      clock,
-      configPath: f.configPath,
-      provider,
-      env: { ...f.env(uses), ...extraEnv },
-    },
-    defaultConfigPath(),
-  );
+  return runDecisionExecutor(f.queue, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    until,
+    clock,
+    place: testPlace(f.configPath),
+    provider,
+    env: { ...f.env(uses), ...extraEnv },
+  });
 }
 
 describe("the model budget of a pass", () => {

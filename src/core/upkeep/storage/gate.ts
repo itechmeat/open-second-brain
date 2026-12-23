@@ -27,6 +27,8 @@
  * closing. Only a MEASURED breach skips.
  */
 
+import { requireOperationFacts, type PlatformDirsEnv } from "../../paths/index.ts";
+import type { IngestAdmissionPort } from "../ports.ts";
 import { loadGateStorageConfig, StorageGateConfigError } from "./gate-config.ts";
 import type { StorageForecastTier } from "./forecast.ts";
 import { STORAGE_FORECAST_TIER, forecastStorageUsage } from "./forecast.ts";
@@ -100,11 +102,13 @@ export interface EvaluateCapacityGateOptions {
   /** Wall clock for the fresh census's stamp; defaults to the current time. */
   readonly now?: Date;
   /**
-   * The explicit machine-config file the caller resolved from, so a
+   * The machine-config file the caller resolved from, so a
    * `search_db_path` in it moves the measured store the same way it moves
-   * the indexer (`measureStorageUsage`'s option). Absent, the default file.
+   * the indexer (`measureStorageUsage`'s option).
    */
-  readonly configPath?: string;
+  readonly configPath: string;
+  /** The platform folders the store file is resolved with. */
+  readonly platformDirsEnv: PlatformDirsEnv;
 }
 
 /**
@@ -116,7 +120,7 @@ export interface EvaluateCapacityGateOptions {
  */
 export function evaluateCapacityGate(
   vault: string,
-  opts: EvaluateCapacityGateOptions = {},
+  opts: EvaluateCapacityGateOptions,
 ): CapacityGateDecision {
   const capBytes = opts.capBytes ?? null;
   if (capBytes === null) {
@@ -125,7 +129,8 @@ export function evaluateCapacityGate(
 
   const fresh = measureStorageUsage(vault, {
     ...(opts.now !== undefined ? { now: opts.now } : {}),
-    ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+    configPath: opts.configPath,
+    platformDirsEnv: opts.platformDirsEnv,
   });
   if (!fresh.complete) {
     return {
@@ -219,11 +224,13 @@ export interface IngestAdmission {
 export function evaluateIngestAdmission(
   vault: string,
   configPath: string,
+  port: IngestAdmissionPort,
   opts: EvaluateIngestAdmissionOptions = {},
 ): IngestAdmission {
+  requireOperationFacts(port, ["platformDirsEnv"], "evaluateIngestAdmission");
   let storage;
   try {
-    storage = loadGateStorageConfig(vault, configPath);
+    storage = loadGateStorageConfig(vault, configPath, port);
   } catch (err) {
     if (!(err instanceof StorageGateConfigError)) throw err;
     return { decision: null, configRefusal: err.message };
@@ -233,6 +240,7 @@ export function evaluateIngestAdmission(
     decision: evaluateCapacityGate(vault, {
       now: opts.now ?? new Date(),
       configPath,
+      platformDirsEnv: port.platformDirsEnv,
       capBytes: storage.cap_bytes,
       warnPercent: storage.warn_percent,
       criticalPercent: storage.critical_percent,

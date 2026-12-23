@@ -30,7 +30,12 @@ const GROUPS = [
   "scope",
   "binding",
   "settingReads",
+  "settingsImport",
   "checkpoint",
+  "dreamSettings",
+  "upkeepSettings",
+  "diagnosticSettings",
+  "diagnosticSignals",
 ] as const;
 
 const STATIC_POLICY_FILES = [
@@ -113,19 +118,55 @@ describe("the load shape of the policy door", () => {
   test("the read groups load no settings writer, ledger, freeze or protection", () => {
     const { importsByMethod } = openerFacts(OPEN);
     expect(importsByMethod.get("settingReads")).toEqual(["./load.ts", "./settings-source.ts"]);
+    expect(importsByMethod.get("settingsImport")).toEqual([
+      "./defaults.ts",
+      "./settings-keys.ts",
+      "./permissions/document.ts",
+      "./permissions/legacy-conflict.ts",
+      "./permissions/document-source.ts",
+    ]);
     expect(importsByMethod.get("checkpoint")).toEqual(["./safeguard.ts"]);
-    const reached = new Set<string>();
-    const queue = ["src/core/brain/policy/load.ts", "src/core/brain/policy/settings-source.ts"];
-    for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
-      if (reached.has(file)) continue;
-      reached.add(file);
-      for (const edge of inputs.graph.edges) {
-        if (edge.from === file && !edge.external && edge.kinds.includes("value"))
-          queue.push(edge.to);
+    expect(importsByMethod.get("dreamSettings")).toEqual(["./load.ts", "./blocks/guardrails.ts"]);
+    const upkeep = importsByMethod.get("upkeepSettings")!.map((file) => file.slice(2));
+    expect(upkeep.toSorted()).toEqual([
+      "blocks/health.ts",
+      "blocks/storage.ts",
+      "key-index.ts",
+      "load.ts",
+      "safeguard.ts",
+      "settings-source.ts",
+    ]);
+    for (const group of [
+      "dreamSettings",
+      "upkeepSettings",
+      "settingsImport",
+      "diagnosticSettings",
+    ]) {
+      const reached = new Set<string>();
+      const queue = importsByMethod
+        .get(group)!
+        .map((file) => `src/core/brain/policy/${file.slice(2)}`);
+      for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
+        if (reached.has(file)) continue;
+        reached.add(file);
+        for (const edge of inputs.graph.edges) {
+          if (edge.from === file && !edge.external && edge.kinds.includes("value"))
+            queue.push(edge.to);
+        }
       }
-    }
-    for (const name of ["settings-write", "permissions/ledger", "freeze", "protect"]) {
-      expect([name, reached.has(`src/core/brain/policy/${name}.ts`)]).toEqual([name, false]);
+      for (const name of [
+        "settings-write",
+        "permissions/ledger",
+        "freeze",
+        "protect",
+        "write-binding/index",
+      ]) {
+        expect([group, name, reached.has(`src/core/brain/policy/${name}.ts`)]).toEqual([
+          group,
+          name,
+          false,
+        ]);
+      }
     }
   });
 

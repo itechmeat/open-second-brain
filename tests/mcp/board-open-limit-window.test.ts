@@ -44,7 +44,7 @@ const handler = BOARD_TOOLS[0]!.handler;
 
 type Answer = { answer: Record<string, unknown> | null; refusal: unknown; text: string };
 
-const call = (m: ShowMachine, args: Record<string, unknown>): Answer =>
+const call = (m: ShowMachine, args: Record<string, unknown>): Promise<Answer> =>
   handler(
     {
       vault: m.e.vault,
@@ -54,7 +54,7 @@ const call = (m: ShowMachine, args: Record<string, unknown>): Answer =>
       agentName: "agent-a",
     } as ServerContext,
     args,
-  ) as unknown as Answer;
+  ) as unknown as Promise<Answer>;
 
 const windows = process.platform === "win32";
 
@@ -85,11 +85,11 @@ function repair(m: ShowMachine) {
 describe("a failed launch counts for an agent, not for a person (finding 1)", () => {
   test.skipIf(windows)(
     "the tool's HTML launch fails: html_launched_at stays, the answer says the page was not opened and how a person opens it, never to use new; the repaired opener is not started inside the window",
-    () => {
+    async () => {
       const m = (machine = showMachine("o2b-limit-failed-html-", { fail: true }));
       writeSource(m.e.vault);
       card(m.e.vault, "Pay the bill");
-      const first = call(m, { action: "open", board: "common", surface: "html" });
+      const first = await call(m, { action: "open", board: "common", surface: "html" });
       expect(first.answer).toMatchObject({ action_taken: "opener-failed" });
       expect(first.text).toContain("The HTML page was not opened");
       expect(first.text).toContain("a person can open it with o2b brain board open --new");
@@ -99,7 +99,7 @@ describe("a failed launch counts for an agent, not for a person (finding 1)", ()
       const stamped = launches(m)["html"];
       expect(typeof stamped).toBe("string");
       const repaired = repair(m);
-      const second = call(m, { action: "open", board: "common", surface: "html", new: true });
+      const second = await call(m, { action: "open", board: "common", surface: "html", new: true });
       expect(second.answer).toMatchObject({ action_taken: "refreshed-html" });
       expect(second.text).toContain("a person can open another with o2b brain board open --new");
       expect(second.text).not.toContain("new: true");
@@ -110,20 +110,20 @@ describe("a failed launch counts for an agent, not for a person (finding 1)", ()
 
   test.skipIf(windows)(
     "the tool's vault launch fails: vault_launched_at stays and the next tool call inside the window starts nothing",
-    () => {
+    async () => {
       const m = (machine = showMachine("o2b-limit-failed-vault-", { fail: true }));
       writeSource(m.e.vault);
       obsidianHere(m);
       vaultBoard(m, "on");
       writeVaultPage(m);
-      const first = call(m, { action: "open", board: "common", surface: "vault" });
+      const first = await call(m, { action: "open", board: "common", surface: "vault" });
       expect(first.answer).toMatchObject({ action_taken: "opener-failed" });
       expect(first.text).not.toContain("--new");
       const stamped = launches(m)["vault"];
       expect(typeof stamped).toBe("string");
       const repaired = repair(m);
       expect(
-        call(m, { action: "open", board: "common", surface: "vault", new: true }).answer,
+        (await call(m, { action: "open", board: "common", surface: "vault", new: true })).answer,
       ).toMatchObject({ action_taken: "recently-opened" });
       expect(repaired.runs()).toEqual([]);
       expect(launches(m)["vault"]).toBe(stamped);
@@ -153,14 +153,16 @@ describe("a failed launch counts for an agent, not for a person (finding 1)", ()
 describe("board_html_reuse_minutes: 0 (finding 2)", () => {
   test.skipIf(windows)(
     "ten tool calls of the HTML page with new: true at reuse 0 start one program",
-    () => {
+    async () => {
       const m = (machine = showMachine("o2b-limit-zero-html-"));
       process.env["OPEN_SECOND_BRAIN_BOARD_HTML_REUSE_MINUTES"] = "0";
       writeSource(m.e.vault);
       card(m.e.vault, "Pay the bill");
-      const answers = Array.from({ length: 10 }, () =>
-        call(m, { action: "open", board: "common", surface: "html", new: true }),
-      );
+      const answers: Answer[] = [];
+      for (let i = 0; i < 10; i++)
+        answers.push(
+          await call(m, { action: "open", board: "common", surface: "html", new: true }),
+        );
       expect(m.opener.runs()).toHaveLength(1);
       expect(answers[0]!.answer).toMatchObject({ action_taken: "opened-html" });
       for (const later of answers.slice(1)) {
@@ -169,22 +171,27 @@ describe("board_html_reuse_minutes: 0 (finding 2)", () => {
     },
   );
 
-  test.skipIf(windows)("ten tool calls of the vault surface at reuse 0 start one program", () => {
-    const m = (machine = showMachine("o2b-limit-zero-vault-"));
-    process.env["OPEN_SECOND_BRAIN_BOARD_HTML_REUSE_MINUTES"] = "0";
-    writeSource(m.e.vault);
-    obsidianHere(m);
-    vaultBoard(m, "on");
-    writeVaultPage(m);
-    const answers = Array.from({ length: 10 }, () =>
-      call(m, { action: "open", board: "common", surface: "vault", new: true }),
-    );
-    expect(m.opener.runs()).toHaveLength(1);
-    expect(answers[0]!.answer).toMatchObject({ action_taken: "opened-vault" });
-    for (const later of answers.slice(1)) {
-      expect(later.answer).toMatchObject({ action_taken: "recently-opened" });
-    }
-  });
+  test.skipIf(windows)(
+    "ten tool calls of the vault surface at reuse 0 start one program",
+    async () => {
+      const m = (machine = showMachine("o2b-limit-zero-vault-"));
+      process.env["OPEN_SECOND_BRAIN_BOARD_HTML_REUSE_MINUTES"] = "0";
+      writeSource(m.e.vault);
+      obsidianHere(m);
+      vaultBoard(m, "on");
+      writeVaultPage(m);
+      const answers: Answer[] = [];
+      for (let i = 0; i < 10; i++)
+        answers.push(
+          await call(m, { action: "open", board: "common", surface: "vault", new: true }),
+        );
+      expect(m.opener.runs()).toHaveLength(1);
+      expect(answers[0]!.answer).toMatchObject({ action_taken: "opened-vault" });
+      for (const later of answers.slice(1)) {
+        expect(later.answer).toMatchObject({ action_taken: "recently-opened" });
+      }
+    },
+  );
 
   test.skipIf(windows)("a person at reuse 0 opens on every request", () => {
     const m = (machine = showMachine("o2b-limit-zero-person-"));
@@ -203,7 +210,7 @@ describe("board_html_reuse_minutes: 0 (finding 2)", () => {
 describe("the stamp where the page is refused (finding 5)", () => {
   test.skipIf(windows)(
     "the state folder inside the vault, a tool open with surface vault: no file appears under the vault and nothing is started",
-    () => {
+    async () => {
       const m = (machine = showMachine("o2b-limit-stamp-vault-"));
       writeSource(m.e.vault);
       obsidianHere(m);
@@ -213,7 +220,7 @@ describe("the stamp where the page is refused (finding 5)", () => {
       const state = join(m.e.vault, "state-here");
       process.env["XDG_STATE_HOME"] = state;
       process.env["LOCALAPPDATA"] = state;
-      const answer = call(m, { action: "open", board: "common", surface: "vault" });
+      const answer = await call(m, { action: "open", board: "common", surface: "vault" });
       const added = filesUnder(m.e.vault).filter((f) => !before.includes(f));
       // The store's own device state (its clock and its read cache) is written by any open of
       // the store in that folder; nothing of the board, not even its folder, appears there.

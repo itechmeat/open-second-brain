@@ -25,38 +25,25 @@
  *    writer may render once more before the request reaches it.
  */
 
+import { requirePolicyOperations } from "../paths/index.ts";
 import type { AppendResult } from "../store/appender.ts";
 import { AUTHORITY_FIELD } from "../store/constants.ts";
-import {
-  appendSetting,
-  assertClockShape,
-  readViewWriter,
-  type AnyStoreHandle,
-  type ViewWriterState,
-  type ViewWriterWriteOptions,
-} from "../topics/writer-state.ts";
-import { VIEW_WRITER_CLAIM_KIND, VIEW_WRITER_REQUEST_KIND } from "../topics/constants.ts";
+import { VIEW_WRITER_CLAIM_KIND, VIEW_WRITER_REQUEST_KIND } from "../topics/index.ts";
+import type { AnyStoreHandle, ViewWriterState, ViewWriterWriteOptions } from "../topics/index.ts";
 
-export {
-  claimSeen,
-  claimSettled,
-  foldViewWriter,
-  pendingTarget,
-  readViewWriter,
-  releaseIfRequested,
-  renderLockTarget,
-  VIEW_WRITER_KINDS,
-} from "../topics/writer-state.ts";
-export type {
-  AnyStoreHandle,
-  ViewWriterState,
-  ViewWriterVia,
-  ViewWriterWriteOptions,
-} from "../topics/writer-state.ts";
+import type { ViewWriterRole } from "./ports.ts";
 
 export type ClaimResult =
   | { readonly claimed: true; readonly record: AppendResult }
   | { readonly claimed: false; readonly writer: string | null };
+
+/**
+ * Refuse a claim or a request whose caller left out a member of the writer
+ * role. Checked here, so that making a store loads no file of a pass.
+ */
+function requireWriterRole(role: Partial<ViewWriterRole> | undefined, entry: string): void {
+  requirePolicyOperations(role, ["appendSetting", "assertClockShape", "readViewWriter"], entry);
+}
 
 /**
  * Record this device as the view writer unless a writer is already known
@@ -65,15 +52,16 @@ export type ClaimResult =
  */
 export function claimViewWriter(
   store: AnyStoreHandle,
-  options: ViewWriterWriteOptions,
+  options: ViewWriterWriteOptions & { readonly role: ViewWriterRole },
 ): ClaimResult {
-  assertClockShape(store, options);
-  const state = readViewWriter(store, options.now);
+  requireWriterRole(options.role, "claimViewWriter");
+  options.role.assertClockShape(store, options);
+  const state = options.role.readViewWriter(store, options.now);
   // A valid claim always gives the role to someone, so only a known
   // writer stops the claim: a malformed claim (`rejected`) must not keep
   // every machine from ever claiming.
   if (state.writer !== null) return { claimed: false, writer: state.writer };
-  const record = appendSetting(
+  const record = options.role.appendSetting(
     store,
     VIEW_WRITER_CLAIM_KIND,
     { [AUTHORITY_FIELD]: "human", device: store.device },
@@ -100,14 +88,15 @@ export type RequestResult =
  */
 export function requestViewWriter(
   store: AnyStoreHandle,
-  options: ViewWriterWriteOptions & { readonly force: boolean },
+  options: ViewWriterWriteOptions & { readonly role: ViewWriterRole; readonly force: boolean },
 ): RequestResult {
-  assertClockShape(store, options);
-  const state = readViewWriter(store, options.now);
+  requireWriterRole(options.role, "requestViewWriter");
+  options.role.assertClockShape(store, options);
+  const state = options.role.readViewWriter(store, options.now);
   if (state.writer === store.device && state.pending === null) {
     return { status: "already-writer", state };
   }
-  const record = appendSetting(
+  const record = options.role.appendSetting(
     store,
     VIEW_WRITER_REQUEST_KIND,
     { [AUTHORITY_FIELD]: "human", device: store.device, force: options.force },

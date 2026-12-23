@@ -18,7 +18,7 @@ import { closeDatabase } from "../sqlite-close.ts";
 import { SQLITE_SIBLING_SUFFIXES } from "../sqlite-file-set.ts";
 import { shellWord, windowsShellWords } from "../shell-quote.ts";
 import { formatEstimateBytes } from "./index-estimate.ts";
-import { STORE_PARK_MARKER_SUFFIX } from "./store-family.ts";
+import { STORE_PARK_MARKER_SUFFIX } from "../sqlite-file-set.ts";
 
 /**
  * The parked names of the index at `dbPath`, newest first: `.old` is

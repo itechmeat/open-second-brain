@@ -7,18 +7,20 @@
  * table. Names only: never a path, a command line or a session id.
  */
 
+import { PULSE_HOST_FACTS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { closeSync, mkdirSync, openSync, readSync, writeFileSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 
 import {
+  namedServerFacts,
   NO_SERVER_FACTS,
-  processServerFacts,
   serverFolderName,
   serverHostName,
   serverProjectName,
   type OutdatedServerFacts,
+  type PulseUser,
 } from "../../../src/core/pulse/outdated-facts.ts";
 import {
   countOutdatedServers,
@@ -29,7 +31,12 @@ import {
   type OutdatedServerMark,
 } from "../../../src/core/pulse/outdated-marks.ts";
 import { processAlive } from "../../../src/core/runtime/process-alive.ts";
-import { processStartIdentity } from "../../../src/core/runtime/process-identity.ts";
+import {
+  ownAccount,
+  processStartIdentity,
+  readProcessFacts,
+  type ProcessFactsOptions,
+} from "../../../src/core/runtime/process-identity.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 
 const mkTemp = tempDirs();
@@ -41,6 +48,17 @@ afterEach(async () => {
     await child.exited;
   }
 });
+
+/** The user of home folder `home`, under the account this test runs as. */
+const userAt = (home: string): PulseUser => ({ home, account: ownAccount() });
+
+/** What the page names of process `pid`: the raw facts of the process table, named for a user. */
+const processServerFacts = (
+  pid: number,
+  recorded: string,
+  { home, ...options }: ProcessFactsOptions & { readonly home: string },
+): OutdatedServerFacts =>
+  namedServerFacts(readProcessFacts(pid, recorded, options), userAt(home), PULSE_HOST_FACTS);
 
 const NOW = Date.parse("2026-12-01T12:00:00.000Z");
 
@@ -98,7 +116,7 @@ const never = (): OutdatedServerFacts => {
 
 /** The runtime probes the count now takes from its caller. */
 const PROBES = {
-  home: homedir(),
+  user: userAt(homedir()),
   alive: processAlive,
   identity: (pid: number, timeoutMs: number) => processStartIdentity(pid, timeoutMs),
   processFacts: (pid: number, identity: string) =>
@@ -257,33 +275,33 @@ describe("the servers a check names", () => {
 
 describe("names, never paths", () => {
   test("a folder is its last part, the home folder ~", () => {
-    expect(serverFolderName(join(homedir(), "projects", "tools", "osb-wt-banner"), homedir())).toBe(
-      "osb-wt-banner",
-    );
-    expect(serverFolderName(homedir(), homedir())).toBe("~");
-    expect(serverFolderName(`${homedir()}/`, homedir())).toBe("~");
-    expect(serverFolderName(null, homedir())).toBeNull();
-    expect(serverFolderName("", homedir())).toBeNull();
+    expect(
+      serverFolderName(join(homedir(), "projects", "tools", "osb-wt-banner"), userAt(homedir())),
+    ).toBe("osb-wt-banner");
+    expect(serverFolderName(homedir(), userAt(homedir()))).toBe("~");
+    expect(serverFolderName(`${homedir()}/`, userAt(homedir()))).toBe("~");
+    expect(serverFolderName(null, userAt(homedir()))).toBeNull();
+    expect(serverFolderName("", userAt(homedir()))).toBeNull();
   });
 
   test("a host is a known name, or a short plain word, else unknown", () => {
-    expect(serverHostName("claude-code", homedir())).toBe("Claude Code");
-    expect(serverHostName("claude", homedir())).toBe("Claude Code");
-    expect(serverHostName("codex-mcp-client", homedir())).toBe("Codex");
-    expect(serverHostName("grok", homedir())).toBe("Grok");
-    expect(serverHostName("my-agent", homedir())).toBe("my-agent");
-    expect(serverHostName("2.1.332", homedir())).toBeNull();
-    expect(serverHostName("<b>x</b>", homedir())).toBeNull();
-    expect(serverHostName("/usr/bin/node --token=abc", homedir())).toBeNull();
-    expect(serverHostName("a".repeat(41), homedir())).toBeNull();
-    expect(serverHostName(undefined, homedir())).toBeNull();
+    expect(serverHostName("claude-code", userAt(homedir()))).toBe("Claude Code");
+    expect(serverHostName("claude", userAt(homedir()))).toBe("Claude Code");
+    expect(serverHostName("codex-mcp-client", userAt(homedir()))).toBe("Codex");
+    expect(serverHostName("grok", userAt(homedir()))).toBe("Grok");
+    expect(serverHostName("my-agent", userAt(homedir()))).toBe("my-agent");
+    expect(serverHostName("2.1.332", userAt(homedir()))).toBeNull();
+    expect(serverHostName("<b>x</b>", userAt(homedir()))).toBeNull();
+    expect(serverHostName("/usr/bin/node --token=abc", userAt(homedir()))).toBeNull();
+    expect(serverHostName("a".repeat(41), userAt(homedir()))).toBeNull();
+    expect(serverHostName(undefined, userAt(homedir()))).toBeNull();
   });
 
   test("a name of the object's own machinery is a plain word, never that machinery", () => {
-    expect(serverHostName("constructor", homedir())).toBe("constructor");
-    expect(serverHostName("toString", homedir())).toBe("toString");
-    expect(serverHostName("hasOwnProperty", homedir())).toBe("hasOwnProperty");
-    expect(serverHostName("__proto__", homedir())).toBeNull();
+    expect(serverHostName("constructor", userAt(homedir()))).toBe("constructor");
+    expect(serverHostName("toString", userAt(homedir()))).toBe("toString");
+    expect(serverHostName("hasOwnProperty", userAt(homedir()))).toBe("hasOwnProperty");
+    expect(serverHostName("__proto__", userAt(homedir()))).toBeNull();
   });
 
   test("a project is the board's name of the folder's repository, none outside projects", () => {
@@ -291,9 +309,11 @@ describe("names, never paths", () => {
     const repo = join(root, "repo-name");
     mkdirSync(join(repo, ".git"), { recursive: true });
     mkdirSync(join(repo, "src"));
-    expect(serverProjectName(join(repo, "src"), null, homedir())).toBe("repo-name");
-    expect(serverProjectName(root, null, homedir())).toBeNull();
-    expect(serverProjectName(null, null, homedir())).toBeNull();
+    expect(serverProjectName(join(repo, "src"), null, homedir(), PULSE_HOST_FACTS)).toBe(
+      "repo-name",
+    );
+    expect(serverProjectName(root, null, homedir(), PULSE_HOST_FACTS)).toBeNull();
+    expect(serverProjectName(null, null, homedir(), PULSE_HOST_FACTS)).toBeNull();
   });
 
   test.skipIf(process.platform !== "linux")(
@@ -308,7 +328,7 @@ describe("names, never paths", () => {
       expect(facts.folder).toBe("work-folder");
       expect(facts.project).toBeNull();
       // The child's parent is this test process: its program name, not its arguments.
-      expect(facts.host).toBe(serverHostName(basename(process.argv0), homedir()));
+      expect(facts.host).toBe(serverHostName(basename(process.argv0), userAt(homedir())));
       const started = Date.parse(facts.started ?? "");
       expect(Math.abs(started - before)).toBeLessThan(5_000);
       expect(
@@ -334,7 +354,7 @@ describe.skipIf(process.platform !== "linux")(
         const pipe = join(dir, "cmdline");
         expect(Bun.spawnSync(["mkfifo", pipe]).exitCode).toBe(0);
         const probe = join(dir, "probe.ts");
-        const facts = join(import.meta.dir, "../../../src/core/pulse/outdated-facts.ts");
+        const facts = join(import.meta.dir, "../../../src/core/runtime/process-identity.ts");
         writeFileSync(
           probe,
           `import { firstArgument } from ${JSON.stringify(facts)};\n` +
@@ -437,12 +457,12 @@ describe("the user's name is never shown for the home folder", () => {
     const home = fakeHome();
     mkdirSync(join(home, ".git"));
     mkdirSync(join(home, "notes"));
-    expect(serverProjectName(home, null, home)).toBeNull();
-    expect(serverProjectName(join(home, "notes"), null, home)).toBeNull();
+    expect(serverProjectName(home, null, home, PULSE_HOST_FACTS)).toBeNull();
+    expect(serverProjectName(join(home, "notes"), null, home, PULSE_HOST_FACTS)).toBeNull();
     // A repository the user named after themself, away from the home folder: their choice.
     const elsewhere = join(home, "code", "alice");
     mkdirSync(join(elsewhere, ".git"), { recursive: true });
-    expect(serverProjectName(elsewhere, null, home)).toBe("alice");
+    expect(serverProjectName(elsewhere, null, home, PULSE_HOST_FACTS)).toBe("alice");
   });
 
   test("a worktree of a repository at the home folder names no project", () => {
@@ -453,22 +473,41 @@ describe("the user's name is never shown for the home folder", () => {
     const worktree = join(mkTemp("o2b-outdated-wt-"), "wt");
     mkdirSync(worktree);
     writeFileSync(join(worktree, ".git"), `gitdir: ${gitdir}\n`);
-    expect(serverProjectName(worktree, null, home)).toBeNull();
+    expect(serverProjectName(worktree, null, home, PULSE_HOST_FACTS)).toBeNull();
   });
 
   test("a folder named as the user is not named; the home folder is ~", () => {
     const home = fakeHome();
-    expect(serverFolderName(home, home)).toBe("~");
-    expect(serverFolderName(join(mkTemp("o2b-outdated-copy-"), "alice"), home)).toBeNull();
-    expect(serverFolderName(join(mkTemp("o2b-outdated-copy-"), "ALICE"), home)).toBeNull();
-    expect(serverFolderName(join(home, "alice-notes"), home)).toBe("alice-notes");
+    expect(serverFolderName(home, userAt(home))).toBe("~");
+    expect(serverFolderName(join(mkTemp("o2b-outdated-copy-"), "alice"), userAt(home))).toBeNull();
+    expect(serverFolderName(join(mkTemp("o2b-outdated-copy-"), "ALICE"), userAt(home))).toBeNull();
+    expect(serverFolderName(join(home, "alice-notes"), userAt(home))).toBe("alice-notes");
+  });
+
+  test("the account the caller passes is withheld, not the one the process runs as", () => {
+    const home = fakeHome();
+    const other: PulseUser = { home, account: "carol" };
+    const parent = mkTemp("o2b-outdated-account-");
+    const own = ownAccount();
+    expect(serverFolderName(join(parent, "carol"), other)).toBeNull();
+    expect(serverHostName("Carol", other)).toBeNull();
+    if (own !== null) expect(serverFolderName(join(parent, own), other)).toBe(own);
+  });
+
+  test("an account that cannot be read still withholds the home folder's name", () => {
+    const home = fakeHome();
+    const unread: PulseUser = { home, account: null };
+    expect(serverFolderName(join(mkTemp("o2b-outdated-unread-"), "alice"), unread)).toBeNull();
+    expect(serverHostName("alice", unread)).toBeNull();
+    expect(serverFolderName(home, unread)).toBe("~");
+    expect(() => serverHostName("my-agent", { home } as PulseUser)).toThrow("account");
   });
 
   test("a host named as the user is not named", () => {
     const home = fakeHome();
-    expect(serverHostName("alice", home)).toBeNull();
-    expect(serverHostName("claude-code", home)).toBe("Claude Code");
-    expect(serverHostName("my-agent", home)).toBe("my-agent");
+    expect(serverHostName("alice", userAt(home))).toBeNull();
+    expect(serverHostName("claude-code", userAt(home))).toBe("Claude Code");
+    expect(serverHostName("my-agent", userAt(home))).toBe("my-agent");
   });
 
   test.skipIf(process.platform !== "linux")(

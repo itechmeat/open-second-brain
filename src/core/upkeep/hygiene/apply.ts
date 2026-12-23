@@ -30,7 +30,12 @@
  */
 
 import { join } from "node:path";
-import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
+import {
+  MissingOperationError,
+  requireOperationFacts,
+  requirePolicyOperations,
+  type PlatformDirsEnv,
+} from "../../paths/index.ts";
 
 import { appendAuditRecord } from "../../reliability/audit.ts";
 import { HYGIENE_AUDIT_DIR } from "../../brain/audit-dirs.ts";
@@ -39,28 +44,36 @@ import {
   retireDocumentCopies,
   type DocumentRetirePolicy,
 } from "../../brain/document-retire.ts";
-import { MERGE_POLICY_MEMBERS, mergePreferences } from "../../rules/merge.ts";
 import { brainDirsForWrite } from "../../brain/paths.ts";
 import { archivePage, executeRecompile, planRecompile } from "../../brain/recompile.ts";
 import { LaneEntryWithheldError } from "../../store/lane-reach-guard.ts";
-import { appendClaimEvent, type ResolveClaimDeviceId } from "../../claims/truth/store.ts";
+import type { ResolveClaimDeviceId } from "../../claims/index.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
-import { type WriteSubject } from "../../rules/write-disposition.ts";
+import type { WriteSubject } from "../../rules/index.ts";
 import { assertHygieneActionAtReach } from "./members-at-reach.ts";
-import { defaultConfigSnapshotGate } from "../../snapshots/snapshot-gate.ts";
 import type { HygienePlan } from "./plan.ts";
 import type { HygieneFinding } from "./types.ts";
+import type { HygieneApplyPort } from "../ports.ts";
 import type { DestructiveSnapshotGate } from "../../brain/types.ts";
 
 /** What the executors below read from the caller: a merge, a retirement, a digest. */
 const HYGIENE_WRITER_MEMBERS = Object.freeze([
-  ...MERGE_POLICY_MEMBERS,
+  "appendClaimEvent",
+  "buildEntityIndex",
+  "mergePreferences",
+  "normalizeEntityName",
+  "storePreferenceEntry",
+  "storePreferencePages",
   ...DOCUMENT_RETIRE_POLICY_MEMBERS,
 ] satisfies ReadonlyArray<keyof HygieneApplyOptions["policy"]>);
 
 export interface HygieneApplyOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../../rules/index.ts").RuleCallerPort & DocumentRetirePolicy;
+  readonly policy: import("../../rules/index.ts").RuleCallerPort &
+    DocumentRetirePolicy &
+    HygieneApplyPort;
+  /** The gate behind which every removal runs; the caller builds it for its configuration. */
+  readonly snapshotGate: DestructiveSnapshotGate;
   /** Platform directories of the host, for preference writes and retirements. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The warning sink of the caller for the permissions document read. */
@@ -121,7 +134,7 @@ async function executeFinding(
       if (keep === undefined || drop === undefined) {
         throw new Error("merge finding must carry exactly two targets");
       }
-      const plan = mergePreferences(vault, keep, drop, {
+      const plan = opts.policy.mergePreferences(vault, keep, drop, {
         policy: opts.policy,
         configPath: opts.configPath,
         now: opts.now,
@@ -144,7 +157,7 @@ async function executeFinding(
       if (typeof winner !== "string" || winner.length === 0 || separator <= 0) {
         throw new Error("supersede finding lacks a resolver winner or a valid entity#aspect slot");
       }
-      appendClaimEvent(
+      opts.policy.appendClaimEvent(
         vault,
         {
           ts: opts.now.toISOString(),
@@ -154,7 +167,7 @@ async function executeFinding(
           value: winner,
           source: "[[hygiene-resolver]]",
         },
-        { resolveDeviceId: opts.resolveDeviceId },
+        { resolveDeviceId: opts.resolveDeviceId, configPath: opts.configPath },
       );
       return Object.freeze({
         finding_id: finding.id,
@@ -269,6 +282,9 @@ export async function applyHygienePlan(
   }
   // The loop below is fail-soft: a missing operation refuses the whole call instead.
   requirePolicyOperations(opts.policy, HYGIENE_WRITER_MEMBERS, "applyHygienePlan");
+  requireOperationFacts(opts.policy, ["MERGE_POLICY_MEMBERS"], "applyHygienePlan");
+  requirePolicyOperations(opts.policy, opts.policy.MERGE_POLICY_MEMBERS, "applyHygienePlan");
+  requirePolicyOperations(opts, ["snapshotGate"], "applyHygienePlan");
   const dryRun = opts.dryRun === true;
   // Vault-identity write guard (context-integrity-gates, Unit J), placed
   // per the one rule the three appliers now share: at the entry point,
@@ -292,15 +308,16 @@ export async function applyHygienePlan(
   const errors: { finding_id: string; message: string }[] = [];
   // One recovery point for the whole apply: every finding's removals run
   // behind the point the first one takes.
-  const snapshotGate = defaultConfigSnapshotGate();
+  const { snapshotGate } = opts;
   // Whether every error is a reach refusal: only the message is kept per
   // error, so the class is judged here, where the error is caught.
   let onlyReachRefusals = true;
   for (const finding of plan.selected) {
     try {
-      assertHygieneActionAtReach(vault, finding, opts.now, opts.configPath, opts.policy);
+      assertHygieneActionAtReach(vault, finding, opts.configPath, opts.policy);
       applied.push(await executeFinding(vault, finding, opts, snapshotGate));
     } catch (error) {
+      if (error instanceof MissingOperationError) throw error;
       if (!(error instanceof LaneEntryWithheldError)) onlyReachRefusals = false;
       errors.push({
         finding_id: finding.id,

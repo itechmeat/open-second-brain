@@ -44,13 +44,13 @@
  *     lifecycle provenance or break a required field.
  */
 
+import type { DoctorHost } from "./host.ts";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import type { SearchConfigOperations } from "../../search/index.ts";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { withConfigFile, type PlatformDirsEnv } from "../../paths/index.ts";
 import { basename, join } from "node:path";
 
 import { normalizeAgentArgument } from "../../agent-identity.ts";
-import { resolveAgentName } from "../../config.ts";
 import { renderUnifiedDiff } from "../../diff.ts";
 import type { TransportReach } from "../../graph/transport-reach.ts";
 import { vaultRelative } from "../../path-safety.ts";
@@ -59,10 +59,10 @@ import type { FrontmatterMap } from "../../types.ts";
 
 import { UnclassifiedRepairCodeError, requireMechanicalRepair } from "../applier-capability.ts";
 
-import type { KnownBasenamesPort } from "./check.ts";
-import { requireDoctorPolicy, runDoctor } from "./run.ts";
+import type { RepairConsent } from "../policy/index.ts";
+import type { DoctorRepairPolicy, DoctorWorkPort } from "./check.ts";
+import { requireDoctorHost, requireDoctorMembers, requireDoctorPolicy, runDoctor } from "./run.ts";
 import { MARKDOWN_NEUTRALIZE_MODE } from "../text/neutralize-markdown.ts";
-import { scanDanglingWorkruns, WORKRUN_PHASE } from "../../dream/dream-workrun.ts";
 import {
   extractWikilinkRichBodies,
   parseWikilinkRich,
@@ -74,32 +74,27 @@ import { everyArtifactRefView } from "../artifact-ref-view.ts";
 import { ownerScopeView } from "../owner-scope-view.ts";
 import { reachView } from "../reach-view.ts";
 import { acquireLockSync } from "../sync-lockfile.ts";
-import { memoryFromStore, storeMemoryPageAt } from "../../rules/memory-pages.ts";
 import { memoryEntities, memoryFoldGap } from "../../store/read/memory-ids.ts";
-import {
-  preferencePrivacy,
-  preferenceStoreRecords,
-  storeFieldsOf,
-} from "../../rules/preference.ts";
-import { preferenceLockTarget } from "../../rules/preference-store.ts";
 import { authorityFromOrigin } from "../../store/dual-write.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
 import { routeWrite } from "../../store/store-write.ts";
-import { isoSecond } from "../time.ts";
+import {
+  MissingOperationError,
+  isoSecondAt,
+  requireOperationFacts,
+  requirePolicyOperations,
+} from "../../paths/index.ts";
 import { BRAIN_LOG_EVENT_KIND, type DoctorIssue } from "../types.ts";
 import { fencedLineMask } from "../../sources/source-links.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { doctorIssueRefs } from "../temporal/render/finding-refs.ts";
-import { REPAIR_CODE } from "../policy/signals/codes.ts";
-import type { RepairConsent } from "../policy/signals/consent.ts";
-import { resolveSignal } from "../policy/signals/registry.ts";
-import type { OwnerProtection } from "../secrets/owner-protection.ts";
+import type { OwnerProtection } from "../secrets/index.ts";
 
 // ----- Repair plan shapes ---------------------------------------------------
 
 /** One planned fix (applicable) or a detected-but-needs-review instance. */
 export interface RepairItem {
-  /** Fixer code ({@link REPAIR_CODE}). */
+  /** Fixer code: a value of the `REPAIR_CODE` the caller hands over. */
   readonly code: string;
   /** Stable, vault-relative target identifier the fix acts on. */
   readonly target: string;
@@ -107,7 +102,7 @@ export interface RepairItem {
   readonly applicable: boolean;
   /** One-line human description of the planned action. */
   readonly detail: string;
-  /** Why the instance is needs-review (present iff `applicable` is false). */
+  /** Why the instance is needs-review, or why its fix is left for a later run. */
   readonly reason?: string;
 }
 
@@ -168,16 +163,20 @@ export class MalformedDoctorFindingError extends Error {
  * to look for work the findings did not name.
  */
 interface Fixer {
-  readonly code: string;
+  /** The name of the fixer's code in the `REPAIR_CODE` of the caller. */
+  readonly key: keyof DoctorRepairPolicy["REPAIR_CODE"];
   readonly coversDoctorCode: string;
-  plan(vault: string, findings: ReadonlyArray<DoctorIssue>): RepairItem[];
-  /** Apply one applicable item. Returns null on an idempotent no-op. */
+  plan(vault: string, findings: ReadonlyArray<DoctorIssue>, code: string): RepairItem[];
+  /**
+   * Apply one applicable item. Returns null on an idempotent no-op, and
+   * {@link LEFT_FOR_LATER} when the page could not be repaired now.
+   */
   apply(
     vault: string,
     item: RepairItem,
     platformDirsEnv: PlatformDirsEnv,
-    policy: KnownBasenamesPort,
-  ): AppliedFix | null;
+    policy: DoctorRepairPolicy,
+  ): FixResult;
   /**
    * The consent preview (t_b6bcd984): what `apply` would write to the
    * item's file, as raw before/after bytes for the shared unified-diff
@@ -189,9 +188,21 @@ interface Fixer {
   preview?(
     vault: string,
     item: RepairItem,
-    policy: KnownBasenamesPort,
+    policy: DoctorRepairPolicy,
   ): { before: string; after: string } | null;
 }
+
+/** A fix whose page could not be repaired now, although the finding stands. */
+const LEFT_FOR_LATER = "left-for-later";
+
+type FixResult = AppliedFix | typeof LEFT_FOR_LATER | null;
+
+/**
+ * Why a fix is left for a later run. One reason for every cause: which
+ * records could not be read is the report's to say, at the caller's reach.
+ */
+const LEFT_FOR_LATER_REASON =
+  "its page was in use or its records could not be read whole; run the repair again";
 
 /** Doctor field name for the evidence list; its raw key is `_evidenced_by`. */
 const DOCTOR_EVIDENCE_FIELD = "evidenced_by";
@@ -210,10 +221,10 @@ function isBrokenBrainRef(raw: string, known: ReadonlySet<string>): string | nul
 }
 
 /** The terminal marker line a wal-gap close appends (fresh timestamp). */
-function interruptedMarkerLine(): string {
+function interruptedMarkerLine(policy: DoctorRepairPolicy): string {
   return (
     JSON.stringify({
-      phase: WORKRUN_PHASE.interrupted,
+      phase: policy.WORKRUN_PHASE.interrupted,
       at: new Date().toISOString(),
       reason: "closed by doctor --repair",
     }) + "\n"
@@ -226,47 +237,59 @@ function danglingClosePrefix(existing: string): string {
 }
 
 const walGapFixer: Fixer = {
-  code: REPAIR_CODE.walGap,
+  key: "walGap",
   coversDoctorCode: "dangling-workrun",
-  plan(vault: string, findings: ReadonlyArray<DoctorIssue>): RepairItem[] {
+  plan(vault: string, findings: ReadonlyArray<DoctorIssue>, code: string): RepairItem[] {
     return findings.map((issue) => {
       if (issue.path === undefined) throw new MalformedDoctorFindingError(issue.code, "path");
       const rel = vaultRelative(issue.path, vault);
       return {
-        code: REPAIR_CODE.walGap,
+        code,
         target: rel,
         applicable: true,
         detail: `close dangling workrun ${rel} with a terminal 'interrupted' marker`,
       };
     });
   },
-  preview(vault: string, item: RepairItem): { before: string; after: string } | null {
+  preview(
+    vault: string,
+    item: RepairItem,
+    policy: DoctorRepairPolicy,
+  ): { before: string; after: string } | null {
     const path = join(vault, item.target);
     if (!existsSync(path)) return null;
     const existing = readFileSync(path, "utf8");
     return {
       before: existing,
-      after: existing + danglingClosePrefix(existing) + interruptedMarkerLine(),
+      after: existing + danglingClosePrefix(existing) + interruptedMarkerLine(policy),
     };
   },
-  apply(vault: string, item: RepairItem): AppliedFix | null {
+  apply(
+    vault: string,
+    item: RepairItem,
+    _platformDirsEnv: PlatformDirsEnv,
+    policy: DoctorRepairPolicy,
+  ): FixResult {
     const path = join(vault, item.target);
     if (!existsSync(path)) return null;
 
     let handle: ReturnType<typeof acquireLockSync>;
     try {
       handle = acquireLockSync(path);
-    } catch {
-      return null; // contended: leave for a later run
+    } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
+      return LEFT_FOR_LATER;
     }
     try {
       // Re-check under the lock so two concurrent repairs cannot both observe
       // the run as dangling and append duplicate terminal markers (idempotent).
-      if (!scanDanglingWorkruns(vault).some((p) => vaultRelative(p, vault) === item.target)) {
+      if (
+        !policy.scanDanglingWorkruns(vault).some((p) => vaultRelative(p, vault) === item.target)
+      ) {
         return null;
       }
       const existing = readFileSync(path, "utf8");
-      appendFileSync(path, danglingClosePrefix(existing) + interruptedMarkerLine(), "utf8");
+      appendFileSync(path, danglingClosePrefix(existing) + interruptedMarkerLine(policy), "utf8");
       return {
         code: item.code,
         target: item.target,
@@ -290,7 +313,7 @@ function evidencePruneDerived(
   vault: string,
   path: string,
   dead: string,
-  policy: KnownBasenamesPort,
+  policy: DoctorRepairPolicy,
 ): { meta: FrontmatterMap; body: string; next: FrontmatterMap; nextBody: string } | null {
   const [meta, body] = parseFrontmatter(path);
   return evidencePruneOf(vault, meta, body, dead, policy);
@@ -302,7 +325,7 @@ function evidencePruneOf(
   meta: FrontmatterMap,
   body: string,
   dead: string,
-  policy: KnownBasenamesPort,
+  policy: DoctorRepairPolicy,
 ): { meta: FrontmatterMap; body: string; next: FrontmatterMap; nextBody: string } | null {
   const arr = meta[EVIDENCED_BY_KEY];
   if (!Array.isArray(arr)) return null;
@@ -322,9 +345,9 @@ function evidencePruneOf(
 }
 
 const orphanedReferenceFixer: Fixer = {
-  code: REPAIR_CODE.orphanedReference,
+  key: "orphanedReference",
   coversDoctorCode: "broken-wikilink",
-  plan(vault: string, findings: ReadonlyArray<DoctorIssue>): RepairItem[] {
+  plan(vault: string, findings: ReadonlyArray<DoctorIssue>, code: string): RepairItem[] {
     const items: RepairItem[] = [];
     for (const issue of findings) {
       if (issue.path === undefined) throw new MalformedDoctorFindingError(issue.code, "path");
@@ -337,8 +360,8 @@ const orphanedReferenceFixer: Fixer = {
       const rel = vaultRelative(issue.path, vault);
       items.push(
         issue.field === DOCTOR_EVIDENCE_FIELD
-          ? evidencePrune(rel, issue.target)
-          : structuralReview(rel, issue.field, issue.target),
+          ? evidencePrune(code, rel, issue.target)
+          : structuralReview(code, rel, issue.field, issue.target),
       );
     }
     return items;
@@ -346,12 +369,12 @@ const orphanedReferenceFixer: Fixer = {
   preview(
     vault: string,
     item: RepairItem,
-    policy: KnownBasenamesPort,
+    policy: DoctorRepairPolicy,
   ): { before: string; after: string } | null {
     const [rel, field, dead] = item.target.split(TARGET_SEP);
     if (rel === undefined || field !== EVIDENCED_BY_KEY || dead === undefined) return null;
-    if (memoryFromStore(vault)) {
-      const page = storeMemoryPageAt(vault, rel);
+    if (policy.memoryFromStore(vault)) {
+      const page = policy.storeMemoryPageAt(vault, rel);
       if (page === null) return null;
       const [meta, body] = page.read();
       const pruned = evidencePruneOf(vault, meta, body, dead, policy);
@@ -381,13 +404,13 @@ const orphanedReferenceFixer: Fixer = {
     vault: string,
     item: RepairItem,
     platformDirsEnv: PlatformDirsEnv,
-    policy: KnownBasenamesPort,
-  ): AppliedFix | null {
+    policy: DoctorRepairPolicy,
+  ): FixResult {
     const [rel, field, dead] = item.target.split(TARGET_SEP);
     if (rel === undefined || field !== EVIDENCED_BY_KEY || dead === undefined) return null;
     // Once switched the page is a store record: its file under `Brain/`
     // is absent (or a frozen legacy copy), so the prune is a store write.
-    if (memoryFromStore(vault)) {
+    if (policy.memoryFromStore(vault)) {
       return applyStoreEvidencePrune(vault, item, rel, dead, platformDirsEnv, policy);
     }
     const path = join(vault, rel);
@@ -396,8 +419,9 @@ const orphanedReferenceFixer: Fixer = {
     let handle: ReturnType<typeof acquireLockSync>;
     try {
       handle = acquireLockSync(path);
-    } catch {
-      return null; // contended: leave for a later run
+    } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
+      return LEFT_FOR_LATER;
     }
     try {
       const derived = evidencePruneDerived(vault, path, dead, policy);
@@ -428,17 +452,18 @@ function applyStoreEvidencePrune(
   rel: string,
   dead: string,
   platformDirsEnv: PlatformDirsEnv,
-  policy: KnownBasenamesPort,
-): AppliedFix | null {
+  policy: DoctorRepairPolicy,
+): FixResult {
   const name = basename(rel, ".md");
   const slug = name.replace(/^(?:pref|ret)-/, "");
   if (slug === name) return null;
   const path = join(vault, rel);
   let handle: ReturnType<typeof acquireLockSync>;
   try {
-    handle = acquireLockSync(preferenceLockTarget(path, slug, true, platformDirsEnv));
-  } catch {
-    return null; // contended: leave for a later run
+    handle = acquireLockSync(policy.preferenceLockTarget(path, slug, true, platformDirsEnv));
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
+    return LEFT_FOR_LATER;
   }
   try {
     // The page, the dead-target judgement and the write decision rest on
@@ -447,18 +472,18 @@ function applyStoreEvidencePrune(
     // that is incomplete, or that changed while the prune was derived, is
     // left for a later run, as a contended lock is.
     const fold = memoryEntities({ vault });
-    if (fold === null || memoryFoldGap(fold) !== null) return null;
-    const page = storeMemoryPageAt(vault, rel);
+    if (fold === null || memoryFoldGap(fold) !== null) return LEFT_FOR_LATER;
+    const page = policy.storeMemoryPageAt(vault, rel);
     if (page === null) return null;
     const [meta, body] = page.read();
     const derived = evidencePruneOf(vault, meta, body, dead, policy);
     if (derived === null) return null;
-    const fields = storeFieldsOf(derived.next);
-    if (memoryEntities({ vault }) !== fold) return null;
+    const fields = policy.storeFieldsOf(derived.next);
+    if (memoryEntities({ vault }) !== fold) return LEFT_FOR_LATER;
     // A preference the store holds as private (any of its records sits in
     // `private/`) keeps its repair there too, even when the pruned fields
     // name nothing private: one entity, one partition, as `writePreference`.
-    const judged = preferencePrivacy(vault, fields);
+    const judged = policy.preferencePrivacy(vault, fields);
     const privacy = (): boolean => page.private || judged();
     withOperationPrivacy(privacy, () =>
       routeWrite({
@@ -470,7 +495,7 @@ function applyStoreEvidencePrune(
           // that way), so a later evidence update by a dream pass still
           // supersedes the pruned list. The prose needs no write: the
           // `## Origin` list is rendered from the field, never from `text`.
-          const records = preferenceStoreRecords(
+          const records = policy.preferenceStoreRecords(
             `pref-${slug}`,
             { evidenced_by: derived.next[EVIDENCED_BY_KEY] },
             authorityFromOrigin(),
@@ -495,18 +520,18 @@ function applyStoreEvidencePrune(
   }
 }
 
-function evidencePrune(rel: string, dead: string): RepairItem {
+function evidencePrune(code: string, rel: string, dead: string): RepairItem {
   return {
-    code: REPAIR_CODE.orphanedReference,
+    code,
     target: [rel, EVIDENCED_BY_KEY, dead].join(TARGET_SEP),
     applicable: true,
     detail: `prune orphaned evidence [[${dead}]] from ${rel}`,
   };
 }
 
-function structuralReview(rel: string, field: string, dead: string): RepairItem {
+function structuralReview(code: string, rel: string, field: string, dead: string): RepairItem {
   return {
-    code: REPAIR_CODE.orphanedReference,
+    code,
     target: [rel, field, dead].join(TARGET_SEP),
     applicable: false,
     detail: `${rel} has a broken '${field}' link [[${dead}]]`,
@@ -546,29 +571,35 @@ function removeOriginBullet(body: string, dead: string): string {
 }
 
 const FIXERS: ReadonlyArray<Fixer> = Object.freeze([walGapFixer, orphanedReferenceFixer]);
-const FIXER_BY_CODE: ReadonlyMap<string, Fixer> = new Map(FIXERS.map((f) => [f.code, f]));
 const COVERED_DOCTOR_CODES: ReadonlySet<string> = new Set(FIXERS.map((f) => f.coversDoctorCode));
 
+/** The fixer whose code in the caller's `REPAIR_CODE` is `code`. */
+function fixerOf(policy: Pick<DoctorRepairPolicy, "REPAIR_CODE">, code: string): Fixer | undefined {
+  return FIXERS.find((fixer) => policy.REPAIR_CODE[fixer.key] === code);
+}
+
 /**
- * The classes this module's fixers repair, as a read-only set. Exported
- * so the applier capability table can be checked against the registry
- * that actually decides (no-dead-ends, task 8) rather than against a
- * hand-maintained copy of it.
+ * The classes this module's fixers repair, by their name in `REPAIR_CODE`.
+ * Exported so the applier capability table can be checked against the
+ * fixers that actually decide (no-dead-ends, task 8) rather than against a
+ * hand-maintained copy of them.
  */
-export const REPAIR_FIXER_CODES: ReadonlySet<string> = Object.freeze(
-  new Set(FIXERS.map((f) => f.code)),
+export const REPAIR_FIXER_KEYS: ReadonlyArray<Fixer["key"]> = Object.freeze(
+  FIXERS.map((fixer) => fixer.key),
 );
 
 // ----- Planner --------------------------------------------------------------
 
 export interface PlanRepairOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("./check.ts").DoctorPolicy;
+  readonly policy: DoctorRepairPolicy;
   readonly protectToOwner: OwnerProtection;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly readIndexStamp: (vault: string) => string | null;
+  /** What the doctor pass and the repair read of the host. */
+  readonly host: DoctorHost;
   /** What a resolution of the search configuration takes from its caller. */
   readonly searchOperations: SearchConfigOperations;
   /**
@@ -600,6 +631,28 @@ export interface PlanRepairOptions {
 }
 
 /**
+ * Refuse by name a policy value without the next step of a finding or
+ * without the code of every fixer, and a code the capability table does not
+ * publish as a mechanical repair. All of it comes before the first plan and
+ * write: a later fixer that failed on its code would leave the work of the
+ * fixers before it.
+ */
+function requireRepairSignals(policy: DoctorRepairPolicy, consumer: string): void {
+  requirePolicyOperations(policy, ["resolveSignal"], consumer);
+  requireOperationFacts(policy, ["REPAIR_CODE"], consumer);
+  const codes: Readonly<Record<string, unknown>> | null = policy.REPAIR_CODE;
+  for (const key of REPAIR_FIXER_KEYS) {
+    const code = codes?.[key];
+    if (typeof code !== "string") {
+      throw new MissingOperationError(
+        `${consumer} requires the policy fact REPAIR_CODE.${key} from the caller`,
+      );
+    }
+    requireMechanicalRepair(code);
+  }
+}
+
+/**
  * Preview what a repair would do. Pure read.
  *
  * The plan is DERIVED FROM the doctor's findings (no-dead-ends, task 9).
@@ -614,6 +667,9 @@ export interface PlanRepairOptions {
  * the same findings, each with its next-command hint.
  */
 export function planRepair(vault: string, opts: PlanRepairOptions): RepairPlan {
+  requireDoctorMembers(opts?.policy, "planRepair");
+  requireRepairSignals(opts?.policy, "planRepair");
+  requireDoctorPolicy(opts.policy, "planRepair");
   const issues =
     opts.issues ??
     collectDoctorIssues(
@@ -625,6 +681,7 @@ export function planRepair(vault: string, opts: PlanRepairOptions): RepairPlan {
       opts.protectToOwner,
       opts.platformDirsEnv,
       opts.readIndexStamp,
+      opts.host,
       opts.searchOperations,
       opts.configPath,
       opts.policy,
@@ -636,6 +693,7 @@ export function planRepair(vault: string, opts: PlanRepairOptions): RepairPlan {
       ...fixer.plan(
         vault,
         issues.filter((i) => i.code === fixer.coversDoctorCode),
+        opts.policy.REPAIR_CODE[fixer.key],
       ),
     );
   }
@@ -647,7 +705,7 @@ export function planRepair(vault: string, opts: PlanRepairOptions): RepairPlan {
   }
   const unfixable: UnfixableClass[] = [...counts.entries()]
     .map(([code, count]) => {
-      const sig = resolveSignal(code);
+      const sig = opts.policy.resolveSignal(code);
       return {
         code,
         issueClass: sig.issueClass,
@@ -670,9 +728,10 @@ function collectDoctorIssues(
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
   readIndexStamp: (vault: string) => string | null,
+  host: DoctorHost,
   searchOperations: SearchConfigOperations,
   configPath: string,
-  policy: import("./check.ts").DoctorPolicy,
+  policy: DoctorRepairPolicy,
 ): ReadonlyArray<DoctorIssue> {
   const doctor = runDoctor(
     vault,
@@ -682,12 +741,14 @@ function collectDoctorIssues(
       ...(readable !== undefined ? { readable } : {}),
       ...(dbPath !== undefined ? { dbPath } : {}),
       withholdsPrivate,
+      issuesOnly: true,
       // The repair reads the findings' codes, counts and referenced pages,
       // never their wording, and the gate mode is read for wording alone.
       readMarkdownNeutralizeMode: () => MARKDOWN_NEUTRALIZE_MODE.off,
       protectToOwner,
       platformDirsEnv,
       readIndexStamp,
+      host,
       searchOperations,
       policy,
     },
@@ -718,6 +779,12 @@ export interface RepairOutcome {
   readonly applied: ReadonlyArray<AppliedFix>;
   /** Detected-but-needs-review instances a fixer will not touch. */
   readonly needsReview: ReadonlyArray<RepairItem>;
+  /**
+   * Fixes of the plan this apply did not make, each with its reason: the
+   * page was in use, or its records could not be read whole. The finding
+   * stands and a later run repairs it. Absent when there is none.
+   */
+  readonly leftForLater?: ReadonlyArray<RepairItem>;
   /** Detected classes no fixer addresses. */
   readonly unfixable: ReadonlyArray<UnfixableClass>;
   /**
@@ -733,10 +800,12 @@ export interface RepairOutcome {
 
 export interface ApplyRepairOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("./check.ts").DoctorPolicy;
+  readonly policy: DoctorRepairPolicy;
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly readIndexStamp: (vault: string) => string | null;
+  /** What the doctor pass and the repair read of the host. */
+  readonly host: DoctorHost;
   /** What a resolution of the search configuration takes from its caller. */
   readonly searchOperations: SearchConfigOperations;
   /** True previews without writing; false performs the fixes. */
@@ -819,6 +888,16 @@ function repairRefs(item: RepairItem): ReadonlyArray<string> {
   return [page, ...extractWikilinkRichBodies(item.detail).map((b) => parseWikilinkRich(b).target)];
 }
 
+/** The writers of the rules the fixers call, beside what the pass reads. */
+const REPAIR_WORK_MEMBERS = Object.freeze([
+  "memoryFromStore",
+  "preferenceLockTarget",
+  "preferencePrivacy",
+  "preferenceStoreRecords",
+  "storeFieldsOf",
+  "storeMemoryPageAt",
+] as const satisfies ReadonlyArray<keyof DoctorWorkPort>);
+
 /**
  * Run the guarded repair. `dryRun: true` returns exactly what would be
  * applied and writes nothing; `dryRun: false` performs each applicable
@@ -826,7 +905,17 @@ function repairRefs(item: RepairItem): ReadonlyArray<string> {
  * changed disk. Idempotent: a second non-dry-run call finds nothing to do.
  */
 export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutcome {
-  requireDoctorPolicy(opts?.policy, "applyRepair");
+  requireDoctorMembers(opts?.policy, "applyRepair");
+  requireRepairSignals(opts?.policy, "applyRepair");
+  requirePolicyOperations(opts.policy, REPAIR_WORK_MEMBERS, "applyRepair");
+  requireDoctorPolicy(opts.policy, "applyRepair");
+  requireDoctorHost(opts?.host, "applyRepair");
+  // The plan, the fixes and their log events belong to the brain of the
+  // given configuration, whatever the environment names.
+  return withConfigFile(opts.configPath, () => repairUnderConfig(vault, opts));
+}
+
+function repairUnderConfig(vault: string, opts: ApplyRepairOptions): RepairOutcome {
   // Vault-identity write guard (context-integrity-gates, Unit J), placed
   // per the one rule the three appliers now share: at the entry point,
   // before any other work, and only when the call will write. A dry run
@@ -849,6 +938,7 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
         protectToOwner: opts.protectToOwner,
         platformDirsEnv: opts.platformDirsEnv,
         readIndexStamp: opts.readIndexStamp,
+        host: opts.host,
         searchOperations: opts.searchOperations,
         configPath: opts.configPath,
       })
@@ -858,6 +948,7 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
         protectToOwner: opts.protectToOwner,
         platformDirsEnv: opts.platformDirsEnv,
         readIndexStamp: opts.readIndexStamp,
+        host: opts.host,
         searchOperations: opts.searchOperations,
         configPath: opts.configPath,
         issues: view.keep(
@@ -870,6 +961,7 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
             opts.protectToOwner,
             opts.platformDirsEnv,
             opts.readIndexStamp,
+            opts.host,
             opts.searchOperations,
             opts.configPath,
             opts.policy,
@@ -886,7 +978,7 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
       // The consent preview (t_b6bcd984): what this fix would write to
       // the file, drawn by the fixer and rendered by the shared core
       // leaf. Best-effort - a fixer that cannot draw one omits the key.
-      const fixer = FIXER_BY_CODE.get(f.code);
+      const fixer = fixerOf(opts.policy, f.code);
       const preview = fixer?.preview?.(vault, f, opts.policy) ?? null;
       return {
         code: f.code,
@@ -905,10 +997,12 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
     });
   }
 
-  const agent = normalizeAgentArgument(opts.agent ?? null) ?? resolveAgentName(opts.configPath);
-  const timestamp = isoSecond(opts.now ?? new Date());
+  const agent =
+    normalizeAgentArgument(opts.agent ?? null) ?? opts.host.resolveAgentName(opts.configPath);
+  const timestamp = isoSecondAt({ nowMs: (opts.now ?? new Date()).getTime() });
   const approved = opts.approvedTargets === undefined ? null : new Set(opts.approvedTargets);
   const applied: AppliedFix[] = [];
+  const leftForLater: RepairItem[] = [];
   for (const item of applicable) {
     // The approved-preview pin (M6): a fix the consent preview did not
     // show is skipped, never written. It stays a finding for the next
@@ -923,10 +1017,14 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
     // stand here - which would have dropped an applicable item on the
     // floor and still reported success.
     requireMechanicalRepair(item.code);
-    const fixer = FIXER_BY_CODE.get(item.code);
+    const fixer = fixerOf(opts.policy, item.code);
     if (fixer === undefined) throw new UnclassifiedRepairCodeError(item.code);
     const result = fixer.apply(vault, item, opts.platformDirsEnv, opts.policy);
-    if (!result) continue; // idempotent no-op: nothing changed, no event
+    if (result === LEFT_FOR_LATER) {
+      leftForLater.push({ ...item, reason: LEFT_FOR_LATER_REASON });
+      continue;
+    }
+    if (result === null) continue; // idempotent no-op: nothing changed, no event
     const res = appendLogEvent(vault, {
       timestamp,
       eventType: BRAIN_LOG_EVENT_KIND.doctorRepair,
@@ -946,6 +1044,7 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
     dryRun: false,
     applied: Object.freeze(applied),
     needsReview: Object.freeze(needsReview),
+    ...(leftForLater.length === 0 ? {} : { leftForLater: Object.freeze(leftForLater) }),
     unfixable: plan.unfixable,
     // The run-level verdict (M4): every apply's JSON carries how the
     // write was authorised, downgraded to `unchanged` when nothing was

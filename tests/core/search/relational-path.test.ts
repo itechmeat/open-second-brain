@@ -442,6 +442,7 @@ test("the outcome builder projects surfaced relational rows into the trail, rank
   const store = await Store.open(config, { mode: "write", loadVec: false });
   try {
     const baseInput = {
+      operations: undefined,
       store,
       config,
       opts: { query: "alpha seed document" },

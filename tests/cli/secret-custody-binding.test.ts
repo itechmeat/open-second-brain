@@ -390,7 +390,6 @@ describe("the warning channel of the owner-protection input", () => {
       "exec.ts",
       "index.ts",
       "owner-copy.ts",
-      "owner-only-copy.ts",
       "owner-protection.ts",
       "secret-ref.ts",
       "secret-resolver.ts",

@@ -19,6 +19,7 @@ import {
   rejectSkillProposal,
   resolveSkillProposalEvidence,
   SCORED_REWRITE_PATTERN_KIND,
+  skillProposalShown,
   type SkillContractInput,
 } from "../../core/surface/skill-proposals.ts";
 import { commitSkillPageDraft, planSkillPageDrafts } from "../../core/surface/skill-page-drafts.ts";
@@ -47,13 +48,18 @@ import {
 } from "../../core/commitments/recurrence.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
+import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { contextReach } from "../tool-contract.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { coerceStrList, unknownOperationError } from "../coerce.ts";
 import { coercePositiveInteger, optionalStringArg, requiredStringArg } from "./shared.ts";
 import { visibleProceduralGraph, visibleProceduralHints } from "./procedural-projection-filter.ts";
-import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
+import {
+  readableAtContextReach,
+  readableAtContextReachOrUndefined,
+  type ReadablePredicate,
+} from "./reach-readable.ts";
 // Record-lane tools: with no vault their pages are store records (task 2.10 WP6).
 import { laneVault } from "./lane-vault.ts";
 import { learnAtReach } from "./skill-learn-answer.ts";
@@ -63,6 +69,10 @@ async function toolBrainSkillProposals(
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   const operation = requiredStringArg("brain_skill_proposals", args, "operation");
+  // A proposal the caller may not read is unknown to it by its slug too: it
+  // is neither read, accepted nor rejected.
+  const readable = readableAtContextReachOrUndefined(ctx);
+  const bounded = readable === undefined ? {} : { readable };
   if (operation === "learn") {
     const minSupport = coercePositiveInteger(
       "brain_skill_proposals",
@@ -78,12 +88,12 @@ async function toolBrainSkillProposals(
     return { ...result };
   }
   if (operation === "list") {
-    const proposals = listPendingSkillProposals(laneVault(ctx));
+    const proposals = listPendingSkillProposals(laneVault(ctx), readable);
     return { total: proposals.length, proposals };
   }
   if (operation === "accept") {
     const slug = requiredStringArg("brain_skill_proposals", args, "slug");
-    refuseScoredRewriteAccept(laneVault(ctx), slug);
+    refuseScoredRewriteAccept(laneVault(ctx), slug, readable);
     const note = optionalStringArg("brain_skill_proposals", args, "note");
     const contract = readSkillContract(args);
     // Resolved from THIS server's config chain: a `mature_page` accept
@@ -94,6 +104,7 @@ async function toolBrainSkillProposals(
       ...(note ? { note } : {}),
       ...(contract ? { contract } : {}),
       ...(skillsRoot !== null ? { skillsRoot } : {}),
+      ...bounded,
     });
     return { ...reviewed };
   }
@@ -144,18 +155,20 @@ async function toolBrainSkillProposals(
     const page = requiredStringArg("brain_skill_proposals", args, "page");
     const result = commitSkillPageDraft(laneVault(ctx), page, args["draft"], {
       now: new Date(),
+      ...bounded,
     });
     return { ...result };
   }
   if (operation === "evidence") {
     const slug = requiredStringArg("brain_skill_proposals", args, "slug");
-    return { ...resolveSkillProposalEvidence(laneVault(ctx), slug) };
+    return { ...resolveSkillProposalEvidence(laneVault(ctx), slug, readable) };
   }
   if (operation === "reject") {
     const slug = requiredStringArg("brain_skill_proposals", args, "slug");
     const note = requiredStringArg("brain_skill_proposals", args, "note");
     const reviewed = rejectSkillProposal(laneVault(ctx), slug, defaultConfigSnapshotGate(), {
       note,
+      ...bounded,
     });
     return { ...reviewed };
   }
@@ -170,7 +183,11 @@ async function toolBrainSkillProposals(
       args["discard_unreadable"] === true
         ? discardUnreadableSkillAcceptJournals(laneVault(ctx))
         : [];
-    const recovered = recoverSkillProposalAccepts(laneVault(ctx), defaultConfigSnapshotGate());
+    // Every abandoned accept is resolved; the answer names those the caller may read.
+    const recovered = recoverSkillProposalAccepts(
+      laneVault(ctx),
+      defaultConfigSnapshotGate(),
+    ).filter(({ slug }) => skillProposalShown(laneVault(ctx), slug, readable));
     return { discarded, recovered, total: recovered.length };
   }
   if (operation === "usage") {
@@ -223,8 +240,14 @@ function readSkillContract(args: Record<string, unknown>): SkillContractInput | 
  * fill vault pages, they never overwrite, and the calling agent has always
  * been able to write those trees directly.
  */
-function refuseScoredRewriteAccept(vault: string, slug: string): void {
-  if (pendingSkillProposalPatternKind(vault, slug) !== SCORED_REWRITE_PATTERN_KIND) return;
+function refuseScoredRewriteAccept(
+  vault: string,
+  slug: string,
+  readable: ReadablePredicate | undefined,
+): void {
+  if (pendingSkillProposalPatternKind(vault, slug, readable) !== SCORED_REWRITE_PATTERN_KIND) {
+    return;
+  }
   throw new MCPError(
     INVALID_PARAMS,
     `brain_skill_proposals: '${slug}' is a ${SCORED_REWRITE_PATTERN_KIND} proposal, whose accept ` +
@@ -307,13 +330,16 @@ async function toolBrainRecurrence(
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   const operation = requiredStringArg("brain_recurrence", args, "operation");
+  // Below local reach every entry is built without the evidence of a
+  // private source, so neither its id nor a hash only it carries is told.
+  const reading = { excludePrivateEvents: contextReach(ctx) !== TRANSPORT_REACH.local };
   if (operation === "list") {
-    const entries = listRecurrenceEntries(laneVault(ctx));
+    const entries = listRecurrenceEntries(laneVault(ctx), undefined, reading);
     return { total: entries.length, entries };
   }
   if (operation === "show") {
     const contentHash = requiredStringArg("brain_recurrence", args, "content_hash");
-    const entry = getRecurrenceEntry(laneVault(ctx), contentHash);
+    const entry = getRecurrenceEntry(laneVault(ctx), contentHash, undefined, reading);
     if (!entry) {
       throw new MCPError(INVALID_PARAMS, `brain_recurrence: unknown content hash: ${contentHash}`);
     }
@@ -323,12 +349,11 @@ async function toolBrainRecurrence(
     const contentHash = requiredStringArg("brain_recurrence", args, "content_hash");
     const scope = requiredStringArg("brain_recurrence", args, "scope");
     const sourceId = requiredStringArg("brain_recurrence", args, "source_id");
-    const entry = applyRecurrenceEvidence(laneVault(ctx), {
-      contentHash,
-      scope,
-      sourceId,
-      action: operation,
-    });
+    const entry = applyRecurrenceEvidence(
+      laneVault(ctx),
+      { contentHash, scope, sourceId, action: operation },
+      reading,
+    );
     return { operation, entry };
   }
   if (operation === "purge_source") {
@@ -346,7 +371,11 @@ async function toolBrainSkillRewriteStatus(
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   const skillName = requiredStringArg("brain_skill_rewrite_status", args, "skill_name");
-  const status = readSkillRewriteStatus(laneVault(ctx), skillName);
+  const status = readSkillRewriteStatus(
+    laneVault(ctx),
+    skillName,
+    readableAtContextReachOrUndefined(ctx),
+  );
   return {
     skill: status.skill,
     receipt: status.receipt,

@@ -31,7 +31,7 @@ import type {
 } from "./maintenance-action.ts";
 import type { DoctorIssueNaming } from "../../brain/policy/index.ts";
 import { brainDirs } from "../../brain/paths.ts";
-import { BRAIN_GUARDRAIL_DEFAULTS } from "../../paths/index.ts";
+import { BRAIN_GUARDRAIL_DEFAULTS, MissingOperationError } from "../../paths/index.ts";
 import type {
   DoctorIssue,
   DreamWarning,
@@ -143,7 +143,7 @@ export interface BuildOperatorSummaryOptions {
   readonly storePagesIn: (
     vault: string,
     dir: string,
-  ) => ReadonlyArray<{ readonly text: string; readonly rel: string }>;
+  ) => ReadonlyArray<{ readonly text: string; readonly rel: string; readonly path: string }>;
   /**
    * The maintenance collector and the closed form of its scan failures,
    * supplied by the caller (`operatorSummaryMaintenance`).
@@ -333,7 +333,8 @@ function safeDoctor(
       ...(readable !== undefined ? { readable } : {}),
       ...(withholdsPrivate ? { withholdsPrivate: true } : {}),
     });
-  } catch {
+  } catch (exc) {
+    if (exc instanceof MissingOperationError) throw exc;
     return Object.freeze({ warnings: [], errors: [] });
   }
 }

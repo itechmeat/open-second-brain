@@ -4,7 +4,8 @@
  * the snapshot, so it is copied aside and named before the restore replaces
  * it. And a replay writes nowhere a link leads out of `Brain/`.
  */
-import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import {
   existsSync,
   lstatSync,
@@ -21,10 +22,12 @@ import { join } from "node:path";
 import { exportRecords } from "../../../src/core/store-migration/exporters.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { rollback } from "./fixtures/outcome.ts";
 import { filesBelow } from "./fixtures/stopped-fs.ts";
+import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -86,7 +89,53 @@ describe("a legacy file no import carries, changed after the switch", () => {
     expect(existsSync(join(a.vault, "Brain/preferences/pref-late.md"))).toBe(true);
   });
 
-  test("a page that became a link is kept as that link", () => {
+  // Opened by the look for cut files, by the comparison with the snapshot, then copied.
+  for (const [step, call, nth] of [
+    ["looked at", "openSync", 1],
+    ["compared", "openSync", 2],
+    ["copied", "cpSync", 1],
+  ] as const) {
+    test(`a file gone while it is ${step} does not stop the rollback`, () => {
+      const a = switched();
+      const path = join(a.vault, ...SKILL.split("/"));
+      // Of the same length, so that only its bytes tell it apart.
+      a.write(SKILL, "# Mini\n");
+      const real = fs[call] as (...args: unknown[]) => unknown;
+      let calls = 0;
+      const spy = spyOn(fs, call).mockImplementation(((...args: unknown[]) => {
+        if (String(args[0]) === path && (calls += 1) === nth) rmSync(path);
+        return real(...args);
+      }) as never);
+      try {
+        expect(rollback(a.vault).legacy_tree_kept).toBeNull();
+      } finally {
+        spy.mockRestore();
+      }
+      expect(calls).toBeGreaterThanOrEqual(nth);
+      expect(readFileSync(path, "utf8")).toBe("# Mine\n");
+    });
+  }
+
+  test("a file gone before its turn to be copied aside does not stop the rollback", () => {
+    const a = switched();
+    a.write(SKILL, "# Mine, edited\n");
+    a.write(NEW_SKILL, "# New\n");
+    const gone = join(a.vault, ...NEW_SKILL.split("/"));
+    const real = fs.cpSync;
+    const spy = spyOn(fs, "cpSync").mockImplementation(((...args: Parameters<typeof fs.cpSync>) => {
+      real(...args);
+      if (String(args[1]).includes("rollback-kept")) rmSync(gone, { force: true });
+    }) as never);
+    let kept: string | null;
+    try {
+      kept = rollback(a.vault).legacy_tree_kept;
+    } finally {
+      spy.mockRestore();
+    }
+    expect(filesBelow(kept!)).toEqual([join(kept!, ...SKILL.split("/"))]);
+  });
+
+  test.skipIf(IS_WINDOWS)("a page that became a link is kept as that link", () => {
     const a = switched();
     const page = join(a.vault, ...SKILL.split("/"));
     unlinkSync(page);
@@ -139,6 +188,7 @@ describe("a link that leads out of Brain/ when records are written back", () => 
         onStart: () => {},
         onRecord: (r) => written.push(r.id),
       },
+      MIGRATION_HOST.preferenceText,
     );
     expect(refused.map((r) => r.id)).toEqual([record.id]);
     expect(written).toEqual([]);
@@ -167,6 +217,7 @@ describe("a link that leads out of Brain/ when records are written back", () => 
         "dev-a",
         { records: [record], all: [record] },
         { done: new Set(), started: new Map(), onStart: () => {}, onRecord: swap },
+        MIGRATION_HOST.preferenceText,
       ),
     ).toThrow(/leads out of/);
     expect(readdirSync(outside)).toEqual([]);

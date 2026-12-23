@@ -1,3 +1,4 @@
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The `load*ConfigSafe` readers and the ONE failure they are allowed to
@@ -26,7 +27,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { regenerateActiveQuiet, renderActive } from "../../../src/core/rules/active.ts";
-import { renderDigest } from "../../../src/core/delivery/digest.ts";
+import { renderDigest } from "../../helpers/topic-review.ts";
 import { resolveNoteRoots } from "../../../src/core/brain/notes/note-walk.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
@@ -454,7 +455,7 @@ describe("call sites: an unreadable config is surfaced, never absorbed", () => {
   test("renderDigest: an uninitialised vault renders on the documented window", () => {
     const rendered = renderDigest(
       vault,
-      { policy: testRulePolicy, storePagesIn, format: "json" },
+      { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, format: "json" },
       defaultConfigPath(),
     );
     const payload = JSON.parse(rendered.content) as {
@@ -470,7 +471,7 @@ describe("call sites: an unreadable config is surfaced, never absorbed", () => {
     try {
       renderDigest(
         vault,
-        { policy: testRulePolicy, storePagesIn, format: "json" },
+        { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, format: "json" },
         defaultConfigPath(),
       );
     } catch (err) {

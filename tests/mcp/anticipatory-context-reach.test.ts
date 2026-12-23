@@ -14,6 +14,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { appendContinuityRecord } from "../../src/core/audit/continuity/store.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 import {
   buildReachLogFixture,
@@ -80,5 +81,24 @@ describe("brain_anticipatory_context answers at the caller's reach", () => {
     expect(await answer(f, { session_id: SESSION }, TRANSPORT_REACH.local)).toContain(
       PRIVATE_PRINCIPLE,
     );
+  });
+
+  test("remote reach: the session hits leave out the private rows, a local caller keeps them", async () => {
+    const f = fixture(false);
+    for (const [turn, isPrivate, text] of [
+      ["t1", false, "plan the week with the open turn"],
+      ["t2", true, "plan the week with the withheld turn"],
+    ] as const) {
+      appendContinuityRecord(f.vault, {
+        kind: "session_turn",
+        createdAt: "2026-06-14T09:00:00.000Z",
+        private: isPrivate,
+        payload: { session_id: SESSION, turn_id: turn, role: "user", text },
+      });
+    }
+    const remote = await answer(f, REFRESH);
+    expect(remote).toContain("the open turn");
+    expect(remote).not.toContain("the withheld turn");
+    expect(await answer(f, REFRESH, TRANSPORT_REACH.local)).toContain("the withheld turn");
   });
 });

@@ -11,7 +11,6 @@
  * another language: its words in that language are test data
  * (`fixtures/topic-page-2-6.ts`).
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -19,7 +18,6 @@ import { dirname, join } from "node:path";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
 import { VIEW_STRINGS } from "../../../src/core/view/i18n.ts";
-import { topicPages } from "../../../src/core/view/topic-pages.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
@@ -27,7 +25,6 @@ import { newUlid } from "../../../src/core/store/ulid.ts";
 import { catchUpWhere } from "../../../src/core/view/catch-up.ts";
 import { VIEW_RENDER_KIND } from "../../../src/core/view/constants.ts";
 import { pageLines } from "../../../src/core/view/corrections.ts";
-import { isViewInput } from "../../../src/core/view/pages.ts";
 import { runViewPass, type ViewPassReport } from "../../../src/core/view/render.ts";
 import {
   bytesSum,
@@ -36,10 +33,28 @@ import {
   writeBase,
   writeIntent,
 } from "../../../src/core/view/view-records.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedTopicRecord } from "./fixtures/seed.ts";
 import { as26 } from "./fixtures/topic-page-2-6.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import * as viewPages from "../../../src/core/view/pages.ts";
+import * as viewTopicPageFile from "../../../src/core/view/topic-pages.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
+
+// The functions of the view with the operations of the topics as production fills them.
+function isViewInput(record: Parameters<typeof viewPages.isViewInput>[0]): boolean {
+  return viewPages.isViewInput(record, VIEW_TOPICS);
+}
+
+function topicPages(
+  storeId: string,
+  fold: Parameters<typeof viewTopicPageFile.topicPages>[1],
+  strings: Parameters<typeof viewTopicPageFile.topicPages>[2],
+  options?: Parameters<typeof viewTopicPageFile.topicPages>[4],
+): ReturnType<typeof viewTopicPageFile.topicPages> {
+  return viewTopicPageFile.topicPages(storeId, fold, strings, VIEW_TOPICS, options);
+}
 
 const T0 = Date.UTC(2026, 10, 2, 9, 0, 0);
 let clock = T0;
@@ -76,7 +91,10 @@ const read = (): string => readFileSync(path(), "utf8");
 function pass(hooks?: { beforeCapture?: (path: string) => void }): ViewPassReport {
   clock += 1000;
   return runViewPass(a, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
+    rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",

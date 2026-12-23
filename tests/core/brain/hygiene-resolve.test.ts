@@ -19,6 +19,7 @@ import { appendClaimEvent } from "../../../src/core/claims/truth/store.ts";
 import { runHygieneScan } from "../../../src/core/upkeep/hygiene/scan.ts";
 import { resolveConflictFindings } from "../../../src/core/upkeep/hygiene/resolve-conflicts.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
+import { hygieneScanPort, resolveConflict } from "../../helpers/upkeep-ports.ts";
 
 let vault: string;
 
@@ -59,6 +60,7 @@ afterEach(() => {
 
 function conflictFindings() {
   return runHygieneScan(vault, {
+    operations: hygieneScanPort,
     detectors: ["conflicts"],
     now: NOW,
     configPath: defaultConfigPath(),
@@ -86,7 +88,7 @@ function resolverCmd(action: string): string {
 describe("resolveConflictFindings", () => {
   test("without a resolver every conflict stays review", () => {
     const findings = conflictFindings();
-    const resolved = resolveConflictFindings(vault, findings, {});
+    const resolved = resolveConflictFindings(vault, findings, { resolveConflict });
     expect(resolved[0]?.proposed_action).toBe("review");
     expect(resolved[0]?.evidence["resolver"]).toBeUndefined();
   });
@@ -94,6 +96,7 @@ describe("resolveConflictFindings", () => {
   test("a supersede verdict upgrades the finding and records evidence", () => {
     const findings = conflictFindings();
     const resolved = resolveConflictFindings(vault, findings, {
+      resolveConflict,
       resolverCmd: resolverCmd("supersede"),
     });
     expect(resolved).toHaveLength(1);
@@ -108,6 +111,7 @@ describe("resolveConflictFindings", () => {
   test("an invalid verdict action falls back to review", () => {
     const findings = conflictFindings();
     const resolved = resolveConflictFindings(vault, findings, {
+      resolveConflict,
       resolverCmd: resolverCmd("delete-everything"),
     });
     expect(resolved[0]?.proposed_action).toBe("review");
@@ -115,7 +119,10 @@ describe("resolveConflictFindings", () => {
 
   test("a failing resolver is fail-open: review plus the error recorded", () => {
     const findings = conflictFindings();
-    const resolved = resolveConflictFindings(vault, findings, { resolverCmd: "exit 7" });
+    const resolved = resolveConflictFindings(vault, findings, {
+      resolveConflict,
+      resolverCmd: "exit 7",
+    });
     expect(resolved[0]?.proposed_action).toBe("review");
     expect(String(resolved[0]?.evidence["resolver_error"])).toContain("exited 7");
   });
@@ -124,6 +131,7 @@ describe("resolveConflictFindings", () => {
     const findings = conflictFindings();
     const foreign = { ...findings[0]!, detector: "dedup" as const };
     const resolved = resolveConflictFindings(vault, [foreign], {
+      resolveConflict,
       resolverCmd: resolverCmd("supersede"),
     });
     expect(resolved[0]).toBe(foreign);

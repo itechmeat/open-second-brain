@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
@@ -11,6 +12,7 @@ import {
   writeStopAdvisoryHandover,
 } from "../../hooks/lib/stop-advisory-handover.ts";
 import { stateRootDir } from "../../src/core/runtime/platform-dirs.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 
 afterEach(() => rmSync(stopAdvisoryHandoverDir(), { recursive: true, force: true }));
 
@@ -75,4 +77,48 @@ describe("taking the advisories of one event", () => {
       takeStopAdvisories({ ...PAYLOAD, prompt_id: "prompt-b" }, ["stop-log-guardrail"], 0),
     ).toEqual(["x"]);
   });
+});
+
+describe("the hook that delivers the advisories", () => {
+  test(
+    "leaves them in place when a module it needs does not load",
+    () => {
+      const root = mkdtempSync(join(tmpdir(), "o2b-stop-deliver-"));
+      try {
+        writeStopAdvisoryHandover(PAYLOAD, "stop-log-guardrail", "nudge");
+        const broken = join(root, "broken-module.ts");
+        writeFileSync(
+          broken,
+          `import { plugin } from "bun";
+plugin({
+  name: "broken-module",
+  setup(build) {
+    build.onLoad({ filter: /host-context-ceiling/ }, () => {
+      throw new Error("replaced while it ran");
+    });
+  },
+});
+`,
+        );
+        const hook = join(import.meta.dir, "..", "..", "hooks", "stop-advisory-deliver.ts");
+        const deliver = (preload: ReadonlyArray<string>): string => {
+          const run = Bun.spawnSync([process.execPath, "run", ...preload, hook], {
+            stdin: Buffer.from(JSON.stringify(PAYLOAD)),
+            env: {
+              ...process.env,
+              CLAUDECODE: "1",
+              CLAUDE_PLUGIN_ROOT: join(import.meta.dir, "..", ".."),
+            },
+          });
+          expect(run.exitCode).toBe(0);
+          return run.stdout.toString();
+        };
+        expect(deliver(["--preload", broken])).toBe("");
+        expect(deliver([])).toContain("nudge");
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+    CLI_SPAWN_BUDGET_MS,
+  );
 });

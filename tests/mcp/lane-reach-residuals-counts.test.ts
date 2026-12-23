@@ -13,7 +13,7 @@
  * control on its own store.
  */
 
-import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../helpers/doctor-policy.ts";
 import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { afterEach, describe, expect, test } from "bun:test";
@@ -26,6 +26,7 @@ import { scanTriggers } from "../../src/core/commitments/triggers/scan.ts";
 import { createTriggers } from "../../src/core/commitments/triggers/store.ts";
 import type { InsightCandidate } from "../../src/core/commitments/triggers/types.ts";
 import { readLearnedWeights } from "../../src/core/search/feedback.ts";
+import { openSearch } from "../../src/core/search/index.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { withPrivateShown, withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { LEDGER_ROW_KIND } from "../../src/core/store/constants.ts";
@@ -44,6 +45,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../helpers/host-inputs.ts";
+import { diagnosticHost } from "../helpers/diagnostic-host.ts";
 import { storeRecordPages } from "../../src/core/rules/memory-pages.ts";
 import { searchOperations } from "../helpers/search-ports.ts";
 
@@ -174,6 +176,7 @@ describe("a trigger skipped for a private trigger is not counted", () => {
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
               readIndexStamp: attestationIndexStamp,
+              host: diagnosticHost,
               configPath: defaultConfigPath(),
               env: process.env,
               ...options,
@@ -203,6 +206,25 @@ describe("a trigger skipped for a private trigger is not counted", () => {
 });
 
 describe("recall feedback counts the caller's events", () => {
+  /**
+   * An index already built keeps the feedback re-run from starting the
+   * detached background build that can recreate the temporary folder
+   * after this suite's cleanup.
+   */
+  async function indexLane(e: LaneEnv): Promise<void> {
+    const { indexVault, resolveSearchConfig } = await openSearch().groups("config", "index");
+    await indexVault(
+      resolveSearchConfig({
+        searchOperations,
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault: e.vault,
+        configPath: e.env.configPath,
+      }),
+      {},
+    );
+  }
+
   /** Two feedback events the `shared` partition holds, as another device appends them. */
   function sharedEvents(e: LaneEnv): void {
     const store = openStore({ root: e.env.storeRoot, device: "dev-b" });
@@ -238,6 +260,7 @@ describe("recall feedback counts the caller's events", () => {
 
   test("remote: the answer's events counts only the shared events; the weights keep every event", async () => {
     const e = env("feedback");
+    await indexLane(e);
     sharedEvents(e);
     await feedback(e, false);
     const learned = await feedback(e, true);
@@ -249,6 +272,7 @@ describe("recall feedback counts the caller's events", () => {
 
   test("local: the answer's events counts every event", async () => {
     const e = env("feedback-local");
+    await indexLane(e);
     sharedEvents(e);
     await feedback(e, false);
     const learned = await feedback(e, false);

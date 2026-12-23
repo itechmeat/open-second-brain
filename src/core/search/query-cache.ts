@@ -16,12 +16,20 @@
  */
 
 import { normalizeScopeFilter } from "../scope-key.ts";
-import { resolvedTransportReach } from "../graph/transport-reach.ts";
+import { resolvedTransportReach, TRANSPORT_REACH } from "../graph/transport-reach.ts";
 import { DISCLOSURE_MODE } from "./disclosure-mode.ts";
 import { FTS_MATCH_MODE } from "./fts-match-mode.ts";
 import { attributeNarrowingEntries } from "./property-pushdown.ts";
 import type { Store } from "./store.ts";
 import type { SearchOptionsBase, SearchOutcome } from "./types.ts";
+
+/**
+ * The version of the rule that decides what a caller below local reach may
+ * see in a search outcome: its rows, the reasons beside them and the notes.
+ * Raise it with every change that withholds more, so no row an older rule
+ * wrote is served.
+ */
+const READER_RULE_VERSION = 2;
 
 /** Deterministic FNV-1a 32-bit hash, hex-encoded. */
 function fnv1a(input: string): string {
@@ -141,6 +149,13 @@ export function buildCacheKey(
     // every row written before this boundary existed was computed
     // without it and must not be served under it.
     transportReach: resolvedTransportReach(opts.transportReach),
+    // A row computed under an older rule about what a remote caller may
+    // read can name what the rule of this version withholds, so the rule
+    // is part of the key. A local outcome withholds nothing and keeps its key.
+    readerRule:
+      resolvedTransportReach(opts.transportReach) === TRANSPORT_REACH.local
+        ? undefined
+        : READER_RULE_VERSION,
     scope: canonicalScope(opts),
     // Relational arm (t_09b7ccea) changes the result set, so a per-query
     // override partitions the cache. Dropped when absent, so a query that

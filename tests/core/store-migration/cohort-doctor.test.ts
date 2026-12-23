@@ -5,7 +5,7 @@
  * the threshold; once nothing is pending, advice that the legacy tree can
  * leave the vault with the command. Advice, never a warning.
  */
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import {
   afterEach,
@@ -31,6 +31,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { searchMembers } from "../../helpers/search-members.ts";
 
@@ -64,6 +65,14 @@ function migrated(): Machine {
 describe("doctor on the migration cohort", () => {
   test("lists each device: switched, pending with its date, retired by silence with the threshold", () => {
     const a = migrated();
+    const asked: Array<string | undefined> = [];
+    const host = {
+      ...diagnosticHost,
+      resolveAutoLegacyRemoval: (configPath?: string) => {
+        asked.push(configPath);
+        return diagnosticHost.resolveAutoLegacyRemoval(configPath);
+      },
+    };
     const result = runDoctor(
       a.vault,
       {
@@ -72,6 +81,7 @@ describe("doctor on the migration cohort", () => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -79,6 +89,8 @@ describe("doctor on the migration cohort", () => {
       },
       defaultConfigPath(),
     );
+    // Whether the tree leaves by itself is what the configuration of the pass says.
+    expect(asked).toEqual([defaultConfigPath()]);
     const pending = (result.uncertain ?? []).find((u) => u.code === LEGACY_DEVICES_PENDING_CODE);
     expect(pending?.message).toContain("dev-b still writes the legacy Brain/ tree");
     expect(pending?.message).toContain("dev-a switched");
@@ -102,6 +114,7 @@ describe("doctor on the migration cohort", () => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -132,6 +145,7 @@ describe("doctor on the migration cohort", () => {
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
           configPath: defaultConfigPath(),
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -156,6 +170,7 @@ describe("doctor on the migration cohort", () => {
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
           configPath: defaultConfigPath(),
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

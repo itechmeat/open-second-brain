@@ -1,6 +1,6 @@
 --- a/src/core/store-migration/legacy-scan.ts
 +++ b/src/core/store-migration/legacy-scan.ts
-@@ -213,7 +213,7 @@
+@@ -198,7 +198,7 @@
      stamp !== null &&
      stampInode(known.stamp) === stampInode(stamp) &&
      bytes.length >= known.bytes &&

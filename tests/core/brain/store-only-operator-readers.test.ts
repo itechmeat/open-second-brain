@@ -6,7 +6,7 @@
  * legacy pages. A guard below fails when a reader answers "nothing" on a
  * switched machine that has data, the inventory's top reader risk.
  */
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
@@ -57,6 +57,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { storePagesIn } from "../../../src/core/rules/memory-pages.ts";
 import { REPORT_READS } from "../../helpers/report-reads.ts";
 import { signalPageRaw } from "../../../src/core/rules/memory-pages.ts";
@@ -73,6 +74,7 @@ import {
   loadBrainConfig as policyLoadBrainConfig,
 } from "../../helpers/policy-capabilities.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { hygieneScanPort, snapshotHygieneScan, vitalsPort } from "../../helpers/upkeep-ports.ts";
 
 const { buildBacklinkIndex, buildConceptCluster, auditMoc, findUnlinkedMentions } =
   await openLinkGraph().groups("backlinks", "conceptCluster", "mocAudit", "unlinked");
@@ -125,7 +127,7 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
   [
     "doctor/records readAllPreferenceRecords",
     (vault) =>
-      readAllPreferenceRecords(vault)
+      readAllPreferenceRecords(vault, testRulePolicy)
         .map((r) => ({ path: r.path, pref: r.pref }))
         .toSorted((a, b) => a.path.localeCompare(b.path)),
   ],
@@ -155,6 +157,7 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
           configPath: defaultConfigPath(),
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -201,7 +204,9 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
     "vitals computeVaultVitals",
     (vault) =>
       computeVaultVitals(vault, {
-        semanticHealth: (target) => computeSemanticHealth(target, defaultConfigPath()),
+        operations: vitalsPort,
+        semanticHealth: (target) =>
+          computeSemanticHealth(target, defaultConfigPath(), { policy: testRulePolicy }),
       }),
   ],
   [
@@ -213,12 +218,13 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
     "hygiene runHygieneScan (dedup, usefulness)",
     (vault) =>
       runHygieneScan(vault, {
+        operations: hygieneScanPort,
         now: new Date("2027-06-01T00:00:00Z"),
         detectors: ["dedup", "usefulness"],
         configPath: defaultConfigPath(),
       }).findings.map((f) => f.id),
   ],
-  ["remediation collectDriftedSlugs", (vault) => collectDriftedSlugs(vault)],
+  ["remediation collectDriftedSlugs", (vault) => collectDriftedSlugs(vault, testRulePolicy)],
   [
     "retention buildRetentionReview",
     (vault) => buildRetentionReview(vault, { now: FIXTURE_NOW }).recommendations,
@@ -284,7 +290,10 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
   [
     "forget-plan buildForgetPlan",
     (vault) => {
-      const entries = buildForgetPlan(vault, { source: "rinciple" }).entries;
+      const entries = buildForgetPlan(vault, {
+        operations: testRulePolicy,
+        source: "rinciple",
+      }).entries;
       // The memory records compare entry for entry. The log is named per
       // shard file on one machine and per day on the other, and the
       // compiled digests are vault files only while unswitched.
@@ -378,7 +387,11 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
   ],
   [
     "semantic-health computeSemanticHealth",
-    (vault) => computeSemanticHealth(vault, defaultConfigPath(), { now: FIXTURE_NOW }),
+    (vault) =>
+      computeSemanticHealth(vault, defaultConfigPath(), {
+        now: FIXTURE_NOW,
+        policy: testRulePolicy,
+      }),
   ],
 ];
 
@@ -404,6 +417,7 @@ async function snapshotCounts(mode: MemoryMode, seed = true): Promise<unknown> {
     async (env) =>
       (
         await buildOperatorSnapshot(env.vault, {
+          hygieneScan: snapshotHygieneScan,
           searchOperations,
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
@@ -412,11 +426,11 @@ async function snapshotCounts(mode: MemoryMode, seed = true): Promise<unknown> {
             runDoctor(
               target,
               {
-                searchOperations,
                 policy: testRulePolicy,
                 protectToOwner: restrictToOwner,
                 platformDirsEnv: processDirsEnv(),
                 readIndexStamp: attestationIndexStamp,
+                host: diagnosticHost,
                 configPath: defaultConfigPath(),
                 env: process.env,
                 ...options,
@@ -583,7 +597,7 @@ describe("legacy record listing order", () => {
         const dirs = brainDirs(env.vault);
         return {
           listed: [readdirSync(dirs.preferences), readdirSync(dirs.retired)],
-          preferences: readAllPreferenceRecords(env.vault).map((r) => r.pref.id),
+          preferences: readAllPreferenceRecords(env.vault, testRulePolicy).map((r) => r.pref.id),
           retired: readAllRetiredRecords(env.vault, testRulePolicy).map((r) => r.retired.id),
         };
       },

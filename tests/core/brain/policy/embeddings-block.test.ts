@@ -18,7 +18,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { BrainConfigError } from "../../../../src/core/brain/policy/errors.ts";
+import { BrainConfigError } from "../../../../src/core/paths/index.ts";
 import { resolveEmbeddingSunsetDeclaration } from "../../../../src/core/brain/policy/blocks/embeddings.ts";
 import { validateBrainConfigDetailed } from "../../../../src/core/brain/policy/validate.ts";
 import { parseBrainYaml } from "../../../../src/core/brain/yaml-parse.ts";

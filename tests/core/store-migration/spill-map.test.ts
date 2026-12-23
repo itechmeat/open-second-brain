@@ -7,7 +7,16 @@
  * journal file.
  */
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -17,6 +26,8 @@ import {
   SCRATCH_DIR,
   SpillMap,
 } from "../../../src/core/store-migration/spill-map.ts";
+import { IS_WINDOWS } from "../../helpers/platform.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 let dir: string | null = null;
 afterEach(() => {
@@ -32,9 +43,27 @@ function tempDir(): string {
 const scratchFiles = (d: string): string[] =>
   existsSync(join(d, SCRATCH_DIR)) ? readdirSync(join(d, SCRATCH_DIR)) : [];
 
+test.skipIf(IS_WINDOWS)("the scratch folder is its owner's alone, one that was open too", () => {
+  const d = tempDir();
+  const folder = join(d, SCRATCH_DIR);
+  const modeInUse = (): number => {
+    const scratch = new MigrationScratch(d, migrationSite());
+    try {
+      scratch.database();
+      return lstatSync(folder).mode & 0o777;
+    } finally {
+      scratch.close();
+    }
+  };
+  expect(modeInUse()).toBe(0o700);
+  mkdirSync(folder);
+  chmodSync(folder, 0o755);
+  expect(modeInUse()).toBe(0o700);
+});
+
 test("a map answers as a Map before and after it moves to disk", () => {
   const d = tempDir();
-  const scratch = new MigrationScratch(d, { spillAt: 3 });
+  const scratch = new MigrationScratch(d, migrationSite(), { spillAt: 3 });
   const map = scratch.map();
   const model = new Map<string, string>();
   // Keys with the separators the journal and the store use, and non-ASCII.
@@ -68,7 +97,7 @@ test("a map answers as a Map before and after it moves to disk", () => {
 
 test("an empty key is kept and listed on disk too", () => {
   const d = tempDir();
-  const scratch = new MigrationScratch(d, { spillAt: 0 });
+  const scratch = new MigrationScratch(d, migrationSite(), { spillAt: 0 });
   const map = scratch.map();
   map.set("", "empty");
   map.set("k", "v");
@@ -88,7 +117,7 @@ test("without a scratch, or below the threshold, nothing is written", () => {
   const bare = new SpillMap();
   for (let i = 0; i < 100; i++) bare.set(String(i), "x");
   expect(bare.spilled).toBe(false);
-  const scratch = new MigrationScratch(d, { spillAt: 1000 });
+  const scratch = new MigrationScratch(d, migrationSite(), { spillAt: 1000 });
   const map = scratch.map();
   for (let i = 0; i < 100; i++) map.set(String(i), "x");
   expect(map.spilled).toBe(false);
@@ -98,8 +127,8 @@ test("without a scratch, or below the threshold, nothing is written", () => {
 
 test("a closed run leaves no scratch folder; another live run's file keeps it", () => {
   const d = tempDir();
-  const one = new MigrationScratch(d, { spillAt: 1 });
-  const two = new MigrationScratch(d, { spillAt: 1 });
+  const one = new MigrationScratch(d, migrationSite(), { spillAt: 1 });
+  const two = new MigrationScratch(d, migrationSite(), { spillAt: 1 });
   const a = one.map();
   const b = two.map();
   a.set("k1", "v");
@@ -126,7 +155,7 @@ test("the scratch file of a process that is gone is removed by the next scratch"
   const other = join(d, SCRATCH_DIR, "notes.txt");
   writeFileSync(left, "");
   writeFileSync(other, "kept");
-  const scratch = new MigrationScratch(d, { spillAt: 0 });
+  const scratch = new MigrationScratch(d, migrationSite(), { spillAt: 0 });
   scratch.map().set("k", "v");
   expect(existsSync(left)).toBe(false);
   expect(existsSync(other)).toBe(true);
@@ -143,7 +172,7 @@ const row = (key: string, ids: string[]): JournalRow => ({
 
 test("a journal on disk keeps a whole store row over the file's, and the file's last row otherwise", () => {
   const d = tempDir();
-  const scratch = new MigrationScratch(d, { spillAt: 1 });
+  const scratch = new MigrationScratch(d, migrationSite(), { spillAt: 1 });
   const journal = new Journal(scratch);
   journal.set("whole", row("whole", ["r1"]));
   journal.set("part", row("part", ["r2", ""]));

@@ -5,6 +5,7 @@
  * live, the other's waits there. The finding names the folder, the count
  * and the remedy; silent when nothing was kept aside. Read-only.
  */
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -29,6 +30,7 @@ import { treeSnapshot } from "../../helpers/vault-digest.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -41,8 +43,11 @@ function run(e: StoreEnv): DoctorFindings {
   const out: DoctorFindings = { issues: [], uncertain: [] };
   adoptConflictsCheck.run(
     {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      env: process.env,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       vault: e.vault,
       now: new Date(),

@@ -5,13 +5,15 @@
  * proposals read back, a live capture whose quote is relayed, and a Claude
  * transcript of a session under the home folder's host root.
  */
+import { TEST_BOARD } from "../../../helpers/board-dream.ts";
+import { OWN_STORE } from "../../../helpers/own-store.ts";
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { setSystemTime } from "bun:test";
 
 import { captureItems } from "../../../../src/core/board/capture.ts";
 import { readBoardDreamLogs } from "../../../../src/core/board/dream-reads.ts";
-import { BOARD_HOST } from "../../../../src/core/install/board-host.ts";
 import { configuredBoardStore } from "../../../../src/core/board/read.ts";
 import { assertDreamOwner } from "../../../../src/core/dream/owner/gate.ts";
 import { claimDreamOwner } from "../../../../src/core/dream/owner/owner.ts";
@@ -21,6 +23,14 @@ import { switchDevice } from "../../brain/store-only/fixtures.ts";
 import { agentCapture } from "./capture.ts";
 import { writeClaudeTranscript, type FixtureTurn } from "./intake.ts";
 import { boardRecords } from "./projection.ts";
+
+/** The owner role on a store handle, for tests that hold the store themselves. */
+export { assertDreamOwnerOn, lookAtDreamOwner } from "../../../../src/core/dream/owner/gate.ts";
+export {
+  claimDreamOwner,
+  readDreamOwner,
+  requestDreamOwner,
+} from "../../../../src/core/dream/owner/owner.ts";
 
 export const DAY = 86_400_000;
 /** The first day of every test's clock. */
@@ -51,7 +61,7 @@ export function dreamEnv(
   if (switched === true) switchDevice(e.storeRoot);
   const home = join(e.parent, "home");
   mkdirSync(home, { recursive: true });
-  return { e, home, host: { home, env: {} }, store: () => configuredBoardStore()! };
+  return { e, home, host: { home, env: {} }, store: () => configuredBoardStore(OWN_STORE)! };
 }
 
 /** The clock `days` days after `T0`. */
@@ -63,9 +73,12 @@ export function onDay(days: number): Date {
 
 /** Claim the dream owner role on this device and settle the claim with one look. */
 export function ownDream(e: StoreEnv): void {
-  claimDreamOwner(configuredBoardStore()!, "claude", { writer: "o2b", authority: "human" });
+  claimDreamOwner(configuredBoardStore(OWN_STORE)!, "claude", {
+    writer: "o2b",
+    authority: "human",
+  });
   try {
-    assertDreamOwner(e.vault, { live: true });
+    assertDreamOwner(e.vault, { place: testPlace(), live: true });
   } catch {
     // The first look settles the claim; a second answers the owner.
   }
@@ -106,7 +119,7 @@ export function claudeSession(
 
 /** The step's reads of this machine's logs, as a caller makes them before the pass. */
 export async function readsOf(d: DreamEnv) {
-  const reads = await readBoardDreamLogs(d.e.vault, { host: d.host, boardHost: BOARD_HOST });
+  const reads = await readBoardDreamLogs(d.e.vault, { host: d.host, ...TEST_BOARD });
   if (reads === null) throw new Error("no reads");
   return reads;
 }

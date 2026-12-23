@@ -10,10 +10,11 @@ import { existsSync, writeFileSync } from "node:fs";
 
 import { openPulseStore } from "../../../../src/core/pulse/handler.ts";
 import { refreshPulse } from "../../../../src/core/pulse/snapshot.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_HOST_FACTS } from "../../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../helpers/pulse-operations.ts";
 
 const [ready, go] = process.argv.slice(2) as [string, string];
-const opened = openPulseStore();
+const opened = openPulseStore(undefined, PULSE_HOST_FACTS);
 if (opened.store === null) throw new Error(opened.cause);
 writeFileSync(ready, "ready\n");
 // Bounded, so a worker whose parent died before the go file never polls forever.

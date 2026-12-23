@@ -39,27 +39,16 @@
  * observed or did.
  */
 
+import { DREAM_STEP, DREAM_STEP_RUNNABLE, type DreamStep } from "../paths/index.ts";
 import { scanBrain } from "./dream.ts";
 import { DREAM_PHASE, type DreamPhase } from "./dream-phases.ts";
-import { assertDreamOwner, underDreamPassLock } from "./owner/gate.ts";
+import { assertDreamOwner, requireDreamPlace, underDreamPassLock } from "./owner/gate.ts";
+import type { DreamPlace } from "./place.ts";
 import { vaultRelative } from "../brain/paths.ts";
+import { requireDreamScanOperations, type DreamScanOperations } from "./dream-scan.ts";
 import { requireHealEnrichment, type DreamHealEnrichment } from "./dream-types.ts";
 import type { ProgressSink } from "../brain/progress.ts";
 import type { Safeguard } from "../brain/policy/index.ts";
-
-/** The units of dream work that are provably runnable on their own. */
-export const DREAM_STEP = Object.freeze({
-  scan: "scan",
-  healEnrich: "heal-enrich",
-} as const);
-
-export type DreamStep = (typeof DREAM_STEP)[keyof typeof DREAM_STEP];
-
-/** Canonical order the refusal message lists the runnable steps in. */
-export const DREAM_STEP_RUNNABLE: ReadonlyArray<DreamStep> = Object.freeze([
-  DREAM_STEP.scan,
-  DREAM_STEP.healEnrich,
-]);
 
 /**
  * Why each reporting label cannot be honoured on its own. One entry per
@@ -146,6 +135,8 @@ export interface DreamHealEnrichStepResult {
   readonly enriched: number;
   /** Paths actually rewritten, sorted. */
   readonly pages: ReadonlyArray<string>;
+  /** Pages left as they were because they could not be read or changed safely. */
+  readonly skipped: ReadonlyArray<{ readonly path: string; readonly reason: string }>;
 }
 
 export type DreamStepResult = DreamScanStepResult | DreamHealEnrichStepResult;
@@ -166,14 +157,16 @@ export type DreamStepResult = DreamScanStepResult | DreamHealEnrichStepResult;
  * nothing while it did.
  */
 export interface DreamStepOptions {
+  /** The operations the `scan` step reads with; required there. */
+  readonly operations?: DreamScanOperations;
   /** The host heal-enrichment operation the `heal-enrich` step calls; required there. */
   readonly healEnrichment?: DreamHealEnrichment;
   /** Cooperative deadline, honoured at the step's own iteration boundary. */
   readonly safeguard?: Safeguard;
   /** Where the step reports; absence means nobody asked. */
   readonly onProgress?: ProgressSink;
-  /** The machine config the dream owner gate reads; absent: the default config. */
-  readonly configPath?: string;
+  /** This machine under the config the step reads and writes with. */
+  readonly place: DreamPlace;
 }
 
 /**
@@ -183,14 +176,12 @@ export interface DreamStepOptions {
  * function cannot honour in full throws {@link DreamStepNotRunnableError}
  * and writes nothing.
  */
-export function runDreamStep(
-  vault: string,
-  step: string,
-  opts: DreamStepOptions = {},
-): DreamStepResult {
+export function runDreamStep(vault: string, step: string, opts: DreamStepOptions): DreamStepResult {
+  requireDreamPlace(opts?.place, "runDreamStep");
   switch (step) {
     case DREAM_STEP.scan: {
-      const scan = scanBrain(vault, opts);
+      const operations = requireDreamScanOperations(opts.operations, "runDreamStep");
+      const scan = scanBrain(vault, { ...opts, operations, configPath: opts.place.configPath });
       return Object.freeze({
         step: DREAM_STEP.scan,
         partial: true,
@@ -207,7 +198,7 @@ export function runDreamStep(
       // The writing step is a live pass for the dream owner gate (design D2).
       const gate = assertDreamOwner(vault, {
         live: true,
-        ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+        place: opts.place,
       });
       const run = (): DreamHealEnrichStepResult => {
         const result = healEnrichment(vault, opts);
@@ -217,6 +208,7 @@ export function runDreamStep(
           scanned: result.scanned,
           enriched: result.enriched,
           pages: Object.freeze([...result.pages]),
+          skipped: Object.freeze([...(result.skipped ?? [])]),
         } satisfies DreamHealEnrichStepResult);
       };
       return gate.status === "preview" ? run() : underDreamPassLock(vault, gate, run);

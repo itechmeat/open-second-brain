@@ -122,6 +122,11 @@ clock file as the lock target and the order of read and replacement
 inside the lock. The directory flush after the release is a separate
 step.
 
+The clock file of the model always holds a valid stamp or is missing. A
+file that does not read as a clock is outside the model: the engine
+refuses the append before any line or blob, and
+`tests/contract/store-door/damaged-clock.test.ts` holds that refusal.
+
 The control `concurrentStamps-assumption` (rule `STALE_CLOCK`) is the
 out-of-assumption example: it lets a contender take over a live clock
 holder as if the holder's lock were stale, and both writers then read the

@@ -411,6 +411,10 @@ const DECLARED_SITES: ReadonlyMap<string, string> = new Map([
     "names the vault's reserved brain-store folder in the ownership table's brain-store row (text only); never the derived store",
   ],
   [
+    "core/store-migration/auto-probe.ts",
+    "asks whether the legacy derived-state folder is still in the vault, by its presence alone",
+  ],
+  [
     "core/store-migration/removal.ts",
     "checks whether the legacy derived-state folder is still in the vault, to move it out with the legacy tree",
   ],
@@ -423,17 +427,13 @@ const DECLARED_SITES: ReadonlyMap<string, string> = new Map([
     "declares the recovery story of destructive sites, including reasons that spell derived-store paths; it writes no file",
   ],
   [
-    "core/search/brain-store/location.ts",
+    "core/store/index-location.ts",
     "names the legacy derived-store file to place the store-aware index outside the vault",
   ],
   ["cli/bootstrap/receipt.ts", "bootstraps the bootstrap lockfile under the store"],
   [
     "core/audit/attestation/store-facts.ts",
     "names the derived-store paths of the attestation index facts and the watchdog audit fallback under the store; it names them and writes nothing",
-  ],
-  [
-    "core/brain/secrets/owner-only-copy.ts",
-    "names the secret and signing key folders a state move or a restore copies owner-only; paths only, writes nothing itself",
   ],
   [
     "core/brain/secrets/attestation-paths.ts",
@@ -525,7 +525,6 @@ const DECLARED_SITES: ReadonlyMap<string, string> = new Map([
   ],
   ["core/install/manifest.ts", "install lockfile under the store, spelled as a join literal"],
   ["core/maintenance/self-heal-upgrade-state.ts", "self-heal upgrade state under the store"],
-  ["core/search/paths.ts", "composes the brain.sqlite path under the store from the constants"],
   ["core/state/surfaces.ts", "state surfaces census over the store"],
   [
     "core/store-migration/upgrade-state.ts",

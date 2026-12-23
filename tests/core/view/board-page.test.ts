@@ -8,14 +8,12 @@
  * "The vault board can be switched off", "The vault board reads only the
  * view pass's store handle").
  */
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 import { chmodSync, existsSync, readdirSync, statSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 
-import * as projection from "../../../src/core/board/projection.ts";
 import type { BoardItem } from "../../../src/core/board/projection.ts";
-import { boardItemKey, projectPageName } from "../../../src/core/view/board-names.ts";
 import { selectBoardItems, selectionOrder } from "../../../src/core/view/board-page.ts";
 import * as pageStats from "../../../src/core/view/page-stats.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
@@ -32,6 +30,9 @@ import {
   type BoardBed,
 } from "./fixtures/board-family.ts";
 import { seedLaneEntry } from "./fixtures/seed.ts";
+import { VIEW_BOARD } from "../../helpers/pulse-operations.ts";
+
+const { boardItemKey, projectPageName } = VIEW_BOARD;
 
 let bed: BoardBed | undefined;
 afterEach(() => {
@@ -133,15 +134,11 @@ describe("15.3a the default, the page and its lanes, the pass report", () => {
     bed = makeBoardBed("o2b-board-page-one-read-");
     bed.setting(ON, "on");
     bed.pledge("send-draft", { title: "Send the draft", due: day(3) });
-    const spy = spyOn(projection, "buildBoard");
-    try {
-      bed.pass();
-      expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy.mock.calls[0]![1].audience).toBe("vault");
-      expect(spy.mock.calls[0]![1].store).toBe(bed.a);
-    } finally {
-      spy.mockRestore();
-    }
+    const spy = mock(VIEW_BOARD.buildBoard);
+    bed.pass({ board: { ...VIEW_BOARD, buildBoard: spy } });
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.calls[0]![1].audience).toBe("vault");
+    expect(spy.mock.calls[0]![1].store).toBe(bed.a);
   });
 
   test("a machine that is not the view writer writes nothing", () => {
@@ -204,16 +201,18 @@ describe("15.3a the default, the page and its lanes, the pass report", () => {
     const start = beats();
     bed.setting(ON, "on");
     bed.tick(2 * DAY_MS);
-    const read = spyOn(projection, "buildBoard").mockImplementation(() => {
-      throw new Error("the board read failed");
-    });
+    const board = {
+      ...VIEW_BOARD,
+      buildBoard: () => {
+        throw new Error("the board read failed");
+      },
+    };
     const stats = spyOn(pageStats, "writePageStats");
     let report: ReturnType<BoardBed["pass"]>;
     try {
-      report = bed.pass();
+      report = bed.pass({ board });
       expect(stats).toHaveBeenCalledTimes(1);
     } finally {
-      read.mockRestore();
       stats.mockRestore();
     }
     expect(report.status).toBe("rendered");
@@ -427,18 +426,20 @@ describe("15.3b the selection order", () => {
       item("g-1", "doing"),
       item("i-0", "inbox"),
     ];
-    const ordered = selectionOrder(items, (id) => done.get(id) ?? null).map((i) => i.identity);
+    const ordered = selectionOrder(items, (id) => done.get(id) ?? null, VIEW_BOARD).map(
+      (i) => i.identity,
+    );
     expect(ordered).toEqual(["g-1", "w-1", "t-2", "t-1", "d-new", "d-old", "i-0", "i-1"]);
-    const cut = selectBoardItems(items, 50, (id) => done.get(id) ?? null);
+    const cut = selectBoardItems(items, 50, (id) => done.get(id) ?? null, VIEW_BOARD);
     expect(cut.notShown).toBe(0);
   });
 
   test("two items equal on everything else: the lower identity, on every run", () => {
     const pair = [item("b-same", "done"), item("a-same", "done")];
     for (let run = 0; run < 3; run++) {
-      expect(selectBoardItems(pair, 1, () => "2026-06-18").items.map((i) => i.identity)).toEqual([
-        "a-same",
-      ]);
+      expect(
+        selectBoardItems(pair, 1, () => "2026-06-18", VIEW_BOARD).items.map((i) => i.identity),
+      ).toEqual(["a-same"]);
     }
   });
 
@@ -448,7 +449,7 @@ describe("15.3b the selection order", () => {
       item("y", "doing", { project: "p1" }),
       item("z", "waiting", { project: "p2" }),
     ];
-    const cut = selectBoardItems(items, 2, () => null);
+    const cut = selectBoardItems(items, 2, () => null, VIEW_BOARD);
     expect(cut.items.map((i) => i.identity).toSorted()).toEqual(["y", "z"]);
     expect(cut.notShown).toBe(1);
   });

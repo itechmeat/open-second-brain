@@ -28,7 +28,7 @@ import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { readPulseSnapshot, refreshPulse } from "../../../src/core/pulse/snapshot.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { VIEW_PULSE_PAGE } from "../../../src/core/view/constants.ts";
-import { refreshPulsePage, renderPulsePage } from "../../../src/core/view/pulse-page.ts";
+import { refreshPulsePage } from "../../../src/core/view/pulse-page.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
 import {
@@ -57,7 +57,9 @@ import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
 import { on } from "./fixtures/store-on.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
 import type { PulseWriteInput } from "../../../src/core/pulse/handler.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_PAGE_PORTS } from "../../helpers/view-ports.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../helpers/pulse-operations.ts";
+import { renderPulsePage } from "../../helpers/pulse-page.ts";
 
 /** A write on `m` whose changes of an item carry the fixture's change text (design D15). */
 const writeOn = (m: Machine, caller: PulseCaller, input: PulseWriteInput): PulseWriteAnswer =>
@@ -264,7 +266,7 @@ describe("adoption on one machine (A15, A7)", () => {
         current: () => readPulseSnapshot(store),
         viewTarget: view,
       },
-      PULSE_VIEW_OPERATIONS,
+      PULSE_PAGE_PORTS,
     );
     const viewPage = (): string => {
       refreshPulse(store, {

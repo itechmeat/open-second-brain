@@ -4,6 +4,7 @@
  */
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { checkTask, type CheckAnswer } from "../../../src/core/board/check.ts";
 import { recordLineageObservation } from "../../../src/core/audit/lineage/ledger.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
@@ -52,7 +53,9 @@ describe("checkTask", () => {
     const first = captured(e, "Write the migration", "s-1");
     const later = captured(e, "Run the migration", "s-1", "s-2");
     const other = captured(e, "Unrelated work", "s-9");
-    const answer = answered(checkTask(e.vault, { session: "s-2", agent: "agent-a" }));
+    const answer = answered(
+      checkTask(e.vault, { source: OWN_STORE, session: "s-2", agent: "agent-a" }),
+    );
     expect(answer.root).toBe("s-1");
     expect(answer.ok).toBe(false);
     expect(listed(answer)).toEqual([first, later].toSorted());
@@ -92,7 +95,9 @@ describe("checkTask", () => {
       "mcp",
     );
     const child = `c-${String(raw.body["card"]).slice(-8).toLowerCase()}`;
-    const answer = answered(checkTask(e.vault, { session: "s-5", agent: "agent-a" }));
+    const answer = answered(
+      checkTask(e.vault, { source: OWN_STORE, session: "s-5", agent: "agent-a" }),
+    );
     expect(listed(answer)).toEqual([parent, child].toSorted());
     expect(answer.cards.find((c) => c.identity === parent)?.children).toEqual([child]);
   });
@@ -102,10 +107,14 @@ describe("checkTask", () => {
     captured(e, "Unrelated work", "s-9");
     const mine = captured(e, "Write the summary", "s-1");
     const before = boardRecords(e.storeRoot, "private").length;
-    expect(answered(checkTask(e.vault, { session: "s-1", agent: "agent-a" })).ok).toBe(false);
+    expect(
+      answered(checkTask(e.vault, { source: OWN_STORE, session: "s-1", agent: "agent-a" })).ok,
+    ).toBe(false);
     expect(boardRecords(e.storeRoot, "private").length).toBe(before);
     ok(e.vault, { action: "close", id: mine, reason: "done" });
-    const done = answered(checkTask(e.vault, { session: "s-1", agent: "agent-a" }));
+    const done = answered(
+      checkTask(e.vault, { source: OWN_STORE, session: "s-1", agent: "agent-a" }),
+    );
     expect(done).toMatchObject({ ok: true, cards: [] });
   });
 
@@ -133,10 +142,14 @@ describe("checkTask", () => {
       .filter((r) => r.record.kind === "card-claim" || r.record.kind === "card-note")
       .map((r) => r.record.body["session"]);
     expect(sessions).toEqual(["s-9", "s-9"]);
-    const answer = answered(checkTask(e.vault, { session: "s-1", agent: "agent-a" }));
+    const answer = answered(
+      checkTask(e.vault, { source: OWN_STORE, session: "s-1", agent: "agent-a" }),
+    );
     expect(answer).toMatchObject({ ok: true, cards: [] });
     // In the lineage of s-9 both are listed, for the claim and the note, and not marked.
-    const own = answered(checkTask(e.vault, { session: "s-9", agent: "agent-a" }));
+    const own = answered(
+      checkTask(e.vault, { source: OWN_STORE, session: "s-9", agent: "agent-a" }),
+    );
     expect(listed(own)).toEqual([claimed, noted].toSorted());
     expect(own.cards.find((c) => c.identity === claimed)).toMatchObject({
       why: ["claimed"],
@@ -162,7 +175,9 @@ describe("checkTask", () => {
       { action: "note", id: card, progress: "primed" },
       agentContext("agent-a", { session: "s-2" }),
     );
-    const answer = answered(checkTask(e.vault, { session: "s-1", agent: "agent-a" }));
+    const answer = answered(
+      checkTask(e.vault, { source: OWN_STORE, session: "s-1", agent: "agent-a" }),
+    );
     expect(listed(answer)).toEqual([card]);
     expect(answer.cards[0]).toMatchObject({ why: ["noted"], withoutSession: [] });
   });
@@ -177,7 +192,7 @@ describe("checkTask", () => {
     );
     expect(records.map((r) => "session" in r.record.body)).toEqual([false, false]);
     for (const session of ["s-1", "s-42"]) {
-      const answer = answered(checkTask(e.vault, { session, agent: "agent-a" }));
+      const answer = answered(checkTask(e.vault, { source: OWN_STORE, session, agent: "agent-a" }));
       expect(listed(answer)).toEqual([card]);
       expect(answer.cards[0]).toMatchObject({
         why: ["claimed", "noted"],
@@ -185,7 +200,9 @@ describe("checkTask", () => {
       });
     }
     // Another agent's claim with no session lists nothing for agent-b's check.
-    expect(answered(checkTask(e.vault, { session: "s-1", agent: "agent-b" })).cards).toEqual([]);
+    expect(
+      answered(checkTask(e.vault, { source: OWN_STORE, session: "s-1", agent: "agent-b" })).cards,
+    ).toEqual([]);
   });
 
   test("inside a withheld scope it answers local-only before any read", () => {
@@ -194,7 +211,7 @@ describe("checkTask", () => {
     const spy = spyOn(streamRead, "readStreamRecords");
     try {
       const answer = withPrivateWithheld(true, () =>
-        checkTask(e.vault, { session: "s-1", agent: "agent-a" }),
+        checkTask(e.vault, { source: OWN_STORE, session: "s-1", agent: "agent-a" }),
       );
       expect(answer).toEqual({ refused: "local-only" });
       expect(spy).toHaveBeenCalledTimes(0);

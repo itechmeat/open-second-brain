@@ -22,6 +22,8 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { boardStoreWith } from "../../../src/core/maintenance/board-store.ts";
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { CARD_MOVE_KIND } from "../../../src/core/board/constants.ts";
 import {
   INTAKE_GENERATED_SOURCE,
@@ -54,6 +56,7 @@ import {
 } from "./fixtures/intake.ts";
 import { boardRecords, treeState } from "./fixtures/projection.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -66,13 +69,15 @@ function setup(prefix: string): StoreEnv {
   return env;
 }
 
-const queue = (over: Partial<IntakeContext> = {}): IntakeContext => ({
-  channel: "queue",
-  agent: "dream-agent",
-  readable: () => true,
-  boardHost: BOARD_HOST,
-  ...over,
-});
+const queue = (over: Partial<IntakeContext> = {}) =>
+  ({
+    source: OWN_STORE,
+    channel: "queue",
+    agent: "dream-agent",
+    readable: () => true,
+    boardHost: BOARD_HOST,
+    ...over,
+  }) as IntakeContext;
 
 /** A Claude transcript of `turns` for `session` under lineage root `root`. */
 async function source(
@@ -124,7 +129,7 @@ function expectRefused(
 }
 
 function cardsOf(e: StoreEnv) {
-  const read = readBoardFold(e.vault);
+  const read = readBoardFold(e.vault, { source: OWN_STORE });
   if ("refused" in read) throw new Error("refused");
   return [...read.fold.cards.values()];
 }
@@ -402,7 +407,11 @@ describe("a note is judged by its real path and by the Windows spellings of its 
       mkdirSync(join(e.vault, "notes"), { recursive: true });
       symlinkSync(page, join(e.vault, "notes", "plan.md"));
       expectRefused(e, { kind: "note", note: "notes/plan.md" }, renew, INTAKE_GENERATED_SOURCE);
-      const html = join(configuredBoardStore(e.configPath)!.deviceStateDir, "board", "board.html");
+      const html = join(
+        configuredBoardStore(boardStoreWith(e.configPath, BOARD_FOLD))!.deviceStateDir,
+        "board",
+        "board.html",
+      );
       mkdirSync(dirname(html), { recursive: true });
       writeFileSync(html, "<li>Renew the house policy</li>\n", "utf8");
       symlinkSync(html, join(e.vault, "notes", "page.md"));

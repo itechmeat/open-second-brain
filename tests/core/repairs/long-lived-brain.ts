@@ -6,14 +6,15 @@
  * end-to-end test of the subject path.
  */
 
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
 
 import { appendRecords, type AppendInput } from "../../../src/core/store/appender.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 type Partition = "shared" | "private";
 
@@ -75,8 +76,26 @@ export function subjectAs263(
 export function render(store: StoreHandle, parent: string, now: () => number): void {
   const view = join(parent, "view");
   claimViewWriter(store, { agent: "t", now });
-  runViewPass(store, { pulse: PULSE_VIEW_OPERATIONS, target: view, vault: null, agent: "t", now });
-  runViewPass(store, { pulse: PULSE_VIEW_OPERATIONS, target: view, vault: null, agent: "t", now });
+  runViewPass(store, {
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
+    rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
+    target: view,
+    vault: null,
+    agent: "t",
+    now,
+  });
+  runViewPass(store, {
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
+    rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
+    target: view,
+    vault: null,
+    agent: "t",
+    now,
+  });
 }
 
 export function page(parent: string, name: string): string {

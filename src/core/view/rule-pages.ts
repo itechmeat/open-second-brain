@@ -26,15 +26,11 @@
 
 import { compareCodeUnits } from "../store/compare.ts";
 import type { PreferenceState } from "../store/fold-preferences.ts";
-import {
-  heldBackFromAboutMe,
-  PERSON_FACETS,
-  type PersonFacet,
-  type RuleSubject,
-} from "../rules/rule-subject.ts";
+import type { PersonFacet, RuleSubject } from "../rules/index.ts";
 import { VIEW_ABOUT_ME_PAGE, VIEW_RULES_PAGE } from "./constants.ts";
 import type { ViewStrings } from "./i18n.ts";
 import { idLine, plainText, type PageLine, type PageModel } from "./pages.ts";
+import type { ViewRuleOperations } from "./ports.ts";
 
 const BLANK: PageLine = { key: null, text: "" };
 
@@ -122,12 +118,13 @@ function ruleLine(state: PreferenceState, marks: ReadonlyArray<string>): PageLin
 function personRules(
   prefs: ReadonlyArray<PreferenceState>,
   subjects: ReadonlyMap<string, RuleSubject>,
+  rules: ViewRuleOperations,
 ): Array<{ state: PreferenceState; facet: PersonFacet }> {
   return prefs.flatMap((state) => {
     const subject = subjects.get(state.id);
     if (
       subject?.about !== "person" ||
-      heldBackFromAboutMe(subject, state) ||
+      rules.heldBackFromAboutMe(subject, state) ||
       subject.facet === null
     ) {
       return [];
@@ -141,16 +138,19 @@ export function aboutMePage(
   storeId: string,
   prefs: ReadonlyArray<PreferenceState>,
   subjects: ReadonlyMap<string, RuleSubject>,
+  rules: ViewRuleOperations,
   strings: ViewStrings,
   limit: number,
 ): PageModel {
   const lines: PageLine[] = [idLine(storeId, VIEW_ABOUT_ME_PAGE), BLANK];
   lines.push({ key: "h:title", text: `# ${strings.aboutTitle}` }, BLANK);
   lines.push({ key: "p:intro", text: strings.aboutIntro });
-  const person = personRules(prefs, subjects).toSorted((a, b) => compareStrength(a.state, b.state));
+  const person = personRules(prefs, subjects, rules).toSorted((a, b) =>
+    compareStrength(a.state, b.state),
+  );
   const shown = person.slice(0, Math.max(0, limit));
   if (shown.length === 0) lines.push(BLANK, { key: "p:empty", text: strings.aboutEmpty });
-  for (const facet of PERSON_FACETS) {
+  for (const facet of rules.PERSON_FACETS) {
     const inFacet = shown.filter((r) => r.facet === facet);
     if (inFacet.length === 0) continue;
     lines.push(BLANK, { key: `h:facet:${facet}`, text: `## ${strings.facetTitle[facet]}` }, BLANK);
@@ -168,10 +168,14 @@ type Section =
   | { readonly kind: "unclassified" }
   | { readonly kind: "held" };
 
-function sectionOf(subject: RuleSubject | undefined, state: PreferenceState): Section {
+function sectionOf(
+  subject: RuleSubject | undefined,
+  state: PreferenceState,
+  rules: ViewRuleOperations,
+): Section {
   if (subject === undefined) return { kind: "unclassified" };
   if (subject.about === "person") {
-    return heldBackFromAboutMe(subject, state) ? { kind: "held" } : { kind: "person" };
+    return rules.heldBackFromAboutMe(subject, state) ? { kind: "held" } : { kind: "person" };
   }
   if (subject.about === "project") return { kind: "project", name: subject.project ?? "" };
   return { kind: "environment" };
@@ -186,6 +190,7 @@ export function rulesPage(
   storeId: string,
   prefs: ReadonlyArray<PreferenceState>,
   subjects: ReadonlyMap<string, RuleSubject>,
+  rules: ViewRuleOperations,
   strings: ViewStrings,
 ): PageModel {
   const lines: PageLine[] = [idLine(storeId, VIEW_RULES_PAGE), BLANK];
@@ -194,7 +199,7 @@ export function rulesPage(
   if (prefs.length === 0) lines.push(BLANK, { key: "p:empty", text: strings.rulesEmpty });
   const bySection = new Map<string, { section: Section; rules: PreferenceState[] }>();
   for (const state of prefs) {
-    const section = sectionOf(subjects.get(state.id), state);
+    const section = sectionOf(subjects.get(state.id), state, rules);
     const key = sectionKey(section);
     const entry = bySection.get(key) ?? { section, rules: [] };
     entry.rules.push(state);

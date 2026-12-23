@@ -18,7 +18,8 @@
  * Each test opens one store environment; the device switch to B is an
  * assignment of `O2B_DEVICE_ID`, which the environment's cleanup restores.
  */
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { OWN_STORE } from "../../helpers/own-store.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 
@@ -39,6 +40,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 
 const restores: Array<() => void> = [];
@@ -50,7 +52,7 @@ afterEach(() => {
   env = undefined;
 });
 
-const local = () => ({ reach: TRANSPORT_REACH.local, now: new Date() });
+const local = () => ({ source: OWN_STORE, reach: TRANSPORT_REACH.local, now: new Date() });
 
 /** One capture of a next step `ago` ms before now, on the device of the environment. */
 function captureAgo(ago: number): void {
@@ -93,9 +95,11 @@ const silentFindings = (e: StoreEnv) => {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       configPath: e.configPath,
+      board: OWN_STORE,
     },
     defaultConfigPath(),
   );

@@ -29,7 +29,7 @@ import { withChangeText } from "../core/pulse/fixtures/change-text.ts";
 import { putRecords, type Machine } from "../core/pulse/fixtures/machines.ts";
 import { repoProject } from "../core/pulse/fixtures/project.ts";
 import { closeRec, itemRec, ref, slotRec } from "../core/pulse/fixtures/records.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../helpers/pulse-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 

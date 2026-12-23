@@ -22,6 +22,7 @@ import { hasMcpServers } from "../../../../src/core/install/grok-config.ts";
 import { buildPayload } from "../../../../src/core/install/payload.ts";
 import { payloadForHost } from "../../../../src/core/install/payload-host.ts";
 import { readManifest } from "../../../../src/core/install/manifest.ts";
+import { loadInstallBlockSafe } from "../../../helpers/install-settings.ts";
 
 let vault: string;
 let home: string;
@@ -45,6 +46,7 @@ function env(extraEnv: Record<string, string> = {}) {
     cwd: home,
     env: { VAULT_AGENT_NAME: "claude-dev-agent", VAULT_TIMEZONE: "UTC", ...extraEnv },
     now: new Date("2026-06-12T12:00:00.000Z"),
+    loadInstallBlockSafe,
   };
 }
 
@@ -219,6 +221,26 @@ describe("grok adapter - lifecycle", () => {
     expect(r.removed_paths).toContain(hooksPath());
     expect(readManifest(vault).installs["grok"]).toBeUndefined();
   });
+});
+
+describe("grok adapter - a config.toml this program cannot judge", () => {
+  // The first is valid TOML that grok loads and the built-in parser refuses.
+  const configs = {
+    "a 64-bit integer": "limit = 9223372036854775807\n",
+    "an unclosed table": "[cli\ninstaller = 1\n",
+  };
+  for (const [name, original] of Object.entries(configs)) {
+    test(`${name}: install keeps the text and uninstall gives it back`, () => {
+      mkdirSync(grokDir(), { recursive: true });
+      writeFileSync(configPath(), original);
+      apply();
+      const toml = readFileSync(configPath(), "utf8");
+      expect(toml.startsWith(original)).toBe(true);
+      expect(toml).toContain("[mcp_servers.open-second-brain]");
+      grokAdapter.uninstall(env(), applyOpts());
+      expect(readFileSync(configPath(), "utf8")).toBe(original);
+    });
+  }
 });
 
 describe("grok adapter - plan", () => {
