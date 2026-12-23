@@ -413,7 +413,9 @@ function scanLogEventKinds(
       const kind = match[1]!;
       if (reader !== undefined) {
         if (BRAIN_LOG_EVENT_KIND_SET.has(kind)) continue;
-        const next = lines.findIndex((l, at) => at > i && !fenced[at] && l.startsWith("## "));
+        const next = lines.findIndex(
+          (l, at) => at > i && !fenced[at] && EVENT_BLOCK_END_RE.test(l.trim()),
+        );
         const block = lines.slice(i + 1, next === -1 ? undefined : next);
         if (reader.entryAtReach(unparsedEvent(kind, block)) === null) continue;
       }
@@ -423,7 +425,9 @@ function scanLogEventKinds(
 }
 
 /** The value a bullet of an event block spells, its key left out. */
-const EVENT_BULLET_VALUE_RE = /^\s*-\s+(?:[\w-]+:\s*)?(.*)$/;
+const EVENT_BULLET_VALUE_RE = /^\s*-\s+(?:[\w-]+\s*:\s*)?(.*)$/;
+/** The next heading of the level an event has, spelled as loosely as the event's own. */
+const EVENT_BLOCK_END_RE = /^##\s/;
 const WIKILINK_RE = /\[\[[^\]]+\]\]/g;
 
 /**
