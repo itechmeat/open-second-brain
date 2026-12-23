@@ -383,7 +383,7 @@ src/core/store-migration/auto-state.ts::settleExitedAutoMigrationWorker::unlinkS
 src/core/store-migration/auto-state.ts::writeStateFile::atomicWriteFileSync	no-lane-decision	-	2
 src/core/store-migration/backup.ts::archiveSyncCopies::atomicWriteFileSync	no-lane-decision	-	1
 src/core/store-migration/backup.ts::archiveSyncCopies::rmSync	no-lane-decision	-	3
-src/core/store-migration/backup.ts::archiveUnparseable::writeFileSync	no-lane-decision	-	1
+src/core/store-migration/backup.ts::archiveUnparseable::atomicWriteFileSync	no-lane-decision	-	1
 src/core/store-migration/backup.ts::dropEarlierSnapshotCopies::rmSync	no-lane-decision	-	1
 src/core/store-migration/backup.ts::restoreMigrationBackups::atomicCopyFileSync	no-lane-decision	puts every backed-up file back in a rollback, whichever lane it belongs to	1
 src/core/store-migration/backup.ts::takeMigrationBackups::atomicWriteFileSync	no-lane-decision	the backup's manifest in the device-local migration folder; no lane is read for it	1

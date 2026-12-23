@@ -436,7 +436,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
   "src/core/store-migration/backup.ts": {
     categories: [C.archiveTransfer, C.machineArtifact, C.retentionDelete],
-    calls: ["copyFileSync", "rmSync", "writeFileSync"],
+    calls: ["copyFileSync", "rmSync"],
     reason:
       "the migration backup copies the snapshot archive and every backup-class surface OUT of the " +
       "vault into the device-local migration folder, writes the unparseable-item archive there, " +
