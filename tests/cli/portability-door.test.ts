@@ -509,7 +509,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: (f) => ["brain", "explorer", "--export", under(f, "explorer.html")],
     opens: true,
-    pin: 935,
+    pin: 530,
     base: 1111,
   },
   {

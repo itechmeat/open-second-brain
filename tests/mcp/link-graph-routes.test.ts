@@ -44,7 +44,7 @@ const TOOLS: ReadonlyArray<{
     name: "brain_bridges",
     args: { operation: "accept", source: "alpha.md", target: "beta.md" },
     answer: { isError: false, code: null },
-    pin: 1391,
+    pin: 1179,
     base: 1621,
   },
   {
@@ -52,7 +52,7 @@ const TOOLS: ReadonlyArray<{
     name: "brain_bridges",
     args: { operation: "list" },
     answer: { isError: false, code: null },
-    pin: 1385,
+    pin: 1173,
     base: 1618,
   },
   {
@@ -61,7 +61,7 @@ const TOOLS: ReadonlyArray<{
     name: "brain_moc_audit",
     args: { id: "hub" },
     answer: { isError: true, code: "invalid_params" },
-    pin: 1392,
+    pin: 1180,
     base: 1618,
   },
   {
@@ -69,7 +69,7 @@ const TOOLS: ReadonlyArray<{
     name: "brain_backlinks",
     args: { id: "pref-hub" },
     answer: { isError: false, code: null },
-    pin: 1391,
+    pin: 1179,
     base: 1618,
   },
   {
@@ -77,7 +77,7 @@ const TOOLS: ReadonlyArray<{
     name: "brain_clusters",
     args: { operation: "list" },
     answer: { isError: false, code: null },
-    pin: 1385,
+    pin: 1173,
     base: 1618,
   },
   {
@@ -85,7 +85,7 @@ const TOOLS: ReadonlyArray<{
     name: "brain_unlinked_mentions",
     args: { id: "pref-hub" },
     answer: { isError: false, code: null },
-    pin: 1391,
+    pin: 1179,
     base: 1618,
   },
 ];

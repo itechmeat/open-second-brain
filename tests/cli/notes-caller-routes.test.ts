@@ -155,7 +155,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["summary", "--skip-dream", "--json"],
     opens: true,
-    pin: 955,
+    pin: 940,
     base: 1088,
     answer: { ok: true },
   },
@@ -177,7 +177,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["doctor", "--json"],
     opens: true,
-    pin: 942,
+    pin: 918,
     base: 1068,
     answer: {},
     exitCode: 1,
@@ -185,14 +185,14 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["doctor", "--repair", "--json"],
     opens: true,
-    pin: 931,
+    pin: 912,
     base: 1068,
     answer: {},
   },
   {
     args: ["health"],
     opens: true,
-    pin: 911,
+    pin: 896,
     base: 1038,
     exitCode: 1,
     says: "[ERROR]",
@@ -208,7 +208,7 @@ const ROUTES: ReadonlyArray<Route> = [
     // Only a scan opens the doctor.
     args: ["trigger", "list", "--json"],
     opens: false,
-    pin: 348,
+    pin: 342,
     base: 939,
     without: /^src\/core\/brain\/doctor\//u,
     answer: {},
@@ -216,7 +216,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["trigger", "scan", "--json"],
     opens: true,
-    pin: 919,
+    pin: 908,
     base: 1046,
     answer: {},
   },
@@ -246,7 +246,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["vitals", "--json"],
     opens: false,
-    pin: 541,
+    pin: 534,
     // The scorecard reads the semantic report, not a pass.
     without: /^src\/core\/brain\/doctor\/(?:run|repair|installation-checks)\.ts$/u,
     base: 1015,
@@ -277,7 +277,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["doctor", "--repair", "--apply", "--yes", "--json"],
     opens: true,
-    pin: 931,
+    pin: 912,
     base: 1068,
     answer: {},
   },
