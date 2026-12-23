@@ -1,6 +1,6 @@
 --- a/src/core/paths/visibility.ts
 +++ b/src/core/paths/visibility.ts
-@@ -320,7 +320,7 @@
+@@ -323,7 +323,7 @@
      if (entry === null) {
        // Reached an id the lookup cannot resolve (unknown start or a
        // dangling successor): the walk stops at the last known node.
