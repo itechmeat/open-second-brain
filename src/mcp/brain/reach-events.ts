@@ -18,7 +18,6 @@ import { memoryFromStore, storeMemoryRel } from "../../core/store/read/memory-id
 
 import { readerRefView, type ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { logEntryAtReach, recordRefs } from "../../core/brain/log-events-at-reach.ts";
-import { extractId } from "../../core/brain/wikilink.ts";
 import { eventAtReach } from "../../core/brain/temporal/event-at-reach.ts";
 import { posixRel } from "../../core/path-safety.ts";
 import {
@@ -27,7 +26,6 @@ import {
   BRAIN_PREFERENCES_REL,
   BRAIN_PROCESSED_REL,
   BRAIN_RETIRED_REL,
-  BRAIN_ROOT_REL,
 } from "../../core/brain/path-constants.ts";
 import type { FrontmatterCache } from "../../core/sources/provenance/reach-read.ts";
 import {
