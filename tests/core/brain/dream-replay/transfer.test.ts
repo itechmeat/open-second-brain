@@ -8,7 +8,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  */
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, renameSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
@@ -30,6 +30,7 @@ import {
   makeDreamReplayFixture,
   type DreamReplayFixture,
 } from "../../../helpers/dream-replay-fixtures.ts";
+import { keptBrain } from "../../../helpers/kept-brain.ts";
 import { at, dateOf } from "../../../helpers/dream-replay-scenarios.ts";
 import { partitionDir } from "../../../../src/core/store/store-paths.ts";
 import type { DoctorFindings } from "../../../../src/core/brain/doctor/check.ts";
@@ -85,12 +86,8 @@ function moveReplayShards(from: string, to: string): void {
 }
 
 /** dev-a owns the brain, covered days 1 to 5 with a cross-topic promotion; dev-b is switched too. */
-function ownedBrain(): DreamReplayFixture {
+const owned = keptBrain(() => {
   const f = makeDreamReplayFixture();
-  fx = f;
-  for (const key of ["O2B_DEVICE_ID", "XDG_STATE_HOME", "LOCALAPPDATA"]) {
-    saved.set(key, process.env[key]);
-  }
   setBrainSetting(
     {
       configPath: defaultConfigPath(),
@@ -140,6 +137,16 @@ function ownedBrain(): DreamReplayFixture {
     configPath: defaultConfigPath(),
   });
   asDevice(f, "dev-b", () => switchDevice(f.storeRoot, "dev-b"));
+  return f;
+});
+afterAll(() => owned.discard());
+
+function ownedBrain(): DreamReplayFixture {
+  const f = owned.next();
+  fx = f;
+  for (const key of ["O2B_DEVICE_ID", "XDG_STATE_HOME", "LOCALAPPDATA"]) {
+    saved.set(key, process.env[key]);
+  }
   return f;
 }
 
