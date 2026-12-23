@@ -456,6 +456,30 @@ describe.skipIf(!canRun)("forwarder", () => {
     { timeout: 60_000 },
   );
 
+  // Linux alone lets a program start with an environment this large.
+  test.skipIf(process.platform !== "linux")(
+    "an environment too large for the hello falls back to a server of the session's own at once",
+    async () => {
+      const { env } = runDir();
+      const large = Object.fromEntries(
+        Array.from({ length: 17 }, (_, i) => [`O2B_TEST_LARGE_${i}`, "x".repeat(100_000)]),
+      );
+      const startBudgetMs = 30_000;
+      const session = startSession({
+        ...env,
+        ...large,
+        O2B_FORWARD_START_MS: String(startBudgetMs),
+      });
+      session.send(INIT);
+      // Answered inside the start budget, so the hello was not tried again until it ran out.
+      const init = await session.answer(1, startBudgetMs / 2);
+      expect(init["result"]).toBeDefined();
+      expect(await session.end()).toBe(0);
+      expect(await session.stderr()).toContain("did not answer the hello");
+    },
+    { timeout: 60_000 },
+  );
+
   test(
     "after the shared process is drained the session reconnects and its initialize is replayed",
     async () => {

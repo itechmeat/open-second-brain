@@ -483,7 +483,8 @@ static int send_hello(int s) {
     free(name);
     first = 0;
   }
-  bad = bad || buf_str(&b, "}}\n");
+  /* The server hangs up on a longer hello, which reads as a process that ends. */
+  bad = bad || buf_str(&b, "}}\n") || b.len > LINE_MAX_BYTES;
   int rc = bad ? -1 : write_all(s, b.data, b.len);
   free(b.data);
   return rc;
