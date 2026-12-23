@@ -5,6 +5,7 @@
  * agent is asked. The seventh, that brains do not affect each other, is
  * `dream-two-vaults.test.ts`.
  */
+import { TEST_BOARD } from "../helpers/board-dream.ts";
 import { testTopicStep } from "../helpers/topic-operations.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -15,10 +16,7 @@ import { brainDirs } from "../../src/core/brain/paths.ts";
 import { machinePlace } from "../../src/core/config.ts";
 import { openDream, type DreamOptions, type DreamRunSummary } from "../../src/core/dream/index.ts";
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
-import {
-  PULSE_VIEW_OPERATIONS,
-  VIEW_PASS_HOST,
-} from "../../src/core/maintenance/pulse-operations.ts";
+import { VIEW_PASS_HOST } from "../../src/core/maintenance/pulse-operations.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
@@ -40,6 +38,7 @@ import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { brainEntries, makeTwoBrains } from "../helpers/two-brains.ts";
 import { changedPaths } from "../helpers/vault-digest.ts";
 import { withDeviceId } from "../helpers/device-id.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../helpers/pulse-operations.ts";
 
 setDefaultTimeout(60_000);
 
@@ -50,8 +49,9 @@ const { stageDream, applyDreamBundle } = await openDream().staged();
 const { replayStatus } = await openDream().replayStatus();
 const operations = await loadDreamOperations();
 const host = dreamPassHost(
-  BOARD_HOST,
-  PULSE_VIEW_OPERATIONS,
+  TEST_BOARD,
+  VIEW_PULSE,
+  VIEW_BOARD,
   VIEW_PASS_HOST,
   loadedBoardPageStep(),
   DREAM_GROUPS,

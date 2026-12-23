@@ -20,8 +20,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
 import { boardYamlString, escapeBoardText } from "../../../src/core/view/board-escape.ts";
-import { boardItemKey } from "../../../src/core/board/board-names.ts";
+import { VIEW_BOARD } from "../../helpers/pulse-operations.ts";
 import { isFamilyFile, makeBoardBed, type BoardBed } from "./fixtures/board-family.ts";
+
+const { boardItemKey } = VIEW_BOARD;
 
 let bed: BoardBed | undefined;
 afterEach(() => {

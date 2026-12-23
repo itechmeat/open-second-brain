@@ -16,6 +16,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, readdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { runBoardAction } from "../../../src/core/board/actions.ts";
 import { readBoardFold, type BoardRead } from "../../../src/core/board/read.ts";
 import { newCardId } from "../../../src/core/board/records.ts";
@@ -32,6 +34,7 @@ import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { humanContext } from "./fixtures/actions.ts";
 import { topic } from "./fixtures/projection.ts";
 import { evidenceEntry } from "./fixtures/records.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -62,7 +65,7 @@ function create(card: string, over: Record<string, unknown> = {}): BoardWrite {
 }
 
 const cli = (vault: string, writes: BoardWrite[]): BoardWriteAnswer =>
-  writeBoardRecords(vault, writes, { channel: "cli" });
+  writeBoardRecords(vault, writes, { source: OWN_STORE, channel: "cli", boardHost: BOARD_HOST });
 
 function writtenIds(answer: BoardWriteAnswer): string[] {
   if (!("written" in answer)) throw new Error(`refused: ${JSON.stringify(answer)}`);
@@ -96,7 +99,7 @@ function boardNotWhole(e: StoreEnv) {
   const blob = blobPath(partitionDir(e.storeRoot, "private"), answer.written[0]!.record.sum);
   const aside = `${blob}.aside`;
   renameSync(blob, aside);
-  const read = fold(readBoardFold(e.vault));
+  const read = fold(readBoardFold(e.vault, { source: OWN_STORE }));
   expect(read.fold.cards.has(hidden)).toBe(false);
   expect(read.unreadable.length).toBe(1);
   return {
@@ -143,7 +146,7 @@ describe("the writer: store-incomplete while the fold may miss a record", () => 
       ),
     ).toHaveLength(1);
     whole();
-    expect(fold(readBoardFold(e.vault)).unreadable).toEqual([]);
+    expect(fold(readBoardFold(e.vault, { source: OWN_STORE })).unreadable).toEqual([]);
     expect(
       writtenIds(
         cli(e.vault, [{ kind: "card-note", body: { card: hidden, progress: "half", seen: {} } }]),
@@ -236,13 +239,34 @@ describe("callers that decide from the fold: store-incomplete while it may miss 
   test("completeItem: a card the fold lacks is store-incomplete; unknown-target once whole", () => {
     const e = (env = makeStoreEnv("o2b-board-incomplete-complete-", { legacyTree: false }));
     const { hidden, whole } = boardNotWhole(e);
-    expect(completeItem(e.vault, identityOf(hidden), { actor: "human" })).toMatchObject({
+    expect(
+      completeItem(e.vault, identityOf(hidden), {
+        topics: BOARD_TOPICS,
+        source: OWN_STORE,
+        actor: "human",
+        boardHost: BOARD_HOST,
+      }),
+    ).toMatchObject({
       refused: "store-incomplete",
     });
     whole();
-    expect(completeItem(e.vault, "c-zzzzzzzz", { actor: "human" })).toEqual({
+    expect(
+      completeItem(e.vault, "c-zzzzzzzz", {
+        topics: BOARD_TOPICS,
+        source: OWN_STORE,
+        actor: "human",
+        boardHost: BOARD_HOST,
+      }),
+    ).toEqual({
       refused: "unknown-target",
     });
-    expect(completeItem(e.vault, identityOf(hidden), { actor: "human" })).toBe("done");
+    expect(
+      completeItem(e.vault, identityOf(hidden), {
+        topics: BOARD_TOPICS,
+        source: OWN_STORE,
+        actor: "human",
+        boardHost: BOARD_HOST,
+      }),
+    ).toBe("done");
   });
 });

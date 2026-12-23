@@ -31,35 +31,32 @@
 import { readFileSync, statSync } from "node:fs";
 
 import {
-  PULSE_TEXT_FILE_MAX_BYTES,
-  PULSE_TRIGGER_TEST_BUFFER,
-  PULSE_TRIGGER_TEST_OUTPUT_CHARS,
-} from "../../../core/pulse/constants.ts";
-import { pulseShownName } from "../../../core/pulse/name-rule.ts";
-import {
-  pulseRead,
-  pulseWrite,
-  openPulseStore,
+  openPulse,
+  type ChangeRefusal,
+  type CompactItem,
+  type FullItem,
   type PulseCall,
+  type PulseChangeInput,
+  type PulseGroupsOf,
   type PulseReadAnswer,
   type PulseRefusal,
+  type PulseStrings,
   type PulseWriteAnswer,
-} from "../../../core/pulse/handler.ts";
-import type { PulseChangeInput, ChangeRefusal } from "../../../core/pulse/outcomes.ts";
-import { PULSE_STRINGS, pulseTokenMarks, type PulseStrings } from "../../../core/pulse/i18n.ts";
-import type { CompactItem, FullItem } from "../../../core/pulse/read.ts";
-import {
-  pulseCommandFailure,
-  runPulseDispatcher,
-  testPulseCommand,
-} from "../../../core/pulse/trigger-run.ts";
+} from "../../../core/pulse/index.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
+import {
+  PULSE_HOST_FACTS,
+  pulseViewOperations,
+} from "../../../core/maintenance/pulse-operations.ts";
+import { heldBrain, heldCommandSettings } from "../../../core/pages/pulse/watch-state.ts";
 import { cmdPulseOpen, cmdPulseWatch } from "./pulse-watch.ts";
 import type { McpSharedOps } from "../../mcp-shared.ts";
 import { cmdPulseAdopt, cmdPulseMove, cmdPulseName, cmdPulseOrder } from "./pulse-owner.ts";
 import type { FlagsSchema } from "../../argparse.ts";
 import { CliError, fail, ok, okJson, parse, usageError } from "../helpers.ts";
+
+/** The members of the board that word the listing. */
+type Listing = PulseGroupsOf<"listing">;
 
 const WRITES = new Set(["answer", "done", "withdraw", "reopen", "checkpoint", "rename"]);
 const READS = new Set(["list", "show"]);
@@ -85,15 +82,16 @@ const SUB_FLAGS: Readonly<Record<string, FlagsSchema>> = {
 };
 
 /** The text of `--text-file`, its final line break dropped, or a usage error message naming the path. */
-function readTextFile(path: string): { readonly text: string } | { readonly error: string } {
+function readTextFile(
+  path: string,
+  maxBytes: number,
+): { readonly text: string } | { readonly error: string } {
   const cannot = (why: string) => ({ error: `--text-file ${path} cannot be read: ${why}` });
   try {
     const stat = statSync(path);
     if (!stat.isFile()) return cannot("it is not a file");
-    if (stat.size > PULSE_TEXT_FILE_MAX_BYTES) {
-      return cannot(
-        `it holds ${stat.size} bytes, more than the ${PULSE_TEXT_FILE_MAX_BYTES} an answer can`,
-      );
+    if (stat.size > maxBytes) {
+      return cannot(`it holds ${stat.size} bytes, more than the ${maxBytes} an answer can`);
     }
     return { text: readFileSync(path, "utf8").replace(/\r?\n$/, "") };
   } catch (err) {
@@ -108,18 +106,24 @@ const USAGE =
 
 const TRIGGER_USAGE = "usage: o2b brain pulse trigger test [--json] | trigger run";
 
-/** The first characters of a captured stream, as `trigger test` prints them. */
-const head = (text: string): string => text.slice(0, PULSE_TRIGGER_TEST_OUTPUT_CHARS);
-
 /** `trigger test` and `trigger run` (design D7). */
 async function cmdTrigger(argv: ReadonlyArray<string>): Promise<number> {
   const [sub, ...rest] = argv;
   const configPath = defaultConfigPath();
+  const dispatcherHost = async () =>
+    (await import("../../../core/runtime/pulse-command.ts")).pulseDispatcherHost();
   if (sub === "run") {
     if (rest.length > 0) return usageError(TRIGGER_USAGE);
-    const opened = openPulseStore(configPath);
+    const { openPulseStore, runPulseDispatcher } = await openPulse().groups("call", "dispatch");
+    const opened = openPulseStore(configPath, PULSE_HOST_FACTS);
     if (opened.store === null) return fail(`pulse trigger run: ${opened.cause}`);
-    return await runPulseDispatcher(opened.store, { configPath, now: Date.now });
+    return await runPulseDispatcher(opened.store, {
+      configPath,
+      now: Date.now,
+      host: await dispatcherHost(),
+      // The command of the brain whose queue this is, also after a switch of the config.
+      settings: heldCommandSettings(PULSE_HOST_FACTS, heldBrain(opened.store, configPath)),
+    });
   }
   if (sub !== "test") return usageError(TRIGGER_USAGE);
   let parsed: ReturnType<typeof parse>;
@@ -132,8 +136,22 @@ async function cmdTrigger(argv: ReadonlyArray<string>): Promise<number> {
   }
   const { flags, positional } = parsed;
   if (positional.length > 0) return usageError(TRIGGER_USAGE);
-  const opened = openPulseStore(configPath);
-  const tested = await testPulseCommand(opened.store, configPath);
+  const {
+    openPulseStore,
+    pulseCommandFailure,
+    PULSE_TRIGGER_TEST_BUFFER,
+    PULSE_TRIGGER_TEST_OUTPUT_CHARS,
+    testPulseCommand,
+  } = await openPulse().groups("call", "dispatch");
+  // The first characters of a captured stream are printed.
+  const head = (text: string): string => text.slice(0, PULSE_TRIGGER_TEST_OUTPUT_CHARS);
+  const opened = openPulseStore(configPath, PULSE_HOST_FACTS);
+  const tested = await testPulseCommand(
+    opened.store,
+    configPath,
+    await dispatcherHost(),
+    PULSE_HOST_FACTS,
+  );
   if (tested.kind === "no-command") {
     return fail(
       `pulse trigger test: no pulse_command is set in the machine config (${configPath})`,
@@ -225,8 +243,9 @@ function refuse(sub: string, answer: PulseRefusal, json: boolean): number {
  * ("number is changing", "was <token>"; design D2, D7.4), never a device
  * id, then its kind, state, waiting, stale mark, summary, deadline and agent.
  */
-function itemLine(item: CompactItem, w: PulseStrings): string {
-  const marks = pulseTokenMarks(item, w);
+function itemLine(item: CompactItem, listing: Listing): string {
+  const w = listing.PULSE_STRINGS;
+  const marks = listing.pulseTokenMarks(item, w);
   const marked = marks.length === 0 ? "" : ` (${marks.join(", ")})`;
   const waiting = item.waiting === null ? "" : ` ${w.waiting[item.waiting]}`;
   const stale = item.stale ? ` ${w.stale}` : "";
@@ -239,13 +258,13 @@ function itemLine(item: CompactItem, w: PulseStrings): string {
  * page's order. Fixed words are English; record texts are printed as
  * written.
  */
-function printBoard(answer: Extract<PulseReadAnswer, { scope: unknown }>): void {
-  const w = PULSE_STRINGS;
+function printBoard(answer: Extract<PulseReadAnswer, { scope: unknown }>, listing: Listing): void {
+  const w = listing.PULSE_STRINGS;
   ok(w.title);
   if (answer.groups.length === 0) ok(w.emptyBoard);
   for (const group of answer.groups) {
     // A project's display name in place of its key (change pulse-project-names, D6).
-    ok(pulseShownName(group.project_name) ?? group.project);
+    ok(listing.pulseShownName(group.project_name) ?? group.project);
     // Each block of work lines (design D11), a labelled one under its agent's name.
     for (const block of group.sessions) {
       let indent = "  ";
@@ -259,7 +278,7 @@ function printBoard(answer: Extract<PulseReadAnswer, { scope: unknown }>): void 
       if (next.length > 0) ok(`${indent}${w.line.next}: ${next.join("; ")}`);
     }
     if (group.more_sessions > 0) ok(`  ${w.moreSessions(group.more_sessions)}`);
-    for (const item of group.items) ok(itemLine(item, w));
+    for (const item of group.items) ok(itemLine(item, listing));
     if (group.more > 0) ok(`  ${w.blockMore(group.more)}`);
   }
   if (answer.incomplete !== undefined) {
@@ -271,11 +290,12 @@ function printBoard(answer: Extract<PulseReadAnswer, { scope: unknown }>): void 
   }
 }
 
-function printItem(item: FullItem, w: PulseStrings): void {
+function printItem(item: FullItem, listing: Listing): void {
+  const w = listing.PULSE_STRINGS;
   const l = w.itemLabels;
   ok(
     `=${item.token} ${w.kind[item.kind]}, ${w.state[item.state]} (${l.round} ${item.round}), ` +
-      `${l.project} ${pulseShownName(item.project_name) ?? item.project}`,
+      `${l.project} ${listing.pulseShownName(item.project_name) ?? item.project}`,
   );
   ok(`  ${l.summary}: ${item.summary}`);
   if (item.details !== null) ok(`  ${l.details}: ${item.details.replaceAll("\n", "\n    ")}`);
@@ -305,6 +325,7 @@ function changeOf(
   sub: string,
   positional: ReadonlyArray<string>,
   flags: Record<string, unknown>,
+  textFileMaxBytes: number,
 ): PulseChangeInput | string {
   const str = (name: string): string | undefined =>
     typeof flags[name] === "string" ? (flags[name] as string) : undefined;
@@ -317,7 +338,7 @@ function changeOf(
       const item = str("item") === undefined ? {} : { item: str("item") };
       if (file === undefined)
         return { action: "answer", number: positional[0]!, text: positional[1]!, ...item };
-      const read = readTextFile(file);
+      const read = readTextFile(file, textFileMaxBytes);
       if ("error" in read) return read.error;
       return { action: "answer", number: positional[0]!, text: read.text, ...item };
     }
@@ -348,8 +369,11 @@ function changeOf(
   }
 }
 
-function printWrite(sub: string, answer: Extract<PulseWriteAnswer, { status: "ok" }>): void {
-  const w = PULSE_STRINGS;
+function printWrite(
+  sub: string,
+  answer: Extract<PulseWriteAnswer, { status: "ok" }>,
+  w: PulseStrings,
+): void {
   for (const result of answer.results) {
     const what =
       result.letters !== undefined
@@ -371,10 +395,10 @@ export async function cmdBrainPulse(
   if (first === "trigger") return await cmdTrigger(argv.slice(1));
   if (first === "watch") return await cmdPulseWatch(argv.slice(1), loadMcpShared);
   if (first === "open") return await cmdPulseOpen(argv.slice(1));
-  if (first === "order") return cmdPulseOrder(argv.slice(1));
-  if (first === "name") return cmdPulseName(argv.slice(1));
-  if (first === "adopt") return cmdPulseAdopt(argv.slice(1));
-  if (first === "move") return cmdPulseMove(argv.slice(1));
+  if (first === "order") return await cmdPulseOrder(argv.slice(1));
+  if (first === "name") return await cmdPulseName(argv.slice(1));
+  if (first === "adopt") return await cmdPulseAdopt(argv.slice(1));
+  if (first === "move") return await cmdPulseMove(argv.slice(1));
   const sub = first === undefined || first.startsWith("--") ? "list" : first;
   if (!READS.has(sub) && !WRITES.has(sub)) return usageError(USAGE);
   const rest = first === undefined || first.startsWith("--") ? argv : argv.slice(1);
@@ -391,23 +415,25 @@ export async function cmdBrainPulse(
   const call: PulseCall = {
     caller: { project: null, session: null, authority: "human" },
     configPath: defaultConfigPath(),
-    view: PULSE_VIEW_OPERATIONS,
+    view: await pulseViewOperations(),
   };
 
   if (sub === "list") {
     if (positional.length > 0) return usageError("usage: o2b brain pulse [list] [--json]");
+    const { pulseRead, ...listing } = await openPulse().groups("call", "listing");
     const answer = pulseRead(call, { scope: "all" });
     if (answer.status === "refused") return refuse(sub, answer, json);
     if (json) okJson({ ...answer });
-    else if ("scope" in answer) printBoard(answer);
+    else if ("scope" in answer) printBoard(answer, listing);
     return 0;
   }
   if (sub === "show") {
     if (positional.length !== 1) return usageError("usage: o2b brain pulse show <token> [--json]");
+    const { pulseRead, ...listing } = await openPulse().groups("call", "listing");
     const answer = pulseRead(call, { tokens: positional });
     if (answer.status === "refused") return refuse(sub, answer, json);
     if (!("items" in answer) || answer.items.length === 0) {
-      const message = PULSE_STRINGS.noSuchNumber(positional[0]!);
+      const message = listing.PULSE_STRINGS.noSuchNumber(positional[0]!);
       // The refusal shape every other refusal of the verb prints.
       const unknown: PulseRefusal = {
         status: "refused",
@@ -430,15 +456,19 @@ export async function cmdBrainPulse(
       okJson({ ...answer });
       return 0;
     }
-    for (const item of answer.items) printItem(item, PULSE_STRINGS);
+    for (const item of answer.items) printItem(item, listing);
     return 0;
   }
 
-  const change = changeOf(sub, positional, flags);
+  const { pulseWrite, PULSE_STRINGS, PULSE_TEXT_FILE_MAX_BYTES } = await openPulse().groups(
+    "call",
+    "listing",
+  );
+  const change = changeOf(sub, positional, flags, PULSE_TEXT_FILE_MAX_BYTES);
   if (typeof change === "string") return usageError(change);
   const answer = pulseWrite(call, { changes: [change] });
   if (answer.status === "refused") return refuse(sub, answer, json);
   if (json) okJson({ ...answer });
-  else printWrite(sub, answer);
+  else printWrite(sub, answer, PULSE_STRINGS);
   return 0;
 }

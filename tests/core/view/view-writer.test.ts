@@ -5,7 +5,6 @@
  * by both, a forced move renders at once and the old writer stops at its
  * first catch-up after it.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -18,6 +17,7 @@ import { claimViewWriter, readViewWriter, requestViewWriter } from "../../helper
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 const NOW = Date.UTC(2026, 10, 6, 12, 0, 0);
 let clock = NOW;
@@ -34,7 +34,8 @@ afterEach(() => m.cleanup());
 function pass(store: StoreHandle) {
   clock += 1000;
   return runViewPass(store, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
     rules: VIEW_RULES,
     topics: VIEW_TOPICS,
     target: m.view(store.device),

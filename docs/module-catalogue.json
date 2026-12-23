@@ -192,6 +192,7 @@
         "core/brain/secrets",
         "core/claims",
         "core/decision-model",
+        "core/fs",
         "core/integrity",
         "core/paths",
         "core/store-engine",
@@ -412,18 +413,14 @@
       "groups": [],
       "hypothesis": false,
       "allow": [
-        "core/audit",
-        "core/brain/policy",
-        "core/commitments",
         "core/dream",
         "core/fs",
-        "core/graph",
         "core/paths",
-        "core/rules",
-        "core/sources",
         "core/store-engine",
+        "core/text",
         "core/topics"
-      ]
+      ],
+      "intended": ["core/audit", "core/commitments", "core/graph", "core/sources"]
     },
     {
       "name": "core/pulse",
@@ -435,17 +432,14 @@
       "allow": [
         "core/board",
         "core/brain/policy",
-        "core/brain/secrets",
         "core/decision-model",
-        "core/egress",
         "core/fs",
         "core/integrity",
         "core/paths",
-        "core/rules",
         "core/store-engine",
-        "core/text",
-        "core/topics"
-      ]
+        "core/text"
+      ],
+      "intended": ["core/egress"]
     },
     {
       "name": "core/view",
@@ -455,16 +449,17 @@
       "groups": [],
       "hypothesis": false,
       "allow": [
+        "core/board",
         "core/dream",
         "core/fs",
         "core/integrity",
         "core/paths",
+        "core/pulse",
         "core/rules",
         "core/store-engine",
         "core/text",
         "core/topics"
-      ],
-      "intended": ["core/board", "core/pulse"]
+      ]
     },
     {
       "name": "core/surface",
@@ -716,6 +711,7 @@
         "core/store-engine",
         "core/store-migration",
         "core/text",
+        "core/topics",
         "core/view"
       ]
     },
@@ -745,7 +741,6 @@
       "groups": ["core/doctor*.ts"],
       "hypothesis": false,
       "allow": [
-        "core/board",
         "core/brain/notes",
         "core/brain/policy",
         "core/brain/secrets",
@@ -775,6 +770,7 @@
       "hypothesis": true,
       "allow": [
         "core/board",
+        "core/brain/policy",
         "core/fs",
         "core/paths",
         "core/pulse",

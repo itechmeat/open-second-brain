@@ -9,7 +9,11 @@ import { defaultConfigPath } from "../../core/config.ts";
  */
 
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
-import { PULSE_VIEW_OPERATIONS, VIEW_PASS_HOST } from "../../core/maintenance/pulse-operations.ts";
+import {
+  VIEW_PASS_HOST,
+  viewRenderBoard,
+  viewRenderPulse,
+} from "../../core/maintenance/pulse-operations.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import type { ProgressSink } from "../../core/brain/progress.ts";
@@ -28,6 +32,7 @@ import {
   resolveCustomTasks,
 } from "../../core/upkeep/maintenance/custom-tasks.ts";
 import { buildLaneTasks } from "../../core/upkeep/maintenance/lane-tasks.ts";
+import { boardStoreSource } from "../../core/maintenance/board-store.ts";
 import { dreamPassHostAtStart } from "../../core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
@@ -228,9 +233,12 @@ async function toolBrainMaintenance(
       env: callerEnv(),
       o2bCommand,
       boardHost: BOARD_HOST,
+      boardSource: await boardStoreSource(ctx.configPath ?? defaultConfigPath()),
       dreamHost: dreamPassHostAtStart(
         BOARD_HOST,
-        PULSE_VIEW_OPERATIONS,
+        await boardStoreSource(ctx.configPath ?? defaultConfigPath()),
+        await viewRenderPulse(),
+        await viewRenderBoard(),
         VIEW_PASS_HOST,
         ctx.configPath ?? defaultConfigPath(),
       ),

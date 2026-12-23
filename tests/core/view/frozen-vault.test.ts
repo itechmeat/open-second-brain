@@ -2,8 +2,8 @@
  * What a pass writes while the brain is stopped. A frozen vault gets no
  * content record from a page, with the view folder inside the vault as
  * well as outside it, and the edited page stays as the owner left it. A
- * held migration gate changes no file of the vault but the pages. Each
- * case first shows that the same pass stores the edit on a free vault.
+ * held migration gate refuses a pass into a view folder inside the vault,
+ * and a pass into one outside changes no file of the vault. Each case first shows that the same pass stores the edit on a free vault.
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -12,7 +12,6 @@ import { join } from "node:path";
 import { resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
 import { openPolicy } from "../../../src/core/brain/policy/index.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { holdMigrationGate, releaseMigrationGate } from "../../../src/core/migration-gate.ts";
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
@@ -26,6 +25,7 @@ import { partitionRecords, switchDevice } from "../brain/store-only/fixtures.ts"
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { seedPreference } from "./fixtures/seed.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 const SEEDED = Date.UTC(2026, 10, 6, 10, 0, 0);
 const RUN = "run-view-gate";
@@ -70,7 +70,8 @@ function bed(keepsPages: boolean, inVault: boolean): Bed {
   claimViewWriter(store(), { agent: "t" });
   const pass = () =>
     runViewPass(store(), {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
       rules: VIEW_RULES,
       topics: VIEW_TOPICS,
       target: view,
@@ -115,15 +116,6 @@ const unfreeze = async (e: StoreEnv): Promise<void> => {
   (await freezing(e)).unfreezeVault({ agent: "@operator" });
   resetFreezeMarkerCache();
 };
-
-/** Files of the vault that differ, the view folder's own left out. */
-function vaultChanges(b: Bed, before: ReadonlyMap<string, string>): string[] {
-  const after = treeEntries(b.env.vault);
-  return [...new Set([...before.keys(), ...after.keys()])]
-    .filter((rel) => before.get(rel) !== after.get(rel))
-    .filter((rel) => !rel.startsWith("Memory view"))
-    .toSorted();
-}
 
 const MACHINES = [
   ["switched machine", false],
@@ -190,7 +182,8 @@ test("a frozen vault the pass was given by its configuration takes no edit under
   claimViewWriter(store, { agent: "t" });
   const pass = () =>
     runViewPass(store, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
       rules: VIEW_RULES,
       topics: VIEW_TOPICS,
       target: view,
@@ -213,37 +206,41 @@ test("a frozen vault the pass was given by its configuration takes no edit under
 
 describe("a held migration gate", () => {
   test.each(CASES)(
-    "on a %s with the view folder %s leaves every other file of the vault",
+    "on a %s with the view folder %s changes no file of the vault",
     (_m, _p, keepsPages, inVault) => {
       const b = bed(keepsPages, inVault);
       b.seedLater();
       holdMigrationGate(b.env.vault, RUN);
       const before = treeEntries(b.env.vault);
-      const report = b.pass();
-      expect(report.status).toBe("rendered");
-      expect(readFileSync(b.page, "utf8")).toContain("- Rule B.");
-      expect(vaultChanges(b, before)).toEqual([]);
+      if (inVault) expect(() => b.pass()).toThrow(/migration/);
+      else expect(b.pass().status).toBe("rendered");
+      expect([...treeEntries(b.env.vault)]).toEqual([...before]);
       releaseMigrationGate(b.env.vault, RUN);
+      expect(b.pass().status).toBe("rendered");
+      expect(readFileSync(b.page, "utf8")).toContain("- Rule B.");
     },
   );
 
-  test("takes no edit on a machine that keeps its pages", () => {
-    const b = bed(true, true);
-    const before = b.humanRecords();
-    const edited = editPage(b);
-    holdMigrationGate(b.env.vault, RUN);
-    forget();
-    expect(() => b.pass()).toThrow(/migration/);
-    expect(b.humanRecords()).toBe(before);
-    expect(readFileSync(b.page, "utf8")).toBe(edited);
-    releaseMigrationGate(b.env.vault, RUN);
-    forget();
-    b.pass();
-    expect(b.humanRecords()).toBeGreaterThan(before);
-  });
+  test.each([[true], [false]])(
+    "takes no edit on a machine that keeps its pages (folder inside: %p)",
+    (inVault) => {
+      const b = bed(true, inVault);
+      const before = b.humanRecords();
+      const edited = editPage(b);
+      holdMigrationGate(b.env.vault, RUN);
+      forget();
+      expect(() => b.pass()).toThrow(/migration/);
+      expect(b.humanRecords()).toBe(before);
+      expect(readFileSync(b.page, "utf8")).toBe(edited);
+      releaseMigrationGate(b.env.vault, RUN);
+      forget();
+      b.pass();
+      expect(b.humanRecords()).toBeGreaterThan(before);
+    },
+  );
 
-  test("left over on a switched machine holds nothing", () => {
-    const b = bed(false, true);
+  test("left over on a switched machine holds nothing of a folder outside the vault", () => {
+    const b = bed(false, false);
     const before = b.humanRecords();
     editPage(b);
     holdMigrationGate(b.env.vault, RUN);

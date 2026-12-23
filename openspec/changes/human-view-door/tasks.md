@@ -110,9 +110,17 @@ C follows B in the files that import `page-path.ts`, and comes before D, E and F
 - [x] 8.3 Refuse each new member by name, with a row in `missing-operation.test.ts`. Give the doctor the reads of the writer role from its callers.
 - [x] 8.4 `VIEW_STATE_DIR` joins the names of the `core/paths` door; a test holds the copy of the topics to it.
 - [x] 8.5 Trace the routes again, compare with `origin/main` and lower the pins.
-- [ ] 8.6 Archive the change after `rules-light-door`, `notes-module`, `portability-module`, `search-door`, `dream-door` and `topics-door`, which add and modify the capabilities this change modifies.
+
+## 9. On top of the task board and the pulse board
+
+- [x] 9.1 Merge the branch that declares `core/board` and `core/pulse`. Keep both sides of every conflict; one form of the writer role, the one of the topics handle.
+- [x] 9.2 The view imports neither board past its door. Add the groups `names` and `view` to the board handle, the members a pass needs to the pulse handle, and the ports `ViewBoardOperations` and `ViewPulseOperations` to the view (design Decision 11).
+- [x] 9.3 Refuse each new member by name at every entry of a pass, with a row in `missing-operation.test.ts`. The doctor takes the names of the board family from its callers and checks them first.
+- [x] 9.4 A pass into a view folder inside a vault that a migration holds is refused before it writes; a pass into a folder elsewhere renders and changes no file of the vault (`frozen-vault.test.ts`).
+- [x] 9.5 Trace the routes again, compare with `origin/main` and lower the pins. Correct the lists of accepted loads.
+- [ ] 9.6 Archive the change after `rules-light-door`, `notes-module`, `portability-module`, `search-door`, `dream-door`, `topics-door`, `task-board-door` and `pulse-board-door`, which add and modify the capabilities this change modifies.
 
 ## What waits for another module
 
-- The edges to the task board, the pulse board, store migration and the doctor end with the declarations of those modules (design Decision 7).
-- The board and the pulse board need the folds of topics too. The groups `fold`, `pages` and `viewWriter` exist from here on; what they need beyond them is added in their own changes.
+- The edges to store migration, store creation and the doctor end with the declarations of those modules (design Decision 7).
+- The pages of a browser and the live page of the pulse board (`src/core/pages/`) read inner files of both boards in synchronous code. Their edges are recorded and end when the pages are declared.

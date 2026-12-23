@@ -14,7 +14,6 @@ import { join } from "node:path";
 import { main } from "../../src/cli/main.ts";
 import { publishBoardHtml } from "../../src/core/pages/html-state.ts";
 import { renderBoardHtml } from "../../src/core/pages/render-html.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import type { PulseCaller } from "../../src/core/pulse/handler.ts";
 import { pulseSessionBlock } from "../../src/core/pulse/session-block.ts";
 import { readPulseSnapshot } from "../../src/core/pulse/snapshot.ts";
@@ -38,6 +37,7 @@ import { raiseOn } from "../core/pulse/fixtures/machines.ts";
 import { enterMachine, watchedMachine, type Watched } from "../core/pulse/fixtures/watch.ts";
 import type { TestStore } from "../helpers/test-store.ts";
 import { PULSE_PAGE_PORTS, VIEW_PORTS } from "../helpers/view-ports.ts";
+import { PULSE_VIEW_OPERATIONS } from "../helpers/pulse-operations.ts";
 
 const mkTemp = tempDirs();
 const FIXED_CARD = "01ARZ3NDEKTSV4RRFFQ69G5FAV";

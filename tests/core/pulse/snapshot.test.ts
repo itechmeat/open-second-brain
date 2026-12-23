@@ -88,7 +88,7 @@ import { on, streamDir } from "./fixtures/store-on.ts";
 import { readPulseSnapshot230 } from "./fixtures/snapshot-230-reader.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../helpers/pulse-operations.ts";
 
 const DEVICE = "dev-a";
 const SECOND = 1000;

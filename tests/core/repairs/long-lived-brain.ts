@@ -6,7 +6,6 @@
  * end-to-end test of the subject path.
  */
 
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
 
@@ -15,6 +14,7 @@ import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
 import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 type Partition = "shared" | "private";
 
@@ -77,7 +77,8 @@ export function render(store: StoreHandle, parent: string, now: () => number): v
   const view = join(parent, "view");
   claimViewWriter(store, { agent: "t", now });
   runViewPass(store, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
     rules: VIEW_RULES,
     topics: VIEW_TOPICS,
     target: view,
@@ -86,7 +87,8 @@ export function render(store: StoreHandle, parent: string, now: () => number): v
     now,
   });
   runViewPass(store, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
     rules: VIEW_RULES,
     topics: VIEW_TOPICS,
     target: view,

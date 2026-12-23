@@ -22,18 +22,19 @@
  * `board-family.ts` passes the folder and page names in as values.
  */
 
-import {
-  BOARD_COLUMNS,
-  COLUMN_DOING,
-  COLUMN_DONE,
-  COLUMN_INBOX,
-  COLUMN_TODO,
-  COLUMN_WAITING,
-  type BoardColumn,
-} from "../board/constants.ts";
-import type { BoardItem } from "../board/projection.ts";
-import { MARK_CONFLICT, MARK_LOOKS_DONE } from "../board/projection-rows.ts";
+import type { BoardColumn, BoardItem } from "../board/index.ts";
 import { boardYamlString, escapeBoardText } from "./board-escape.ts";
+import type { ViewBoardOperations } from "./ports.ts";
+
+/** What the order of a selection takes from the task board: the names of the columns. */
+export type BoardOrderOperations = Pick<
+  ViewBoardOperations,
+  "COLUMN_DOING" | "COLUMN_DONE" | "COLUMN_INBOX" | "COLUMN_TODO" | "COLUMN_WAITING"
+>;
+
+/** What a page takes from the task board. */
+export type BoardPageOperations = BoardOrderOperations &
+  Pick<ViewBoardOperations, "BOARD_COLUMNS" | "MARK_CONFLICT" | "MARK_LOOKS_DONE" | "columnLabel">;
 
 /** The level a page shows: the common board, or one project's slice. */
 export type BoardPageLevel =
@@ -44,7 +45,7 @@ export interface BoardPageOptions {
   readonly storeId: string;
   /** The view line (design D13.1). */
   readonly about: string;
-  readonly columnLabel: (column: BoardColumn) => string;
+  readonly board: BoardPageOperations;
   /** How many of this level's shared projected items the cap left out. */
   readonly notShown: number;
   /** A topic's name by its id; `null` when unknown. */
@@ -62,13 +63,15 @@ const FACT_SEPARATOR = " · ";
 const COMPLETE_MARKER = "**Complete**";
 
 /** Where a column comes in the selection order (design D13 "Cap"). */
-const SELECTION_RANK: ReadonlyMap<BoardColumn, number> = new Map([
-  [COLUMN_DOING, 0],
-  [COLUMN_WAITING, 1],
-  [COLUMN_TODO, 2],
-  [COLUMN_DONE, 3],
-  [COLUMN_INBOX, 4],
-]);
+function selectionRank(board: BoardOrderOperations): ReadonlyMap<BoardColumn, number> {
+  return new Map<BoardColumn, number>([
+    [board.COLUMN_DOING, 0],
+    [board.COLUMN_WAITING, 1],
+    [board.COLUMN_TODO, 2],
+    [board.COLUMN_DONE, 3],
+    [board.COLUMN_INBOX, 4],
+  ]);
+}
 
 /** The most places a group is sure of before the rest are filled (design D13 "Cap"). */
 const GROUP_MINIMUM = 10;
@@ -85,8 +88,8 @@ function compareNullsLast(a: string | null, b: string | null): number {
 }
 
 /** Columns whose newest item comes first: Done and Inbox. */
-function newestFirst(column: BoardColumn): boolean {
-  return column === COLUMN_DONE || column === COLUMN_INBOX;
+function newestFirst(column: BoardColumn, board: BoardOrderOperations): boolean {
+  return column === board.COLUMN_DONE || column === board.COLUMN_INBOX;
 }
 
 /**
@@ -97,12 +100,14 @@ function newestFirst(column: BoardColumn): boolean {
 export function selectionOrder(
   items: ReadonlyArray<BoardItem>,
   doneOn: (identity: string) => string | null,
+  board: BoardOrderOperations,
 ): BoardItem[] {
+  const ranks = selectionRank(board);
   const index = new Map(items.map((item, i) => [item.identity, i]));
   return items.toSorted((a, b) => {
-    const rank = (SELECTION_RANK.get(a.column) ?? 9) - (SELECTION_RANK.get(b.column) ?? 9);
+    const rank = (ranks.get(a.column) ?? 9) - (ranks.get(b.column) ?? 9);
     if (rank !== 0) return rank;
-    if (newestFirst(a.column)) {
+    if (newestFirst(a.column, board)) {
       const dayA = doneOn(a.identity);
       const dayB = doneOn(b.identity);
       if (dayA !== dayB) {
@@ -134,8 +139,9 @@ export function selectBoardItems(
   items: ReadonlyArray<BoardItem>,
   cap: number,
   doneOn: (identity: string) => string | null,
+  board: BoardOrderOperations,
 ): BoardSelection {
-  const ordered = selectionOrder(items, doneOn);
+  const ordered = selectionOrder(items, doneOn, board);
   const groups = new Map<string, BoardItem[]>();
   for (const item of ordered) {
     const key = item.project ?? "";
@@ -167,6 +173,7 @@ export function selectBoardItems(
 /** The facts after an item's title (design D13.4): fixed words as they are, record text escaped. */
 function factsOf(item: BoardItem, level: BoardPageLevel, options: BoardPageOptions): string[] {
   const facts: string[] = [];
+  const { MARK_CONFLICT, MARK_LOOKS_DONE } = options.board;
   const text = escapeBoardText;
   if (level.kind === "common" && item.project !== null) facts.push(`project ${text(item.project)}`);
   const topic = item.topic === null ? null : options.topicName(item.topic);
@@ -183,7 +190,7 @@ function factsOf(item: BoardItem, level: BoardPageLevel, options: BoardPageOptio
 
 /** One item's line (design D13.4): the title, the facts, and the note link when notes are on. */
 function itemLine(item: BoardItem, level: BoardPageLevel, options: BoardPageOptions): string {
-  const box = item.column === COLUMN_DONE ? "- [x] " : "- [ ] ";
+  const box = item.column === options.board.COLUMN_DONE ? "- [x] " : "- [ ] ";
   const parts = [escapeBoardText(item.title), ...factsOf(item, level, options)];
   const link = options.noteLink?.(item.identity) ?? null;
   if (link !== null) parts.push(`[note](${link})`);
@@ -227,11 +234,12 @@ export function renderBoardPage(
     "",
   ];
   const lines: string[] = [];
-  for (const column of BOARD_COLUMNS) {
-    lines.push(`## ${options.columnLabel(column)}`, "");
-    if (column === COLUMN_DONE) lines.push(COMPLETE_MARKER, "");
+  const { board } = options;
+  for (const column of board.BOARD_COLUMNS) {
+    lines.push(`## ${board.columnLabel(column)}`, "");
+    if (column === board.COLUMN_DONE) lines.push(COMPLETE_MARKER, "");
     let items = answer.items.filter((item) => item.column === column);
-    if (newestFirst(column)) items = selectionOrder(items, options.doneOn);
+    if (newestFirst(column, board)) items = selectionOrder(items, options.doneOn, board);
     const shown = columnLines(items, level, options).map((item) => itemLine(item, level, options));
     if (shown.length > 0) lines.push(...shown, "");
   }

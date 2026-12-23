@@ -46,7 +46,7 @@ import {
   slotRec,
 } from "./fixtures/records.ts";
 import { readPulseSnapshot230 } from "./fixtures/snapshot-230-reader.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../helpers/pulse-operations.ts";
 
 const DEVICE = "dev-a";
 const HOUR = 3_600_000;

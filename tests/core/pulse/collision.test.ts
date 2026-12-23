@@ -29,7 +29,6 @@ import { refreshPulse } from "../../../src/core/pulse/snapshot.ts";
 import { runWatchTick } from "../../../src/core/pages/pulse/watch.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { VIEW_PULSE_PAGE } from "../../../src/core/view/constants.ts";
-import { renderPulsePage } from "../../../src/core/view/pulse-page.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
 import {
@@ -50,7 +49,8 @@ import { repoProject } from "./fixtures/project.ts";
 import { claimAndItem, itemRec, numberRec, ref, slotRec } from "./fixtures/records.ts";
 import { foldPulse as fold220 } from "./fixtures/fold-220/fold.ts";
 import { on } from "./fixtures/store-on.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../helpers/pulse-operations.ts";
+import { renderPulsePage } from "../../helpers/pulse-page.ts";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;

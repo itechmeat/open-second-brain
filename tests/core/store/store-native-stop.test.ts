@@ -6,21 +6,22 @@
  * rules and the content repairs. Each is refused with the error the vault
  * guard gives a page write, before its first write.
  */
+import { testBoard } from "../../helpers/board-dream.ts";
+import { OWN_STORE } from "../../helpers/own-store.ts";
+import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import type { DreamPassStep } from "../../../src/core/dream/index.ts";
 import { runBoardAction } from "../../../src/core/board/actions.ts";
 import { boardDreamPassStep } from "../../../src/core/board/dream-step.ts";
 import { configuredBoardStore } from "../../../src/core/board/read.ts";
 import { resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
 import { assertVaultIdentityForWrite } from "../../../src/core/brain/vault-identity.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { holdMigrationGate, releaseMigrationGate } from "../../../src/core/migration-gate.ts";
-import { adoptPulseGroup } from "../../../src/core/pulse/adopt.ts";
-import { pulseWrite, type PulseCaller } from "../../../src/core/pulse/handler.ts";
-import { movePulseItem } from "../../../src/core/pulse/move.ts";
+import { openPulse, type PulseCaller } from "../../../src/core/pulse/index.ts";
 import { readBackoffs } from "../../../src/core/repairs/local-state.ts";
 import { REPAIR_RULES } from "../../../src/core/repairs/registry.ts";
 import { runRepairs } from "../../../src/core/repairs/runner.ts";
@@ -31,7 +32,6 @@ import { assertStoreNativeWrite } from "../../../src/core/store/content-write-ga
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
-import { testPlace } from "../../helpers/dream-place.ts";
 import { testTopicOperations } from "../../helpers/topic-operations.ts";
 import { topicDreamPassStep } from "../../../src/core/topics/dream-topic-step.ts";
 import { LIFECYCLE_HOST } from "../../helpers/lifecycle-host.ts";
@@ -47,7 +47,9 @@ import { fixture as leaked } from "../repairs/fixtures/leaked-test-samples.ts";
 import { version } from "../repairs/fixtures/rule-subjects-follow-rules.ts";
 import { append, repairsOn } from "../repairs/helpers.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../helpers/pulse-operations.ts";
 
+const { adoptPulseGroup, movePulseItem, pulseWrite } = await openPulse().groups("call", "owner");
 const { classifyRules } = await openRules().groups("subjects");
 const { tombstone } = await openRules().lifecycle();
 
@@ -122,12 +124,12 @@ const pulseContext = () => ({
   configPath: env.configPath,
   view: PULSE_VIEW_OPERATIONS,
 });
-const pass = (step: typeof boardDreamPassStep, now: Date): unknown =>
-  step().run({
+const pass = (step: DreamPassStep, now: Date): unknown =>
+  step.run({
     summary: {},
-    opts: { now, configPath: env.configPath, place: testPlace(env.configPath) },
+    opts: { now, place: testPlace(env.configPath) },
     vault: env.vault,
-    store: configuredBoardStore(),
+    store: configuredBoardStore(OWN_STORE),
     owned: true,
     stages: {},
     queue: null,
@@ -178,11 +180,11 @@ function writers(): Array<readonly [string, () => unknown]> {
     ["pledge placement", () => act({ action: "move", id: `pledge:${slug}`, column: "doing" })],
     ["pledge close", () => act({ action: "close", id: `pledge:${slug}` })],
     ["milestone close", () => act({ action: "close", id: `milestone:${owner}/m1` })],
-    ["the board's part of a pass", () => pass(boardDreamPassStep, later)],
     [
-      "the topics' part of a pass",
-      () => pass(() => topicDreamPassStep(testTopicOperations), later),
+      "the board's part of a pass",
+      () => pass(boardDreamPassStep(testBoard(env.configPath)), later),
     ],
+    ["the topics' part of a pass", () => pass(topicDreamPassStep(testTopicOperations), later)],
     ["pulse raise", () => raise("Another?")],
     ["pulse move", () => movePulseItem(store, token, "outside", pulseContext())],
     ["pulse adopt", () => adoptPulseGroup(store, "old", "outside", pulseContext())],

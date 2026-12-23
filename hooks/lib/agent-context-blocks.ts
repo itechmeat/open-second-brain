@@ -1,3 +1,4 @@
+import { boardStoreSource } from "../../src/core/maintenance/board-store.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The hook-side glue of the session start digest's topic and pinned
@@ -44,19 +45,22 @@ import { budgetCutLine } from "../../src/core/delivery/agent-context/budget-line
 import { buildPinnedBlock } from "../../src/core/delivery/agent-context/pinned-block.ts";
 import { configuredStore } from "../../src/core/store/read/store-entities.ts";
 import { PULSE_HOOK_LOCK_BUDGET_MS } from "../../src/core/pulse/constants.ts";
-import { pulseSessionBlock } from "../../src/core/pulse/session-block.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
+import { openPulse } from "../../src/core/pulse/index.ts";
+import {
+  pulseViewOperations,
+  noteMissingPulseOperation,
+} from "../../src/core/maintenance/pulse-operations.ts";
 import { servedPulseWebAddress } from "../../src/core/pages/pulse/watch-state.ts";
 import { readTopicsOf } from "../../src/core/topics/read.ts";
-import { resolveBoardProject } from "../../src/core/board/project-resolver.ts";
 import {
   BOARD_READY_ORIGIN,
-  boardSessionBlock,
-  boardSessionStore,
+  openBoard,
   SESSION_BLOCK_MAX_CHARS,
   type SessionBoardSource,
-} from "../../src/core/board/session-block.ts";
+} from "../../src/core/board/index.ts";
+import { readGitRepositoryLayout } from "../../src/core/project-history/git/reader.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { sayMissingOperation } from "./board-session.ts";
 import type { InjectionMeter } from "./standing-block.ts";
 import { LANE_BUDGETED } from "./standing-block.ts";
 import type { InjectionLimits } from "./active-context.ts";
@@ -117,7 +121,7 @@ export async function buildAgentContextBlocks(
   const deadline = Date.now() + Math.max(0, options.remainingMs);
   const heads = await buildHeads(options);
   const pinned = buildPinned(options);
-  const board = buildBoard(options, deadline, [heads.block, pinned.block]);
+  const board = await buildBoard(options, deadline, [heads.block, pinned.block]);
   return {
     headsBlock: heads.block,
     pinnedBlock: pinned.block,
@@ -131,21 +135,25 @@ export async function buildAgentContextBlocks(
  * of their share; "" when there is none, when the session's directory is
  * no project, or when the probe or the read ends past `deadline`.
  */
-function buildBoard(
+async function buildBoard(
   options: AgentContextBlocksOptions,
   deadline: number,
   before: ReadonlyArray<string>,
-): string {
+): Promise<string> {
   try {
     const measure = options.measure ?? ((text: string) => text.length);
     const room =
       options.limits.agentRoomChars === undefined
         ? SESSION_BLOCK_MAX_CHARS
         : options.limits.agentRoomChars - before.reduce((sum, block) => sum + measure(block), 0);
-    if (room <= 0 || options.workspaceDir === null) return "";
+    if (room <= 0 || options.workspaceDir === null || options.board === null) return "";
+    const { boardSessionBlock, boardSessionStore, resolveBoardProject } = await openBoard().groups(
+      "project",
+      "session",
+    );
+    const source = await boardStoreSource(options.configPath);
     // Refusals first: below local reach, or where the board is not held, no project is resolved.
-    const store =
-      options.board === undefined ? boardSessionStore() : (options.board?.store ?? null);
+    const store = options.board === undefined ? boardSessionStore(source) : options.board.store;
     if (store === null) return "";
     const probeMs = Math.min(BOARD_SESSION_PROBE_MS, deadline - Date.now());
     if (probeMs <= 0) return "";
@@ -154,6 +162,8 @@ function buildBoard(
       reach: TRANSPORT_REACH.local,
       // The home folder as the board's tool and verb read it (`boardHomeDir`), never a project.
       homeDir: process.env[process.platform === "win32" ? "USERPROFILE" : "HOME"] || homedir(),
+      // The one member the resolver reads: the whole host record would load the session adapters.
+      boardHost: { repositoryLayout: readGitRepositoryLayout },
       timeoutMs: probeMs,
       // The key an earlier release gave is looked up in the read the block makes anyway.
       ...(board
@@ -164,12 +174,13 @@ function buildBoard(
               return [...read.fold.cards.values()].some((card) => card.project === key);
             },
           }
-        : {}),
+        : { source }),
     });
     if (project === null || Date.now() >= deadline) return "";
     const block = boardSessionBlock(options.vault, {
       project: project.key,
       now: new Date(),
+      source,
       store,
       ...(board ? { read: () => board.readOnce()?.read ?? null } : {}),
       maxChars: room,
@@ -183,7 +194,9 @@ function buildBoard(
       outsideBoundary: false,
     });
     return block;
-  } catch {
+  } catch (err) {
+    // An operation the hook left out is said, and the injection goes on.
+    sayMissingOperation(err);
     return "";
   }
 }
@@ -339,16 +352,22 @@ async function buildHeads(
  * budget in the host's measure and fenced as untrusted, or "" off the
  * store, with no group or with nothing to show. Never throws.
  */
-export function buildPulseBlock(options: {
+export async function buildPulseBlock(options: {
   readonly vault: string;
   readonly workspaceDir: string | null;
   readonly configPath?: string;
   readonly measure?: (text: string) => number;
-}): string {
-  return pulseSessionBlock({
-    ...options,
-    view: PULSE_VIEW_OPERATIONS,
-    webAddress: servedPulseWebAddress,
-    budgetMs: PULSE_HOOK_LOCK_BUDGET_MS,
-  });
+}): Promise<string> {
+  try {
+    const { pulseSessionBlock } = await openPulse().block();
+    return pulseSessionBlock({
+      ...options,
+      view: await pulseViewOperations(),
+      webAddress: servedPulseWebAddress,
+      budgetMs: PULSE_HOOK_LOCK_BUDGET_MS,
+    });
+  } catch (err) {
+    noteMissingPulseOperation("the pulse block", err);
+    return "";
+  }
 }

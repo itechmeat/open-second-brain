@@ -10,6 +10,7 @@
  */
 
 import type { TopicsViewWriterGroup } from "../../topics/index.ts";
+import type { BoardNamesGroup, BoardStoreSource } from "../../board/index.ts";
 import type { TransportReach } from "../../graph/transport-reach.ts";
 import type { SearchConfigOperations } from "../../search/index.ts";
 import type { UncertainEntry } from "../../integrity/index.ts";
@@ -47,10 +48,14 @@ export type DoctorPolicy = RuleCallerPort &
   BacklinkIndexPort &
   OrphanSessionPort &
   RulesDreamScanGroup &
-  DoctorDreamReads;
+  DoctorDreamReads &
+  DoctorBoardNames;
 
 /** What the checks of the dream owner, the dream day and the work queue call. */
 export type DoctorDreamReads = DreamDecisionReads & DreamOwnerStatusReads & DoctorViewWriterReads;
+
+/** What the check of the vault board chooses the names of its files with. */
+export type DoctorBoardNames = Pick<BoardNamesGroup, "chooseBoardFamilyNames" | "entryTaking">;
 
 /** What the check of the view writer reads the role with. */
 export type DoctorViewWriterReads = Pick<
@@ -69,6 +74,8 @@ export interface DoctorCheckContext {
   /** The policy operations the checks read from their caller. */
   readonly policy: DoctorPolicy;
   readonly vault: string;
+  /** The store whose capture health the board check reads; absent, it skips that part. */
+  readonly board?: BoardStoreSource;
   /** Wall clock for the age-based lints, so tests can pin it. */
   readonly now: Date;
   /** Resolved `_brain.yaml`, or absent when it could not be loaded. */
@@ -175,6 +182,7 @@ export interface StoreSideCheckContext extends Pick<
   | "now"
   | "dbPath"
   | "configPath"
+  | "board"
   | "readable"
   | "reach"
   | "withholdsPrivate"
@@ -184,7 +192,7 @@ export interface StoreSideCheckContext extends Pick<
 > {
   readonly vault: string | null;
   /** The operations the dream checks read from their caller. */
-  readonly policy: DoctorDreamReads;
+  readonly policy: DoctorDreamReads & DoctorBoardNames;
 }
 
 /** A check over the brain store and this machine's state, not the vault's files. */

@@ -6,7 +6,6 @@
  * quoted source lines stay in the language they were written in. Nothing
  * private reaches a page.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,6 +18,7 @@ import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedLogEvent, seedPreference, seedSetting } from "./fixtures/seed.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 const MON = Date.UTC(2026, 10, 2, 9, 0, 0); // Monday of ISO week 45
 const DAY = 86_400_000;
@@ -59,7 +59,8 @@ function render(): void {
   for (let i = 0; i < 2; i++) {
     clock += 1000;
     runViewPass(a, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
       rules: VIEW_RULES,
       topics: VIEW_TOPICS,
       target: m.view("dev-a"),
@@ -272,7 +273,8 @@ describe("view pages", () => {
     seed();
     claimViewWriter(a, { agent: "t", now });
     runViewPass(a, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
       rules: VIEW_RULES,
       topics: VIEW_TOPICS,
       target: null,
@@ -282,7 +284,8 @@ describe("view pages", () => {
     });
     expect(
       runViewPass(a, {
-        pulse: PULSE_VIEW_OPERATIONS,
+        pulse: VIEW_PULSE,
+        board: VIEW_BOARD,
         rules: VIEW_RULES,
         topics: VIEW_TOPICS,
         target: null,

@@ -28,7 +28,6 @@ import {
   atomicWriteText,
   ViewPageWriteError,
 } from "../../../src/core/fs-atomic.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { CreateNoteError, NOTE_LIFECYCLE_ACTION } from "../../../src/core/paths/index.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
@@ -50,6 +49,7 @@ import { partitionRecords, switchDevice } from "../brain/store-only/fixtures.ts"
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { seedLogEvent, seedPreference } from "./fixtures/seed.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 const { isInViewFolder } = await openRules().gates();
 
@@ -105,7 +105,8 @@ afterEach(() => {
 function pass() {
   clock += 1000;
   return runViewPass(openStore({ root: env.storeRoot, device: "dev-a" }), {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
     rules: VIEW_RULES,
     topics: VIEW_TOPICS,
     target: env.vault,

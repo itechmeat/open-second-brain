@@ -18,6 +18,7 @@ import {
   pulsePageFile,
   pulsePageLocation,
   refreshPulsePage,
+  renderPulsePage,
 } from "../../../src/core/view/pulse-page.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
 import { openTopics } from "../../../src/core/topics/index.ts";
@@ -73,7 +74,65 @@ const SHOW = await openTopics().groups("pages", "show");
 
 const PORTS: Loose = { ...VIEW_PORTS, boardPage: STEP };
 
-const PULSE = ["renderPage", "refreshPage", "servedAddress", "outdatedServers"];
+/** What the text of the pulse page takes from the board. */
+const PAGE_TEXT = [
+  "orderPulseGroups",
+  "pulseDetailsBlocks",
+  "pulseReplaces",
+  "pulseSections",
+  "pulseShownDeadline",
+  "pulseShownName",
+  "pulseShownStale",
+  "pulseTally",
+  "pulseTokenMarks",
+  "PULSE_LINE_BREAK_CHARS",
+  "PULSE_OUTSIDE_GROUP",
+  "PULSE_OUTSIDE_ID",
+  "PULSE_PAGE_LOCK",
+  "PULSE_STATE_DIR",
+  "PULSE_STRINGS",
+];
+const PULSE = [
+  "renderPage",
+  "refreshPage",
+  "viewWriterOf",
+  "servedAddress",
+  "outdatedServers",
+  "foldPulse",
+  "isPulseRecordKind",
+  "isPulseV2RecordKind",
+  "readPulseSnapshot",
+  "refreshPulse",
+  "requirePulseViewOperations",
+  ...PAGE_TEXT,
+];
+const PULSE_HOST = [
+  "alive",
+  "pulseCommand",
+  "pulseCommandTimeoutMs",
+  "pulseCommandWindowMs",
+  "pulseCommandDefaultsMs",
+];
+const BOARD = [
+  "BOARD_COLUMNS",
+  "COLUMN_DOING",
+  "COLUMN_DONE",
+  "COLUMN_INBOX",
+  "COLUMN_TODO",
+  "COLUMN_WAITING",
+  "MARK_CONFLICT",
+  "MARK_LOOKS_DONE",
+  "boardFamilyNames",
+  "boardItemKey",
+  "boardNoteName",
+  "buildBoard",
+  "chooseBoardFamilyNames",
+  "columnLabel",
+  "entryTaking",
+  "isBoardNoteName",
+  "isProjectPageFileName",
+  "projectPageName",
+];
 const RULES = ["PERSON_FACETS", "foldRuleSubjects", "heldBackFromAboutMe"];
 const TOPIC_PAGE = [
   "heldRecordCounts",
@@ -105,7 +164,11 @@ const PASS = [
   "pulse.launch",
   "pulse.launch.o2bCommand",
   "pulse.launch.spawnSelfDetached",
+  "pulse.host",
+  ...PULSE_HOST.map((m) => `pulse.host.${m}`),
   ...PULSE.map((m) => `pulse.${m}`),
+  "board",
+  ...BOARD.map((m) => `board.${m}`),
   "rules",
   ...RULES.map((m) => `rules.${m}`),
   "topics",
@@ -205,13 +268,18 @@ const ENTRIES: Record<string, Entry> = {
   },
   refreshPulsePage: {
     ports: PULSE_PAGE_PORTS as unknown as Loose,
-    members: [...PAGE, ...FOLDER],
+    members: [...PAGE, ...FOLDER, ...PAGE_TEXT],
     // Not the writer: the early return comes after the check.
     run: (p) => refreshPulsePage(UNREAD, { viewWriter: false, current: () => null }, p as never),
   },
+  renderPulsePage: {
+    ports: PULSE_PAGE_PORTS as unknown as Loose,
+    members: PAGE_TEXT,
+    run: (p) => renderPulsePage({} as never, p as never),
+  },
   passPulsePage: {
     ports: PULSE_PAGE_PORTS as unknown as Loose,
-    members: PAGE,
+    members: [...PAGE, ...PAGE_TEXT],
     run: (p) =>
       passPulsePage(UNREAD, env.view, null as never, new Map() as never, () => null, p as never),
   },
@@ -229,12 +297,13 @@ for (const [entry, { ports, members, run }] of Object.entries(ENTRIES)) {
     expect(refused).toBeInstanceOf(TypeError);
     expect((refused as Error).message).toStartWith(entry);
     expect(isMissingOperation(refused)).toBe(true);
-    const records = ["pulse", "rules", "topics", "role", "host", "steps"];
+    const records = ["pulse", "board", "rules", "topics", "role", "host", "steps"];
+    // The host record is asked for its members, so its first one is named.
     const absent = records.includes(path)
-      ? path === "pulse"
-        ? "pulse view operations"
-        : "operations from the caller"
-      : path.split(".").at(-1)!;
+      ? "operations from the caller"
+      : path === "pulse.host"
+        ? "alive"
+        : path.split(".").at(-1)!;
     expect((refused as Error).message).toContain(absent);
     expect(tree(env.parent)).toEqual(before);
   });

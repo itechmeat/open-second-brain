@@ -50,6 +50,12 @@ export interface ViewTopicPageGroup extends Pick<
   "runTopicShowWithPage"
 > {}
 
+/** The page of the pulse board: its text, its refresh, and where it lies. */
+export interface ViewPulsePageGroup extends Pick<
+  typeof import("./pulse-page.ts"),
+  "pulsePageFile" | "pulsePageLocation" | "refreshPulsePage" | "renderPulsePage"
+> {}
+
 /** The groups of the handle by name. */
 export interface ViewGroups {
   readonly pass: ViewPassGroup;
@@ -59,6 +65,7 @@ export interface ViewGroups {
   readonly recover: ViewRecoverGroup;
   readonly accept: ViewAcceptGroup;
   readonly topicPage: ViewTopicPageGroup;
+  readonly pulsePage: ViewPulsePageGroup;
 }
 
 /** The name of a group. */
@@ -135,6 +142,15 @@ export function openView(): ViewHandle {
       const topicShow = await import("./topic-show.ts");
       return {
         runTopicShowWithPage: topicShow.runTopicShowWithPage,
+      };
+    },
+    async pulsePage(): Promise<ViewPulsePageGroup> {
+      const pulsePage = await import("./pulse-page.ts");
+      return {
+        pulsePageFile: pulsePage.pulsePageFile,
+        pulsePageLocation: pulsePage.pulsePageLocation,
+        refreshPulsePage: pulsePage.refreshPulsePage,
+        renderPulsePage: pulsePage.renderPulsePage,
       };
     },
     async groups<K extends ViewGroupName>(...names: ReadonlyArray<K>): Promise<ViewGroupsOf<K>> {

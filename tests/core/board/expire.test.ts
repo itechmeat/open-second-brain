@@ -10,6 +10,8 @@ import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:tes
 import { chmodSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { CARD_EXPIRE_KIND, RULE_EXPIRY, BOARD_STREAM } from "../../../src/core/board/constants.ts";
 import { expireInbox } from "../../../src/core/board/expire.ts";
 import * as boardRead from "../../../src/core/board/read.ts";
@@ -38,7 +40,7 @@ function setup(prefix: string): StoreEnv {
 }
 
 function cardOf(e: StoreEnv, identity: string) {
-  const read = readBoardFold(e.vault);
+  const read = readBoardFold(e.vault, { source: OWN_STORE });
   if ("refused" in read) throw new Error("refused");
   return [...read.fold.cards.values()].find((c) => c.identity === identity)!;
 }
@@ -67,7 +69,7 @@ function twoCards(e: StoreEnv) {
 /** Run the expiry at `nowMs`, the clock set there first. */
 function expireAt(e: StoreEnv, nowMs: number) {
   setSystemTime(new Date(nowMs));
-  return expireInbox(e.vault, nowMs);
+  return expireInbox(e.vault, nowMs, { source: OWN_STORE, boardHost: BOARD_HOST });
 }
 
 describe("expireInbox (8.3, design D7.4)", () => {
@@ -166,7 +168,9 @@ describe("expireInbox (8.3, design D7.4)", () => {
     // a read that failed and was caught would answer the same, so the read is watched.
     const read = spyOn(boardRead, "readBoardRecords");
     try {
-      expect(expireInbox(env.vault, Date.now())).toEqual({
+      expect(
+        expireInbox(env.vault, Date.now(), { source: OWN_STORE, boardHost: BOARD_HOST }),
+      ).toEqual({
         expired: [],
         deferred: [],
         refused: "needs-private",
@@ -201,7 +205,10 @@ describe("expireInbox answers what the fold applied", () => {
     setSystemTime();
     clockForward(e.storeRoot, Date.now());
     const before = expiries(e).length;
-    const answer = expireInbox(e.vault, created + 93 * DAY);
+    const answer = expireInbox(e.vault, created + 93 * DAY, {
+      source: OWN_STORE,
+      boardHost: BOARD_HOST,
+    });
     // Written out, not computed from the state (lead ruling 11 on the review of WP10).
     expect(answer.expired).toEqual([]);
     expect(cardOf(e, inbox).state).toBe("inbox");
@@ -225,7 +232,10 @@ describe("expireInbox answers what the fold applied", () => {
     });
     let answer: ReturnType<typeof expireInbox>;
     try {
-      answer = expireInbox(e.vault, last + 31 * DAY + 1);
+      answer = expireInbox(e.vault, last + 31 * DAY + 1, {
+        source: OWN_STORE,
+        boardHost: BOARD_HOST,
+      });
     } finally {
       append.mockRestore();
     }

@@ -278,7 +278,7 @@ A view folder inside the brain tree of the vault or inside the store SHALL be re
 
 ### Requirement: A frozen vault takes no edit
 
-While a vault is frozen or a migration holds it, no pass and no acceptance SHALL store an edit of a page, on a machine that has switched to the store and on one that has not; a gate left over on a switched machine holds nothing. The edited page SHALL stay as the owner left it, except where `view-edit-authority` has it kept for recovery and rendered back. Under a held gate a pass SHALL change no vault file other than pages of the view.
+While a vault is frozen or a migration holds it, no pass and no acceptance SHALL store an edit of a page, on a machine that has switched to the store and on one that has not; a gate left over on a switched machine holds back no edit of a page in a view folder outside the vault. The edited page SHALL stay as the owner left it, except where `view-edit-authority` has it kept for recovery and rendered back. A pass into a view folder inside a vault whose gate is held SHALL be refused with the gate's own message before it writes anything, on both kinds of machine, and SHALL render after the gate is released; a pass into a folder outside that vault SHALL change no file of the vault.
 
 #### Scenario: An edit on a machine that has not switched
 
@@ -298,7 +298,12 @@ While a vault is frozen or a migration holds it, no pass and no acceptance SHALL
 #### Scenario: The migration gate is held
 
 - **WHEN** a pass runs while another process holds the migration gate, with a view folder inside the vault
-- **THEN** the pages are written, and no other file of the vault changes
+- **THEN** it is refused, no file of the vault changes, and the first pass after the gate renders the view
+
+#### Scenario: The migration gate is held and the view folder lies elsewhere
+
+- **WHEN** a pass without an edit runs while the gate is held, with a view folder outside the vault
+- **THEN** the pages are written, and no file of the vault changes
 
 #### Scenario: A pass without an edit
 

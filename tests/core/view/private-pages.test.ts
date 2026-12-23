@@ -16,7 +16,6 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { PULSE_STREAM } from "../../../src/core/pulse/constants.ts";
 import { parseHlc } from "../../../src/core/store-engine/index.ts";
 import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
@@ -48,7 +47,7 @@ function holding(dir: string): string[] {
 function putBoard(b: BoardBed, records: ReadonlyArray<StoreRecord>): void {
   for (const record of records) {
     const month = new Date(parseHlc(record.hlc)!.physical).toISOString().slice(0, 7);
-    const dir = join(partitionDir(b.a.root, "shared"), PULSE_STREAM, record.device);
+    const dir = join(partitionDir(b.a.root, "shared"), "pulse", record.device);
     mkdirSync(dir, { recursive: true });
     appendFileSync(join(dir, `${month}.jsonl`), `${JSON.stringify(record)}\n`);
   }

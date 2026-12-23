@@ -29,7 +29,7 @@
  *     card whose session's logs the pass was handed (`BoardDreamReads`,
  *     read before the pass by `readBoardDreamLogs`: every log of this
  *     machine that names the session) is looked for in every turn of every
- *     one of them through the intake's own check (`checkCaptureQuote`: the least
+ *     one of them through the intake's own check (`checkTurnsQuote`: the least
  *     size, one contiguous span, the role, an inserted, delegated or tool
  *     turn, a board identity). A found quote writes nothing and stays the
  *     relayed entry it is: it cannot promote a card. A card with a quote
@@ -72,14 +72,19 @@ import type {
   DreamPlace,
   DreamRunSummary,
 } from "../dream/index.ts";
-import { fenceUntrustedContent } from "../brain/policy/untrusted-source.ts";
+import { fenceUntrustedContent } from "../text/index.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../graph/transport-reach.ts";
+import {
+  MissingOperationError,
+  requireBoardHost,
+  requirePolicyOperations,
+  type BoardHost,
+} from "../paths/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { DAY_MS } from "../store/constants.ts";
 import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { readViewWriter } from "../topics/writer-state.ts";
-import { withDreamPassLock } from "../dream/owner/owner.ts";
+import type { TopicsGroupsOf } from "../topics/index.ts";
 export type { BoardDreamReads, BoardSessionLogs, BoardSessionRead } from "../dream/index.ts";
 import { readLocal, type LocalRead } from "./action-writes.ts";
 import {
@@ -91,15 +96,30 @@ import {
   PROPOSAL_QUIET,
   STATE_DEFERRED,
 } from "./constants.ts";
-import { offerSessionLogs } from "./board-candidates-operation.ts";
+import { offerSessionLogs, OFFER_DREAM } from "./board-candidates-operation.ts";
+import {
+  BOARD_TOPIC_READS,
+  requireBoardDream,
+  type BoardDreamFunctions,
+  type BoardTopicReads,
+} from "./board-item-spec.ts";
 import { offerBoardQuestions } from "./board-questions-operations.ts";
-// The board's dream work operations are registered for the pass that applies their answers.
-import "./dream-operations.ts";
 import { expireInbox } from "./expire.ts";
 import { quietQuestionOpen } from "./fold.ts";
 import type { BoardCard, BoardFold } from "./fold-types.ts";
-import { checkCaptureQuote } from "./intake.ts";
-import { boardCaptureOn, boardHeld, boardShardsUnread, configuredBoardStore } from "./read.ts";
+import { checkTurnsQuote } from "./intake.ts";
+import {
+  boardCaptureOn,
+  boardHeld,
+  boardShardsUnread,
+  boardStoreOf,
+  boardTopicFoldOf,
+  configuredBoardStore,
+  requireBoardStoreChoice,
+  requireBoardStoreSource,
+  type BoardStoreChoice,
+  type BoardStoreSource,
+} from "./read.ts";
 import { readScanLedger } from "./scan-ledger.ts";
 import { boardTitleLine, type SessionBoard } from "./session-block.ts";
 import { boardQuietDays, raiseDueTriggers } from "./triggers.ts";
@@ -157,6 +177,32 @@ export interface BoardDreamContext {
   readonly owned: boolean;
   /** The session logs read before the pass; absent when none were read. */
   readonly reads?: BoardDreamReads;
+  /** The host the entry of the pass supplies. */
+  readonly boardHost: BoardHost;
+  /** The functions of the pass, from its entry. */
+  readonly dream: Pick<BoardDreamFunctions, (typeof OFFER_DREAM)[number]>;
+  /** What the step reads of the topics, from the entry of the pass. */
+  readonly topics: BoardDreamTopics;
+}
+
+/** What a pass reads of the topics: their fold, their read and the role of the view writer. */
+export type BoardDreamTopics = BoardTopicReads &
+  Pick<TopicsGroupsOf<"viewWriter">, "readViewWriter">;
+
+const DREAM_TOPICS = Object.freeze([
+  ...BOARD_TOPIC_READS,
+  "readViewWriter",
+] as const satisfies ReadonlyArray<keyof BoardDreamTopics>);
+
+/**
+ * What the entry of a pass hands the board: the host, the store of its one
+ * configuration, and the functions of the pass, loaded before it starts.
+ */
+export interface BoardDreamInputs {
+  readonly boardHost: BoardHost;
+  readonly source: BoardStoreSource;
+  readonly dream: BoardDreamFunctions;
+  readonly topics: BoardDreamTopics;
 }
 
 export interface BoardDreamStepResult {
@@ -254,7 +300,7 @@ function relayedWrites(local: LocalRead, reads: BoardDreamReads): BoardWrite[] {
         return log.turns.some(
           (turn) =>
             "quote" in
-            checkCaptureQuote(
+            checkTurnsQuote(
               { quote: entry.quote, turn: turn.index, role: entry.role },
               source,
               "queue",
@@ -274,38 +320,60 @@ function relayedWrites(local: LocalRead, reads: BoardDreamReads): BoardWrite[] {
 }
 
 /** Whether this device is the view writer (an unbound brain raises triggers only there). */
-function viewWriterHere(store: StoreHandle): boolean {
+function viewWriterHere(
+  store: StoreHandle,
+  readViewWriter: BoardDreamTopics["readViewWriter"],
+): boolean {
   return readViewWriter(store).writer === store.device;
+}
+
+/** What the step asks of the host. */
+const STEP_HOST = Object.freeze(["agentName"] as const);
+
+/** What the step asks of its caller, checked by name before anything is read. */
+function requireStepInputs(inputs: BoardDreamInputs, operation: string): BoardDreamInputs {
+  requireBoardHost(inputs.boardHost, operation, STEP_HOST);
+  requireBoardStoreSource(inputs.source, operation, ["look"]);
+  requireBoardDream(inputs.dream, operation, [...OFFER_DREAM, "withDreamPassLock"]);
+  requirePolicyOperations(inputs.topics, DREAM_TOPICS, operation);
+  return inputs;
 }
 
 /** Run the board's step in the dream pass (see the module docblock). */
 export function runBoardDreamStep(context: BoardDreamContext): BoardDreamStepResult {
-  const { vault, store, nowMs } = context;
+  const boardHost = requireBoardHost(context.boardHost, "runBoardDreamStep", STEP_HOST);
+  const dream = requireBoardDream(context.dream, "runBoardDreamStep", OFFER_DREAM);
+  const { vault, store, nowMs, topics } = context;
+  requirePolicyOperations(topics, DREAM_TOPICS, "runBoardDreamStep");
+  const { foldTopics } = topics;
+  const target = { store, configPath: context.place.configPath, foldTopics };
   const warnings: Array<{ code: string; message: string }> = [];
   const guard = (part: BoardStepPart, run: () => void): void => {
     try {
       run();
-    } catch {
+    } catch (err) {
+      // An operation the caller left out is a defect of the composition, never a failed part.
+      if (err instanceof MissingOperationError) throw err;
       warnings.push(failed(part));
     }
   };
   const reads = context.reads?.storeId === store.storeId ? context.reads : undefined;
   const propose = (writes: BoardWrite[]): void => {
     if (writes.length === 0) return;
-    const written = writeBoardRecords(vault, writes, { channel: "queue", store });
+    const written = writeBoardRecords(vault, writes, { channel: "queue", ...target, boardHost });
     if ("refused" in written) throw new Error("refused");
   };
   guard("expiry", () => {
-    const answer = expireInbox(vault, nowMs, { store });
+    const answer = expireInbox(vault, nowMs, { ...target, boardHost });
     if (answer.refused !== null) throw new Error("refused");
   });
   guard("quiet", () => {
-    const local = readLocal(store);
+    const local = readLocal(store, foldTopics);
     if (local.incomplete.length === 0) propose(quietWrites(local, store, nowMs));
   });
   guard("triggers", () => {
-    if (vault === null || !(context.owned || viewWriterHere(store))) return;
-    const answer = raiseDueTriggers(vault, nowMs, { store });
+    if (vault === null || !(context.owned || viewWriterHere(store, topics.readViewWriter))) return;
+    const answer = raiseDueTriggers(vault, nowMs, target);
     if ("refused" in answer) throw new Error("refused");
     if ("withheld" in answer) {
       warnings.push({
@@ -316,7 +384,7 @@ export function runBoardDreamStep(context: BoardDreamContext): BoardDreamStepRes
   });
   guard("relayed-quotes", () => {
     if (reads === undefined) return;
-    const local = readLocal(store);
+    const local = readLocal(store, foldTopics);
     if (local.incomplete.length === 0) propose(relayedWrites(local, reads));
   });
   let offeredLogs = 0;
@@ -338,6 +406,8 @@ export function runBoardDreamStep(context: BoardDreamContext): BoardDreamStepRes
         vault,
         place: context.place,
         store,
+        dream,
+        topics,
         logs: reads.logs ?? [],
         ...(reads.pointed !== undefined ? { pointed: reads.pointed } : {}),
       }).warnings,
@@ -345,7 +415,7 @@ export function runBoardDreamStep(context: BoardDreamContext): BoardDreamStepRes
   });
   // The closed questions about the cards that exist (WP14 14.1e): on the dream owner's device only.
   guard("questions", () => {
-    if (context.owned) offerBoardQuestions({ vault, place: context.place, store });
+    if (context.owned) offerBoardQuestions({ vault, place: context.place, store, dream, topics });
   });
   return { warnings, offeredLogs, withheldLogs, ...(captureOff ? { captureOff: true } : {}) };
 }
@@ -401,14 +471,16 @@ export function withBoardPass(
   vault: string | null,
   store: StoreHandle | null,
   owned: boolean,
+  inputs: BoardDreamInputs,
 ): DreamRunSummary {
+  const { boardHost, source, dream, topics } = requireStepInputs(inputs, "withBoardPass");
   if (opts.dryRun === true) return summary;
   // A freeze or a migration that began since the pass did stops it here, by
   // name: the catch below is for a store or a lock, never for a refusal.
   assertStoreNativeWrite({ vault, configPath: opts.place.configPath });
   try {
     if (privateWithheld()) return summary;
-    const board = store ?? configuredBoardStore(opts.place.configPath);
+    const board = store ?? configuredBoardStore(source);
     if (board === null || !boardHeld(board)) return summary;
     const run = (): DreamRunSummary => {
       const reads = opts.boardReads;
@@ -418,6 +490,9 @@ export function withBoardPass(
         store: board,
         nowMs: (opts.now ?? new Date()).getTime(),
         owned: store !== null && owned,
+        boardHost,
+        dream,
+        topics,
         ...(reads !== undefined ? { reads } : {}),
       });
       return {
@@ -425,8 +500,9 @@ export function withBoardPass(
         board: boardOutcome(result, reads !== undefined && reads.storeId === board.storeId),
       };
     };
-    return store !== null ? run() : withDreamPassLock(board, run);
-  } catch {
+    return store !== null ? run() : dream.withDreamPassLock(board, run);
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     // A store that cannot be opened, or the pass lock held past its wait:
     // no board part this pass.
     return summary;
@@ -484,17 +560,17 @@ export function quietCardQuestions(
   options: {
     readonly reach?: TransportReach;
     readonly now: Date;
-    readonly store?: StoreHandle;
     readonly board?: SessionBoard;
-  },
+  } & BoardStoreChoice,
 ): QuietQuestion[] {
   void vault;
+  requireBoardStoreChoice(options, "quietCardQuestions");
   if (options.reach !== TRANSPORT_REACH.local || privateWithheld()) return [];
-  const store = options.board?.store ?? options.store ?? configuredBoardStore();
+  const store = options.board?.store ?? boardStoreOf(options);
   if (store === null || !boardHeld(store)) return [];
   const { fold, incomplete } =
     options.board === undefined
-      ? readLocal(store)
+      ? readLocal(store, boardTopicFoldOf(options))
       : {
           fold: options.board.read.fold,
           incomplete: boardShardsUnread(options.board.read.unreadable),
@@ -575,11 +651,16 @@ export function renderQuietQuestions(
   ].join("\n");
 }
 
-/** The board step of the pass list. */
-export function boardDreamPassStep(): DreamPassStep {
+/**
+ * The board step of the pass list. What it asks of its caller is checked
+ * here, before a pass starts, so a missing operation never reads as a pass
+ * with no board.
+ */
+export function boardDreamPassStep(inputs: BoardDreamInputs): DreamPassStep {
+  requireStepInputs(inputs, "boardDreamPassStep");
   return {
     name: "board",
     run: ({ summary, opts, vault, store, owned }) =>
-      withBoardPass(summary, opts, vault, store, owned),
+      withBoardPass(summary, opts, vault, store, owned, inputs),
   };
 }

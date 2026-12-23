@@ -6,7 +6,6 @@
  * brings them back.
  */
 
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -26,6 +25,7 @@ import { makeMachines, type Machines } from "../view/fixtures/machines.ts";
 import { fixture } from "./fixtures/leaked-test-samples.ts";
 import { repairsOn } from "./helpers.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 const CLOCK = "2026-08-22T10:00:00Z";
 const DAY = 86_400_000;
@@ -96,7 +96,8 @@ function render(now: number) {
   claimViewWriter(a, { agent: "t", now: () => now });
   for (let i = 0; i < 2; i++) {
     runViewPass(a, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
       rules: VIEW_RULES,
       topics: VIEW_TOPICS,
       target: m.view("dev-a"),
@@ -117,7 +118,8 @@ test("the quarantine takes the samples off the pages and the board, and the undo
   const now = Date.now();
   render(now);
   expect(pageText("history/2026-W34.md")).toContain("Vector index storage location");
-  const sources = () => vaultProjectedSources(null, a, () => true).obligations.map((o) => o.slug);
+  const sources = () =>
+    vaultProjectedSources(null, a, () => true, undefined).obligations.map((o) => o.slug);
   expect(sources()).toContain("review-decision-vector-index-storage-location");
 
   const report = runRepairs({ store: a, rules: [leakedTestSamplesRule] });

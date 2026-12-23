@@ -71,7 +71,7 @@ export function pulseMarkSeen(
   ctx: PulseSeenContext,
   mark: PulseSeenMark,
 ): PulseSeenAnswer {
-  requirePulseViewOperations(ctx.view, "pulseMarkSeen");
+  requirePulseViewOperations(ctx.view, "pulseMarkSeen", { host: ["agentName"] });
   if (!settingsWriteTo(store, ctx)) {
     return {
       kind: "not-on-store",

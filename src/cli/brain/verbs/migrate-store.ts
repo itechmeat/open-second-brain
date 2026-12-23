@@ -24,8 +24,9 @@
  */
 
 import {
-  PULSE_VIEW_OPERATIONS,
   VIEW_PASS_HOST,
+  viewRenderBoard,
+  viewRenderPulse,
 } from "../../../core/maintenance/pulse-operations.ts";
 import type { SearchGroupsOf } from "../../../core/search/index.ts";
 import { PERMISSIONS_DOCUMENT_REL } from "../../../core/brain/policy/permissions/document.ts";
@@ -69,9 +70,8 @@ import {
 import { collectBetweenSteps } from "../../../core/runtime/collect-garbage.ts";
 import { runAutoTransition } from "../../../core/store-migration/auto-transition.ts";
 
-/** What an automatic pass of the human view takes beside the rule operations. */
+/** What an automatic pass of the human view takes beside the operations of the other modules. */
 const VIEW_PORTS = {
-  pulse: PULSE_VIEW_OPERATIONS,
   host: VIEW_PASS_HOST,
   steps: { importLateWrites: runAutoTransition, collectGarbage: collectBetweenSteps },
 };
@@ -569,7 +569,9 @@ async function afterSwitch(
 ): Promise<void> {
   // The board page step is loaded before the first pass, which renders
   // synchronously; the pass itself loads nothing.
-  const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(configPath);
+  const pulse = await viewRenderPulse();
+  const board = await viewRenderBoard();
+  const boardPage = await pulse.boardPage.load(configPath);
   const rules = await (await import("../../../core/rules/index.ts")).openRules().personRules();
   const topics = await (
     await import("../../../core/topics/index.ts")
@@ -581,6 +583,8 @@ async function afterSwitch(
     try {
       const result = pages.runAutoViewPass({
         ...VIEW_PORTS,
+        pulse,
+        board,
         rules,
         topics,
         trigger: "worker",

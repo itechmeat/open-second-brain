@@ -1,5 +1,6 @@
 {"rule":"D1","file":"src/cli/bootstrap/run.ts","target":"src/core/brain/secrets/token-store.ts"}
 {"rule":"D1","file":"src/cli/bootstrap/token-cli.ts","target":"src/core/brain/secrets/token-store.ts"}
+{"rule":"D1","file":"src/cli/brain/help-text.ts","target":"src/core/pulse/constants.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/actions.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/agent-diff.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/agent-diff.ts","target":"src/core/rules/preference.ts"}
@@ -65,6 +66,7 @@
 {"rule":"D1","file":"src/cli/dispatch.ts","target":"src/core/brain/secrets/secret-ref.ts"}
 {"rule":"D1","file":"src/cli/dispatch.ts","target":"src/core/brain/secrets/secret-resolver.ts"}
 {"rule":"D1","file":"src/cli/dispatch.ts","target":"src/core/rules/scoped-rules.ts"}
+{"rule":"D1","file":"src/cli/install/pulse-watch-unit.ts","target":"src/core/pulse/handler.ts"}
 {"rule":"D1","file":"src/cli/onboarding.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/cli/search/outcome-render.ts","target":"src/core/decision-model/answerable.ts"}
 {"rule":"D1","file":"src/cli/search/verbs/check.ts","target":"src/core/brain/policy/signals/codes.ts"}
@@ -72,6 +74,7 @@
 {"rule":"D1","file":"src/cli/search/verbs/rerank-eval.ts","target":"src/core/decision-model/diagnostics.ts"}
 {"rule":"D1","file":"src/cli/store-migration-host.ts","target":"src/core/dream/owner/owner.ts"}
 {"rule":"D1","file":"src/cli/store-migration-host.ts","target":"src/core/view/writer.ts"}
+{"rule":"D1","file":"src/cli/store-partition.ts","target":"src/core/board/departure.ts"}
 {"rule":"D1","file":"src/cli/store-partition.ts","target":"src/core/rules/compiled-digest-path.ts"}
 {"rule":"D1","file":"src/cli/store-path.ts","target":"src/core/brain/policy/signals/check-codes.ts"}
 {"rule":"D1","file":"src/cli/store.ts","target":"src/core/view/writer.ts"}

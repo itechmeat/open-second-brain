@@ -18,7 +18,7 @@ import type { TestStore } from "../../helpers/test-store.ts";
 import { raiseOn, recordsOn } from "./fixtures/machines.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { enterMachine, watchedMachine } from "./fixtures/watch.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../helpers/pulse-operations.ts";
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];

@@ -8,7 +8,6 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * switched to the store (the pages imported by the migration) and on one
  * that has not (the pages its dual write kept in the store).
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -40,6 +39,7 @@ import {
 import { capitalised, ideographs, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
 import { runTopicShowWithPage } from "../../helpers/view-topics.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -69,7 +69,8 @@ function machineWithOldDecisions(layout: Layout): Machine {
 /** One render pass of the view writer. */
 function render(a: Machine): void {
   const report = runViewPass(a.store(), {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
     rules: VIEW_RULES,
     topics: VIEW_TOPICS,
     target: join(fleet!.parent, "view"),

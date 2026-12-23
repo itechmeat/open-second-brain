@@ -114,6 +114,7 @@ import { ruleSubjectsCheck } from "./rule-subjects-check.ts";
 import { repairsCheck } from "./repairs-check.ts";
 import { requireDreamScanOperations } from "../../dream/dream-scan.ts";
 import { requireDecisionReads } from "../../dream/queue/status-view.ts";
+import { requireBoardNames } from "./board-check.ts";
 import { requireViewWriterReads } from "./view-writer-check.ts";
 import { dreamOwnerCheck } from "./dream-owner-check.ts";
 import { dreamQueueCheck } from "./dream-queue-check.ts";
@@ -749,6 +750,7 @@ function runArchivedTreePass(
     config,
     dbPath: opts.dbPath,
     configPath: opts.configPath,
+    ...(opts.board !== undefined ? { board: opts.board } : {}),
     env: opts.env,
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(opts.reach !== undefined ? { reach: opts.reach } : {}),
@@ -915,6 +917,7 @@ function resolveContext(
     config,
     dbPath: opts.dbPath,
     configPath: opts.configPath,
+    ...(opts.board !== undefined ? { board: opts.board } : {}),
     env: opts.env,
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(opts.reach !== undefined ? { reach: opts.reach } : {}),
@@ -990,6 +993,7 @@ export function requireDoctorPolicy(policy: DoctorPolicy, consumer: string): voi
   requireDreamScanOperations(policy, consumer);
   requireDecisionReads(policy, consumer);
   requireViewWriterReads(policy, consumer);
+  requireBoardNames(policy, consumer);
   requirePolicyOperations(policy, ["loadBrainConfig"], consumer);
   if (typeof policy.ORPHAN_SESSION_SITE !== "string") {
     throw new TypeError(

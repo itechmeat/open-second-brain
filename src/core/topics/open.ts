@@ -54,6 +54,18 @@ export interface TopicsWorkGroup extends Pick<
 /** The group `fold`: the fold of topic records, for a synchronous caller that reads them itself. */
 export interface TopicsFoldGroup extends Pick<typeof import("./fold.ts"), "foldTopics"> {}
 
+/** The group `reads`: the topics of a store, for a synchronous caller. */
+export interface TopicsReadsGroup extends Pick<
+  typeof import("./read.ts"),
+  "readTopics" | "readTopicsOf"
+> {}
+
+/** The group `writes`: what a caller that completes a milestone writes and is refused with. */
+export interface TopicsWritesGroup
+  extends
+    Pick<typeof import("./records.ts"), "topicBodyRejection">,
+    Pick<typeof import("./write.ts"), "topicsUnreadable" | "writeTopicEvents"> {}
+
 /** The group `pages`: what a rendered page reads of the topics, and the check of a record an edit makes. */
 export interface TopicsPagesGroup
   extends
@@ -96,6 +108,8 @@ export interface TopicsGroups {
   readonly fold: TopicsFoldGroup;
   readonly pages: TopicsPagesGroup;
   readonly show: TopicsShowGroup;
+  readonly reads: TopicsReadsGroup;
+  readonly writes: TopicsWritesGroup;
   readonly viewWriter: TopicsViewWriterGroup;
 }
 
@@ -120,6 +134,8 @@ export interface TopicsHandle {
   fold(): Promise<TopicsFoldGroup>;
   pages(): Promise<TopicsPagesGroup>;
   show(): Promise<TopicsShowGroup>;
+  reads(): Promise<TopicsReadsGroup>;
+  writes(): Promise<TopicsWritesGroup>;
   viewWriter(): Promise<TopicsViewWriterGroup>;
   /** Load the named groups together and return their members in one object. */
   groups<K extends TopicsGroupName>(...names: ReadonlyArray<K>): Promise<TopicsGroupsOf<K>>;
@@ -217,6 +233,21 @@ export function openTopics(): TopicsHandle {
       const actions = await import("./actions.ts");
       return {
         runTopicShow: actions.runTopicShow,
+      };
+    },
+    async reads(): Promise<TopicsReadsGroup> {
+      const read = await import("./read.ts");
+      return {
+        readTopics: read.readTopics,
+        readTopicsOf: read.readTopicsOf,
+      };
+    },
+    async writes(): Promise<TopicsWritesGroup> {
+      const [records, write] = await Promise.all([import("./records.ts"), import("./write.ts")]);
+      return {
+        topicBodyRejection: records.topicBodyRejection,
+        topicsUnreadable: write.topicsUnreadable,
+        writeTopicEvents: write.writeTopicEvents,
       };
     },
     async viewWriter(): Promise<TopicsViewWriterGroup> {

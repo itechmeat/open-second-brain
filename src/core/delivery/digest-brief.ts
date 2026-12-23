@@ -9,15 +9,16 @@ import { logDayReader } from "../brain/log-days.ts";
 import { workrunPath, WORKRUN_PHASE } from "../dream/dream-workrun.ts";
 import type { BrainLogEntry } from "../brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../brain/types.ts";
+import type { QuietQuestion, BoardStoreSource, SessionBoardSource } from "../board/index.ts";
 import {
   QUIET_QUESTIONS_MORE_COMMAND,
   quietCardQuestions,
   quietTitlesFence,
-  type QuietQuestion,
 } from "../board/dream-step.ts";
 import { quietNoticeShownToday, recordQuietNoticeDay } from "../board/quiet-notice-day.ts";
-import { boardShardsUnread } from "../board/read.ts";
-import { boardSessionStore, type SessionBoardSource } from "../board/session-block.ts";
+import { boardShardsUnread, requireBoardStoreSource } from "../board/read.ts";
+import { MissingOperationError } from "../paths/index.ts";
+import { boardSessionStore } from "../board/session-block.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../graph/transport-reach.ts";
 
 const DELIVERED_LIMIT = 20;
@@ -217,6 +218,9 @@ export function withQuietQuestions(
   };
 }
 
+/** The board of a local reader: read once by the caller, none, or the store to read it from. */
+export type PendingBoard = SessionBoardSource | { readonly source: BoardStoreSource } | null;
+
 /**
  * The pending quiet questions of this device's board for a local reader,
  * with the store they are of; `null` when there is none, below local
@@ -233,21 +237,22 @@ export function withQuietQuestions(
  */
 function quietPart(
   vault: string,
-  board: SessionBoardSource | null | undefined,
+  board: PendingBoard,
   now: Date,
   onceADay: boolean,
 ): { readonly questions: QuietQuestion[]; readonly storeId: string } | null {
   try {
     if (board === null) return null;
-    const store = board?.store ?? boardSessionStore();
+    const store = "source" in board ? boardSessionStore(board.source) : board.store;
     if (store === null) return null;
     if (onceADay && quietNoticeShownToday(store.storeId, now)) return null;
-    const read = board === undefined ? undefined : board.readOnce();
+    const read = "source" in board ? undefined : board.readOnce();
     if (read === null) return null;
     const questions = quietCardQuestions(vault, {
       reach: TRANSPORT_REACH.local,
       now,
       store,
+      ...("source" in board ? { source: board.source } : { foldTopics: board.foldTopics }),
       ...(read !== undefined ? { board: read } : {}),
     });
     if (questions.length > 0) return { questions, storeId: store.storeId };
@@ -271,14 +276,21 @@ function quietPart(
  * day the board is not read.
  * `board` is the caller's source of this device's board (the session start
  * hook's, whose one read the ready titles share), `null` when the caller
- * found no board; absent, the board is read here.
+ * found no board; a source of the store, the board is read here.
  */
 export function pendingDreamDigest(
   vault: string,
   configPath?: string,
   reach?: TransportReach,
-  board?: SessionBoardSource | null,
+  board?: PendingBoard,
 ): DreamDigestBrief | null {
+  const local = reach === TRANSPORT_REACH.local;
+  if (local && board === undefined) {
+    throw new MissingOperationError("pendingDreamDigest requires the board of a local reader");
+  }
+  if (local && board && "source" in board) {
+    requireBoardStoreSource(board.source, "pendingDreamDigest", ["look"]);
+  }
   let pending: DreamDigestBrief | null;
   try {
     const brief = latestChangedDigest(vault, configPath);
@@ -287,7 +299,7 @@ export function pendingDreamDigest(
   } catch {
     pending = null;
   }
-  if (reach !== TRANSPORT_REACH.local) return pending;
+  if (!local || board === undefined) return pending;
   const now = new Date();
   const quiet = quietPart(vault, board, now, pending === null);
   if (quiet === null) return pending;

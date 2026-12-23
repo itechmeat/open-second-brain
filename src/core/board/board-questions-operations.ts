@@ -47,21 +47,29 @@ import type {
   DreamWorkItem,
   DreamWorkOperation,
 } from "../dream/index.ts";
-import { readDreamWork } from "../dream/queue/queue.ts";
-import { dreamWorkInputHash } from "../dream/queue/records.ts";
+import { requireBoardHost, requirePolicyOperations } from "../paths/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { readTopicsOf } from "../topics/read.ts";
 import { readLocal, seenFor } from "./action-writes.ts";
 import {
   BOARD_ROUTE_OPERATION,
   BOARD_SAME_OPERATION,
+  BOARD_TOPIC_READS,
   boardItemSpec,
   boardQuestionServed,
   openForQuestion,
+  PRODUCE_DREAM,
   produceBoardItem,
+  requireBoardDream,
+  requireDreamWork,
+  boardTopicsOf,
+  requireBoardWorkDeps,
   subjectParts,
+  type BoardDreamFunctions,
   type BoardItemRead,
+  type BoardItemRequest,
+  type BoardWorkDeps,
+  type BoardTopicReads,
 } from "./board-item-spec.ts";
 import {
   BOARD_ROUTE_ITEMS_PER_PASS,
@@ -102,12 +110,14 @@ function choiceRejection(answer: { readonly value?: unknown }, item: DreamWorkIt
 
 /** The item's input as the store holds it now (see the module docblock). */
 function currentInput(item: DreamWorkItem, context: DreamWorkContext): DreamWorkInput | null {
+  const { dreamWorkInputHash } = requireDreamWork(context.work, "board question input");
+  const topics = boardTopicsOf(context, "board question input");
   if (item.body.payload["device"] !== context.store.device) return null;
   // A read that cannot be made now is no subject gone (review of WP14, ruling 8).
   if (privateWithheld() || !boardHeld(context.store)) {
     return { unavailable: true, input_hash: item.body.input_hash };
   }
-  const built = boardItemSpec(context.store, item.body.operation, item.body.subject);
+  const built = boardItemSpec(context.store, item.body.operation, item.body.subject, topics);
   if (built === null) return null;
   if ("unavailable" in built) return { unavailable: true, input_hash: item.body.input_hash };
   return dreamWorkInputHash(built.input) === item.body.input_hash
@@ -120,12 +130,16 @@ async function serveQuestion(
   item: DreamWorkItem,
   context: DreamWorkContext,
 ): Promise<Readonly<Record<string, unknown>> | null> {
+  const work = requireDreamWork(context.work, "board question serve");
+  const topics = boardTopicsOf(context, "board question serve");
   if (item.body.payload["device"] !== context.store.device) return null;
   return boardQuestionServed(
     context.store,
     item.body.operation,
     item.body.subject,
     item.body.input_hash,
+    work,
+    topics,
   );
 }
 
@@ -142,7 +156,13 @@ function write(
   writes: BoardWrite[],
   channel: "queue" | "rule" = "queue",
 ): string[] {
-  const written = writeBoardRecords(context.vault, writes, { channel, store: context.store });
+  const written = writeBoardRecords(context.vault, writes, {
+    channel,
+    store: context.store,
+    configPath: context.place.configPath,
+    foldTopics: boardTopicsOf(context, "board question apply").foldTopics,
+    boardHost: requireBoardHost(context.boardHost, "board question apply", ["agentName"]),
+  });
   if ("refused" in written) throw new Error(`board question: ${written.refused}`);
   return written.written.map((done) => done.record.id);
 }
@@ -152,10 +172,12 @@ function write(
  * `act` with the cards of the subject; `rejected:<reason>` otherwise.
  */
 function applyOf(
-  rejected: (reason: string) => string,
+  { rejected }: BoardWorkDeps,
   act: (item: DreamWorkItem, answer: DreamWorkAnswer, context: DreamWorkContext) => string[],
 ) {
   return (item: DreamWorkItem, answer: DreamWorkAnswer, context: DreamWorkContext): string[] => {
+    requireBoardHost(context.boardHost, "board question apply", ["agentName"]);
+    boardTopicsOf(context, "board question apply");
     if (item.body.payload["device"] !== context.store.device) return [rejected("other-device")];
     const input = currentInput(item, context);
     // A board read that is not whole: not the answer's fault, applied again later.
@@ -166,9 +188,8 @@ function applyOf(
 }
 
 /** The `board-same` operation, its terminal effect spelled by `rejected`. */
-export function boardSameOperation(deps: {
-  readonly rejected: (reason: string) => string;
-}): DreamWorkOperation {
+export function boardSameOperation(deps: BoardWorkDeps): DreamWorkOperation {
+  requireBoardWorkDeps(deps, "boardSameOperation");
   return {
     name: BOARD_SAME_OPERATION,
     closedPredecessor: "release",
@@ -177,7 +198,7 @@ export function boardSameOperation(deps: {
     ask: { question: BOARD_SAME_QUESTION, answer: "choice" },
     validate: choiceRejection,
     currentInput,
-    apply: applyOf(deps.rejected, (item, answer, context) => {
+    apply: applyOf(deps, (item, answer, context) => {
       if (choiceOf(answer) !== "same") return [];
       const [a, b] = subjectParts(item.body.subject)!;
       return write(context, [
@@ -189,9 +210,8 @@ export function boardSameOperation(deps: {
 }
 
 /** The `board-route` operation, its terminal effect spelled by `rejected`. */
-export function boardRouteOperation(deps: {
-  readonly rejected: (reason: string) => string;
-}): DreamWorkOperation {
+export function boardRouteOperation(deps: BoardWorkDeps): DreamWorkOperation {
+  requireBoardWorkDeps(deps, "boardRouteOperation");
   return {
     name: BOARD_ROUTE_OPERATION,
     closedPredecessor: "release",
@@ -200,10 +220,13 @@ export function boardRouteOperation(deps: {
     ask: { question: BOARD_ROUTE_QUESTION, answer: "choice" },
     validate: choiceRejection,
     currentInput,
-    apply: applyOf(deps.rejected, (item, answer, context) => {
+    apply: applyOf(deps, (item, answer, context) => {
       if (choiceOf(answer) !== "yes") return [];
       const [cardId, topic] = subjectParts(item.body.subject)!;
-      const local = readLocal(context.store);
+      const local = readLocal(
+        context.store,
+        boardTopicsOf(context, "board question apply").foldTopics,
+      );
       const card = local.fold.cards.get(cardId)!;
       const body = { card: card.id, topic, rule: RULE_ROUTED };
       const groups = groupOfRecord(CARD_EDIT_KIND, body);
@@ -273,7 +296,7 @@ export function samePairsToExamine(
  */
 function offerSubjects(
   store: StoreHandle,
-  at: { readonly vault: string | null; readonly place: DreamPlace },
+  at: Pick<BoardItemRequest, "vault" | "place" | "dream" | "topics">,
   operation: string,
   subjects: ReadonlyArray<string>,
   bound: number,
@@ -310,15 +333,19 @@ export function offerBoardQuestions(input: {
   readonly vault: string | null;
   readonly place: DreamPlace;
   readonly store: StoreHandle;
+  readonly dream: Pick<BoardDreamFunctions, (typeof PRODUCE_DREAM)[number]>;
+  readonly topics: BoardTopicReads;
 }): { readonly produced: number } {
+  const dream = requireBoardDream(input.dream, "offerBoardQuestions", PRODUCE_DREAM);
+  requirePolicyOperations(input.topics, BOARD_TOPIC_READS, "offerBoardQuestions");
   const { vault, store } = input;
-  const at = { vault, place: input.place };
+  const at = { vault, place: input.place, dream, topics: input.topics };
   if (privateWithheld() || !boardHeld(store)) return { produced: 0 };
-  const local = readLocal(store);
+  const local = readLocal(store, input.topics.foldTopics);
   if (local.incomplete.length > 0) return { produced: 0 };
-  const queue = readDreamWork(store);
+  const queue = dream.readDreamWork(store);
   if (queue.unreadable.length > 0) return { produced: 0 };
-  const topics = readTopicsOf(store);
+  const topics = input.topics.readTopicsOf(store);
   const cards = local.fold.cards;
   const read = { cards, topics, queue };
   // The pairs this pass examines, and its place kept for the next (ruling 9).

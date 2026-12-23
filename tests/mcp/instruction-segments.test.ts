@@ -47,9 +47,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { buildInstructions } from "../../src/mcp/instructions.ts";
-import { BOARD_ACTIONS } from "../../src/core/board/actions.ts";
 import { CAPTURE_KINDS, type CaptureOutcome } from "../../src/core/board/capture.ts";
-import { BOARD_TITLE_MAX_CHARS } from "../../src/core/board/constants.ts";
+import { BOARD_ACTIONS, BOARD_TITLE_MAX_CHARS } from "../../src/core/board/constants.ts";
 import { QUOTE_LEAST_WORDS } from "../../src/core/board/provenance.ts";
 import {
   BOARD_CONTRACT_SEGMENT,

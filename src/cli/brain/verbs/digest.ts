@@ -1,3 +1,4 @@
+import { boardStoreSource } from "../../../core/maintenance/board-store.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { resolveLinkOutputFormat } from "../../../core/config.ts";
 import { captureReportDelta, renderReportDelta } from "../../../core/brain/report-snapshot.ts";
@@ -71,6 +72,7 @@ export async function cmdBrainDigest(argv: string[]): Promise<number> {
     ...(config !== undefined ? { configPath: config } : {}),
     // The CLI's text is read by a person (change task-board, review of WP12, ruling 4).
     boardReader: "person",
+    boardStore: await boardStoreSource(config),
   };
 
   let result;

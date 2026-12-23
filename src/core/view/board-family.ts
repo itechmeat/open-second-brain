@@ -49,7 +49,7 @@
 import { readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { buildBoard, type BoardAnswer, type BoardItem } from "../board/projection.ts";
+import type { BoardAnswer, BoardFamilyNames, BoardItem } from "../board/index.ts";
 import { PartitionUnavailableError } from "../store/appender.ts";
 import {
   SETTING_BOARD_VAULT_BOARD,
@@ -60,17 +60,6 @@ import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { renderBoardBase } from "./board-base.ts";
-import {
-  boardFamilyNames,
-  boardItemKey,
-  boardNoteName,
-  chooseBoardFamilyNames,
-  entryTaking,
-  isBoardNoteName,
-  isProjectPageFileName,
-  projectPageName,
-} from "../board/board-names.ts";
-import type { BoardFamilyNames } from "../board/board-names.ts";
 import { pageFileInside } from "../paths/index.ts";
 import { renderCardNote } from "./board-notes.ts";
 import { renderBoardPage, selectBoardItems, type BoardPageLevel } from "./board-page.ts";
@@ -103,7 +92,7 @@ import {
   type RecordOptions,
   type ReplacedReason,
 } from "./view-records.ts";
-import { isMissingOperation, type ViewTopicOperations } from "./ports.ts";
+import { isMissingOperation, type ViewBoardOperations, type ViewTopicOperations } from "./ports.ts";
 
 /** What the family needs of the view pass: its handle, its options and its catch-up. */
 export interface BoardFamilyContext {
@@ -113,6 +102,7 @@ export interface BoardFamilyContext {
       ViewTopicOperations,
       "foldTopics" | "isDecisionEvent" | "isTopicRecordKind"
     >;
+    readonly board: ViewBoardOperations;
     readonly hooks?: ReplaceHooks;
     readonly shouldStop?: () => boolean;
   };
@@ -398,20 +388,21 @@ function familyFiles(
   settings: ReturnType<typeof foldSettings>,
 ): FamilyFile[] {
   const strings = VIEW_STRINGS;
+  const { board } = ctx.options;
   const capSetting = settingValue(settings, SETTING_BOARD_VAULT_CAP);
   const cap = typeof capSetting === "number" ? capSetting : VAULT_CAP_DEFAULT;
   // `board.vault_notes` (on by default, read only while the family is on).
   const notesOn = settingValue(settings, SETTING_BOARD_VAULT_NOTES) !== "off";
   const details = answer.details ?? new Map();
   const doneOn = (identity: string): string | null => details.get(identity)?.doneOn ?? null;
-  const selection = selectBoardItems(answer.items, cap, doneOn);
+  const selection = selectBoardItems(answer.items, cap, doneOn, board);
   const topicName = topicNames(ctx);
   const noteOf = (identity: string): string =>
-    `${names.cardsDir}/${boardNoteName(boardItemKey(identity))}`;
+    `${names.cardsDir}/${board.boardNoteName(board.boardItemKey(identity))}`;
   const base = {
     storeId: ctx.store.storeId,
     about: strings.boardAbout,
-    columnLabel: strings.boardColumn,
+    board,
     topicName,
     doneOn,
   };
@@ -436,7 +427,7 @@ function familyFiles(
     const all = answer.items.filter((item) => item.project === key).length;
     const shown = selection.items.filter((item) => item.project === key);
     files.push({
-      page: `${names.projectsDir}/${projectPageName(key)}.md`,
+      page: `${names.projectsDir}/${board.projectPageName(key)}.md`,
       text: page(shown, { kind: "project", key }, all - shown.length, "../"),
     });
   }
@@ -447,19 +438,22 @@ function familyFiles(
       text: renderCardNote(item, {
         storeId: ctx.store.storeId,
         about: strings.boardAbout,
-        columnLabel: strings.boardColumn,
+        board,
         topicName: item.topic === null ? null : topicName(item.topic),
         detail: details.get(item.identity) ?? null,
       }),
     });
   }
-  files.push({ page: names.base, text: renderBoardBase(ctx.store.storeId, projects) });
+  files.push({ page: names.base, text: renderBoardBase(ctx.store.storeId, projects, board) });
   return files;
 }
 
 /** Why the family uses the prefixed names: the entries of the view folder that take the plain names. */
-function prefixedDetail(taking: (name: string) => string | null): string {
-  const plain = boardFamilyNames(false);
+function prefixedDetail(
+  taking: (name: string) => string | null,
+  board: ViewBoardOperations,
+): string {
+  const plain = board.boardFamilyNames(false);
   const taken = [plain.page, plain.base, plain.cardsDir, plain.projectsDir].flatMap((name) => {
     const entry = taking(name);
     return entry === null ? [] : [entry];
@@ -477,7 +471,7 @@ function prefixedDetail(taking: (name: string) => string | null): string {
  * pages' pass (review of WP15 and WP16, finding 2).
  */
 export function renderBoardFamily(ctx: BoardFamilyContext, target: string): BoardFamilyPass {
-  const at = { page: boardFamilyNames(false).page };
+  const at = { page: ctx.options.board.boardFamilyNames(false).page };
   try {
     return { reports: renderFamily(ctx, target, at), failed: false };
   } catch (err) {
@@ -494,17 +488,24 @@ function renderFamily(
   target: string,
   at: { page: string },
 ): BoardFamilyReport[] {
+  const { board, topics } = ctx.options;
   const settings = foldSettings(partitionRecords(ctx.read, "shared"));
   if (settingValue(settings, SETTING_BOARD_VAULT_BOARD) !== "on") return [];
   const listings: Listings = new Map();
-  const taking = entryTaking(listed(listings, target));
-  const choice = chooseBoardFamilyNames(recordedPages(ctx.read), (name) => taking(name) !== null);
+  const taking = board.entryTaking(listed(listings, target));
+  const choice = board.chooseBoardFamilyNames(
+    recordedPages(ctx.read),
+    (name) => taking(name) !== null,
+  );
   if (choice === null) return [];
   const { names } = choice;
   at.page = names.page;
   if (stopped(ctx)) return [deferred(names.page)];
-  const answer = buildBoard(ctx.options.vault, {
+  const answer = board.buildBoard(ctx.options.vault, {
     store: ctx.store,
+    // A render takes no machine config: the lanes follow the one of the running call.
+    configPath: undefined,
+    foldTopics: topics.foldTopics,
     audience: "vault",
     readable: () => true,
     now: new Date(nowOf(ctx)),
@@ -524,7 +525,7 @@ function renderFamily(
       },
     ];
   }
-  const detail = choice.prefixed ? prefixedDetail(taking) : null;
+  const detail = choice.prefixed ? prefixedDetail(taking, board) : null;
   const files = familyFiles(ctx, answer, names, settings);
   const reports: BoardFamilyReport[] = [];
   for (const [i, file] of files.entries()) {
@@ -543,9 +544,9 @@ function renderFamily(
   }
   const live = new Set(files.map((file) => file.page));
   reports.push(
-    ...retireFolder(ctx, target, names.projectsDir, isProjectPageFileName, live, listings),
+    ...retireFolder(ctx, target, names.projectsDir, board.isProjectPageFileName, live, listings),
   );
-  reports.push(...retireFolder(ctx, target, names.cardsDir, isBoardNoteName, live, listings));
+  reports.push(...retireFolder(ctx, target, names.cardsDir, board.isBoardNoteName, live, listings));
   // board.base goes with the notes (finding 3): a base this store rendered
   // is retired while the notes are off.
   if (!live.has(names.base) && lastRender(ctx.read, names.base) !== null) {

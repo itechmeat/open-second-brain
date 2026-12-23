@@ -38,6 +38,12 @@ const GROUPS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     isLargeEdit: "./accept.ts",
     keptLargeEdit: "./accept.ts",
   },
+  pulsePage: {
+    pulsePageFile: "./pulse-page.ts",
+    pulsePageLocation: "./pulse-page.ts",
+    refreshPulsePage: "./pulse-page.ts",
+    renderPulsePage: "./pulse-page.ts",
+  },
   topicPage: { runTopicShowWithPage: "./topic-show.ts" },
 };
 
@@ -52,15 +58,19 @@ const TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "ViewGroupsOf",
     "ViewHandle",
     "ViewPassGroup",
+    "ViewPulsePageGroup",
     "ViewRecoverGroup",
     "ViewTopicPageGroup",
     "ViewWriterGroup",
   ],
   "./auto-render.ts": ["AutoViewResult"],
   "./ports.ts": [
+    "ViewBoardOperations",
     "ViewDreamPorts",
     "ViewPassHost",
     "ViewPassSteps",
+    "ViewPulseOperations",
+    "ViewPulsePageOperations",
     "ViewRuleOperations",
     "ViewTopicOperations",
     "ViewTopicPageOperations",
@@ -81,8 +91,6 @@ const RECORDED_EDGES: Readonly<Record<string, string>> = {
     "open since 2026-12: `o2b store init` has room for one file and the door needs two",
   "src/core/brain/doctor/view-writer-check.ts -> src/core/view/constants.ts":
     "the doctor module is declared",
-  "src/core/maintenance/pulse-operations.ts -> src/core/view/pulse-page.ts":
-    "the operations of the pulse board are loaded on demand",
   "src/core/install/init-store.ts -> src/core/view/writer.ts":
     "open since 2026-12: store creation is synchronous and has room for one file",
   "src/mcp/resources-topic-readers.ts -> src/core/view/topic-show.ts":

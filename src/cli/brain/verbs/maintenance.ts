@@ -29,8 +29,9 @@
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { searchConfigOperations } from "../../helpers.ts";
 import {
-  PULSE_VIEW_OPERATIONS,
   VIEW_PASS_HOST,
+  viewRenderBoard,
+  viewRenderPulse,
 } from "../../../core/maintenance/pulse-operations.ts";
 import {
   createSafeguard,
@@ -62,6 +63,7 @@ import {
 import { isCustomLaneTask } from "../../../core/upkeep/maintenance/custom-task-id.ts";
 import { buildLaneTasks } from "../../../core/upkeep/maintenance/lane-tasks.ts";
 import { o2bCommand } from "../../../core/maintenance/o2b-command.ts";
+import { boardStoreSource } from "../../../core/maintenance/board-store.ts";
 import { dreamPassHostAtStart } from "../../../core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../../core/install/board-host.ts";
 import type { RelinkAnchorsReport } from "../../../core/upkeep/maintenance/relink-anchors-task.ts";
@@ -415,9 +417,12 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
           env: process.env,
           o2bCommand,
           boardHost: BOARD_HOST,
+          boardSource: await boardStoreSource(config),
           dreamHost: dreamPassHostAtStart(
             BOARD_HOST,
-            PULSE_VIEW_OPERATIONS,
+            await boardStoreSource(config),
+            await viewRenderPulse(),
+            await viewRenderBoard(),
             VIEW_PASS_HOST,
             config,
           ),

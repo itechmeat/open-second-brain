@@ -51,6 +51,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
 import * as viewRender from "../../../src/core/view/render.ts";
+import { VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 // The functions of the view with the operations of the topics as production fills them.
 function buildPages(
@@ -58,7 +59,7 @@ function buildPages(
   read: Parameters<typeof viewRender.buildPages>[1],
   now?: number,
 ): ReturnType<typeof viewRender.buildPages> {
-  return viewRender.buildPages(store, read, VIEW_RULES, VIEW_TOPICS, now);
+  return viewRender.buildPages(store, read, VIEW_RULES, VIEW_TOPICS, VIEW_PULSE, now);
 }
 
 describe("folds never call a model", () => {

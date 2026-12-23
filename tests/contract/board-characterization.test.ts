@@ -9,6 +9,9 @@ import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } f
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { boardStoreWith } from "../../src/core/maintenance/board-store.ts";
+import { OWN_STORE } from "../helpers/own-store.ts";
+import { BOARD_HOST } from "../../src/core/install/board-host.ts";
 import { runBoardAction } from "../../src/core/board/actions.ts";
 import { completeItem } from "../../src/core/board/route-completion.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
@@ -34,6 +37,7 @@ import {
   writeSource,
 } from "../core/board/fixtures/projection.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
+import { BOARD_FOLD, BOARD_TOPICS } from "../helpers/board-topics.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 const mkTemp = tempDirs();
@@ -202,7 +206,11 @@ describe("case 4: device-local page and transcript index", () => {
     writeFileSync(page, "<html></html>\n");
     writeFileSync(index, '{"sessions":{}}\n');
     const below = withPrivateWithheld(true, () =>
-      runBoardAction(e.vault, { action: "show" }, humanContext({ configPath: e.configPath })),
+      runBoardAction(
+        e.vault,
+        { action: "show" },
+        humanContext({ source: boardStoreWith(e.configPath, BOARD_FOLD) }),
+      ),
     );
     expect(below.refusal?.code).toBe("local-only");
     expect({ page: existsSync(page), index: existsSync(index) }).toEqual({
@@ -212,7 +220,7 @@ describe("case 4: device-local page and transcript index", () => {
     const local = runBoardAction(
       e.vault,
       { action: "show" },
-      humanContext({ configPath: e.configPath }),
+      humanContext({ source: boardStoreWith(e.configPath, BOARD_FOLD) }),
     );
     expect(local.refusal?.code).toBe("needs-private");
     expect(local.text).toBe(
@@ -229,7 +237,11 @@ describe("case 4: device-local page and transcript index", () => {
     writeFileSync(join(e.storeRoot, "private", "store.json"), "{ not json");
     const before = treeState(e.storeRoot);
     expect(() =>
-      runBoardAction(e.vault, { action: "show" }, humanContext({ configPath: e.configPath })),
+      runBoardAction(
+        e.vault,
+        { action: "show" },
+        humanContext({ source: boardStoreWith(e.configPath, BOARD_FOLD) }),
+      ),
     ).toThrow(StoreIdentityError);
     expect(treeState(e.storeRoot)).toEqual(before);
   });
@@ -273,7 +285,15 @@ describe("case 5: a completion on a store handle other than the configured store
       vault: treeState(e.vault),
     };
     for (const identity of [`pledge:${p}`, `obligation:${o}@${today}`]) {
-      expect(completeItem(e.vault, identity, { actor: "human", store: handle })).toMatchObject({
+      expect(
+        completeItem(e.vault, identity, {
+          topics: BOARD_TOPICS,
+          source: OWN_STORE,
+          actor: "human",
+          boardHost: BOARD_HOST,
+          store: handle,
+        }),
+      ).toMatchObject({
         refused: "no-configured-store",
       });
     }
@@ -283,7 +303,15 @@ describe("case 5: a completion on a store handle other than the configured store
       vault: treeState(e.vault),
     }).toEqual(before);
     const identity = `milestone:${created.topic}/m1`;
-    expect(completeItem(e.vault, identity, { actor: "human", store: handle })).toBe("done");
+    expect(
+      completeItem(e.vault, identity, {
+        topics: BOARD_TOPICS,
+        source: OWN_STORE,
+        actor: "human",
+        boardHost: BOARD_HOST,
+        store: handle,
+      }),
+    ).toBe("done");
     const item = readTopicsOf(handle)
       .fold.topics.get(created.topic)
       ?.items.find((i) => i.id === "m1");

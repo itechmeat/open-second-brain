@@ -32,6 +32,7 @@ import {
   type OpsEnv,
 } from "./fixtures/dream-operations.ts";
 import { card, milestone, topic, topicStatus } from "./fixtures/projection.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -46,7 +47,9 @@ const setup = (prefix: string): OpsEnv => (env = opsEnv(prefix));
 
 /** The card of this device's board whose identity is `identity`. */
 const cardOf = (e: OpsEnv, identity: string) =>
-  [...readLocal(e.store()).fold.cards.values()].find((c) => c.identity === identity)!;
+  [...readLocal(e.store(), BOARD_TOPICS.foldTopics).fold.cards.values()].find(
+    (c) => c.identity === identity,
+  )!;
 
 /** The topics `routeCandidates` gives the card `identity`, read now. */
 const candidatesOf = (e: OpsEnv, identity: string) =>

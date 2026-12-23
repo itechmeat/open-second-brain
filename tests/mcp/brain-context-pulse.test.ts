@@ -19,7 +19,7 @@ import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { repoProject } from "../core/pulse/fixtures/project.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../helpers/pulse-operations.ts";
 
 let env: StoreEnv;
 let alpha: string;

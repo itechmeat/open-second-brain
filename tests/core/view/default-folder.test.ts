@@ -5,7 +5,6 @@
  * machine that writes the view, and a folder that holds a file of the
  * user keeps its name.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
@@ -28,6 +27,7 @@ import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedLaneEntry, seedLaneRemove, seedPreference } from "./fixtures/seed.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 const MON = Date.UTC(2026, 10, 2, 9, 0, 0);
 let clock = MON + 86_400_000 * 5;
@@ -66,7 +66,8 @@ function pass(store: StoreHandle = a): ViewPassReport {
   clock += 1000;
   const t = target();
   return runViewPass(store, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
     rules: VIEW_RULES,
     topics: VIEW_TOPICS,
     target: t?.dir ?? null,
@@ -81,7 +82,8 @@ function pass(store: StoreHandle = a): ViewPassReport {
 function passInto(dir: string, store: StoreHandle = a): ViewPassReport {
   clock += 1000;
   return runViewPass(store, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
     rules: VIEW_RULES,
     topics: VIEW_TOPICS,
     target: dir,

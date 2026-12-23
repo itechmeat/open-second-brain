@@ -244,6 +244,7 @@ const FIXTURE_OPENERS = {
   "brain/link-graph": "openLinkGraph",
   "decision-model": "openDecisionModel",
   search: "openSearch",
+  board: "openBoard",
   dream: "openDream",
   topics: "openTopics",
 } as const;
@@ -256,6 +257,7 @@ const FIXTURE_DOORS = [
   "brain/link-graph",
   "decision-model",
   "search",
+  "board",
   "dream",
   "topics",
 ] as const;
@@ -266,6 +268,7 @@ const BY_GROUP_DOORS = [
   "brain/link-graph",
   "decision-model",
   "search",
+  "board",
   "dream",
   "topics",
 ] as const;

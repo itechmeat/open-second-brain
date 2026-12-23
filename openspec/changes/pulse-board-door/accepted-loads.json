@@ -1,0 +1,17 @@
+{
+  "hooks/active-inject.ts": ["src/core/view/writer-fold.ts"],
+  "hooks/pulse-reply.ts": ["src/core/pulse/open.ts"],
+  "hooks/pulse-session-end.ts": ["src/core/pulse/open.ts"],
+  "src/cli/brain/verbs/pulse.ts": ["src/core/pulse/open.ts", "src/core/view/writer-fold.ts"],
+  "src/cli/install/install.ts": ["src/core/view/writer-fold.ts"],
+  "src/cli/install/pulse-watch-unit.ts": ["src/core/view/writer-fold.ts"],
+  "src/cli/install/uninstall-target.ts": ["src/core/view/writer-fold.ts"],
+  "src/cli/setup.ts": ["src/core/view/writer-fold.ts"],
+  "src/cli/update.ts": ["src/core/view/writer-fold.ts"],
+  "src/core/maintenance/pulse-operations.ts": [
+    "src/core/store/clock-store.ts",
+    "src/core/store/state-digest.ts",
+    "src/core/topics/writer-state.ts",
+    "src/core/view/writer-fold.ts"
+  ]
+}

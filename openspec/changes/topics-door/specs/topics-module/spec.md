@@ -221,9 +221,9 @@ The doctor, the commands, the owner tool and the server of the work queue, and e
 - **WHEN** the executor server registers the operations for a second request
 - **THEN** the registry is unchanged, and no error is raised
 
-### Requirement: The door holds the opener, the types and three constants
+### Requirement: The door holds the opener, the types and the shared vocabulary
 
-`src/core/topics/index.ts` SHALL export `openTopics`, types, and only those values that a table reads while it loads. Its static closure SHALL be the door, its opener and the constants. Every other value SHALL be a member of a group, loaded by a literal dynamic import and identical to the binding of its file.
+`src/core/topics/index.ts` SHALL export `openTopics`, types, and only those constants that another module reads while it loads or in a synchronous call. Its static closure SHALL be the door, its opener and the constants. Every other value SHALL be a member of a group, loaded by a literal dynamic import and identical to the binding of its file.
 
 #### Scenario: The door is opened
 

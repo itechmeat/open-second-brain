@@ -1,8 +1,9 @@
 /**
  * The page names and page path checks of the human view at the paths door.
  * The names are the names of files in people's folders, so each is held to
- * its literal value here, and the copies the board keeps for its own files
- * are held to the same values; `tests/core/view/topic-names.test.ts` holds
+ * its literal value here, and the names the view passes on are held to the
+ * same values; `tests/core/board/vocabulary.test.ts` holds the copies the
+ * board keeps for its own files and `tests/core/view/topic-names.test.ts`
  * the copies of the topics.
  */
 import { afterEach, describe, expect, test } from "bun:test";
@@ -10,7 +11,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import * as board from "../../src/core/board/constants.ts";
+import { VIEW_RENDER_KIND } from "../../src/core/board/index.ts";
 import * as paths from "../../src/core/paths/index.ts";
 import * as view from "../../src/core/view/constants.ts";
 
@@ -50,16 +51,17 @@ const NAMES: Readonly<Record<string, unknown>> = {
 const named = (module: Readonly<Record<string, unknown>>): Record<string, unknown> =>
   Object.fromEntries(Object.entries(module).filter(([name]) => name in NAMES));
 
+test("the board reads the render records of the view by the kind the view writes", () => {
+  expect([VIEW_RENDER_KIND, view.VIEW_RENDER_KIND]).toEqual(["view-render", "view-render"]);
+});
+
 describe("the page names of the view", () => {
   test("the paths door exports each with its value", () => {
     expect(named(paths)).toEqual(NAMES);
   });
 
-  test("the copies of the board, and the names the view passes on, are the same", () => {
-    for (const [owner, module, least] of [
-      ["board", board, 6],
-      ["view", view, 26],
-    ] as const) {
+  test("the names the view passes on are the same", () => {
+    for (const [owner, module, least] of [["view", view, 26]] as const) {
       const found = named(module);
       expect([owner, Object.keys(found).length]).toEqual([owner, least]);
       for (const [name, value] of Object.entries(found)) {

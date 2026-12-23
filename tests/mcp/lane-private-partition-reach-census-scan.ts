@@ -232,12 +232,20 @@ function openerGroupFiles(open: string): Array<{ readonly group: string; readonl
 export function reachableModules(roots: CensusRoots = ROOTS): string[] {
   const seen = new Set<string>();
   const queue = tsFiles(join(roots.src, "mcp"));
-  const { notes, portability, linkGraph, decisionModel, search, dream, topics, view } =
+  const { notes, portability, linkGraph, decisionModel, search, dream, topics, view, board } =
     lightDoorsOf(roots.src);
   /** The doors followed group by group, each with the groups a reachable module loads. */
-  const byGroup = [notes, portability, linkGraph, decisionModel, search, dream, topics, view].map(
-    (door) => ({ door, loaded: new Set<string>() }),
-  );
+  const byGroup = [
+    notes,
+    portability,
+    linkGraph,
+    decisionModel,
+    search,
+    dream,
+    topics,
+    view,
+    board,
+  ].map((door) => ({ door, loaded: new Set<string>() }));
   const loadsGroup = (loaded: ReadonlySet<string>, group: string): boolean =>
     group === OUTSIDE_A_METHOD || loaded.has(group) || loaded.has(ANY_GROUP);
   /** The files of the loaded groups not yet seen, once the opener is reached; they may load further groups. */
@@ -1114,6 +1122,7 @@ interface LightDoors {
   readonly decisionModel: LightDoor;
   readonly search: LightDoor;
   readonly view: LightDoor;
+  readonly board: LightDoor;
   readonly dream: LightDoor;
   readonly topics: LightDoor;
 }
@@ -1142,6 +1151,7 @@ function lightDoorsOf(src: string): LightDoors {
     decisionModel: doorOf("decision-model", "openDecisionModel"),
     search: doorOf("search", "openSearch"),
     view: doorOf("view", "openView"),
+    board: doorOf("board", "openBoard"),
     dream: doorOf("dream", "openDream"),
     topics: doorOf("topics", "openTopics"),
   };
@@ -1280,6 +1290,7 @@ function callGraph(
     dream,
     topics,
     view,
+    board,
   } = lightDoors;
   const doors = [
     rules,
@@ -1292,6 +1303,7 @@ function callGraph(
     dream,
     topics,
     view,
+    board,
   ];
   const linkOf = (file: string): ModuleLinks => {
     let l = links.get(file);

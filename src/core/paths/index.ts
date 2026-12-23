@@ -58,6 +58,11 @@ export {
   SESSION_DETECT_HEAD_BYTES,
   SESSION_DETECT_HEAD_LINES,
   SESSION_FILE_EXTENSION,
+  CLAUDE_SESSION_ROOTS_KEY,
+  claudeSessionRootsSetting,
+  claudeSessionRootsSettingOf,
+  readSessionDetectHead,
+  tryReadSessionDetectHead,
   DREAM_EXECUTOR_SERVER_NAME,
   DREAM_EXECUTOR_TOOLS,
   DREAM_RUN_ENV,
@@ -249,6 +254,10 @@ export {
 } from "./board-host.ts";
 export type {
   BoardHost,
+  BoardHostMember,
+  RepositoryLayoutView,
+  SessionRootsContext,
+  SessionRootView,
   SessionAdapterView,
   SessionHost,
   SessionLedgerView,
@@ -408,6 +417,8 @@ export {
   UNCONFIRMED_WINDOW_DAYS_DEFAULT,
   MINED_KEY_MAX_LENGTH,
   VAULT_ADAPTER_REQUIRED_CODE,
+  BOARD_INBOX_EXPIRY_DAYS_DEFAULT,
+  BOARD_SETTINGS,
 } from "./policy-vocabulary.ts";
 export {
   VAULT_MAP_SETTING,
@@ -438,6 +449,7 @@ export type {
   RecoveryCoverage,
   LessonsPromotionScopesOrigin,
   ReviewLane,
+  BoardSetting,
 } from "./policy-vocabulary.ts";
 export { canonicalPermissionTarget, resolvePermission } from "./permission-resolve.ts";
 export type {

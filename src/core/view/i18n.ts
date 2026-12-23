@@ -5,7 +5,6 @@
  * the language it was written in.
  */
 
-import { columnLabel, type BoardColumn } from "../board/constants.ts";
 import type { PersonFacet } from "../rules/index.ts";
 import type { TopicLogClass, TopicShownStatus } from "../topics/index.ts";
 
@@ -144,8 +143,6 @@ export interface ViewStrings {
   readonly sourceIntro: (day: string) => string;
   /** The line every board family file opens with (task-board design D13.1): a view, and where cards are. */
   readonly boardAbout: string;
-  /** A board column's label, from the board's vocabulary (task-board design D13.2). */
-  readonly boardColumn: (column: BoardColumn) => string;
 }
 
 const EN: ViewStrings = {
@@ -283,7 +280,6 @@ const EN: ViewStrings = {
     "A view kept by Open Second Brain and written again at every render: change a card by " +
     "asking your agent or with o2b brain board. Cards are kept on the machine that created " +
     "them and shown by o2b brain board.",
-  boardColumn: (column) => columnLabel(column),
 };
 
 /** The fixed words of the view. */

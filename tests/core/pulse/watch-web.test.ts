@@ -52,8 +52,8 @@ import {
   type Watched,
 } from "./fixtures/watch.ts";
 import { readStream, revisionsOf, streamEnds } from "./fixtures/web-http.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { PULSE_PAGE_PORTS } from "../../helpers/view-ports.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../helpers/pulse-operations.ts";
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];
@@ -136,7 +136,7 @@ describe("the page of the real board (A16)", () => {
       closed_recently: 0,
     });
     expect(board.markdown_page).toBe("pulse.md");
-    const status = pulseWatchStatus(w.store, w.config);
+    const status = pulseWatchStatus(w.store, w.config, PULSE_VIEW_OPERATIONS);
     expect(status).toMatchObject({
       running: true,
       web: "running",
@@ -357,7 +357,7 @@ describe("a listener that fails (A20)", () => {
     const service = await start(w);
     expect(service.web.state).toBe("listener-failed");
     expect(service.web.message).toContain("pulse_web_token");
-    const status = pulseWatchStatus(w.store, w.config);
+    const status = pulseWatchStatus(w.store, w.config, PULSE_VIEW_OPERATIONS);
     expect(status).toMatchObject({ running: true, web: "listener-failed", web_address: null });
     expect(status.web_message).toContain("pulse_web_token");
     raiseOn(b, caller, "Still followed");
@@ -369,7 +369,10 @@ describe("a listener that fails (A20)", () => {
     const w = webMachine({ keys: { pulse_web: "off" } });
     const service = await start(w);
     expect(service.web).toEqual({ state: "off", address: null, message: null });
-    expect(pulseWatchStatus(w.store, w.config)).toMatchObject({ running: true, web: "off" });
+    expect(pulseWatchStatus(w.store, w.config, PULSE_VIEW_OPERATIONS)).toMatchObject({
+      running: true,
+      web: "off",
+    });
   });
 });
 
@@ -429,7 +432,7 @@ describe("one service per store (A19)", () => {
 
   test("status tells a service that does not run from one that runs, and a stop leaves no state behind", async () => {
     const w = webMachine();
-    const before = pulseWatchStatus(w.store, w.config);
+    const before = pulseWatchStatus(w.store, w.config, PULSE_VIEW_OPERATIONS);
     expect(before).toMatchObject({
       running: false,
       installed: false,
@@ -439,13 +442,13 @@ describe("one service per store (A19)", () => {
       snapshot: null,
     });
     const service = await start(w);
-    const during = pulseWatchStatus(w.store, w.config);
+    const during = pulseWatchStatus(w.store, w.config, PULSE_VIEW_OPERATIONS);
     expect(during.running).toBe(true);
     expect(during.pid).toBe(process.pid);
     expect(during.last_check_at).not.toBeNull();
     await service.stop();
     services.splice(services.indexOf(service), 1);
-    const after = pulseWatchStatus(w.store, w.config);
+    const after = pulseWatchStatus(w.store, w.config, PULSE_VIEW_OPERATIONS);
     expect(after).toMatchObject({ running: false, web: "not-running" });
     expect(existsSync(pulseWatchFiles(w.store).state)).toBe(false);
     // The listener is gone with it.
@@ -483,7 +486,7 @@ describe("the page's settings follow at every check (D13)", () => {
     expect(
       await statusOf(service, "board.json", { headers: { Authorization: `Bearer ${FIRST}` } }),
     ).toBe(401);
-    expect(pulseWatchStatus(w.store, w.config)).toMatchObject({
+    expect(pulseWatchStatus(w.store, w.config, PULSE_VIEW_OPERATIONS)).toMatchObject({
       web: "running",
       web_address: service.web.address,
     });
@@ -509,7 +512,9 @@ describe("the page's settings follow at every check (D13)", () => {
     const address = service.web.address!;
     const ended = streamEnds(await fetch(`${address}events`));
     setMachineKeys(w, { pulse_web: "off" });
-    expect(await until(() => pulseWatchStatus(w.store, w.config).web === "off")).toBe(true);
+    expect(
+      await until(() => pulseWatchStatus(w.store, w.config, PULSE_VIEW_OPERATIONS).web === "off"),
+    ).toBe(true);
     expect(await ended).toBe(true);
     const refused = await fetch(`${address}health`).then(
       () => "answered",
@@ -517,8 +522,12 @@ describe("the page's settings follow at every check (D13)", () => {
     );
     expect(refused).toBe("refused");
     setMachineKeys(w, {});
-    expect(await until(() => pulseWatchStatus(w.store, w.config).web === "running")).toBe(true);
-    expect(pulseWatchStatus(w.store, w.config).web_address).toBe(address);
+    expect(
+      await until(
+        () => pulseWatchStatus(w.store, w.config, PULSE_VIEW_OPERATIONS).web === "running",
+      ),
+    ).toBe(true);
+    expect(pulseWatchStatus(w.store, w.config, PULSE_VIEW_OPERATIONS).web_address).toBe(address);
     expect((await fetch(`${address}board.json`)).status).toBe(200);
   });
 
@@ -527,8 +536,12 @@ describe("the page's settings follow at every check (D13)", () => {
     const service = await start(w);
     expect(service.web.state).toBe("listener-failed");
     setMachineKeys(w, { pulse_web_bind: "127.0.0.1" });
-    expect(await until(() => pulseWatchStatus(w.store, w.config).web === "running")).toBe(true);
-    const address = pulseWatchStatus(w.store, w.config).web_address!;
+    expect(
+      await until(
+        () => pulseWatchStatus(w.store, w.config, PULSE_VIEW_OPERATIONS).web === "running",
+      ),
+    ).toBe(true);
+    const address = pulseWatchStatus(w.store, w.config, PULSE_VIEW_OPERATIONS).web_address!;
     expect(address).toStartWith("http://127.0.0.1:");
     expect((await fetch(`${address}board.json`)).status).toBe(200);
     // The writer machine's Markdown page names the address now.
@@ -545,11 +558,13 @@ describe("the page's settings follow at every check (D13)", () => {
       setMachineKeys(w, { pulse_web_bind: "127.0.0.2" });
       expect(
         await until(() =>
-          (pulseWatchStatus(w.store, w.config).web_address ?? "").startsWith("http://127.0.0.2:"),
+          (pulseWatchStatus(w.store, w.config, PULSE_VIEW_OPERATIONS).web_address ?? "").startsWith(
+            "http://127.0.0.2:",
+          ),
         ),
       ).toBe(true);
       expect(await ended).toBe(true);
-      const after = pulseWatchStatus(w.store, w.config).web_address!;
+      const after = pulseWatchStatus(w.store, w.config, PULSE_VIEW_OPERATIONS).web_address!;
       expect((await fetch(`${after}board.json`)).status).toBe(200);
       const old = await fetch(`${before}health`).then(
         () => "answered",

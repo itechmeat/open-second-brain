@@ -36,6 +36,7 @@ import {
 import { runCli } from "../helpers/run-cli.ts";
 import { closedFixture, type ClosedFixture } from "../core/topics/fixtures/closed-fixture.ts";
 import { testDreamExecutor, testDreamOperations } from "../helpers/dream-operations.ts";
+import { BOARD_TOPICS } from "../helpers/board-topics.ts";
 
 let f: ClosedFixture;
 let ops: FixtureOperations;
@@ -97,6 +98,7 @@ function newRun(
 function open(env: Record<string, string | undefined>): ReturnType<typeof openDreamExecutor> {
   return openDreamExecutor({
     preferencePageProse: testDreamOperations.preferencePageProse,
+    boardTopics: BOARD_TOPICS,
     dream: testDreamExecutor,
     env,
     configPath: f.configPath,

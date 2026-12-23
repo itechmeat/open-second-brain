@@ -1,3 +1,6 @@
+import { TEST_DREAM } from "../../helpers/board-dream.ts";
+import { OWN_STORE } from "../../helpers/own-store.ts";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
@@ -22,6 +25,7 @@ import { dreamEnv, onDay, type DreamEnv } from "./fixtures/dream.ts";
 import { card, writeSource } from "./fixtures/projection.ts";
 import { runBoardAction } from "../../../src/core/board/actions.ts";
 import { storePagesIn } from "../../../src/core/rules/memory-pages.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 let env: DreamEnv | undefined;
 afterEach(() => {
@@ -38,6 +42,9 @@ function quietPair(prefix: string): { d: DreamEnv; todo: string; deferred: strin
   const deferred = card(d.e.vault, "Fix the fence");
   ok(d.e.vault, { action: "defer", id: deferred, condition: "the parts arrive" }, humanContext());
   runBoardDreamStep({
+    topics: BOARD_TOPICS,
+    dream: TEST_DREAM,
+    boardHost: BOARD_HOST,
     place: testPlace(),
     vault: d.e.vault,
     store: d.store(),
@@ -55,6 +62,7 @@ describe("the quiet question on a card deferred until a condition", () => {
   test("offers keep and bring back, and neither defer nor close; a card in a column keeps keep, defer and close", () => {
     const { d, todo, deferred } = quietPair("o2b-quiet-deferred-q-");
     const questions = quietCardQuestions(d.e.vault, {
+      source: OWN_STORE,
       reach: TRANSPORT_REACH.local,
       now: new Date(),
     });
@@ -74,12 +82,12 @@ describe("the quiet question on a card deferred until a condition", () => {
     const { d, todo, deferred } = quietPair("o2b-quiet-deferred-texts-");
     const digest = renderDigest(
       d.e.vault,
-      { policy: testRulePolicy, storePagesIn, format: "markdown" },
+      { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, format: "markdown" },
       defaultConfigPath(),
     ).content;
     const brief = buildMorningBrief(
       d.e.vault,
-      { policy: testRulePolicy, now: new Date(), topK: 10, includePrivateBoard: true },
+      { policy: testRulePolicy, now: new Date(), topK: 10, privateBoard: OWN_STORE },
       defaultConfigPath(),
     ).text;
     for (const text of [digest, brief]) {
@@ -94,7 +102,9 @@ describe("the quiet question on a card deferred until a condition", () => {
 
   test("the session-start notice says what a deferred card is asked, and names its bring-back command", () => {
     const { d, deferred } = quietPair("o2b-quiet-deferred-notice-");
-    const lines = pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local)!.text.split("\n");
+    const lines = pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local, {
+      source: OWN_STORE,
+    })!.text.split("\n");
     expect(lines[0]).toBe(
       "Quiet cards on the board: 2 (keep, defer or close each; keep or bring back a deferred one)",
     );

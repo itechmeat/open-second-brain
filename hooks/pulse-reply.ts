@@ -63,25 +63,16 @@
  *     snapshot's own items, as 2.2.0 did.
  */
 
-import { PULSE_ASK_RULE } from "../src/core/pulse/ask-rule.ts";
-import { PULSE_BLOCK_ORIGIN, PULSE_HOOK_LOCK_BUDGET_MS } from "../src/core/pulse/constants.ts";
 import { fenceUntrustedContent } from "../src/core/brain/policy/untrusted-source.ts";
-import { openPulseStore } from "../src/core/pulse/handler.ts";
+import { openPulse, type PulseGroupsOf } from "../src/core/pulse/index.ts";
 import type { StoreHandle } from "../src/core/store/store-open.ts";
-import { PULSE_STRINGS } from "../src/core/pulse/i18n.ts";
-import { PULSE_LANGUAGE_RULE } from "../src/core/pulse/language-rule.ts";
-import { pulseFolderKeyOf, pulseGroupOf, pulseKnownIn } from "../src/core/pulse/identity.ts";
-import { renderReplyBusy, renderReplyContext, replyLines } from "../src/core/pulse/reply.ts";
-import {
-  PulseBoardBusyError,
-  pulseReplyIndex,
-  pulseTurnReminderOn,
-  readPulseSnapshot,
-  refreshPulse,
-} from "../src/core/pulse/snapshot.ts";
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
-import { PULSE_VIEW_OPERATIONS } from "../src/core/maintenance/pulse-operations.ts";
+import {
+  PULSE_HOST_FACTS,
+  pulseViewOperations,
+  noteMissingPulseOperation,
+} from "../src/core/maintenance/pulse-operations.ts";
 import { deviceHookAuditDir } from "./lib/device-audit-dir.ts";
 import { isContextEventName } from "./lib/context-events.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
@@ -129,6 +120,9 @@ function emit(hookEventName: string, context: string): void {
   );
 }
 
+/** The members of the board this hook uses. */
+type ReplyBoard = PulseGroupsOf<"call" | "reply" | "board" | "listing">;
+
 /** The room the board's lines have: the host's ceiling, less what the line ahead of them takes. */
 interface ReplyRoom {
   readonly measure: HostMeasure;
@@ -145,8 +139,9 @@ interface ReplyRoom {
  * holds no item token, never beside one (the reply lines then carry the
  * context), and only while the setting `pulse.turn_reminder` is on.
  */
-function turnReminderLine(store: StoreHandle): string | null {
-  if (!pulseTurnReminderOn(store)) return null;
+function turnReminderLine(board: ReplyBoard, store: StoreHandle): string | null {
+  const { PULSE_ASK_RULE, PULSE_BLOCK_ORIGIN, PULSE_LANGUAGE_RULE, PULSE_STRINGS } = board;
+  if (!board.pulseTurnReminderOn(store)) return null;
   // The ask rule's sentence is a fixed English text like every fixed word
   // (the pulse ask rule); the one instruction on the language of the
   // board's texts ends the reminder, naming no language.
@@ -161,60 +156,62 @@ function turnReminderLine(store: StoreHandle): string | null {
  * has nothing to say: no store, no reply line, no snapshot. A failure is
  * one line in the hook audit and no answer.
  */
-function boardReply(
+async function boardReply(
   payload: HookPayloadBase,
   vault: string | null,
   room: ReplyRoom,
-): string | null {
+): Promise<string | null> {
   const prompt = typeof payload.prompt === "string" ? payload.prompt : "";
   try {
-    const opened = openPulseStore();
+    const board = await openPulse().groups("call", "reply", "board", "listing");
+    const opened = board.openPulseStore(undefined, PULSE_HOST_FACTS);
     if (opened.store === null) return null; // not on the store: the board is not here
-    const replies = replyLines(prompt);
+    const replies = board.replyLines(prompt);
     let refreshed;
     try {
-      refreshed = refreshPulse(opened.store, {
+      refreshed = board.refreshPulse(opened.store, {
         now: Date.now,
-        view: PULSE_VIEW_OPERATIONS,
-        budgetMs: PULSE_HOOK_LOCK_BUDGET_MS,
+        view: await pulseViewOperations(),
+        budgetMs: board.PULSE_HOOK_LOCK_BUDGET_MS,
       });
     } catch (err) {
-      if (!(err instanceof PulseBoardBusyError)) throw err;
+      if (!(err instanceof board.PulseBoardBusyError)) throw err;
       // The refresh lock stayed busy past the budget and no snapshot is
       // on disk: no fold here, one line telling the agent to read the
       // item itself before it acts on the owner's line.
-      return replies.length > 0 ? renderReplyBusy() : turnReminderLine(opened.store);
+      return replies.length > 0 ? board.renderReplyBusy() : turnReminderLine(board, opened.store);
     }
     // No reply line: the index of spellings is not read, so the prompt
     // costs what it did, and the turn reminder is the one line injected
     // (change pulse-notices, design D11).
-    if (replies.length === 0) return turnReminderLine(opened.store);
+    if (replies.length === 0) return turnReminderLine(board, opened.store);
     // A stream that cannot be read whole: the snapshot on disk answers, not a partial fold.
     const snapshot =
-      refreshed.incomplete.length > 0 ? readPulseSnapshot(opened.store) : refreshed.snapshot;
+      refreshed.incomplete.length > 0 ? board.readPulseSnapshot(opened.store) : refreshed.snapshot;
     if (snapshot === null) return null;
     // The index file of the snapshot's generation; with none (a snapshot
     // of the previous build, a write that failed between the two files),
     // the spellings are resolved from the snapshot's own items.
-    const index = pulseReplyIndex(opened.store, snapshot);
+    const index = board.pulseReplyIndex(opened.store, snapshot);
     const cwd =
       typeof payload.cwd === "string" && payload.cwd.length > 0 ? payload.cwd : process.cwd();
     // The session's group, and the key 2.2.0 gave its folder: a 2.2.0
     // group of that key no write adopted yet is the session's own.
-    const text = renderReplyContext(
+    const text = board.renderReplyContext(
       snapshot,
       index,
-      pulseGroupOf(cwd, vault, pulseKnownIn(snapshot)),
+      board.pulseGroupOf(cwd, vault, PULSE_HOST_FACTS, board.pulseKnownIn(snapshot)),
       replies,
       { measure: room.measure, ceiling: room.ceiling },
-      pulseFolderKeyOf(cwd, vault),
+      board.pulseFolderKeyOf(cwd, vault, PULSE_HOST_FACTS),
     );
     // The last guard, as every hook applies it.
     // The context is built within the same ceiling, so the guard cuts nothing.
     return fitHostContext(text, "", room.ceiling, room.measure, (kept, total) =>
-      PULSE_STRINGS.contextCut(kept, total),
+      board.PULSE_STRINGS.contextCut(kept, total),
     );
   } catch (err) {
+    noteMissingPulseOperation(HOOK, err);
     audit(vault, "pulse_reply", {
       error: err instanceof Error ? err.message : String(err),
     });
@@ -256,7 +253,7 @@ async function main(): Promise<void> {
       ledgerVault: target.vault,
     });
     const measure = hostMeasureOf(payload);
-    const reply = boardReply(payload, vault, {
+    const reply = await boardReply(payload, vault, {
       measure,
       ceiling: HOST_CONTEXT_CEILING_CHARS - outdatedLineReserve(notice.line, measure),
     });

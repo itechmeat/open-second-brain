@@ -55,7 +55,6 @@ import { listShards } from "../../../src/core/store/shard-list.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
 import { partitionDir } from "../../../src/core/store/store-paths.ts";
 import { allRecords, catchUp } from "../../../src/core/view/catch-up.ts";
-import { renderPulsePage } from "../../../src/core/view/pulse-page.ts";
 import { PULSE_MOVE_KIND } from "../../../src/core/pulse/constants.ts";
 import { buildRecord } from "../../../src/core/store/envelope.ts";
 import {
@@ -109,8 +108,10 @@ import { appendForeignItem } from "../pulse/fixtures/foreign-item.ts";
 import { snapshotOfRecords } from "../pulse/fixtures/board-store.ts";
 import { withChangeText } from "../pulse/fixtures/change-text.ts";
 import { repoProject } from "../pulse/fixtures/project.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import { PULSE_HOST_FACTS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS, VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
+import { renderPulsePage } from "../../helpers/pulse-page.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -135,7 +136,8 @@ function machineConfig(name: string, lines: string): string {
 /** One render pass on this machine. */
 function pass(options: Partial<ViewPassOptions> = {}): ReturnType<typeof runViewPass> {
   return runViewPass(handle, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
     rules: VIEW_RULES,
     topics: VIEW_TOPICS,
     target: view,
@@ -293,8 +295,8 @@ describe("the view writer writes the page", () => {
     mkdirSync(linked, { recursive: true });
     mkdirSync(join(repo, ".git"), { recursive: true });
     writeFileSync(join(linked, ".o2b-vault.json"), JSON.stringify({ vault }));
-    const linkedProject = pulseProjectOf(linked, vault);
-    const repoProjectOf = pulseProjectOf(join(repo, "src"), vault);
+    const linkedProject = pulseProjectOf(linked, vault, PULSE_HOST_FACTS);
+    const repoProjectOf = pulseProjectOf(join(repo, "src"), vault, PULSE_HOST_FACTS);
     expect(linkedProject).toMatchObject({ origin: "association", key: "alpha-app" });
     expect(repoProjectOf).toMatchObject({ origin: "repository", key: "beta-tools" });
     raise("Linked project item", { group: linkedProject });
@@ -441,14 +443,7 @@ describe("the page follows the board, not the rebuild", () => {
     expect(older).not.toBeNull();
     raise("Second, newer");
     expect(text()).toContain("Second, newer");
-    passPulsePage(
-      handle,
-      view,
-      older!,
-      new Map(),
-      () => readPulseSnapshot(handle),
-      PULSE_VIEW_OPERATIONS,
-    );
+    passPulsePage(handle, view, older!, new Map(), () => readPulseSnapshot(handle), VIEW_PULSE);
     expect(text()).toContain("Second, newer");
   });
 });
@@ -709,7 +704,8 @@ describe("a note of the owner's own at the page path", () => {
 function defaultPass(vault: string, vaultConfig: string): ReturnType<typeof runViewPass> {
   const target = resolveViewTarget(handle.root, vaultConfig, vault);
   return runViewPass(handle, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
     rules: VIEW_RULES,
     topics: VIEW_TOPICS,
     target: target?.dir ?? null,

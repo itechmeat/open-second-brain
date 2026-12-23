@@ -17,6 +17,7 @@
  */
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { CARD_MOVE_KIND } from "../../../src/core/board/constants.ts";
 import { expireInbox } from "../../../src/core/board/expire.ts";
 import {
@@ -53,12 +54,14 @@ function setup(prefix: string): StoreEnv {
 }
 
 const queue: IntakeContext = {
+  source: OWN_STORE,
   channel: "queue",
   agent: "dream-agent",
   readable: () => true,
   boardHost: BOARD_HOST,
 };
 const mcp: IntakeContext = {
+  source: OWN_STORE,
   channel: "mcp",
   agent: "agent-a",
   readable: () => true,
@@ -85,7 +88,7 @@ const intake = (
 ): IntakeAnswer => intakeCandidates(e.vault, src, items, context);
 
 function cardsOf(e: StoreEnv) {
-  const read = readBoardFold(e.vault);
+  const read = readBoardFold(e.vault, { source: OWN_STORE });
   if ("refused" in read) throw new Error("refused");
   return [...read.fold.cards.values()];
 }
@@ -160,7 +163,9 @@ describe("a placed entry names the card's state (ruling 4)", () => {
       (e: StoreEnv, id: string) => {
         const at = cardOf(e, id).updatedMs + 31 * DAY;
         setSystemTime(new Date(at));
-        expect(expireInbox(e.vault, at).expired).toEqual([id]);
+        expect(
+          expireInbox(e.vault, at, { source: OWN_STORE, boardHost: BOARD_HOST }).expired,
+        ).toEqual([id]);
         setSystemTime();
       },
     ],

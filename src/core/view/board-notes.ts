@@ -17,16 +17,16 @@
  * `board-family.ts` passes every name in.
  */
 
-import type { BoardColumn } from "../board/constants.ts";
-import type { BoardItem, BoardItemDetail } from "../board/projection.ts";
-import { MARK_CONFLICT, MARK_LOOKS_DONE } from "../board/projection-rows.ts";
+import type { BoardItem, BoardItemDetail } from "../board/index.ts";
 import { boardYamlString, escapeBoardText } from "./board-escape.ts";
+import type { ViewBoardOperations } from "./ports.ts";
 
 export interface CardNoteOptions {
   readonly storeId: string;
   /** The view line (design D13.1). */
   readonly about: string;
-  readonly columnLabel: (column: BoardColumn) => string;
+  /** What the note takes from the task board. */
+  readonly board: Pick<ViewBoardOperations, "MARK_CONFLICT" | "MARK_LOOKS_DONE" | "columnLabel">;
   /** The name of the item's topic, or `null`. */
   readonly topicName: string | null;
   /** The item's own quotes and completions, when the projection gave them. */
@@ -34,7 +34,8 @@ export interface CardNoteOptions {
 }
 
 /** The marks a note lists (design D18): `overdue`, `looks-done`, `conflict`. */
-function marksOf(item: BoardItem): string[] {
+function marksOf(item: BoardItem, board: CardNoteOptions["board"]): string[] {
+  const { MARK_CONFLICT, MARK_LOOKS_DONE } = board;
   const marks: string[] = [];
   if (item.overdue) marks.push("overdue");
   if (item.marks.includes(MARK_LOOKS_DONE)) marks.push(MARK_LOOKS_DONE);
@@ -44,7 +45,7 @@ function marksOf(item: BoardItem): string[] {
 
 /** The text of one item's note (see the module docblock). */
 export function renderCardNote(item: BoardItem, options: CardNoteOptions): string {
-  const marks = marksOf(item);
+  const marks = marksOf(item, options.board);
   const front = [
     "---",
     `o2b_about: ${boardYamlString(options.about)}`,
@@ -52,7 +53,7 @@ export function renderCardNote(item: BoardItem, options: CardNoteOptions): strin
     `o2b_store: ${boardYamlString(options.storeId)}`,
     `board_id: ${boardYamlString(item.identity)}`,
     `title: ${boardYamlString(item.title)}`,
-    `status: ${boardYamlString(options.columnLabel(item.column))}`,
+    `status: ${boardYamlString(options.board.columnLabel(item.column))}`,
     `kind: ${boardYamlString(item.kind)}`,
     ...(item.project !== null ? [`project: ${boardYamlString(item.project)}`] : []),
     ...(options.topicName !== null ? [`topic: ${boardYamlString(options.topicName)}`] : []),

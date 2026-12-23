@@ -32,11 +32,9 @@ import { createSafeguard } from "../../src/core/brain/policy/index.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { runMaintenance } from "../../src/core/upkeep/maintenance/lane.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { boardStoreWith } from "../../src/core/maintenance/board-store.ts";
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
-import {
-  PULSE_VIEW_OPERATIONS,
-  VIEW_PASS_HOST,
-} from "../../src/core/maintenance/pulse-operations.ts";
+import { VIEW_PASS_HOST } from "../../src/core/maintenance/pulse-operations.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import {
   dreamPassHostAtStart,
@@ -58,6 +56,8 @@ import { searchMembers } from "../helpers/search-members.ts";
 import { searchOperations } from "../helpers/search-ports.ts";
 import { treeSnapshot } from "../helpers/vault-digest.ts";
 import { brainEntries, makeTwoBrains, type TwoBrains } from "../helpers/two-brains.ts";
+import { BOARD_FOLD } from "../helpers/board-topics.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../helpers/pulse-operations.ts";
 
 const MISSING_READ = "decisionModelModeFor";
 const SIGNALS = ["SIGTERM", "SIGINT", "SIGHUP", "exit"] as const;
@@ -170,7 +170,14 @@ describe("a pass that lacks an operation writes no question before it is refused
     existsSync(dreamTriggerClaimPath(dreamTriggerRecordPath(f.a.root, processDirsEnv()))),
   ];
   const hostAtStart = () =>
-    dreamPassHostAtStart(BOARD_HOST, PULSE_VIEW_OPERATIONS, VIEW_PASS_HOST, f.configPath);
+    dreamPassHostAtStart(
+      BOARD_HOST,
+      boardStoreWith(f.configPath, BOARD_FOLD),
+      VIEW_PULSE,
+      VIEW_BOARD,
+      VIEW_PASS_HOST,
+      f.configPath,
+    );
   const lane = (dreamHost: DreamHostAtStart = hostAtStart()) =>
     buildLaneTasks({
       dreamHost,

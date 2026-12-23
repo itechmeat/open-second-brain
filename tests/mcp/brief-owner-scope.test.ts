@@ -1,3 +1,4 @@
+import { OWN_STORE } from "../helpers/own-store.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The `brain_brief` views that build their envelopes themselves - daily,
@@ -513,7 +514,7 @@ describe("brain_brief view=digest answers the same caller as the digest resource
     expect(toolMarkdown).toBe(
       renderDigest(
         vault,
-        { policy: testRulePolicy, storePagesIn, until: new Date(until) },
+        { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, until: new Date(until) },
         defaultConfigPath(),
       ).content,
     );

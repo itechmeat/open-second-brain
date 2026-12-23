@@ -51,7 +51,7 @@
  *    a device other than the one its payload names ends
  *    `rejected:other-device`, and its recheck there cancels it.
  *
- * The operation is built by `dream-operations.ts`, which registers it and
+ * The operation is built by `board-dream-work.ts` of upkeep, which registers it and
  * holds the prefix of the terminal effect.
  */
 
@@ -66,20 +66,30 @@ import type {
 import { createHash } from "node:crypto";
 import { lstatSync } from "node:fs";
 
-import { readDreamOwner } from "../dream/owner/owner.ts";
-import { dreamQueueForPass, readDreamWork, recheckAccepted } from "../dream/queue/queue.ts";
-import { dreamWorkInputHash } from "../dream/queue/records.ts";
 import { readLineageLedger } from "../audit/lineage/ledger.ts";
 import { resolveSessionLineage } from "../audit/lineage/resolve.ts";
-import { requireBoardHost, requireSessionHost, type SessionHost } from "../paths/index.ts";
-import { realPathKeyLookup, realPathResolver } from "../runtime/host-facts.ts";
+import {
+  requireBoardHost,
+  requirePolicyOperations,
+  requireSessionHost,
+  type SessionHost,
+} from "../paths/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import {
   BOARD_CANDIDATES_OPERATION,
+  BOARD_TOPIC_READS,
   boardItemSpec,
+  PRODUCE_DREAM,
   produceBoardItem,
+  requireBoardDream,
+  boardTopicsOf,
+  requireBoardWorkDeps,
+  requireDreamWork,
   servedTurns,
+  type BoardDreamFunctions,
+  type BoardTopicReads,
+  type BoardWorkDeps,
 } from "./board-item-spec.ts";
 import { BOARD_TITLE_MAX_CHARS, type ProjectVia } from "./constants.ts";
 import {
@@ -91,8 +101,8 @@ import {
   type IntakeQuote,
 } from "./intake.ts";
 import { readSessionTurns, type SourceTurn } from "./provenance.ts";
-import { boardHeld } from "./read.ts";
-import { hashRegularPrefix } from "./regular-file.ts";
+import { boardHeld, configPathOption } from "./read.ts";
+import { hashRegularPrefix, realPathKeyLookup, realPathResolver } from "../fs/index.ts";
 import {
   OFFER_UNREAD_PASSES,
   offerOpen,
@@ -152,7 +162,7 @@ export async function readPointedLog(
   payload: Readonly<Record<string, unknown>>,
   sessions: SessionHost,
 ): Promise<BoardPointedLog | null> {
-  const host = requireSessionHost(sessions, "readPointedLog");
+  const host = requireSessionHost(sessions, "readPointedLog", ["detectAdapterFromHead"]);
   const changed = { changed: true as const };
   const size = Number(payload["size"]);
   try {
@@ -171,27 +181,28 @@ export async function readPointedLog(
   return { size, hash: prefix.hash, adapter: read.adapter, turns: read.turns };
 }
 
-/** The most item ids {@link unreachedItems} keeps; the oldest are dropped first. */
+/** The most item ids {@link unreachedItems} keeps for one store; its oldest are dropped first. */
 const UNREACHED_KEPT = 1000;
 
 /**
- * The items whose log this process read with the same bytes and fewer
- * turns than their range (lead ruling on the report of WP14's third part,
- * part A point 3): they can never be served, so their recheck answers
- * `null` and the queue closes them as stale on their own device. The
- * recheck is synchronous and the session adapters read only
- * asynchronously, so the serve's read is kept here; it is a fact of this
- * build's adapters, true for the life of the process. A later serve finds
- * a dropped id again.
+ * The items, by the id of their store, whose log this process read with
+ * the same bytes and fewer turns than their range (lead ruling on the
+ * report of WP14's third part, part A point 3): they can never be served,
+ * so their recheck answers `null` and the queue closes them as stale on
+ * their own device. The recheck is synchronous and the session adapters
+ * read only asynchronously, so the serve's read is kept here; it is a fact
+ * of this build's adapters, true for the life of the process. A later
+ * serve finds a dropped id again. Each store has its own bound, so the
+ * items of one brain never drop those of another the same process serves.
  */
-const unreachedItems = new Set<string>();
+const unreachedItems = new Map<string, Set<string>>();
 
-function markUnreached(id: string): void {
-  unreachedItems.delete(id);
-  unreachedItems.add(id);
-  if (unreachedItems.size > UNREACHED_KEPT) {
-    unreachedItems.delete(unreachedItems.values().next().value!);
-  }
+function markUnreached(storeId: string, id: string): void {
+  const items = unreachedItems.get(storeId) ?? new Set<string>();
+  unreachedItems.set(storeId, items);
+  items.delete(id);
+  items.add(id);
+  if (items.size > UNREACHED_KEPT) items.delete(items.values().next().value!);
 }
 
 /** What the launched agent is handed for `item`: its pointer with the turns read from the log now. */
@@ -199,12 +210,14 @@ async function serveCandidates(
   item: DreamWorkItem,
   context: DreamWorkContext,
 ): Promise<Readonly<Record<string, unknown>> | null> {
+  const boardHost = requireBoardHost(context.boardHost, "board-candidates serve", [
+    "sessions.detectAdapterFromHead",
+  ]);
   const payload = item.body.payload;
   if (payload["device"] !== context.store.device) return null;
   if (privateWithheld() || !boardHeld(context.store)) return null;
-  const boardHost = requireBoardHost(context.boardHost, "board-candidates serve");
   const read = await readPointedLog(item.body.subject, payload, boardHost.sessions);
-  if (read !== null && "unreached" in read) markUnreached(item.id);
+  if (read !== null && "unreached" in read) markUnreached(context.store.storeId, item.id);
   if (read === null || "changed" in read) return null;
   return { ...payload, ...servedTurns(read.turns, Number(payload["from"]), Number(payload["to"])) };
 }
@@ -282,6 +295,9 @@ function completedOf(fold: OfferQueueFold, path: string, device: string): number
   return completed;
 }
 
+/** What {@link offerSessionLogs} calls of the pass. */
+export const OFFER_DREAM = Object.freeze([...PRODUCE_DREAM, "recheckAccepted"] as const);
+
 /**
  * Offer the next range of each of `logs` (see the module docblock); how
  * many items were produced, and the warnings. `pointed` is what the reads
@@ -295,14 +311,18 @@ export function offerSessionLogs(input: {
   readonly store: StoreHandle;
   readonly logs: ReadonlyArray<BoardOfferLog>;
   readonly pointed?: ReadonlyMap<string, boolean>;
+  readonly dream: Pick<BoardDreamFunctions, (typeof OFFER_DREAM)[number]>;
+  readonly topics: BoardTopicReads;
 }): {
   readonly produced: number;
   readonly warnings: ReadonlyArray<{ code: string; message: string }>;
 } {
-  const { vault, place, store, logs } = input;
+  const dream = requireBoardDream(input.dream, "offerSessionLogs", OFFER_DREAM);
+  const { vault, place, store, logs, topics } = input;
+  requirePolicyOperations(topics, BOARD_TOPIC_READS, "offerSessionLogs");
   const warnings: Array<{ code: string; message: string }> = [];
   const before = readScanLedger(store.storeId);
-  const queued = readDreamWork(store);
+  const queued = dream.readDreamWork(store);
   let ledger = reconcileOffers(before, { items: queued.items, unreadable: queued.unreadable });
   let produced = 0;
   const stale: string[] = [];
@@ -356,6 +376,8 @@ export function offerSessionLogs(input: {
       const made = produceBoardItem(store, {
         vault,
         place,
+        dream,
+        topics,
         operation: BOARD_CANDIDATES_OPERATION,
         subject: key,
         offer: {
@@ -403,9 +425,15 @@ export function offerSessionLogs(input: {
   // written and answers null); a waiting one is closed by its next take (ruling 4).
   const accepted = stale.filter((id) => queued.items.get(id)?.state === "accepted");
   if (accepted.length > 0) {
-    const owner = readDreamOwner(store).owner;
+    const owner = dream.readDreamOwner(store).owner;
     if (owner !== null && owner.device === store.device) {
-      recheckAccepted(dreamQueueForPass(store, owner, { vault, place, writer: "o2b" }), accepted);
+      const queue = dream.dreamQueueForPass(store, owner, {
+        vault,
+        place,
+        writer: "o2b",
+        boardTopics: topics,
+      });
+      dream.recheckAccepted(queue, accepted);
     }
   }
   return { produced, warnings };
@@ -502,12 +530,17 @@ function parseAnswer(
 }
 
 /** The session's lineage root, trimmed and NFC: the vault's lineage ledger's, else the session; `null` for none. */
-function lineageRootOf(vault: string | null, session: string): string | null {
+function lineageRootOf(
+  vault: string | null,
+  session: string,
+  configPath: string | undefined,
+): string | null {
   const id = session.normalize("NFC").trim();
   if (id === "") return null;
   if (vault === null) return id;
   try {
-    const root = resolveSessionLineage({ sessionId: id }, { ledger: readLineageLedger(vault) })
+    const ledger = readLineageLedger(vault, configPathOption(configPath));
+    const root = resolveSessionLineage({ sessionId: id }, { ledger })
       .rootId.normalize("NFC")
       .trim();
     return root === "" ? null : root;
@@ -528,9 +561,8 @@ function retryOf(item: DreamWorkItem, candidate: ParsedCandidate): string {
 }
 
 /** The `board-candidates` operation, its terminal effect spelled by `rejected`. */
-export function boardCandidatesOperation(deps: {
-  readonly rejected: (reason: string) => string;
-}): DreamWorkOperation {
+export function boardCandidatesOperation(deps: BoardWorkDeps): DreamWorkOperation {
+  requireBoardWorkDeps(deps, "boardCandidatesOperation");
   return {
     name: BOARD_CANDIDATES_OPERATION,
     closedPredecessor: "release",
@@ -540,6 +572,8 @@ export function boardCandidatesOperation(deps: {
     // Every answer reaches apply, which ends one it cannot apply in the one terminal path.
     validate: () => null,
     currentInput(item: DreamWorkItem, context: DreamWorkContext): DreamWorkInput | null {
+      const { dreamWorkInputHash } = requireDreamWork(context.work, "board-candidates input");
+      const topics = boardTopicsOf(context, "board-candidates input");
       const payload = item.body.payload;
       if (payload["device"] !== context.store.device) return null;
       // A read that cannot be made now is no subject gone (review of WP14, ruling 8).
@@ -547,17 +581,23 @@ export function boardCandidatesOperation(deps: {
         return { unavailable: true, input_hash: item.body.input_hash };
       }
       // The same bytes, read into turns that no longer reach the range: never served.
-      if (unreachedItems.has(item.id)) return null;
+      if (unreachedItems.get(context.store.storeId)?.has(item.id) === true) return null;
       // A log no pass could read three times running: closed as stale (ruling 4).
       const entry = readScanLedger(context.store.storeId).entries[item.body.subject];
       if (entry?.outstanding?.item === item.id && (entry.unread ?? 0) >= OFFER_UNREAD_PASSES) {
         return null;
       }
-      const built = boardItemSpec(context.store, BOARD_CANDIDATES_OPERATION, item.body.subject, {
-        from: Number(payload["from"]),
-        to: Number(payload["to"]),
-        size: Number(payload["size"]),
-      });
+      const built = boardItemSpec(
+        context.store,
+        BOARD_CANDIDATES_OPERATION,
+        item.body.subject,
+        topics,
+        {
+          from: Number(payload["from"]),
+          to: Number(payload["to"]),
+          size: Number(payload["size"]),
+        },
+      );
       if (built === null) return null;
       if ("unavailable" in built) return { unavailable: true, input_hash: item.body.input_hash };
       return dreamWorkInputHash(built.input) === item.body.input_hash
@@ -565,7 +605,11 @@ export function boardCandidatesOperation(deps: {
         : null;
     },
     apply(item: DreamWorkItem, answer: DreamWorkAnswer, context: DreamWorkContext): string[] {
-      const boardHost = requireBoardHost(context.boardHost, "board-candidates apply");
+      const boardHost = requireBoardHost(context.boardHost, "board-candidates apply", [
+        "sessions.detectAdapterFromHead",
+        "view.configuredViewTargetDir",
+      ]);
+      const { foldTopics } = boardTopicsOf(context, "board-candidates apply");
       const payload = item.body.payload;
       if (payload["device"] !== context.store.device) {
         return [deps.rejected(CANDIDATES_REJECT.otherDevice)];
@@ -614,7 +658,7 @@ export function boardCandidatesOperation(deps: {
           path: item.body.subject,
           turns: read.turns.filter((t) => t.index >= from && t.index <= to),
           adapter: read.adapter,
-          lineageRoot: lineageRootOf(context.vault, session),
+          lineageRoot: lineageRootOf(context.vault, session, context.place.configPath),
         },
         items,
         {
@@ -624,6 +668,7 @@ export function boardCandidatesOperation(deps: {
           store: context.store,
           boardHost,
           configPath: context.place.configPath,
+          foldTopics,
         },
       );
       if (intake.refused !== null && intake.written.length === 0) {

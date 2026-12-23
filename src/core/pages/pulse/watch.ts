@@ -58,7 +58,12 @@
  * The four web page settings are read again at every check: a new access
  * token or host list ends the open event streams and applies to the next
  * request, and a change of `pulse_web` or of the bind closes the listener
- * and starts it again by the port rule.
+ * and starts it again by the port rule. The service holds one brain, the
+ * store it was given and the vault configured at its start: while the
+ * machine config names another store or vault, none of its web settings,
+ * its view folder and its change command is taken over, the listener is
+ * closed, and the reason is in the log and the state file. The checks and
+ * their renumbers go on, on the store the service holds.
  * The document `/board.json` serves is built from the snapshot the last
  * check left ({@link boardForBrowser}); the revision is raised whenever
  * that document changes, which is every snapshot that was written anew and
@@ -87,7 +92,7 @@
 
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import {
   PULSE_WATCH_INTERVAL_S,
@@ -119,7 +124,7 @@ import {
   refreshPulse,
   type RefreshResult,
 } from "../../pulse/snapshot.ts";
-import type { PulseSnapshot } from "../../pulse/types.ts";
+import type { PulseSnapshot } from "../../pulse/index.ts";
 import { boardForBrowser } from "./web-board.ts";
 import type { PulseWebBoardBody } from "./web-page.ts";
 import { startPulseWeb, type PulseWebStart } from "./web-port.ts";
@@ -134,6 +139,10 @@ import {
 import { readPulseWebSettings, type PulseWebSettings } from "./web-settings.ts";
 import { listenPulseWake } from "./web-wake.ts";
 import {
+  configuredElsewhere,
+  heldBrain,
+  heldCommandSettings,
+  type HeldBrain,
   markPulseWatchRunningHere,
   outdatedServerProbes,
   PULSE_WATCH_STATE_SCHEMA,
@@ -148,6 +157,7 @@ import {
 } from "./watch-state.ts";
 import { pulseWatchUnitInstalled } from "./watch-unit.ts";
 import {
+  requireMembers,
   requirePulseLaunchOperations,
   requirePulseViewOperations,
   type PulseLaunchOperations,
@@ -336,7 +346,10 @@ function refusalKey(err: Error): string {
  * leave the renumbers to the next check.
  */
 export function runWatchTick(store: StoreHandle, options: WatchTickOptions): WatchTick {
-  const view = requirePulseViewOperations(options.view, "runWatchTick");
+  const view = requirePulseViewOperations(options.view, "runWatchTick", {
+    view: ["pageFile"],
+    host: ["agentName", "deviceId"],
+  });
   const { configPath } = options;
   const refreshOptions = {
     now: options.now,
@@ -353,7 +366,7 @@ export function runWatchTick(store: StoreHandle, options: WatchTickOptions): Wat
       renumbered: 0,
       renumberProblem: null,
       renumberProblemKey: null,
-      writer: pulseViewWriterRole(store),
+      writer: pulseViewWriterRole(store, view),
       snapshot: readPulseSnapshot(store),
       change: null,
     };
@@ -365,7 +378,7 @@ export function runWatchTick(store: StoreHandle, options: WatchTickOptions): Wat
   let renumberProblemKey: string | null = null;
   if (hasDisplaced(result.snapshot)) {
     try {
-      renumbered = pulseRenumberDisplaced(store, configPath, options.vault);
+      renumbered = pulseRenumberDisplaced(store, configPath, options.vault ?? null, view.host);
     } catch (err) {
       // A refused append must not keep the board from the page: the reason
       // is the check's answer, and anything but a refusal of the store ends it.
@@ -387,7 +400,7 @@ export function runWatchTick(store: StoreHandle, options: WatchTickOptions): Wat
           renumbered,
           renumberProblem,
           renumberProblemKey,
-          writer: pulseViewWriterRole(store),
+          writer: pulseViewWriterRole(store, view),
           snapshot: readPulseSnapshot(store),
           change: null,
         };
@@ -398,7 +411,7 @@ export function runWatchTick(store: StoreHandle, options: WatchTickOptions): Wat
       if (later !== null && (changedAt === null || later > changedAt)) changedAt = later;
     }
   }
-  const writer = pulseViewWriterRole(store);
+  const writer = pulseViewWriterRole(store, view);
   const handOver = writer === true && options.previousWriter !== true;
   if (writer === true && pageFile !== null && (handOver || !existsSync(pageFile))) {
     view.refreshPage(store, {
@@ -496,8 +509,13 @@ export interface PulseWatchStatus {
   readonly config_problem: string | null;
 }
 
-/** The state of the watch service of `store` on this machine. Never throws. */
-export function pulseWatchStatus(store: StoreHandle, configPath?: string): PulseWatchStatus {
+/** The state of the watch service of `store` on this machine. Throws only for a missing operation, by its name. */
+export function pulseWatchStatus(
+  store: StoreHandle,
+  configPath: string | undefined,
+  view: Pick<PulseViewOperations, "viewWriterOf">,
+): PulseWatchStatus {
+  requireMembers("pulseWatchStatus", view, ["viewWriterOf"]);
   const path = pulseWatchFiles(store).state;
   const state = readPulseWatchState(path);
   const running =
@@ -529,7 +547,7 @@ export function pulseWatchStatus(store: StoreHandle, configPath?: string): Pulse
       pid: null,
       installed,
       interval_s: interval,
-      writer: pulseViewWriterRole(store),
+      writer: pulseViewWriterRole(store, view),
       last_check_at: state?.last_check_at ?? null,
       web: webEnabled ? "not-running" : "off",
       web_address: null,
@@ -771,6 +789,43 @@ function webWords(info: PulseWatchWebInfo): string {
   return `listener failed: ${info.message}`;
 }
 
+/** What the log and the web page's state say while the config names another brain. */
+const elsewhereLine = (reason: string): string =>
+  `the machine config no longer names the brain this service holds (${reason}); the web page, ` +
+  "the Markdown page and the change command are stopped until it does again; restart the " +
+  "service to serve the other brain";
+
+/**
+ * `view` as the service of `held` uses it: every place the page goes and
+ * the change command are read first and used only while the machine config
+ * still names `held`, so the board of one brain never reaches the view
+ * folder or the command of another. Until then the page is left for later,
+ * as for a busy lock.
+ */
+function heldView(view: PulseViewOperations, held: HeldBrain): PulseViewOperations {
+  const own = <T>(value: T, configPath: string | undefined): T | null => {
+    try {
+      return configuredElsewhere(held, configPath) === null ? value : null;
+    } catch {
+      return null; // a config that cannot be read names no brain
+    }
+  };
+  return {
+    ...view,
+    host: heldCommandSettings(view.host, held),
+    pageFile: (store, configPath) => own(view.pageFile(store, configPath), configPath),
+    pageLocation: (store, configPath) => own(view.pageLocation(store, configPath), configPath),
+    refreshPage: (store, options) => {
+      const file = view.pageFile(store, options.configPath);
+      if (own(true, options.configPath) === null) return options.viewWriter ? "busy" : "nothing";
+      return view.refreshPage(
+        store,
+        file === null ? options : { ...options, viewTarget: dirname(file) },
+      );
+    },
+  };
+}
+
 /** Whether two lists of host names are the same, in order. */
 const sameHosts = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean =>
   a.length === b.length && a.every((name, i) => name === b[i]);
@@ -787,8 +842,21 @@ export async function startPulseWatch(
   store: StoreHandle,
   options: PulseWatchOptions,
 ): Promise<PulseWatchStart> {
-  const view = requirePulseViewOperations(options.view, "startPulseWatch");
+  const given = requirePulseViewOperations(options.view, "startPulseWatch", {
+    view: ["pageFile", "pageLocation"],
+    host: [
+      "agentName",
+      "deviceId",
+      "homeDir",
+      "tempRoots",
+      "repositoryRoot",
+      "repositoryRootNameBefore",
+    ],
+  });
   const { configPath } = options;
+  // The brain this service holds to its end, whatever the machine config names later.
+  const held = heldBrain(store, configPath);
+  const view = heldView(given, held);
   const clock = options.clock ?? SYSTEM_WATCH_CLOCK;
   const files = pulseWatchFiles(store);
   const instance = randomBytes(9).toString("base64url");
@@ -820,8 +888,6 @@ export async function startPulseWatch(
   // the last good interval and web settings and names the trouble once in
   // its log, and once more when it clears.
   let lastIntervalS = readInterval();
-  // The vault of `store`: the configuration may name another store later.
-  const vault = resolveVault(configPath);
   let configTrouble = false;
   const noteConfig = (err: unknown): void => {
     if (err !== null) {
@@ -978,6 +1044,10 @@ export async function startPulseWatch(
     }
   };
 
+  // The settings writes of the order, loaded before the claim: a load that
+  // fails leaves no claim of a service that never ran.
+  const { openPolicy } = await import("../../brain/policy/index.ts");
+  const settings = await openPolicy({ vault: null, configPath }).boardSettings();
   // One service per store and machine: the claim, under the start lock. A
   // running service of another start is reported, its file untouched; a
   // claim that cannot be written starts nothing.
@@ -1082,11 +1152,7 @@ export async function startPulseWatch(
         vault: resolveVault(configPath),
         configPath,
         agent: resolveAgentName(configPath),
-        forgetDreamOwnerCheck: () => {
-          throw new Error(
-            "the write of a pulse project name or order never clears the remembered owner check",
-          );
-        },
+        settings,
       });
       woken = true;
       waiting?.abort();
@@ -1162,7 +1228,7 @@ export async function startPulseWatch(
         now: () => clock.now(),
         view,
         configPath,
-        vault,
+        vault: held.vault,
         ...(previousWriter !== undefined ? { previousWriter } : {}),
       });
       previousWriter = tick.writer;
@@ -1212,7 +1278,7 @@ export async function startPulseWatch(
       // The marks of the servers that cannot write the board (design D7.5):
       // counted, the ones that do not count removed; a changed count is on
       // the Markdown page and in the web page's document at once.
-      const outdated = countOutdatedServers(store, at, outdatedServerProbes());
+      const outdated = countOutdatedServers(store, at, outdatedServerProbes(view.host));
       const outdatedChanged =
         outdatedServers !== null &&
         (outdated.count !== outdatedServers.count || outdated.atLeast !== outdatedServers.atLeast);
@@ -1278,6 +1344,14 @@ export async function startPulseWatch(
     return "timer";
   };
 
+  // Why the machine config names another brain, `null` while it names this one.
+  let elsewhere: string | null = null;
+  /** The listener of `settings`, or why there is none while the config names another brain. */
+  const startWeb = async (settings: PulseWebSettings): Promise<PulseWebStart> =>
+    elsewhere === null || !settings.enabled
+      ? await startPulseWeb({ store, settings, board, revision, order, seen })
+      : { kind: "listener-failed", message: elsewhereLine(elsewhere) };
+
   // The first check, before the listener, so the page never serves an empty board.
   let tick = check();
 
@@ -1286,14 +1360,17 @@ export async function startPulseWatch(
   let applied: PulseWebSettings;
   try {
     applied = readPulseWebSettings(configPath, ignoredWeb);
+    // Asked after the settings were read: they are this brain's, or they start nothing.
+    elsewhere = configuredElsewhere(held, configPath);
   } catch (err) {
     release();
     throw err;
   }
+  if (elsewhere !== null) log(elsewhereLine(elsewhere));
   // This start holds the claim: it never defers to a port's occupant, even
   // one that proves to be a former service of this store (that one stops at
   // its next check, seeing the claim is not its own).
-  const web = await startPulseWeb({ store, settings: applied, board, revision, order, seen });
+  const web = await startWeb(applied);
   if (web.kind === "bound") logProven(web.proven, web.address);
   let listener: PulseWebListener | null = web.kind === "bound" ? web.listener : null;
   let webInfo = webInfoOf(web);
@@ -1376,6 +1453,26 @@ export async function startPulseWatch(
       webWords(webInfo),
   );
 
+  /** Close the listener and start it again by `settings`, or leave it closed (see `startWeb`). */
+  const restartWeb = async (settings: PulseWebSettings): Promise<void> => {
+    await listener?.close().catch(() => undefined);
+    listener = null;
+    const restarted = await startWeb(settings);
+    if (restarted.kind === "bound") {
+      listener = restarted.listener;
+      logProven(restarted.proven, restarted.address);
+    }
+    webInfo = webInfoOf(restarted);
+    state = {
+      ...state,
+      web: webInfo.state,
+      web_address: webInfo.address,
+      web_message: webInfo.message,
+    };
+    save();
+    rewritePage();
+  };
+
   /**
    * The web page's settings read again at a check (design D13), so a change
    * applies within one interval: a new access token or host list ends every
@@ -1383,14 +1480,35 @@ export async function startPulseWatch(
    * of `pulse_web` or of the bind closes the listener and starts it again
    * by the port rule. The same settings leave everything as it is, a
    * listener that failed included.
+   *
+   * Settings are this brain's only while the config names this brain,
+   * asked after they were read. Once it names another store or vault
+   * none is taken over and the listener is closed, its open streams with
+   * it: the token this service was started with opens nothing more. When
+   * the config names this brain again the listener starts by the settings
+   * read then.
    */
   const followSettings = async (): Promise<void> => {
+    const before = elsewhere;
     let next: PulseWebSettings;
     try {
       next = readPulseWebSettings(configPath, ignoredWeb);
+      elsewhere = configuredElsewhere(held, configPath);
       noteConfig(null);
     } catch (err) {
       noteConfig(err);
+      return;
+    }
+    if (elsewhere !== null) {
+      if (before === elsewhere) return;
+      log(elsewhereLine(elsewhere));
+      await restartWeb(applied);
+      return;
+    }
+    if (before !== null) {
+      log("the machine config names the brain this service holds again");
+      applied = next;
+      await restartWeb(next);
       return;
     }
     const sameListener =
@@ -1408,31 +1526,7 @@ export async function startPulseWatch(
       return;
     }
     applied = next;
-    if (listener !== null) {
-      await listener.close().catch(() => undefined);
-      listener = null;
-    }
-    const restarted = await startPulseWeb({
-      store,
-      settings: next,
-      board,
-      revision,
-      order,
-      seen,
-    });
-    if (restarted.kind === "bound") {
-      listener = restarted.listener;
-      logProven(restarted.proven, restarted.address);
-    }
-    webInfo = webInfoOf(restarted);
-    state = {
-      ...state,
-      web: webInfo.state,
-      web_address: webInfo.address,
-      web_message: webInfo.message,
-    };
-    save();
-    rewritePage();
+    await restartWeb(next);
     log(`web page: the settings changed; ${webWords(webInfo)}`);
   };
 

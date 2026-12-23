@@ -12,7 +12,6 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * partition. A topic item for the same decision (a decision model's, the
  * user's edit of the line) replaces it.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -40,6 +39,7 @@ import { makeFleet, type Fleet, type Machine } from "../store-migration/fixtures
 import { callTool, serverIn } from "./fixtures/record-project.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
 import { runTopicShowWithPage } from "../../helpers/view-topics.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -356,7 +356,8 @@ test("two devices: the other device's show carries the items, and neither writes
   const viewB = process.env[VIEW_TARGET_ENV]!;
   const pass = () =>
     runViewPass(b.store(), {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
       rules: VIEW_RULES,
       topics: VIEW_TOPICS,
       agent: "t",

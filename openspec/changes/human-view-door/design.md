@@ -60,7 +60,7 @@ The agreed intent stays: a domain module of tier 1 in place, values that arrive 
 
 A second pull request would only merge a module with half of its ports. `view-edit-guards` stays a change of its own because it alters what is stored and refused, while this one states that no result changes.
 
-**No neighbour is waited for.** Imports of topics, the task board, the pulse board, the dream and store migration are `exception` lines, which a declaration may carry. Whichever change declares second turns the entry into an import of the door.
+**No neighbour was waited for.** The slices were written with imports of topics, the task board, the pulse board, the dream and store migration as `exception` lines. The dream, the topics and both boards are declared now, and the view reaches them by their doors or through ports (Decisions 10 and 11).
 
 | Step of `docs/module-graduation.md` | Decided in |
 | --- | --- |
@@ -130,7 +130,7 @@ A second pull request would only merge a module with half of its ports. `view-ed
 | G5 | A private topic item reaches no page | survived |
 | G6 | A private region in an answer of the board or in a decision reaches no page | survived |
 | G7 | A frozen vault gets no content record from a page, with the view folder inside the vault as well as outside it | outside held by `tests/cli/view-frozen.test.ts`, inside by no test |
-| G8 | While the migration gate is held a pass without an edit writes pages and no other vault file, and an edit is refused and stays on its page | writes pages (M); this records the behaviour of the base |
+| G8 | While the migration gate is held a pass into a view folder inside the vault is refused and changes nothing, a pass into a folder elsewhere writes its pages and no vault file, and an edit is refused and stays on its page | the base wrote the pages inside the vault (M); the correction came with the pulse board (F5 of its design) |
 | G9 | One configuration decides: with another brain in the environment nothing of it is read or written | holds for the command (M) |
 | G10 | Two vaults in one process do not affect each other | not probed |
 | G11 | Every page the renderer writes is one the guard names, so a page added to the renderer alone fails a test | held for the pages of one fixture by `view-page-writers.test.ts` |
@@ -263,7 +263,6 @@ The door test pins the members and the files of each group. Names that only test
 
 | Importer | Edge to | Disposition |
 | --- | --- | --- |
-| `src/core/maintenance/pulse-operations.ts` | `pulse-page.ts` | 3: a synchronous record; ends when the operations of the pulse board are loaded on demand |
 | `src/cli/store.ts`, `src/core/install/init-store.ts` | `writer.ts` | 5: synchronous, and no room for two files |
 | `src/cli/store-migration-host.ts` | `writer.ts` | 3: the functions of this host are synchronous; ends with `store-migration-door` |
 | `src/mcp/resources-topic-readers.ts` | `topic-show.ts` | 5: a synchronous reader of resources |
@@ -285,7 +284,7 @@ The seven promises:
 3. Private text and private fields reach no page of a shared folder, and a private edit never lands in a shared partition.
 4. Nothing the owner wrote is replaced before it is kept; only the owner accepts a large deletion; the text of an agent never gets the owner's authority.
 5. Pages stay in the view folder, and a file that is not the view's is not taken over.
-6. A frozen vault takes no edit: the page keeps it, and one the view does not read line by line is kept for recovery only; a held migration gate changes nothing outside the pages, and a pass past its budget defers whole pages.
+6. A frozen vault takes no edit: the page keeps it, and one the view does not read line by line is kept for recovery only; a held migration gate changes no file of the vault, and a pass past its budget defers whole pages.
 7. Values and operations come from the caller, a missing one is refused by name before any effect, and vaults do not affect each other.
 
 ## Decision 9. Tests
@@ -326,6 +325,18 @@ Loads, traced on `origin/main` and on this change with the same fixture:
 | `o2b brain pulse --json` | 462 | 449 |
 | tool `brain_topic`, list and show | 1496, 1496 | 1411, 1414 |
 
+## Decision 11. On top of the task board and the pulse board
+
+`core/board` and `core/pulse` are declared on the same base, so the view imports no inner file of theirs, and they import none of the view.
+
+- **Both boards come as ports.** A pass uses them in synchronous code, so its caller hands them in: `ViewBoardOperations` with the page names, the columns, the marks and the projection of the task board, and `ViewPulseOperations` with the render, the names and the lock of the pulse page. `src/core/maintenance/pulse-operations.ts` opens the groups and builds both records, and takes the page of the pulse board from the view door. That record is asynchronous now, which ends the last edge of the composer into `pulse-page.ts`.
+- **One form of the writer role.** Both changes had taken it from the caller. The form of Decision 10 stays: the group `viewWriter` of the topics handle. No file of the view forwards it.
+- **New groups.** The task board gains `names` and `view`; the group `board` of the pulse board gains the check of the operations a refresh receives. The door of the task board exports `VIEW_RENDER_KIND`, the kind of a render record the view writes.
+- **The doctor** takes the two name functions of the board family from its callers, as it takes the writer role, and checks them before its first read.
+- **A held migration gate.** The two changes answered differently for a view folder outside the vault. A pass into a view folder inside a vault that a migration holds is refused before it writes. A folder outside the vault holds no file the migration reads, so its pages are rendered and no file of the vault changes. G8 states this rule.
+
+`requireViewPassPorts` checks the members of both boards with the others and names the entry and the member before the first read.
+
 ## Risks
 
 - **`auto-render.ts` is edited by three changes.** Each adds a parameter or a member. The second to merge rebases; none needs the result of another.
@@ -335,4 +346,4 @@ Loads, traced on `origin/main` and on this change with the same fixture:
 
 ## Open questions
 
-None needs an answer before coding. Whether a held migration gate should stop page writes inside the vault is a question of behaviour that this change does not decide; G8 records the behaviour of today. Recorded edges of disposition 5 are dated with the merge and read again when the module catalogue is next revised.
+None. Recorded edges of disposition 5 are dated with the merge and read again when the module catalogue is next revised.

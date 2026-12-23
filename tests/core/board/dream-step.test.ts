@@ -9,11 +9,14 @@
  * Each test has one store environment; the clock is moved by days from
  * `T0` (`fixtures/dream.ts`).
  */
+import { TEST_DREAM } from "../../helpers/board-dream.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import { chmodSync, cpSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import * as expire from "../../../src/core/board/expire.ts";
 import {
   BOARD_STEP_FAILED,
@@ -40,6 +43,7 @@ import {
 } from "./fixtures/dream.ts";
 import { writeClaudeTranscript } from "./fixtures/intake.ts";
 import { card, pledge, writeSource } from "./fixtures/projection.ts";
+import { BOARD_FOLD, BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 let env: DreamEnv | undefined;
 const restores: Array<() => void> = [];
@@ -66,6 +70,9 @@ const step = (
   over: Partial<Parameters<typeof runBoardDreamStep>[0]> = {},
 ) =>
   runBoardDreamStep({
+    topics: BOARD_TOPICS,
+    dream: TEST_DREAM,
+    boardHost: BOARD_HOST,
     place: testPlace(),
     vault: d.e.vault,
     store: d.store(),
@@ -75,13 +82,13 @@ const step = (
   });
 
 const stateOf = (d: DreamEnv, identity: string): string | null => {
-  const read = readBoardFold(d.e.vault, { store: d.store() });
+  const read = readBoardFold(d.e.vault, { ...BOARD_FOLD, store: d.store() });
   if ("refused" in read) throw new Error("refused");
   return [...read.fold.cards.values()].find((c) => c.identity === identity)?.state ?? null;
 };
 
 const cardIdOf = (d: DreamEnv, identity: string): string => {
-  const read = readBoardFold(d.e.vault, { store: d.store() });
+  const read = readBoardFold(d.e.vault, { ...BOARD_FOLD, store: d.store() });
   if ("refused" in read) throw new Error("refused");
   return [...read.fold.cards.values()].find((c) => c.identity === identity)!.id;
 };
@@ -134,9 +141,11 @@ describe("expiry and quiet questions (12.2)", () => {
     ok(d.e.vault, { action: "ack", id: undone }, humanContext());
     ok(d.e.vault, { action: "undo", id: undone }, humanContext());
     const pending = () =>
-      quietCardQuestions(d.e.vault, { reach: TRANSPORT_REACH.local, now: onDay(40) }).map(
-        (q) => q.identity,
-      );
+      quietCardQuestions(d.e.vault, {
+        source: OWN_STORE,
+        reach: TRANSPORT_REACH.local,
+        now: onDay(40),
+      }).map((q) => q.identity);
     expect(pending().toSorted()).toEqual([still, undone].toSorted());
     step(d, 41);
     expect(proposals(d.e).length).toBe(6);
@@ -169,7 +178,9 @@ describe("expiry and quiet questions (12.2)", () => {
     const quiet = card(d.e.vault, "Quiet card");
     step(d, 31);
     const now = onDay(31);
-    expect(quietCardQuestions(d.e.vault, { reach: TRANSPORT_REACH.local, now })).toEqual([
+    expect(
+      quietCardQuestions(d.e.vault, { source: OWN_STORE, reach: TRANSPORT_REACH.local, now }),
+    ).toEqual([
       {
         identity: quiet,
         title: "Quiet card",
@@ -178,8 +189,10 @@ describe("expiry and quiet questions (12.2)", () => {
         close: `o2b brain board close ${quiet} --reason cancelled`,
       },
     ]);
-    expect(quietCardQuestions(d.e.vault, { reach: TRANSPORT_REACH.remote, now })).toEqual([]);
-    expect(quietCardQuestions(d.e.vault, { now })).toEqual([]);
+    expect(
+      quietCardQuestions(d.e.vault, { source: OWN_STORE, reach: TRANSPORT_REACH.remote, now }),
+    ).toEqual([]);
+    expect(quietCardQuestions(d.e.vault, { source: OWN_STORE, now })).toEqual([]);
   });
 
   test.skipIf(CHMOD_CANNOT_DENY)(
@@ -218,7 +231,7 @@ describe("the step works on this device's board only (design L7)", () => {
     rmSync(own, { recursive: true });
     step(d, 31, { reads });
     expect(proposals(d.e)).toEqual([]);
-    const read = readBoardFold(d.e.vault, { store: d.store() });
+    const read = readBoardFold(d.e.vault, { ...BOARD_FOLD, store: d.store() });
     if ("refused" in read) throw new Error("refused");
     expect(read.fold.cards.size).toBe(0);
   });
@@ -237,7 +250,7 @@ describe("relayed quotes are checked against the session's log (design D6.7 item
     expect(proposals(d.e)).toEqual([[cardIdOf(d, missing), "quote-missing"]]);
     expect([stateOf(d, missing), stateOf(d, found)]).toEqual(["todo", "todo"]);
     // The found quote stays relayed: no record of it.
-    const read = readBoardFold(d.e.vault, { store: d.store() });
+    const read = readBoardFold(d.e.vault, { ...BOARD_FOLD, store: d.store() });
     if ("refused" in read) throw new Error("refused");
     const foundCard = [...read.fold.cards.values()].find((c) => c.identity === found)!;
     expect(foundCard.evidence.map((ev) => ev.entry.checked)).toEqual([false]);

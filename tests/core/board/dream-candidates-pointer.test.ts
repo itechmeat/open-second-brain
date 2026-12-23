@@ -51,6 +51,7 @@ import {
 } from "./fixtures/dream-operations.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { TEST_WORK } from "../../helpers/dream-queue-fixtures.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 let env: OpsEnv | undefined;
 afterEach(() => {
@@ -89,6 +90,7 @@ async function serveOn(
     vault: null,
     now: Date.now(),
     work: TEST_WORK,
+    boardTopics: BOARD_TOPICS,
     boardHost: BOARD_HOST,
   });
 }
@@ -261,6 +263,47 @@ describe("the serve reads the log when the item is handed (part B step 3)", () =
     }
   });
 
+  test("a thousand and more such items of another brain in the same process leave the mark of this one's item, whose oldest marks go only by its own count", async () => {
+    const e = setup("o2b-pointer-two-brains-");
+    writeLog(e, "s-1", plainTurns(4));
+    await boardPass(e);
+    const [item] = itemsOf(e);
+    const own = e.store();
+    // A second brain of this device, as the shared server holds it beside this one.
+    const otherId = `${own.storeId.slice(0, -1)}${own.storeId.endsWith("0") ? "1" : "0"}`;
+    const other: StoreHandle = Object.create(own, { storeId: { value: otherId } });
+    const known = (store: StoreHandle, id: string) =>
+      dreamWorkOperation(CANDIDATES)!.currentInput(
+        { ...item!, id },
+        {
+          store,
+          vault: null,
+          now: Date.now(),
+          boardHost: BOARD_HOST,
+          place: testPlace(),
+          work: TEST_WORK,
+          boardTopics: BOARD_TOPICS,
+        },
+      ) === null;
+    const original = provenance.readSessionTurns;
+    const spy = spyOn(provenance, "readSessionTurns").mockImplementation(async (at, sessions) => {
+      const read = await original(at, sessions);
+      return read === null ? null : { ...read, turns: read.turns.filter((t) => t.index < 2) };
+    });
+    try {
+      expect(known(own, item!.id)).toBe(false);
+      await serveOn(own, item!);
+      expect([known(own, item!.id), known(other, item!.id)]).toEqual([true, false]);
+      const others = Array.from({ length: 1001 }, (_, i) => `other-${i}`);
+      // oxlint-disable-next-line no-await-in-loop -- the order of the marks is what is asked
+      for (const id of others) await serveOn(other, { ...item!, id });
+      expect(known(own, item!.id)).toBe(true);
+      expect([known(other, others[0]!), known(other, others[1]!)]).toEqual([false, true]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   test("a log gone before the take: the item is closed as stale; nothing is offered for it again", async () => {
     const e = setup("o2b-pointer-gone-");
     const path = writeLog(e, "s-1", plainTurns(2));
@@ -285,12 +328,12 @@ describe("the apply takes the turns from the reads made before the pass (part B 
     expect([bare.applied, bare.failed.length]).toEqual([[], 1]);
     expect(bare.failed[0]!.reason).not.toContain("passport");
     expect(itemsOf(e).map((i) => i.state)).toEqual(["accepted"]);
-    expect([...readLocal(e.store()).fold.cards.values()]).toEqual([]);
+    expect([...readLocal(e.store(), BOARD_TOPICS.foldTopics).fold.cards.values()]).toEqual([]);
     await boardPass(e);
     expect(itemsOf(e).map((i) => [i.state, i.applied?.effects.length])).toEqual([["finished", 1]]);
-    expect([...readLocal(e.store()).fold.cards.values()].map((c) => c.title)).toEqual([
-      "Renew the passport",
-    ]);
+    expect(
+      [...readLocal(e.store(), BOARD_TOPICS.foldTopics).fold.cards.values()].map((c) => c.title),
+    ).toEqual(["Renew the passport"]);
   });
 
   test("a log rewritten after the answer: rejected:log-changed, nothing written, and the turns are offered again", async () => {
@@ -302,7 +345,7 @@ describe("the apply takes the turns from the reads made before the pass (part B 
     await boardPass(e);
     const items = itemsOf(e);
     expect(items[0]!.applied?.effects).toEqual(["rejected:log-changed"]);
-    expect([...readLocal(e.store()).fold.cards.values()]).toEqual([]);
+    expect([...readLocal(e.store(), BOARD_TOPICS.foldTopics).fold.cards.values()]).toEqual([]);
     expect(ledgerOf(e, path)?.completed).toBeNull();
     expect(items.map((i) => [i.body.occurrence, i.state])).toEqual([
       ["0-1", "finished"],

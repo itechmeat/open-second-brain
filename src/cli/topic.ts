@@ -18,7 +18,7 @@
  * `agent` authority unless `--as-human`.
  */
 
-import "../core/board/dream-operations.ts";
+import "../core/upkeep/maintenance/board-dream-work.ts";
 import { writerSessionKey } from "../core/delivery/agent-context/session-identity.ts";
 import { ConfigReadError } from "../core/config.ts";
 import { StoreWriteError } from "../core/store/store-write.ts";

@@ -6,6 +6,7 @@
  */
 
 import { openDream, type DreamStatusOperations } from "../core/dream/index.ts";
+import type { BoardNamesGroup } from "../core/board/index.ts";
 import type { TopicsViewWriterGroup } from "../core/topics/index.ts";
 import type { PolicyGroupName, PolicyGroupsOf } from "../core/brain/policy/index.ts";
 import type {
@@ -194,14 +195,17 @@ export async function doctorReadOperations(): Promise<
     RulesDreamScanGroup &
     DreamStatusOperations["decisions"] &
     DreamStatusOperations["settings"] &
-    Pick<TopicsViewWriterGroup, "VIEW_WRITER_KINDS" | "foldViewWriter">
+    Pick<TopicsViewWriterGroup, "VIEW_WRITER_KINDS" | "foldViewWriter"> &
+    Pick<BoardNamesGroup, "chooseBoardFamilyNames" | "entryTaking">
 > {
   // The doctor reads the work queue, and reads from the registry who answers
   // each item: the topics register first and the board after them.
   const { openTopics } = await import("../core/topics/index.ts");
   await (await openTopics().work()).registerTopicWork();
   const role = await openTopics().viewWriter();
-  await import("../core/board/dream-operations.ts");
+  const { openBoard } = await import("../core/board/index.ts");
+  const boardNames = await openBoard().names();
+  await import("../core/upkeep/maintenance/board-dream-work.ts");
   const { loadDreamStatusOperations } = await openDream().operations();
   const { decisions, settings } = await loadDreamStatusOperations();
   const rules = await (
@@ -222,6 +226,8 @@ export async function doctorReadOperations(): Promise<
   return {
     VIEW_WRITER_KINDS: role.VIEW_WRITER_KINDS,
     foldViewWriter: role.foldViewWriter,
+    chooseBoardFamilyNames: boardNames.chooseBoardFamilyNames,
+    entryTaking: boardNames.entryTaking,
     storeRecordPages: rules.storeRecordPages,
     UNSTAGED_STATES: rules.UNSTAGED_STATES,
     storeRetiredRecords: rules.storeRetiredRecords,

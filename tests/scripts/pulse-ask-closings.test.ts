@@ -13,7 +13,8 @@ import { join, resolve } from "node:path";
 import { DECISION_MODEL_USES } from "../../src/core/decision-model/contract.ts";
 import { listDecisionModelCalls } from "../../src/core/decision-model/record.ts";
 import type { ResolvedDecisionModelConfig } from "../../src/core/decision-model/config-types.ts";
-import { closingProse, judgeAnswer } from "../../src/core/pulse/ask-verdict.ts";
+import { judgeAnswer } from "../../src/core/pulse/ask-verdict.ts";
+import { closingProse, PULSE_ASK_MODEL } from "../helpers/pulse-ask-model.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import {
   FakeDecisionProvider,
@@ -45,7 +46,7 @@ describe("one verdict of a measuring run", () => {
     const cfg = askConfig(2500);
     const slow = new FakeDecisionProvider({ answer: () => 0.9, latencyMs: 1700 });
     expect(
-      await judgeAnswer(cfg, "Waiting for your word.", null, {
+      await judgeAnswer(PULSE_ASK_MODEL, cfg, "Waiting for your word.", null, {
         protectToOwner: restrictToOwner,
         provider: slow,
 
@@ -55,7 +56,7 @@ describe("one verdict of a measuring run", () => {
     ).toBeNull();
     const quick = new FakeDecisionProvider({ answer: () => 0.9 });
     expect(
-      await judgeAnswer(cfg, "Waiting for your word.", null, {
+      await judgeAnswer(PULSE_ASK_MODEL, cfg, "Waiting for your word.", null, {
         protectToOwner: restrictToOwner,
         provider: quick,
 

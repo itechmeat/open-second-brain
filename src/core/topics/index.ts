@@ -1,7 +1,7 @@
 /**
  * The door of `core/topics`: the opener of the topics handle, the types of
- * its groups, the type inventory, and the vocabulary a table of another
- * module reads while its file is loaded. Every other value is a member of a
+ * its groups, the type inventory, and the vocabulary another module
+ * reads while its file is loaded or in a synchronous call. Every other value is a member of a
  * group the handle loads on demand.
  */
 export { openTopics } from "./open.ts";
@@ -14,12 +14,14 @@ export type {
   TopicsNoteGroup,
   TopicsReviewGroup,
   TopicsQuestionsGroup,
-  TopicsStepGroup,
-  TopicsWorkGroup,
   TopicsFoldGroup,
+  TopicsReadsGroup,
+  TopicsStepGroup,
+  TopicsViewWriterGroup,
+  TopicsWorkGroup,
   TopicsPagesGroup,
   TopicsShowGroup,
-  TopicsViewWriterGroup,
+  TopicsWritesGroup,
 } from "./open.ts";
 export {
   TOPIC_ACTIONS,
@@ -35,7 +37,14 @@ export {
   VIEW_WRITER_REQUEST_KIND,
 } from "./constants.ts";
 export type { TopicActionContext, TopicActionInput, TopicShowPage } from "./actions.ts";
-export type { TopicItemKind, TopicLogClass, TopicShownStatus, TopicStatus } from "./constants.ts";
+export type {
+  TopicItemKind,
+  TopicLogClass,
+  TopicMilestoneDoneKind,
+  TopicShownStatus,
+  TopicStatus,
+  TopicStream,
+} from "./constants.ts";
 export type { PrepareClosedQuestionsOptions, TopicPassOperations } from "./decide-auto.ts";
 export type { TopicPlanningOperations, TopicWorkOperations } from "./decide-questions.ts";
 export type { DecisionTitles } from "./decision-titles.ts";

@@ -11,7 +11,6 @@
  * another language: its words in that language are test data
  * (`fixtures/topic-page-2-6.ts`).
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -41,6 +40,7 @@ import { as26 } from "./fixtures/topic-page-2-6.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
 import * as viewPages from "../../../src/core/view/pages.ts";
 import * as viewTopicPageFile from "../../../src/core/view/topic-pages.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 // The functions of the view with the operations of the topics as production fills them.
 function isViewInput(record: Parameters<typeof viewPages.isViewInput>[0]): boolean {
@@ -91,7 +91,8 @@ const read = (): string => readFileSync(path(), "utf8");
 function pass(hooks?: { beforeCapture?: (path: string) => void }): ViewPassReport {
   clock += 1000;
   return runViewPass(a, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
     rules: VIEW_RULES,
     topics: VIEW_TOPICS,
     target: m.view("dev-a"),

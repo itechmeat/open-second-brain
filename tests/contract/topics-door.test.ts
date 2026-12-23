@@ -1,6 +1,7 @@
 /**
  * The public surface of the door of `core/topics`: the opener
- * `openTopics`, the three vocabularies a table reads while it loads, and
+ * `openTopics`, the vocabulary other modules read while they load or in a synchronous
+ * call, and
  * types, each forwarded in a whole statement from the file that declares
  * it. Every operation is a member of the groups `TOPICS_GROUPS` pins, the
  * identical binding its file declares. The shipped edges past the door are
@@ -41,21 +42,10 @@ const VALUES = [
  * The edge ends with the declaration of their own module.
  */
 const RECORDED: Readonly<Record<string, ReadonlyArray<string>>> = {
-  "src/core/board/action-writes.ts": ["fold.ts", "records.ts"],
-  "src/core/board/board-item-spec.ts": ["read.ts"],
-  "src/core/board/board-questions-operations.ts": ["read.ts"],
-  "src/core/board/dream-step.ts": ["writer-state.ts"],
-  "src/core/board/fold.ts": ["fold.ts"],
-  "src/core/board/projection-sources.ts": ["constants.ts", "fold.ts"],
-  "src/core/board/projection.ts": ["fold.ts", "records.ts"],
-  "src/core/board/read.ts": ["constants.ts"],
-  "src/core/board/route-completion.ts": ["constants.ts", "read.ts", "records.ts", "write.ts"],
-  "src/core/board/write.ts": ["fold.ts"],
   "src/core/brain/doctor/review-obligation-check.ts": ["decision-titles.ts"],
   "src/core/delivery/agent-context/heads.ts": ["constants.ts"],
   "src/core/delivery/agent-context/topic-tail.ts": ["constants.ts"],
   "src/core/delivery/store-status.ts": ["plan-outcome.ts"],
-  "src/core/pulse/snapshot.ts": ["writer-state.ts"],
   "src/core/repairs/rules/topics-by-project.ts": ["constants.ts", "fold.ts", "records.ts"],
   "src/core/repairs/runner.ts": ["constants.ts"],
   "src/core/repairs/undo.ts": ["constants.ts"],

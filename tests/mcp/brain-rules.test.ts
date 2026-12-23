@@ -9,7 +9,6 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * later check holds back a person rule that names a project learned since,
  * removes its line at the next render and counts a strike.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -29,6 +28,7 @@ import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../helpers/pulse-operations.ts";
 
 let env: StoreEnv;
 let store: StoreHandle;
@@ -79,7 +79,8 @@ function render(): void {
   for (let i = 0; i < 2; i++) {
     clock += 1000;
     runViewPass(store, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
       rules: VIEW_RULES,
       topics: VIEW_TOPICS,
       target: view,

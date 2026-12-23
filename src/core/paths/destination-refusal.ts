@@ -40,7 +40,9 @@ export function destinationRefusal(
   viewTargets: ViewTargetHost,
   options: DestinationRefusalOptions = {},
 ): (path: string) => boolean {
-  const viewHost = requireViewTargetHost(viewTargets, "destinationRefusal");
+  const viewHost = requireViewTargetHost(viewTargets, "destinationRefusal", [
+    "configuredViewTargetDir",
+  ]);
   const platform = viewHost.platform;
   let view: string | null = null;
   try {

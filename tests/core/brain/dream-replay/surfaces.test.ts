@@ -1,3 +1,4 @@
+import { OWN_STORE } from "../../../helpers/own-store.ts";
 import { testPlace } from "../../../helpers/dream-place.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
@@ -187,6 +188,7 @@ describe("dream replay: the digest", () => {
     const digest = renderDigest(
       fx.vault,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         now: end(3),

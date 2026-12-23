@@ -15,7 +15,12 @@
  * store is open), and every path exits 0.
  */
 
-import { PULSE_VIEW_OPERATIONS, VIEW_PASS_HOST } from "../src/core/maintenance/pulse-operations.ts";
+import {
+  VIEW_PASS_HOST,
+  viewRenderBoard,
+  viewRenderPulse,
+  noteMissingPulseOperation,
+} from "../src/core/maintenance/pulse-operations.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
 import { resolveVault } from "../src/core/config.ts";
@@ -81,7 +86,8 @@ async function main(): Promise<void> {
       .groups("fold", "pages", "viewWriter");
     const view = await (await import("../src/core/view/index.ts")).openView().auto();
     const result = view.runAutoViewPass({
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: await viewRenderPulse(),
+      board: await viewRenderBoard(),
       host: VIEW_PASS_HOST,
       steps: { importLateWrites: runAutoTransition, collectGarbage: collectBetweenSteps },
       rules,
@@ -102,8 +108,6 @@ async function main(): Promise<void> {
 // (`verified-prefixes.ts`): the catch-up reads every shard.
 trustVerifiedPrefixes();
 main().catch((err) => {
-  // An operation the hook left out is refused by name: it is said where the
-  // host keeps a hook's errors, and the session starts all the same.
-  process.stderr.write(`${HOOK}: ${(err as Error)?.message ?? String(err)}\n`);
+  noteMissingPulseOperation("view-render", err);
   audit("view_render", false, { status: "error", error: (err as Error)?.message ?? String(err) });
 });

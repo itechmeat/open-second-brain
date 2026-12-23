@@ -117,6 +117,7 @@ import {
   TRANSPORT_REACH,
   type TransportReach,
 } from "../core/graph/transport-reach.ts";
+import { boardStoreSource } from "../core/maintenance/board-store.ts";
 
 // Entry code wires the named-secret resolver into the configuration's
 // port before any configuration use or launch resolution on this route.
@@ -766,6 +767,9 @@ export class MCPServer {
       agent: identity,
       vault: this.vault,
       configPath: this.configPath,
+      ...(this.vault !== null
+        ? { boardSource: await boardStoreSource(this.configPath ?? undefined) }
+        : {}),
       scope: this.scope,
       // Computed in the constructor and held on the instance, so the
       // handshake states what this runtime actually left callable

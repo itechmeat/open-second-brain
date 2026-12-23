@@ -4,7 +4,6 @@
  * before the replacement, conflict copies are ingested and removed, and
  * only changed bytes are written. Human edits become human records.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 import {
@@ -38,6 +37,7 @@ import { blobPath, partitionDir } from "../../../src/core/store/store-paths.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedLogEvent, seedPreference } from "./fixtures/seed.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 const MON = Date.UTC(2026, 10, 2, 9, 0, 0);
 let clock = MON + 86_400_000 * 5;
@@ -68,7 +68,8 @@ afterEach(() => {
 function pass(hooks?: ReplaceHooks, store: StoreHandle = a): ViewPassReport {
   clock += 1000;
   return runViewPass(store, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
     rules: VIEW_RULES,
     topics: VIEW_TOPICS,
     target: m.view(store.device),
@@ -179,7 +180,8 @@ describe("render protocol", () => {
     const before = records("view-pass").length;
     clock += 1000;
     runViewPass(a, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
       rules: VIEW_RULES,
       topics: VIEW_TOPICS,
       target: null,

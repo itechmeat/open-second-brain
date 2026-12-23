@@ -27,6 +27,7 @@ import {
 } from "./fixtures/dream-operations.ts";
 import { readsOf } from "./fixtures/dream.ts";
 import { card } from "./fixtures/projection.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 let env: OpsEnv | undefined;
 afterEach(() => {
@@ -43,7 +44,9 @@ const answerWith = async (e: OpsEnv, candidates: unknown[]) =>
 
 /** The cards of this device's board, by title. */
 const cardsByTitle = (e: OpsEnv) =>
-  new Map([...readLocal(e.store()).fold.cards.values()].map((c) => [c.title, c]));
+  new Map(
+    [...readLocal(e.store(), BOARD_TOPICS.foldTopics).fold.cards.values()].map((c) => [c.title, c]),
+  );
 
 describe("what a queue item holds of a session and of the board (Part C point 1)", () => {
   test("a marker in a turn's text and in a card's title reaches neither the store's shared files nor the dream's summary nor its logs, nor any file of this device's state (the scan ledger, the run records), nor what the passes wrote to stderr, through live passes, an answer and its apply", async () => {

@@ -71,19 +71,18 @@
  * report of WP20, item 2). A removal that fails changes nothing else.
  */
 
-import { resolveAgentName, resolveDeviceId } from "../config.ts";
+import { requireBoardHost, type BoardHost } from "../paths/index.ts";
 import { PartitionUnavailableError, type AppendResult } from "../store/appender.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import type { Authority } from "../store/constants.ts";
 import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
-import { appendStoreRecords, storeFor, type DualWriteRecord } from "../store/dual-write.ts";
+import { appendStoreRecords, type DualWriteRecord } from "../store/dual-write.ts";
 import { buildRecord, type RecordBody, type StoreRecord } from "../store/envelope.ts";
 import { observedClockFloor } from "../store/clock-floor.ts";
 import { readClock } from "../store/clock-store.ts";
 import { HLC_ZERO, receiveHlc, sendHlc, type Hlc } from "../store-engine/index.ts";
 import { assertStoreIdentityForWrite } from "../store/store-identity.ts";
-import { NoStoreError, type StoreHandle } from "../store/store-open.ts";
-import { foldTopics } from "../topics/fold.ts";
+import type { StoreHandle } from "../store/store-open.ts";
 import {
   BOARD_NEEDS_PRIVATE,
   BOARD_STREAM,
@@ -102,13 +101,19 @@ import {
   REFUSAL_UNKNOWN_TARGET,
   type BoardActor,
 } from "./constants.ts";
-import { foldBoard, type BoardHistoryEntry } from "./fold.ts";
+import { foldBoard, topicsOfPlaced, type BoardHistoryEntry, type BoardTopicFold } from "./fold.ts";
 import { boardProjectKey } from "./project.ts";
 import { clearQuietNoticeDay } from "./quiet-notice-day.ts";
 import {
   boardHeld,
   boardShardsUnread,
-  lookAtConfiguredBoardStore,
+  boardConfigPath,
+  boardTopicFoldOf,
+  configPathOption,
+  configuredBoardStore,
+  requireBoardStoreTarget,
+  type BoardStoreSource,
+  type BoardStoreTarget,
   readBoardRecords,
   topicShardsUnread,
 } from "./read.ts";
@@ -138,15 +143,13 @@ export interface BoardWrite {
   readonly body: RecordBody;
 }
 
-export interface WriteBoardOptions {
-  readonly channel: BoardWriteChannel;
-  /** The writing agent; the configured agent name when absent. */
-  readonly agent?: string;
-  /** The store handle to write instead of the configured store (design D26). */
-  readonly store?: StoreHandle;
-  /** The machine config the configured store is resolved from. */
-  readonly configPath?: string;
-}
+/** Who writes: the agent the caller names, or the name the host answers. */
+export type BoardWriterName =
+  | { readonly agent: string; readonly boardHost?: Pick<BoardHost, "agentName"> }
+  | { readonly agent?: string; readonly boardHost: Pick<BoardHost, "agentName"> };
+
+export type WriteBoardOptions = { readonly channel: BoardWriteChannel } & BoardStoreTarget &
+  BoardWriterName;
 
 /** The records written, in the order given. */
 export interface BoardWriteDone {
@@ -186,34 +189,29 @@ function refuse(
  * hold `private` or does not exist. A store that exists and cannot be
  * inspected throws its own error (review of WP2, finding 3).
  */
-function configuredHandle(
-  vault: string | null,
-  configPath: string | undefined,
-): StoreHandle | null {
+function configuredHandle(vault: string | null, source: BoardStoreSource): StoreHandle | null {
   // A read-only look first: on a machine without the private partition the
   // store is not opened, so nothing is created or refreshed there.
-  const look = lookAtConfiguredBoardStore(configPath);
-  if ("error" in look) throw look.error;
-  if (!boardHeld(look.store)) return null;
-  const device = resolveDeviceId(configPath);
-  try {
-    const store = storeFor(device, { vault, ...(configPath !== undefined ? { configPath } : {}) });
-    assertStoreIdentityForWrite(store.root, store.storeId, device);
-    return store;
-  } catch (err) {
-    if (err instanceof NoStoreError) return null;
-    throw err;
-  }
+  if (!boardHeld(configuredBoardStore(source))) return null;
+  return source.openWriter(vault);
 }
 
-function agentName(options: WriteBoardOptions): string {
+/**
+ * How the agent of this write is named: the caller's word, or the host's
+ * answer, asked for when the records are built. A caller that gives
+ * neither is refused here, before anything is read.
+ */
+function agentNaming(options: WriteBoardOptions): () => string {
   const named = options.agent?.trim();
-  if (named !== undefined && named !== "") return named;
-  try {
-    return resolveAgentName(options.configPath);
-  } catch {
-    return "agent";
-  }
+  if (named !== undefined && named !== "") return () => named;
+  const host = requireBoardHost(options.boardHost, "writeBoardRecords", ["agentName"]);
+  return () => {
+    try {
+      return host.agentName(boardConfigPath(options));
+    } catch {
+      return "agent";
+    }
+  };
 }
 
 /** One write checked against its channel and its shape: the body to write, or the refusal. */
@@ -317,6 +315,7 @@ function judgeBatch(
   writes: ReadonlyArray<BoardWrite>,
   bodies: ReadonlyArray<RecordBody>,
   agent: string,
+  foldTopics: BoardTopicFold["foldTopics"],
 ): BoardWriteRefused | null {
   const read = readBoardRecords(store);
   // A create, or a record naming a retry key, may be one the unread part of
@@ -360,15 +359,9 @@ function judgeBatch(
   }
   const fold = foldBoard(
     [...read.placed, ...simulated.map((record) => ({ record, partition: "private" as const }))],
-    { inboxExpiryDays: read.inboxExpiryDays, device: store.device },
+    { foldTopics, inboxExpiryDays: read.inboxExpiryDays, device: store.device },
   );
-  const privateIds = new Set(
-    read.placed.filter((p) => p.partition === "private").map((p) => p.record.id),
-  );
-  const topics = foldTopics(
-    read.placed.map((p) => p.record),
-    { privateIds },
-  );
+  const topics = topicsOfPlaced(read.placed, foldTopics);
   const outcomes = new Map<string, BoardHistoryEntry>();
   for (const entries of fold.history.values()) {
     for (const entry of entries) outcomes.set(entry.record, entry);
@@ -439,14 +432,14 @@ export function writeBoardRecords(
   writes: ReadonlyArray<BoardWrite>,
   options: WriteBoardOptions,
 ): BoardWriteAnswer {
+  const agentName = agentNaming(options);
+  requireBoardStoreTarget(options, "writeBoardRecords", ["look", "openWriter"]);
   if (privateWithheld()) return refuse(REFUSAL_LOCAL_ONLY, LOCAL_ONLY_MESSAGE);
-  const store = options.store ?? configuredHandle(vault, options.configPath);
+  const store = options.store ?? configuredHandle(vault, options.source!);
   if (store === null || !boardHeld(store))
     return refuse(REFUSAL_NEEDS_PRIVATE, BOARD_NEEDS_PRIVATE);
-  assertStoreNativeWrite({
-    vault,
-    ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
-  });
+  const stamped = { vault, ...configPathOption(boardConfigPath(options)) };
+  assertStoreNativeWrite(stamped);
   // A handle the caller gives passes the same identity check as the
   // configured store (review of WP2, finding 6).
   if (options.store !== undefined) {
@@ -459,8 +452,8 @@ export function writeBoardRecords(
     if (isRefused(checked)) return checked;
     bodies.push(checked);
   }
-  const agent = agentName(options);
-  const judged = judgeBatch(store, writes, bodies, agent);
+  const agent = agentName();
+  const judged = judgeBatch(store, writes, bodies, agent, boardTopicFoldOf(options));
   if (judged !== null) return judged;
   const records: DualWriteRecord[] = bodies.map((body, index) => ({
     stream: BOARD_STREAM,
@@ -470,10 +463,7 @@ export function writeBoardRecords(
     private: true,
   }));
   try {
-    const written = appendStoreRecords(store, records, {
-      vault,
-      ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
-    });
+    const written = appendStoreRecords(store, records, stamped);
     if (writes.some(opensQuietQuestion)) clearQuietNoticeDay(store.storeId);
     return { written };
   } catch (err) {

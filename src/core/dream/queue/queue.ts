@@ -148,6 +148,8 @@ export interface DreamQueue {
   readonly reads?: DreamWorkReads;
   /** The host inputs a board operation needs; absent for a queue that never serves or applies one. */
   readonly boardHost?: BoardHost;
+  /** What a board operation reads of the topics; absent for a queue that never rereads, serves or applies one. */
+  readonly boardTopics?: DreamWorkContext["boardTopics"];
   /** The prose reader the rollup operation needs; absent for a queue that never serves or applies one. */
   readonly preferencePageProse?: DreamWorkContext["preferencePageProse"];
 }
@@ -185,6 +187,7 @@ export function dreamWorkContext(queue: DreamQueue, now: number): DreamWorkConte
     work: { dreamWorkInputHash },
     ...(queue.reads !== undefined ? { reads: queue.reads } : {}),
     ...(queue.boardHost !== undefined ? { boardHost: queue.boardHost } : {}),
+    ...(queue.boardTopics !== undefined ? { boardTopics: queue.boardTopics } : {}),
     ...(queue.preferencePageProse !== undefined
       ? { preferencePageProse: queue.preferencePageProse }
       : {}),

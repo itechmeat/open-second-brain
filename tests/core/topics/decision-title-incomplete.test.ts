@@ -8,7 +8,6 @@
  * decisions are incomplete), the held listing (which names the shard), and
  * the planner's text. The surface falls back to what the event says.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -34,6 +33,7 @@ import { makeFleet, type Fleet, type Machine } from "../store-migration/fixtures
 import { capitalised, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
 import { runTopicShowWithPage } from "../../helpers/view-topics.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -198,7 +198,8 @@ describe.each(["unreadable", "pending"] as const)("the newer page version is %s"
     const { a } = machine(loss);
     const view = join(fleet!.parent, "view");
     const report = runViewPass(a.store(), {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
       rules: VIEW_RULES,
       topics: VIEW_TOPICS,
       target: view,

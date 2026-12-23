@@ -26,15 +26,17 @@
  * the agents wrote the summaries.
  */
 
-import {
-  fenceUntrustedContent,
-  neutralizeUntrustedText,
-} from "../brain/policy/untrusted-source.ts";
+import { fenceUntrustedContent, neutralizeUntrustedText } from "../text/index.ts";
 import { PULSE_ASK_RULE } from "./ask-rule.ts";
 import { PULSE_LANGUAGE_RULE } from "./language-rule.ts";
 import { PULSE_BLOCK_CHARS, PULSE_BLOCK_ORIGIN } from "./constants.ts";
 import { openPulseStore } from "./handler.ts";
-import { requirePulseViewOperations, type PulseViewOperations } from "./view-operations.ts";
+import {
+  requireMembers,
+  requirePulseViewOperations,
+  rethrowMissingOperation,
+  type PulseViewOperations,
+} from "./view-operations.ts";
 import { pulseFolderKeyOf, pulseGroupOf, pulseKnownIn } from "./identity.ts";
 import { PULSE_STRINGS, pulseGroupLabel, pulseTokenMarks, type PulseStrings } from "./i18n.ts";
 import { readPulseSnapshot, pulseTurnReminderOn, refreshPulse } from "./snapshot.ts";
@@ -253,9 +255,12 @@ export interface PulseSessionInput extends PulseBlockOptions {
  * disk, and `brain_context` from the fold made in memory (design D5 step 2).
  */
 export function pulseSessionBlock(input: PulseSessionInput): string {
-  const view = requirePulseViewOperations(input.view, "pulseSessionBlock");
+  const view = requirePulseViewOperations(input.view, "pulseSessionBlock", {
+    host: ["deviceId", "homeDir", "tempRoots", "repositoryRoot", "repositoryRootNameBefore"],
+  });
+  requireMembers("pulseSessionBlock", input, ["webAddress"]);
   try {
-    const opened = openPulseStore(input.configPath);
+    const opened = openPulseStore(input.configPath, view.host);
     if (opened.store === null) return "";
     const refreshed = refreshPulse(opened.store, {
       now: Date.now,
@@ -269,8 +274,8 @@ export function pulseSessionBlock(input: PulseSessionInput): string {
         : refreshed.snapshot;
     if (snapshot === null) return "";
     // The group an earlier release gave the folder stays its own while the board holds it.
-    const group = pulseGroupOf(input.workspaceDir, input.vault, pulseKnownIn(snapshot));
-    const folderKey = pulseFolderKeyOf(input.workspaceDir, input.vault);
+    const group = pulseGroupOf(input.workspaceDir, input.vault, view.host, pulseKnownIn(snapshot));
+    const folderKey = pulseFolderKeyOf(input.workspaceDir, input.vault, view.host);
     // The reminder block is only for a board that was read whole: a fold
     // of a partial stream may miss items, so it claims no empty board
     // (design D11); a hook answers from the snapshot on disk instead.
@@ -282,7 +287,8 @@ export function pulseSessionBlock(input: PulseSessionInput): string {
       turnReminder: whole && pulseTurnReminderOn(opened.store),
     });
     return text === "" ? "" : fenceUntrustedContent(text, PULSE_BLOCK_ORIGIN);
-  } catch {
+  } catch (err) {
+    rethrowMissingOperation(err);
     return "";
   }
 }

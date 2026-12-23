@@ -11,8 +11,12 @@ import { defaultConfigPath, machinePlace } from "../../core/config.ts";
  */
 
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
-import { PULSE_VIEW_OPERATIONS, VIEW_PASS_HOST } from "../../core/maintenance/pulse-operations.ts";
-import "../../core/board/dream-operations.ts";
+import {
+  VIEW_PASS_HOST,
+  viewRenderBoard,
+  viewRenderPulse,
+} from "../../core/maintenance/pulse-operations.ts";
+import "../../core/upkeep/maintenance/board-dream-work.ts";
 import { resolveAgentName, resolveNearDuplicateRetireSiblingsEnabled } from "../../core/config.ts";
 import {
   openDream,
@@ -23,11 +27,15 @@ import {
   type RecordDreamOutcomeOptions,
 } from "../../core/dream/index.ts";
 import { runHealEnrichment } from "../../core/upkeep/heal-run.ts";
-import { dreamPassHostFor } from "../../core/upkeep/maintenance/dream-pass-steps.ts";
+import {
+  boardDreamInputs,
+  dreamPassHostFor,
+} from "../../core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
 import { openTopics, type PrepareClosedQuestionsOptions } from "../../core/topics/index.ts";
-import { readBoardDreamLogs } from "../../core/board/dream-reads.ts";
+import { openBoard } from "../../core/board/index.ts";
+import { boardStoreSource } from "../../core/maintenance/board-store.ts";
 import type { ProgressSink } from "../../core/brain/progress.ts";
 import { DREAM_GATE_NAMES } from "../../core/paths/index.ts";
 import { gatedOwnerScopeView, type OwnerScopeView } from "../../core/brain/owner-scope-view.ts";
@@ -287,8 +295,9 @@ export async function toolBrainDream(
       policy,
       // `apply` runs the pass live; `stage` and `validate` dry-run it.
       host: await dreamPassHostFor(
-        BOARD_HOST,
-        PULSE_VIEW_OPERATIONS,
+        await boardDreamInputs(BOARD_HOST, await boardStoreSource(place.configPath)),
+        await viewRenderPulse(),
+        await viewRenderBoard(),
         VIEW_PASS_HOST,
         place.configPath,
         action === "apply",
@@ -397,6 +406,8 @@ export async function toolBrainDream(
   const { expect, strict } = readCountGuardArgs(args);
   const { assertDreamOwner, holdDreamRunClaim, recordDreamOutcome, requireDreamOutcome } =
     await door.groups("owner", "run");
+  const board = await boardDreamInputs(BOARD_HOST, await boardStoreSource(place.configPath));
+  const { readBoardDreamLogs } = await openBoard().dreamLogs();
   // One deadline for the whole tool call, not one per pass. `dream()` is
   // synchronous, so an unbounded call blocks the server's event loop for
   // its entire duration and the client cannot even time out and reissue;
@@ -433,8 +444,9 @@ export async function toolBrainDream(
         ...(gates !== undefined ? { gates } : {}),
       },
       await dreamPassHostFor(
-        BOARD_HOST,
-        PULSE_VIEW_OPERATIONS,
+        board,
+        await viewRenderPulse(),
+        await viewRenderBoard(),
         VIEW_PASS_HOST,
         place.configPath,
         false,
@@ -490,8 +502,9 @@ export async function toolBrainDream(
         operations,
         place,
         host: await dreamPassHostFor(
-          BOARD_HOST,
-          PULSE_VIEW_OPERATIONS,
+          board,
+          await viewRenderPulse(),
+          await viewRenderBoard(),
           VIEW_PASS_HOST,
           place.configPath,
           false,
@@ -516,9 +529,7 @@ export async function toolBrainDream(
         : await topics.prepareClosedQuestions(vault, decideOptions);
     // The board's reads of this machine's session logs: none below local
     // reach, bounded, never throws (change task-board).
-    const boardReads = dryRun
-      ? undefined
-      : ((await readBoardDreamLogs(vault, { boardHost: BOARD_HOST })) ?? undefined);
+    const boardReads = dryRun ? undefined : ((await readBoardDreamLogs(vault, board)) ?? undefined);
     const outcome = (result: RecordDreamOutcomeOptions["result"]): void => {
       if (dryRun) return;
       recordDreamOutcome(vault, {
@@ -553,8 +564,9 @@ export async function toolBrainDream(
           place,
         },
         await dreamPassHostFor(
-          BOARD_HOST,
-          PULSE_VIEW_OPERATIONS,
+          board,
+          await viewRenderPulse(),
+          await viewRenderBoard(),
           VIEW_PASS_HOST,
           place.configPath,
           !dryRun,

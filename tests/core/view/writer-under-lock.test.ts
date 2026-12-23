@@ -6,11 +6,11 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
 
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { runViewPass, type ViewPassOptions } from "../../../src/core/view/render.ts";
 import { claimViewWriter, requestViewWriter } from "../../helpers/view-writer.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 const NOW = Date.UTC(2026, 10, 6, 12, 0, 0);
 const agent = "view-test";
@@ -36,7 +36,8 @@ const pagesOf = (device: string): string[] =>
 function options(afterFirstLook: () => void): ViewPassOptions {
   let reads = 0;
   return {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
     rules: VIEW_RULES,
     topics: VIEW_TOPICS,
     target: m.view("dev-a"),

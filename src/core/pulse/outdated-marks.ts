@@ -70,12 +70,16 @@
 import { mkdirSync, opendirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { readOwnRegularFile } from "../board/regular-file.ts";
+import { readOwnRegularFile } from "../fs/index.ts";
 import { atomicWriteText } from "../fs-atomic.ts";
+import { requireOperationFacts } from "../paths/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { holderLivenessOf, type HolderLiveness } from "../store/holder-liveness.ts";
 import { PULSE_OUTDATED_SERVERS_DIR, PULSE_STATE_DIR } from "./constants.ts";
-import { NO_SERVER_FACTS, serverHostName, type OutdatedServerFacts } from "./outdated-facts.ts";
+import { NO_SERVER_FACTS, serverHostName, type PulseUser } from "./outdated-facts.ts";
+import type { OutdatedServerCount, OutdatedServerFacts, OutdatedServerRow } from "./types.ts";
+
+export type { OutdatedServerCount, OutdatedServerRow };
 
 /** The format of a mark. */
 export const OUTDATED_MARK_FORMAT = 1;
@@ -98,38 +102,6 @@ export const OUTDATED_MARK_CHECK_DEADLINE_MS = 2_000;
 /** The most servers a check names, of those it counts: the page lists them. */
 export const OUTDATED_SERVERS_NAMED_MAX = 50;
 
-/**
- * One server a check counted, as the page names it: what its mark holds,
- * and for a mark of an earlier release, which holds none of the facts,
- * what the process table tells (`outdated-facts.ts`).
- */
-export interface OutdatedServerRow extends OutdatedServerFacts {
-  readonly pid: number;
-  /** The version the server runs. */
-  readonly running: string;
-  /** The version installed when it was refused. */
-  readonly installed: string;
-  /** When it was first refused, an ISO instant: the mark's time. */
-  readonly refused_at: string;
-}
-
-/** What a check found: the live refused servers, and whether the count is exact. */
-export interface OutdatedServerCount {
-  /** The marks that count, the unjudged live ones by their time. */
-  readonly count: number;
-  /**
-   * The servers counted, at most {@link OUTDATED_SERVERS_NAMED_MAX}, by
-   * project, folder and process id; fewer than {@link count} past that.
-   */
-  readonly servers: ReadonlyArray<OutdatedServerRow>;
-  /**
-   * True unless the check read the whole folder within its entry cap,
-   * judged every mark and met no deadline: the servers are then at least
-   * {@link count}, and unknown at zero.
-   */
-  readonly atLeast: boolean;
-}
-
 /** No folder, or nothing in it that counts. */
 export const NO_OUTDATED_SERVERS: OutdatedServerCount = Object.freeze({
   count: 0,
@@ -139,8 +111,8 @@ export const NO_OUTDATED_SERVERS: OutdatedServerCount = Object.freeze({
 
 /** What a check takes besides the store: its process probes and optional test hooks. */
 export interface OutdatedCountOptions {
-  /** The home folder of the user this check runs as, supplied by the caller. */
-  readonly home: string;
+  /** The user this check runs as, supplied by the caller. */
+  readonly user: PulseUser;
   /** Whether process `pid` lives now, from the caller's runtime probes. */
   readonly alive: (pid: number) => boolean;
   /** The start identity the process `pid` has, or `null` when it cannot be read. */
@@ -287,10 +259,10 @@ export function outdatedServerRow(
   mark: OutdatedServerMark,
   proven: boolean,
   processFacts: (pid: number, identity: string) => OutdatedServerFacts,
-  home: string,
+  user: PulseUser,
 ): OutdatedServerRow {
   const own: OutdatedServerFacts = {
-    host: serverHostName(mark.client, home),
+    host: serverHostName(mark.client, user),
     project: textOr(mark.project, NAME_MAX),
     folder: textOr(mark.folder, NAME_MAX),
     started: instantOr(mark.server_started),
@@ -368,15 +340,20 @@ export function countOutdatedServers(
   now: number = Date.now(),
   options: OutdatedCountOptions,
 ): OutdatedServerCount {
+  requireOperationFacts(
+    options,
+    ["user", "alive", "identity", "processFacts"],
+    "countOutdatedServers",
+  );
   const clock = options.clock ?? Date.now;
   // The deadline starts before any file system work.
   const started = clock();
-  const { alive, identity, processFacts, home } = options;
+  const { alive, identity, processFacts, user } = options;
   const readMark = options.readMark ?? readMarkText;
   const servers: OutdatedServerRow[] = [];
   const name = (mark: OutdatedServerMark, proven: boolean): void => {
     if (servers.length < OUTDATED_SERVERS_NAMED_MAX)
-      servers.push(outdatedServerRow(mark, proven, processFacts, home));
+      servers.push(outdatedServerRow(mark, proven, processFacts, user));
   };
   const folder = outdatedServersDir(store);
   let dir: OutdatedFolderReader;

@@ -28,11 +28,7 @@ import { basename, dirname, join } from "node:path";
 import { openPolicy } from "../../../src/core/brain/policy/index.ts";
 import { machinePlace } from "../../../src/core/config.ts";
 import { openDream, type DreamOptions } from "../../../src/core/dream/index.ts";
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
-import {
-  PULSE_VIEW_OPERATIONS,
-  VIEW_PASS_HOST,
-} from "../../../src/core/maintenance/pulse-operations.ts";
+import { VIEW_PASS_HOST } from "../../../src/core/maintenance/pulse-operations.ts";
 import {
   DREAM_OWNER_STATE_DIR,
   DREAM_PASS_LOCK,
@@ -50,15 +46,18 @@ import {
 } from "../../../src/core/upkeep/maintenance/dream-pass-steps.ts";
 import { switchDevice } from "../../core/brain/store-only/fixtures.ts";
 import { loadedBoardPageStep } from "../../helpers/board-page-step.ts";
+import { TEST_BOARD } from "../../helpers/board-dream.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 const door = await openDream().groups("owner", "creation", "pass", "operations", "replayStatus");
 const operations = await door.loadDreamOperations();
 const settings = await openPolicy({ vault: null, configPath: "unused" }).dreamSettings();
 const topics = await openTopics().groups("questions", "step");
 const host = dreamPassHost(
-  BOARD_HOST,
-  PULSE_VIEW_OPERATIONS,
+  TEST_BOARD,
+  VIEW_PULSE,
+  VIEW_BOARD,
   VIEW_PASS_HOST,
   loadedBoardPageStep(),
   await openDreamPassGroups(),

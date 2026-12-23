@@ -13,7 +13,6 @@
  * admission lookup itself moves no file: a freeze marker still only in the
  * migration backup refuses an append and is not restored from inside it.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -59,6 +58,7 @@ import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { seedPreference } from "../../view/fixtures/seed.ts";
 import { partitionRecords, switchDevice } from "./fixtures.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../../../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../../helpers/pulse-operations.ts";
 
 let env: StoreEnv | undefined;
 
@@ -333,7 +333,8 @@ describe("a view pass on a frozen switched machine", () => {
     const view = join(env.parent, "view");
     const pass = (): ViewPassReport =>
       runViewPass(descriptor(env!), {
-        pulse: PULSE_VIEW_OPERATIONS,
+        pulse: VIEW_PULSE,
+        board: VIEW_BOARD,
         rules: VIEW_RULES,
         topics: VIEW_TOPICS,
         target: view,

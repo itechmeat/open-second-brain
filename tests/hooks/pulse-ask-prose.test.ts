@@ -14,7 +14,8 @@ import { describe, expect, test } from "bun:test";
 import { questionLines } from "../../hooks/lib/pulse-ask-check.ts";
 import { ASK_TEXT_MAX_CHARS, closingParts } from "../../src/core/pulse/ask-prose.ts";
 import { REDACTION_PLACEHOLDER } from "../../src/core/redactor.ts";
-import { closingProse, fencedLineMask, openingProse } from "../../src/core/pulse/ask-verdict.ts";
+import { fencedLineMask } from "../../src/core/pulse/ask-verdict.ts";
+import { closingProse, openingProse } from "../helpers/pulse-ask-model.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { expectLinear, LINEAR_TEST_TIMEOUT_MS } from "../helpers/linear-time.ts";
 

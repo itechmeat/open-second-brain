@@ -14,7 +14,7 @@ import {
 } from "../upkeep/maintenance/collect.ts";
 import type { ActionItem } from "../upkeep/maintenance/action-scorer.ts";
 import { type LinkOutputFormat } from "../brain/wikilink.ts";
-import type { QuietReader } from "../board/dream-step.ts";
+import type { QuietReader, BoardStoreSource } from "../board/index.ts";
 import type { BrainConfidence, TrustVerdict } from "../brain/types.ts";
 import type { TopicReviewOperations, TopicsReviewGroup } from "../topics/index.ts";
 
@@ -90,6 +90,8 @@ export interface RenderDigestOptions {
    * task-board, review of WP12, ruling 4).
    */
   readonly boardReader?: QuietReader;
+  /** The store the Markdown form reads the board's quiet questions from. */
+  readonly boardStore: BoardStoreSource;
 }
 
 export interface RenderDigestResult {

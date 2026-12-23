@@ -12,7 +12,9 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 
 import { vaultBoardPage } from "../../../src/core/board/obsidian.ts";
-import { boardFamilyNames } from "../../../src/core/board/board-names.ts";
+import { VIEW_BOARD } from "../../helpers/pulse-operations.ts";
+
+const { boardFamilyNames } = VIEW_BOARD;
 
 let viewDir: string;
 const STORE = "01HZZZZZZZZZZZZZZZZZZZZZZZ";

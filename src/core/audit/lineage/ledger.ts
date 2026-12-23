@@ -86,6 +86,7 @@ import {
   type ShardedRow,
 } from "../../brain/ledger-shards.ts";
 import { BRAIN_ROOT_REL, ensureInsideVault } from "../../brain/paths.ts";
+import { withConfigFile } from "../../paths/index.ts";
 import { machineStatePath } from "../../state/machine-state.ts";
 import {
   acquireLockSync,
@@ -892,8 +893,18 @@ function buildState(lines: ReadonlyArray<LedgerLine>): Map<string, LineageLedger
  * the lifecycle hook, both of which treat "no lineage" as a normal
  * state and neither of which can handle a throw. Integrity findings
  * belong to `verify.ts`, which reports them to the doctor.
+ *
+ * `configPath` is the machine config the ledger is read under; absent, the
+ * running operation's.
  */
-export function readLineageLedger(vault: string): LineageLedgerState {
+export function readLineageLedger(
+  vault: string,
+  options: { readonly configPath?: string } = {},
+): LineageLedgerState {
+  return withConfigFile(options.configPath, () => readUnderConfig(vault));
+}
+
+function readUnderConfig(vault: string): LineageLedgerState {
   // A store-only machine (design D14 item 1) folds the `lineage` ledger
   // rows: by `at`, with fold order (the order every machine agrees on)
   // breaking ties. Never throws, like the legacy read: a vault this

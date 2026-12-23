@@ -66,6 +66,6 @@ describe("project module imports", () => {
     ].map((match) => match[1]!);
     expect(specifiers.length).toBeGreaterThan(0);
     expect(specifiers.filter((spec) => spec.includes("topics/"))).toEqual([]);
-    expect(specifiers).toContain("../rules/scoped-rule-key.ts");
+    expect(specifiers).toContain("../text/index.ts");
   });
 });

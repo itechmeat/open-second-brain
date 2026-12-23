@@ -13,15 +13,19 @@ export type {
   ViewGroupsOf,
   ViewHandle,
   ViewPassGroup,
+  ViewPulsePageGroup,
   ViewRecoverGroup,
   ViewTopicPageGroup,
   ViewWriterGroup,
 } from "./open.ts";
 export type { AutoViewResult } from "./auto-render.ts";
 export type {
+  ViewBoardOperations,
   ViewDreamPorts,
   ViewPassHost,
   ViewPassSteps,
+  ViewPulseOperations,
+  ViewPulsePageOperations,
   ViewRuleOperations,
   ViewTopicOperations,
   ViewTopicPageOperations,

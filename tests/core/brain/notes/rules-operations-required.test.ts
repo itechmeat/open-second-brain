@@ -10,6 +10,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
+import { OWN_STORE } from "../../../helpers/own-store.ts";
 import { applyDedupCandidates } from "../../../../src/cli/brain/verbs/page-dedup.ts";
 import { retireDocumentCopies } from "../../../../src/core/brain/document-retire.ts";
 import { applyRepair } from "../../../../src/core/brain/doctor/repair.ts";
@@ -396,7 +397,11 @@ const ENTRIES: ReadonlyArray<Entry> = [
     name: "collectDigestData",
     members: MERGED_LINKS,
     invoke: (policy) =>
-      renderDigest(vault, { policy, storePagesIn: () => [] }, defaultConfigPath()),
+      renderDigest(
+        vault,
+        { boardStore: OWN_STORE, policy, storePagesIn: () => [] },
+        defaultConfigPath(),
+      ),
   },
   {
     name: "buildTodayDashboard",

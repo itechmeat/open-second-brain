@@ -316,9 +316,6 @@
 {"rule":"D1","file":"tests/core/topics/front-doors.test.ts","target":"src/core/dream/owner/owner.ts"}
 {"rule":"D1","file":"tests/core/topics/planning-queue.test.ts","target":"src/core/dream/owner/owner.ts"}
 {"rule":"D1","file":"tests/core/topics/planning-queue.test.ts","target":"src/core/dream/queue/queue.ts"}
-{"rule":"D1","file":"tests/core/topics/planning-refusals.test.ts","target":"src/core/dream/dream-types.ts"}
-{"rule":"D1","file":"tests/core/topics/planning-refusals.test.ts","target":"src/core/dream/queue/fold.ts"}
-{"rule":"D1","file":"tests/core/topics/planning-refusals.test.ts","target":"src/core/dream/queue/operations.ts"}
 {"rule":"D1","file":"tests/core/topics/planning-refusals.test.ts","target":"src/core/dream/queue/queue.ts"}
 {"rule":"D1","file":"tests/core/topics/question-reader.test.ts","target":"src/core/dream/queue/fold.ts"}
 {"rule":"D1","file":"tests/core/topics/question-reader.test.ts","target":"src/core/dream/queue/operations.ts"}
@@ -329,9 +326,6 @@
 {"rule":"D1","file":"tests/core/topics/route-life.test.ts","target":"src/core/dream/queue/constants.ts"}
 {"rule":"D1","file":"tests/core/topics/route-life.test.ts","target":"src/core/dream/queue/fold.ts"}
 {"rule":"D1","file":"tests/core/topics/route-life.test.ts","target":"src/core/dream/queue/records.ts"}
-{"rule":"D1","file":"tests/core/topics/signal-lifecycle.test.ts","target":"src/core/dream/queue/queue.ts"}
-{"rule":"D1","file":"tests/core/topics/wording-unread-state.test.ts","target":"src/core/dream/queue/operations.ts"}
-{"rule":"D1","file":"tests/core/topics/wording-unread-state.test.ts","target":"src/core/dream/queue/queue.ts"}
 {"rule":"D1","file":"tests/core/view/catch-up-kept.test.ts","target":"src/core/dream/queue/queue.ts"}
 {"rule":"D1","file":"tests/e2e/dream-auto-store-in-vault.test.ts","target":"src/core/dream/owner/gate.ts"}
 {"rule":"D1","file":"tests/e2e/dream-auto-store-in-vault.test.ts","target":"src/core/dream/queue/agent-config.ts"}

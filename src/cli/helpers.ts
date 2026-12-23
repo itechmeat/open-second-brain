@@ -7,8 +7,7 @@ import { basename, dirname, join, resolve } from "node:path";
 
 import { resolveVault } from "../core/config.ts";
 import { isViewPageFile, isViewPageText, ViewPageWriteError } from "../core/fs-atomic.ts";
-import { isPathInsideResolved } from "../core/fs/index.ts";
-import { landingPath } from "../core/path-safety.ts";
+import { isPathInsideResolved, landingPath } from "../core/fs/index.ts";
 import { configuredViewTargetDirWith, LEGACY_VIEW_DEFAULT_DIR } from "../core/paths/index.ts";
 import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
 import { CliError } from "./argparse.ts";

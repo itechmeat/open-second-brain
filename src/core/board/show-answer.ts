@@ -15,7 +15,7 @@ import { laneVaultRoot } from "../store/lane-pages.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { readLocal, type LocalRead } from "./action-writes.ts";
-import { BOARD_SETTINGS } from "./constants.ts";
+import { BOARD_SETTINGS } from "../paths/index.ts";
 import type { BoardFold } from "./fold-types.ts";
 import { boardProjectKey } from "./project.ts";
 import {
@@ -25,10 +25,17 @@ import {
   type BoardCurrentProject,
   type BoardLevel,
 } from "./projection.ts";
-import { boardHeader, selectSlice, type BoardSlice, type SliceAnswer } from "./slices.ts";
+import { boardHeader, selectSlice, type SliceAnswer } from "./slices.ts";
+import {
+  boardConfigPath,
+  boardTopicFoldOf,
+  configPathOption,
+  type BoardConfiguration,
+} from "./read.ts";
+import type { BoardSlice } from "./constants.ts";
 
 /** Who reads, and when: what a projection needs of its caller. */
-export interface BoardReadContext {
+export type BoardReadContext = BoardConfiguration & {
   /** The caller's predicate over vault-relative paths (its owner scope). */
   readonly readable: (rel: string) => boolean;
   readonly now: Date;
@@ -36,7 +43,7 @@ export interface BoardReadContext {
   readonly project: BoardCurrentProject | null;
   /** The project a capture would get (D27.6), as the caller resolved it. */
   readonly captureProject: BoardCaptureProject | null;
-}
+};
 
 /** The level and slice a `show` asks for. */
 export interface BoardShowRequest {
@@ -109,9 +116,11 @@ function counterpartiesOf(
 ): Map<string, ReadonlyArray<string>> {
   try {
     return new Map(
-      listPledges(laneVaultRoot(vault), { now: context.now, readable: context.readable }).map(
-        (p) => [`pledge:${p.slug}`, p.counterparties],
-      ),
+      listPledges(laneVaultRoot(vault), {
+        now: context.now,
+        readable: context.readable,
+        ...configPathOption(boardConfigPath(context)),
+      }).map((p) => [`pledge:${p.slug}`, p.counterparties]),
     );
   } catch {
     return new Map();
@@ -143,6 +152,8 @@ export function boardProjection(
 ): BoardAnswer {
   const answer = buildBoard(vault, {
     store,
+    configPath: boardConfigPath(context),
+    foldTopics: boardTopicFoldOf(context),
     audience: "local",
     readable: context.readable,
     now: context.now,
@@ -167,7 +178,7 @@ export function showBoardAnswer(
   request: BoardShowRequest,
   context: BoardReadContext,
 ): BoardShown {
-  const local = readLocal(store);
+  const local = readLocal(store, boardTopicFoldOf(context));
   const board = boardProjection(vault, store, request.level, context, {
     withHealth: true,
     read: local,

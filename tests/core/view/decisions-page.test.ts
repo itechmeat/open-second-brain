@@ -7,7 +7,6 @@
  * newest first, with older months on one page per year. Records are
  * invented; the store is a temp one.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -25,6 +24,7 @@ import { answerRec, closeRec, projectRec, raiseRec, ref } from "../pulse/fixture
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedLaneEntry, seedLaneRemove, seedLogEvent } from "./fixtures/seed.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 const DAY = 86_400_000;
 /** The render's clock: 2026-12-11 12:00 UTC. */
@@ -58,7 +58,8 @@ function render(): ViewPassReport {
   for (let i = 0; i < 2; i++) {
     clock += 1000;
     report = runViewPass(a, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
       rules: VIEW_RULES,
       topics: VIEW_TOPICS,
       target: m.view("dev-a"),
@@ -290,7 +291,8 @@ describe("decisions pages", () => {
     render();
     const before = page("decisions.md");
     const idle = runViewPass(a, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
       rules: VIEW_RULES,
       topics: VIEW_TOPICS,
       target: m.view("dev-a"),
@@ -314,7 +316,8 @@ describe("decisions pages", () => {
     writeFileSync(path, edited);
     clock += 1000;
     runViewPass(a, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
       rules: VIEW_RULES,
       topics: VIEW_TOPICS,
       target: m.view("dev-a"),
@@ -324,7 +327,8 @@ describe("decisions pages", () => {
     });
     clock += 1000;
     runViewPass(a, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
       rules: VIEW_RULES,
       topics: VIEW_TOPICS,
       target: m.view("dev-a"),
@@ -344,7 +348,8 @@ describe("decisions pages", () => {
     expect(existsSync(join(m.view("dev-a"), "decisions", "2026.md"))).toBe(false);
     clock = NOW + 2 * DAY;
     runViewPass(a, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
       rules: VIEW_RULES,
       topics: VIEW_TOPICS,
       target: m.view("dev-a"),
@@ -375,7 +380,8 @@ describe("decisions pages", () => {
     writeFileSync(path, edited);
     clock += 1000;
     runViewPass(a, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
       rules: VIEW_RULES,
       topics: VIEW_TOPICS,
       target: m.view("dev-a"),
@@ -385,7 +391,8 @@ describe("decisions pages", () => {
     });
     clock += 1000;
     runViewPass(a, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
       rules: VIEW_RULES,
       topics: VIEW_TOPICS,
       target: m.view("dev-a"),
@@ -398,7 +405,8 @@ describe("decisions pages", () => {
     // Past the window both move to the year page, as the owner left them.
     clock = NOW + 15 * DAY;
     runViewPass(a, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
       rules: VIEW_RULES,
       topics: VIEW_TOPICS,
       target: m.view("dev-a"),
@@ -408,7 +416,8 @@ describe("decisions pages", () => {
     });
     clock += 1000;
     runViewPass(a, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
       rules: VIEW_RULES,
       topics: VIEW_TOPICS,
       target: m.view("dev-a"),

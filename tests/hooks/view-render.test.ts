@@ -3,7 +3,6 @@
  * human view, prints nothing and exits 0; a failure is one line in the
  * device-local hook audit, and the hook still exits 0.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,6 +18,7 @@ import { claimViewWriter } from "../helpers/view-writer.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../helpers/pulse-operations.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -72,7 +72,8 @@ describe("view-render hook", () => {
     // The fresh claim's one catch-up of wait, so the hook's pass renders.
     expect(
       runViewPass(store, {
-        pulse: PULSE_VIEW_OPERATIONS,
+        pulse: VIEW_PULSE,
+        board: VIEW_BOARD,
         rules: VIEW_RULES,
         topics: VIEW_TOPICS,
         target: null,

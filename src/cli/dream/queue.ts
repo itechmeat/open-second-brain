@@ -20,8 +20,8 @@ import { machinePlace } from "../../core/config.ts";
 
 import { resolveVault } from "../../core/config.ts";
 // The queue view reads from the registry who answers each item: the board
-// registers when its file loads, the topics where the queue is read.
-import "../../core/board/dream-operations.ts";
+// registers when this file loads, the topics where the queue is read.
+import "../../core/upkeep/maintenance/board-dream-work.ts";
 import { openTopics } from "../../core/topics/index.ts";
 import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
 import { withConfigFile } from "../../core/paths/index.ts";
@@ -152,7 +152,9 @@ async function change(
   const place = machinePlace(configPath);
   // The status view brings the rollup operation, as at every other reader.
   const dream = await openDream().groups("operations", "owner", "queue", "queueStatus");
-  await (await openTopics().work()).registerTopicWork();
+  const topics = await openTopics().groups("work", "fold", "reads");
+  await topics.registerTopicWork();
+  const { foldTopics, readTopicsOf } = topics;
   const { DreamNotOwnerError, DreamQueueItemError, DreamQueueUnboundError } = dream;
   // An item is reread when it is offered or approved, a rollup of rule pages too.
   const { preferencePageProse } = await dream.loadDreamOperations();
@@ -165,6 +167,7 @@ async function change(
     writer: "o2b",
     place,
     preferencePageProse,
+    boardTopics: { foldTopics, readTopicsOf },
   });
   try {
     if (verb === "retry") dream.retryWork(queue, id);

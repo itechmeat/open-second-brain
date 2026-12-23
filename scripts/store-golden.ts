@@ -24,7 +24,7 @@
 
 import { machinePlace } from "../src/core/config.ts";
 import { permissionWarningSinkFor } from "../src/core/runtime/permission-warnings.ts";
-import { PULSE_VIEW_OPERATIONS } from "../src/core/maintenance/pulse-operations.ts";
+import { viewRenderBoard, viewRenderPulse } from "../src/core/maintenance/pulse-operations.ts";
 import { defaultConfigSnapshotGate } from "../src/core/snapshots/snapshot-gate.ts";
 import { forgetDreamOwnerCheck } from "../src/core/dream/trigger/forget.ts";
 import { setSystemTime } from "bun:test";
@@ -385,9 +385,12 @@ async function scenario(
     if (!claimed.claimed) throw new Error(`store golden: the view writer claim was refused`);
   }
   const viewStatuses: string[] = [];
+  const pulse = await viewRenderPulse();
+  const board = await viewRenderBoard();
   for (const expected of ["waiting-for-claim", "rendered"] as const) {
     const report = runViewPass(store, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse,
+      board,
       rules,
       topics,
       target: places.view,

@@ -36,7 +36,7 @@ const handler = BOARD_TOOLS[0]!.handler;
 
 type Answer = { answer: Record<string, unknown> | null; refusal: unknown; text: string };
 
-const call = (m: ShowMachine, args: Record<string, unknown>): Answer =>
+const call = (m: ShowMachine, args: Record<string, unknown>): Promise<Answer> =>
   handler(
     {
       vault: m.e.vault,
@@ -46,34 +46,39 @@ const call = (m: ShowMachine, args: Record<string, unknown>): Answer =>
       agentName: "agent-a",
     } as ServerContext,
     args,
-  ) as unknown as Answer;
+  ) as unknown as Promise<Answer>;
 
 const windows = process.platform === "win32";
 
 describe("an agent's open starts an opener at most once per window per surface", () => {
-  test.skipIf(windows)("ten tool calls of the HTML page with new: true start one program", () => {
-    const m = (machine = showMachine("o2b-open-limit-html-"));
-    writeSource(m.e.vault);
-    card(m.e.vault, "Pay the bill");
-    const answers = Array.from({ length: 10 }, () =>
-      call(m, { action: "open", board: "common", surface: "html", new: true }),
-    );
-    expect(m.opener.runs().length).toBe(1);
-    expect(answers[0]!.answer).toMatchObject({ action_taken: "opened-html" });
-    for (const later of answers.slice(1)) {
-      expect(later.answer).toMatchObject({ action_taken: "refreshed-html" });
-    }
-  });
+  test.skipIf(windows)(
+    "ten tool calls of the HTML page with new: true start one program",
+    async () => {
+      const m = (machine = showMachine("o2b-open-limit-html-"));
+      writeSource(m.e.vault);
+      card(m.e.vault, "Pay the bill");
+      const answers: Answer[] = [];
+      for (let i = 0; i < 10; i++)
+        answers.push(
+          await call(m, { action: "open", board: "common", surface: "html", new: true }),
+        );
+      expect(m.opener.runs().length).toBe(1);
+      expect(answers[0]!.answer).toMatchObject({ action_taken: "opened-html" });
+      for (const later of answers.slice(1)) {
+        expect(later.answer).toMatchObject({ action_taken: "refreshed-html" });
+      }
+    },
+  );
 
-  test.skipIf(windows)("ten tool calls of the vault surface start one program", () => {
+  test.skipIf(windows)("ten tool calls of the vault surface start one program", async () => {
     const m = (machine = showMachine("o2b-open-limit-vault-"));
     writeSource(m.e.vault);
     obsidianHere(m);
     vaultBoard(m, "on");
     writeVaultPage(m);
-    const answers = Array.from({ length: 10 }, () =>
-      call(m, { action: "open", board: "common", surface: "vault", new: true }),
-    );
+    const answers: Answer[] = [];
+    for (let i = 0; i < 10; i++)
+      answers.push(await call(m, { action: "open", board: "common", surface: "vault", new: true }));
     expect(m.opener.runs().length).toBe(1);
     expect(answers[0]!.answer).toMatchObject({ action_taken: "opened-vault" });
     for (const later of answers.slice(1)) {
@@ -96,13 +101,13 @@ describe("an agent's open starts an opener at most once per window per surface",
     },
   );
 
-  test.skipIf(windows)("no tool argument sets or changes the opener", () => {
+  test.skipIf(windows)("no tool argument sets or changes the opener", async () => {
     const m = (machine = showMachine("o2b-open-limit-command-"));
     writeSource(m.e.vault);
     card(m.e.vault, "Pay the bill");
     const other = fakeOpener(join(m.e.parent, "other-bin"), "other-open");
     const command = JSON.stringify([other.path, "{target}"]);
-    const answer = call(m, {
+    const answer = await call(m, {
       action: "open",
       board: "common",
       surface: "html",

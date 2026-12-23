@@ -28,10 +28,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import {
-  PULSE_VIEW_OPERATIONS,
-  VIEW_PASS_HOST,
-} from "../../src/core/maintenance/pulse-operations.ts";
+import { VIEW_PASS_HOST } from "../../src/core/maintenance/pulse-operations.ts";
 import { sha256Hex } from "../../src/core/integrity/index.ts";
 import { vaultFile } from "../../src/core/store-migration/transition-watermark.ts";
 import { card, writeSource } from "../core/board/fixtures/projection.ts";
@@ -51,11 +48,7 @@ import {
   type AutoViewTrigger,
 } from "../../src/core/view/auto-render.ts";
 import { DEVICE_HOOK_AUDIT_DIR, VIEW_TARGET_ENV } from "../../src/core/view/constants.ts";
-import {
-  pulsePageFile,
-  refreshPulsePage,
-  renderPulsePage,
-} from "../../src/core/view/pulse-page.ts";
+import { pulsePageFile, refreshPulsePage } from "../../src/core/view/pulse-page.ts";
 import { runViewPass } from "../../src/core/view/render.ts";
 import { boardCheck, boardNameTaken } from "../../src/core/brain/doctor/board-check.ts";
 import { seedSetting } from "../core/view/fixtures/seed.ts";
@@ -70,6 +63,8 @@ import { tempDirs } from "../helpers/temp-dir.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { PULSE_PAGE_PORTS, VIEW_PORTS, VIEW_RULES, VIEW_TOPICS } from "../helpers/view-ports.ts";
 import { deviceHookAuditDir } from "../../hooks/lib/device-audit-dir.ts";
+import { PULSE_VIEW_OPERATIONS, VIEW_BOARD, VIEW_PULSE } from "../helpers/pulse-operations.ts";
+import { renderPulsePage } from "../helpers/pulse-page.ts";
 
 const mkTemp = tempDirs();
 const TEMPLATE_DIR = mkTemp("o2b-view-char-template-");
@@ -152,7 +147,8 @@ function templateFixture(prefix: string): { env: AutoViewEnv; store: StoreHandle
 
 function settleClaim(store: StoreHandle): void {
   const result = runViewPass(store, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
     rules: VIEW_RULES,
     topics: VIEW_TOPICS,
     target: null,

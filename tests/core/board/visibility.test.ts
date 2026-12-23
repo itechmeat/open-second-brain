@@ -14,6 +14,7 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import type { BoardAnswer } from "../../../src/core/board/projection.ts";
 import { buildBoard } from "../../../src/core/board/projection.ts";
 import { readBoardFold } from "../../../src/core/board/read.ts";
@@ -60,6 +61,7 @@ function timeless(answer: BoardAnswer): Omit<BoardAnswer, "computedAt"> {
 
 function vaultBoard(vault: string | null, over: Record<string, unknown> = {}): BoardAnswer {
   const answer = buildBoard(vault, {
+    source: OWN_STORE,
     audience: "vault",
     readable: () => true,
     now: NOW,
@@ -73,6 +75,7 @@ function vaultBoard(vault: string | null, over: Record<string, unknown> = {}): B
 }
 
 const LOCAL_OPTIONS = {
+  source: OWN_STORE,
   audience: "local" as const,
   readable: () => true,
   now: NOW,
@@ -172,7 +175,7 @@ describe("audience local: this device's board only", () => {
     expect(itemOf(after, `pledge:${p}`)?.column).toBe("todo");
     expect(itemOf(after, occurrence)?.claims).toEqual([]);
     expect(itemOf(after, own)?.title).toBe("Renew the house policy");
-    const read = readBoardFold(env.vault);
+    const read = readBoardFold(env.vault, { source: OWN_STORE });
     if ("refused" in read) throw new Error("refused");
     expect(read.fold.completions.has(occurrence)).toBe(false);
     expect(read.fold.aliases.size).toBe(0);

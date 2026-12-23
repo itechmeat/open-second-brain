@@ -5,7 +5,6 @@
  * `--json`) instead of failing with an unhandled error. The page keeps the
  * edit and no version is recorded as read.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -40,6 +39,7 @@ import {
 } from "../core/view/fixtures/seed.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../helpers/view-ports.ts";
 import { keptLargeEdit } from "../helpers/view-topics.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../helpers/pulse-operations.ts";
 
 const { listReplacedVersions } = await openView().recover();
 
@@ -89,7 +89,8 @@ function bed(
   claimViewWriter(store(), { agent: "t" });
   const pass = (hooks?: ViewPassOptions["hooks"]) =>
     void runViewPass(store(), {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
       rules: VIEW_RULES,
       topics: VIEW_TOPICS,
       target: view,
@@ -468,7 +469,8 @@ test("a pass with a configuration of its own asks the freeze of the store that o
   const edited = readFileSync(page, "utf8").replace("Invented rule 0 about", "My own rule about");
   expect(() =>
     runViewPass(b.store(), {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
       target: b.view,
       vault: b.env.vault,
       agent: "t",

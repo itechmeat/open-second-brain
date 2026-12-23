@@ -285,7 +285,7 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "writes and releases the migration gate and progress files in the machine state root outside every vault; it is the gate itself and asks its own refusal rules.",
   "src/core/runtime/run-program.ts":
     "opens the optional child process log file in append mode at a caller-supplied log path outside every vault.",
-  "src/core/pulse/outdated-facts.ts":
+  "src/core/runtime/process-identity.ts":
     "never writes. It opens the process command file read-only to read the first argument of a recorded server.",
   "src/core/pulse/outdated-marks.ts":
     "writes and removes outdated-server mark files in the store's device state directory, outside every vault.",
@@ -564,7 +564,7 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
   "src/core/migration-gate.ts": ASKS_THE_GATE,
   "src/core/runtime/run-program.ts":
     "writes only the caller-supplied process log outside the vault",
-  "src/core/pulse/outdated-facts.ts": "never writes; its open is read-only",
+  "src/core/runtime/process-identity.ts": "never writes; its open is read-only",
   "src/core/pulse/outdated-marks.ts": "writes only store device state outside the vault",
   "src/core/pulse/snapshot.ts": "writes only store device state outside the vault",
   "src/core/pulse/trigger-run.ts": "writes only store device state outside the vault",

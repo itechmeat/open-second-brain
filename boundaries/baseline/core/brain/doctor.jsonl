@@ -5,6 +5,7 @@
 {"rule":"D1","file":"src/core/brain/doctor/active-budget-check.ts","target":"src/core/rules/active-budget-pressure.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/active-budget-check.ts","target":"src/core/rules/compiled-digest-path.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/attestation-check.ts","target":"src/core/brain/policy/signals/check-codes.ts"}
+{"rule":"D1","file":"src/core/brain/doctor/board-check.ts","target":"src/core/board/capture-health.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/check.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/chunk-holds-check.ts","target":"src/core/search/embedding-spend.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/chunk-holds-check.ts","target":"src/core/search/search-config.ts"}

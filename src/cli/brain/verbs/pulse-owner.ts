@@ -22,35 +22,31 @@
 
 import { defaultConfigPath, resolveAgentName, resolveVault } from "../../../core/config.ts";
 import {
-  PULSE_OUTSIDE_GROUP,
-  PULSE_OUTSIDE_ID,
-  PULSE_OUTSIDE_LETTERS,
-} from "../../../core/pulse/constants.ts";
-import { foldPulse, readPulseRecords, type PulseFold } from "../../../core/pulse/fold.ts";
-import { PULSE_OLD_ORDER_PREFIX } from "../../../core/pulse/group-order.ts";
-import { isChildSession, openPulseStore } from "../../../core/pulse/handler.ts";
-import { adoptPulseGroup } from "../../../core/pulse/adopt.ts";
-import { movePulseItem } from "../../../core/pulse/move.ts";
-import { listSpellingItems } from "../../../core/pulse/resolver.ts";
-import { PULSE_STRINGS, pulseGroupLabel } from "../../../core/pulse/i18n.ts";
-import { pulseProjectNamesOf } from "../../../core/pulse/project-name-read.ts";
-import {
-  clearPulseProjectName,
-  pulseTrimName,
-  writePulseProjectName,
+  openPulse,
+  type PulseFold,
+  type PulseGroupsOf,
   type PulseNameWrite,
-} from "../../../core/pulse/project-names.ts";
-import { pulseNameRefusal } from "../../../core/pulse/name-rule.ts";
-import {
-  clearPulseProjectOrder,
-  writePulseProjectOrder,
   type PulseOrderContext,
-} from "../../../core/pulse/project-order.ts";
-import { readSettingsRecords } from "../../../core/pulse/snapshot.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
+} from "../../../core/pulse/index.ts";
+import {
+  PULSE_HOST_FACTS,
+  pulseSettingsOperations,
+  pulseViewOperations,
+} from "../../../core/maintenance/pulse-operations.ts";
 import type { StoreHandle } from "../../../core/store/store-open.ts";
 import type { FlagsSchema } from "../../argparse.ts";
 import { CliError, fail, ok, okJson, parse, usageError } from "../helpers.ts";
+
+/** The members of the board the owner's commands use, loaded once their words are read. */
+type OwnerBoard = PulseGroupsOf<"call" | "board" | "fold" | "listing" | "owner">;
+const ownerBoard = (): Promise<OwnerBoard> =>
+  openPulse().groups("call", "board", "fold", "listing", "owner");
+
+/** The fixed names of the groups an argument can name. */
+type GroupNames = Pick<
+  PulseGroupsOf<"listing">,
+  "PULSE_OLD_ORDER_PREFIX" | "PULSE_OUTSIDE_ID" | "PULSE_OUTSIDE_LETTERS"
+>;
 
 const JSON_FLAG: FlagsSchema = { json: { type: "boolean" } };
 const CLEAR_FLAGS: FlagsSchema = { ...JSON_FLAG, clear: { type: "boolean" } };
@@ -77,7 +73,8 @@ interface NamedGroup {
  * its ids, else a group 2.2.0 wrote and nobody adopted, by its key or its
  * order id `old:<key>`; `null` when none. A display name names nothing.
  */
-export function orderedProject(fold: PulseFold, arg: string): NamedGroup | null {
+export function orderedProject(names: GroupNames, fold: PulseFold, arg: string): NamedGroup | null {
+  const { PULSE_OLD_ORDER_PREFIX, PULSE_OUTSIDE_ID, PULSE_OUTSIDE_LETTERS } = names;
   const lower = arg.toLowerCase();
   if (lower === PULSE_OUTSIDE_LETTERS || lower === PULSE_OUTSIDE_ID) {
     return {
@@ -92,7 +89,7 @@ export function orderedProject(fold: PulseFold, arg: string): NamedGroup | null 
   // before any project word (closure review of change pulse-project-order,
   // finding 5): a project whose folder bears that name is not it.
   if (lower.startsWith(PULSE_OLD_ORDER_PREFIX))
-    return oldGroupNamed(fold, lower.slice(PULSE_OLD_ORDER_PREFIX.length));
+    return oldGroupNamed(PULSE_OLD_ORDER_PREFIX, fold, lower.slice(PULSE_OLD_ORDER_PREFIX.length));
   const projects = [...fold.projects.values()];
   const canonical = fold.projectIds.get(arg);
   const found =
@@ -110,15 +107,13 @@ export function orderedProject(fold: PulseFold, arg: string): NamedGroup | null 
     };
   }
   // A group 2.2.0 wrote and nobody adopted, by its key.
-  return oldGroupNamed(fold, lower);
+  return oldGroupNamed(PULSE_OLD_ORDER_PREFIX, fold, lower);
 }
 
 /** The group 2.2.0 wrote under `key` that nobody adopted, as an argument names it; `null` for none. */
-function oldGroupNamed(fold: PulseFold, key: string): NamedGroup | null {
+function oldGroupNamed(prefix: string, fold: PulseFold, key: string): NamedGroup | null {
   const shownOld = [...fold.groups.values()].some((g) => g.kind === "old" && g.project === key);
-  return shownOld
-    ? { id: PULSE_OLD_ORDER_PREFIX + key, kind: "old", key, letters: null, name: key }
-    : null;
+  return shownOld ? { id: prefix + key, kind: "old", key, letters: null, name: key } : null;
 }
 
 /** The parsed flags and words of a subcommand, or the exit code of its usage error. */
@@ -137,15 +132,15 @@ function parsed(
 /** The store and the owner's write context of a subcommand. */
 interface Owner {
   readonly store: StoreHandle;
-  readonly ctx: PulseOrderContext;
+  readonly ctx: Omit<PulseOrderContext, "settings">;
   /** Print a refusal (exit 1), as JSON with `--json`. */
   readonly refused: (reason: string, message: string) => number;
 }
 
 /** The owner of a write subcommand, or the exit code of its refusal (off the store, a child session). */
-function owner(sub: string, json: boolean): Owner | number {
+function owner(board: OwnerBoard, sub: string, json: boolean): Owner | number {
   const configPath = defaultConfigPath();
-  const opened = openPulseStore(configPath);
+  const opened = board.openPulseStore(configPath, PULSE_HOST_FACTS);
   if (opened.store === null) return fail(`pulse ${sub}: ${opened.cause}`);
   const store = opened.store;
   const refused = (reason: string, message: string): number =>
@@ -158,11 +153,6 @@ function owner(sub: string, json: boolean): Owner | number {
       vault: resolveVault(configPath),
       configPath,
       agent: resolveAgentName(configPath),
-      forgetDreamOwnerCheck: () => {
-        throw new Error(
-          "the write of a pulse project name or order never clears the remembered owner check",
-        );
-      },
     },
     refused,
   };
@@ -171,21 +161,23 @@ function owner(sub: string, json: boolean): Owner | number {
 const ORDER_USAGE = "usage: o2b brain pulse order <project>... | --clear [--json]";
 
 /** `order <project>...` and `order --clear` (change pulse-project-order, design D4). */
-export function cmdPulseOrder(argv: ReadonlyArray<string>): number {
+export async function cmdPulseOrder(argv: ReadonlyArray<string>): Promise<number> {
   const args = parsed("order", argv);
   if (typeof args === "number") return args;
   const { flags, positional } = args;
   const clear = Boolean(flags["clear"]);
   const json = Boolean(flags["json"]);
   if (clear === positional.length > 0) return usageError(ORDER_USAGE);
-  const by = owner("order", json);
+  const board = await ownerBoard();
+  const by = owner(board, "order", json);
   if (typeof by === "number") return by;
   const { store, ctx, refused } = by;
-  const w = PULSE_STRINGS;
+  const w = board.PULSE_STRINGS;
   // The owner's own word, as every write of the verb: a child session writes nothing.
-  if (isChildSession()) return refused("child-session", PULSE_STRINGS.childSession);
+  if (board.isChildSession(PULSE_HOST_FACTS.env())) return refused("child-session", w.childSession);
+  const write = { ...ctx, settings: await pulseSettingsOperations(ctx) };
   if (clear) {
-    if (clearPulseProjectOrder(store, ctx).kind === "other-store") {
+    if (board.clearPulseProjectOrder(store, write).kind === "other-store") {
       return refused("other-store", w.orderOtherStore);
     }
     if (json) okJson({ status: "ok", order: [] });
@@ -193,24 +185,24 @@ export function cmdPulseOrder(argv: ReadonlyArray<string>): number {
     return 0;
   }
   // A partial view of the board cannot name every project: nothing is resolved from it.
-  const read = readPulseRecords(store);
+  const read = board.readPulseRecords(store);
   if (read.unreadable.length > 0) {
     return refused("incomplete-read", w.orderIncomplete(read.unreadable));
   }
-  const fold = foldPulse(read.records, { now: Date.now() });
+  const fold = board.foldPulse(read.records, { now: Date.now() });
   const named: NamedGroup[] = [];
   for (const arg of positional) {
-    const project = orderedProject(fold, arg);
+    const project = orderedProject(board, fold, arg);
     if (project === null) return refused("unknown-project", w.orderUnknown(arg));
     if (named.some((p) => p.id === project.id)) {
       return usageError(`pulse order: the order names ${project.name} twice; ${ORDER_USAGE}`);
     }
     named.push(project);
   }
-  const done = writePulseProjectOrder(
+  const done = board.writePulseProjectOrder(
     store,
     named.map((p) => p.id),
-    ctx,
+    write,
   );
   if (done.kind === "incomplete") return refused("incomplete-read", w.orderIncomplete(done.shards));
   if (done.kind === "other-store") return refused("other-store", w.orderOtherStore);
@@ -230,38 +222,40 @@ const NAME_USAGE =
  * resolves it, the name trimmed once and checked by the rule of a name,
  * then written by the board's writer of a name.
  */
-export function cmdPulseName(argv: ReadonlyArray<string>): number {
+export async function cmdPulseName(argv: ReadonlyArray<string>): Promise<number> {
   const args = parsed("name", argv);
   if (typeof args === "number") return args;
   const { flags, positional } = args;
   const clear = Boolean(flags["clear"]);
   const json = Boolean(flags["json"]);
   if (positional.length !== (clear ? 1 : 2)) return usageError(NAME_USAGE);
-  const by = owner("name", json);
+  const board = await ownerBoard();
+  const by = owner(board, "name", json);
   if (typeof by === "number") return by;
   const { store, ctx, refused } = by;
-  const w = PULSE_STRINGS;
-  if (isChildSession()) return refused("child-session", PULSE_STRINGS.childSession);
+  const w = board.PULSE_STRINGS;
+  if (board.isChildSession(PULSE_HOST_FACTS.env())) return refused("child-session", w.childSession);
   const [arg, raw] = positional as [string, string | undefined];
   // The name's own rule first: it needs no board.
-  const name = raw === undefined ? null : pulseTrimName(raw);
+  const name = raw === undefined ? null : board.pulseTrimName(raw);
   if (name !== null) {
-    const problem = pulseNameRefusal(name);
+    const problem = board.pulseNameRefusal(name);
     if (problem !== null) return refused("invalid-name", w.nameInvalid(problem));
   }
-  const read = readPulseRecords(store);
+  const read = board.readPulseRecords(store);
   if (read.unreadable.length > 0)
     return refused("incomplete-read", w.nameIncomplete(read.unreadable));
-  const project = orderedProject(foldPulse(read.records, { now: Date.now() }), arg);
+  const project = orderedProject(board, board.foldPulse(read.records, { now: Date.now() }), arg);
   if (project === null) return refused("unknown-project", w.nameUnknown(arg));
   if (project.kind !== "project" || project.key === null || project.letters === null) {
     return refused("not-a-project", w.nameNotAProject(arg));
   }
   const { key, letters } = project;
+  const write = { ...ctx, settings: await pulseSettingsOperations(ctx) };
   const done: PulseNameWrite =
     name === null
-      ? clearPulseProjectName(store, key, ctx)
-      : writePulseProjectName(store, key, name, ctx);
+      ? board.clearPulseProjectName(store, key, write)
+      : board.writePulseProjectName(store, key, name, write);
   switch (done.kind) {
     case "invalid":
       return refused("invalid-name", w.nameInvalid(done.problem));
@@ -294,24 +288,28 @@ const ADOPT_USAGE = "usage: o2b brain pulse adopt <key> <project|q> [--json]";
  * or key, "Outside projects" for outside projects (design D10).
  */
 function targetLabel(
+  board: OwnerBoard,
   fold: PulseFold,
   id: string,
   store: StoreHandle,
 ): { readonly key: string; readonly label: string } {
-  const strings = PULSE_STRINGS;
-  if (id === PULSE_OUTSIDE_ID) {
-    return { key: PULSE_OUTSIDE_ID, label: pulseGroupLabel(PULSE_OUTSIDE_GROUP, strings) };
+  const strings = board.PULSE_STRINGS;
+  if (id === board.PULSE_OUTSIDE_ID) {
+    return {
+      key: board.PULSE_OUTSIDE_ID,
+      label: board.pulseGroupLabel(board.PULSE_OUTSIDE_GROUP, strings),
+    };
   }
   const project = [...fold.projects.values()].find((p) => p.id === fold.projectIds.get(id));
   const key = project?.key ?? id;
   let names: ReadonlyMap<string, string> = new Map();
   try {
-    const records = readSettingsRecords(store);
-    if (records !== null) names = pulseProjectNamesOf(records);
+    const records = board.readSettingsRecords(store);
+    if (records !== null) names = board.pulseProjectNamesOf(records);
   } catch {
     // the key names it
   }
-  return { key, label: pulseGroupLabel(key, strings, names.get(key) ?? null) };
+  return { key, label: board.pulseGroupLabel(key, strings, names.get(key) ?? null) };
 }
 
 /**
@@ -319,7 +317,7 @@ function targetLabel(
  * target resolved as `order` resolves a project, `q` or `outside` allowing
  * the move into "Outside projects"; one `pulse-adopt` with human authority.
  */
-export function cmdPulseAdopt(argv: ReadonlyArray<string>): number {
+export async function cmdPulseAdopt(argv: ReadonlyArray<string>): Promise<number> {
   let args: ReturnType<typeof parse>;
   try {
     args = parse([...argv], JSON_FLAG);
@@ -330,31 +328,35 @@ export function cmdPulseAdopt(argv: ReadonlyArray<string>): number {
   const { flags, positional } = args;
   const json = Boolean(flags["json"]);
   if (positional.length !== 2) return usageError(ADOPT_USAGE);
-  const by = owner("adopt", json);
+  const board = await ownerBoard();
+  const by = owner(board, "adopt", json);
   if (typeof by === "number") return by;
   const { store, ctx, refused } = by;
-  const w = PULSE_STRINGS;
-  if (isChildSession()) return refused("child-session", PULSE_STRINGS.childSession);
+  const w = board.PULSE_STRINGS;
+  if (board.isChildSession(PULSE_HOST_FACTS.env())) return refused("child-session", w.childSession);
   const [rawKey, rawTarget] = positional as [string, string];
   const key = rawKey.toLowerCase();
   // A partial view cannot tell an unknown key or project from one in a shard not read.
-  const read = readPulseRecords(store);
+  const read = board.readPulseRecords(store);
   if (read.unreadable.length > 0)
     return refused("incomplete-read", w.adoptIncomplete(read.unreadable));
-  const fold = foldPulse(read.records, { now: Date.now() });
+  const fold = board.foldPulse(read.records, { now: Date.now() });
   if (!fold.legacyKeys.has(key)) return refused("unknown-group", w.adoptUnknownGroup(rawKey));
   const held = fold.adoptions.get(key);
   if (held !== undefined) {
-    return refused("already-adopted", w.adoptAlready(key, targetLabel(fold, held, store).label));
+    return refused(
+      "already-adopted",
+      w.adoptAlready(key, targetLabel(board, fold, held, store).label),
+    );
   }
-  const target = orderedProject(fold, rawTarget);
+  const target = orderedProject(board, fold, rawTarget);
   if (target === null || target.kind === "old") {
     return refused("unknown-project", w.orderUnknown(rawTarget));
   }
-  const done = adoptPulseGroup(store, key, target.id, ctx);
+  const done = board.adoptPulseGroup(store, key, target.id, ctx);
   switch (done.kind) {
     case "adopted": {
-      const shown = targetLabel(fold, done.target, store);
+      const shown = targetLabel(board, fold, done.target, store);
       if (json) okJson({ status: "ok", key, target: shown.key, items: done.items });
       else ok(w.adoptDone(key, shown.label, done.items));
       return 0;
@@ -364,7 +366,7 @@ export function cmdPulseAdopt(argv: ReadonlyArray<string>): number {
     case "already-adopted":
       return refused(
         "already-adopted",
-        w.adoptAlready(key, targetLabel(fold, done.target, store).label),
+        w.adoptAlready(key, targetLabel(board, fold, done.target, store).label),
       );
     case "unknown-project":
       return refused("unknown-project", w.orderUnknown(rawTarget));
@@ -386,7 +388,7 @@ const MOVE_USAGE = "usage: o2b brain pulse move <token> <project> [--json]";
  * move one item (of this release or an unadopted 2.2.0 group) to another
  * project or Outside projects (`q`/`outside`) with human authority.
  */
-export function cmdPulseMove(argv: ReadonlyArray<string>): number {
+export async function cmdPulseMove(argv: ReadonlyArray<string>): Promise<number> {
   let args: ReturnType<typeof parse>;
   try {
     args = parse([...argv], JSON_FLAG);
@@ -397,13 +399,17 @@ export function cmdPulseMove(argv: ReadonlyArray<string>): number {
   const { flags, positional } = args;
   const json = Boolean(flags["json"]);
   if (positional.length !== 2) return usageError(MOVE_USAGE);
-  const by = owner("move", json);
+  const board = await ownerBoard();
+  const by = owner(board, "move", json);
   if (typeof by === "number") return by;
   const { store, ctx, refused } = by;
-  const w = PULSE_STRINGS;
-  if (isChildSession()) return refused("child-session", PULSE_STRINGS.childSession);
+  const w = board.PULSE_STRINGS;
+  if (board.isChildSession(PULSE_HOST_FACTS.env())) return refused("child-session", w.childSession);
   const [rawToken, rawTarget] = positional as [string, string];
-  const done = movePulseItem(store, rawToken, rawTarget, { ...ctx, view: PULSE_VIEW_OPERATIONS });
+  const done = board.movePulseItem(store, rawToken, rawTarget, {
+    ...ctx,
+    view: await pulseViewOperations(),
+  });
   switch (done.kind) {
     case "moved": {
       if (json) {
@@ -413,7 +419,7 @@ export function cmdPulseMove(argv: ReadonlyArray<string>): number {
           item: done.item,
           previous_token: done.previousToken,
           token: done.token,
-          target: done.target.key ?? PULSE_OUTSIDE_ID,
+          target: done.target.key ?? board.PULSE_OUTSIDE_ID,
           ...(done.boardError !== undefined ? { board_error: done.boardError } : {}),
         });
       } else {
@@ -432,7 +438,7 @@ export function cmdPulseMove(argv: ReadonlyArray<string>): number {
           item: done.item,
           previous_token: done.token,
           token: done.token,
-          target: done.target.key ?? PULSE_OUTSIDE_ID,
+          target: done.target.key ?? board.PULSE_OUTSIDE_ID,
           message: line,
         });
       } else {
@@ -445,7 +451,7 @@ export function cmdPulseMove(argv: ReadonlyArray<string>): number {
     case "unknown-token":
       return refused("unknown-number", w.noSuchNumber(done.token));
     case "ambiguous-token": {
-      const message = `${done.token} names more than one item: ${listSpellingItems(done.items)}`;
+      const message = `${done.token} names more than one item: ${board.listSpellingItems(done.items)}`;
       if (json) {
         okJson({
           status: "refused",

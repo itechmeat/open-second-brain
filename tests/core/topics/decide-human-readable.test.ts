@@ -22,6 +22,7 @@ import { closedFixture, T0, type ClosedFixture } from "./fixtures/closed-fixture
 import { ask, plan } from "./fixtures/closed-run.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
 import * as viewRender from "../../../src/core/view/render.ts";
+import { VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 // The functions of the view with the operations of the topics as production fills them.
 function buildPages(
@@ -29,7 +30,7 @@ function buildPages(
   read: Parameters<typeof viewRender.buildPages>[1],
   now?: number,
 ): ReturnType<typeof viewRender.buildPages> {
-  return viewRender.buildPages(store, read, VIEW_RULES, VIEW_TOPICS, now);
+  return viewRender.buildPages(store, read, VIEW_RULES, VIEW_TOPICS, VIEW_PULSE, now);
 }
 
 let f: ClosedFixture;

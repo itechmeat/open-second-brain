@@ -3,7 +3,7 @@
  * its step list by host or entry code.
  */
 
-import type { BoardPageStep } from "../pulse/view-operations.ts";
+import type { BoardPageStep } from "../pulse/index.ts";
 import { describeAutoView, runAutoViewPass } from "./auto-render.ts";
 import { VIEW_DREAM_BUDGET_MS } from "./constants.ts";
 import {
@@ -51,6 +51,7 @@ export function withViewPass(
   const result = runAutoViewPass({
     trigger: "dream",
     pulse: ports.pulse,
+    board: ports.board,
     host: ports.host,
     steps: ports.steps,
     rules: ports.rules,

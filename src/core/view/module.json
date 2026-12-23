@@ -2,32 +2,18 @@
   "layer": "domain",
   "tier": 1,
   "allow": [
+    "core/board",
     "core/dream",
     "core/fs",
     "core/integrity",
     "core/paths",
+    "core/pulse",
     "core/rules",
     "core/store-engine",
     "core/text",
     "core/topics"
   ],
   "exceptions": [
-    {
-      "imports": "core/board/board-names.ts",
-      "until": "core/board claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/board/constants.ts",
-      "until": "core/board claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/board/projection-rows.ts",
-      "until": "core/board claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/board/projection.ts",
-      "until": "core/board claims this file and the import uses its door"
-    },
     {
       "imports": "core/brain/delivery-shaping.ts",
       "until": "a module claims this file and the import uses its door"
@@ -49,52 +35,8 @@
       "until": "core/fs claims this file and the import uses its door"
     },
     {
-      "imports": "core/pulse/constants.ts",
-      "until": "core/pulse claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/pulse/details-blocks.ts",
-      "until": "core/pulse claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/pulse/fold.ts",
-      "until": "core/pulse claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/pulse/group-order.ts",
-      "until": "core/pulse claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/pulse/i18n.ts",
-      "until": "core/pulse claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/pulse/listing.ts",
-      "until": "core/pulse claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/pulse/name-rule.ts",
-      "until": "core/pulse claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/pulse/outdated-marks.ts",
-      "until": "core/pulse claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/pulse/records.ts",
-      "until": "core/pulse claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/pulse/snapshot.ts",
-      "until": "core/pulse claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/pulse/types.ts",
-      "until": "core/pulse claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/pulse/view-operations.ts",
-      "until": "core/pulse claims this file and the import uses its door"
+      "imports": "core/migration-gate.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
     },
     {
       "imports": "core/reliability/audit.ts",

@@ -38,7 +38,7 @@ import { randomBytes } from "node:crypto";
 import * as fs from "node:fs";
 import { rmSync } from "node:fs";
 
-import { readOwnRegularFile } from "../core/board/regular-file.ts";
+import { readOwnRegularFile } from "../core/fs/index.ts";
 import { sleepSync } from "../core/fs-atomic.ts";
 import {
   abandonDirLockSync,

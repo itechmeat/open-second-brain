@@ -9,7 +9,10 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { cpSync } from "node:fs";
 import { join } from "node:path";
 
-import { completeItem } from "../../../src/core/board/route-completion.ts";
+import { OWN_STORE } from "../../helpers/own-store.ts";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { openBoard } from "../../../src/core/board/index.ts";
+import { boardPages } from "../../../src/core/pages/html-state.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import type { StorePartition } from "../../../src/core/store/constants.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
@@ -17,6 +20,9 @@ import { openStore } from "../../../src/core/store/store-open.ts";
 import { runTopicAction, type TopicActionInput } from "../../../src/core/topics/actions.ts";
 import { readTopics } from "../../../src/core/topics/read.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
+
+const { runBoardAction } = await openBoard().actions();
 
 let env: StoreEnv;
 let work: string;
@@ -69,13 +75,25 @@ test.each(["the configured store", "a store the caller opened"])(
       root = join(env.parent, "other-store");
       cpSync(env.storeRoot, root, { recursive: true });
     }
-    const answer = completeItem(env.vault, `milestone:${work}/m1`, {
-      actor: "agent",
-      agent: "probe",
-      evidence: "My brother's letter",
-      ...(root === env.storeRoot ? {} : { store: openStore({ root, device: "dev-a" }) }),
-    });
-    expect(answer).toBe("done");
+    const answer = runBoardAction(
+      env.vault,
+      { action: "close", id: `milestone:${work}/m1`, evidence: "My brother's letter" },
+      {
+        source: OWN_STORE,
+        ...(root === env.storeRoot ? {} : { store: openStore({ root, device: "dev-a" }) }),
+        topics: BOARD_TOPICS,
+        boardHost: BOARD_HOST,
+        pages: boardPages(),
+        readable: () => true,
+        authority: "agent",
+        agent: "probe",
+        channel: "mcp",
+        now: new Date(),
+        project: null,
+        captureProject: null,
+      },
+    );
+    expect(answer.refusal).toBeNull();
     const done = (partition: StorePartition) =>
       topicRecords(partition, root).filter((r) => r.kind === "milestone-done").length;
     expect([done("shared"), done("private")]).toEqual([0, 1]);

@@ -286,7 +286,7 @@ function ownedDream(
       gate.store,
       owner,
       opts,
-      requireDreamHost(passHost ?? undefined).boardHost,
+      requireDreamHost(passHost ?? undefined),
     );
     return withModelWork(
       withOwnerTag(

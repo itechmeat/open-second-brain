@@ -39,6 +39,11 @@ export const TOPICS_GROUPS: Readonly<
     ],
   },
   show: { "./actions.ts": ["runTopicShow"] },
+  reads: { "./read.ts": ["readTopics", "readTopicsOf"] },
+  writes: {
+    "./records.ts": ["topicBodyRejection"],
+    "./write.ts": ["topicsUnreadable", "writeTopicEvents"],
+  },
   viewWriter: {
     "./writer-state.ts": [
       "VIEW_WRITER_KINDS",
@@ -58,7 +63,14 @@ export const TOPICS_GROUPS: Readonly<
 /** The types of the door by the file that declares each. */
 export const TOPICS_TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
   "./actions.ts": ["TopicActionContext", "TopicActionInput", "TopicShowPage"],
-  "./constants.ts": ["TopicItemKind", "TopicLogClass", "TopicShownStatus", "TopicStatus"],
+  "./constants.ts": [
+    "TopicItemKind",
+    "TopicLogClass",
+    "TopicMilestoneDoneKind",
+    "TopicShownStatus",
+    "TopicStatus",
+    "TopicStream",
+  ],
   "./decide-auto.ts": ["PrepareClosedQuestionsOptions", "TopicPassOperations"],
   "./decide-questions.ts": ["TopicPlanningOperations", "TopicWorkOperations"],
   "./decision-titles.ts": ["DecisionTitles"],
@@ -74,11 +86,13 @@ export const TOPICS_TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "TopicsNoteGroup",
     "TopicsPagesGroup",
     "TopicsQuestionsGroup",
+    "TopicsReadsGroup",
     "TopicsReviewGroup",
     "TopicsShowGroup",
     "TopicsStepGroup",
     "TopicsViewWriterGroup",
     "TopicsWorkGroup",
+    "TopicsWritesGroup",
   ],
   "./read.ts": ["TopicRead"],
   "./topic-names.ts": ["TopicRuleView"],

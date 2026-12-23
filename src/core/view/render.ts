@@ -33,11 +33,11 @@
  * not retire every rule on it); it is rendered again.
  */
 
-import { readPulseSnapshot, refreshPulse } from "../pulse/snapshot.ts";
 import { PartitionUnavailableError } from "../store/appender.ts";
 import { isContentStop } from "../store/content-write-gates.ts";
 import { renderBoardFamily } from "./board-family.ts";
 import { withLocalLock } from "../store/local-lock.ts";
+import { assertDestinationOutsideGatedVault } from "../migration-gate.ts";
 import { textCarriesPrivateRegion, valueCarriesPrivateRegion } from "../store/private-region.ts";
 import type { StoreRecord } from "../store/envelope.ts";
 import type { StoreHandle } from "../store/store-open.ts";
@@ -72,10 +72,11 @@ import {
 } from "./default-folder.ts";
 import { VIEW_STRINGS } from "./i18n.ts";
 import { notePulsePageFailure, passPulsePage } from "./pulse-page.ts";
-import type { PulseViewOperations } from "../pulse/view-operations.ts";
 import {
   isMissingOperation,
   requireViewPassPorts,
+  type ViewBoardOperations,
+  type ViewPulseOperations,
   type ViewRuleOperations,
   type ViewTopicOperations,
 } from "./ports.ts";
@@ -172,7 +173,9 @@ export interface ViewPassOptions extends RecordOptions {
    */
   readonly configPath?: string;
   /** The pulse board's view and launch operations, supplied by host or entry code. */
-  readonly pulse: PulseViewOperations;
+  readonly pulse: ViewPulseOperations;
+  /** What the pages of the task board take from the board module. */
+  readonly board: ViewBoardOperations;
   /** What the pages of the rules take from the rules module. */
   readonly rules: ViewRuleOperations;
   /** What the pages and the writer role take from the topics module. */
@@ -219,6 +222,7 @@ export function buildPages(
   read: ViewCatchUp,
   ruleOperations: ViewRuleOperations,
   topicOperations: ViewTopicOperations,
+  pulseOperations: ViewPulseOperations,
   now: number = Date.now(),
 ): Map<string, PageModel> {
   // What a content repair holds in quarantine (a test run's samples)
@@ -289,7 +293,7 @@ export function buildPages(
     ...decisionsPages(
       store.storeId,
       entries,
-      boardDecisions(shared, now),
+      boardDecisions(shared, now, pulseOperations),
       strings,
       now,
       links.decisionTopic,
@@ -386,7 +390,14 @@ function nowOf(ctx: PageContext): number {
 }
 
 function modelOf(ctx: PageContext, page: string): PageModel | undefined {
-  ctx.models ??= buildPages(ctx.store, ctx.read, ctx.options.rules, ctx.options.topics, nowOf(ctx));
+  ctx.models ??= buildPages(
+    ctx.store,
+    ctx.read,
+    ctx.options.rules,
+    ctx.options.topics,
+    ctx.options.pulse,
+    nowOf(ctx),
+  );
   return ctx.models.get(page);
 }
 
@@ -760,7 +771,14 @@ const PAGE_BUSY_CODES: ReadonlySet<string> = new Set(["EBUSY", "EPERM", "EACCES"
 function renderPages(ctx: PageContext, target: string): PageReport[] {
   recoverIntents(ctx, target);
   const reports: PageReport[] = [];
-  ctx.models ??= buildPages(ctx.store, ctx.read, ctx.options.rules, ctx.options.topics, nowOf(ctx));
+  ctx.models ??= buildPages(
+    ctx.store,
+    ctx.read,
+    ctx.options.rules,
+    ctx.options.topics,
+    ctx.options.pulse,
+    nowOf(ctx),
+  );
   const retire: RetireContext = {
     store: ctx.store,
     read: () => ctx.read,
@@ -770,6 +788,7 @@ function renderPages(ctx: PageContext, target: string): PageReport[] {
         ctx.read,
         ctx.options.rules,
         ctx.options.topics,
+        ctx.options.pulse,
         nowOf(ctx),
       )),
     stats: ctx.stats,
@@ -781,7 +800,14 @@ function renderPages(ctx: PageContext, target: string): PageReport[] {
     return { page, status: "refused", ingested: 0, detail: err.message };
   };
   reports.push(...retirePages(retire, target, failure, ctx.options.shouldStop));
-  ctx.models ??= buildPages(ctx.store, ctx.read, ctx.options.rules, ctx.options.topics, nowOf(ctx));
+  ctx.models ??= buildPages(
+    ctx.store,
+    ctx.read,
+    ctx.options.rules,
+    ctx.options.topics,
+    ctx.options.pulse,
+    nowOf(ctx),
+  );
   // The page list of this pass: an ingest may rebuild the models, and a
   // page it renamed is retired by the next pass.
   for (const page of ctx.models.keys()) {
@@ -846,7 +872,7 @@ function renderBoardPage(
     const budgetMs =
       options.deadlineMs === undefined ? undefined : Math.max(0, options.deadlineMs - now());
     const started = now();
-    const board = refreshPulse(store, {
+    const board = options.pulse.refreshPulse(store, {
       now,
       view: options.pulse,
       viewWriter: true,
@@ -862,7 +888,7 @@ function renderBoardPage(
         target,
         board.snapshot,
         stats,
-        () => readPulseSnapshot(store),
+        () => options.pulse.readPulseSnapshot(store),
         options.pulse,
         left,
       );
@@ -877,7 +903,11 @@ function renderBoardPage(
   return null;
 }
 
-/** One render pass on this machine. */
+/**
+ * One render pass on this machine. A view folder inside a vault a migration
+ * holds is refused with the gate's own error before anything is written: the
+ * next pass after the migration renders it.
+ */
 export function runViewPass(store: StoreHandle, options: ViewPassOptions): ViewPassReport {
   requireViewPassPorts(options, "runViewPass");
   const { topics } = options;
@@ -891,6 +921,7 @@ export function runViewPass(store: StoreHandle, options: ViewPassOptions): ViewP
   const to = topics.releaseIfRequested(store, state, options);
   if (to !== null) return { status: "released", to };
   if (!topics.claimSettled(store, state)) return { status: "waiting-for-claim" };
+  if (options.target !== null) assertDestinationOutsideGatedVault(options.target);
   return withLocalLock(topics.renderLockTarget(store), (): ViewPassReport => {
     // Asked again under the lock: another pass may have handed the role
     // over while this one waited, and no render starts after a release.

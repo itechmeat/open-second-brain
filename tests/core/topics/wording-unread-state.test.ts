@@ -7,14 +7,15 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
 
-import { answerWork, takeWork } from "../../../src/core/dream/queue/queue.ts";
-import { dreamWorkOperation } from "../../../src/core/dream/queue/operations.ts";
+import { openDream } from "../../../src/core/dream/index.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
-import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
-import { TEST_WORK } from "../../helpers/dream-queue-fixtures.ts";
+import { dreamWorkOperation, TEST_WORK } from "../../helpers/dream-queue-fixtures.ts";
+import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import { ask, plan, word } from "./fixtures/closed-run.ts";
+
+const { answerWork, takeWork } = await openDream().executor();
 
 const WORDING = "topic-wording";
 

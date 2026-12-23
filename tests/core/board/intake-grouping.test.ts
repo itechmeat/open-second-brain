@@ -16,6 +16,7 @@
  */
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import * as actionWrites from "../../../src/core/board/action-writes.ts";
 import { intakeCandidates, type IntakeContext } from "../../../src/core/board/intake.ts";
 import { configuredBoardStore, readBoardFold } from "../../../src/core/board/read.ts";
@@ -29,6 +30,7 @@ import {
 } from "./fixtures/intake.ts";
 import { writeSource } from "./fixtures/projection.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 const restores: Array<() => void> = [];
 let env: StoreEnv | undefined;
@@ -39,6 +41,7 @@ afterEach(() => {
 });
 
 const queue: IntakeContext = {
+  source: OWN_STORE,
   channel: "queue",
   agent: "dream-agent",
   readable: () => true,
@@ -62,7 +65,7 @@ async function oneTurn(e: StoreEnv) {
 
 /** Every card: its title and its quotes. */
 function cards(e: StoreEnv) {
-  const read = readBoardFold(e.vault);
+  const read = readBoardFold(e.vault, { source: OWN_STORE });
   if ("refused" in read) throw new Error("refused");
   return [...read.fold.cards.values()].map((c) => [
     c.title,
@@ -131,10 +134,10 @@ describe("ruling 3: a written record the fold after the write does not hold", ()
   test("is reported not applied, never created with an identity no card has", async () => {
     const e = setup("o2b-intake-grouping-missing-");
     const src = await oneTurn(e);
-    const store = configuredBoardStore()!;
+    const store = configuredBoardStore(OWN_STORE)!;
     const original = actionWrites.readLocal;
     // Every read after the first sees the board as it was before the write.
-    const before = original(store);
+    const before = original(store, BOARD_TOPICS.foldTopics);
     let calls = 0;
     const spy = spyOn(actionWrites, "readLocal").mockImplementation((...args) => {
       calls += 1;
@@ -158,9 +161,9 @@ describe("ruling 3: a written record the fold after the write does not hold", ()
   test("a create the fold took as an alias of an earlier card answers that card, never the alias's own identity", async () => {
     const e = setup("o2b-intake-grouping-alias-");
     const src = await oneTurn(e);
-    const store = configuredBoardStore()!;
+    const store = configuredBoardStore(OWN_STORE)!;
     const original = actionWrites.readLocal;
-    const empty = original(store);
+    const empty = original(store, BOARD_TOPICS.foldTopics);
     const items = [
       item("Fix the login bug", [quote("fix the login bug", 0, "user", "request")], {
         retry: "r-1",

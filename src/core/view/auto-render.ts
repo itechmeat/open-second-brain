@@ -36,7 +36,7 @@ import { purgeLostBoardHtml } from "../store/partition-leave.ts";
 import { inspectStore, openStore, type StoreHandle } from "../store/store-open.ts";
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import { VIEW_AUTO_PASS_FILE, VIEW_AUTO_PASS_INTERVAL_MS, VIEW_STATE_DIR } from "./constants.ts";
-import type { BoardPageStep } from "../pulse/view-operations.ts";
+import type { BoardPageStep } from "../pulse/index.ts";
 import {
   isMissingOperation,
   requireBoardPageMembers,
@@ -124,7 +124,7 @@ export function runAutoViewPass(options: AutoViewOptions): AutoViewResult | null
 
 function autoViewPass(options: AutoViewOptions): AutoViewResult | null {
   requireViewAutoPorts(options, "runAutoViewPass");
-  const { pulse, host, steps, rules, topics } = options;
+  const { pulse, board, host, steps, rules, topics } = options;
   if (
     options.trigger !== "session-start" &&
     (options.boardPage as BoardPageStep | null | undefined) === undefined
@@ -179,6 +179,7 @@ function autoViewPass(options: AutoViewOptions): AutoViewResult | null {
       vault,
       agent,
       pulse,
+      board,
       rules,
       topics,
       ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),

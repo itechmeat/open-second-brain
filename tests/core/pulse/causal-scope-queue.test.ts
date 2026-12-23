@@ -16,6 +16,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { PULSE_TRIGGER_SCHEMA } from "../../../src/core/pulse/constants.ts";
+import { pulseDispatcherHost } from "../../../src/core/runtime/pulse-command.ts";
 import { pulseWrite, type PulseWriteInput } from "../../../src/core/pulse/handler.ts";
 import { resolveSpelling } from "../../../src/core/pulse/resolver.ts";
 import {
@@ -26,7 +27,6 @@ import {
 import { pulseTriggerFiles } from "../../../src/core/pulse/trigger.ts";
 import { runPulseDispatcher } from "../../../src/core/pulse/trigger-run.ts";
 import type { PulseChanges } from "../../../src/core/pulse/types.ts";
-import { renderPulsePage } from "../../../src/core/view/pulse-page.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
@@ -44,7 +44,9 @@ import { putRecords, type Machine } from "./fixtures/machines.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { projectRec, raiseRec, ref, transitionRec } from "./fixtures/records.ts";
 import { commandCalls, commandLine, writeMachineConfig } from "./fixtures/trigger.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_HOST_FACTS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../helpers/pulse-operations.ts";
+import { renderPulsePage } from "../../helpers/pulse-page.ts";
 
 const stores: TestStore[] = [];
 afterEach(() => {
@@ -150,7 +152,12 @@ describe("the queue the dispatcher sends (change pulse-causal-scope)", () => {
   }
 
   const dispatch = (): Promise<number> =>
-    runPulseDispatcher(handle, { configPath: config, now: Date.now });
+    runPulseDispatcher(handle, {
+      configPath: config,
+      now: Date.now,
+      host: pulseDispatcherHost(),
+      settings: PULSE_HOST_FACTS,
+    });
 
   test("a queue an earlier release left with 53 renamed changes of one rename is sent as one project change", async () => {
     // A snapshot of the board, which the delivery reads.

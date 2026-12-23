@@ -11,6 +11,8 @@ import { afterEach, describe, expect, setSystemTime, test, beforeEach } from "bu
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { OWN_STORE } from "../../../helpers/own-store.ts";
+import { BOARD_HOST } from "../../../../src/core/install/board-host.ts";
 import { buildTimelineIndex } from "../../../../src/core/brain/temporal/build-index.ts";
 import { buildWeeklySynthesis } from "../../../../src/core/brain/temporal/weekly-brief.ts";
 import { BRAIN_TEMPORAL_DEFAULTS } from "../../../../src/core/brain/policy/config-exports.ts";
@@ -23,6 +25,7 @@ import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { ok } from "../../board/fixtures/actions.ts";
 import { card, pledge, treeState, writeSource } from "../../board/fixtures/projection.ts";
 import { BOARD_MARKER, briefThrough, verbOutput } from "../fixtures/board-briefs.ts";
+import { BOARD_TOPICS } from "../../../helpers/board-topics.ts";
 
 const mkTemp = tempDirs();
 
@@ -195,7 +198,14 @@ describe("the weekly board field (task-board 11.2)", () => {
     ok(e.vault, { action: "move", id: opened, column: "doing" });
     ok(e.vault, { action: "close", id: old, reason: "done" });
     const slug = pledge(e.vault, "Send the signed form", "2026-11-18");
-    expect(completeItem(e.vault, `pledge:${slug}`, { actor: "human" })).toBe("done");
+    expect(
+      completeItem(e.vault, `pledge:${slug}`, {
+        topics: BOARD_TOPICS,
+        source: OWN_STORE,
+        actor: "human",
+        boardHost: BOARD_HOST,
+      }),
+    ).toBe("done");
     setSystemTime(AFTER);
     card(e.vault, `Late card ${BOARD_MARKER}`);
   }

@@ -25,11 +25,7 @@ import { createNote, CreateNoteError } from "../../../src/core/brain/notes/creat
 import { folderLifecycle } from "../../../src/core/brain/notes/folder-lifecycle.ts";
 import { NOTE_LIFECYCLE_ACTION } from "../../../src/core/brain/notes/lifecycle.ts";
 import { applyWriteBatch } from "../../../src/core/brain/notes/write-batch.ts";
-import {
-  boardFamilyNames,
-  isBoardFamilyPath,
-  projectPageName,
-} from "../../../src/core/board/board-names.ts";
+import { openBoard } from "../../../src/core/board/index.ts";
 import {
   VIEW_BOARD_BASE,
   VIEW_BOARD_CARDS_DIR,
@@ -44,6 +40,8 @@ import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+
+const { boardFamilyNames, isBoardFamilyPath, projectPageName } = await openBoard().names();
 
 const REPO = join(import.meta.dir, "..", "..", "..");
 const KEY = "a".repeat(12);

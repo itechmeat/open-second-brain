@@ -11,7 +11,6 @@
  */
 
 import { DAY_MS } from "../store/constants.ts";
-import { VIEW_RENDER_KIND } from "../board/constants.ts";
 
 export { DEVICE_HOOK_AUDIT_DIR, VIEW_TARGET_ENV } from "../paths/index.ts";
 
@@ -21,9 +20,17 @@ export {
   VIEW_BOARD_PAGE,
   VIEW_BOARD_PREFIX,
   VIEW_BOARD_PROJECTS_DIR,
-  VIEW_RENDER_KIND,
-  VIEW_TEMP_PREFIX,
-} from "../board/constants.ts";
+} from "../paths/index.ts";
+
+/** Log stream: one page written, with its checksum and its merge base. */
+export const VIEW_RENDER_KIND = "view-render";
+
+/**
+ * Prefix of the view writer's own short-lived files in the view folder: the
+ * new page before its rename and the replaced page right after it. A sync
+ * setup should ignore names that start with it.
+ */
+export const VIEW_TEMP_PREFIX = ".o2b-view-";
 
 export {
   VIEW_DEFAULT_DIR,

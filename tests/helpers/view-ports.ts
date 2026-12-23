@@ -2,13 +2,11 @@
  * The ports of the human view as production fills them, for tests that
  * start a pass themselves.
  */
-import {
-  PULSE_VIEW_OPERATIONS,
-  VIEW_PASS_HOST,
-} from "../../src/core/maintenance/pulse-operations.ts";
+import { VIEW_PASS_HOST } from "../../src/core/maintenance/pulse-operations.ts";
 import { openDreamPassGroups } from "../../src/core/upkeep/maintenance/dream-pass-steps.ts";
 import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
 import { runAutoTransition } from "../../src/core/store-migration/auto-transition.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "./pulse-operations.ts";
 
 /** The groups a dream pass runs, opened as its entry opens them. */
 export const DREAM_GROUPS = await openDreamPassGroups();
@@ -21,7 +19,8 @@ export const VIEW_TOPICS = DREAM_GROUPS.topics;
 
 /** What an automatic pass, or the step of a dream pass, takes from its caller. */
 export const VIEW_PORTS = {
-  pulse: PULSE_VIEW_OPERATIONS,
+  pulse: VIEW_PULSE,
+  board: VIEW_BOARD,
   host: VIEW_PASS_HOST,
   steps: { importLateWrites: runAutoTransition, collectGarbage: collectBetweenSteps },
   rules: VIEW_RULES,
@@ -29,4 +28,4 @@ export const VIEW_PORTS = {
 };
 
 /** What the pulse page takes from the host when a test writes it directly. */
-export const PULSE_PAGE_PORTS = { ...PULSE_VIEW_OPERATIONS, ...VIEW_PASS_HOST };
+export const PULSE_PAGE_PORTS = { ...VIEW_PULSE, ...VIEW_PASS_HOST };

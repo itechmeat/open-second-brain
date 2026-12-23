@@ -18,7 +18,6 @@
  * (`planNoteTopic`, the note, `attachNoteToTopic`); the nightly side is the
  * planner with the default bar and the content repair `topics-by-project`.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
@@ -42,6 +41,7 @@ import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { repairsOn } from "../repairs/helpers.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 const DAY = 86_400_000;
 const NOW = Date.now();
@@ -148,7 +148,8 @@ function render(): void {
   claimViewWriter(store, { agent: "t", now: () => NOW });
   for (let i = 0; i < 2; i++) {
     runViewPass(store, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
       rules: VIEW_RULES,
       topics: VIEW_TOPICS,
       target: view,
@@ -372,7 +373,8 @@ test("one click from the newest week to a feature and its hub, from a decision t
   // An idle render changes no byte.
   const bytes = all.map(text);
   runViewPass(store, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
     rules: VIEW_RULES,
     topics: VIEW_TOPICS,
     target: view,

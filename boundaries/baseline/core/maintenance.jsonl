@@ -1,5 +1,4 @@
 {"rule":"D1","file":"src/core/maintenance/ensure-current.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/maintenance/ensure-current.ts","target":"src/core/dream/owner/gate.ts"}
-{"rule":"D1","file":"src/core/maintenance/pulse-operations.ts","target":"src/core/view/pulse-page.ts"}
 {"rule":"D1","file":"src/core/maintenance/upgrade.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"R4","file":"src/core/maintenance/upgrade.ts","target":"src/core/brain/time.ts"}

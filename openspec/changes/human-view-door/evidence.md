@@ -88,3 +88,9 @@ That census now follows `openView` as it follows the other openers. Its table is
 `missing-operation.test.ts` gained the 19 members of the topic operations at each of the four entries of a pass, and the entries `runTopicShowWithPage`, `keptLargeEdit`, `applyLargeEdit`, `claimViewWriter` and `requestViewWriter`. Promise 7 of `tests/contract/view-promises.test.ts` leaves out each member of the topics and of the writer role through the door.
 
 `tests/cli/view-frozen.test.ts` holds the cases of both sides. Two of this change were dropped: a frozen large deletion left on the page, which contradicts the accepted rule, and two saves around a frozen replacement with the older one as a conflict copy, which the accepted case of two edits during one pass covers with recovery. The case of an edited board file on a frozen vault now expects the bytes in `o2b view recover`.
+
+## On top of the task board and the pulse board (tasks 9.1 to 9.5)
+
+`missing-operation.test.ts` gained the members of both boards at each entry of a pass. `tests/contract/view-door.test.ts`, `board-door.test.ts` and `pulse-door.test.ts` hold the edges that remain: none runs between the view and a board in either direction.
+
+`frozen-vault.test.ts` holds the migration gate for a view folder inside and outside the vault. For the folder inside, the pass answers with the refusal of the migration and the vault keeps its bytes; for the folder outside, the pages are written and the vault keeps its bytes.

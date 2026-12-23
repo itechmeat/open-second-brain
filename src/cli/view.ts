@@ -18,7 +18,7 @@
  * The work lives in `core/view/`; this file parses flags and renders.
  */
 
-import { PULSE_VIEW_OPERATIONS } from "../core/maintenance/pulse-operations.ts";
+import { viewRenderBoard, viewRenderPulse } from "../core/maintenance/pulse-operations.ts";
 import { VaultFrozenError } from "../core/brain/freeze-marker.ts";
 import {
   ConfigReadError,
@@ -205,7 +205,8 @@ async function cmdRender(argv: ReadonlyArray<string>): Promise<number> {
     .groups("fold", "pages", "viewWriter");
   const { runViewPass } = await (await import("../core/view/index.ts")).openView().pass();
   const report = runViewPass(store, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: await viewRenderPulse(),
+    board: await viewRenderBoard(),
     rules,
     topics,
     target: target?.dir ?? null,

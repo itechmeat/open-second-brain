@@ -1,3 +1,4 @@
+import { PULSE_SETTINGS } from "../../helpers/pulse-settings.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Listings, session block, compact answer, board document and trigger
@@ -21,7 +22,6 @@ import { pulseSessionBlock } from "../../../src/core/pulse/session-block.ts";
 import { refreshPulse } from "../../../src/core/pulse/snapshot.ts";
 import { boardForBrowser } from "../../../src/core/pages/pulse/web-board.ts";
 import { pulseNotifications } from "../../../src/core/pages/pulse/web-notify.ts";
-import { renderPulsePage } from "../../../src/core/view/pulse-page.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { storeWrite } from "../../../src/core/store/store-write.ts";
@@ -31,7 +31,8 @@ import type { TestStore } from "../../helpers/test-store.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
 import { foldOn, machines, type Machine } from "./fixtures/machines.ts";
 import { repoProject } from "./fixtures/project.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../helpers/pulse-operations.ts";
+import { renderPulsePage } from "../../helpers/pulse-page.ts";
 
 const DEVICE = "dev-a";
 const stores: TestStore[] = [];
@@ -108,7 +109,7 @@ describe("listings, board document, notifications and trigger after a move", () 
       writePulseProjectName(store, "beta-app", "Beta Service", {
         vault: null,
         agent: "owner",
-        forgetDreamOwnerCheck: () => {},
+        settings: PULSE_SETTINGS,
         configPath: defaultConfigPath(),
       }),
     );

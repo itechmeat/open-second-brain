@@ -7,7 +7,7 @@
  * The pages never hold a card: a marker in every card's title, note and
  * project reaches no file under the vault, with the family on and off.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
@@ -50,6 +50,7 @@ import { isFamilyFile, makeBoardBed, type BoardBed } from "./fixtures/board-fami
 import { seedSetting } from "./fixtures/seed.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
 import * as viewPages from "../../../src/core/view/pages.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 // The functions of the view with the operations of the topics as production fills them.
 function isViewInput(record: Parameters<typeof viewPages.isViewInput>[0]): boolean {
@@ -79,7 +80,7 @@ function renderFamilyOf(store: StoreHandle, target: string): string {
   renderBoardFamily(
     {
       store,
-      options: { agent: "t", now: bedNow, vault: null, topics: VIEW_TOPICS },
+      options: { agent: "t", now: bedNow, vault: null, topics: VIEW_TOPICS, board: VIEW_BOARD },
       read: catchUpWhere(store, isViewInput, bedNow),
     },
     target,
@@ -120,7 +121,8 @@ function machine(prefix: string): Machine {
     pass: () => {
       m.clock += 1000;
       return runViewPass(store, {
-        pulse: PULSE_VIEW_OPERATIONS,
+        pulse: VIEW_PULSE,
+        board: VIEW_BOARD,
         rules: VIEW_RULES,
         topics: VIEW_TOPICS,
         target: view,
@@ -226,7 +228,8 @@ describe("15.4 the pages never hold a card", () => {
     const now = () => (clock += 1000);
     const pass = () =>
       runViewPass(store, {
-        pulse: PULSE_VIEW_OPERATIONS,
+        pulse: VIEW_PULSE,
+        board: VIEW_BOARD,
         rules: VIEW_RULES,
         topics: VIEW_TOPICS,
         target: view,
@@ -348,6 +351,7 @@ describe("15.4 the pages never hold a card", () => {
       }
       try {
         const answer = buildBoard(null, {
+          source: OWN_STORE,
           store: bed.a,
           audience: "vault",
           readable: () => true,
