@@ -45,7 +45,7 @@
     },
     {
       "imports": "core/route-scope.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/answers claims this file and the import uses its door"
     },
     {
       "imports": "core/validate.ts",

@@ -30,15 +30,15 @@
     },
     {
       "imports": "core/brain/count-guard.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/answers claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/dedup-hash.ts",
-      "until": "core/integrity claims this file and the import uses its door"
+      "until": "core/paths claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/generation-reports.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/audit claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/idempotency-ledger.ts",
@@ -46,11 +46,11 @@
     },
     {
       "imports": "core/brain/llm-step.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/answers claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/log-days.ts",
-      "until": "core/store-engine claims this file and the import uses its door"
+      "until": "core/audit claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/log-jsonl.ts",
@@ -66,7 +66,7 @@
     },
     {
       "imports": "core/brain/next-step.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/answers claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/path-constants.ts",
@@ -78,11 +78,11 @@
     },
     {
       "imports": "core/brain/record-name.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/store-engine claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/record-origin.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/store-engine claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/text/neutralize-markdown.ts",
@@ -122,11 +122,11 @@
     },
     {
       "imports": "core/route-scope.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/answers claims this file and the import uses its door"
     },
     {
       "imports": "core/short-name.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/paths claims this file and the import uses its door"
     },
     {
       "imports": "core/state/machine-state-paths.ts",

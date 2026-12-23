@@ -20,15 +20,15 @@
   "exceptions": [
     {
       "imports": "core/brain/config-template.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "this file is claimed into this module"
     },
     {
       "imports": "core/brain/gitignore-guard.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "this file is claimed into this module"
     },
     {
       "imports": "core/brain/manifest.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/brain/notes claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/path-constants.ts",
@@ -92,7 +92,7 @@
     },
     {
       "imports": "core/short-name.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/paths claims this file and the import uses its door"
     },
     {
       "imports": "core/sources/research/research.ts",

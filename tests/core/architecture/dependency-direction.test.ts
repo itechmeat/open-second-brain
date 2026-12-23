@@ -3458,12 +3458,7 @@ const FORWARDS_MARK = `(${RE_EXPORT})`;
  * reported apart: a new destination must be claimed before storage may
  * import it.
  */
-const UNCLAIMED_STORAGE_TARGETS: ReadonlyArray<Pair> = [
-  { from: "src/core/brain/log-events-at-reach.ts", to: "src/core/brain/artifact-ref-view.ts" },
-  { from: "src/core/brain/payload-registry.ts", to: "src/core/short-name.ts" },
-  { from: "src/core/state/surfaces.ts", to: "src/core/brain/audit-dirs.ts" },
-  { from: "src/core/store/reference-privacy.ts", to: "src/core/brain/artifact-ref-resolve.ts" },
-];
+const UNCLAIMED_STORAGE_TARGETS: ReadonlyArray<Pair> = [];
 
 /** A storage pair the rule rejects, in the form a failure is read in. */
 interface StorageRejected extends Pair {

@@ -2,7 +2,6 @@
 {"rule":"C2","file":"src/core/brain/dedup-index-cache.ts","count":1}
 {"rule":"C2","file":"src/core/brain/project-identity.ts","count":1}
 {"rule":"C2","file":"src/core/brain/report-snapshot.ts","count":1}
-{"rule":"C2","file":"src/core/brain/runtime-notices.ts","count":1}
 {"rule":"C2","file":"src/core/brain/sync-lockfile.ts","count":1}
 {"rule":"C3","file":"src/core/brain/vault-dirty.ts","external":"node:child_process"}
 {"rule":"D1","file":"src/core/brain/authored-at-backfill.ts","target":"src/core/rules/signal-state.ts"}

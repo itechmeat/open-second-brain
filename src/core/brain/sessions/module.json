@@ -34,11 +34,11 @@
     },
     {
       "imports": "core/brain/checkpoint-store.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/store-engine claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/dedup-hash.ts",
-      "until": "core/integrity claims this file and the import uses its door"
+      "until": "core/paths claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/import-census.ts",
@@ -50,7 +50,7 @@
     },
     {
       "imports": "core/brain/progress.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/answers claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/session-recall.ts",

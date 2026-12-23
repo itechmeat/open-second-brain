@@ -81,15 +81,15 @@
     },
     {
       "imports": "core/brain/applier-capability.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/audit claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/artifact-ref-view.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/store-engine claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/audit-dirs.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/paths claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/freeze-marker.ts",
@@ -97,7 +97,7 @@
     },
     {
       "imports": "core/brain/gitignore-guard.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "the import is removed"
     },
     {
       "imports": "core/brain/idempotency-ledger.ts",
@@ -109,7 +109,7 @@
     },
     {
       "imports": "core/brain/log-chain.ts",
-      "until": "core/store-engine claims this file and the import uses its door"
+      "until": "core/audit claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/log-events-at-reach.ts",
@@ -125,11 +125,11 @@
     },
     {
       "imports": "core/brain/next-step.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/answers claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/owner-scope-view.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/sources claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/parse-error.ts",
@@ -145,15 +145,15 @@
     },
     {
       "imports": "core/brain/planted-rows.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/repairs claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/privacy-marker-restamp.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/repairs claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/reach-view.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/sources claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/sync-lockfile.ts",
@@ -201,7 +201,7 @@
     },
     {
       "imports": "core/removed-surfaces.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/repairs claims this file and the import uses its door"
     },
     {
       "imports": "core/repairs/kill-switch.ts",

@@ -9,11 +9,11 @@
     },
     {
       "imports": "core/brain/host-path-free.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/text claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/log-days.ts",
-      "until": "core/store-engine claims this file and the import uses its door"
+      "until": "core/audit claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/log-jsonl.ts",
@@ -25,7 +25,7 @@
     },
     {
       "imports": "core/brain/manifest.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/brain/notes claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/paths.ts",
@@ -77,7 +77,7 @@
     },
     {
       "imports": "core/short-name.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/paths claims this file and the import uses its door"
     },
     {
       "imports": "core/sources/provenance/content-class.ts",

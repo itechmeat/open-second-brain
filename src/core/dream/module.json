@@ -26,15 +26,15 @@
     },
     {
       "imports": "core/brain/intent-review.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/rules claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/llm-step.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/answers claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/log-days.ts",
-      "until": "core/store-engine claims this file and the import uses its door"
+      "until": "core/audit claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/log.ts",
@@ -50,7 +50,7 @@
     },
     {
       "imports": "core/brain/owner-scope-view.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/sources claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/path-constants.ts",
@@ -62,11 +62,11 @@
     },
     {
       "imports": "core/brain/progress.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/answers claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/temporal-extract.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/paths claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/types.ts",

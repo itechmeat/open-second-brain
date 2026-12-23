@@ -54,23 +54,23 @@
     },
     {
       "imports": "core/brain/applier-capability.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/audit claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/audit-dirs.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/paths claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/dedup-hash.ts",
-      "until": "core/integrity claims this file and the import uses its door"
+      "until": "core/paths claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/document-retire.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/snapshots claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/freshness.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/sources claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/ledger-shards.ts",
@@ -78,7 +78,7 @@
     },
     {
       "imports": "core/brain/log-days.ts",
-      "until": "core/store-engine claims this file and the import uses its door"
+      "until": "core/audit claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/near-duplicate.ts",
@@ -86,7 +86,7 @@
     },
     {
       "imports": "core/brain/next-step.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/answers claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/path-constants.ts",
@@ -102,15 +102,15 @@
     },
     {
       "imports": "core/brain/progress.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/answers claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/response-checks.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/answers claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/response-shape.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/answers claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/sync-lockfile.ts",
@@ -122,7 +122,7 @@
     },
     {
       "imports": "core/brain/undated-quantity.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/text claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/vault-identity.ts",
@@ -178,7 +178,7 @@
     },
     {
       "imports": "core/route-scope.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/answers claims this file and the import uses its door"
     },
     {
       "imports": "core/scope-key.ts",

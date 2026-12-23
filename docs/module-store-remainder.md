@@ -14,20 +14,21 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 
 | Path | Kind | Symbols | Owner | Removal predicate | Note |
 | --- | --- | --- | --- | --- | --- |
+| src/core/brain/artifact-ref-resolve.ts | portable | * | core/store-engine | file-gone | Resolves the page a report row or a log event names; the partition rule of references reads it below search |
+| src/core/brain/checkpoint-store.ts | portable | * | core/store-engine | file-gone | Checkpoint files the ingest and the sessions lanes share, under the sync lock and the vault write identity |
+| src/core/brain/derived-artifact.ts | portable | * | core/store-engine | file-gone | Write and read convention of the artifacts derived from the vault, which can be computed again |
 | src/core/brain/freeze-marker.ts | portable | * | core/store-engine | file-gone | Policy face of the freeze marker re-exported from storage; writer helpers kept with its storage row |
 | src/core/brain/idempotency-ledger.ts | domain | * | core/audit | unit-declared:core/audit | Idempotency key receipts of keyed calls; audit takes their semantics after stream adoption |
 | src/core/brain/idempotency-reach.ts | domain | * | core/store-engine | file-gone | Receipt matching below local reach, a visibility decision of the access verdict |
 | src/core/brain/ledger-shards.ts | portable | * | core/store-engine | file-gone | Generic per-device shard grammar of vault ledgers that storage retains; reads the configured device id |
 | src/core/brain/log-append-io.ts | portable | * | core/store-engine | file-gone | Generic append and tail scan primitives of log shards that storage retains |
-| src/core/brain/log-chain.ts | domain | * | core/audit | unit-declared:core/audit | Log chain hashing and verification, attribution semantics of the audit log |
-| src/core/brain/log-days.ts | domain | * | core/audit | unit-declared:core/audit | Log days on both sides of the switch; keeps a read cache per pass |
 | src/core/brain/log-events-at-reach.ts | domain | * | core/store-engine | file-gone | Visibility of log events below local reach |
 | src/core/brain/log-jsonl.ts | domain | * | core/audit | unit-declared:core/audit | Reader of log day shards and their sync conflicts |
 | src/core/brain/log.ts | domain | * | core/audit | unit-declared:core/audit | Log parser and appender; reads the configured device and the log lock wait |
 | src/core/brain/no-vault.ts | portable | * | core/store-engine | file-gone | No-vault rule of the memory writers and readers; legacy branches run only with a vault |
 | src/core/brain/paths.ts | portable | * | core/store-engine | file-gone | Path builders and slug allocation of the Brain layer; guarded by the vault write identity |
-| src/core/brain/payload-json.ts | portable | * | core/text | file-gone | Strip and note JSON parsing of model answers, a text utility with no storage subject |
 | src/core/brain/payload-registry.ts | portable | * | core/store-engine | file-gone | Generic externalized payload store and its lock that storage retains |
+| src/core/brain/record-origin.ts | portable | * | core/store-engine | file-gone | Project and session a record was written in; reads the project key of the session folder |
 | src/core/brain/sync-lockfile.ts | host | * | core/runtime | file-gone | Lockfile primitive below the host-side locking; reads the wait budget from the environment, probes processes and remembers held locks |
 | src/core/brain/vault-identity.ts | portable | * | core/store-engine | file-gone | Vault identity marker and write guard; reads the freeze, migration and identity facts below it |
 | src/core/brain/vault-seed.ts | portable | * | core/paths | file-gone | The legacy log datum a vault identity is minted from; joins vault identity |
