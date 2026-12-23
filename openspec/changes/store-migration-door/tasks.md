@@ -89,8 +89,8 @@ Each of 3.2 to 3.5 begins with the failing rows of G7 for its port, one for each
 - [x] 6.2 Repeat 0.3 and state for each point base, head, files left and files arrived, and the times of Decision 6. Lower the pins that gained slack.
 - [x] 6.3 Repeat 0.4. Counts differ by the added cases only; the evidence folders differ by the adapter, its mapping and the listed patches.
 - [x] 6.4 Record one disabled-behaviour run for G7, for G8 and for each composer binding.
-- [ ] 6.5 Run type check, lint, `fmt:check`, `check:paths:strict`, the contract, architecture, hook and doctor tests, the surface snapshots, `store-golden --check`, `catalog:check`, the plugin mirror check, the pack manifest and the bundle check.
-- [ ] 6.6 Correct the figures here and run `openspec validate store-migration-door --strict`. It passes while the changes that add the modified capabilities are open; only the archive needs them archived.
+- [x] 6.5 Run type check, lint, `fmt:check`, `check:paths:strict`, the contract, architecture, hook and doctor tests, the surface snapshots, `store-golden --check`, `catalog:check`, the plugin mirror check, the pack manifest and the bundle check.
+- [x] 6.6 Correct the figures here and run `openspec validate store-migration-door --strict`. It passes while the changes that add the modified capabilities are open; only the archive needs them archived.
 
 ## 7. The door and its consumers (design Decision 7)
 
