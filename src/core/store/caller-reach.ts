@@ -3,7 +3,7 @@
  * remote MCP transport), as an ambient scope.
  *
  * Most readers that serve a remote caller take the reach as an explicit
- * view (`brain/reach-view.ts`). A value that the store folds compute deep
+ * view (`sources/reach-view.ts`). A value that the store folds compute deep
  * below every such reader cannot take one: the evidence counters of a
  * preference (`applied_count`, `violated_count`, `outdated_count`) are
  * folded from every partition this machine holds, and a remote caller

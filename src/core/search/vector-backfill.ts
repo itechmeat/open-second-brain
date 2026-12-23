@@ -17,7 +17,7 @@
  * embeddings) and later configures a provider closes the gap with it
  * instead of re-indexing the whole vault.
  *
- * Contract, taken verbatim from `brain/authored-at-backfill.ts`:
+ * Contract, taken verbatim from `repairs/authored-at-backfill.ts`:
  *   - Dry-run by DEFAULT. {@link planVectorBackfill} without `apply`
  *     opens the index read-only, counts, and writes nothing at all.
  *   - `apply` is the only mutating path, and it is the only path that

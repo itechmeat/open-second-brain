@@ -159,7 +159,7 @@ export function verifiedPrefixStats(): VerifiedPrefixStats {
  * (the hooks). The memory is written once the reads have checked many
  * lines ({@link VERIFIED_PREFIXES_EAGER_LINES}), by
  * {@link flushVerifiedPrefixes} (called when a whole-log read pass ends,
- * `brain/log-days.ts`), and when the process exits, if anything is left
+ * `audit/log-days.ts`), and when the process exits, if anything is left
  * unwritten.
  */
 export function trustVerifiedPrefixes(): void {
