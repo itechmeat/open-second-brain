@@ -18,10 +18,10 @@ import {
   type BrainPreference,
 } from "../brain/types.ts";
 import type { WindowEvidence } from "./replay/window.ts";
-import { preferencesStoreOnly, storePreferenceEntry } from "../rules/preference-store.ts";
+import { preferencesStoreOnly, storePreferenceEntries } from "../rules/preference-store.ts";
 import { countersForShared } from "../store/read/store-entities.ts";
 import { isPinned } from "./pin.ts";
-import { wouldRewritePreference } from "../rules/preference.ts";
+import { wouldRewritePreference, type PreferencePlanReads } from "../rules/preference.ts";
 import { classifyFreshnessTrend } from "./freshness-trend.ts";
 import { parseWikilink, renderPrefLink } from "../brain/wikilink.ts";
 import {
@@ -192,8 +192,13 @@ function priorCounters(
   vault: string | null,
   slug: string,
   pref: { readonly applied_count: number; readonly violated_count: number },
+  configPath: string,
+  reads: PreferencePlanReads,
 ): { readonly applied: number; readonly violated: number } {
-  const entry = preferencesStoreOnly(vault) ? storePreferenceEntry(slug) : undefined;
+  reads.storeOnly ??= preferencesStoreOnly(vault, configPath);
+  const entry = reads.storeOnly
+    ? (reads.entries ??= storePreferenceEntries(configPath)).get(slug)
+    : undefined;
   if (entry === undefined) return { applied: pref.applied_count, violated: pref.violated_count };
   const counters = countersForShared(entry);
   return { applied: counters.applied_count, violated: counters.violated_count };
@@ -245,10 +250,10 @@ export function planRefresh(
   // existing test expectation in moveToRetired).
   const retiringSlugs = new Set(plan.retires.map((r) => r.slug));
 
-  // What the pre-flight below reads of the store and the settings, read
-  // once for this walk: planning writes nothing, and the write of each
-  // planned update looks at its preference again.
-  const planReads = {};
+  // What the counters and the pre-flight below read of the store and the
+  // settings, read once for this walk: planning writes nothing, and the
+  // write of each planned update looks at its preference again.
+  const planReads: PreferencePlanReads = {};
 
   for (const rec of scan.preferences) {
     checkpoint();
@@ -257,7 +262,7 @@ export function planRefresh(
     // The counters the preference holds now, counted by the rule the scan
     // counts its evidence by: a shared preference's private uses are left
     // out (`evidence.ts`), or every pass would see them as a change.
-    const prior = priorCounters(vault, slug, rec.pref);
+    const prior = priorCounters(vault, slug, rec.pref, configPath, planReads);
 
     const ev = bySlug.get(slug) ?? [];
     const applied = ev.filter((e) => e.result === BRAIN_APPLY_RESULT.applied).length;
