@@ -31,6 +31,7 @@ const GROUPS = [
   "binding",
   "settingReads",
   "checkpoint",
+  "dreamSettings",
   "upkeepSettings",
   "diagnosticSettings",
 ] as const;
@@ -116,6 +117,7 @@ describe("the load shape of the policy door", () => {
     const { importsByMethod } = openerFacts(OPEN);
     expect(importsByMethod.get("settingReads")).toEqual(["./load.ts", "./settings-source.ts"]);
     expect(importsByMethod.get("checkpoint")).toEqual(["./safeguard.ts"]);
+    expect(importsByMethod.get("dreamSettings")).toEqual(["./load.ts", "./blocks/guardrails.ts"]);
     const upkeep = importsByMethod.get("upkeepSettings")!.map((file) => file.slice(2));
     expect(upkeep.toSorted()).toEqual([
       "blocks/health.ts",
@@ -125,7 +127,7 @@ describe("the load shape of the policy door", () => {
       "safeguard.ts",
       "settings-source.ts",
     ]);
-    for (const group of ["upkeepSettings", "diagnosticSettings"]) {
+    for (const group of ["dreamSettings", "upkeepSettings", "diagnosticSettings"]) {
       const reached = new Set<string>();
       const queue = importsByMethod
         .get(group)!

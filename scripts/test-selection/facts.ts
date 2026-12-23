@@ -8,6 +8,8 @@ import type { Value } from "./values.ts";
 export const INIT = "<init>";
 /** The owner that stands for every export of a module (a namespace that escapes). */
 export const NAMESPACE = "*";
+/** The owner of top-level code guarded by `import.meta.main`: it runs when the file is started, never when it is imported. */
+export const MAIN = "<main>";
 
 /** The top-level directories whose whole-segment mention is a repository reference. */
 export const ROOT_SEGMENTS: ReadonlySet<string> = new Set([
@@ -30,6 +32,8 @@ export interface Edge {
 export interface OpenLoad {
   readonly owner: string;
   readonly form: string;
+  /** What the load names, as far as the evaluator can follow. */
+  readonly target: Value;
   readonly detail: string;
 }
 

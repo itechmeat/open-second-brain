@@ -12,6 +12,7 @@
  *    fails changes nothing else;
  *  - it leaves with the private partition.
  */
+import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import {
   chmodSync,
@@ -70,6 +71,7 @@ function setup(prefix: string): { e: StoreEnv; id: string; storeId: string } {
 
 function dreamStep(e: StoreEnv): void {
   runBoardDreamStep({
+    place: testPlace(),
     vault: e.vault,
     store: configuredBoardStore()!,
     nowMs: T0 + 31 * DAY_MS,

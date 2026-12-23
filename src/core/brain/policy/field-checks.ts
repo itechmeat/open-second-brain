@@ -9,6 +9,7 @@
  */
 
 import { BrainConfigError } from "../../paths/index.ts";
+import { describe } from "../../text/index.ts";
 
 /**
  * Bytes the small `_brain.yaml` subset cannot round-trip: the writer
@@ -16,14 +17,6 @@ import { BrainConfigError } from "../../paths/index.ts";
  * one of these could be written and then read back as something else.
  */
 const YAML_STRING_REJECTED_CHARS = ['"', "\\", "\n", "\r"] as const;
-
-export function describe(value: unknown): string {
-  if (value === null) return "null";
-  if (value === undefined) return "undefined";
-  if (Array.isArray(value)) return `array(${value.length})`;
-  if (typeof value === "object") return "object";
-  return `${typeof value}(${JSON.stringify(value)})`;
-}
 
 /**
  * Reject a string that the `_brain.yaml` writer could not emit verbatim.

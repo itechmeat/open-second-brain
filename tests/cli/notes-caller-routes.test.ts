@@ -123,7 +123,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["today", "--json"],
     opens: true,
-    pin: 435,
+    pin: 434,
     base: 462,
     answer: { errors: [] },
   },
@@ -146,14 +146,14 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["digest", "--json"],
     opens: true,
-    pin: 539,
+    pin: 528,
     base: 584,
     answer: { schema_version: 1 },
   },
   {
     args: ["summary", "--skip-dream", "--json"],
     opens: true,
-    pin: 988,
+    pin: 942,
     base: 1088,
     answer: { ok: true },
   },
@@ -175,7 +175,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["doctor", "--json"],
     opens: true,
-    pin: 975,
+    pin: 972,
     base: 1068,
     answer: {},
     exitCode: 1,
@@ -183,14 +183,14 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["doctor", "--repair", "--json"],
     opens: true,
-    pin: 964,
+    pin: 961,
     base: 1068,
     answer: {},
   },
   {
     args: ["health"],
     opens: true,
-    pin: 944,
+    pin: 934,
     base: 1038,
     exitCode: 1,
     says: "[ERROR]",
@@ -198,14 +198,14 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["status", "--json"],
     opens: true,
-    pin: 1024,
+    pin: 1016,
     base: 1114,
     answer: {},
   },
   {
     args: ["trigger", "scan", "--json"],
     opens: true,
-    pin: 952,
+    pin: 942,
     base: 1046,
     answer: {},
   },
@@ -214,7 +214,7 @@ const ROUTES: ReadonlyArray<Route> = [
     // The fixture holds a page the graph refuses, so the live view stops before it serves.
     exitCode: 1,
     opens: true,
-    pin: 993,
+    pin: 949,
     base: 1119,
     says: "could not be parsed, so the graph would be incomplete",
   },
@@ -233,7 +233,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["vitals", "--json"],
     opens: false,
-    pin: 913,
+    pin: 857,
     base: 1015,
     answer: {},
   },
@@ -262,7 +262,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["doctor", "--repair", "--apply", "--yes", "--json"],
     opens: true,
-    pin: 964,
+    pin: 961,
     base: 1068,
     answer: {},
   },
@@ -270,7 +270,7 @@ const ROUTES: ReadonlyArray<Route> = [
     // Without a payload the event is unknown: the capture still takes its operations.
     args: ["session-hook", "--json"],
     opens: true,
-    pin: 578,
+    pin: 576,
     base: 743,
     answer: { ok: true, event: "unknown" },
   },

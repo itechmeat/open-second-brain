@@ -20,7 +20,6 @@
  * error.
  */
 
-import { forgetDreamOwnerCheck } from "../../../core/dream/trigger/forget.ts";
 import { defaultConfigPath, resolveAgentName, resolveVault } from "../../../core/config.ts";
 import {
   PULSE_OUTSIDE_GROUP,
@@ -159,7 +158,11 @@ function owner(sub: string, json: boolean): Owner | number {
       vault: resolveVault(configPath),
       configPath,
       agent: resolveAgentName(configPath),
-      forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(configPath),
+      forgetDreamOwnerCheck: () => {
+        throw new Error(
+          "the write of a pulse project name or order never clears the remembered owner check",
+        );
+      },
     },
     refused,
   };

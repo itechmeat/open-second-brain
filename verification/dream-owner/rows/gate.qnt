@@ -56,6 +56,7 @@ module gateRow {
     p02: int,
     p10: int,
     relL1: bool,
+    relL2: bool,
     r2BeforeRel: bool,
     seen0: int,
     seen1: int,
@@ -87,6 +88,7 @@ module gateRow {
       p02: 0,
       p10: 0,
       relL1: false,
+      relL2: false,
       r2BeforeRel: false,
       seen0: if (choice == "noted") 1 else 0,
       seen1: 0,
@@ -158,6 +160,9 @@ module gateRow {
       if (f.owner == -1) { owner: 2, since: 6, pend: 0 }
       else if (f.owner != 2) { ...f, pend: 2 }
       else f
+    } else if (code == 6) {
+      if (f.owner == 0 and f.pend == 2) { owner: 2, since: 7, pend: 0 }
+      else f
     } else f
 
   pure def foldWritten(st: State, start: GFold, limit: int): GFold = {
@@ -172,7 +177,8 @@ module gateRow {
       val s2 = foldWritten(st, CLAIM_FOLD, st.p01)
       val s3 = if (st.p02 >= 1 and st.r2BeforeRel) gStepFold(s2, 5) else s2
       val s4 = if (st.relL1) gStepFold(s3, 4) else s3
-      if (st.p02 >= 1 and not(st.r2BeforeRel)) gStepFold(s4, 5) else s4
+      val s5 = if (st.p02 >= 1 and not(st.r2BeforeRel)) gStepFold(s4, 5) else s4
+      if (st.relL2) gStepFold(s5, 6) else s5
     } else if (device == 1) {
       val s1 = if (st.p10 >= 1) CLAIM_FOLD else GINIT
       val s2 = foldWritten(st, s1, writtenCount(st))
@@ -210,10 +216,14 @@ module gateRow {
           { enabled: true, record: "refuse", st: { ...st, ticket0: 0 } }
         } else {
           val before = foldDevice(st, who)
-          val canRel = who == 0 and before.owner == 0 and before.pend == 1
-            and not(st.lock0) and not(st.relL1)
-          val stRel = if (canRel) { ...st, relL1: true, r2BeforeRel: st.wr2 } else st
-          val after = if (canRel) gStepFold(before, 4) else before
+          val mayRel = who == 0 and before.owner == 0 and not(st.lock0)
+          val canRel1 = mayRel and before.pend == 1 and not(st.relL1)
+          val canRel2 = mayRel and before.pend == 2 and not(st.relL2)
+          val canRel = canRel1 or canRel2
+          val stRel = if (canRel1) { ...st, relL1: true, r2BeforeRel: st.wr2 }
+            else if (canRel2) { ...st, relL2: true } else st
+          val after = if (canRel1) gStepFold(before, 4)
+            else if (canRel2) gStepFold(before, 6) else before
           val unread = who == 0 and st.unread0
           val isClaim = after.owner == who and isClaimFold(after) and after.since != 0
           val seenBefore = isClaim and seenOf(st, who) == after.since
@@ -241,9 +251,7 @@ module gateRow {
                   ticket1: if (who == 1) mode else seen2.ticket1,
                   ticket2: if (who == 2) mode else seen2.ticket2,
                   bad: seen2.bad or badPass,
-                  claimPassSeen: seen2.claimPassSeen or claimPass,
-                  relL1: seen2.relL1 or canRel,
-                  r2BeforeRel: seen2.r2BeforeRel } }
+                  claimPassSeen: seen2.claimPassSeen or claimPass } }
         }
       } else { enabled: false, st: st, record: "-" }
     } else if (act == "startPass") {
@@ -257,7 +265,8 @@ module gateRow {
         val settled = not(isClaim) or seenNow or rule == NO_CLAIM_SETTLE
         val lockBlocked = lockOf(st, who)
         val passed = not(unread) and mode != 0 and not(lockBlocked)
-          and (if (before.owner == -1) mode == 2
+          and (if (rule == START_UNCHECKED) true
+               else if (before.owner == -1) mode == 2
                else before.owner == who and mode == 1 and settled)
         val badPass = passed and
           (unread or mode == 0 or
@@ -520,4 +529,21 @@ module gateControl {
   import gateRow.* from "./gate"
   import gateMachine(rule = NO_CLAIM_SETTLE, guided = false, INITIAL = "", SCHEDULE = []).*
   val localGateSound = rowHolds
+}
+
+/** The start of a pass that skips its second look under the pass lock. */
+module gateStartControl {
+  import dream_records.* from "../records"
+  import gateRow.* from "./gate"
+  import gateMachine(rule = START_UNCHECKED, guided = false, INITIAL = "", SCHEDULE = []).*
+  val localGateSound = rowHolds
+}
+
+/** A start refused because the role moved after the gate passed. */
+module gateStartWitness {
+  import dream_records.* from "../records"
+  import gateRow.* from "./gate"
+  import gateMachine(rule = NO_RULE, guided = false, INITIAL = "", SCHEDULE = []).*
+  val startRefusedUnreached = not(act == "startPass" and record == "refuse"
+    and foldDevice(st, reader).owner != reader and foldDevice(st, reader).owner != -1)
 }

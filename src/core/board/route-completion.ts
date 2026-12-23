@@ -245,9 +245,14 @@ function completeMilestone(
   const authority: Authority = options.actor === "human" ? "human" : "agent";
   const evidence = text(options.evidence);
   const body = { milestone: item, ...(evidence !== undefined ? { evidence } : {}) };
+  // `topic` is where the owner resolves to: a private one keeps the evidence,
+  // also when its merge is undone before the topic writer reads again.
+  const isPrivate =
+    read.fold.topics.get(owner)?.private === true || topic?.private === true || found.private;
   if (isConfiguredStore(options.store)) {
     writeTopicEvents([{ kind: TOPIC_MILESTONE_DONE_KIND, topic: owner, authority, body, agent }], {
       vault,
+      ...(isPrivate ? { private: true } : {}),
     });
   } else {
     // The topic writer writes to the configured store only: on another
@@ -268,7 +273,7 @@ function completeMilestone(
           topic: owner,
           agent,
           body: full,
-          private: read.fold.topics.get(owner)?.private === true || found.private,
+          private: isPrivate,
         },
       ],
       { vault },

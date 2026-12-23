@@ -113,6 +113,8 @@ import { resolveConfiguredStoreRoot } from "../../store/store-paths.ts";
 import { viewWriterCheck } from "./view-writer-check.ts";
 import { ruleSubjectsCheck } from "./rule-subjects-check.ts";
 import { repairsCheck } from "./repairs-check.ts";
+import { requireDreamScanOperations } from "../../dream/dream-scan.ts";
+import { requireDecisionReads } from "../../dream/queue/status-view.ts";
 import { dreamOwnerCheck } from "./dream-owner-check.ts";
 import { dreamQueueCheck } from "./dream-queue-check.ts";
 import { dreamTriggerCheck } from "./dream-trigger-check.ts";
@@ -992,6 +994,9 @@ export function requireDoctorPolicy(policy: DoctorPolicy, consumer: string): voi
   requirePolicyOperations(policy, DOCTOR_NOTES_MEMBERS, consumer);
   requireMarkerGrammar(policy, consumer);
   requirePolicyOperations(policy, DOCTOR_LINK_GRAPH_MEMBERS, consumer);
+  requireDreamScanOperations(policy, consumer);
+  requireDecisionReads(policy, consumer);
+  requirePolicyOperations(policy, ["loadBrainConfig"], consumer);
   if (typeof policy.ORPHAN_SESSION_SITE !== "string") {
     throw new TypeError(
       `${consumer} requires the policy value ORPHAN_SESSION_SITE from the caller`,

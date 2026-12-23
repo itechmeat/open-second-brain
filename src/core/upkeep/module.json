@@ -7,11 +7,13 @@
     "core/brain/policy",
     "core/claims",
     "core/decision-model",
+    "core/dream",
     "core/fs",
     "core/paths",
     "core/rules",
     "core/search",
-    "core/text"
+    "core/text",
+    "core/topics"
   ],
   "exceptions": [
     {
@@ -149,26 +151,6 @@
     {
       "imports": "core/commitments/decisions/receipts.ts",
       "until": "core/commitments claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/dream/dream-types.ts",
-      "until": "core/dream claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/dream/dream.ts",
-      "until": "core/dream claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/dream/owner/gate.ts",
-      "until": "core/dream claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/dream/trigger/forget.ts",
-      "until": "core/dream claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/dream/trigger/outcome.ts",
-      "until": "core/dream claims this file and the import uses its door"
     },
     {
       "imports": "core/egress/provider-vectors.ts",
@@ -373,14 +355,6 @@
     {
       "imports": "core/strings.ts",
       "until": "core/text claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/topics/decide-auto.ts",
-      "until": "core/topics claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/topics/dream-topic-step.ts",
-      "until": "core/topics claims this file and the import uses its door"
     },
     {
       "imports": "core/types.ts",

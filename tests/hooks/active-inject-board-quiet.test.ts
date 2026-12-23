@@ -14,6 +14,7 @@
  * The hook runs in a child process over one store environment
  * (`fixtures/board-hook.ts`); its background workers are recorded, never run.
  */
+import { testPlace } from "../helpers/dream-place.ts";
 import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -59,6 +60,7 @@ function quietCards(e: StoreEnv, titles: ReadonlyArray<string>): string[] {
   setSystemTime(new Date(T0));
   const ids = titles.map((title) => card(e.vault, title));
   runBoardDreamStep({
+    place: testPlace(),
     vault: e.vault,
     store: configuredBoardStore()!,
     nowMs: T0 + 31 * DAY_MS,

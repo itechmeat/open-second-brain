@@ -32,7 +32,6 @@ import { formatFrontmatter, parseFrontmatterText } from "../../vault.ts";
 import type { StorePartition } from "../../store/constants.ts";
 import { isPrivateFrontmatter } from "../../store/private-page.ts";
 import { readPreferences, readRetired } from "../../store/read/preferences.ts";
-import { preferencePageProse } from "../../rules/preference-body.ts";
 import {
   lanePagesInStore,
   laneVaultRoot,
@@ -40,6 +39,7 @@ import {
   writeLanePage,
 } from "../../store/lane-pages.ts";
 import { parseBrainYaml } from "../../brain/yaml-parse.ts";
+import { requirePolicyOperations } from "../../paths/index.ts";
 import type { RollupLadderPlan } from "../rollup-ladder.ts";
 import { DREAM_WORK_EVIDENCE_MAX } from "./constants.ts";
 import type { DreamWorkItem } from "./fold.ts";
@@ -116,14 +116,14 @@ function apply(
   }
   const vault = laneVaultRoot(context.vault);
   const abs = join(vault, target);
-  const inStore = lanePagesInStore(vault, context.configPath);
+  const inStore = lanePagesInStore(vault, context.place.configPath);
   // Asked again here, on a repeated apply too: a fact may have been made
   // private after the answer was accepted, or after the note was written.
   const isPrivate = item.partition === "private" || inputPrivate(item, context);
   const done = (existing: Readonly<Record<string, unknown>> | undefined): boolean =>
     existing?.["written_by_item"] === item.id && (!isPrivate || isPrivateFrontmatter(existing));
   if (inStore) {
-    if (done(readLanePage(vault, abs, context.configPath)?.frontmatter)) return [target];
+    if (done(readLanePage(vault, abs, context.place.configPath)?.frontmatter)) return [target];
   } else if (context.vault === null) {
     throw new Error("rollup-summary: no vault to write the note in");
   }
@@ -137,7 +137,7 @@ function apply(
   if (inStore) {
     writeLanePage(vault, abs, fields, body, {
       overwrite: true,
-      ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
+      configPath: context.place.configPath,
     });
   } else {
     assertNoteVaultForWrite(context.vault, "rollup notes");
@@ -148,14 +148,18 @@ function apply(
 }
 
 /** The active (or the retired) fact ids the store holds now, and which of them are private. */
-function factIndex(context: DreamWorkContext, retired = false): Map<string, boolean> {
+function factIndex(
+  context: Pick<DreamWorkContext, "vault" | "place" | "preferencePageProse">,
+  retired = false,
+): Map<string, boolean> {
+  requirePolicyOperations(context, ["preferencePageProse"], ROLLUP_SUMMARY_OPERATION);
   return new Map(
     (retired ? readRetired : readPreferences)(
       {
         vault: context.vault,
-        ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
+        configPath: context.place.configPath,
       },
-      preferencePageProse,
+      context.preferencePageProse!,
     ).map((p) => [p.id, p.private]),
   );
 }
@@ -306,12 +310,7 @@ export function produceRollupWork(
       factFresh = fresh;
       evidence = fresh.slice(0, DREAM_WORK_EVIDENCE_MAX);
       leftHere = fresh.length - evidence.length;
-      facts ??= factIndex({
-        store: queue.store,
-        vault: queue.vault,
-        now: (queue.now ?? Date.now)(),
-        ...(queue.configPath !== undefined ? { configPath: queue.configPath } : {}),
-      });
+      facts ??= factIndex(queue);
       const index = facts;
       // A fact the fold does not hold reads as private (design D5: the partition that leaks nothing).
       sourceById = new Map(

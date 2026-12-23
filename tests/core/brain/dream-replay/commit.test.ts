@@ -11,7 +11,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  */
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
+import { afterAll, afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 
 import { appendApplyEvidence } from "../../../../src/core/rules/apply-evidence.ts";
 import { existsSync } from "node:fs";
@@ -31,6 +31,7 @@ import {
   makeDreamReplayFixture,
   type DreamReplayFixture,
 } from "../../../helpers/dream-replay-fixtures.ts";
+import { keptBrain } from "../../../helpers/kept-brain.ts";
 import { at, dateOf, dumpRowsOf } from "../../../helpers/dream-replay-scenarios.ts";
 import { partitionRecords } from "../store-only/fixtures.ts";
 
@@ -48,9 +49,8 @@ function end(day: number): Date {
 const ALPHA = "Always pin exact dependency versions in every manifest file.";
 
 /** A brain covered through day 0 whose next three windows each change something. */
-function busyBrain(): DreamReplayFixture {
+const busy = keptBrain(() => {
   const f = makeDreamReplayFixture();
-  opened.push(f);
   const human = { vault: f.vault, authority: "human" as const, agent: "test" };
   setBrainSetting(
     { configPath: defaultConfigPath(), ...human, forgetDreamOwnerCheck: () => {} },
@@ -114,6 +114,15 @@ function busyBrain(): DreamReplayFixture {
       { platformDirsEnv: processDirsEnv(), now: new Date(at(day, 10)) },
     );
   }
+  return f;
+});
+afterAll(() => busy.discard());
+
+/** The busy brain as it was built, after the one a test used before it is gone. */
+function busyBrain(): DreamReplayFixture {
+  for (const f of opened.splice(0).toReversed()) f.cleanup();
+  const f = busy.next();
+  opened.push(f);
   return f;
 }
 
@@ -182,7 +191,10 @@ function outcomeOf(run: () => DreamRunSummary): string {
 }
 
 describe("dream replay: a window is finished once", () => {
-  test("a stop at any checkpoint, then a new pass, ends in the uninterrupted records", () => {
+  /** The records of an uninterrupted pass and its number of checkpoints, worked out once. */
+  let whole: { readonly expected: string; readonly total: number } | undefined;
+  function uninterrupted(): { readonly expected: string; readonly total: number } {
+    if (whole !== undefined) return whole;
     const reference = busyBrain();
     const counter = stopping(Number.POSITIVE_INFINITY);
     expect(
@@ -195,38 +207,44 @@ describe("dream replay: a window is finished once", () => {
         }),
       ),
     ).toBe("finished");
-    const expected = dumpStore(reference.storeRoot);
-    const total = counter.calls();
-    expect(total).toBeGreaterThan(10);
-    // Every checkpoint is a stop point; a sample of them keeps the file fast.
-    const points = [...new Set([1, 2, 3, 5, 8, 13, 21, 34, total - 2, total - 1, total])].filter(
-      (n) => n >= 1 && n <= total,
-    );
-    for (const stopAt of points) {
-      const f = busyBrain();
-      // The trial must really stop at its checkpoint: one that reaches
-      // fewer checkpoints would compare an uninterrupted pass and prove
-      // nothing. A stop throws, except in the topic stage, which takes it.
-      const trial = stopping(stopAt);
-      const outcome = outcomeOf(() =>
+    whole = { expected: dumpStore(reference.storeRoot), total: counter.calls() };
+    expect(whole.total).toBeGreaterThan(34);
+    return whole;
+  }
+
+  // Every checkpoint is a stop point; a sample of them keeps the file fast.
+  // Each test takes its share of the sample, zero and below counted from the last.
+  for (const share of [[1, 2], [3, 5], [8, 13], [21, 34], [-2, -1], [0]]) {
+    const named = share.map((n) => (n > 0 ? `${n}` : `last${n === 0 ? "" : n}`)).join(" and ");
+    test(`a stop at checkpoint ${named}, then a new pass, ends in the uninterrupted records`, () => {
+      const { expected, total } = uninterrupted();
+      const points = share.map((n) => (n > 0 ? n : total + n));
+      for (const stopAt of points) {
+        const f = busyBrain();
+        // The trial must really stop at its checkpoint: one that reaches
+        // fewer checkpoints would compare an uninterrupted pass and prove
+        // nothing. A stop throws, except in the topic stage, which takes it.
+        const trial = stopping(stopAt);
+        const outcome = outcomeOf(() =>
+          dream(f.vault, {
+            platformDirsEnv: processDirsEnv(),
+            now: end(3),
+            safeguard: trial,
+            configPath: defaultConfigPath(),
+          }),
+        );
+        expect({ stopAt, reached: trial.calls() >= stopAt }).toEqual({ stopAt, reached: true });
+        expect([`stopped at checkpoint ${stopAt}`, TOPICS_LEFT]).toContain(outcome);
         dream(f.vault, {
           platformDirsEnv: processDirsEnv(),
           now: end(3),
-          safeguard: trial,
           configPath: defaultConfigPath(),
-        }),
-      );
-      expect({ stopAt, reached: trial.calls() >= stopAt }).toEqual({ stopAt, reached: true });
-      expect([`stopped at checkpoint ${stopAt}`, TOPICS_LEFT]).toContain(outcome);
-      dream(f.vault, {
-        platformDirsEnv: processDirsEnv(),
-        now: end(3),
-        configPath: defaultConfigPath(),
-      });
-      const difference = firstDreamHistoryDifference(expected, dumpStore(f.storeRoot));
-      expect({ stopAt, difference }).toEqual({ stopAt, difference: null });
-    }
-  }, 120_000);
+        });
+        const difference = firstDreamHistoryDifference(expected, dumpStore(f.storeRoot));
+        expect({ stopAt, difference }).toEqual({ stopAt, difference: null });
+      }
+    }, 60_000);
+  }
 
   test("a resumed window decides nothing again: it applies the plan it froze", () => {
     const f = busyBrain();

@@ -132,9 +132,10 @@ export const FAULTS: ReadonlyArray<Fault> = [
   },
 ];
 
-class GateError extends Error {}
+export class GateError extends Error {}
 
-function copyTree(root: string): void {
+/** The tracked and unignored files of the checkout in `root`, beside a link to its packages. */
+export function copyTree(root: string): void {
   const listed = spawnSync("git", ["ls-files", "-z", "-co", "--exclude-standard"], {
     cwd: REPO_ROOT,
     encoding: "utf8",
@@ -173,19 +174,19 @@ function bunTest(
   return { status: run.status ?? 1, output: `${run.stdout ?? ""}\n${run.stderr ?? ""}` };
 }
 
-function summaryOf(output: string): string {
+export function summaryOf(output: string): string {
   const match = /(\d+) pass\s*\n\s*(\d+) fail/.exec(output);
   if (match === null) throw new GateError(`no test summary in output:\n${output.slice(-2000)}`);
   return `${match[1]} pass, ${match[2]} fail`;
 }
 
 /** Whitespace runs as one space, so a diff line matches whatever its indent. */
-function squeezed(text: string): string {
+export function squeezed(text: string): string {
   return text.replace(/\s+/g, " ");
 }
 
 /** The test runner output without the workflow command lines a CI runner adds. */
-function withoutWorkflowCommands(output: string): string {
+export function withoutWorkflowCommands(output: string): string {
   return output
     .split("\n")
     .filter((line) => !line.startsWith(WORKFLOW_COMMAND_PREFIX))
@@ -210,7 +211,7 @@ export function wrongResultMismatch(output: string, fault: Fault): string | null
   return null;
 }
 
-function applyStrict(text: string, path: string): ReadonlyArray<FilePatch> {
+export function applyStrict(text: string, path: string): ReadonlyArray<FilePatch> {
   const files = parseUnifiedDiff(text);
   for (const file of files) {
     if (!file.path.startsWith("src/")) {

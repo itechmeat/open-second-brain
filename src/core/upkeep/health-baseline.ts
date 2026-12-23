@@ -22,7 +22,6 @@ import { isValidIsoInstant } from "../text/index.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { requirePolicyOperations } from "../paths/index.ts";
 import type { HealthBaselinePort } from "./ports.ts";
-import { forgetDreamOwnerCheck } from "../dream/trigger/forget.ts";
 
 /** The shared setting the baseline is on a vault switched to the store. */
 const SILENCE_BEFORE_SETTING = "health.silence_before";
@@ -85,7 +84,9 @@ export async function writeHealthBaseline(
       configPath,
       authority: "human" as const,
       agent,
-      forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(undefined),
+      forgetDreamOwnerCheck: () => {
+        throw new Error("the write of the health baseline never clears the remembered owner check");
+      },
     };
     if (value === null) policy.unsetBrainSettingAt(ctx, SILENCE_BEFORE_SETTING);
     else policy.setBrainSettingAt(ctx, SILENCE_BEFORE_SETTING, value);

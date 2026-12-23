@@ -5,6 +5,7 @@
  * and every change of the work queue. A refused pass spends no claim, hands
  * no role over, starts no worker and records no failed day.
  */
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -47,6 +48,7 @@ import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
 import { treeEntries } from "../../../helpers/vault-digest.ts";
 import { makeTriggerFixture, type TriggerFixture } from "../dream-trigger/fixture.ts";
+import { testDreamStatus } from "../../../helpers/dream-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -66,6 +68,12 @@ function brain(served: "vault" | "store"): void {
 const stop = () => holdMigrationGate(vault, RUN);
 const run = (...args: string[]) =>
   runCli(["dream", ...args], { env: { OPEN_SECOND_BRAIN_CONFIG: f.configPath } });
+const ownerStatus = () =>
+  dreamOwnerStatus(
+    f.vault,
+    { look: true, settings: testDreamStatus.settings },
+    testPlace(f.configPath),
+  );
 const digest = () => Object.fromEntries(treeEntries(f.storeRoot));
 
 beforeEach(() => brain("vault"));
@@ -80,8 +88,8 @@ test("a frozen brain hands no role over, and the status says so", () => {
   const marker = frozenMarkerPath(vault);
   mkdirSync(dirname(marker), { recursive: true });
   writeFileSync(marker, JSON.stringify({ schema: 1, frozen_at: "2026-12-01T00:00:00Z" }));
-  expect(maintainDreamOwner(f.vault, f.configPath)).toBeNull();
-  const status = dreamOwnerStatus(f.vault, { look: true }, f.configPath);
+  expect(maintainDreamOwner(f.vault, testPlace(f.configPath))).toBeNull();
+  const status = ownerStatus();
   expect(status.releasedTo).toBeNull();
   expect(status.releaseBlocked).toContain("o2b brain unfreeze");
   expect(status.releaseBlocked).not.toContain(f.tmp);
@@ -95,7 +103,7 @@ test.skipIf(CHMOD_CANNOT_DENY)("a freeze marker nobody can look at is not called
   mkdirSync(folder, { recursive: true });
   chmodSync(folder, 0);
   try {
-    const status = dreamOwnerStatus(f.vault, { look: true }, f.configPath);
+    const status = ownerStatus();
     expect(status.releaseBlocked).toContain("cannot be examined");
     expect(status.releaseBlocked).toContain("o2b brain doctor");
     expect(status.releaseBlocked).not.toContain("lifts");
@@ -109,7 +117,7 @@ test("a migration gate that does not open by itself is reported with what opens 
   takeDreamOwner(f.store("dev-b"), "codex", { ...human, force: false });
   const path = migrationGatePath();
   const blocked = () => {
-    const reason = dreamOwnerStatus(f.vault, { look: true }, f.configPath).releaseBlocked;
+    const reason = ownerStatus().releaseBlocked;
     expect(reason).not.toContain(f.tmp);
     return reason;
   };
@@ -135,7 +143,7 @@ test("a migration of another vault stops neither the release nor a pass here", (
   mkdirSync(other);
   holdMigrationGate(other, RUN);
   try {
-    expect(maintainDreamOwner(f.vault, f.configPath)).toBe("dev-b");
+    expect(maintainDreamOwner(f.vault, testPlace(f.configPath))).toBe("dev-b");
   } finally {
     releaseMigrationGate(other, RUN);
   }
@@ -159,15 +167,15 @@ describe("a migration holds this machine", () => {
     const before = digest();
     const res = await run("run");
     expect(res.stderr).toContain(HELD);
-    const status = dreamOwnerStatus(f.vault, { look: true }, f.configPath);
+    const status = ownerStatus();
     expect(status.releasedTo).toBeNull();
     // Served at every reach, so it says why without a path of this host.
     expect(status.releaseBlocked).toContain("a store migration");
     expect(status.releaseBlocked).not.toContain(f.tmp);
-    expect(maintainDreamOwner(f.vault, f.configPath)).toBeNull();
+    expect(maintainDreamOwner(f.vault, testPlace(f.configPath))).toBeNull();
     expect(digest()).toEqual(before);
     releaseMigrationGate(vault, RUN);
-    expect(maintainDreamOwner(f.vault, f.configPath)).toBe("dev-b");
+    expect(maintainDreamOwner(f.vault, testPlace(f.configPath))).toBe("dev-b");
   });
 
   test("a refused pass does not spend the one catch-up of a fresh claim", async () => {
@@ -208,7 +216,7 @@ describe("a migration holds this machine", () => {
     const queue = dreamQueueOn(f.store("dev-a"), {
       vault: f.vault,
       writer: "o2b",
-      configPath: f.configPath,
+      place: testPlace(f.configPath),
     });
     const item = (subject: string) =>
       produceWork(queue, {
@@ -239,7 +247,7 @@ describe("a migration holds this machine", () => {
 });
 
 test("a migration that began while the pass lock was waited for refuses the pass", () => {
-  const gate = assertDreamOwner(f.vault, { live: true, configPath: f.configPath });
+  const gate = assertDreamOwner(f.vault, { live: true, place: testPlace(f.configPath) });
   stop();
   let ran = false;
   expect(() =>
@@ -251,7 +259,7 @@ test("a migration that began while the pass lock was waited for refuses the pass
 });
 
 test("a pass stopped after its first write does not say that nothing was written", () => {
-  const gate = assertDreamOwner(f.vault, { live: true, configPath: f.configPath });
+  const gate = assertDreamOwner(f.vault, { live: true, place: testPlace(f.configPath) });
   let message = "";
   try {
     underDreamPassLock(f.vault, gate as Exclude<typeof gate, { status: "preview" }>, () => {

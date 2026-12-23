@@ -55,6 +55,22 @@ const DOCS_READERS = [
   "tests/docs/updating-restart.test.ts",
 ];
 
+/**
+ * One test of each group that reaches a bounded part of the tree: a
+ * compiler program over `src/`, a traced load, a dead child process, a
+ * module of `scripts/` whose main code starts a program, a fresh process
+ * and a fixed fixture command. The cases below select each by its own files.
+ */
+const BOUNDED = [
+  "tests/contract/rules-door.test.ts",
+  "tests/cli/dream-routes.test.ts",
+  "tests/mcp/notes-caller-routes.test.ts",
+  "tests/core/search/build-progress.test.ts",
+  "tests/scripts/boundaries-levels.test.ts",
+  "tests/core/store/fresh-switch.test.ts",
+  "tests/core/pulse/trigger-dispatch.test.ts",
+];
+
 let root: string;
 let head: string;
 let inventory: string[];
@@ -294,7 +310,11 @@ CASES.push(
   [
     "M tests/core/math.test.ts",
     () => selectRecords(["tests/core/math.test.ts"]),
-    affected(() => ["tests/core/math.test.ts"], { below: TEST_EDIT_BELOW, python: false }),
+    affected(() => ["tests/core/math.test.ts"], {
+      below: TEST_EDIT_BELOW,
+      excludes: () => BOUNDED,
+      python: false,
+    }),
   ],
   [
     "M src/core/identity-reminder.ts",
@@ -319,6 +339,8 @@ CASES.push(
       "tests/cli/store-shard.test.ts",
       "tests/contract/startup-smoke.test.ts",
       ...textImporters("/cli/store-shard.ts"),
+      // A compiler program over `src/` reads every file there.
+      ...textImporters("/helpers/source-program.ts"),
     ]),
   ],
   [
@@ -347,6 +369,40 @@ CASES.push(
       "tests/contract/startup-smoke.test.ts",
       ...textImporters("/helpers/cli-timeout.ts"),
     ]),
+  ],
+  [
+    "M tests/helpers/route-load-trace.ts",
+    () => selectRecords(["tests/helpers/route-load-trace.ts"]),
+    affected(() => textImporters("/helpers/route-load-trace.ts")),
+  ],
+  [
+    "M tests/helpers/fresh-process.ts",
+    () => selectRecords(["tests/helpers/fresh-process.ts"]),
+    affected(() => textImporters("/helpers/fresh-process.ts")),
+  ],
+  // A file a child process starts with, or a fixture, runs everything.
+  ...[
+    "tests/helpers/route-trace-preload.ts",
+    "tests/helpers/fresh-process-main.ts",
+    "tests/core/pulse/fixtures/trigger-command.ts",
+    "tests/core/brain/git/fixtures/child-module.ts",
+  ].map((path): [string, () => Result, Expectation] => [
+    `M ${path}`,
+    () => selectRecords([path]),
+    { mode: "full", includes: () => BOUNDED },
+  ]),
+  [
+    "M src/core/search/build-progress.ts",
+    () => selectRecords(["src/core/search/build-progress.ts"]),
+    affected(() => [
+      "tests/core/search/build-progress.test.ts",
+      ...textImporters("/search/build-progress.ts"),
+    ]),
+  ],
+  [
+    "M scripts/pack-manifest.ts",
+    () => selectRecords(["scripts/pack-manifest.ts"]),
+    { mode: "full", includes: () => ["tests/scripts/boundaries-levels.test.ts"] },
   ],
   [
     "M tests/core/version.test.ts",

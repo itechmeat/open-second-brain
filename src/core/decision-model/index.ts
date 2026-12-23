@@ -58,4 +58,4 @@ export type { ReportReads } from "./reports/index.ts";
 export type { RecallInjectFault } from "./reports/recall-inject.ts";
 export type { BuiltDecisionState, DecisionRunResult } from "./run.ts";
 export type { CandidateStateResult, StateCandidate } from "./state.ts";
-export type { ClosedOperation, ClosedUse } from "./topic-operation-vocabulary.ts";
+export type { ClosedOperation, ClosedUse } from "./questions-topics.ts";

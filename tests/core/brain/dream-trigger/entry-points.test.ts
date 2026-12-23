@@ -4,6 +4,7 @@
  * maintenance lane's dream task write the day record on the owner's
  * device, and nothing on a device that is not the owner.
  */
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -64,7 +65,7 @@ beforeEach(() => {
   });
   withDeviceId("dev-a", () => {
     try {
-      assertDreamOwner(vault, { live: true, configPath });
+      assertDreamOwner(vault, { live: true, place: testPlace(configPath) });
     } catch {
       // the first look notes the claim
     }
@@ -80,7 +81,7 @@ afterEach(() => {
 });
 
 function record() {
-  return readDreamTriggerRecord(dreamTriggerRecordPath(storeRoot), storeRoot);
+  return readDreamTriggerRecord(dreamTriggerRecordPath(storeRoot, processDirsEnv()), storeRoot);
 }
 
 async function viaCli(): Promise<unknown> {
@@ -165,7 +166,7 @@ describe("every live pass records the day", () => {
     test(`${door.name} records nothing on a device that is not the owner`, async () => {
       process.env["O2B_DEVICE_ID"] = "dev-b";
       await door.run();
-      expect(existsSync(dreamTriggerRecordPath(storeRoot))).toBe(false);
+      expect(existsSync(dreamTriggerRecordPath(storeRoot, processDirsEnv()))).toBe(false);
     });
   }
 });
@@ -175,7 +176,7 @@ describe("a whole live run holds the trigger's claim", () => {
   for (const door of RUNS) {
     test(`${door.name} holds the claim through its front door and gives it back`, async () => {
       process.env["O2B_DEVICE_ID"] = "dev-a";
-      const claimPath = dreamTriggerClaimPath(dreamTriggerRecordPath(storeRoot));
+      const claimPath = dreamTriggerClaimPath(dreamTriggerRecordPath(storeRoot, processDirsEnv()));
       const original = decideAuto.prepareClosedQuestions;
       const seen: unknown[] = [];
       const front = spyOn(decideAuto, "prepareClosedQuestions").mockImplementation((...args) => {
@@ -199,7 +200,7 @@ describe("a whole live run holds the trigger's claim", () => {
   for (const door of RUNS) {
     test(`${door.name} refuses while another run holds the claim, naming it, before its front door`, async () => {
       process.env["O2B_DEVICE_ID"] = "dev-a";
-      const claimPath = dreamTriggerClaimPath(dreamTriggerRecordPath(storeRoot));
+      const claimPath = dreamTriggerClaimPath(dreamTriggerRecordPath(storeRoot, processDirsEnv()));
       mkdirSync(join(claimPath, ".."), { recursive: true });
       // A worker the trigger started, alive (this process stands in for it).
       const theirs = JSON.stringify({
@@ -226,7 +227,7 @@ describe("a whole live run holds the trigger's claim", () => {
 
   test("a claim whose worker is gone is taken over, and the run records its day", async () => {
     process.env["O2B_DEVICE_ID"] = "dev-a";
-    const claimPath = dreamTriggerClaimPath(dreamTriggerRecordPath(storeRoot));
+    const claimPath = dreamTriggerClaimPath(dreamTriggerRecordPath(storeRoot, processDirsEnv()));
     mkdirSync(join(claimPath, ".."), { recursive: true });
     const gone = Bun.spawn([process.execPath, "-e", ""], {
       stdin: "ignore",
@@ -249,7 +250,9 @@ describe("the MCP server's day check", () => {
   test("runs on the vault the server serves, not the configured one", async () => {
     const served = join(tmp, "served");
     mkdirSync(served, { recursive: true });
-    const checks = spyOn(dayCheck, "dreamDayCheck").mockImplementation(() => ({ started: false }));
+    const checks = spyOn(dayCheck, "dreamDayLook").mockImplementation(() => ({
+      result: { started: false },
+    }));
     try {
       const server = new MCPServer({ vault: served, configPath }, { reach: TRANSPORT_REACH.local });
       await server.handleRequest({
@@ -273,7 +276,7 @@ describe("the MCP server's day check", () => {
 describe("the MCP owner tool", () => {
   test("giving the role up clears this machine's cached owner check", async () => {
     process.env["O2B_DEVICE_ID"] = "dev-a";
-    const path = dreamTriggerRecordPath(storeRoot);
+    const path = dreamTriggerRecordPath(storeRoot, processDirsEnv());
     updateDreamTriggerRecord(path, storeRoot, (r) => ({ ...r, owner_checked_day: "2026-11-20" }));
     const server = new MCPServer({ vault, configPath }, { reach: TRANSPORT_REACH.local });
     const reply = await server.handleRequest({

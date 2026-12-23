@@ -12,6 +12,7 @@
  * the per-user variables point into it, as the real home's defaults
  * would, and the trigger is on (the suite turns it off).
  */
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -120,7 +121,7 @@ describe("a machine with no store keeps no trigger state", () => {
   });
 
   test("the owner verbs' forget step", () => {
-    forgetDreamOwnerCheck(configPath);
+    forgetDreamOwnerCheck(testPlace(configPath));
     expect(stateLeft()).toEqual([]);
   });
 });

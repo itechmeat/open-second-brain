@@ -13,10 +13,10 @@
 
 import type { BrainPreference, BrainRetiredReason, BrainSignalSign } from "../brain/types.ts";
 import { PREF_ID_PREFIX } from "../brain/wikilink.ts";
-import type { SignalArchivePlan, SignalRecord } from "../rules/lifecycle/signal-records.ts";
+import type { SignalArchivePlan, SignalRecord } from "../rules/index.ts";
 
 export { topicKey } from "../text/index.ts";
-export type { SignalArchivePlan, SignalRecord } from "../rules/lifecycle/signal-records.ts";
+export type { SignalArchivePlan, SignalRecord } from "../rules/index.ts";
 
 /**
  * Two or more preferences whose topics fold onto one {@link topicKey}.

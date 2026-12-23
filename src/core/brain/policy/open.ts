@@ -1,5 +1,5 @@
 /**
- * The policy handle: one context, eleven operation groups loaded on demand
+ * The policy handle: one context, twelve operation groups loaded on demand
  * and one owned run memo.
  *
  * `openPolicy(context)` is synchronous and reads nothing. Opening a handle
@@ -210,6 +210,17 @@ export interface PolicySettingReadsGroup {
   readSettingsInStore: typeof import("./load.ts").brainSettingsFromStore;
 }
 
+/**
+ * What a dream pass reads of the settings: a read group that loads no
+ * settings writer.
+ */
+export interface PolicyDreamSettingsGroup {
+  /** Read and validate the settings of a vault; throws on a missing or invalid file. */
+  loadBrainConfig: typeof import("./load.ts").loadBrainConfig;
+  /** The resolved guardrails block of a settings value. */
+  resolveGuardrails: typeof import("./blocks/guardrails.ts").resolveGuardrails;
+}
+
 /** The cancellation check of a running operation. */
 export interface PolicyCheckpointGroup {
   /** Throw when the signal is aborted, naming the operation. */
@@ -300,6 +311,7 @@ export interface PolicyGroupMap {
   binding: PolicyBindingGroup;
   settingReads: PolicySettingReadsGroup;
   checkpoint: PolicyCheckpointGroup;
+  dreamSettings: PolicyDreamSettingsGroup;
   upkeepSettings: PolicyUpkeepSettingsGroup;
   diagnosticSettings: PolicyDiagnosticSettingsGroup;
 }
@@ -314,7 +326,7 @@ export type PolicyGroupsOf<K extends PolicyGroupName> = (
   ? I
   : never;
 
-/** The policy handle: eleven operation groups and close. */
+/** The policy handle: twelve operation groups and close. */
 export interface PolicyHandle {
   settings(): Promise<PolicySettingsGroup>;
   permissions(): Promise<PolicyPermissionsGroup>;
@@ -325,6 +337,7 @@ export interface PolicyHandle {
   binding(): Promise<PolicyBindingGroup>;
   settingReads(): Promise<PolicySettingReadsGroup>;
   checkpoint(): Promise<PolicyCheckpointGroup>;
+  dreamSettings(): Promise<PolicyDreamSettingsGroup>;
   upkeepSettings(): Promise<PolicyUpkeepSettingsGroup>;
   diagnosticSettings(): Promise<PolicyDiagnosticSettingsGroup>;
   /** The operations a later module takes from the caller, loaded on demand. */
@@ -623,6 +636,16 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
         () => import("./safeguard.ts"),
         (safeguard) => ({ throwIfAborted: guard(safeguard.throwIfAborted) }),
       );
+    },
+
+    async dreamSettings(): Promise<PolicyDreamSettingsGroup> {
+      const loadModule = () => Promise.all([import("./load.ts"), import("./blocks/guardrails.ts")]);
+      return load(loadModule, ([loadOps, guardrails]) => {
+        return {
+          loadBrainConfig: guard(loadOps.loadBrainConfig),
+          resolveGuardrails: guard(guardrails.resolveGuardrails),
+        };
+      });
     },
 
     async upkeepSettings(): Promise<PolicyUpkeepSettingsGroup> {

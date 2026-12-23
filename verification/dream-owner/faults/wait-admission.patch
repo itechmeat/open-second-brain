@@ -1,0 +1,10 @@
+--- a/src/core/dream/replay/transfer.ts
++++ b/src/core/dream/replay/transfer.ts
+@@ -252,6 +252,7 @@
+   }
+   const admission = [...state.admissions.values()].find((a) => a.id === covered.admission);
+   if (admission === undefined) {
++    return null;
+     return `the admission of ${covered.window} has not synced here yet; ${OWNER_WAITS}`;
+   }
+   for (const position of admission.body.positions) {

@@ -32,7 +32,7 @@ export interface DreamReplayPass {
   /** The dream owner's device, or null on a brain with no owner. */
   readonly owner: string | null;
   /** The machine config the pass was given: every read of the replay resolves its store from it. */
-  readonly configPath?: string;
+  readonly configPath: string;
 }
 
 /** The replay of a live pass, or null when this pass is the single window of today. */
@@ -46,10 +46,9 @@ export function openReplayPass(
 ): DreamReplayPass | null {
   if (store === null || opts.dryRun === true || opts.previewReadable !== undefined) return null;
   if (!store.partitions.has("shared")) return null;
-  const configPath = opts.configPath;
-  const context = configPath !== undefined ? { configPath } : {};
-  if (vault !== null && !isStoreOnly({ vault, ...context })) return null;
-  return { store, vault, run, writer: opts.agentName?.trim() || "o2b", now, owner, ...context };
+  const { configPath } = opts.place;
+  if (vault !== null && !isStoreOnly({ vault, configPath })) return null;
+  return { store, vault, run, writer: opts.agentName?.trim() || "o2b", now, owner, configPath };
 }
 
 /** The partitions a replay record may live in, in the order they are read. */

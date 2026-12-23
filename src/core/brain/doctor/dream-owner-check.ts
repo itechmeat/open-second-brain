@@ -24,6 +24,7 @@
  * in the legacy tree, a machine with no store or no device id.
  */
 
+import { machinePlace } from "../../config.ts";
 import { DREAM_OWNER_COMMAND, DREAM_OWNER_HERE_COMMAND } from "../../dream/owner/constants.ts";
 import {
   configuredAgentName,
@@ -49,7 +50,11 @@ function pendingNextStep(status: DreamOwnerStatus, ownerDevice: string): string 
 export const dreamOwnerCheck: StoreSideDoctorCheck = {
   failSoft: true,
   run(ctx: StoreSideCheckContext, out: DoctorFindings): void {
-    const status = dreamOwnerStatus(ctx.vault, { look: false }, ctx.configPath);
+    const status = dreamOwnerStatus(
+      ctx.vault,
+      { look: false, settings: ctx.policy },
+      machinePlace(ctx.configPath),
+    );
     if (!status.enforced) return;
     const owner = status.owner;
     if (owner === null) {
@@ -64,7 +69,7 @@ export const dreamOwnerCheck: StoreSideDoctorCheck = {
       });
       return;
     }
-    const here = configuredAgentName(ctx.configPath);
+    const here = configuredAgentName(machinePlace(ctx.configPath));
     if (!status.isOwner && here !== null && status.declaredPrimaryAgent === here) {
       out.uncertain.push({
         code: DREAM_OWNER_ELSEWHERE_CODE,

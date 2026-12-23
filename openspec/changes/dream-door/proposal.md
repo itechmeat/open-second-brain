@@ -1,0 +1,41 @@
+# Proposal
+
+## Why
+
+The daily pass of Open Second Brain writes, rewrites and retires the rules of a user without being watched. It must survive an interruption, a second device and a replay of missed days. The catalogue gives the unit tier 2.
+
+The unit has 75 files and no door. Its files reach inner files of four declared modules, five host files and one file of a later module, so it cannot be declared. Code outside takes its names from inner files. A command that only changes the primary agent loads 14 files of the pass, and the note command loads 17, because two small readers of ledgers share a file with the planning.
+
+The owner protocol has a model but no replay against the code and no seeded faults. Reading the code against the safety properties also found five that did not hold: a pass with its own configuration file mixed two brains, a failed retirement was reported as done, the move of a consumed signal could replace another file, a device that gave the role up could name too old a last window when it could not read its own coverage, and a pass on a brain served from the store wrote before a store migration refused it. Two corrections that merge before this change repair them (`dream-one-brain` and `dream-release-coverage`).
+
+## What Changes
+
+One pull request, after those corrections.
+
+- A test for every safety property that has none, written before any code moves.
+- Names that a lower owner declares are imported from it. Operations of rules, policy and the decision model arrive through ports, loaded by one composer before a pass starts. Device, configuration, process, clock and program start come from the caller.
+- A missing member is refused by name before the first read or write, and no catch hides it.
+- The day check is split into a light synchronous look and a due step. The three `require` calls end.
+- `src/core/dream/index.ts` exports `openDream` and types. The values are members of groups that load by literal dynamic imports.
+- `core/dream` is declared as a domain module of tier 2, with its contract page, promises, route pins and records.
+- The owner model gains the missing convergence row, the replay of its traces through the door and seeded faults.
+
+Reports, exit codes, records, plans, prompts, the order of served work and stored bytes do not change. No hook and no route of another module loads more files than on its base.
+
+## Capabilities
+
+### New Capabilities
+
+- `dream-module`: the safety properties, ports, declaration, light door, loads and protocol evidence of `core/dream`.
+
+### Modified Capabilities
+
+- `rules-light-door`: the handle gains two read groups.
+- `policy-module`: the handle gains one read group.
+- `kernel-doors`: the paths door holds the names of the dream session, the owner files, the steps, the gates and two refusal codes; the text door holds `describe`.
+
+## Impact
+
+- Code: `src/core/dream/`, the openers of rules and policy, the commands and tools that run or manage the pass, the session hook, the MCP server, the maintenance lane and `verification/dream-owner/`.
+- Preconditions: both parts of `search-door`, and both corrections. The module does not wait for the declaration of `core/store-migration`: it takes three files of that unit by recorded exceptions, and Decision 10 of the design names what that declaration replaces.
+- Not changed: commands, options, tools, settings, the store format and the owner protocol.

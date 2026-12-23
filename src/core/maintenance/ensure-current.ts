@@ -30,7 +30,7 @@ import {
 } from "../migration-gate.ts";
 import { Database } from "bun:sqlite";
 
-import { defaultConfigPath } from "../config.ts";
+import { defaultConfigPath, machinePlace } from "../config.ts";
 import {
   o2bCommand,
   spawnFreshenChild,
@@ -960,8 +960,9 @@ async function ensureVaultCurrentJudged(
   //    settings records read, and a release written only on the owner's
   //    device under its pass lock, so a pass in progress is never cut.
   try {
-    maintainDreamOwner(vault, opts.configPath);
+    maintainDreamOwner(vault, machinePlace(opts.configPath));
   } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     errors.push(`dream-owner: ${message(e)}`);
   }
 

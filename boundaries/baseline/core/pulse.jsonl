@@ -18,3 +18,4 @@
 {"rule":"D1","file":"src/core/pulse/records.ts","target":"src/core/rules/scoped-rule-key.ts"}
 {"rule":"D1","file":"src/core/pulse/reply.ts","target":"src/core/brain/policy/untrusted-source.ts"}
 {"rule":"D1","file":"src/core/pulse/session-block.ts","target":"src/core/brain/policy/untrusted-source.ts"}
+{"rule":"D1","file":"src/core/pulse/snapshot.ts","target":"src/core/topics/writer-state.ts"}
