@@ -37,6 +37,13 @@ function vaultOfSources(): ReachLogFixture {
   const pages = {
     "Notes/open.md": notePage("Text."),
     "Notes/closed.md": notePage("Text.", { reserved: true }),
+    "Notes/paper (1).md": notePage("Text.", { reserved: true }),
+    "Notes/paper (2.md": notePage("Text.", { reserved: true }),
+    "Notes/part#1.md": notePage("Text.", { reserved: true }),
+    "Notes/the 'big' plan.md": notePage("Text.", { reserved: true }),
+    "Notes/list [1].md": notePage("Text.", { reserved: true }),
+    "Brain/inbox/processed/sig-2026-06-01-closed.md": notePage("Text.", { reserved: true }),
+    "Brain/inbox/processed/sig-2026-06-01-open.md": notePage("Text."),
     "Brain/retired/ret-closed.md": preferencePage("ret-closed", { reserved: true }),
     "Brain/retired/ret-open.md": preferencePage("ret-open"),
     "Brain/preferences/pref-both.md": preferencePage("pref-both"),
@@ -47,6 +54,7 @@ function vaultOfSources(): ReachLogFixture {
     mkdirSync(join(f.vault, rel, ".."), { recursive: true });
     writeFileSync(join(f.vault, rel), text);
   }
+  writeFileSync(join(base, "file.zip"), "");
   return f;
 }
 
@@ -159,11 +167,31 @@ const WITHHELD = (vault: string): Readonly<Record<string, string>> => ({
   "range-link-label": "[[Notes/closed:3|the note]]",
   "range-absolute": `${join(vault, CLOSED)}:10-20`,
   "range-dotted": `./${CLOSED}:3`,
+  "range-letters": `${CLOSED}:L55-L72`,
+  "range-letters-link": `[[${CLOSED}:L55]]`,
+  "range-column": `${CLOSED}:3:5`,
   slash: `${CLOSED}/`,
+  below: `${CLOSED}/part`,
   embedded: "![[Notes/closed]]",
   markdown: `[the note](${CLOSED})`,
   "markdown-image": `![the note](<${CLOSED}> "Title")`,
   "markdown-escaped": "[the note](./Notes%2Fclosed.md#part)",
+  "markdown-title": `[the note](${CLOSED} 'Title')`,
+  "markdown-parentheses": "[the note](Notes/paper (1).md)",
+  "markdown-parentheses-end": "[the note](Notes/paper (1))",
+  "markdown-angle": "[the note](<Notes/paper (1).md>)",
+  "markdown-parentheses-open": "[the note](Notes/paper (2.md)",
+  "markdown-parentheses-after": "[the note](Notes/paper (1).md) (new)",
+  "markdown-title-parenthesis": `[the note](${CLOSED} "a) b")`,
+  "markdown-title-quotes": `[the note](Notes/the 'big' plan.md "Title")`,
+  "markdown-title-last": "[the note](Notes/the 'big' plan.md (Title))",
+  "markdown-label": `[the [note]](${CLOSED})`,
+  "markdown-label-image": `[![the note](a.png)](${CLOSED})`,
+  "markdown-second": `[one](Notes/open.md) and [two](${CLOSED})`,
+  "link-before-markdown": `[[${CLOSED}:3]] see [one](Notes/open.md)`,
+  "embedded-before-markdown": "![[Notes/closed]] see [one](Notes/open.md)",
+  "link-second": "[[Notes/open]] and [[Notes/closed]]",
+  "markdown-escaped-hash": "[the note](Notes/part%231.md)",
   backslash: "Notes\\closed.md",
   retired: RETIRED,
   "retired-beside-its-page": "Brain/preferences/pref-both.md",
@@ -175,6 +203,10 @@ const WITHHELD = (vault: string): Readonly<Record<string, string>> => ({
   "retired-range-link": `[[${RETIRED}:3]]`,
   "retired-range-absolute": `${join(vault, RETIRED)}:3`,
   "retired-backslash": "Brain\\preferences\\pref-closed.md",
+  "signal-moved": "Brain/inbox/sig-2026-06-01-closed.md",
+  "signal-id": "sig-2026-06-01-closed",
+  "signal-file": "sig-2026-06-01-closed.md",
+  "signal-link": "[[Brain/inbox/sig-2026-06-01-closed.md:3]]",
   log: LOG_PAGE,
   "log-range": `${LOG_PAGE}:3`,
   "log-range-link": `[[${LOG_PAGE}:3-4]]`,
@@ -189,11 +221,16 @@ const SHOWN = (vault: string): Readonly<Record<string, string>> => ({
   slash: "Notes/open.md/",
   embedded: "![[Notes/open]]",
   markdown: "[the note](Notes/open.md)",
+  "markdown-several": '[one](Notes/open.md "Title") and [[Notes/open]] (new)',
+  "markdown-other-copy": "[the note](Notes/closed (3).md)",
   "markdown-broken": "[the note](Notes/100%.md)",
   backslash: "Notes\\open.md",
   retired: "Brain/preferences/pref-open.md",
   "retired-file": "pref-open.md",
   "retired-range": "[[pref-open:3]]",
+  "signal-moved": "Brain/inbox/sig-2026-06-01-open.md",
+  "signal-gone": "Brain/inbox/sig-2026-06-01-gone.md",
+  "below-outside": join(vault, "../file.zip/main.ts"),
   gone: "Notes/gone.md:3",
   "gone-rule": "pref-gone",
   repository: join(vault, "../repo/src/main.ts:120-145"),
@@ -228,10 +265,20 @@ describe.each(Object.entries(LANES))("%s", (_lane, { write, tool, args, listed }
   });
 });
 
+test("a pledge whose source names a page with a bracket in its name is judged by it", async () => {
+  const f = vaultOfSources();
+  const { write, tool, args, listed } = LANES["a pledge"]!;
+  write(f, "bracket", "[[Notes/list [1].md]]");
+  expect(await toolAnswer(f, tool, args)).not.toContain(listed("bracket"));
+  expect(await toolAnswer(f, tool, args, true)).toContain(listed("bracket"));
+});
+
 test("a log page is withheld by its real place when the log folder is a link", async () => {
   const f = vaultOfSources();
   renameSync(join(f.vault, "Brain/log"), join(f.vault, "Notes/log"));
   symlinkSync(join(f.vault, "Notes/log"), join(f.vault, "Brain/log"), "junction");
+  // A second link to the folder does not hide that its pages are the log.
+  symlinkSync(join(f.vault, "Notes/log"), join(f.vault, "Brain/archive"), "junction");
   symlinkSync(join(f.vault, "Notes/log"), join(f.base, "log-alias"), "junction");
   writeFileSync(join(f.vault, "Notes/log-notes.md"), notePage("Text."));
   const { write, tool, args, listed } = LANES["a generation report"]!;
@@ -240,6 +287,7 @@ test("a log page is withheld by its real place when the log folder is a link", a
     place: "Notes/log/2026-06-01.md",
     "place-link": "[[Notes/log/2026-06-01]]",
     alias: join(f.base, "log-alias/2026-06-01.md"),
+    archive: "Brain/archive/2026-06-01.md",
     beside: "Notes/log-notes.md",
   };
   for (const [name, source] of Object.entries(sources)) write(f, name, source);
