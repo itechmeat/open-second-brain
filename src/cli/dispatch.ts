@@ -93,7 +93,6 @@ import { VaultUnexaminableError } from "../core/vault-unexaminable.ts";
 import type { AdvisoryStream } from "./advisory-rail.ts";
 import { renderHelp, renderUsage } from "./help-render.ts";
 import { ownsInternalJson, wantsJsonFlag } from "./json-helpers.ts";
-import { windowsPathHint } from "./windows-path-hint.ts";
 import { cmdVersion } from "./version.ts";
 import { CLI_COMMAND_MANIFEST, manifestForJson } from "./command-manifest.ts";
 import { CLI_TRANSPORT_REACH } from "./transport-reach.ts";
@@ -1733,6 +1732,7 @@ export async function runMcpProbe(args: {
 async function cmdInstallCli(argv: string[]): Promise<number> {
   const { flags } = parseFlags(argv, { bindir: { type: "string" } });
   const { installCli, renderInstallResult } = await import("./install-cli.ts");
+  const { windowsPathHint } = await import("./windows-path-hint.ts");
   const result = await installCli({ bindir: flags["bindir"] as string | undefined });
   process.stdout.write(renderInstallResult(result));
   const pathHint = windowsPathHint(result.bindir);

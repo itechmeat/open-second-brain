@@ -107,15 +107,15 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "session-capture",
     event: "UserPromptSubmit",
-    pin: 485,
+    pin: 482,
     base: 647,
-    decisionPin: 499,
+    decisionPin: 496,
     reaches: NOTES_DOOR,
   },
   {
     name: "session-capture",
     event: "UserPromptSubmit",
-    pin: 485,
+    pin: 482,
     base: 647,
     route: "marked prompt",
     extra: { prompt: '@o2b feedback positive topic=pins principle="Pin every route"' },
@@ -124,7 +124,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "session-capture",
     event: "PostToolUse",
-    pin: 498,
+    pin: 495,
     base: 661,
     route: "replayed feedback call",
     extra: {
@@ -136,7 +136,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "session-capture",
     event: "SessionEnd",
-    pin: 481,
+    pin: 478,
     base: 647,
     route: "handoff note",
     extra: { transcript_path: TRANSCRIPT },
@@ -147,13 +147,13 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "recall-inject",
     event: "UserPromptSubmit",
-    pin: 532,
+    pin: 531,
     base: 567,
     route: "enabled",
     env: { OPEN_SECOND_BRAIN_RECALL_INJECT_ENABLED: "true" },
     reaches: "src/core/search/search.ts",
     indexed: true,
-    decisionPin: 534,
+    decisionPin: 533,
   },
   { name: "nav-inject", event: "UserPromptSubmit", pin: 217, base: 525 },
   {
@@ -175,18 +175,18 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "subagent-inject",
     event: "PostToolUse",
-    pin: 464,
+    pin: 463,
     base: 666,
-    decisionPin: 464,
+    decisionPin: 463,
     withoutDecisionModel:
       "a write outside a sub-agent carries no agent id, so the hook ends before it composes",
   },
   {
     name: "subagent-inject",
     event: "SubagentStart",
-    pin: 486,
+    pin: 485,
     base: 669,
-    decisionPin: 500,
+    decisionPin: 499,
     route: "sub-agent delivery",
     extra: { agent_id: "hook-load-pin-agent" },
     reaches: CLAIMS_DOOR,
@@ -198,9 +198,9 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "active-inject",
     event: "SessionStart",
-    pin: 815,
+    pin: 811,
     base: 930,
-    decisionPin: 817,
+    decisionPin: 813,
     reaches: CLAIMS_DOOR,
     rendersMemory: true,
     indexed: true,
@@ -209,7 +209,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
   { name: "backlog-nudge", event: "SessionStart", pin: 169, base: 171 },
   { name: "log-catchup", event: "SessionStart", pin: 221, base: 223 },
   { name: "view-render", event: "SessionStart", pin: 481, base: 487 },
-  { name: "stop-log-guardrail", event: "Stop", pin: 235, base: 511 },
+  { name: "stop-log-guardrail", event: "Stop", pin: 234, base: 511 },
   { name: "answer-quote-check", event: "Stop", pin: 263, base: 265 },
   { name: "hygiene-digest", event: "Stop", pin: 156, base: 160 },
   {

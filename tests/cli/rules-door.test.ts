@@ -36,19 +36,19 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 /** The resolved files each command loads in a fresh process on this head. */
 const HEAD_PINS: Readonly<Record<string, number>> = {
-  feedback: 439,
-  "apply-evidence": 328,
-  retention: 354,
-  reject: 441,
-  merge: 425,
-  audit: 328,
-  lifecycle: 427,
-  expire: 420,
-  rules: 300,
-  "standing-rules": 374,
-  "extract-signals": 423,
-  signal: 358,
-  lessons: 420,
+  feedback: 437,
+  "apply-evidence": 327,
+  retention: 353,
+  reject: 440,
+  merge: 424,
+  audit: 327,
+  lifecycle: 426,
+  expire: 419,
+  rules: 299,
+  "standing-rules": 373,
+  "extract-signals": 422,
+  signal: 357,
+  lessons: 419,
 };
 
 /** The resolved files each command loaded on the base, before the door. */
