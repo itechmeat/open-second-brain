@@ -94,6 +94,11 @@ When a command is given a configuration file other than the one the environment 
 - **WHEN** a person reads the search status with `--config` of A while the environment names the file of B, both indexes are parked, and the person runs the printed command
 - **THEN** the parked index of A is set aside and that of B stays
 
+#### Scenario: The status of one index
+
+- **WHEN** a person reads the search status with `--config` of A while the environment names the file of B
+- **THEN** no file of B is read or written to word the printed command
+
 #### Scenario: A next step that takes no such flag
 
 - **WHEN** the next step of a run given A is a command that takes no `--config`
