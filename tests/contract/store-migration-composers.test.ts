@@ -31,6 +31,7 @@ import { loadTransitionImport } from "../../src/mcp/rule-claims-operations.ts";
 import * as custody from "../../src/core/brain/secrets/index.ts";
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
 import { openClaims } from "../../src/core/claims/index.ts";
+import { openInstall } from "../../src/core/install/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
 import * as deviceConfig from "../../src/core/runtime/device-config.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
@@ -123,6 +124,27 @@ describe("each composer hands over the operation its owner exports", () => {
       STORE_SCHEMA_PACK_SOURCE: schemaPack.STORE_SCHEMA_PACK_SOURCE,
       schemaRecordAttestation: schemaPack.schemaRecordAttestation,
     });
+  });
+
+  test("the upgrade of the managed files writes the settings file of a new vault", async () => {
+    const vault = join(dir, "vault");
+    const configPath = join(dir, "config.yaml");
+    writeFileSync(configPath, `vault: ${JSON.stringify(vault)}\n`);
+    mkdirSync(join(vault, "Brain"), { recursive: true });
+    const settings = join(vault, "Brain", "_brain.yaml");
+    writeFileSync(settings, "schema_version: 1\n");
+    const { DEFAULT_BRAIN_CONFIG_YAML } = await openInstall().configTemplate();
+    const { runUpgrade } = await storeMigrationHost();
+    expect(runUpgrade(vault, { now: new Date(), configPath })).toEqual({
+      outcome: "applied",
+      filesUpdated: ["Brain/_brain.yaml", "Brain/_BRAIN.md"],
+      error: null,
+    });
+    const keys = (text: string): string[] =>
+      text.split("\n").flatMap((line) => /^([a-z_]+):/.exec(line)?.[1] ?? []);
+    expect(keys(readFileSync(settings, "utf8")).toSorted()).toEqual(
+      keys(DEFAULT_BRAIN_CONFIG_YAML).toSorted(),
+    );
   });
 
   test("the import of a view pass, for the command line and for the tools of the server", async () => {

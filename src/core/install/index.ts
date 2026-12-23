@@ -9,6 +9,7 @@ export type {
   InstallAiderGroup,
   InstallBoardHostGroup,
   InstallBrainGroup,
+  InstallConfigTemplateGroup,
   InstallEnvironmentGroup,
   InstallFrictionGroup,
   InstallGroupName,

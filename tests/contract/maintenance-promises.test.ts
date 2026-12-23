@@ -35,6 +35,7 @@ const { applyUpgrade, BrainUpgradeError, planUpgrade } = await maintenance.upgra
 const { bootstrapBrain } = await openInstall().brain();
 const state = await maintenance.upgradeState();
 const { loadBrainConfig } = await openPolicy({ vault: null, configPath: "unused" }).settingReads();
+const reads = { loadBrainConfig, ...(await openInstall().configTemplate()) };
 
 let env: StoreEnv;
 
@@ -44,7 +45,7 @@ beforeEach(() => {
 
 afterEach(() => env.cleanup());
 
-const upgrade = () => applyUpgrade(env.vault, { configPath: env.configPath, loadBrainConfig });
+const upgrade = () => applyUpgrade(env.vault, { configPath: env.configPath, ...reads });
 
 test("an upgrade keeps every line of the user's settings, comments included, in its order", () => {
   const own = [
@@ -70,14 +71,14 @@ test("an upgrade keeps every line of the user's settings, comments included, in 
   }
   // Something was added, so the lines were kept through a real merge.
   expect(after.length).toBeGreaterThan(own.length);
-  expect(planUpgrade(env.vault, env.configPath, { loadBrainConfig }).pending).toBe(0);
+  expect(planUpgrade(env.vault, env.configPath, reads).pending).toBe(0);
 });
 
 test("an upgrade writes nothing over settings that do not parse", () => {
   writeFileSync(brainConfigPath(env.vault), "schema_version: [1\n");
   const before = treeSnapshot(env.vault);
   // The plan refuses it itself, before the snapshot of the write reads the settings again.
-  expect(planUpgrade(env.vault, env.configPath, { loadBrainConfig }).errors).toBe(1);
+  expect(planUpgrade(env.vault, env.configPath, reads).errors).toBe(1);
   expect(upgrade).toThrow(BrainUpgradeError);
   expect(treeSnapshot(env.vault)).toEqual(before);
 });

@@ -505,6 +505,32 @@ const OWED_ENTRIES: ReadonlyArray<{ name: string; member: string; call: () => Pr
         (await openMaintenance().upgrade()).runSelfHealUpgrade(vault, { configPath } as never),
     },
     {
+      name: "the plan of an upgrade without the settings file of a new vault",
+      member: "DEFAULT_BRAIN_CONFIG_YAML",
+      call: async () =>
+        (await openMaintenance().upgrade()).planUpgrade(vault, configPath, {
+          loadBrainConfig: neverCalled,
+        } as never),
+    },
+    {
+      name: "an upgrade without a plan and without the settings file of a new vault",
+      member: "DEFAULT_BRAIN_CONFIG_YAML",
+      call: async () =>
+        (await openMaintenance().upgrade()).applyUpgrade(vault, {
+          configPath,
+          loadBrainConfig: neverCalled,
+        } as never),
+    },
+    {
+      name: "the automatic upgrade without the settings file of a new vault",
+      member: "DEFAULT_BRAIN_CONFIG_YAML",
+      call: async () =>
+        (await openMaintenance().upgrade()).runSelfHealUpgrade(vault, {
+          configPath,
+          loadBrainConfig: neverCalled,
+        } as never),
+    },
+    {
       name: "the refresh of a vault without the search operations",
       member: "readDeviceId",
       call: async () =>

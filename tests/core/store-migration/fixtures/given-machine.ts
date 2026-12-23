@@ -86,7 +86,7 @@ export function standingHost(device: string): StoreMigrationHost {
     createStore: () => {
       throw new Error("the store is there already");
     },
-    runUpgrade: () => ({ outcome: "current" }),
+    runUpgrade: () => ({ outcome: "current", filesUpdated: [], error: null }),
     claimViewWriter: () => ({ claimed: true }),
     readViewWriter: () => ({ writer: device }),
     claimDreamOwner: () => null,
