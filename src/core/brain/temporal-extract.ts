@@ -24,7 +24,7 @@
  * never throws on any text.
  */
 
-import { isoSecond } from "./time.ts";
+import { isoSecondAt } from "../paths/index.ts";
 
 export interface TemporalConstraints {
   readonly valid_from?: string;
@@ -62,7 +62,7 @@ export function extractTemporalConstraints(text: string, opts: { now: Date }): T
     // Anchor the window to a co-occurring explicit start date when
     // present (so "from 2026-06-01 for P1Y" keeps June 1 as the start),
     // otherwise to `now`.
-    const from = start ?? isoSecond(opts.now);
+    const from = start ?? isoSecondAt({ nowMs: opts.now.getTime() });
     const until = instantText(addDuration(start === null ? opts.now : new Date(start), duration));
     if (until !== null) return { valid_from: from, valid_until: until };
   }
@@ -73,7 +73,7 @@ export function extractTemporalConstraints(text: string, opts: { now: Date }): T
 /** The instant in the stored form, or null when that form cannot hold it. */
 function instantText(at: Date): string | null {
   if (Number.isNaN(at.getTime())) return null;
-  const text = isoSecond(at);
+  const text = isoSecondAt({ nowMs: at.getTime() });
   return /^\d{4}-/.test(text) ? text : null;
 }
 

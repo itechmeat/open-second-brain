@@ -7,7 +7,7 @@
  * the O2 diagnostics-signal registry (never hardcoded in the renderer).
  */
 
-import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -29,6 +29,7 @@ import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../helpers/host-inputs.ts";
 import { searchOperations } from "../helpers/search-ports.ts";
+import { snapshotHygieneScan } from "../helpers/upkeep-ports.ts";
 
 let tmp: string;
 
@@ -56,6 +57,7 @@ afterEach(() => {
 describe("buildOperatorSnapshot", () => {
   test("a clean vault snapshots to all-clear with no problems", async () => {
     const snap = await buildOperatorSnapshot(tmp, {
+      hygieneScan: snapshotHygieneScan,
       searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
@@ -95,6 +97,7 @@ describe("buildOperatorSnapshot", () => {
       "utf8",
     );
     const snap = await buildOperatorSnapshot(tmp, {
+      hygieneScan: snapshotHygieneScan,
       searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
@@ -130,6 +133,7 @@ describe("buildOperatorSnapshot", () => {
   test("a missing config surfaces a state-file problem", async () => {
     rmSync(brainConfigPath(tmp), { force: true });
     const snap = await buildOperatorSnapshot(tmp, {
+      hygieneScan: snapshotHygieneScan,
       searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
@@ -167,6 +171,7 @@ describe("buildOperatorSnapshot", () => {
       "utf8",
     );
     const snap = await buildOperatorSnapshot(tmp, {
+      hygieneScan: snapshotHygieneScan,
       searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
@@ -221,6 +226,7 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
 
   test("no lock directory reads free", async () => {
     const snap = await buildOperatorSnapshot(tmp, {
+      hygieneScan: snapshotHygieneScan,
       searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
@@ -253,6 +259,7 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
   test("a lock directory created the way proper-lockfile takes the lock reads held with a non-negative age", async () => {
     takeWriterLock();
     const snap = await buildOperatorSnapshot(tmp, {
+      hygieneScan: snapshotHygieneScan,
       searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
@@ -286,6 +293,7 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
   test("an injected throw reads unknown with the errno in the reason", async () => {
     const failure = Object.assign(new Error("permission denied"), { code: "EACCES" });
     const snap = await buildOperatorSnapshot(tmp, {
+      hygieneScan: snapshotHygieneScan,
       searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
@@ -318,6 +326,7 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
 
   test("a held lock is a live writer, not a fault: healthy stays true and problems are unchanged", async () => {
     const before = await buildOperatorSnapshot(tmp, {
+      hygieneScan: snapshotHygieneScan,
       searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
@@ -342,6 +351,7 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
     });
     takeWriterLock();
     const held = await buildOperatorSnapshot(tmp, {
+      hygieneScan: snapshotHygieneScan,
       searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
@@ -370,6 +380,7 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
 
   test("the renderer prints the store line on both branches", async () => {
     const clear = await buildOperatorSnapshot(tmp, {
+      hygieneScan: snapshotHygieneScan,
       searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
@@ -396,6 +407,7 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
 
     takeWriterLock();
     const held = await buildOperatorSnapshot(tmp, {
+      hygieneScan: snapshotHygieneScan,
       searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
@@ -433,6 +445,7 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
     expect(heldText).toContain("this caller read-only");
 
     const unclear = await buildOperatorSnapshot(tmp, {
+      hygieneScan: snapshotHygieneScan,
       searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),

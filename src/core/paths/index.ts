@@ -292,7 +292,13 @@ export {
 } from "./sharded-file-name.ts";
 export { destinationRefusal, destinationRefused } from "./destination-refusal.ts";
 export type { DestinationRefusalOptions } from "./destination-refusal.ts";
-export { BRAIN_HEALTH_DEFAULTS } from "./health-defaults.ts";
+export {
+  BRAIN_HEALTH_DEFAULTS,
+  STORAGE_CRITICAL_DAYS_DEFAULT,
+  STORAGE_CRITICAL_PERCENT_DEFAULT,
+  STORAGE_WARN_DAYS_DEFAULT,
+  STORAGE_WARN_PERCENT_DEFAULT,
+} from "./health-defaults.ts";
 export {
   DEFAULT_SCHEMA_VOCAB,
   SCHEMA_VOCAB_CATEGORIES,
@@ -516,3 +522,30 @@ export {
   DREAM_STEP_RUNNABLE,
 } from "./policy-vocabulary.ts";
 export type { DreamGateName, DreamStep } from "./policy-vocabulary.ts";
+export {
+  ATTESTATION_CHECK_CODE,
+  BRAIN_CONFIG_SUPPORTED_VERSIONS,
+  CUSTOM_TASK_MAX,
+  DEAD_WEIGHT_MAX_LIMIT,
+  DEFAULT_SCAN_IDS,
+  ENTITY_QUOTE_VARIANT_COLLISION_CODE,
+  GIT_TRACKED_DERIVED_STATE_CODE,
+  HYGIENE_DETECTOR_IDS,
+  LANE_TASKS,
+  LINT_CONSOLIDATE_KIND,
+  MAINTENANCE_BUSY_MINUTES,
+  MAINTENANCE_BUSY_MINUTES_MAX,
+  MAINTENANCE_BUSY_THRESHOLD,
+  MAINTENANCE_BUSY_THRESHOLD_MAX,
+  MAINTENANCE_JOURNAL_CAP,
+  RECEIPT_CONTENT_DRIFT_CODE,
+  STORAGE_CAPACITY_CRITICAL_CODE,
+  STORAGE_CAPACITY_UNMEASURED_CODE,
+  STORAGE_CAPACITY_WARN_CODE,
+  STORE_MISSING_CODE,
+  STORE_SHARD_CORRUPT_LINE_CODE,
+  isHygieneDetectorId,
+} from "./policy-vocabulary.ts";
+export type { HygieneDetectorId, LaneTask } from "./policy-vocabulary.ts";
+export { STORAGE_ERROR_CODES, StorageCapacityError } from "./policy-errors.ts";
+export type { StorageErrorCode } from "./policy-errors.ts";

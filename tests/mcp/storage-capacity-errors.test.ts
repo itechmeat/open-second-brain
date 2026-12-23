@@ -16,10 +16,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import {
-  STORAGE_ERROR_CODES,
-  StorageCapacityError,
-} from "../../src/core/upkeep/storage/capacity-error.ts";
+import { STORAGE_ERROR_CODES, StorageCapacityError } from "../../src/core/paths/index.ts";
 import {
   TOOL_ERROR_CODES,
   codeForError,

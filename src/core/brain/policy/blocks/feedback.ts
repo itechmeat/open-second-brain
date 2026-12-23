@@ -9,7 +9,7 @@
  */
 
 import type { BrainFeedbackConfig } from "../../types.ts";
-import { BrainConfigError } from "../errors.ts";
+import { BrainConfigError } from "../../../paths/index.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
 import { SCOPE_MAX_LEN, describe } from "../../../text/index.ts";
 

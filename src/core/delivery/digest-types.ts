@@ -8,11 +8,8 @@
  */
 
 import { type AgentSummaryEntry } from "./digest-agent-summary.ts";
-import {
-  type MaintenanceCollectError,
-  type MaintenanceCollectSignal,
-} from "../upkeep/maintenance/collect.ts";
-import type { ActionItem } from "../upkeep/maintenance/action-scorer.ts";
+import { type MaintenanceCollectError, type MaintenanceCollectSignal } from "../rules/index.ts";
+import type { ActionItem } from "../rules/index.ts";
 import { type LinkOutputFormat } from "../brain/wikilink.ts";
 import type { QuietReader } from "../board/dream-step.ts";
 import type { BrainConfidence, TrustVerdict } from "../brain/types.ts";
@@ -30,7 +27,7 @@ export interface RenderDigestOptions {
   /** The policy operations the module reads from its caller. */
   readonly policy: import("../brain/policy/index.ts").RulePolicyPort &
     Pick<import("../brain/link-graph/index.ts").BacklinkIndexPort, "buildBacklinkIndex"> &
-    import("../upkeep/lint-consolidate.ts").MergedLinkPolicy;
+    import("../upkeep/index.ts").MaintenanceCollectPolicy;
   /** The topic section, and what it reads the standing merge verdicts with. */
   readonly topicReview: DigestTopicReview;
   /** Inclusive lower bound. Defaults to `until - 24h`. */

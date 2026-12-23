@@ -6,7 +6,7 @@
  * lease row stays, and it expires at its time to live like an abandoned one.
  */
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -15,7 +15,13 @@ import {
   currentLease,
   releaseLease,
 } from "../../../../src/core/upkeep/maintenance/lease.ts";
-import { holdMigrationGate, releaseMigrationGate } from "../../../../src/core/migration-gate.ts";
+import {
+  holdMigrationGate,
+  MigrationInProgressError,
+  releaseMigrationGate,
+} from "../../../../src/core/migration-gate.ts";
+import { DERIVED_STORE_DIR } from "../../../../src/core/brain/path-constants.ts";
+import { machineStatePath } from "../../../../src/core/state/machine-state.ts";
 
 let tmp: string;
 let vault: string;
@@ -63,4 +69,29 @@ test("a release the gate refuses does not throw, and the lease then expires", ()
   // The row was left; it is the lease's own time to live that frees it.
   expect(currentLease(vault, { now })?.holder).toBe("lane-a");
   expect(currentLease(vault, { now: new Date(now.getTime() + 61_000) })).toBeNull();
+});
+
+test("while a migration holds the gate a lane gets no lease and no lease file appears", () => {
+  const lease = { holder: "lane-a", ttlMs: 60_000, now: new Date("2026-11-19T10:00:00Z") };
+  const path = machineStatePath(vault, DERIVED_STORE_DIR, "maintenance.sqlite");
+  holdMigrationGate(vault, "migrate-first");
+  try {
+    expect(() => acquireLease(vault, lease)).toThrow(MigrationInProgressError);
+    expect(existsSync(path)).toBe(false);
+  } finally {
+    releaseMigrationGate(vault, "migrate-first");
+  }
+  // The same call on the free gate takes the lease, in that file.
+  expect(acquireLease(vault, lease)).toBe(true);
+  expect(existsSync(path)).toBe(true);
+});
+
+test("a lane of one vault neither takes nor ends the lease of another", () => {
+  const other = join(tmp, "vault-b");
+  mkdirSync(join(other, "Brain"), { recursive: true });
+  const now = new Date("2026-11-19T10:00:00Z");
+  expect(acquireLease(vault, { holder: "lane-a", ttlMs: 60_000, now })).toBe(true);
+  expect(acquireLease(other, { holder: "lane-b", ttlMs: 60_000, now })).toBe(true);
+  expect(releaseLease(other, { holder: "lane-b" })).toBe(true);
+  expect(currentLease(vault, { now })?.holder).toBe("lane-a");
 });

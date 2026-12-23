@@ -43,8 +43,8 @@ import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings
 import { PULSE_VIEW_OPERATIONS } from "../../core/maintenance/pulse-operations.ts";
 import "../../core/board/dream-operations.ts";
 import { resolveVault, defaultConfigPath, machinePlace } from "../../core/config.ts";
-import { dreamPassHost } from "../../core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
+import { collectBetweenSteps } from "../../core/runtime/collect-garbage.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
 import { isLockContention, withBackgroundLockWait } from "../../core/store/local-lock.ts";
 import {
@@ -438,9 +438,18 @@ async function runOnePass(
   const topics = await openTopics().groups("questions", "step");
   const topicOperations = await topics.loadTopicPassOperations();
   const topicStep = topics.topicDreamPassStep(topicOperations);
+  const { dreamPassHost } = await (
+    await import("../../core/upkeep/index.ts")
+  )
+    .openUpkeep()
+    .dreamSteps();
   const policy = await openRulePolicy();
   pass.requireDreamPass(
-    { operations, place, host: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null, topicStep) },
+    {
+      operations,
+      place,
+      host: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null, topicStep, collectBetweenSteps),
+    },
     "dream run",
   );
   // One deadline for the whole run: the safeguard starts before the
@@ -507,7 +516,7 @@ async function runOnePass(
           ...(boardReads !== undefined ? { boardReads } : {}),
           safeguard,
         },
-        dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, boardPage, topicStep),
+        dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, boardPage, topicStep, collectBetweenSteps),
       ),
     );
   } catch (err) {

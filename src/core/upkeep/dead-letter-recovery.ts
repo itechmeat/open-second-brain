@@ -49,22 +49,21 @@
 
 import { readFileSync } from "node:fs";
 
-import { buildCaptureBoundary } from "../rules/capture-boundary.ts";
 import { computeDedupHash } from "../brain/dedup-hash.ts";
 import { buildDedupIndex } from "../audit/dedup-telemetry.ts";
-import {
-  type DeadLetterPayload,
-  type DeadLetterRecord,
-  isDeadLetterLane,
-} from "../rules/dead-letter.ts";
-import {
-  commitExtractedSignals,
-  type CommitExtractedSignalsResult,
-  type ExtractedSignalItem,
-} from "../rules/extract-signals.ts";
-import { classifyDurability, resolveDurabilityDenylist } from "../rules/gates/durability.ts";
+import type {
+  CommitExtractedSignalsResult,
+  DeadLetterPayload,
+  DeadLetterRecord,
+  ExtractedSignalItem,
+} from "../rules/index.ts";
+import type { DeadLetterPort } from "./ports.ts";
 import type { NotesPendingGroup, PendingSignalReads } from "../brain/notes/index.ts";
-import { assertResponseCheck } from "../brain/response-checks.ts";
+import {
+  assertResponseCheck,
+  ResponseCheckError,
+  SEMANTIC_VIOLATION_CODES,
+} from "../brain/response-checks.ts";
 import {
   EXTRACTED_SIGNALS_SHAPE,
   EXTRACTED_SIGNALS_SURFACE,
@@ -183,7 +182,15 @@ function recoverablePayload(record: DeadLetterRecord): {
   try {
     assertResponseShape(EXTRACTED_SIGNALS_SURFACE, EXTRACTED_SIGNALS_SHAPE, payload);
     assertResponseCheck(EXTRACTED_SIGNALS_SURFACE, payload);
-  } catch {
+  } catch (err) {
+    // The check is registered by the file that owns the surface. Without it
+    // nobody judged the payload, which says nothing about the letter.
+    if (
+      err instanceof ResponseCheckError &&
+      err.violations.some(({ code }) => code === SEMANTIC_VIOLATION_CODES.unregistered)
+    ) {
+      throw err;
+    }
     return null;
   }
   return { items: (payload as { items: ReadonlyArray<ExtractedSignalItem> }).items };
@@ -394,12 +401,24 @@ function measureDelivery(
 /** The listing of the staged signals and the signal readers it takes from its caller. */
 export type StagedSignalsPort = PendingSignalReads & Pick<NotesPendingGroup, "listPendingLane">;
 
+/** What a classification reads: the staged signals and the rules of the extraction lane. */
+export type ClassifyDeadLetterPort = StagedSignalsPort &
+  Omit<DeadLetterPort, "commitExtractedSignals">;
+
 /** The members a classification reads. */
 const CLASSIFY_POLICY_MEMBERS = Object.freeze([
+  // Read by the capture boundary, whose own catch would answer with the default exclusions.
+  "loadBrainConfigDetailedAt",
+  "buildCaptureBoundary",
+  "classifyDurability",
+  "isDeadLetterLane",
+  "resolveDurabilityDenylist",
   "listPendingLane",
   "parseSignal",
   "parseStoreSignal",
-] as const satisfies ReadonlyArray<keyof StagedSignalsPort>);
+] as const satisfies ReadonlyArray<
+  keyof (import("../brain/policy/index.ts").RulePolicyPort & ClassifyDeadLetterPort)
+>);
 
 /** The members a forecast reads: those of the classification and the write approval lane. */
 const PLAN_POLICY_MEMBERS = Object.freeze([
@@ -423,12 +442,12 @@ export function classifyDeadLetter(
   record: DeadLetterRecord,
   opts: {
     readonly platformDirsEnv: PlatformDirsEnv;
-    readonly policy: import("../brain/policy/index.ts").RulePolicyPort & StagedSignalsPort;
+    readonly policy: import("../brain/policy/index.ts").RulePolicyPort & ClassifyDeadLetterPort;
   },
   configPath: string,
 ): DeadLetterClassification {
   requirePolicyOperations(opts?.policy, CLASSIFY_POLICY_MEMBERS, "classifyDeadLetter");
-  if (!isDeadLetterLane(record.lane)) {
+  if (!opts.policy.isDeadLetterLane(record.lane)) {
     return Object.freeze({
       category: DEAD_LETTER_RECOVERY_CATEGORY.notRecoverable,
       reason:
@@ -501,7 +520,7 @@ export function classifyDeadLetter(
     });
   }
 
-  const boundary = buildCaptureBoundary(
+  const boundary = opts.policy.buildCaptureBoundary(
     vault,
     { platformDirsEnv: opts.platformDirsEnv, policy: opts.policy },
     configPath,
@@ -547,9 +566,9 @@ export function classifyDeadLetter(
     // the module refuses. The same gate, over the same items, is run here
     // so the state is named before a command promises a re-run.
     if (undelivered.length > 0) {
-      const denylist = resolveDurabilityDenylist(opts.platformDirsEnv);
+      const denylist = opts.policy.resolveDurabilityDenylist(opts.platformDirsEnv);
       const refusals = undelivered
-        .map((item) => classifyDurability(item.principle, { denylist }))
+        .map((item) => opts.policy.classifyDurability(item.principle, { denylist }))
         .filter((verdict) => !verdict.durable);
       if (refusals.length === undelivered.length) {
         const reasons = [
@@ -631,7 +650,7 @@ function replayItems(
 /** Test and caller seams for {@link planRecovery}, mirroring the commit's own options. */
 export interface PlanRecoveryOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../brain/policy/index.ts").RulePolicyPort & StagedSignalsPort;
+  readonly policy: import("../brain/policy/index.ts").RulePolicyPort & ClassifyDeadLetterPort;
   /** Pre-compiled durability denylist; resolved from config when omitted. */
   readonly durabilityDenylist?: ReadonlyArray<RegExp>;
   /** Write-approval toggle; resolved from config when omitted. */
@@ -680,7 +699,8 @@ export function planRecovery(
     );
   }
   const dedup = buildDedupIndex(vault);
-  const denylist = opts.durabilityDenylist ?? resolveDurabilityDenylist(opts.platformDirsEnv);
+  const denylist =
+    opts.durabilityDenylist ?? opts.policy.resolveDurabilityDenylist(opts.platformDirsEnv);
   const staged =
     opts.writeApprovalEnabled ??
     opts.policy.resolveWriteApprovalLane("signals", opts.configPath, opts.env);
@@ -702,7 +722,7 @@ export function planRecovery(
         if (dedup.has(itemDedupHash(item))) {
           return Object.freeze({ topic: item.topic, verdict: DEAD_LETTER_ITEM_VERDICT.dedup });
         }
-        const verdict = classifyDurability(item.principle, { denylist });
+        const verdict = opts.policy.classifyDurability(item.principle, { denylist });
         if (!verdict.durable) {
           return Object.freeze({
             topic: item.topic,
@@ -721,7 +741,9 @@ export function planRecovery(
 
 export interface ApplyRecoveryOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../brain/policy/index.ts").RulePolicyPort & StagedSignalsPort;
+  readonly policy: import("../brain/policy/index.ts").RulePolicyPort &
+    ClassifyDeadLetterPort &
+    DeadLetterPort;
   /** Acting agent name for the re-run commit. */
   readonly agent: string;
   readonly now: Date;
@@ -749,6 +771,16 @@ export function applyRecovery(
   opts: ApplyRecoveryOptions,
   configPath: string,
 ): CommitExtractedSignalsResult {
+  requirePolicyOperations(
+    opts?.policy,
+    [
+      ...PLAN_POLICY_MEMBERS,
+      "appendDecisionLedger",
+      "commitExtractedSignals",
+      "loadPermissionsDocumentFor",
+    ],
+    "applyRecovery",
+  );
   const classification = classifyDeadLetter(vault, record, opts, configPath);
   if (classification.category !== DEAD_LETTER_RECOVERY_CATEGORY.recover) {
     throw new DeadLetterRecoveryError(
@@ -780,7 +812,7 @@ export function applyRecovery(
   // path too.
   const dedup = buildDedupIndex(vault);
   const replay = replayItems(dedup, record, resolvedMissingItemsOrThrow(record, payload.items));
-  return commitExtractedSignals(
+  return opts.policy.commitExtractedSignals(
     vault,
     record.reference,
     { items: replay },

@@ -4,7 +4,7 @@
  * user data in one is silently lost. The fixture holds every kind a real
  * two-machine vault synced by Syncthing held (`fixtures/sync-leftovers.ts`).
  */
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import * as fs from "node:fs";

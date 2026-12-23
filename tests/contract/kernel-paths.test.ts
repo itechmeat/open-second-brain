@@ -18,6 +18,8 @@ import {
   resolveNotePathIn,
 } from "../../src/core/paths/index.ts";
 import type { NoteContext, TimeContext } from "../../src/core/paths/index.ts";
+import * as pathsDoor from "../../src/core/paths/index.ts";
+import { sourcesBelow } from "../helpers/shipped-sources.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 const mkTemp = tempDirs();
@@ -257,5 +259,92 @@ describe("file age and whole days", () => {
     expect(msToWholeDays(MS_PER_DAY - 1)).toBe(0);
     expect(msToWholeDays(-1)).toBe(-1);
     expect(msToWholeDays(-1.5 * MS_PER_DAY)).toBe(-2);
+  });
+});
+
+/**
+ * The names of maintenance and diagnostics with the value each had in the
+ * file that declared it before the door held it. A help text, a tool schema
+ * and a stored code spell these, so a changed value is a changed surface.
+ */
+const MAINTENANCE_AND_DIAGNOSTIC_NAMES = {
+  HYGIENE_DETECTOR_IDS: [
+    "conflicts",
+    "dedup",
+    "document-dedup",
+    "freshness",
+    "usefulness",
+    "slug-collisions",
+    "tags",
+    "frontmatter-tags",
+    "capture-scope",
+  ],
+  DEFAULT_SCAN_IDS: [
+    "conflicts",
+    "dedup",
+    "freshness",
+    "usefulness",
+    "slug-collisions",
+    "capture-scope",
+  ],
+  LANE_TASKS: ["dream", "reindex", "bridges", "clusters", "relink"],
+  MAINTENANCE_BUSY_THRESHOLD: 5,
+  MAINTENANCE_BUSY_MINUTES: 10,
+  MAINTENANCE_BUSY_MINUTES_MAX: 1440,
+  MAINTENANCE_BUSY_THRESHOLD_MAX: 10_000,
+  MAINTENANCE_JOURNAL_CAP: 500,
+  CUSTOM_TASK_MAX: 8,
+  DEAD_WEIGHT_MAX_LIMIT: 500,
+  LINT_CONSOLIDATE_KIND: {
+    mergedLink: "fix-merged-link",
+    staleStableDemotion: "demote-stale-stable",
+  },
+  ATTESTATION_CHECK_CODE: "attestation-stale-or-diverged",
+  RECEIPT_CONTENT_DRIFT_CODE: "receipt-content-drift",
+  GIT_TRACKED_DERIVED_STATE_CODE: "git-tracked-derived-state",
+  STORE_SHARD_CORRUPT_LINE_CODE: "store-shard-corrupt-line",
+  ENTITY_QUOTE_VARIANT_COLLISION_CODE: "entity-quote-variant-collision",
+  STORAGE_CAPACITY_WARN_CODE: "storage-capacity-warn",
+  STORAGE_CAPACITY_CRITICAL_CODE: "storage-capacity-critical",
+  STORAGE_CAPACITY_UNMEASURED_CODE: "storage-capacity-unmeasured",
+  STORE_MISSING_CODE: "store-missing",
+  STORAGE_WARN_PERCENT_DEFAULT: 80,
+  STORAGE_CRITICAL_PERCENT_DEFAULT: 95,
+  STORAGE_WARN_DAYS_DEFAULT: 30,
+  STORAGE_CRITICAL_DAYS_DEFAULT: 7,
+  BRAIN_CONFIG_SUPPORTED_VERSIONS: [1],
+  STORAGE_ERROR_CODES: ["capacity_unmeasurable", "capacity_exhausted"],
+} as const;
+
+describe("the shared names of maintenance and diagnostics", () => {
+  test("each keeps its value, and the error its name, code and details", () => {
+    const door = pathsDoor as unknown as Record<string, unknown>;
+    for (const [name, value] of Object.entries(MAINTENANCE_AND_DIAGNOSTIC_NAMES)) {
+      expect({ [name]: door[name] }).toEqual({ [name]: value });
+    }
+    const error = new pathsDoor.StorageCapacityError("capacity_exhausted", "full", { tier: "x" });
+    expect([error.name, error.code, error.message, error.details]).toEqual([
+      "StorageCapacityError",
+      "capacity_exhausted",
+      "full",
+      { tier: "x" },
+    ]);
+    expect(pathsDoor.isHygieneDetectorId("tags")).toBe(true);
+    expect(pathsDoor.isHygieneDetectorId("tag")).toBe(false);
+  });
+
+  test("no other source file declares one of them", () => {
+    const names = [
+      ...Object.keys(MAINTENANCE_AND_DIAGNOSTIC_NAMES),
+      "StorageCapacityError",
+      "isHygieneDetectorId",
+    ].join("|");
+    const declaration = new RegExp(`^(?:export )?(?:const|class|function) (${names})\\b`, "gm");
+    const twice = [...sourcesBelow("src"), ...sourcesBelow("hooks")]
+      .filter((file) => !file.path.startsWith("src/core/paths/"))
+      .flatMap((file) =>
+        [...file.text.matchAll(declaration)].map((match) => `${file.path} ${match[1]}`),
+      );
+    expect(twice).toEqual([]);
   });
 });

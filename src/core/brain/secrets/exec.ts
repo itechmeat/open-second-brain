@@ -10,7 +10,8 @@
  * `secret_exec_denied`.
  */
 
-import { requireOwnerProtection, type OwnerProtection } from "./owner-protection.ts";
+import { requireOwnerProtection } from "../../paths/index.ts";
+import type { OwnerProtection } from "../../paths/index.ts";
 import type { SecretContext, SecretInvocation } from "./context.ts";
 import { redactRawOutput } from "../../redactor.ts";
 import { appendAuditRecord } from "../../reliability/audit.ts";

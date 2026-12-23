@@ -15,41 +15,68 @@
  * refused declaration by name for the surface to report.
  */
 
-import { openDream } from "../../dream/index.ts";
+import {
+  openDream,
+  type DreamAgentHost,
+  type DreamPlace,
+  type DreamProcess,
+} from "../../dream/index.ts";
 import type { DreamHostAtStart } from "./dream-pass-steps.ts";
-import { AGENT_PROGRAMS } from "../../runtime/run-program.ts";
-import { RUNNING_PROCESS } from "../../runtime/process-alive.ts";
-import { machinePlace } from "../../config.ts";
 import "../../board/dream-operations.ts";
 import { openTopics } from "../../topics/index.ts";
 import { readBoardDreamLogs } from "../../board/dream-reads.ts";
-import { defaultConfigSnapshotGate } from "../../snapshots/snapshot-gate.ts";
+import type { DestructiveSnapshotGate } from "../../brain/types.ts";
 import { appendMetric } from "../../audit/metrics.ts";
 import type { ProgressSink } from "../../brain/progress.ts";
 import type { Safeguard } from "../../brain/policy/index.ts";
-import { isoSecond } from "../../brain/time.ts";
+import { isoSecondAt, requireOperationFacts, requirePolicyOperations } from "../../paths/index.ts";
 import type { EmbeddingSpendPreview, ResolvedSearchConfig } from "../../search/index.ts";
 import {
   createCustomLaneTask,
+  requireCustomTaskSettings,
   resolveCustomTasks,
   type CustomTaskResolution,
 } from "./custom-tasks.ts";
 import {
   LANE_TASK,
   MaintenanceTaskSkipped,
-  type LaneTask,
   type LaneTaskId,
   type MaintenanceTask,
 } from "./lane.ts";
 import { createLaneReindex, type LaneReindex } from "./reindex-task.ts";
-import { runRelinkAnchors, type RelinkAnchorsReport } from "./relink-anchors-task.ts";
-import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
-import type { BoardHost, PlatformDirsEnv } from "../../paths/index.ts";
+import {
+  requireRelinkOperations,
+  runRelinkAnchors,
+  type RelinkAnchorsReport,
+} from "./relink-anchors-task.ts";
+import type { BoardHost, OwnerProtection, PlatformDirsEnv, LaneTask } from "../../paths/index.ts";
+import type {
+  CustomCommand,
+  CustomTaskRunner,
+  CustomTaskSettingsPort,
+  RelinkAnchorsPort,
+} from "../ports.ts";
 import type { SearchGroupsOf } from "../../search/index.ts";
 
 export interface LaneTaskBuildOptions {
   /** The policy operations the module reads from its caller. */
   readonly policy: import("../../rules/index.ts").RuleCallerPort;
+  /** What the link repair of the signals reads of the claims and the rules. */
+  readonly relinkOperations: RelinkAnchorsPort;
+  /**
+   * Builds the gate of the recovery point the clusters task takes before it
+   * removes notes. Asked once in every run of the task: a gate kept across
+   * runs would let a later run remove behind the point of an earlier one.
+   */
+  readonly newSnapshotGate: () => DestructiveSnapshotGate;
+  /** Whether the operator lets the lane embed, read from the configuration it is handed. */
+  readonly maintenanceEmbeddings: (configPath: string) => boolean;
+  /** The switch of the custom tasks and its names. */
+  readonly customTaskSettings: CustomTaskSettingsPort;
+  /** Builds the runner of the commands a resolution holds; required without any command too. */
+  readonly customTaskRunner: (resolution: {
+    readonly specs: ReadonlyArray<CustomCommand>;
+  }) => CustomTaskRunner;
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The warning sink of the caller for the permissions document read. */
@@ -66,6 +93,12 @@ export interface LaneTaskBuildOptions {
    * the lane is built.
    */
   readonly dreamHost: DreamHostAtStart;
+  /** This machine under `configPath`, as the dream task reads it. */
+  readonly place: DreamPlace;
+  /** The programs of the agent that may answer the questions of the dream task. */
+  readonly agentHost: DreamAgentHost;
+  /** The process that holds the claim of the dream task. */
+  readonly dreamProcess: DreamProcess;
   readonly vault: string;
   readonly configPath: string;
   /** Environment record the dream claim grace resolves against. Required. */
@@ -108,6 +141,37 @@ export interface LaneTaskSet {
   relinkReport(): RelinkAnchorsReport | undefined;
 }
 
+/** What the dream task hands to the rule writers, every member; a pass that lacks one fails late. */
+const DREAM_POLICY_MEMBERS: ReadonlyArray<string> = Object.keys({
+  ClaimWindowRefusal: true,
+  FrontmatterTierConflictError: true,
+  appendClaimEvent: true,
+  appendDecisionLedger: true,
+  buildClaimGraph: true,
+  buildEntityIndex: true,
+  carryOverBrainSetting: true,
+  correctionEndState: true,
+  getBrainSettingAt: true,
+  guardEntityMerge: true,
+  isValidityPoint: true,
+  listDeadEnds: true,
+  loadBrainConfig: true,
+  loadBrainConfigDetailedAt: true,
+  loadGuardrailsConfigSafe: true,
+  loadIntegrityConfigForWrite: true,
+  loadIntegrityConfigSafe: true,
+  loadNotesConfigSafe: true,
+  loadPermissionsDocumentFor: true,
+  loadSchemaPack: true,
+  mergeFrontmatterTiered: true,
+  readClaimEvents: true,
+  resolveLessonsPromotionScopes: true,
+  resolvePermission: true,
+  resolveWriteApprovalLane: true,
+  whatContests: true,
+  whatReplaced: true,
+} satisfies Record<keyof LaneTaskBuildOptions["policy"], true>);
+
 export function buildLaneTasks(
   opts: LaneTaskBuildOptions,
   {
@@ -118,6 +182,32 @@ export function buildLaneTasks(
     "semanticCapabilityIsBlocked" | "resolveSemanticCapability"
   >,
 ): LaneTaskSet {
+  requirePolicyOperations(
+    opts,
+    [
+      "customTaskRunner",
+      "maintenanceEmbeddings",
+      "newSnapshotGate",
+      "o2bCommand",
+      "protectToOwner",
+      "safeguardFor",
+    ],
+    "buildLaneTasks",
+  );
+  requireOperationFacts(
+    opts,
+    ["agentHost", "boardHost", "dreamHost", "dreamProcess", "env", "place", "platformDirsEnv"],
+    "buildLaneTasks",
+  );
+  requirePolicyOperations(opts.dreamHost, ["checked", "load"], "buildLaneTasks");
+  requirePolicyOperations(opts.policy, DREAM_POLICY_MEMBERS, "buildLaneTasks");
+  requirePolicyOperations(
+    { semanticCapabilityIsBlocked, resolveSemanticCapability },
+    ["semanticCapabilityIsBlocked", "resolveSemanticCapability"],
+    "buildLaneTasks",
+  );
+  requireRelinkOperations(opts.relinkOperations, "buildLaneTasks");
+  requireCustomTaskSettings(opts.customTaskSettings, "buildLaneTasks");
   const { vault, now, searchConfig, safeguardFor } = opts;
   const laneProgress = opts.onProgress !== undefined ? { onProgress: opts.onProgress } : {};
   // The relink report is captured by the task body and read by the
@@ -131,6 +221,7 @@ export function buildLaneTasks(
     {
       vault,
       configPath: opts.configPath,
+      maintenanceEmbeddings: opts.maintenanceEmbeddings,
       searchConfig,
       now,
       forceCost: opts.forceCost,
@@ -149,7 +240,7 @@ export function buildLaneTasks(
         // spends it first, never more than its own budget, and the dream
         // pass gets the same guard (as the MCP dream tool shares its call's).
         const safeguard = safeguardFor(LANE_TASK.dream);
-        const place = machinePlace(opts.configPath);
+        const { place } = opts;
         const {
           DreamNotOwnerError,
           assertDreamOwner,
@@ -199,7 +290,7 @@ export function buildLaneTasks(
         // outcome), so a session's day check does not start a second one. A
         // claim another run holds throws lock contention here, before the
         // front door, as the pass lock refuses a second pass.
-        const releaseRunClaim = holdDreamRunClaim(place, RUNNING_PROCESS, opts.env);
+        const releaseRunClaim = holdDreamRunClaim(place, opts.dreamProcess, opts.env);
         try {
           // The closed questions are produced and asked before the pass
           // (change `dream-closed-questions`, design D1); the lane runs live
@@ -214,7 +305,7 @@ export function buildLaneTasks(
                   boardHost: opts.boardHost,
                   o2bCommand: opts.o2bCommand,
                   place,
-                  agentHost: AGENT_PROGRAMS,
+                  agentHost: opts.agentHost,
                   operations,
                   topicOperations,
                   runAt: now,
@@ -295,7 +386,7 @@ export function buildLaneTasks(
           try {
             appendMetric(vault, {
               surface: "bridge_discovery",
-              runAt: isoSecond(now),
+              runAt: isoSecondAt({ nowMs: now.getTime() }),
               payload: {
                 proposals: report.proposals.length,
                 scanned_candidates: report.scannedCandidates,
@@ -326,16 +417,14 @@ export function buildLaneTasks(
             safeguard: safeguardFor(LANE_TASK.clusters),
             ...laneProgress,
           });
-          const materialized = materializeClusterNotes(
-            vault,
-            communities,
-            defaultConfigSnapshotGate(),
-            { store, now },
-          );
+          const materialized = materializeClusterNotes(vault, communities, opts.newSnapshotGate(), {
+            store,
+            now,
+          });
           try {
             appendMetric(vault, {
               surface: "communities",
-              runAt: isoSecond(now),
+              runAt: isoSecondAt({ nowMs: now.getTime() }),
               payload: {
                 communities: communities.length,
                 sizes: communities.map((c) => c.size),
@@ -365,6 +454,7 @@ export function buildLaneTasks(
       run: async () => {
         relinkReport = runRelinkAnchors(vault, {
           now,
+          operations: opts.relinkOperations,
           apply: opts.relinkApply === true,
           safeguard: safeguardFor(LANE_TASK.relink),
           ...laneProgress,
@@ -372,10 +462,12 @@ export function buildLaneTasks(
       },
     },
   ];
-  const custom = resolveCustomTasks(opts.configPath);
+  const custom = resolveCustomTasks(opts.configPath, opts.customTaskSettings);
+  const runner = opts.customTaskRunner(custom);
   const customTasks = custom.specs.map((spec) =>
     createCustomLaneTask(spec, {
       vault,
+      runner,
       ...(opts.signal !== undefined ? { signal: opts.signal } : {}),
     }),
   );

@@ -30,16 +30,12 @@ import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { createSafeguard } from "../../src/core/brain/policy/index.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
-import { currentLease } from "../../src/core/upkeep/maintenance/lease.ts";
-import { runMaintenance } from "../../src/core/upkeep/maintenance/lane.ts";
+import { openUpkeep, type LaneTaskBuildOptions } from "../../src/core/upkeep/index.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
+import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
-import {
-  dreamPassHostAtStart,
-  type DreamHostAtStart,
-} from "../../src/core/upkeep/maintenance/dream-pass-steps.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { closedFixture, type ClosedFixture } from "../core/topics/fixtures/closed-fixture.ts";
 import { makeTriggerFixture, type TriggerFixture } from "../core/brain/dream-trigger/fixture.ts";
@@ -54,8 +50,16 @@ import {
 } from "../helpers/topic-operations.ts";
 import { searchMembers } from "../helpers/search-members.ts";
 import { searchOperations } from "../helpers/search-ports.ts";
+import { laneRunPlaces } from "../helpers/upkeep-ports.ts";
 import { treeSnapshot } from "../helpers/vault-digest.ts";
 import { brainEntries, makeTwoBrains, type TwoBrains } from "../helpers/two-brains.ts";
+
+type DreamHostAtStart = LaneTaskBuildOptions["dreamHost"];
+const { currentLease, dreamPassHostAtStart, runMaintenance } = await openUpkeep().groups(
+  "dreamSteps",
+  "lane",
+  "laneState",
+);
 
 const MISSING_READ = "decisionModelModeFor";
 const SIGNALS = ["SIGTERM", "SIGINT", "SIGHUP", "exit"] as const;
@@ -167,7 +171,8 @@ describe("a pass that lacks an operation writes no question before it is refused
     [...treeSnapshot(f.a.root)],
     existsSync(dreamTriggerClaimPath(dreamTriggerRecordPath(f.a.root, processDirsEnv()))),
   ];
-  const hostAtStart = () => dreamPassHostAtStart(BOARD_HOST, PULSE_VIEW_OPERATIONS, f.configPath);
+  const hostAtStart = () =>
+    dreamPassHostAtStart(BOARD_HOST, PULSE_VIEW_OPERATIONS, f.configPath, collectBetweenSteps);
   const lane = (dreamHost: DreamHostAtStart = hostAtStart()) =>
     buildLaneTasks({
       dreamHost,
@@ -291,6 +296,7 @@ describe("on a brain with a vault", () => {
       runMaintenance(
         vault,
         {
+          ...laneRunPlaces(),
           holder: "tester",
           now,
           force: true,

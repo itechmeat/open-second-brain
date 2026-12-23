@@ -10,7 +10,6 @@ import { boardDreamPassStep } from "../../board/dream-step.ts";
 import { openReceiptBatch } from "../../commitments/decisions/receipts.ts";
 import type { BoardHost } from "../../paths/index.ts";
 import type { BoardPageStep, PulseViewOperations } from "../../pulse/view-operations.ts";
-import { collectBetweenSteps } from "../../runtime/collect-garbage.ts";
 import { viewDreamPassStep } from "../../view/dream-view-step.ts";
 import { openTopics, type TopicPlanningOperations } from "../../topics/index.ts";
 import type { DreamHost, DreamPassStep } from "../../dream/index.ts";
@@ -19,13 +18,15 @@ import type { DreamHost, DreamPassStep } from "../../dream/index.ts";
  * The host record of a live dream pass: topic, board and view steps, heal
  * enrichment, the receipts, the collection between steps and the warnings. `boardPage` is the board page step as the entry loaded
  * it (`PulseViewOperations.boardPage`), or `null` when the store has no page.
- * `topicStep` is the topic step (`topicDreamPassStep` of the topics door).
+ * `topicStep` is the topic step (`topicDreamPassStep` of the topics door),
+ * and `collectBetweenSteps` the collection of the host between two steps.
  */
 export function dreamPassHost(
   boardHost: BoardHost,
   pulse: PulseViewOperations,
   boardPage: BoardPageStep | null,
   topicStep: DreamPassStep,
+  collectBetweenSteps: DreamHost["collectBetweenSteps"],
 ): DreamHost {
   return {
     passSteps: [topicStep, boardDreamPassStep(), viewDreamPassStep(pulse, boardPage)],
@@ -55,6 +56,7 @@ export async function dreamPassHostFor(
   configPath: string,
   writes: boolean,
   topics: TopicPlanningOperations,
+  collectBetweenSteps: DreamHost["collectBetweenSteps"],
 ): Promise<DreamHost> {
   const { topicDreamPassStep } = await openTopics().step();
   return dreamPassHost(
@@ -62,6 +64,7 @@ export async function dreamPassHostFor(
     pulse,
     writes ? await pulse.boardPage.load(configPath) : null,
     topicDreamPassStep(topics),
+    collectBetweenSteps,
   );
 }
 
@@ -76,9 +79,12 @@ export function dreamPassHostAtStart(
   boardHost: BoardHost,
   pulse: PulseViewOperations,
   configPath: string,
+  collectBetweenSteps: DreamHost["collectBetweenSteps"],
 ): DreamHostAtStart {
   return {
-    checked: (topics) => dreamPassHostFor(boardHost, pulse, configPath, false, topics),
-    load: (topics) => dreamPassHostFor(boardHost, pulse, configPath, true, topics),
+    checked: (topics) =>
+      dreamPassHostFor(boardHost, pulse, configPath, false, topics, collectBetweenSteps),
+    load: (topics) =>
+      dreamPassHostFor(boardHost, pulse, configPath, true, topics, collectBetweenSteps),
   };
 }

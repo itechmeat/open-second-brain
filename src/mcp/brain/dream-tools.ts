@@ -22,9 +22,8 @@ import {
   type DreamRunSummary,
   type RecordDreamOutcomeOptions,
 } from "../../core/dream/index.ts";
-import { runHealEnrichment } from "../../core/upkeep/heal-run.ts";
-import { dreamPassHostFor } from "../../core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
+import { collectBetweenSteps } from "../../core/runtime/collect-garbage.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
 import { openTopics, type PrepareClosedQuestionsOptions } from "../../core/topics/index.ts";
 import { readBoardDreamLogs } from "../../core/board/dream-reads.ts";
@@ -206,6 +205,11 @@ export async function toolBrainDream(
   // Deliberately checked before any environment work: a step the pass
   // cannot honour is refused by name, carrying the specific reason and
   // the runnable set, and nothing is read or written on that path.
+  const { dreamPassHostFor, runHealEnrichment } = await (
+    await import("../../core/upkeep/index.ts")
+  )
+    .openUpkeep()
+    .dreamSteps();
   if (stepArg) {
     if (action !== "run") {
       throw new MCPError(
@@ -292,6 +296,7 @@ export async function toolBrainDream(
         place.configPath,
         action === "apply",
         topicOperations,
+        collectBetweenSteps,
       ),
       now,
       platformDirsEnv: processDirsEnv(),
@@ -437,6 +442,7 @@ export async function toolBrainDream(
         place.configPath,
         false,
         topicOperations,
+        collectBetweenSteps,
       ),
     );
     const previewList = dreamChangeList(preview);
@@ -493,6 +499,7 @@ export async function toolBrainDream(
           place.configPath,
           false,
           topicOperations,
+          collectBetweenSteps,
         ),
       },
       "brain_dream",
@@ -555,6 +562,7 @@ export async function toolBrainDream(
           place.configPath,
           !dryRun,
           topicOperations,
+          collectBetweenSteps,
         ),
       );
     } catch (exc) {

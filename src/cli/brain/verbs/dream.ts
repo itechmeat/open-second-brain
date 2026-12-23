@@ -48,9 +48,8 @@ import {
 } from "../../../core/brain/policy/index.ts";
 import { openTopics, type PrepareClosedQuestionsOptions } from "../../../core/topics/index.ts";
 import { readBoardDreamLogs } from "../../../core/board/dream-reads.ts";
-import { runHealEnrichment } from "../../../core/upkeep/heal-run.ts";
-import { dreamPassHostFor } from "../../../core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../../core/install/board-host.ts";
+import { collectBetweenSteps } from "../../../core/runtime/collect-garbage.ts";
 import { o2bCommand } from "../../../core/maintenance/o2b-command.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
 import { emitNextStep } from "../../advisory-rail.ts";
@@ -299,6 +298,11 @@ async function brainDream(argv: string[]): Promise<number> {
     loadDreamOperations(),
     loadDreamStatusOperations(),
   ]);
+  const { dreamPassHostFor, runHealEnrichment } = await (
+    await import("../../../core/upkeep/index.ts")
+  )
+    .openUpkeep()
+    .dreamSteps();
   if (wantsStep) {
     const { DreamNotOwnerError, DreamStepNotRunnableError, runDreamStep } =
       await openDream().groups("owner", "step");
@@ -432,6 +436,7 @@ async function brainDream(argv: string[]): Promise<number> {
             config,
             action === "apply",
             topicOperations,
+            collectBetweenSteps,
           ),
           now: now ?? new Date(),
           platformDirsEnv: processDirsEnv(),
@@ -618,7 +623,14 @@ async function brainDream(argv: string[]): Promise<number> {
           // all, or it asserts a count for a pass that will not happen.
           ...(gates !== null ? { gates } : {}),
         },
-        await dreamPassHostFor(BOARD_HOST, PULSE_VIEW_OPERATIONS, config, false, topicOperations),
+        await dreamPassHostFor(
+          BOARD_HOST,
+          PULSE_VIEW_OPERATIONS,
+          config,
+          false,
+          topicOperations,
+          collectBetweenSteps,
+        ),
       );
       const matchList = [
         ...preview.new_unconfirmed,
@@ -701,6 +713,7 @@ async function brainDream(argv: string[]): Promise<number> {
           config,
           false,
           topicOperations,
+          collectBetweenSteps,
         ),
       },
       "brain dream",
@@ -751,7 +764,14 @@ async function brainDream(argv: string[]): Promise<number> {
           ...(gates !== null ? { gates } : {}),
           place,
         },
-        await dreamPassHostFor(BOARD_HOST, PULSE_VIEW_OPERATIONS, config, !dryRun, topicOperations),
+        await dreamPassHostFor(
+          BOARD_HOST,
+          PULSE_VIEW_OPERATIONS,
+          config,
+          !dryRun,
+          topicOperations,
+          collectBetweenSteps,
+        ),
       );
     } catch (exc) {
       outcome({ threw: exc });

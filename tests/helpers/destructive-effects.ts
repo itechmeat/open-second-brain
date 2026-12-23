@@ -6,6 +6,7 @@
  */
 
 import { withDestructiveSnapshot } from "./snapshot-gate.ts";
+import { testRulePolicy } from "./rule-policy.ts";
 import { traceNoteDerivations } from "../../src/core/sources/source-cleanup.ts";
 import { storeUnreachable } from "../../src/core/upkeep/governance/store-unreachable.ts";
 import type {
@@ -26,5 +27,5 @@ export const NOTE_LIFECYCLE_EFFECTS: NoteLifecycleEffects = Object.freeze({
 /** The source cleanup effects the entries hand over. */
 export const SOURCE_CLEANUP_EFFECTS: SourceCleanupEffects = Object.freeze({
   snapshotGate: withDestructiveSnapshot,
-  storeUnreachable,
+  storeUnreachable: (vault: string) => storeUnreachable(vault, testRulePolicy),
 });

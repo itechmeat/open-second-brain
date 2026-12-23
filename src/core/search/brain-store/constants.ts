@@ -1,8 +1,8 @@
 /**
- * Names the store-aware search index uses (design D5): where the index
- * lives in a store's device-local state, how a brain record is keyed in
- * the `documents` table, which streams are searchable, the catch-up
- * throttle, and the two values of the document source column.
+ * Names the store-aware search index uses (design D5): how a brain record
+ * is keyed in the `documents` table, which streams are searchable, the
+ * catch-up throttle, and the two values of the document source column.
+ * Where the index lies is a fact of storage (`src/core/store/index-location.ts`).
  *
  * The store's own names (partitions, streams, file names) stay in
  * `src/core/store/constants.ts`; this module only names what the index
@@ -10,25 +10,6 @@
  */
 
 import type { StoreStream } from "../../store/constants.ts";
-
-/**
- * Subdirectory of a store's device-local state directory that holds one
- * index per vault: `<device state>/index/<vault key>/brain.sqlite`. The
- * vault key keeps two vaults on one machine from sharing (and sweeping)
- * one index.
- */
-export const STORE_INDEX_DIR = "index";
-
-/**
- * File in a store's {@link STORE_INDEX_DIR} naming the store root the
- * store was last read at on this machine. A probe that answers `unknown`
- * keeps only an index whose store was last seen at the root it probed, so
- * a retired or moved store's index is never picked up.
- */
-export const STORE_INDEX_ROOT_FILE = "store-root";
-
-/** Hex characters of the vault path hash that name a vault's index directory. */
-export const STORE_INDEX_VAULT_KEY_LENGTH = 16;
 
 // The record path prefix is a fact the reach rule of the sources reads as
 // well; it lives in `brain/provenance/store-record-path.ts` and is

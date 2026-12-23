@@ -1,6 +1,6 @@
 --- a/src/core/store-migration/backup.ts
 +++ b/src/core/store-migration/backup.ts
-@@ -207,7 +207,7 @@
+@@ -208,7 +208,7 @@
        copyOwnerOnly(join(root, FILES_DIR, ...parts), restored, root, protectToOwner);
        // Against the manifest only: the copy was checked against the source
        // when it was taken, and a synced source may have changed since.

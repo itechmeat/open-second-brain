@@ -6,7 +6,7 @@
  * under the vault changes. Unswitched, the record stays one JSON file per
  * signing run under the vault's derived store, with no store record.
  */
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import {

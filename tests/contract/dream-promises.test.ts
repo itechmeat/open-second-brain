@@ -15,11 +15,12 @@ import { brainDirs } from "../../src/core/brain/paths.ts";
 import { machinePlace } from "../../src/core/config.ts";
 import { openDream, type DreamOptions, type DreamRunSummary } from "../../src/core/dream/index.ts";
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
+import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
-import { dreamPassHost } from "../../src/core/upkeep/maintenance/dream-pass-steps.ts";
+import { openUpkeep } from "../../src/core/upkeep/index.ts";
 import { switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv } from "../core/store/fixtures/store-env.ts";
 import { loadedBoardPageStep } from "../helpers/board-page-step.ts";
@@ -45,7 +46,14 @@ const { assertDreamOwner, claimDreamOwner, maintainDreamOwner, readDreamOwner, t
 const { stageDream, applyDreamBundle } = await openDream().staged();
 const { replayStatus } = await openDream().replayStatus();
 const operations = await loadDreamOperations();
-const host = dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, loadedBoardPageStep(), testTopicStep);
+const { dreamPassHost } = await openUpkeep().dreamSteps();
+const host = dreamPassHost(
+  BOARD_HOST,
+  PULSE_VIEW_OPERATIONS,
+  loadedBoardPageStep(),
+  testTopicStep,
+  collectBetweenSteps,
+);
 
 const HUMAN = { writer: "o2b", authority: "human" as const };
 

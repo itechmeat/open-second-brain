@@ -1,10 +1,16 @@
 /** The host record of a live pass as the entries build it, with members of a test's own in place. */
 import { testTopicStep } from "./topic-operations.ts";
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
+import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import type { DreamHost } from "../../src/core/dream/dream-types.ts";
-import { dreamPassHost } from "../../src/core/upkeep/maintenance/dream-pass-steps.ts";
+import { openUpkeep } from "../../src/core/upkeep/index.ts";
+
+const { dreamPassHost } = await openUpkeep().dreamSteps();
 
 export function testDreamHost(own: Partial<DreamHost> = {}): DreamHost {
-  return { ...dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null, testTopicStep), ...own };
+  return {
+    ...dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null, testTopicStep, collectBetweenSteps),
+    ...own,
+  };
 }

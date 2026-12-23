@@ -28,6 +28,7 @@ import {
 import { MissingOperationError } from "../../../src/core/paths/index.ts";
 import { dreamPassHost } from "../../../src/core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { collectBetweenSteps } from "../../../src/core/runtime/collect-garbage.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import * as queuePass from "../../../src/core/dream/queue/pass.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
@@ -53,9 +54,13 @@ afterEach(() => {
 describe("the dream pass step list", () => {
   test("the production list is topic, board and view, in that order", () => {
     expect(
-      dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null, testTopicStep).passSteps.map(
-        (step) => step.name,
-      ),
+      dreamPassHost(
+        BOARD_HOST,
+        PULSE_VIEW_OPERATIONS,
+        null,
+        testTopicStep,
+        collectBetweenSteps,
+      ).passSteps.map((step) => step.name),
     ).toEqual(["topics", "board", "view"]);
   });
 

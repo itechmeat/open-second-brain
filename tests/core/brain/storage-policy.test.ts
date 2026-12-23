@@ -41,7 +41,7 @@ import {
   loadStorageConfigSafe,
   validateBrainConfigDetailed,
 } from "../../../src/core/brain/policy/config-exports.ts";
-import { BrainConfigError } from "../../../src/core/brain/policy/errors.ts";
+import { BrainConfigError } from "../../../src/core/paths/index.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 
 let vault: string;

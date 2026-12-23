@@ -32,6 +32,7 @@ import { measureStorageUsage } from "../../../src/core/upkeep/storage/usage.ts";
 import { resolveStorage } from "../../../src/core/brain/policy/config-exports.ts";
 import { loadBrainConfig } from "../../../src/core/brain/policy/config-exports.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
+import { machinePlaces } from "../../helpers/upkeep-ports.ts";
 
 let vault: string;
 
@@ -60,7 +61,7 @@ function writePages(name: string, totalBytes: number): void {
 
 describe("evaluateCapacityGate", () => {
   test("an unbounded store runs without measuring", () => {
-    const decision = evaluateCapacityGate(vault, { capBytes: resolvedCap() });
+    const decision = evaluateCapacityGate(vault, { ...machinePlaces(), capBytes: resolvedCap() });
     expect(decision.decision).toBe("run");
     expect(decision.tier).toBe(STORAGE_FORECAST_TIER.unbounded);
     // No cap, no reading: the measurement was never taken.
@@ -70,18 +71,20 @@ describe("evaluateCapacityGate", () => {
   test("a bounded store far below the cap runs with its reading attached", () => {
     configureCap(10_000_000);
     writePages("AA-small.md", 100);
-    const decision = evaluateCapacityGate(vault, { capBytes: resolvedCap() });
+    const decision = evaluateCapacityGate(vault, { ...machinePlaces(), capBytes: resolvedCap() });
     expect(decision.decision).toBe("run");
     expect(decision.tier).toBe(STORAGE_FORECAST_TIER.ok);
     expect(decision.reading).toBeDefined();
-    expect(decision.reading!.measuredBytes).toBe(measureStorageUsage(vault).totalBytes);
+    expect(decision.reading!.measuredBytes).toBe(
+      measureStorageUsage(vault, { ...machinePlaces() }).totalBytes,
+    );
     expect(decision.reading!.percentUsed).toBeLessThan(1);
   });
 
   test("a store past the critical percent skips", () => {
     configureCap(1000);
     writePages("AA-big.md", 5000);
-    const decision = evaluateCapacityGate(vault, { capBytes: resolvedCap() });
+    const decision = evaluateCapacityGate(vault, { ...machinePlaces(), capBytes: resolvedCap() });
     expect(decision.decision).toBe("skip");
     expect(decision.tier).toBe(STORAGE_FORECAST_TIER.critical);
     expect(decision.reading!.percentUsed).toBeGreaterThan(95);
@@ -91,7 +94,7 @@ describe("evaluateCapacityGate", () => {
     // The bootstrapped skeleton lands inside the warn band of a 30 KB
     // cap: past 80 percent, short of 95.
     configureCap(30_000);
-    const decision = evaluateCapacityGate(vault, { capBytes: resolvedCap() });
+    const decision = evaluateCapacityGate(vault, { ...machinePlaces(), capBytes: resolvedCap() });
     expect(decision.tier).toBe(STORAGE_FORECAST_TIER.warn);
     expect(decision.decision).toBe("run");
   });
@@ -103,9 +106,9 @@ describe("evaluateCapacityGate", () => {
     configureCap(CAP);
     // Sample the small vault, then push it past the cap: the decision
     // must reflect the fresh bytes, not the sampled aggregate.
-    sampleStorageUsage(vault, { runId: "before" });
+    sampleStorageUsage(vault, { ...machinePlaces(), runId: "before" });
     writePages("AA-grown.md", 150_000);
-    const after = evaluateCapacityGate(vault, { capBytes: resolvedCap() });
+    const after = evaluateCapacityGate(vault, { ...machinePlaces(), capBytes: resolvedCap() });
     expect(after.decision).toBe("skip");
     expect(after.tier).toBe(STORAGE_FORECAST_TIER.critical);
 
@@ -117,9 +120,9 @@ describe("evaluateCapacityGate", () => {
       appendFileSync(brainConfigPath(heavy), `\nstorage:\n  cap_bytes: ${CAP}\n`);
       mkdirSync(join(heavy, "Brain", "sources"), { recursive: true });
       writeFileSync(join(heavy, "Brain", "sources", "AA-big.md"), "x".repeat(150_000), "utf8");
-      sampleStorageUsage(heavy, { runId: "heavy" });
+      sampleStorageUsage(heavy, { ...machinePlaces(), runId: "heavy" });
       rmSync(join(heavy, "Brain", "sources", "AA-big.md"));
-      const emptied = evaluateCapacityGate(heavy, { capBytes: CAP });
+      const emptied = evaluateCapacityGate(heavy, { ...machinePlaces(), capBytes: CAP });
       expect(emptied.decision).toBe("run");
     } finally {
       rmSync(heavy, { recursive: true, force: true });
@@ -133,7 +136,10 @@ describe("evaluateCapacityGate", () => {
       mkdirSync(join(vault, "Brain", ".artifacts"), { recursive: true });
       chmodSync(join(vault, "Brain", ".artifacts"), 0o000);
       try {
-        const decision = evaluateCapacityGate(vault, { capBytes: resolvedCap() });
+        const decision = evaluateCapacityGate(vault, {
+          ...machinePlaces(),
+          capBytes: resolvedCap(),
+        });
         expect(decision.decision).toBe("run");
         expect(decision.tier).toBe(STORAGE_FORECAST_TIER.unmeasurable);
         expect(decision.reason).toContain("artifacts");
@@ -148,9 +154,10 @@ describe("evaluateCapacityGate", () => {
   test("threshold overrides move the skip line", () => {
     configureCap(1_000_000);
     writePages("AA-small.md", 100);
-    const run = evaluateCapacityGate(vault, { capBytes: resolvedCap() });
+    const run = evaluateCapacityGate(vault, { ...machinePlaces(), capBytes: resolvedCap() });
     expect(run.decision).toBe("run");
     const skipped = evaluateCapacityGate(vault, {
+      ...machinePlaces(),
       capBytes: resolvedCap(),
       criticalPercent: 1,
     });
@@ -166,6 +173,7 @@ describe("evaluateCapacityGate", () => {
     // the wall, interactive ingest still works.
     configureCap(30_000);
     const decision = evaluateCapacityGate(vault, {
+      ...machinePlaces(),
       capBytes: resolvedCap(),
       pausePercent: 80,
     });
@@ -180,6 +188,7 @@ describe("evaluateCapacityGate", () => {
     configureCap(1_000_000);
     writePages("AA-small.md", 100);
     const decision = evaluateCapacityGate(vault, {
+      ...machinePlaces(),
       capBytes: resolvedCap(),
       pausePercent: 1,
     });
@@ -190,6 +199,7 @@ describe("evaluateCapacityGate", () => {
   test("a pausePercent above the measured percent leaves the gate open", () => {
     configureCap(10_000_000);
     const decision = evaluateCapacityGate(vault, {
+      ...machinePlaces(),
       capBytes: resolvedCap(),
       pausePercent: 50,
     });

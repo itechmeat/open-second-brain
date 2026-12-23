@@ -1,6 +1,7 @@
 import { defaultConfigPath } from "../../../core/config.ts";
 import { runBrainWatchdog } from "../../../core/upkeep/watchdog.ts";
-import { fail, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
+import { fail, ok, okJson, parse, policyGroups, resolveBrainVault } from "../helpers.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
 export async function cmdBrainWatchdog(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
@@ -20,6 +21,8 @@ export async function cmdBrainWatchdog(argv: string[]): Promise<number> {
     if (!Number.isSafeInteger(attempt)) return fail("--attempt must be a non-negative integer");
     const vault = resolveBrainVault(flags["vault"] as string | undefined, config);
     const result = runBrainWatchdog(vault, config, {
+      policy: await policyGroups("upkeepSettings"),
+      platformDirsEnv: processDirsEnv(),
       remediate: Boolean(flags["remediate"]),
       dryRun: Boolean(flags["dry-run"]),
       restoreRunId: flags["restore"] as string | undefined,

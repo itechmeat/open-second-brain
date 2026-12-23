@@ -21,26 +21,23 @@
 
 import { join } from "node:path";
 
+import type {
+  AdvisoryDecisionOptions,
+  AnnotatedItem,
+  PageEgressFacts,
+  VerdictPairInput,
+} from "../../decision-model/index.ts";
 import {
-  advisoryDecisionConfig,
-  advisoryUseActive,
-  pageEgressFacts,
-  type AdvisoryDecisionOptions,
-  type PageEgressFacts,
-} from "../../decision-model/advisory.ts";
-import {
-  orderByVerdicts,
-  runPairVerdicts,
-  type AnnotatedItem,
-  type VerdictPairInput,
-} from "../../decision-model/pair-verdict.ts";
-import { DEDUP_QUESTIONS } from "../../decision-model/questions.ts";
+  MissingOperationError,
+  requireOperationFacts,
+  requirePolicyOperations,
+} from "../../paths/index.ts";
 import { remoteDenyVisibilityTokens } from "../../graph/privacy-markers.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../graph/visibility.ts";
 import { privateRegionTexts } from "../../redactor.ts";
-import { memoryFromStore, type StoreMemoryPage, storePagesIn } from "../../rules/memory-pages.ts";
+import type { StoreMemoryPage } from "../../rules/index.ts";
+import type { DedupDecisionPort, DedupVerdictPort } from "../ports.ts";
 import { brainDirs } from "../../brain/paths.ts";
-import { parsePreference, parsePreferenceMeta } from "../../rules/preference.ts";
 import type { HygieneFinding } from "./types.ts";
 
 /** Path of a preference page by id, or null when the id is not a page name. */
@@ -62,7 +59,11 @@ function storeEgressFacts(page: StoreMemoryPage): PageEgressFacts {
   return { visibility, privateRegions: privateRegionTexts(page.text) };
 }
 
-function storePreferenceSide(vault: string, id: string): VerdictPairInput["sideA"] {
+function storePreferenceSide(
+  vault: string,
+  id: string,
+  { parsePreferenceMeta, storePagesIn }: DedupVerdictPort,
+): VerdictPairInput["sideA"] {
   const path = preferencePagePath(vault, id);
   const page =
     path === null
@@ -74,20 +75,27 @@ function storePreferenceSide(vault: string, id: string): VerdictPairInput["sideA
   const facts = storeEgressFacts(page);
   try {
     return { text: parsePreferenceMeta(page.meta, path).principle, ...facts };
-  } catch {
+  } catch (error) {
+    if (error instanceof MissingOperationError) throw error;
     return { text: "", visibility: null, privateRegions: null };
   }
 }
 
-function preferenceSide(vault: string, id: string): VerdictPairInput["sideA"] {
-  if (memoryFromStore(vault)) return storePreferenceSide(vault, id);
+function preferenceSide(
+  vault: string,
+  id: string,
+  operations: DedupVerdictPort,
+  { pageEgressFacts }: Pick<DedupDecisionPort, "pageEgressFacts">,
+): VerdictPairInput["sideA"] {
+  if (operations.memoryFromStore(vault)) return storePreferenceSide(vault, id, operations);
   const path = preferencePagePath(vault, id);
   const facts = pageEgressFacts(path);
   let principle = "";
   if (path !== null && facts.visibility !== null) {
     try {
-      principle = parsePreference(path).principle;
-    } catch {
+      principle = operations.parsePreference(path).principle;
+    } catch (error) {
+      if (error instanceof MissingOperationError) throw error;
       return { text: "", visibility: null, privateRegions: null };
     }
   }
@@ -104,9 +112,35 @@ export async function annotateDedupFindings(
   findings: ReadonlyArray<HygieneFinding>,
   opts: AdvisoryDecisionOptions,
   configPath: string,
+  operations: DedupVerdictPort,
 ): Promise<ReadonlyArray<AnnotatedItem<HygieneFinding>> | null> {
+  requirePolicyOperations(
+    operations,
+    [
+      "decisionOperations",
+      "memoryFromStore",
+      "parsePreference",
+      "parsePreferenceMeta",
+      "storePagesIn",
+    ],
+    "annotateDedupFindings",
+  );
   if (!findings.some((f) => f.detector === "dedup" && f.targets.length === 2)) return null;
-  const cfg = advisoryDecisionConfig(vault, opts, configPath);
+  const decisions = await operations.decisionOperations();
+  requirePolicyOperations(
+    decisions,
+    [
+      "advisoryDecisionConfig",
+      "advisoryUseActive",
+      "orderByVerdicts",
+      "pageEgressFacts",
+      "runPairVerdicts",
+    ],
+    "annotateDedupFindings",
+  );
+  requireOperationFacts(decisions, ["DEDUP_QUESTIONS"], "annotateDedupFindings");
+  const { DEDUP_QUESTIONS, advisoryUseActive, orderByVerdicts, runPairVerdicts } = decisions;
+  const cfg = decisions.advisoryDecisionConfig(vault, opts, configPath);
   if (!advisoryUseActive(cfg, "dedup")) return null;
 
   const candidates: Array<{ index: number; pair: VerdictPairInput }> = [];
@@ -119,8 +153,8 @@ export async function annotateDedupFindings(
         id: finding.id,
         a,
         b,
-        sideA: preferenceSide(vault, a),
-        sideB: preferenceSide(vault, b),
+        sideA: preferenceSide(vault, a, operations, decisions),
+        sideB: preferenceSide(vault, b, operations, decisions),
       },
     });
   });

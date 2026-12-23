@@ -65,7 +65,7 @@ const ROW_ENVELOPE_CHARS = 8_192;
 export const payloadRegistryCheck: DoctorCheck = {
   failSoft: true,
   run(ctx: DoctorCheckContext, out: DoctorFindings): void {
-    const inventory = buildPayloadInventory(ctx.vault, ctx.configPath, [], true);
+    const inventory = buildPayloadInventory(ctx.vault, ctx.configPath, ctx.policy, [], true);
     const local = !withholdsPrivate(ctx);
     // Below local reach a gap in the private partition or in this machine's
     // own state is not told of, and neither is it counted.

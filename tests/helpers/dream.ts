@@ -4,6 +4,7 @@ import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operatio
 import * as real from "../../src/core/dream/dream.ts";
 import { dreamPassHost } from "../../src/core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
+import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
 import { loadedBoardPageStep } from "./board-page-step.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { testPlace } from "./dream-place.ts";
@@ -35,6 +36,12 @@ export function dream(
     host ??
       (resolved.dryRun === true
         ? undefined
-        : dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, loadedBoardPageStep(), testTopicStep)),
+        : dreamPassHost(
+            BOARD_HOST,
+            PULSE_VIEW_OPERATIONS,
+            loadedBoardPageStep(),
+            testTopicStep,
+            collectBetweenSteps,
+          )),
   );
 }

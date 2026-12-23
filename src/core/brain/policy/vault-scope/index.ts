@@ -43,8 +43,7 @@ import { STORE_VAULT_DIR } from "../../../store/constants.ts";
 import { existsSync, readdirSync, realpathSync, statSync, type Dirent } from "node:fs";
 import { join, sep } from "node:path";
 
-import { loadBrainConfig } from "../config-exports.ts";
-import { brainSettingsFromStore } from "../load.ts";
+import { brainSettingsFromStore, loadBrainConfig } from "../load.ts";
 import type { PolicyReadMemo } from "../read-memo.ts";
 import { brainConfigPath } from "../../paths.ts";
 import { toPosix } from "../../../path-safety.ts";

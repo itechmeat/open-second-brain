@@ -30,7 +30,8 @@ import { brainDirs } from "../../../../src/core/brain/paths.ts";
 import type { ProgressEvent } from "../../../../src/core/brain/progress.ts";
 import { writeSignal, parseSignal } from "../../../../src/core/rules/signal.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
-import { LANE_TASK, LANE_TASKS, isLaneTask } from "../../../../src/core/upkeep/maintenance/lane.ts";
+import { LANE_TASKS, MissingOperationError } from "../../../../src/core/paths/index.ts";
+import { LANE_TASK, isLaneTask } from "../../../../src/core/upkeep/maintenance/lane.ts";
 import { buildLaneTasks } from "../../../helpers/dream-assembly.ts";
 import { isOperation } from "../../../../src/core/brain/policy/safeguard.ts";
 import { resolveSearchConfig } from "../../../../src/core/search/search-config.ts";
@@ -41,6 +42,9 @@ import {
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { searchOperations } from "../../../helpers/search-ports.ts";
+import { replaceVaultIdentity } from "../../../helpers/vault-identity.ts";
+import { VaultIdentityMismatchError } from "../../../../src/core/brain/vault-identity.ts";
+import { relinkPort } from "../../../helpers/upkeep-ports.ts";
 
 const NOW = new Date("2026-10-19T04:00:00Z");
 
@@ -208,7 +212,7 @@ describe("runRelinkAnchors", () => {
     });
     const before = inboxFiles().map((f) => readFileSync(join(brainDirs(vault).inbox, f), "utf8"));
 
-    const report = runRelinkAnchors(vault, { now: NOW });
+    const report = runRelinkAnchors(vault, { operations: relinkPort, now: NOW });
 
     expect(report.apply).toBe(false);
     expect(report.signalsScanned).toBe(1);
@@ -218,6 +222,27 @@ describe("runRelinkAnchors", () => {
     expect(report.perSource).toEqual([{ source: "notes/meeting.md", signals: 1, anchorsAdded: 1 }]);
     const after = inboxFiles().map((f) => readFileSync(join(brainDirs(vault).inbox, f), "utf8"));
     expect(after).toEqual(before);
+  });
+
+  test("apply on a vault whose identity changed is refused and writes neither a signal nor a log line", () => {
+    writeEntityNode("people", "ent-people-ada-lovelace", "Ada Lovelace");
+    writeSourcePage("notes/meeting.md", "# Meeting\n\n- [[ent-people-ada-lovelace]] joined.\n");
+    writePageSourcedSignal({
+      sourceRef: "notes/meeting.md",
+      principle: "The depot got five units",
+      storedEntityIds: [],
+    });
+    const pages = () =>
+      inboxFiles().map((f) => readFileSync(join(brainDirs(vault).inbox, f), "utf8"));
+    const before = [pages(), logSnapshot()];
+    replaceVaultIdentity(vault);
+
+    expect(() =>
+      runRelinkAnchors(vault, { operations: relinkPort, now: NOW, apply: true }),
+    ).toThrow(VaultIdentityMismatchError);
+    expect([pages(), logSnapshot()]).toEqual(before);
+    // There was a link to add, and the preview of it stays available.
+    expect(runRelinkAnchors(vault, { operations: relinkPort, now: NOW }).anchorsAdded).toBe(1);
   });
 
   test("apply unions text-derived and link-derived anchors additively, and is idempotent", () => {
@@ -234,14 +259,14 @@ describe("runRelinkAnchors", () => {
     });
     const file = inboxFiles()[0]!;
 
-    const report = runRelinkAnchors(vault, { now: NOW, apply: true });
+    const report = runRelinkAnchors(vault, { operations: relinkPort, now: NOW, apply: true });
 
     expect(report.apply).toBe(true);
     expect(report.signalsChanged).toBe(1);
     expect(report.anchorsAdded).toBe(1);
     expect(entitiesLineOf(file)).toBe("entities: ent-project-atlas, ent-people-ada-lovelace");
 
-    const second = runRelinkAnchors(vault, { now: NOW, apply: true });
+    const second = runRelinkAnchors(vault, { operations: relinkPort, now: NOW, apply: true });
     expect(second.anchorsAdded).toBe(0);
     expect(second.signalsChanged).toBe(0);
     expect(entitiesLineOf(file)).toBe("entities: ent-project-atlas, ent-people-ada-lovelace");
@@ -261,7 +286,7 @@ describe("runRelinkAnchors", () => {
     });
     const file = inboxFiles()[0]!;
 
-    const report = runRelinkAnchors(vault, { now: NOW, apply: true });
+    const report = runRelinkAnchors(vault, { operations: relinkPort, now: NOW, apply: true });
 
     expect(report.anchorsAdded).toBe(0);
     expect(report.signalsChanged).toBe(0);
@@ -277,7 +302,7 @@ describe("runRelinkAnchors", () => {
     });
     const file = inboxFiles()[0]!;
 
-    const report = runRelinkAnchors(vault, { now: NOW, apply: true });
+    const report = runRelinkAnchors(vault, { operations: relinkPort, now: NOW, apply: true });
 
     expect(report.signalsScanned).toBe(1);
     expect(report.signalsPageSourced).toBe(0);
@@ -299,7 +324,7 @@ describe("runRelinkAnchors", () => {
     });
     const file = inboxFiles()[0]!;
 
-    const report = runRelinkAnchors(vault, { now: NOW, apply: true });
+    const report = runRelinkAnchors(vault, { operations: relinkPort, now: NOW, apply: true });
 
     expect(report.signalsPageSourced).toBe(1);
     expect(report.anchorsAdded).toBe(1);
@@ -325,7 +350,7 @@ describe("runRelinkAnchors", () => {
       topic: "fact-url",
     });
 
-    const report = runRelinkAnchors(vault, { now: NOW });
+    const report = runRelinkAnchors(vault, { operations: relinkPort, now: NOW });
 
     // The first signal already stores Atlas and gains Ada from the page;
     // the second names nothing and gains both links. Three anchors across
@@ -352,12 +377,12 @@ describe("runRelinkAnchors", () => {
     const file = inboxFiles()[0]!;
     const before = readFileSync(join(brainDirs(vault).inbox, file), "utf8");
 
-    const dry = runRelinkAnchors(vault, { now: NOW });
+    const dry = runRelinkAnchors(vault, { operations: relinkPort, now: NOW });
     expect(dry.signalsPageSourced).toBe(1);
     expect(dry.signalsChanged).toBe(0);
     expect(dry.anchorsAdded).toBe(0);
 
-    const applied = runRelinkAnchors(vault, { now: NOW, apply: true });
+    const applied = runRelinkAnchors(vault, { operations: relinkPort, now: NOW, apply: true });
     expect(applied.signalsChanged).toBe(0);
     expect(applied.anchorsAdded).toBe(0);
     expect(readFileSync(join(brainDirs(vault).inbox, file), "utf8")).toBe(before);
@@ -392,13 +417,13 @@ describe("runRelinkAnchors", () => {
     const before = readFileSync(file, "utf8");
     expect(before).toContain("_raw_codec");
 
-    const dry = runRelinkAnchors(vault, { now: NOW });
+    const dry = runRelinkAnchors(vault, { operations: relinkPort, now: NOW });
     expect(dry.signalsPageSourced).toBe(1);
     expect(dry.signalsSkippedRawShape).toBe(0);
     expect(dry.signalsChanged).toBe(0);
     expect(dry.anchorsAdded).toBe(0);
 
-    const applied = runRelinkAnchors(vault, { now: NOW, apply: true });
+    const applied = runRelinkAnchors(vault, { operations: relinkPort, now: NOW, apply: true });
     expect(applied.signalsChanged).toBe(0);
     expect(applied.anchorsAdded).toBe(0);
     expect(readFileSync(file, "utf8")).toBe(before);
@@ -431,7 +456,7 @@ describe("runRelinkAnchors", () => {
     const file = join(brainDirs(vault).inbox, inboxFiles()[0]!);
     const before = readFileSync(file, "utf8");
 
-    const report = runRelinkAnchors(vault, { now: NOW, apply: true });
+    const report = runRelinkAnchors(vault, { operations: relinkPort, now: NOW, apply: true });
 
     expect(report.signalsPageSourced).toBe(1);
     expect(report.signalsSkippedRawShape).toBe(0);
@@ -466,8 +491,8 @@ describe("runRelinkAnchors", () => {
       noRawSection: true,
     });
 
-    const first = runRelinkAnchors(vault, { now: NOW });
-    const second = runRelinkAnchors(vault, { now: NOW });
+    const first = runRelinkAnchors(vault, { operations: relinkPort, now: NOW });
+    const second = runRelinkAnchors(vault, { operations: relinkPort, now: NOW });
     expect(second).toEqual(first);
   });
 
@@ -484,8 +509,8 @@ describe("runRelinkAnchors", () => {
       storedEntityIds: ["ent-project-atlas"],
     });
 
-    const dry = runRelinkAnchors(vault, { now: NOW });
-    const applied = runRelinkAnchors(vault, { now: NOW, apply: true });
+    const dry = runRelinkAnchors(vault, { operations: relinkPort, now: NOW });
+    const applied = runRelinkAnchors(vault, { operations: relinkPort, now: NOW, apply: true });
     expect(applied.signalsScanned).toBe(dry.signalsScanned);
     expect(applied.signalsPageSourced).toBe(dry.signalsPageSourced);
     expect(applied.signalsChanged).toBe(dry.signalsChanged);
@@ -506,10 +531,10 @@ describe("runRelinkAnchors", () => {
     });
     const file = inboxFiles()[0]!;
 
-    const dry = runRelinkAnchors(vault, { now: NOW });
+    const dry = runRelinkAnchors(vault, { operations: relinkPort, now: NOW });
     expect(dry.anchorsAdded).toBe(1);
 
-    const applied = runRelinkAnchors(vault, { now: NOW, apply: true });
+    const applied = runRelinkAnchors(vault, { operations: relinkPort, now: NOW, apply: true });
     expect(applied.anchorsAdded).toBe(1);
     expect(entitiesLineOf(file)).toBe("entities: ent-project-atlas");
   });
@@ -526,7 +551,7 @@ describe("runRelinkAnchors", () => {
       storedEntityIds: [],
     });
 
-    const report = runRelinkAnchors(vault, { now: NOW });
+    const report = runRelinkAnchors(vault, { operations: relinkPort, now: NOW });
 
     expect(report.signalsPageSourced).toBe(1);
     expect(report.perSource).toEqual([{ source: "notes/meeting.md", signals: 1, anchorsAdded: 1 }]);
@@ -549,7 +574,7 @@ describe("runRelinkAnchors", () => {
       storedEntityIds: [],
     });
 
-    const applied = runRelinkAnchors(vault, { now: NOW, apply: true });
+    const applied = runRelinkAnchors(vault, { operations: relinkPort, now: NOW, apply: true });
 
     expect(applied.signalsPageSourced).toBe(1);
     expect(applied.anchorsAdded).toBe(1);
@@ -574,11 +599,11 @@ describe("runRelinkAnchors", () => {
     });
 
     const before = logSnapshot();
-    const dry = runRelinkAnchors(vault, { now: NOW });
+    const dry = runRelinkAnchors(vault, { operations: relinkPort, now: NOW });
     expect(logSnapshot()).toBe(before);
     expect(dry.anchorsAdded).toBe(1);
 
-    const applied = runRelinkAnchors(vault, { now: NOW, apply: true });
+    const applied = runRelinkAnchors(vault, { operations: relinkPort, now: NOW, apply: true });
     expect(applied.anchorsAdded).toBe(dry.anchorsAdded);
     // The write path stamps the audit the preview withheld.
     expect(logSnapshot()).not.toBe(before);
@@ -610,7 +635,11 @@ describe("runRelinkAnchors", () => {
     renameSync(join(brainDirs(vault).inbox, moved), join(processedDir, moved));
 
     const events: ProgressEvent[] = [];
-    runRelinkAnchors(vault, { now: NOW, onProgress: (event) => events.push(event) });
+    runRelinkAnchors(vault, {
+      operations: relinkPort,
+      now: NOW,
+      onProgress: (event) => events.push(event),
+    });
 
     const starts = events.filter((event) => event.kind === "started");
     expect(starts).toHaveLength(1);
@@ -632,7 +661,7 @@ describe("runRelinkAnchors", () => {
       storedEntityIds: [],
     });
 
-    const report = runRelinkAnchors(`${vault}/`, { now: NOW });
+    const report = runRelinkAnchors(`${vault}/`, { operations: relinkPort, now: NOW });
 
     expect(report.signalsPageSourced).toBe(1);
     expect(report.anchorsAdded).toBe(1);
@@ -644,7 +673,7 @@ describe("runRelinkAnchors", () => {
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, "sig-2026-10-19-broken.md"), "totally not a signal page", "utf8");
 
-    const report = runRelinkAnchors(vault, { now: NOW });
+    const report = runRelinkAnchors(vault, { operations: relinkPort, now: NOW });
 
     expect(report.signalsScanned).toBe(1);
     expect(report.signalsUnreadable).toBe(1);
@@ -675,7 +704,7 @@ describe("the resolution binds at the reach the signal itself is readable at", (
     });
     const file = inboxFiles()[0]!;
 
-    const report = runRelinkAnchors(vault, { now: NOW, apply: true });
+    const report = runRelinkAnchors(vault, { operations: relinkPort, now: NOW, apply: true });
 
     expect(report.signalsPageSourced).toBe(1);
     expect(report.anchorsAdded).toBe(1);
@@ -705,7 +734,7 @@ describe("the resolution binds at the reach the signal itself is readable at", (
     markSignalPrivate(inboxFiles()[0]!);
     const file = inboxFiles()[0]!;
 
-    const report = runRelinkAnchors(vault, { now: NOW, apply: true });
+    const report = runRelinkAnchors(vault, { operations: relinkPort, now: NOW, apply: true });
 
     expect(report.signalsPageSourced).toBe(1);
     expect(report.anchorsAdded).toBe(2);
@@ -752,7 +781,7 @@ describe("the resolution binds at the reach the signal itself is readable at", (
     // `fact-quantity` (remote, names the private entity).
     const [healedFile, publicFile, remoteSecretFile] = inboxFiles();
 
-    const report = runRelinkAnchors(vault, { now: NOW, apply: true });
+    const report = runRelinkAnchors(vault, { operations: relinkPort, now: NOW, apply: true });
 
     expect(report.signalsPageSourced).toBe(3);
     expect(report.anchorsAdded).toBe(2);
@@ -780,7 +809,7 @@ describe("the resolution binds at the reach the signal itself is readable at", (
     const file = inboxFiles()[0]!;
     const before = readFileSync(join(brainDirs(vault).inbox, file), "utf8");
 
-    const report = runRelinkAnchors(vault, { now: NOW, apply: true });
+    const report = runRelinkAnchors(vault, { operations: relinkPort, now: NOW, apply: true });
 
     expect(report.signalsPageSourced).toBe(0);
     expect(report.anchorsAdded).toBe(0);
@@ -798,7 +827,7 @@ describe("the resolution binds at the reach the signal itself is readable at", (
     markSignalPrivate(inboxFiles()[0]!);
     const file = inboxFiles()[0]!;
 
-    const report = runRelinkAnchors(vault, { now: NOW, apply: true });
+    const report = runRelinkAnchors(vault, { operations: relinkPort, now: NOW, apply: true });
 
     expect(report.signalsPageSourced).toBe(1);
     expect(report.anchorsAdded).toBe(1);
@@ -834,7 +863,7 @@ describe("the pass reads only server-stamped sources", () => {
     });
     const before = inboxFiles().map((f) => readFileSync(join(brainDirs(vault).inbox, f), "utf8"));
 
-    const report = runRelinkAnchors(vault, { now: NOW, apply: true });
+    const report = runRelinkAnchors(vault, { operations: relinkPort, now: NOW, apply: true });
 
     expect(report.signalsScanned).toBe(2);
     expect(report.signalsPageSourced).toBe(0);
@@ -857,7 +886,7 @@ describe("the pass reads only server-stamped sources", () => {
     });
     const file = inboxFiles()[0]!;
 
-    const report = runRelinkAnchors(vault, { now: NOW, apply: true });
+    const report = runRelinkAnchors(vault, { operations: relinkPort, now: NOW, apply: true });
 
     expect(report.signalsPageSourced).toBe(1);
     expect(report.anchorsAdded).toBe(1);
@@ -887,7 +916,7 @@ describe("the rewrite touches only the extractor's own raw shape", () => {
     const file = join(brainDirs(vault).inbox, inboxFiles()[0]!);
     const before = readFileSync(file, "utf8");
 
-    const report = runRelinkAnchors(vault, { now: NOW, apply: true });
+    const report = runRelinkAnchors(vault, { operations: relinkPort, now: NOW, apply: true });
 
     expect(report.signalsPageSourced).toBe(1);
     expect(report.signalsSkippedRawShape).toBe(1);
@@ -915,7 +944,7 @@ describe("the rewrite touches only the extractor's own raw shape", () => {
     const file = join(brainDirs(vault).inbox, inboxFiles()[0]!);
     const before = readFileSync(file, "utf8");
 
-    const report = runRelinkAnchors(vault, { now: NOW, apply: true });
+    const report = runRelinkAnchors(vault, { operations: relinkPort, now: NOW, apply: true });
 
     expect(report.signalsSkippedRawShape).toBe(1);
     expect(report.signalsChanged).toBe(0);
@@ -941,7 +970,7 @@ describe("the rewrite touches only the extractor's own raw shape", () => {
     const file = join(brainDirs(vault).inbox, inboxFiles()[0]!);
     const before = readFileSync(file, "utf8");
 
-    const report = runRelinkAnchors(vault, { now: NOW, apply: true });
+    const report = runRelinkAnchors(vault, { operations: relinkPort, now: NOW, apply: true });
 
     expect(report.signalsSkippedRawShape).toBe(1);
     expect(report.signalsChanged).toBe(0);
@@ -967,7 +996,7 @@ describe("the rewrite touches only the extractor's own raw shape", () => {
     });
     const file = join(brainDirs(vault).inbox, inboxFiles()[0]!);
 
-    const report = runRelinkAnchors(vault, { now: NOW, apply: true });
+    const report = runRelinkAnchors(vault, { operations: relinkPort, now: NOW, apply: true });
 
     expect(report.signalsSkippedRawShape).toBe(0);
     expect(report.signalsChanged).toBe(1);
@@ -1255,4 +1284,18 @@ describe("the relink lane task registration", () => {
     });
     expect(set.relinkReport()).toBeUndefined();
   });
+});
+
+test("a relinking without a member it reads is refused by name", () => {
+  for (const member of [
+    "ENTITY_STATUS_SCOPE",
+    "MIN_ANCHOR_FORM_LENGTH",
+    "parseSignal",
+    "resolveEntityLexicon",
+  ]) {
+    const operations = { ...relinkPort, [member]: undefined } as never;
+    const run = () => runRelinkAnchors(vault, { operations, now: NOW, apply: true });
+    expect(run).toThrow(MissingOperationError);
+    expect(run).toThrow(member);
+  }
 });

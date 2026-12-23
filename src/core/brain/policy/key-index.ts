@@ -11,7 +11,7 @@
  * "unknown field" warning.
  */
 
-import type { BrainConfigLoadWarning } from "./errors.ts";
+import type { BrainConfigLoadWarning } from "../../paths/index.ts";
 import { requireMapBlock } from "./field-checks.ts";
 
 /**

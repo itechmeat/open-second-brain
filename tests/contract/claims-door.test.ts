@@ -283,6 +283,47 @@ const READ_GROUPS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray
       "personNameComparisonForm",
     ],
   },
+  upkeepScan: {
+    "./truth/conflicts.ts": ["computeTruthStateWithConflicts"],
+    "./truth/store.ts": ["readClaimEvents"],
+    "./entities/status-scope.ts": ["ENTITY_STATUS_SCOPE", "entityStatusInScope"],
+    "./entities/types.ts": ["BRAIN_ENTITY_KIND"],
+  },
+  upkeepReads: {
+    "./entities/canonical.ts": [
+      "MIN_ANCHOR_FORM_LENGTH",
+      "entityMatchForms",
+      "matchFormVariants",
+      "matchVariantsOccurIn",
+      "normalizeEntityName",
+    ],
+    "./entities/index-builder.ts": ["buildEntityIndex"],
+    "./entities/lexicon.ts": ["resolveEntityLexicon"],
+    "./entities/status-scope.ts": ["ENTITY_STATUS_SCOPE", "entityStatusInScope"],
+  },
+  diagnosticReads: {
+    "./entities/canonical.ts": [
+      "ENTITY_QUOTE_VARIANT_CAUSE",
+      "anyDiffersOnlyByQuoteVariant",
+      "normalizeEntityName",
+    ],
+    "./entities/index-builder.ts": [
+      "ENTITY_CONFLICT_KIND",
+      "buildEntityIndex",
+      "conflictClaimants",
+    ],
+    "./entities/label-hygiene.ts": ["findMalformedEntityLabels"],
+    "./entities/person-nicknames.ts": ["PERSON_NICKNAMES_ARTIFACT_REL"],
+    "./entities/person-variants.ts": ["isPersonCategory"],
+    "./entities/registry.ts": ["resolvePersonDerivedIndex"],
+    "./entities/semantic-dedup.ts": [
+      "entityLexicalAliasCandidates",
+      "resolveEntitySemanticDedupConfig",
+    ],
+    "./entities/status-scope.ts": ["ENTITY_STATUS_SCOPE", "entityStatusInScope"],
+    "./schema-integrity.ts": ["schemaMutationAuditDir"],
+    "./schema-mutate.ts": ["BRAIN_CONFIG_TARGET"],
+  },
 };
 /** The names the door forwarded from a kernel door before, by the door that declares each. */
 const KERNEL_NAMES: Readonly<Record<string, ReadonlyArray<string>>> = {

@@ -10,7 +10,7 @@
  * answer, and it never edits anything.
  */
 
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -23,7 +23,7 @@ import {
   gitTrackedStateCheck,
   probeDerivedStoreGitState,
 } from "../../../../src/core/brain/doctor/git-tracked-state-check.ts";
-import { GIT_TRACKED_DERIVED_STATE_CODE } from "../../../../src/core/brain/policy/signals/check-codes.ts";
+import { GIT_TRACKED_DERIVED_STATE_CODE } from "../../../../src/core/paths/index.ts";
 import { ensureVaultGitignoreEntries } from "../../../../src/core/brain/gitignore-guard.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";

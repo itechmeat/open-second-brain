@@ -246,7 +246,7 @@ describe("brain_storage", () => {
         repoRoot: null,
         reach: TRANSPORT_REACH.local,
       };
-      expect(async () => storage(bareCtx, {})).toThrow(/config file does not exist/);
+      await expect(storage(bareCtx, {})).rejects.toThrow(/config file does not exist/);
     } finally {
       rmSync(bare, { recursive: true, force: true });
     }

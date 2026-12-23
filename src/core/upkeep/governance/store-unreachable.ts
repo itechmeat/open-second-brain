@@ -11,7 +11,8 @@
 import { privateWithheld } from "../../store/caller-reach.ts";
 import { laneFoldIncomplete, laneStoreFold } from "../../store/lane-fold-cache.ts";
 import { memoryEntities } from "../../store/read/memory-ids.ts";
-import { memoryFromStore } from "../../rules/memory-pages.ts";
+import { requirePolicyOperations } from "../../paths/index.ts";
+import type { StoreMemoryPort } from "../ports.ts";
 
 /** Named when a record was left out because its body has not arrived. */
 export const STORE_PENDING_BODY = "a store record whose body has not arrived";
@@ -25,8 +26,9 @@ export const STORE_UNOPENED = "the brain store (it could not be opened)";
  * body still on its way; empty on an unswitched machine and on a store
  * read whole.
  */
-export function storeUnreachable(vault: string): string[] {
-  if (!memoryFromStore(vault)) return [];
+export function storeUnreachable(vault: string, operations: StoreMemoryPort): string[] {
+  requirePolicyOperations(operations, ["memoryFromStore"], "storeUnreachable");
+  if (!operations.memoryFromStore(vault)) return [];
   const out = new Set<string>();
   let pending = false;
   const entities = memoryEntities({ vault });

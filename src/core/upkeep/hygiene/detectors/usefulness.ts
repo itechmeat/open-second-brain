@@ -12,9 +12,8 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
+import { MissingOperationError } from "../../../paths/index.ts";
 import { brainDirs } from "../../../brain/paths.ts";
-import { memoryFromStore, storePagesIn } from "../../../rules/memory-pages.ts";
-import { parsePreference, parsePreferenceMeta } from "../../../rules/preference.ts";
 import type { BrainPreference } from "../../../brain/types.ts";
 import { listRecallTelemetry } from "../../../audit/continuity/telemetry-facts.ts";
 import { hygieneFindingId } from "./id.ts";
@@ -44,6 +43,7 @@ export function detectUsefulness(
   vault: string,
   ctx: HygieneDetectorContext,
 ): ReadonlyArray<HygieneFinding> {
+  const { memoryFromStore, parsePreference, parsePreferenceMeta, storePagesIn } = ctx.operations;
   const dir = brainDirs(vault).preferences;
   // Store-only (task 2.10): the fold's records by their page, in name order.
   const fromStore = memoryFromStore(vault);
@@ -61,7 +61,8 @@ export function detectUsefulness(
     let pref;
     try {
       pref = read();
-    } catch {
+    } catch (error) {
+      if (error instanceof MissingOperationError) throw error;
       continue; // malformed preferences belong to doctor, not hygiene
     }
     if (recalled.has(pref.id)) continue;

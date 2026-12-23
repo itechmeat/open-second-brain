@@ -6,6 +6,7 @@ import { testTopicOperations, testTopicStep } from "./topic-operations.ts";
 import { RUNNING_PROCESS } from "../../src/core/runtime/process-alive.ts";
 import { AGENT_PROGRAMS } from "../../src/core/runtime/run-program.ts";
 import { testPlace } from "./dream-place.ts";
+import { laneTaskPorts } from "./upkeep-ports.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import * as check from "../../src/core/dream/trigger/check.ts";
 import { runDueDreamDay, type DreamDayCheckResult } from "../../src/core/dream/trigger/due.ts";
@@ -17,6 +18,7 @@ import * as agentCheck from "../../src/core/dream/queue/agent-check.ts";
 import * as step from "../../src/core/dream/dream-step.ts";
 import { dreamPassHost } from "../../src/core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
+import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
 import { hostDetachedLauncher } from "../../src/core/maintenance/detached-launcher.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { o2bCommand } from "../../src/core/maintenance/o2b-command.ts";
@@ -75,7 +77,10 @@ export function dreamDayCheck(
 }
 
 export function buildLaneTasks(
-  options: Omit<lane.LaneTaskBuildOptions, "o2bCommand" | "boardHost" | "dreamHost"> & {
+  options: Omit<
+    lane.LaneTaskBuildOptions,
+    "o2bCommand" | "boardHost" | "dreamHost" | keyof ReturnType<typeof laneTaskPorts>
+  > & {
     o2bCommand?: lane.LaneTaskBuildOptions["o2bCommand"];
     boardHost?: lane.LaneTaskBuildOptions["boardHost"];
     dreamHost?: lane.LaneTaskBuildOptions["dreamHost"];
@@ -83,13 +88,27 @@ export function buildLaneTasks(
 ): lane.LaneTaskSet {
   return lane.buildLaneTasks(
     {
+      ...laneTaskPorts(options.configPath),
       ...options,
       o2bCommand: options.o2bCommand ?? o2bCommand,
       boardHost: options.boardHost ?? BOARD_HOST,
       dreamHost: options.dreamHost ?? {
-        checked: async () => dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null, testTopicStep),
+        checked: async () =>
+          dreamPassHost(
+            BOARD_HOST,
+            PULSE_VIEW_OPERATIONS,
+            null,
+            testTopicStep,
+            collectBetweenSteps,
+          ),
         load: async () =>
-          dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, loadedBoardPageStep(), testTopicStep),
+          dreamPassHost(
+            BOARD_HOST,
+            PULSE_VIEW_OPERATIONS,
+            loadedBoardPageStep(),
+            testTopicStep,
+            collectBetweenSteps,
+          ),
       },
     },
     searchMembers,

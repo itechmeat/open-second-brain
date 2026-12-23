@@ -53,7 +53,6 @@ import {
   type ObligationCadence,
 } from "../../../commitments/obligations.ts";
 import { isValidSlug, thesesDir, thesisPath, validateIsoDate } from "../../paths.ts";
-import { isoDate, isoSecond } from "../../time.ts";
 import { type BrainSignalSign, type BrainCommitmentTier } from "../../types.ts";
 import { readCommitmentTier, validateCommitmentTier } from "../../../rules/commitment.ts";
 import {
@@ -62,6 +61,8 @@ import {
   stanceJudgeable,
   extractSpan,
   type NoteForContradiction,
+  isoDateAt,
+  isoSecondAt,
 } from "../../../paths/index.ts";
 import { jaccard, tokenise } from "../../../text/index.ts";
 import { parseIsoUtc } from "./iso-time.ts";
@@ -286,8 +287,10 @@ export function recordThesis(vault: string, input: RecordThesisInput): ThesisPag
     falsification: (input.falsification ?? "").trim(),
     status: THESIS_STATUS.active,
     cadence,
-    createdAt: isoSecond(now),
-    lastUpdated: input.lastUpdated ? validateIsoDate(input.lastUpdated) : isoDate(now),
+    createdAt: isoSecondAt({ nowMs: now.getTime() }),
+    lastUpdated: input.lastUpdated
+      ? validateIsoDate(input.lastUpdated)
+      : isoDateAt({ nowMs: now.getTime() }),
     lastSupportAt: input.lastSupportAt ? validateIsoDate(input.lastSupportAt) : null,
     agent: input.agent,
     commitment: validateCommitmentTier(input.commitment),
@@ -328,7 +331,7 @@ export function updateThesis(vault: string, input: UpdateThesisInput): ThesisPag
     status: prior.status,
     cadence: input.cadence ? parseCadence(input.cadence) : prior.cadence,
     createdAt: prior.createdAt,
-    lastUpdated: isoDate(now),
+    lastUpdated: isoDateAt({ nowMs: now.getTime() }),
     lastSupportAt: prior.lastSupportAt,
     agent: prior.agent,
     commitment:
@@ -353,8 +356,8 @@ export function recordThesisSupport(
   const { slug: normalized, page: prior } = locateThesis(vault, slug);
   if (prior === null) throw new ThesisError(`no thesis: ${normalized}`);
   const now = opts.now ?? new Date();
-  const date = opts.date ? validateIsoDate(opts.date) : isoDate(now);
-  const page = { ...prior, lastSupportAt: date, lastUpdated: isoDate(now) };
+  const date = opts.date ? validateIsoDate(opts.date) : isoDateAt({ nowMs: now.getTime() });
+  const page = { ...prior, lastSupportAt: date, lastUpdated: isoDateAt({ nowMs: now.getTime() }) };
   const { path: _path, ...rest } = page;
   writeLaneText(vault, prior.path, render(rest));
   return Object.freeze(page);
@@ -602,7 +605,7 @@ export function detectStaleTheses(
   theses: ReadonlyArray<ThesisForStaleness>,
   opts: { now: Date },
 ): StaleThesisFinding[] {
-  const today = isoDate(opts.now);
+  const today = isoDateAt({ nowMs: opts.now.getTime() });
   const out: StaleThesisFinding[] = [];
   for (const t of theses) {
     if (t.status !== THESIS_STATUS.active) continue;

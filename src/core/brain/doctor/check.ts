@@ -9,6 +9,7 @@
  * the pass by being added to the registry array in `doctor.ts`.
  */
 
+import type { PayloadReferencesPort, StoreMemoryPort } from "../../upkeep/index.ts";
 import type { TransportReach } from "../../graph/transport-reach.ts";
 import type { SearchConfigOperations } from "../../search/index.ts";
 import type { UncertainEntry } from "../../integrity/index.ts";
@@ -45,6 +46,8 @@ export type DoctorPolicy = RuleCallerPort &
   DoctorNotesPort &
   BacklinkIndexPort &
   OrphanSessionPort &
+  StoreMemoryPort &
+  PayloadReferencesPort &
   RulesDreamScanGroup &
   DoctorDreamReads;
 
