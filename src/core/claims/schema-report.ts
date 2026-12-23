@@ -5,6 +5,7 @@ import { listVaultPages } from "../vault.ts";
 import { hostPathFreeReason } from "../brain/host-path-free.ts";
 import type { BrainLogEntry } from "../brain/log.ts";
 import { brainDirs, vaultRelative } from "../brain/paths.ts";
+import { BRAIN_LOG_EVENT_KIND_SET } from "../brain/types.ts";
 import { memoryFromStore, memorySource } from "../store/read/memory-ids.ts";
 import {
   DEFAULT_SCHEMA_VOCAB,
@@ -385,7 +386,9 @@ function scanLogEventKinds(
     return;
   }
   // The heading of an event says nothing about the records it names, so a
-  // reader who may not read them all is counted over the parsed entries.
+  // reader who may not read them all is counted over the parsed entries. The
+  // parser knows the built-in kinds alone: an event of another kind is
+  // judged below by the references its block spells.
   if (reader !== undefined) {
     for (const { path, entry } of reader.dayFileEntries(vault)) {
       const shown = reader.entryAtReach(entry);
@@ -393,7 +396,6 @@ function scanLogEventKinds(
       const kind = shown.eventType;
       recordSchemaType(vault, path, "log_event_kinds", kind, vocabulary, counts, findings);
     }
-    return;
   }
   for (const path of listMarkdown(brainDirs(vault).log, "")) {
     const text = readArtifact(vault, path, "log_event_kinds", findings, () =>
@@ -408,9 +410,36 @@ function scanLogEventKinds(
       if (fenced[i]) continue;
       const match = LOG_EVENT_HEADER_RE.exec(line.trim());
       if (!match) continue;
-      recordSchemaType(vault, path, "log_event_kinds", match[1]!, vocabulary, counts, findings);
+      const kind = match[1]!;
+      if (reader !== undefined) {
+        if (BRAIN_LOG_EVENT_KIND_SET.has(kind)) continue;
+        const next = lines.findIndex((l, at) => at > i && !fenced[at] && l.startsWith("## "));
+        const block = lines.slice(i + 1, next === -1 ? undefined : next);
+        if (reader.entryAtReach(unparsedEvent(kind, block)) === null) continue;
+      }
+      recordSchemaType(vault, path, "log_event_kinds", kind, vocabulary, counts, findings);
     }
   }
+}
+
+/** The value a bullet of an event block spells, its key left out. */
+const EVENT_BULLET_VALUE_RE = /^\s*-\s+(?:[\w-]+:\s*)?(.*)$/;
+const WIKILINK_RE = /\[\[[^\]]+\]\]/g;
+
+/**
+ * An event of a kind the log parser does not know, as far as a reader's view
+ * judges one: every value its block spells, and every wikilink inside them.
+ */
+function unparsedEvent(kind: string, block: ReadonlyArray<string>): BrainLogEntry {
+  const named = block.flatMap((line) => [
+    EVENT_BULLET_VALUE_RE.exec(line)?.[1]?.trim() ?? "",
+    ...(line.match(WIKILINK_RE) ?? []),
+  ]);
+  return {
+    timestamp: "",
+    eventType: kind as BrainLogEntry["eventType"],
+    body: { named: named.filter((ref) => ref !== "") },
+  };
 }
 
 /** The whole stream: a store log read from its first day. */

@@ -12,7 +12,7 @@ import { defaultConfigPath } from "../core/config.ts";
 import { permissionWarningSinkFor } from "../core/runtime/permission-warnings.ts";
 import { WriteRefusedError } from "../core/rules/write-disposition.ts";
 import { logEntryAtReach } from "../core/brain/log-events-at-reach.ts";
-import { listLogDates, readLogDay } from "../core/brain/log-jsonl.ts";
+import { listLogShardFiles, readLogDay } from "../core/brain/log-jsonl.ts";
 import { brainDirs } from "../core/brain/paths.ts";
 import { reachView } from "../core/brain/reach-view.ts";
 import { TRANSPORT_REACH } from "../core/graph/transport-reach.ts";
@@ -114,9 +114,11 @@ function schemaReader(ctx: ServerContext): Pick<SchemaReportReads, "reader"> {
       visible: view.visible,
       entryAtReach: (entry) => logEntryAtReach(view, entry),
       dayFileEntries: function* (vault) {
-        for (const date of listLogDates(vault)) {
+        // Listed once: each day would list the folder again.
+        const shards = listLogShardFiles(vault);
+        for (const date of [...new Set(shards.map((shard) => shard.date))].toSorted()) {
           const path = join(brainDirs(vault).log, `${date}.md`);
-          for (const entry of readLogDay(vault, date).entries) yield { path, entry };
+          for (const entry of readLogDay(vault, date, shards).entries) yield { path, entry };
         }
       },
     },
