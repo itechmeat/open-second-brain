@@ -37,19 +37,19 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS * 3);
 
 /** The resolved files each route loads in a fresh process on this head. */
 const HEAD_PINS = {
-  noteMove: 639,
-  sessionSubmit: 416,
-  sessionApprove: 412,
-  panelSubmit: 412,
-  scanInline: 465,
-  applyMarkers: 414,
-  pendingList: 411,
-  pendingListNotes: 390,
-  pendingApply: 395,
-  pendingPreview: 390,
-  pendingReject: 395,
-  pendingSignal: 416,
-  dedupApply: 387,
+  noteMove: 622,
+  sessionSubmit: 399,
+  sessionApprove: 395,
+  panelSubmit: 395,
+  scanInline: 449,
+  applyMarkers: 397,
+  pendingList: 397,
+  pendingListNotes: 376,
+  pendingApply: 387,
+  pendingPreview: 382,
+  pendingReject: 381,
+  pendingSignal: 402,
+  dedupApply: 374,
 } as const;
 
 /**
