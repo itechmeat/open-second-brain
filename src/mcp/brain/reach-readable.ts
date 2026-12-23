@@ -206,7 +206,8 @@ export function recordedRefShown(
  * written, where its record is now ({@link recordNow}), then which notes have
  * that name ({@link notesByName}; all of them must be shown), then whether a
  * looser reading of it names a note that is withheld ({@link looseNames}),
- * then whether it has the form of a page at all ({@link pageForms}).
+ * then whether it has the form of a page at all ({@link pageForms}). A source
+ * longer than {@link LONGEST_SOURCE} is not looked at ({@link namesNothing}).
  *
  * What the names of one request are judged by (the state of the store, the
  * folders, the places links lead to) is worked out once and shared.
@@ -262,6 +263,8 @@ export function recordedSources(
   const linkVerdict = (link: SourceLink): Verdict =>
     spellings(link.targets).some(findsPage) ? "page" : unfound(link);
   const judged = (source: string): Verdict => {
+    // Not looked at, so not shown, unless there is nothing to look for.
+    if (source.length > LONGEST_SOURCE) return namesNothing(source, formOf) ? "none" : "withheld";
     if (!spelledShown(source)) return "withheld";
     // The whole text may be a file name; as a reference it would end at its first link.
     if (!source.trimStart().startsWith("[[") && findsPage(source)) return "page";
@@ -441,41 +444,88 @@ function decoded(target: string): string {
   }
 }
 
+/**
+ * The longest source that is read, in characters: the longest path a system
+ * takes, which no file of a vault can pass.
+ */
+const LONGEST_SOURCE = 4096;
+/** What a name is cut from a longer text by: a folder, an escape, a heading, a label, a place, a link. */
+const CUTS_NAME_RE = /[/\\%#|^:([]|\.md/iu;
+/** An address of the web alone, with no text or link beside it. */
+const WEB_ADDRESS_RE = /^https?:\/\/[^\s[\]]+$/iu;
+
+/**
+ * Whether a source over {@link LONGEST_SOURCE}, which nobody looks at, names
+ * no page in any part: it is an address of the web, or one run of plain text
+ * longer than a name.
+ */
+function namesNothing(source: string, formOf: (path: string, linked: boolean) => boolean): boolean {
+  const text = trimmed(source, WRAPPING_RE);
+  if (WEB_ADDRESS_RE.test(text)) return true;
+  return text.length > LONGEST_SOURCE && !CUTS_NAME_RE.test(text) && !formOf(text, false);
+}
+
+/** `text` without the characters `of` at its ends; one step for each of them. */
+function trimmed(text: string, of: RegExp): string {
+  let [start, end] = [0, text.length];
+  while (start < end && of.test(text[start]!)) start += 1;
+  while (end > start && of.test(text[end - 1]!)) end -= 1;
+  return text.slice(start, end);
+}
+
 /** The addresses that open a file of this machine or a note of a vault. */
 const LOCAL_ADDRESS_RE = /^(?:file|obsidian):\/*/iu;
-/** The quotes, the brackets and the spaces around a name. */
-const WRAPPING_RE = /^[\p{Quotation_Mark}\x60<>\s]+|[\p{Quotation_Mark}\x60<>\s]+$/gu;
+/** The quotes, the brackets and the spaces around an address. */
+const WRAPPING_RE = /[\p{Quotation_Mark}\x60<>\s]/u;
+/** What may stand around a name: spaces, marks and characters nobody sees. */
+const AROUND_NAME_RE = /[\p{P}\p{S}\p{Cf}\s]/u;
 /** What follows the name of a note file: a place, a remark or the closing quote. */
 const AFTER_NOTE_FILE_RE = /\.md(?![\p{L}\p{N}]).*$/isu;
 /** A place after a name without an extension: `: 10`, `(lines 3-5)`. */
 const REMARK_RE = /[:(][^/:()]*\)?$/u;
+/** A number alone beside a word counts something: `call (2)`. */
+const COUNTED_WORD_RE = /^[^/]*\(\s*\d+\s*\)$/u;
+/** Escaped characters, read run by run: one that cannot be read leaves the others. */
+const ESCAPES_RE = /(?:%[0-9a-f]{2})+/giu;
 
 /**
  * The notes a name may stand for when it is read as a person would: out of
- * its quotes and its escapes, without the place after it, and as a path from
- * the folder of the vault wherever that folder is said to lie. One reading for
- * every source; an address of the web names no note.
+ * what stands around it and its escapes, whole and without the place or the
+ * heading after it, and as a path from the folder of the vault wherever that
+ * folder is said to lie. One reading for every source; an address of the web
+ * names no note, and a word before a colon is a label when a path follows it.
  */
 function looseNames(name: string, vaultName: string): ReadonlyArray<string> {
-  let text = name.replace(WRAPPING_RE, "");
+  let text = trimmed(name, WRAPPING_RE);
   if (LOCAL_ADDRESS_RE.test(text)) {
-    const query = /[?&](?:file|path)=([^&#]*)/iu.exec(text);
+    const query = /[?&](?:file|(?:file)?path)=([^&#]*)/iu.exec(text);
     text = query?.[1] ?? text.replace(LOCAL_ADDRESS_RE, "/");
   } else if (ADDRESS_RE.test(text)) {
-    return [];
+    const labelled = text.replace(ADDRESS_RE, "");
+    if (labelled.startsWith("//") || !/[\\/]/u.test(labelled)) return [];
+    text = labelled;
   }
-  let path = posixForm(decoded(text)).replace(AFTER_NOTE_FILE_RE, "");
-  const remark = REMARK_RE.exec(path)?.[0];
-  if (remark !== undefined && /\d/u.test(remark)) path = path.slice(0, -remark.length);
-  path = path
-    .replace(/[#|^].*$/su, "")
-    .replace(WRAPPING_RE, "")
-    .replace(/^\/+|\/+$/gu, "");
-  const folders = path.split("/");
-  const inVault = folders.flatMap((folder, i) =>
-    folder.toLowerCase() === vaultName.toLowerCase() ? [folders.slice(i + 1).join("/")] : [],
-  );
-  return [path, ...inVault].filter((found) => found !== "");
+  const whole = posixForm(text.replace(ESCAPES_RE, decoded));
+  const file = whole.replace(AFTER_NOTE_FILE_RE, "");
+  const remark = COUNTED_WORD_RE.test(file) ? undefined : REMARK_RE.exec(file)?.[0];
+  const placed = remark !== undefined && /\d/u.test(remark) ? file.slice(0, -remark.length) : file;
+  const found = new Set<string>();
+  for (const reading of [whole, file, placed, placed.replace(/[#|^].*$/su, "")]) {
+    // A note may be called what is trimmed here: `plan (v2)`.
+    for (const around of [/[/\s]/u, AROUND_NAME_RE]) {
+      const path = posix.normalize(trimmed(reading, around)).replace(/\.md$/iu, "");
+      const folders = path.split("/");
+      let at = 0;
+      if (path !== ".") found.add(path);
+      for (const folder of folders) {
+        at += folder.length + 1;
+        if (at < path.length && folder.toLowerCase() === vaultName.toLowerCase()) {
+          found.add(path.slice(at));
+        }
+      }
+    }
+  }
+  return [...found];
 }
 
 /** What one look at a name in the vault found. */
@@ -628,7 +678,7 @@ function notesByName(vault: string): (name: string) => ReadonlyArray<string> {
   return (name) => {
     if (index === undefined) {
       index = new Map();
-      for (const path of listVaultNotePaths(vault)) {
+      for (const path of listVaultNotePaths(vault, { skipFiles: [] })) {
         const rel = posixRel(path);
         const stem = key(posix.basename(rel).replace(/\.md$/iu, ""));
         const held = index.get(stem);
@@ -636,9 +686,9 @@ function notesByName(vault: string): (name: string) => ReadonlyArray<string> {
         else held.push(rel);
       }
     }
+    const held = index.get(key(name.slice(name.lastIndexOf("/") + 1))) ?? [];
+    if (held.length === 0 || !name.includes("/")) return held;
     const asked = key(name);
-    const held = index.get(posix.basename(asked)) ?? [];
-    if (!asked.includes("/")) return held;
     return held.filter((rel) => `/${key(rel)}`.endsWith(`/${asked}.md`));
   };
 }

@@ -291,6 +291,25 @@ export function quotedNotesReadable(
   );
 }
 
+/**
+ * The visibility tokens that say whether the page at `path` may be sent to a
+ * model outside this machine, or `null` when it may not be told: the page
+ * cannot be read, or it quotes a note a remote caller may not read. The tokens
+ * fold in an informal privacy marker's reservation (`graph/privacy-markers.ts`),
+ * so a marker-only page, which has no caller-scope token at all, is withheld
+ * like a formal one.
+ */
+export function sendableVisibility(
+  vault: string | null,
+  path: string,
+  cache: FrontmatterCache,
+): ReadonlyArray<string> | null {
+  const entry = readCachedFrontmatterEntry(cache, vault, path);
+  if (entry.unreadable) return null;
+  if (!quotedNotesReadable(vault, entry.meta, TRANSPORT_REACH.remote, cache)) return null;
+  return remoteDenyVisibilityTokens(entry.meta);
+}
+
 /** The notes of a vault by the `id:` they declare, read once per call (one cache) and vault. */
 const DECLARED_IDS = new WeakMap<
   FrontmatterCache,

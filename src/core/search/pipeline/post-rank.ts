@@ -20,7 +20,6 @@ import type { SearchReadOperations } from "./request.ts";
 import { applyRelationPolarityPhase } from "../graph-phases.ts";
 import { clamp01 } from "../../math.ts";
 import { isVisible, pageVisibility } from "../../graph/visibility.ts";
-import { remoteDenyVisibilityTokens } from "../../graph/privacy-markers.ts";
 import { SUPERSEDED_BY_RELATION } from "../../graph/relation-vocab.ts";
 import {
   couplingVerdict,
@@ -52,7 +51,7 @@ import {
   type FrontmatterCache,
 } from "../result-filters.ts";
 import { applyStructuredExclusions } from "../structured-lanes.ts";
-import { isPathOwnerVisible } from "../../sources/provenance/reach-read.ts";
+import { isPathOwnerVisible, sendableVisibility } from "../../sources/provenance/reach-read.ts";
 import type { HydratedChunk } from "../store/chunks.ts";
 import { noteDegradation, type RetrievalDegradationSink } from "../retrieval-trail.ts";
 import { RETRIEVAL_DEGRADATION } from "../vocabulary.ts";
@@ -568,14 +567,8 @@ export async function applyPostRankPhases(input: PostRankInput): Promise<PostRan
         });
       },
       // Decision-model kind only: a candidate leaves the machine only when
-      // its page's visibility resolves and does not carry `private`. The
-      // tokens fold in an informal privacy marker's reservation
-      // (graph/privacy-markers.ts), so a marker-only page - which resolves
-      // to no caller-scope token at all - is withheld like a formal one.
-      resolveVisibility: (path) => {
-        const entry = readCachedFrontmatterEntry(frontmatterCache, config.vault, path);
-        return entry.unreadable ? null : remoteDenyVisibilityTokens(entry.meta);
-      },
+      // its page's visibility resolves and does not carry `private`.
+      resolveVisibility: (path) => sendableVisibility(config.vault, path, frontmatterCache),
       // The index keeps a page's text whole, and a long `<private>` region
       // can be split across chunks, so the page's own regions are read to
       // tell whether a chunk carries part of one. Unreadable: null, withheld.

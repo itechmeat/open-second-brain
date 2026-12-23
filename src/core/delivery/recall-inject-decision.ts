@@ -37,9 +37,8 @@ import type { DecisionProvider, DecisionResponse } from "../decision-model/contr
 import { RECALL_INJECT_QUESTIONS } from "../decision-model/questions.ts";
 import { runDecision } from "../decision-model/run.ts";
 import { buildCandidateState, mayLeaveMachine } from "../decision-model/state.ts";
-import { remoteDenyVisibilityTokens } from "../graph/privacy-markers.ts";
 import { privateRegionTexts, stripPrivateRegions } from "../redactor.ts";
-import { readCachedFrontmatterEntry } from "../sources/provenance/reach-read.ts";
+import { sendableVisibility } from "../sources/provenance/reach-read.ts";
 import type { FrontmatterCache } from "../sources/provenance/reach-read.ts";
 import { LOCAL_ORIGIN } from "../paths/index.ts";
 import {
@@ -99,12 +98,7 @@ function defaultResolvePage(
   const cache: FrontmatterCache = new Map();
   return (note) => {
     if (!isActiveVaultNote(note)) return { visibility: null, privateRegions: null };
-    const entry = readCachedFrontmatterEntry(cache, vault, note.path);
-    // The tokens fold in an informal privacy marker's reservation
-    // (graph/privacy-markers.ts): a marker-only note resolves to no
-    // caller-scope token at all, and without the fold `mayLeaveMachine`
-    // would read it as public and send it.
-    const visibility = entry.unreadable ? null : remoteDenyVisibilityTokens(entry.meta);
+    const visibility = sendableVisibility(vault, note.path, cache);
     if (!mayLeaveMachine(visibility)) return { visibility, privateRegions: null };
     let privateRegions: ReadonlyArray<string> | null;
     try {
