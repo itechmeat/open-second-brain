@@ -30,9 +30,6 @@ const caseOf = (imports: string[], body: string): string =>
     "",
   ].join("\n");
 
-const started = (code: string): string =>
-  caseOf([], `spawn(process.execPath, ["-e", ${JSON.stringify(code)}]);`);
-
 const TREE: Record<string, string> = {
   "src/core/leaf.ts": "export const leaf = 1;\n",
   "tests/helpers/tool.ts": [
@@ -63,8 +60,14 @@ const TREE: Record<string, string> = {
     [],
     'spawn(process.execPath, [join(import.meta.dir, "..", "helpers", "tool.ts")]);',
   ),
-  "tests/core/plain-child.test.ts": started("setTimeout(() => {}, 1000)"),
-  "tests/core/loading-child.test.ts": started('require(process.argv[1] + "/src/core/leaf.ts")'),
+  "tests/core/plain-child.test.ts": caseOf(
+    [],
+    'spawn(process.execPath, ["-e", "setTimeout(() => {}, 1000)"]);',
+  ),
+  "tests/core/loading-child.test.ts": caseOf(
+    [],
+    'spawn(process.execPath, ["-e", "require(process.argv[1] + \\"/src/core/leaf.ts\\")"]);',
+  ),
   "tests/core/preload-child.test.ts": caseOf(
     [],
     'spawn(process.execPath, ["--preload", join(import.meta.dir, "..", "..", "src", "core", "loads-leaf.ts"), "-e", "0"]);',
