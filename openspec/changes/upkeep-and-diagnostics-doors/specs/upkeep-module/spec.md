@@ -46,7 +46,7 @@ The door `src/core/upkeep/index.ts` SHALL export the value `openUpkeep` and type
 
 ### Requirement: Host values come from the caller
 
-The configuration path, the platform folders, the device, the agent and the served vault SHALL arrive from the caller. No file of the module SHALL import a value of a host file, start a program, or read the environment, the home folder or the working directory of the process. No function SHALL fall back to a default configuration when its caller gave none; the value SHALL be required.
+The configuration path, the platform folders, the device, the agent and the served vault SHALL arrive from the caller. No file of the module SHALL import a value of a host file, start a program, or read the environment, the home folder or the working directory of the process. No function except `isPayloadRemotelyReadable` SHALL fall back to a default configuration; the value SHALL be required.
 
 #### Scenario: The watchdog
 
