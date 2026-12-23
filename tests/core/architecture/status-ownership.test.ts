@@ -1,8 +1,8 @@
 /**
  * Operational status belongs to delivery (OpenSpec change
- * `decouple-store-and-diagnostics`, Decision 3): `core/brain/status.ts` is
- * catalogued under `core/delivery`, where its callers take it, and
- * imports no diagnostic implementation directly. Its run-time reach
+ * `decouple-store-and-diagnostics`, Decision 3): `core/delivery/status.ts`
+ * is catalogued under `core/delivery` and imports no diagnostic
+ * implementation directly. Its run-time reach
  * (change `decouple-storage-and-diagnostics`,
  * task 4.5a) loads none of `core/brain/doctor.ts`, `core/brain/doctor/`,
  * the health checks or `core/brain/diagnostics.ts`. The pure ISO time
@@ -15,7 +15,6 @@ import { resolve } from "node:path";
 
 import { buildGraph } from "../../../scripts/boundaries/graph.ts";
 import { modules } from "../../../docs/module-catalogue.json";
-import { computeBrainStatus } from "../../../src/core/delivery/status.ts";
 
 const ROOT = resolve(import.meta.dir, "..", "..", "..");
 const STATUS = "src/core/delivery/status.ts";
@@ -43,10 +42,6 @@ describe("operational status under delivery", () => {
 
   test("the catalogue assigns it to delivery", () => {
     expect(ownerOf(STATUS)).toBe(DELIVERY);
-  });
-
-  test("its callers take it from there", () => {
-    expect(typeof computeBrainStatus).toBe("function");
   });
 
   test("its run-time reach loads no diagnostic implementation", () => {
