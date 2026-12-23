@@ -108,7 +108,7 @@ import { migrationCheck } from "./migration-check.ts";
 import { boardCheck } from "./board-check.ts";
 import { storeCheck } from "./store-check.ts";
 import { runStoreSideDoctor, storeSideChecks } from "./store-side-pass.ts";
-import { configuredStore } from "../../store/read/store-entities.ts";
+import { configuredStore, lookAtConfiguredStore } from "../../store/read/store-entities.ts";
 import { withVerifiedOnce } from "../../store/verified-prefixes.ts";
 import { configuredVaultMissing, storeOnlyMode } from "../../store/store-only.ts";
 import { vaultBindingStatus } from "../../vault-adapter/vault-binding.ts";
@@ -386,7 +386,7 @@ function storeOnlyShape(
   vault: string,
   configPath: string | undefined,
 ): "store-only" | "unbound-store" | "none" {
-  if (configuredStore(configPath) === null) return "none";
+  if (lookAtConfiguredStore(configPath) === "absent") return "none";
   const mode = storeOnlyMode({ vault, ...(configPath !== undefined ? { configPath } : {}) });
   if (mode.reason === "device-switched") return "store-only";
   const binding = vaultBindingStatus(vault, configPath !== undefined ? { configPath } : {});
@@ -396,11 +396,11 @@ function storeOnlyShape(
 
 /**
  * The pass of a machine with no vault: the store-side checks when there is
- * a store (`doctor/store-side-pass.ts`), else the absence.
+ * a store (`doctor/store-side-pass.ts`), which name one that does not
+ * open, else the absence.
  */
 function runDoctorWithoutVault(opts: RunDoctorOptions): RunDoctorResult {
-  const store = configuredStore(opts.configPath);
-  if (store !== null) return runStoreSideDoctor(opts);
+  if (lookAtConfiguredStore(opts.configPath) !== "absent") return runStoreSideDoctor(opts);
   let root: string;
   try {
     root = resolveConfiguredStoreRoot(opts.configPath).root;

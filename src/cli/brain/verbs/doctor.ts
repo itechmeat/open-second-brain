@@ -7,6 +7,7 @@ import { join } from "node:path";
 
 import { VaultUnexaminableError } from "../../../core/vault-unexaminable.ts";
 import { runDoctor } from "../../../core/brain/doctor/run.ts";
+import { lookAtConfiguredStore } from "../../../core/store/read/store-entities.ts";
 import { reportSweptFailure, SWEEP_ORIGIN, type SweptPath } from "../../../core/integrity/index.ts";
 import { BRAIN_ARCHIVES_REL } from "../../../core/brain/path-constants.ts";
 import {
@@ -147,8 +148,8 @@ const EMPTY_ARCHIVE_SECTION: ArchiveSection = Object.freeze({
 
 /**
  * The search index the doctor's index checks read, or none when the vault
- * cannot be examined: where the index lives depends on the layout, and the
- * doctor reports the unexaminable vault as its own finding.
+ * cannot be examined or the store does not open: where the index lives
+ * depends on both, and the doctor reports either as its own finding.
  */
 function doctorDbPath(
   vault: string | null,
@@ -166,6 +167,7 @@ function doctorDbPath(
     }).dbPath;
   } catch (err) {
     if (err instanceof VaultUnexaminableError) return undefined;
+    if (lookAtConfiguredStore(config ?? defaultConfigPath()) === "damaged") return undefined;
     throw err;
   }
 }

@@ -18,6 +18,7 @@ import {
   type MaintenanceCollectError,
 } from "../../core/upkeep/maintenance/collect.ts";
 import { runDoctor } from "../../core/brain/doctor/run.ts";
+import { lookAtConfiguredStore } from "../../core/store/read/store-entities.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { annotateEntityAliasIssues } from "../../core/brain/doctor/entity-alias-verdicts.ts";
 import { verdictFields } from "../../core/decision-model/pair-verdict.ts";
@@ -171,6 +172,23 @@ async function toolBrainDoctor(
     return { format, repair: outcome };
   }
 
+  // Where the index lives depends on the store: one that does not open is a
+  // finding of the pass, which then runs without the index checks.
+  const indexPath = (): string | undefined => {
+    const configPath = ctx.configPath ?? defaultConfigPath();
+    try {
+      return resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath,
+        searchOperations,
+      }).dbPath;
+    } catch (err) {
+      if (lookAtConfiguredStore(configPath) === "damaged") return undefined;
+      throw err;
+    }
+  };
   const result = runDoctor(
     vault,
     {
@@ -181,13 +199,7 @@ async function toolBrainDoctor(
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStampReader(processDirsEnv()),
-      dbPath: resolveSearchConfig({
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        vault: vault,
-        configPath: ctx.configPath ?? defaultConfigPath(),
-        searchOperations,
-      }).dbPath,
+      dbPath: indexPath(),
       // Same reason as the CLI verb: a check that reads a config gate must read
       // the config this server was started against, not whatever default
       // discovery would find.
