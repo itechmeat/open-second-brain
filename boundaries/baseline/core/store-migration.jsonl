@@ -1,7 +1,0 @@
-{"rule":"D1","file":"src/core/store-migration/dry-run.ts","target":"src/core/search/brain-store/constants.ts"}
-{"rule":"D1","file":"src/core/store-migration/dry-run.ts","target":"src/core/search/index-estimate.ts"}
-{"rule":"D1","file":"src/core/store-migration/legacy-claims.ts","target":"src/core/search/store-family.ts"}
-{"rule":"D1","file":"src/core/store-migration/legacy-scan.ts","target":"src/core/search/store-family.ts"}
-{"rule":"D1","file":"src/core/store-migration/migration-records.ts","target":"src/core/search/brain-store/record-text.ts"}
-{"rule":"D1","file":"src/core/store-migration/state-migrate.ts","target":"src/core/search/store/writer-lock.ts"}
-{"rule":"D1","file":"src/core/store-migration/surface-map.ts","target":"src/core/search/freshen.ts"}

@@ -38,7 +38,11 @@ import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { makeLegacyVault, type LegacyVaultFixture } from "./fixtures/legacy-vault.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { rollback } from "./fixtures/outcome.ts";
-import { MIGRATION_HOST, OWNER_COPIES } from "../../helpers/store-migration-operations.ts";
+import {
+  MIGRATION_HOST,
+  OWNER_COPIES,
+  SEARCH_READS,
+} from "../../helpers/store-migration-operations.ts";
 import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -67,6 +71,7 @@ function moved(prepare?: (vault: string) => void): {
   const destination = join(legacy.parent, "deep", "destination");
   applyStateMigration(
     planStateMigration({
+      writerLockHeldAt: SEARCH_READS.isWriterLockHeld,
       dirs: migrationSite().dirs,
       vault: legacy.vault,
       destination,
@@ -192,7 +197,14 @@ describe("a state rollback", () => {
     const destination = join(legacy.parent, "destination");
     const there = watched(() => true);
     applyStateMigration(
-      planStateMigration({ dirs: migrationSite().dirs, vault, destination, env: {}, config: {} }),
+      planStateMigration({
+        writerLockHeldAt: SEARCH_READS.isWriterLockHeld,
+        dirs: migrationSite().dirs,
+        vault,
+        destination,
+        env: {},
+        config: {},
+      }),
       {
         ...OWNER_COPIES,
         protectToOwner: there.protect,
@@ -220,6 +232,7 @@ describe("a state rollback", () => {
     const destination = join(legacy.parent, "destination");
     const none = watched((folder) => !folder.endsWith("secrets"));
     const plan = planStateMigration({
+      writerLockHeldAt: SEARCH_READS.isWriterLockHeld,
       dirs: migrationSite().dirs,
       vault,
       destination,
@@ -237,6 +250,7 @@ describe("a state rollback", () => {
     legacy = makeLegacyVault("o2b-restore-paths-");
     const destination = join(legacy.parent, "destination");
     const plan = planStateMigration({
+      writerLockHeldAt: SEARCH_READS.isWriterLockHeld,
       dirs: migrationSite().dirs,
       vault: legacy.vault,
       destination,

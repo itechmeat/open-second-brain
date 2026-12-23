@@ -13,8 +13,9 @@
  *  - `waiting`: a later machine whose store does not hold that cut yet.
  *    Nothing was written; the report names what it waits for.
  *
- * {@link removeLegacy} and {@link rollback} are the `--remove-legacy` and
- * `--rollback` forms (tasks 2.5 and 2.6).
+ * The `--remove-legacy` and `--rollback` forms (tasks 2.5 and 2.6) have
+ * their own entry points, `removal-outcome.ts` and `rollback-outcome.ts`,
+ * so neither loads the import.
  */
 
 import { readMigrationGateState } from "../migration-gate.ts";
@@ -29,29 +30,21 @@ import {
   finishInterruptedSwitch,
   MigrationSwitchedError,
   MigrationWaitingError,
-  openMigrationStore,
   runMigration,
   type MigrationOptions,
   type MigrationResult,
 } from "./migrate.ts";
 import {
-  removalOperationsOf,
   requireMigrationHost,
   requireMigrationSite,
-  requireRemovalOperations,
-  requireRollbackOperations,
-  rollbackOperationsOf,
   type DeviceConfigWrite,
-  type RemovalOperations,
-  type RollbackOperations,
 } from "./migration-host.ts";
-import { removeLegacyTree, type RemovalResult } from "./removal.ts";
 
 export { MigrationSwitchedError } from "./migrate.ts";
-import { rollbackMigration, type RollbackHooks, type RollbackResult } from "./rollback.ts";
 import { importLateLegacyWrites, type TransitionResult } from "./transition.ts";
 import { cohortStatus, legacyEvidenceInput, type DeviceEvidenceDate } from "./cohort-status.ts";
-import type { MigrationSite, StatePlace } from "./place.ts";
+import { openMigrationStore } from "./open-store.ts";
+import type { StatePlace } from "./place.ts";
 
 /**
  * What the transition did with a vault configured after this machine
@@ -225,54 +218,4 @@ function rollbackMayHoldGate(at: StatePlace): boolean {
   const gate = readMigrationGateState(at.dirs);
   if (gate.kind === "unreadable") return true;
   return gate.kind === "held" && gate.gate.run_id.startsWith(ROLLBACK_RUN_PREFIX);
-}
-
-/** `--remove-legacy [--force]`: move the legacy tree out of the vault when the cohort allows. */
-export function removeLegacy(
-  vault: string,
-  options: RemovalOperations & {
-    readonly at: MigrationSite;
-    readonly agent?: string;
-    readonly force?: boolean;
-    /** This machine's wall clock (the silence rule's cap and the archive's date). */
-    readonly now?: Date;
-  },
-): RemovalResult {
-  // Refused before the store is opened: opening it may already write.
-  requireRemovalOperations(options);
-  requireMigrationSite(options.at, "the removal of the legacy tree");
-  const store = openMigrationStore(vault, options.at);
-  const agent = options.agent ?? options.at.agent();
-  return removeLegacyTree(vault, store, {
-    at: options.at,
-    agent,
-    ...removalOperationsOf(options),
-    ...(options.force ? { force: true } : {}),
-    ...(options.now !== undefined ? { now: options.now } : {}),
-  });
-}
-
-/** `--rollback`: take this machine back to the legacy layout. */
-export function rollback(
-  vault: string,
-  options: RollbackOperations & {
-    readonly at: MigrationSite;
-    readonly agent?: string;
-    readonly hooks?: RollbackHooks;
-    /** Entries a per-item map holds in memory before it moves to disk (`MigrationOptions.spillAt`). */
-    readonly spillAt?: number;
-  },
-): RollbackResult {
-  // Refused before the store is opened: opening it may already write.
-  requireRollbackOperations(options);
-  requireMigrationSite(options.at, "the rollback");
-  const store = openMigrationStore(vault, options.at);
-  const agent = options.agent ?? options.at.agent();
-  return rollbackMigration(vault, store, {
-    at: options.at,
-    agent,
-    ...rollbackOperationsOf(options),
-    ...(options.hooks ? { hooks: options.hooks } : {}),
-    ...(options.spillAt !== undefined ? { spillAt: options.spillAt } : {}),
-  });
 }

@@ -3,6 +3,7 @@
  * line composes them, built once for the tests that call it directly.
  */
 
+import { openSearch } from "../../src/core/search/index.ts";
 import { ownerCopies } from "../../src/cli/helpers.ts";
 import {
   removalOperations,
@@ -18,3 +19,6 @@ export const OWNER_COPIES = await ownerCopies();
 
 /** What a rollback and a removal take together. */
 export const UNDO_OPERATIONS = { ...(await rollbackOperations()), ...(await removalOperations()) };
+
+/** What the dry run of the migration and the plan of a state move read of search. */
+export const SEARCH_READS = await openSearch().migrationReads();

@@ -20,30 +20,16 @@ import { linkSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync
 import { dirname, join } from "node:path";
 
 import { appendMetric } from "../audit/metrics.ts";
+import { FRESHEN_CLAIM_FILE, FRESHEN_PENDING_FILE } from "../brain/path-constants.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { type LockCreateOutcome, tryCreateLockFile } from "../fs-lock.ts";
 import { isWriterLockHeld } from "./store/writer-lock.ts";
 import type { ResolvedSearchConfig } from "./types.ts";
 
-/** The claim a reader takes before it starts a run; the child releases it. */
-export const FRESHEN_CLAIM_FILE = "freshen.claim";
+export { FRESHEN_CLAIM_FILE, FRESHEN_PENDING_FILE } from "../brain/path-constants.ts";
 
 /** The child's outcome, failure streak and backoff. */
 export const FRESHEN_STATE_FILE = "freshen-state.json";
-
-/**
- * The pending-write marker a forced refresh claim leaves when a run is
- * already in flight (`freshen-pending.json`, beside the state file) -
- * the claim held, or the index writer lock probed held, which is the
- * same run mid-pass. The claim's exclusivity means exactly one run is in flight, and
- * that run may have scanned past the write before it landed - its stamp
- * cannot prove it saw the write, and until the next interval its
- * freshness suppresses freshen-on-read. The marker is the queue: the
- * child reads it before releasing the claim and runs one bounded extra
- * incremental pass when the marker is newer than its scan start. See
- * {@link settleFreshenPending}.
- */
-export const FRESHEN_PENDING_FILE = "freshen-pending.json";
 
 /** A write waiting for a pass that can provably cover it. */
 export interface FreshenPending {

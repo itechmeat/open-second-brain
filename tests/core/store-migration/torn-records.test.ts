@@ -32,7 +32,7 @@ import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { legacyArchivePath } from "../../../src/core/store/legacy-kept.ts";
 import { exportRecords } from "../../../src/core/store-migration/exporters.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
-import { rollback as realRollback } from "../../../src/core/store-migration/outcome.ts";
+import { rollback as realRollback } from "../../../src/core/store-migration/rollback-outcome.ts";
 import { RollbackRefusedError } from "../../../src/core/store-migration/rollback.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { createSnapshot } from "../../../src/core/snapshots/snapshot.ts";

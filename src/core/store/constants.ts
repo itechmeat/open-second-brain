@@ -177,6 +177,9 @@ export const AUTHORITY_FIELD = "authority";
  */
 export const VAULT_ID_FIELD = "vault_id";
 
+/** The body field an imported record names its legacy item in. */
+export const MIGRATED_FIELD = "migrated";
+
 /**
  * The field of a preference or signal record carrying the caller-supplied
  * expiration (`../brain/expiration.ts` reads and judges it). A persisted

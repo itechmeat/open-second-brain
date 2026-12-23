@@ -152,7 +152,7 @@ export type Locator =
       /**
        * `path` is a search index store file, and the locator also reads
        * every file the store layer keeps beside it (`isStoreFamilyEntry`,
-       * `search/store-family.ts`: the parked `.bak` and `.old`, the
+       * `sqlite-file-set.ts`: the parked `.bak` and `.old`, the
        * `.new` staging, the restore's staged store, each with its journals).
        */
       readonly family?: true;

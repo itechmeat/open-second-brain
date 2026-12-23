@@ -145,12 +145,18 @@ async function cmdStateMigrate(argv: ReadonlyArray<string>): Promise<number> {
 
   let plan: MigrationPlan;
   try {
+    const { isWriterLockHeld } = await (
+      await import("../core/search/index.ts")
+    )
+      .openSearch()
+      .migrationReads();
     plan = planStateMigration({
       vault,
       destination,
       env: process.env,
       config: discoverConfig(configPath).data,
       dirs: processDirsEnv(),
+      writerLockHeldAt: isWriterLockHeld,
     });
   } catch (exc) {
     process.stderr.write(`error: state migrate could not plan: ${(exc as Error).message}\n`);

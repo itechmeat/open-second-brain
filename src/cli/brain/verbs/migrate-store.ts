@@ -175,8 +175,14 @@ export async function cmdBrainMigrateStore(argv: string[]): Promise<number> {
 
   let plan: MigrationDryRun;
   try {
+    const search = await (
+      await import("../../../core/search/index.ts")
+    )
+      .openSearch()
+      .migrationReads();
     plan = planMigrationDryRun(vault, {
       preferenceText: await openRules().preferenceText(),
+      search,
     });
   } catch (exc) {
     return failWith("plan the brain store migration", exc);

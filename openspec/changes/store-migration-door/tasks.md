@@ -95,8 +95,8 @@ Each of 3.2 to 3.5 begins with the failing rows of G7 for its port, one for each
 ## 7. The door and its consumers (design Decision 7)
 
 - [ ] 7.1 Repeat 0.3 and 0.4 on the merged base of part 2.
-- [ ] 7.2 Move the names of search (Decision 3) with the row of the storage inventory, and add its read group `migrationReads` with its type. The direction list is empty.
-- [ ] 7.3 Split `outcome.ts` by operation. The reports stay equal.
+- [x] 7.2 Move the names of search (Decision 3) with the row of the storage inventory, and add its read group `migrationReads` with its type. The direction list is empty.
+- [x] 7.3 Split `outcome.ts` by operation. The reports stay equal.
 - [ ] 7.4 Write the door test, then `open.ts` and `index.ts`. The closure has two files.
 - [ ] 7.5 Convert the consumers in the order of the group table; `auto-render.ts` takes `runAutoTransition` as a member. After each group trace every point that reaches it. Compensate, or keep the edge and record its reason and disposition.
 - [ ] 7.6 Write the test that a write command loads no file after its operation begins. Teach the opener recogniser the new opener.

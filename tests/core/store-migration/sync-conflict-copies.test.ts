@@ -46,7 +46,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
-import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
+import { MIGRATION_HOST, SEARCH_READS } from "../../helpers/store-migration-operations.ts";
 import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -114,6 +114,7 @@ describe("the dry run", () => {
     bench.fx.write(bad, `${JSON.stringify(ROW_SHARED)}\n{not json\n`);
     const plan = planMigrationDryRun(bench.vault, {
       preferenceText: MIGRATION_HOST.preferenceText,
+      search: SEARCH_READS,
     });
     expect(plan.unparseable).toContainEqual(expect.objectContaining({ path: bad, line: 2 }));
     const result = runMigration(bench.vault, FAST);
@@ -125,6 +126,7 @@ describe("the dry run", () => {
     bench = plantedBench();
     const plan = planMigrationDryRun(bench.vault, {
       preferenceText: MIGRATION_HOST.preferenceText,
+      search: SEARCH_READS,
     });
     expect(plan.unmapped).toEqual([]);
     expect(plan.ok).toBe(true);
@@ -179,6 +181,7 @@ describe("the dry run", () => {
 
     const plan = planMigrationDryRun(bench.vault, {
       preferenceText: MIGRATION_HOST.preferenceText,
+      search: SEARCH_READS,
     });
 
     expect(plan.ok).toBe(true);
@@ -202,6 +205,7 @@ describe("the dry run", () => {
 
     const plan = planMigrationDryRun(bench.vault, {
       preferenceText: MIGRATION_HOST.preferenceText,
+      search: SEARCH_READS,
     });
 
     const entry = plan.sync_copies.in_folders?.find((c) => c.path === copy);
@@ -219,6 +223,7 @@ describe("the dry run", () => {
     bench.fx.write("Brain/log/notes.sync-conflict-20261028-211616-QFQZVF3.txt", "by hand\n");
     const plan = planMigrationDryRun(bench.vault, {
       preferenceText: MIGRATION_HOST.preferenceText,
+      search: SEARCH_READS,
     });
     expect(plan.ok).toBe(false);
     expect(plan.unmapped.map((u) => u.path)).toEqual([
@@ -304,6 +309,7 @@ describe("the migration", () => {
     bench.fx.write(twice, jsonlOf(ROW_TWICE, ROW_TWICE));
     const plan = planMigrationDryRun(bench.vault, {
       preferenceText: MIGRATION_HOST.preferenceText,
+      search: SEARCH_READS,
     });
     const surface = plan.sync_copies.surfaces.find((s) => s.surface === "brain_log")!;
     const result = runMigration(bench.vault, FAST);
@@ -371,6 +377,7 @@ describe("the migration", () => {
     );
     const planned = planMigrationDryRun(bench.vault, {
       preferenceText: MIGRATION_HOST.preferenceText,
+      search: SEARCH_READS,
     }).sync_copies;
     const result = runMigration(bench.vault, FAST);
     expect(result.ok).toBe(true);

@@ -8,7 +8,8 @@
  * refused or the gate's holder is still running.
  */
 
-import { removeLegacy, rollback } from "../../../core/store-migration/outcome.ts";
+import { removeLegacy } from "../../../core/store-migration/removal-outcome.ts";
+import { rollback } from "../../../core/store-migration/rollback-outcome.ts";
 import { forceReleaseGate, MigrationGateBusyError } from "../../../core/store-migration/quiesce.ts";
 import type { SilenceReport } from "../../../core/store-migration/removal.ts";
 import { describeBytes } from "../../../core/store-migration/sizes.ts";

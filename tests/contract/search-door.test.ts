@@ -505,17 +505,7 @@ const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<st
   },
   "start path": {
     "hooks/gap-agenda.ts": ["gaps/gap-loop.ts"],
-    "src/core/snapshots/snapshot.ts": [
-      "store-family.ts",
-      "store/lifecycle.ts",
-      "store/writer-lock.ts",
-    ],
-    "src/core/store-migration/dry-run.ts": ["brain-store/constants.ts", "index-estimate.ts"],
-    "src/core/store-migration/legacy-claims.ts": ["store-family.ts"],
-    "src/core/store-migration/legacy-scan.ts": ["store-family.ts"],
-    "src/core/store-migration/migration-records.ts": ["brain-store/record-text.ts"],
-    "src/core/store-migration/state-migrate.ts": ["store/writer-lock.ts"],
-    "src/core/store-migration/surface-map.ts": ["freshen.ts"],
+    "src/core/snapshots/snapshot.ts": ["store/lifecycle.ts", "store/writer-lock.ts"],
   },
 };
 
@@ -671,23 +661,23 @@ describe("the door of core/search", () => {
     expect(merged).toEqual({ ...focus, ...lines });
   });
 
-  test("the group for the checks of a brain holds its pinned members, each the value its file declares", async () => {
+  test("each read group of a caller holds its pinned members, each the value its file declares", async () => {
     const handle = openSearch() as unknown as Record<string, () => Promise<object>>;
-    const [members] = await Promise.all(
-      Object.keys(SEARCH_READ_GROUPS).map((group) => handle[group]!()),
-    );
-    const byFile = Object.values(SEARCH_READ_GROUPS)[0]!;
-    expect(sorted(Object.keys(members!))).toEqual(sorted(Object.values(byFile).flat()));
-    const modules = (await Promise.all(
-      Object.keys(byFile).map((file) => import(join(REPO, "src", "core", "search", file))),
-    )) as ReadonlyArray<Record<string, unknown>>;
-    for (const [index, names] of Object.values(byFile).entries()) {
-      for (const name of names) {
-        expect(modules[index]![name]).toBeDefined();
-        expect([
-          name,
-          (members as Record<string, unknown>)[name] === modules[index]![name],
-        ]).toEqual([name, true]);
+    for (const [group, byFile] of Object.entries(SEARCH_READ_GROUPS)) {
+      const members = (await handle[group]!()) as Record<string, unknown>;
+      expect([group, sorted(Object.keys(members))]).toEqual([
+        group,
+        sorted(Object.values(byFile).flat()),
+      ]);
+      for (const [file, names] of Object.entries(byFile)) {
+        const module = (await import(join(REPO, "src", "core", "search", file))) as Record<
+          string,
+          unknown
+        >;
+        for (const name of names) {
+          expect(module[name]).toBeDefined();
+          expect([name, members[name] === module[name]]).toEqual([name, true]);
+        }
       }
     }
   });

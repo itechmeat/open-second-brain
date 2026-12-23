@@ -127,7 +127,7 @@ import { readTarMemberNames, type TarMemberName, type TarRead } from "./tar-name
 import { classifyRecoverability, type RecoverabilityVerdict } from "../paths/index.ts";
 import { sha256HexOfFile } from "../integrity/index.ts";
 import { resolveConfiguredIndexPath } from "../store/index-location.ts";
-import { compareKey, foldsCase, isStoreFamilyEntry } from "../search/store-family.ts";
+import { compareKey, foldsCase, isStoreFamilyEntry } from "../sqlite-file-set.ts";
 
 export { isStoreFamilyEntry };
 import {

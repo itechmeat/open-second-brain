@@ -26,7 +26,7 @@ import { basename, dirname, join } from "node:path";
 
 import { atomicWriteFileSync, unlinkWithRetry } from "../fs-atomic.ts";
 import { SearchError } from "./search-error.ts";
-import { STORE_BUILD_PROGRESS_SUFFIX, STORE_BUILD_READER_PREFIX } from "./store-family.ts";
+import { STORE_BUILD_PROGRESS_SUFFIX, STORE_BUILD_READER_PREFIX } from "../sqlite-file-set.ts";
 import { isWriterLockHeld } from "./store/writer-lock.ts";
 
 /** Suffix of the staging file a rebuild builds before the swap. */

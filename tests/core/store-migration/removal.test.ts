@@ -61,7 +61,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
-import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
+import { MIGRATION_HOST, SEARCH_READS } from "../../helpers/store-migration-operations.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -192,6 +192,7 @@ describe("removing the legacy tree", () => {
     // dev-c's shard is 60 days old: off the 30-day roster, still in the cohort.
     const devices = planMigrationDryRun(a.vault, {
       preferenceText: MIGRATION_HOST.preferenceText,
+      search: SEARCH_READS,
     }).devices;
     expect(devices.cohort.map((d) => d.device)).toContain("dev-c");
     expect(devices.roster).not.toContain("dev-c");

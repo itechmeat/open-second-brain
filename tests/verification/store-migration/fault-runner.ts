@@ -23,6 +23,8 @@ const ENTRIES = [
   "tests/verification/store-migration/properties.ts",
   "src/core/store-migration/migrate.ts",
   "src/core/store-migration/outcome.ts",
+  "src/core/store-migration/removal-outcome.ts",
+  "src/core/store-migration/rollback-outcome.ts",
   "src/core/store-migration/rollback.ts",
   "src/core/store-migration/removal.ts",
   "src/core/store-migration/auto-transition.ts",

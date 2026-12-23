@@ -26,8 +26,8 @@
  */
 
 import { requirePreferenceBodies, type PreferenceBodies } from "./destinations.ts";
-import { SEARCHABLE_STORE_STREAMS } from "../search/brain-store/constants.ts";
-import { estimateIndexBuild } from "../search/index-estimate.ts";
+import { requireMembers } from "../paths/index.ts";
+import type { SearchGroupsOf } from "../search/index.ts";
 import { join, relative, sep } from "node:path";
 
 import { DIGEST_ROSTER_WINDOW_DAYS } from "../store/constants.ts";
@@ -196,6 +196,7 @@ function scanEntry(
   families: ReadonlyMap<string, Set<string>>,
   chunk: () => void,
   bodies: PreferenceBodies,
+  searchable: SearchableStreams,
 ): { tally: ScanTally; partitions: PartitionCounts | null; records: number; documents: number } {
   const tally = emptyTally();
   let records = 0;
@@ -212,7 +213,7 @@ function scanEntry(
       partitions[itemPartition(built)] += 1;
       families.get(item.path)?.add(recordsSignature(built));
       records += built.length;
-      if (isSearchableDestination(destination)) documents += built.length;
+      if (isSearchableDestination(destination, searchable)) documents += built.length;
     });
   }
   return { tally, partitions, records, documents };
@@ -229,6 +230,7 @@ function planSyncCopies(
   leftovers: SyncLeftovers,
   families: ReadonlyMap<string, Set<string>>,
   bodies: PreferenceBodies,
+  searchable: SearchableStreams,
   onProblem: (surface: string, problem: ScanTally["problems"][number]) => void,
 ): SyncCopyReport & {
   readonly store_records_imported: number;
@@ -261,7 +263,8 @@ function planSyncCopies(
         mine.push(signature);
         copies.imported(copy);
         storeRecordsImported += built.length;
-        if (isSearchableDestination(destination)) searchableDocumentsImported += built.length;
+        if (isSearchableDestination(destination, searchable))
+          searchableDocumentsImported += built.length;
       });
       for (const signature of mine) family.add(signature);
       for (const problem of tally.problems) onProblem(copy.entry.id, problem);
@@ -279,7 +282,8 @@ function planSyncCopies(
         const built = itemRecords(vault, destination, verdict.item, bodies);
         copies.imported(copy);
         storeRecordsImported += built.length;
-        if (isSearchableDestination(destination)) searchableDocumentsImported += built.length;
+        if (isSearchableDestination(destination, searchable))
+          searchableDocumentsImported += built.length;
       } catch (error) {
         copies.kept(copy, (error as Error).message);
       }
@@ -292,16 +296,43 @@ function planSyncCopies(
   };
 }
 
-function isSearchableDestination(destination: ReturnType<typeof recordDestination>): boolean {
-  return (
-    destination?.to === DESTINATION_KIND.stream &&
-    SEARCHABLE_STORE_STREAMS.has(destination.stream as never)
-  );
+function isSearchableDestination(
+  destination: ReturnType<typeof recordDestination>,
+  searchable: SearchableStreams,
+): boolean {
+  return destination?.to === DESTINATION_KIND.stream && searchable.has(destination.stream as never);
 }
 
-export interface MigrationDryRunOptions {
+/** What the estimate of the index takes from search. */
+export type DryRunSearchReads = Pick<
+  SearchGroupsOf<"migrationReads">,
+  "SEARCHABLE_STORE_STREAMS" | "estimateIndexBuild"
+>;
+
+/** The streams whose records become documents of the index. */
+type SearchableStreams = DryRunSearchReads["SEARCHABLE_STORE_STREAMS"];
+
+/**
+ * What a run reads of the plan before it begins: whether every entry has a
+ * destination, and what it holds. It names nothing about the index, which
+ * only the report for a person estimates.
+ */
+export type MigrationCheck = Pick<
+  MigrationDryRun,
+  "ok" | "unreadable_folders" | "unmapped" | "unparseable" | "totals"
+> & {
+  readonly devices: Pick<MigrationDryRun["devices"], "cohort">;
+  readonly surfaces: ReadonlyArray<Omit<SurfaceReport, "searchable_documents">>;
+};
+
+export interface MigrationCheckOptions {
   /** For the preference pages it would import. */
   readonly preferenceText: PreferenceBodies;
+}
+
+export interface MigrationDryRunOptions extends MigrationCheckOptions {
+  /** For the estimate of the index the switch builds. */
+  readonly search: DryRunSearchReads;
   /** The clock the roster window is measured against; defaults to now. */
   readonly nowMs?: number;
 }
@@ -311,13 +342,47 @@ export function planMigrationDryRun(
   vault: string,
   options: MigrationDryRunOptions,
 ): MigrationDryRun {
-  requirePreferenceBodies(options?.preferenceText, "the dry run of the store migration");
-  // One operation over every legacy row: the privacy judges share their
-  // per-vault work across the rows (`withPrivacyBatch`).
-  return withPrivacyBatch(() => planDryRun(vault, options));
+  requirePreferenceBodies(options?.preferenceText, DRY_RUN);
+  requireMembers(options?.search, ["SEARCHABLE_STORE_STREAMS", "estimateIndexBuild"], DRY_RUN);
+  const { search } = options;
+  const { storeRecords, ...plan } = planned(vault, options, search.SEARCHABLE_STORE_STREAMS);
+  return {
+    ...plan,
+    search_index_estimate: searchIndexEstimate(
+      search,
+      storeRecords + plan.sync_copies.store_records_imported,
+      plan.surfaces.reduce((sum, surface) => sum + surface.searchable_documents, 0) +
+        plan.sync_copies.searchable_documents_imported,
+    ),
+  };
 }
 
-function planDryRun(vault: string, options: MigrationDryRunOptions): MigrationDryRun {
+/** The same plan for a run about to begin, without the estimate of the index. */
+export function checkMigrationPlan(vault: string, options: MigrationCheckOptions): MigrationCheck {
+  requirePreferenceBodies(options?.preferenceText, "the check before the store migration");
+  return planned(vault, options, NOTHING_SEARCHABLE);
+}
+
+const DRY_RUN = "the dry run of the store migration";
+const NOTHING_SEARCHABLE: SearchableStreams = new Set();
+
+type Plan = Omit<MigrationDryRun, "search_index_estimate"> & { readonly storeRecords: number };
+
+function planned(
+  vault: string,
+  options: MigrationCheckOptions & Pick<MigrationDryRunOptions, "nowMs">,
+  searchable: SearchableStreams,
+): Plan {
+  // One operation over every legacy row: the privacy judges share their
+  // per-vault work across the rows (`withPrivacyBatch`).
+  return withPrivacyBatch(() => planOf(vault, options, searchable));
+}
+
+function planOf(
+  vault: string,
+  options: MigrationCheckOptions & Pick<MigrationDryRunOptions, "nowMs">,
+  searchable: SearchableStreams,
+): Plan {
   const nowMs = options.nowMs ?? Date.now();
   const surfaces: SurfaceReport[] = [];
   const unparseable: UnparseableReport[] = [];
@@ -350,6 +415,7 @@ function planDryRun(vault: string, options: MigrationDryRunOptions): MigrationDr
       families,
       chunk,
       options.preferenceText,
+      searchable,
     );
     storeRecords += records;
     for (const [device, seen] of tally.devices) {
@@ -393,6 +459,7 @@ function planDryRun(vault: string, options: MigrationDryRunOptions): MigrationDr
     leftovers,
     families,
     options.preferenceText,
+    searchable,
     (surface, problem) => {
       problems += 1;
       const row = surfaces.find((s) => s.id === surface);
@@ -437,20 +504,17 @@ function planDryRun(vault: string, options: MigrationDryRunOptions): MigrationDr
     unmapped,
     sync_copies: syncCopies,
     totals: { items, unparseable: problems, unmapped: unmapped.length },
-    search_index_estimate: searchIndexEstimate(
-      storeRecords + syncCopies.store_records_imported,
-      surfaces.reduce((sum, surface) => sum + surface.searchable_documents, 0) +
-        syncCopies.searchable_documents_imported,
-    ),
+    storeRecords,
   };
 }
 
 /** The dry run's estimate of the index the switch rebuilds from the store. */
 function searchIndexEstimate(
+  search: DryRunSearchReads,
   storeRecords: number,
   documents: number,
 ): MigrationDryRun["search_index_estimate"] {
-  const estimate = estimateIndexBuild({ storeRecords, documents, noteFiles: null });
+  const estimate = search.estimateIndexBuild({ storeRecords, documents, noteFiles: null });
   return {
     store_records: storeRecords,
     documents,

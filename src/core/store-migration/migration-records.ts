@@ -81,10 +81,10 @@ export const MIGRATION_RECORD_KINDS = Object.freeze([
   LEGACY_TREE_REMOVED_KIND,
 ] as const);
 
-import { MIGRATED_FIELD } from "../search/brain-store/record-text.ts";
+import { MIGRATED_FIELD } from "../store/constants.ts";
 import type { HeldStore } from "./place.ts";
 
-export { MIGRATED_FIELD } from "../search/brain-store/record-text.ts";
+export { MIGRATED_FIELD } from "../store/constants.ts";
 
 /** The body field naming the device whose legacy shard an item came from. */
 export const LEGACY_DEVICE_FIELD = "legacy_device";

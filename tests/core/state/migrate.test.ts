@@ -59,7 +59,7 @@ import {
 import { STATE_SURFACE_ID, STATE_SURFACES } from "../../../src/core/state/surfaces.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
-import { OWNER_COPIES } from "../../helpers/store-migration-operations.ts";
+import { OWNER_COPIES, SEARCH_READS } from "../../helpers/store-migration-operations.ts";
 import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
@@ -110,6 +110,7 @@ function plan(
   extra: Record<string, unknown> = {},
 ): MigrationPlan {
   return planStateMigration({
+    writerLockHeldAt: SEARCH_READS.isWriterLockHeld,
     dirs: migrationSite().dirs,
     vault,
     destination,

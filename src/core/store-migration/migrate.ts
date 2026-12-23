@@ -48,13 +48,8 @@ import { appendRecord } from "../store/appender.ts";
 import { bindVaultToStore } from "../vault-adapter/vault-binding.ts";
 import { cutHash, readPartitionCut } from "../store/state-digest.ts";
 import { deviceSwitchedHere, recordSwitchMarker } from "../store/store-only.ts";
-import { openStore, type StoreHandle } from "../store/store-open.ts";
-import {
-  storeRootForbiddenInVault,
-  partitionDir,
-  StoreRootInsideVaultError,
-  stateDirsOf,
-} from "../store/store-paths.ts";
+import type { StoreHandle } from "../store/store-open.ts";
+import { partitionDir, stateDirsOf } from "../store/store-paths.ts";
 import type { StorePartition } from "../store/constants.ts";
 import {
   archiveSyncCopies,
@@ -88,7 +83,7 @@ import {
   type ConvertHooks,
   type VerificationGap,
 } from "./convert.ts";
-import { planMigrationDryRun } from "./dry-run.ts";
+import { checkMigrationPlan } from "./dry-run.ts";
 import { retainedSyncCopies, type SyncCopyReport } from "./sync-leftovers.ts";
 import { IncrementalReads, saveIncrementalReads } from "./incremental-reads.ts";
 import {
@@ -142,8 +137,11 @@ import {
   type StoreMigrationHost,
 } from "./migration-host.ts";
 import { MissingOperationError, requireMembers, UNCONFIGURED_AGENT_NAME } from "../paths/index.ts";
-import type { GatePlace, MigrationSite, OpenPlace, StatePlace } from "./place.ts";
+import { MigrationRefusedError, openMigrationStore } from "./open-store.ts";
+import type { GatePlace, MigrationSite, StatePlace } from "./place.ts";
 import { FALLBACK_AGENT_NAME } from "../store/constants.ts";
+
+export { MigrationRefusedError, openMigrationStore } from "./open-store.ts";
 
 /** The most passes the final delta pass may take before the run gives up. */
 export const MIGRATION_MAX_PASSES = 20;
@@ -159,11 +157,6 @@ function markedElsewhere(store: StoreHandle, vault: string): string[] {
     .filter((r) => r.device !== store.device && typeof r.body["vault_id"] === "string")
     .map((r) => r.device);
   return [...new Set(devices)].toSorted();
-}
-
-/** A migration that cannot start, with the reason and the remedy. */
-export class MigrationRefusedError extends Error {
-  override readonly name = "MigrationRefusedError";
 }
 
 /**
@@ -355,28 +348,13 @@ function journaledItems(journal: Journal): number {
 }
 
 /** Items the dry run found on the surfaces that become records. */
-function plannedRecordItems(plan: ReturnType<typeof planMigrationDryRun>): number {
+function plannedRecordItems(plan: ReturnType<typeof checkMigrationPlan>): number {
   let n = 0;
   for (const s of plan.surfaces) {
     if (s.partitions !== null)
       n += s.partitions.shared + s.partitions.private + s.partitions["private-when-held"];
   }
   return n;
-}
-
-export function openMigrationStore(vault: string, at: OpenPlace): StoreHandle {
-  requireMembers(at, ["dirs", "storeLocation", "device"], "the store migration");
-  const { root, origin } = at.storeLocation();
-  if (storeRootForbiddenInVault(root, vault, at.dirs.platform)) {
-    throw new StoreRootInsideVaultError(root, vault, origin);
-  }
-  const device = at.device();
-  if (device === "") {
-    throw new MigrationRefusedError(
-      "this machine has no device id; set device_id in the machine config or O2B_DEVICE_ID",
-    );
-  }
-  return openStore({ root, device, dirs: at.dirs });
 }
 
 /** `dir`, or its nearest ancestor that exists (a first run has no device state yet). */
@@ -678,7 +656,7 @@ export function finishInterruptedSwitch(
 /** What {@link runMigration} checks before it takes the gate. */
 interface BeforeGate {
   readonly previous: MigrationState | null;
-  readonly plan: ReturnType<typeof planMigrationDryRun>;
+  readonly plan: ReturnType<typeof checkMigrationPlan>;
   readonly later: boolean;
   readonly ownDone: string | null;
   readonly wait: ReturnType<typeof waitForCut> | null;
@@ -687,7 +665,7 @@ interface BeforeGate {
 function beforeGate(vault: string, store: StoreHandle, options: MigrationOptions): BeforeGate {
   const previous = preflight(store, options);
   const { preferenceText } = requireMigrationHost(options.host);
-  const plan = planMigrationDryRun(vault, { preferenceText });
+  const plan = checkMigrationPlan(vault, { preferenceText });
   if (!plan.ok) {
     if (plan.unreadable_folders.length > 0) {
       throw new MigrationRefusedError(

@@ -27,7 +27,7 @@ import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeFleet } from "./fixtures/fleet.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { rollback } from "./fixtures/outcome.ts";
-import { OWNER_COPIES } from "../../helpers/store-migration-operations.ts";
+import { OWNER_COPIES, SEARCH_READS } from "../../helpers/store-migration-operations.ts";
 import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -85,6 +85,7 @@ describe("large files are copied in steps", () => {
     const at = (root: string) => files.map((rel) => sha256HexOfFile(join(root, ...rel.split("/"))));
     const steps = wholeFileSteps(() => {
       const plan = planStateMigration({
+        writerLockHeldAt: SEARCH_READS.isWriterLockHeld,
         dirs: migrationSite().dirs,
         vault,
         destination,

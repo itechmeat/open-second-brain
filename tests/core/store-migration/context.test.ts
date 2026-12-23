@@ -31,7 +31,8 @@ import {
   misfiledLaneIds,
   repairLaneEntryIds,
 } from "../../../src/core/store-migration/lane-id-repair.ts";
-import { migrateStore, rollback } from "../../../src/core/store-migration/outcome.ts";
+import { migrateStore } from "../../../src/core/store-migration/outcome.ts";
+import { rollback } from "../../../src/core/store-migration/rollback-outcome.ts";
 import type { StoreMigrationHost } from "../../../src/core/store-migration/migration-host.ts";
 import { SELF_HEAL_UPGRADE_OUTCOME } from "../../../src/core/store-migration/upgrade-state.ts";
 import type { MigrationSite } from "../../../src/core/store-migration/place.ts";
@@ -63,6 +64,7 @@ import {
   MIGRATION_HOST,
   OWNER_COPIES,
   UNDO_OPERATIONS,
+  SEARCH_READS,
 } from "../../helpers/store-migration-operations.ts";
 import { digestVaultTree } from "../../helpers/vault-digest.ts";
 import {
@@ -253,6 +255,7 @@ describe("the machine the caller names, not the one of the environment", () => {
     holdMigrationGate(bench.vault, DECOY_RUN, null);
     before = digestVaultTree(decoy, { mtime: true });
     const plan = planStateMigration({
+      writerLockHeldAt: SEARCH_READS.isWriterLockHeld,
       vault: bench.vault,
       destination,
       env: {},

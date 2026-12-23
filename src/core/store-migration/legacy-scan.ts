@@ -14,7 +14,7 @@
 import { lstatSync, readdirSync, readFileSync, type Dirent } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
 
-import { isStoreFamilyEntry } from "../search/store-family.ts";
+import { isStoreFamilyEntry } from "../sqlite-file-set.ts";
 import { checksum, fileStamp, stampInode, type IncrementalReads } from "./incremental-reads.ts";
 
 import { isSyncConflictName, parseShardedName } from "../brain/ledger-shards.ts";
@@ -491,7 +491,7 @@ function scanTreeMatching(locator: Extract<Locator, { shape: "tree" }>, tally: S
 
 /**
  * Count a search index store file and the files its store layer keeps
- * beside it (`search/store-family.ts`) as files and bytes: sized with
+ * beside it (`sqlite-file-set.ts`) as files and bytes: sized with
  * `lstat` only, never read.
  */
 function scanStoreFamily(path: string, tally: ScanTally): void {

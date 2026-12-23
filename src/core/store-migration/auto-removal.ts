@@ -55,8 +55,9 @@ import {
   requireRemovalOperations,
   type RemovalOperations,
 } from "./migration-host.ts";
-import { openMigrationStore, recordOwnSwitchCut } from "./migrate.ts";
-import { removeLegacy } from "./outcome.ts";
+import { recordOwnSwitchCut } from "./migrate.ts";
+import { openMigrationStore } from "./open-store.ts";
+import { removeLegacy } from "./removal-outcome.ts";
 import {
   readRemovalInProgress,
   RemovalJournalError,

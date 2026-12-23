@@ -466,6 +466,17 @@ export interface SearchWeightsGroup
     >,
     Pick<typeof import("./feedback-capture.ts"), "captureRecallFeedback"> {}
 
+/**
+ * The read group of the store migration: the estimate of the index its dry
+ * run prints, the streams that become documents, and whether a writer of an
+ * index is at work before the state of a vault is moved.
+ */
+export interface SearchMigrationReadsGroup
+  extends
+    Pick<typeof import("./brain-store/constants.ts"), "SEARCHABLE_STORE_STREAMS">,
+    Pick<typeof import("./index-estimate.ts"), "estimateIndexBuild">,
+    Pick<typeof import("./store/writer-lock.ts"), "isWriterLockHeld"> {}
+
 /** The diagnostics read group: what the checks of a brain read of the index and the endpoints. */
 export interface SearchDiagnosticsGroup
   extends
@@ -540,6 +551,7 @@ export interface SearchGroups {
   registries: SearchRegistriesGroup;
   weights: SearchWeightsGroup;
   diagnostics: SearchDiagnosticsGroup;
+  migrationReads: SearchMigrationReadsGroup;
 }
 
 /** The name of a group of the search handle. */
@@ -599,6 +611,7 @@ export interface SearchHandle {
   registries(): Promise<SearchRegistriesGroup>;
   weights(): Promise<SearchWeightsGroup>;
   diagnostics(): Promise<SearchDiagnosticsGroup>;
+  migrationReads(): Promise<SearchMigrationReadsGroup>;
   /** Load the named groups together and return their members in one object. */
   groups<K extends SearchGroupName>(...names: ReadonlyArray<K>): Promise<SearchGroupsOf<K>>;
 }
@@ -1231,6 +1244,18 @@ export function openSearch(): SearchHandle {
         LAST_INDEXED_AT_STATE_KEY: storeState.LAST_INDEXED_AT_STATE_KEY,
         withReadonlyIndex: storeState.withReadonlyIndex,
         staleEmbeddings: storeVectors.staleEmbeddings,
+      };
+    },
+    async migrationReads(): Promise<SearchMigrationReadsGroup> {
+      const [constants, indexEstimate, writerLock] = await Promise.all([
+        import("./brain-store/constants.ts"),
+        import("./index-estimate.ts"),
+        import("./store/writer-lock.ts"),
+      ]);
+      return {
+        SEARCHABLE_STORE_STREAMS: constants.SEARCHABLE_STORE_STREAMS,
+        estimateIndexBuild: indexEstimate.estimateIndexBuild,
+        isWriterLockHeld: writerLock.isWriterLockHeld,
       };
     },
     async groups<K extends SearchGroupName>(

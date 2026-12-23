@@ -19,7 +19,7 @@ import {
   StateMigrationError,
 } from "../../../src/core/store-migration/state-migrate.ts";
 import { STATE_SURFACE_ID, STATE_SURFACES } from "../../../src/core/state/surfaces.ts";
-import { OWNER_COPIES } from "../../helpers/store-migration-operations.ts";
+import { OWNER_COPIES, SEARCH_READS } from "../../helpers/store-migration-operations.ts";
 import { digestVaultTree } from "../../helpers/vault-digest.ts";
 import { migrationSite } from "../../helpers/store-migration-site.ts";
 
@@ -45,7 +45,14 @@ function movedVault(): { vault: string; destination: string } {
   const destination = join(tempDir(), "state");
   const { dirs } = migrationSite();
   applyStateMigration(
-    planStateMigration({ dirs, vault, destination, env: {}, config: {} }),
+    planStateMigration({
+      writerLockHeldAt: SEARCH_READS.isWriterLockHeld,
+      dirs,
+      vault,
+      destination,
+      env: {},
+      config: {},
+    }),
     OWNER_COPIES,
     { dirs },
   );

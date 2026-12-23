@@ -92,7 +92,6 @@ import {
   sha256HexOfFile,
 } from "../integrity/index.ts";
 import { shellWord, windowsShellWords } from "../shell-quote.ts";
-import { isWriterLockHeld } from "../search/store/writer-lock.ts";
 import {
   inventoryStateSurfaces,
   ledgerShards,
@@ -258,11 +257,11 @@ export interface MigrationPlanInput extends StateInventoryInput {
    */
   readonly freeBytesAt?: (path: string) => number;
   /**
-   * Whether the search writer lock is held. Injected only by tests - the
-   * product asks `isWriterLockHeld`, and a throw from it is a refusal
-   * rather than a `false`, exactly as that module's contract requires.
+   * Whether the search writer lock is held: `isWriterLockHeld` of search,
+   * and a throw from it is a refusal rather than a `false`, exactly as
+   * that module's contract requires.
    */
-  readonly writerLockHeldAt?: (dbPath: string) => boolean;
+  readonly writerLockHeldAt: (dbPath: string) => boolean;
 }
 
 /**
@@ -273,7 +272,7 @@ export interface MigrationPlanInput extends StateInventoryInput {
  * {@link applyStateMigration} accepts.
  */
 export function planStateMigration(input: MigrationPlanInput): MigrationPlan {
-  requireMembers(input, ["dirs"], "the plan of a state move");
+  requireMembers(input, ["dirs", "writerLockHeldAt"], "the plan of a state move");
   const source = resolve(input.vault);
   const destination = resolve(input.destination);
   // The vault-side paths: `o2b state migrate` moves the tree the vault
@@ -340,7 +339,7 @@ export function planStateMigration(input: MigrationPlanInput): MigrationPlan {
   if (space !== null) refusals.push(space);
   const lock = writerLockRefusal(
     inventory.surfaces.find((s) => s.id === STATE_SURFACE_ID.searchIndex)?.path ?? null,
-    input.writerLockHeldAt ?? isWriterLockHeld,
+    input.writerLockHeldAt,
   );
   if (lock !== null) refusals.push(lock);
 

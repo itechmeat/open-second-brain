@@ -16,7 +16,7 @@ import { runMigration } from "./fixtures/migrate.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeMigrationBench, type MigrationBench } from "./fixtures/migration-env.ts";
 import { removeLegacyTree } from "./fixtures/outcome.ts";
-import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
+import { MIGRATION_HOST, SEARCH_READS } from "../../helpers/store-migration-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -84,6 +84,7 @@ describe("files the product leaves beside a legacy file", () => {
     bench = planted();
     const plan = planMigrationDryRun(bench.vault, {
       preferenceText: MIGRATION_HOST.preferenceText,
+      search: SEARCH_READS,
     });
     expect(plan.unmapped.map((u) => u.path)).toEqual([]);
     expect(plan.ok).toBe(true);
@@ -109,8 +110,10 @@ describe("files the product leaves beside a legacy file", () => {
       bench = makeMigrationBench("o2b-sibling-families-");
       bench.fx.write(rel, "the person's own file\n");
       expect(
-        planMigrationDryRun(bench.vault, { preferenceText: MIGRATION_HOST.preferenceText })
-          .unmapped,
+        planMigrationDryRun(bench.vault, {
+          preferenceText: MIGRATION_HOST.preferenceText,
+          search: SEARCH_READS,
+        }).unmapped,
       ).toEqual([]);
       expect(runMigration(bench.vault, FAST).ok).toBe(true);
       expect(bench.byKey().get(rel)).toHaveLength(1);
@@ -139,6 +142,7 @@ describe("files the product leaves beside a legacy file", () => {
     bench.fx.write(rel, "x\n");
     const plan = planMigrationDryRun(bench.vault, {
       preferenceText: MIGRATION_HOST.preferenceText,
+      search: SEARCH_READS,
     });
     expect(plan.unmapped.map((u) => u.path)).toEqual([rel]);
     expect(plan.ok).toBe(false);

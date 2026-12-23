@@ -37,7 +37,7 @@ import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { makeLegacyVault, type LegacyVaultFixture } from "./fixtures/legacy-vault.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { rollback } from "./fixtures/outcome.ts";
-import { OWNER_COPIES } from "../../helpers/store-migration-operations.ts";
+import { OWNER_COPIES, SEARCH_READS } from "../../helpers/store-migration-operations.ts";
 import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -316,6 +316,7 @@ describe("a copy the disk cut part way", () => {
     const destination = join(legacy.parent, "destination");
     applyStateMigration(
       planStateMigration({
+        writerLockHeldAt: SEARCH_READS.isWriterLockHeld,
         dirs: migrationSite().dirs,
         vault: legacy.vault,
         destination,

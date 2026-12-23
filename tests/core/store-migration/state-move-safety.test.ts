@@ -36,7 +36,7 @@ import {
   StateMigrationError,
   type MigrationPlan,
 } from "../../../src/core/store-migration/state-migrate.ts";
-import { OWNER_COPIES } from "../../helpers/store-migration-operations.ts";
+import { OWNER_COPIES, SEARCH_READS } from "../../helpers/store-migration-operations.ts";
 import { STATE_SURFACES } from "../../../src/core/state/surfaces.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
 import { migrationSite } from "../../helpers/store-migration-site.ts";
@@ -63,7 +63,14 @@ function seed(): { vault: string; dest: string } {
 }
 
 const plan = (vault: string, destination: string, config = {}): MigrationPlan =>
-  planStateMigration({ dirs: migrationSite().dirs, vault, destination, env: {}, config });
+  planStateMigration({
+    writerLockHeldAt: SEARCH_READS.isWriterLockHeld,
+    dirs: migrationSite().dirs,
+    vault,
+    destination,
+    env: {},
+    config,
+  });
 
 function moved(): { vault: string; dest: string } {
   const at = seed();

@@ -10,13 +10,19 @@ import { join } from "node:path";
 
 import { runAutoStoreMigration } from "../../../src/core/store-migration/auto-worker.ts";
 import { runAutoLegacyRemoval } from "../../../src/core/store-migration/auto-removal.ts";
-import { migrateStore, removeLegacy, rollback } from "../../../src/core/store-migration/outcome.ts";
+import { migrateStore } from "../../../src/core/store-migration/outcome.ts";
+import { removeLegacy } from "../../../src/core/store-migration/removal-outcome.ts";
+import { rollback } from "../../../src/core/store-migration/rollback-outcome.ts";
 import { importBrainSettings } from "../../../src/core/store-migration/brain-settings.ts";
 import {
   applyStateMigration,
   applyStateRollback,
+  planStateMigration,
 } from "../../../src/core/store-migration/state-migrate.ts";
-import { planMigrationDryRun } from "../../../src/core/store-migration/dry-run.ts";
+import {
+  checkMigrationPlan,
+  planMigrationDryRun,
+} from "../../../src/core/store-migration/dry-run.ts";
 import { updateStoreMigration } from "../../../src/core/store-migration/update-step.ts";
 import { importLateLegacyWrites } from "../../../src/core/store-migration/transition.ts";
 import { takeMigrationBackups } from "../../../src/core/store-migration/backup.ts";
@@ -29,6 +35,7 @@ import { MissingOperationError } from "../../../src/core/paths/index.ts";
 import {
   MIGRATION_HOST,
   OWNER_COPIES,
+  SEARCH_READS,
   UNDO_OPERATIONS,
 } from "../../helpers/store-migration-operations.ts";
 import { migrationSite } from "../../helpers/store-migration-site.ts";
@@ -131,9 +138,15 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     name: "planMigrationDryRun",
+    members: ["preferenceText", "search"],
+    operations: { ...MIGRATION_HOST, search: SEARCH_READS },
+    call: (operations) => planMigrationDryRun(vault, operations as never),
+  },
+  {
+    name: "checkMigrationPlan",
     members: ["preferenceText"],
     operations: MIGRATION_HOST,
-    call: (operations) => planMigrationDryRun(vault, operations),
+    call: (operations) => checkMigrationPlan(vault, operations),
   },
   {
     name: "importLateLegacyWrites",
@@ -182,6 +195,20 @@ const ENTRIES: ReadonlyArray<Entry> = [
     call: (copies) => moveDeviceLocalState(vault, [], join(root, "run"), copies),
   },
   {
+    name: "planStateMigration",
+    members: ["writerLockHeldAt"],
+    operations: { writerLockHeldAt: SEARCH_READS.isWriterLockHeld },
+    call: (operations) =>
+      planStateMigration({
+        ...(operations as unknown as { writerLockHeldAt: () => boolean }),
+        dirs: migrationSite().dirs,
+        vault,
+        destination: join(root, "moved"),
+        env: {},
+        config: {},
+      }),
+  },
+  {
     name: "applyStateMigration",
     members: COPIES,
     operations: OWNER_COPIES,
@@ -201,9 +228,11 @@ const spoken = (member: string): RegExp =>
     ? /owner protection is required/
     : member === "preferenceText"
       ? /requires preferencePageBody, withPreferenceProse from its caller/
-      : member === "settings"
-        ? /the settings import requires/
-        : new RegExp(`requires .*\\b${member}\\b.* from its caller`);
+      : member === "search"
+        ? /requires SEARCHABLE_STORE_STREAMS, estimateIndexBuild from its caller/
+        : member === "settings"
+          ? /the settings import requires/
+          : new RegExp(`requires .*\\b${member}\\b.* from its caller`);
 
 describe("an operation the caller left out", () => {
   for (const { name, members, operations, call } of ENTRIES) {

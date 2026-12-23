@@ -120,7 +120,7 @@ import {
 } from "./auto-state.ts";
 import { readMigrationBackup } from "./backup.ts";
 import { storeNotArrivedText } from "./store-wait.ts";
-import { planMigrationDryRun } from "./dry-run.ts";
+import { checkMigrationPlan } from "./dry-run.ts";
 import {
   checkDisk,
   finishInterruptedSwitch,
@@ -799,7 +799,7 @@ function attemptOnLegacy(
     // The dry run reads the legacy tree alone and writes nothing.
     a.progress("checking what a migration would move");
     hooks?.atStep?.(AUTO_MIGRATION_STEP.dryRun);
-    const plan = planMigrationDryRun(vault, { preferenceText: a.host.preferenceText });
+    const plan = checkMigrationPlan(vault, { preferenceText: a.host.preferenceText });
     if (!plan.ok) {
       const listed = plan.unmapped
         .slice(0, 10)

@@ -73,6 +73,8 @@ import { moveNeverHeld } from "../../helpers/held-partitions.ts";
 
 import * as migrateModule from "../../../src/core/store-migration/migrate.ts";
 import * as outcomeModule from "../../../src/core/store-migration/outcome.ts";
+import { removeLegacy } from "../../../src/core/store-migration/removal-outcome.ts";
+import { rollback } from "../../../src/core/store-migration/rollback-outcome.ts";
 import * as rollbackModule from "../../../src/core/store-migration/rollback.ts";
 import * as removalModule from "../../../src/core/store-migration/removal.ts";
 import * as autoTransitionModule from "../../../src/core/store-migration/auto-transition.ts";
@@ -140,7 +142,7 @@ export function rollbackEntry(
     readonly spillAt?: number;
   } = {},
 ): rollbackModule.RollbackResult {
-  return outcomeModule.rollback(vault, {
+  return rollback(vault, {
     at: migrationSite(configPath),
     ...UNDO_OPERATIONS,
     agent: "t",
@@ -154,7 +156,7 @@ export function removeLegacyEntry(
   configPath: string,
   extra: { readonly force?: boolean; readonly now?: Date } = {},
 ): removalModule.RemovalResult {
-  return outcomeModule.removeLegacy(vault, {
+  return removeLegacy(vault, {
     at: migrationSite(configPath),
     ...UNDO_OPERATIONS,
     agent: "t",

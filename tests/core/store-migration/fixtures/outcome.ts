@@ -1,6 +1,8 @@
 /** Test adapter for the store migration outcome entry, with the host record supplied. */
 import * as auto from "../../../../src/core/store-migration/auto-removal.ts";
 import * as real from "../../../../src/core/store-migration/outcome.ts";
+import * as removal from "../../../../src/core/store-migration/removal-outcome.ts";
+import * as undo from "../../../../src/core/store-migration/rollback-outcome.ts";
 import * as tree from "../../../../src/core/store-migration/removal.ts";
 import type {
   MigrateStoreOutcome,
@@ -18,9 +20,9 @@ export function removeLegacy(
   {
     configPath,
     ...options
-  }: Partial<Parameters<typeof real.removeLegacy>[1]> & { configPath?: string } = {},
-): ReturnType<typeof real.removeLegacy> {
-  return real.removeLegacy(vault, {
+  }: Partial<Parameters<typeof removal.removeLegacy>[1]> & { configPath?: string } = {},
+): ReturnType<typeof removal.removeLegacy> {
+  return removal.removeLegacy(vault, {
     at: migrationSite(configPath),
     ...UNDO_OPERATIONS,
     ...options,
@@ -63,9 +65,9 @@ export function rollback(
   {
     configPath,
     ...options
-  }: Partial<Parameters<typeof real.rollback>[1]> & { configPath?: string } = {},
-): ReturnType<typeof real.rollback> {
-  return real.rollback(vault, { at: migrationSite(configPath), ...UNDO_OPERATIONS, ...options });
+  }: Partial<Parameters<typeof undo.rollback>[1]> & { configPath?: string } = {},
+): ReturnType<typeof undo.rollback> {
+  return undo.rollback(vault, { at: migrationSite(configPath), ...UNDO_OPERATIONS, ...options });
 }
 export type { MigrateStoreOutcome, TransitionSettings };
 export function migrateStore(

@@ -1,13 +1,12 @@
 /**
  * Which files the store migration unit takes past a door, and from whom:
- * only files of search, which has no door yet. A file of a host, of a
- * module the unit may not import, an inner file of a declared module or a
- * forwarding file would be listed under its class. The classes are those of the boundary measurement
+ * none. A file of a host, of a module the unit may not import, an inner
+ * file of a declared module or a forwarding file would be listed under its
+ * class. The classes are those of the boundary measurement
  * (`bun run boundaries:measure -- --module core/store-migration`); this
  * list adds which file of the unit holds each import.
  *
- * The list only shrinks. An edge that is gone leaves the list in the same
- * change; a new one is a finding, never a new line.
+ * The list is empty and stays so: a new edge is a finding, never a line.
  */
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -20,22 +19,12 @@ setDefaultTimeout(60_000);
 
 const UNIT = "core/store-migration";
 const UNIT_ROOT = `src/${UNIT}/`;
-const SEARCH_ROOT = "src/core/search/";
 const ROOT = join(import.meta.dir, "..", "..");
 
 /** By class, the file taken (below `src/core/`) and the files of the unit that take it. */
 type Edges = Record<string, Record<string, string[]>>;
 
-const EDGES: Edges = {
-  search: {
-    "search/brain-store/constants.ts": ["dry-run"],
-    "search/brain-store/record-text.ts": ["migration-records"],
-    "search/freshen.ts": ["surface-map"],
-    "search/index-estimate.ts": ["dry-run"],
-    "search/store-family.ts": ["legacy-claims", "legacy-scan"],
-    "search/store/writer-lock.ts": ["state-migrate"],
-  },
-};
+const EDGES: Edges = {};
 
 function currentEdges(): Edges {
   const measured = measureTree(ROOT);
@@ -50,16 +39,11 @@ function currentEdges(): Edges {
       .map((edge) => edge.from.slice(UNIT_ROOT.length, -".ts".length));
     (out[marker] ??= {})[target.slice("src/core/".length)] = [...new Set(from)].toSorted();
   };
-  for (const { marker, path } of result.listing.markers) {
-    if (!path.startsWith(SEARCH_ROOT)) add(marker, path);
-  }
-  for (const edge of inputs.graph.edges) {
-    if (edge.from.startsWith(UNIT_ROOT) && edge.to.startsWith(SEARCH_ROOT)) add("search", edge.to);
-  }
+  for (const { marker, path } of result.listing.markers) add(marker, path);
   return out;
 }
 
-test("the unit takes no file past a door but the listed ones", () => {
+test("the unit takes no file past a door", () => {
   expect(currentEdges()).toEqual(EDGES);
 });
 

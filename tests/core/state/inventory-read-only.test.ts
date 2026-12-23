@@ -18,6 +18,7 @@ import { switchDevice } from "../brain/fixtures/memory-twins.ts";
 import { digestVaultTree } from "../../helpers/vault-digest.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { migrationSite } from "../../helpers/store-migration-site.ts";
+import { SEARCH_READS } from "../../helpers/store-migration-operations.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -55,6 +56,7 @@ describe("the state migration plan of a switched machine", () => {
     mkdirSync(join(secrets, ".."), { recursive: true });
     writeFileSync(secrets, "{}");
     const plan = planStateMigration({
+      writerLockHeldAt: SEARCH_READS.isWriterLockHeld,
       dirs: migrationSite().dirs,
       vault: env.vault,
       destination: join(env.parent, "elsewhere"),

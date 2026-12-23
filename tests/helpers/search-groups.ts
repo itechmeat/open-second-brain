@@ -135,4 +135,9 @@ export const SEARCH_READ_GROUPS: Readonly<
     "./store/state.ts": ["LAST_INDEXED_AT_STATE_KEY", "withReadonlyIndex"],
     "./store/vectors.ts": ["staleEmbeddings"],
   },
+  migrationReads: {
+    "./brain-store/constants.ts": ["SEARCHABLE_STORE_STREAMS"],
+    "./index-estimate.ts": ["estimateIndexBuild"],
+    "./store/writer-lock.ts": ["isWriterLockHeld"],
+  },
 };
