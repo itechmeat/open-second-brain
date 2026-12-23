@@ -20,6 +20,8 @@ import { join } from "node:path";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { type AppendInput, appendRecord } from "../../src/core/store/appender.ts";
 import type { StoreStream } from "../../src/core/store/constants.ts";
+import { lanePlaceOf } from "../../src/core/store/lane-paths.ts";
+import { LANE_ENTRY_KIND } from "../../src/core/store/lane-records.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import {
@@ -55,7 +57,51 @@ const TOOLS: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
   ["brain_trigger", { operation: "scan" }],
   ["brain_dream_owner", {}],
   ["brain_attestations", { operation: "list" }],
+  ["brain_context", {}],
 ];
+
+/** An observation in `shared` whose session no record knows. */
+function appendOrphan(f: DreamReplayFixture): void {
+  const id = "sig-orphan";
+  appendRecord(openStore({ root: f.storeRoot, device: "dev-a" }), {
+    partition: "shared",
+    stream: "events",
+    kind: "signal",
+    agent: "o2b",
+    body: {
+      id,
+      path: `Brain/inbox/${id}.md`,
+      frontmatter: {
+        kind: "brain-signal",
+        id,
+        created_at: `${new Date().toISOString().slice(0, 19)}Z`,
+        topic: "t",
+        tags: [],
+        signal: "positive",
+        agent: "tester",
+        principle: "Do t.",
+        session_ref: "session:sess-gone#turn-1",
+      },
+      raw: "small",
+      staged: false,
+    },
+  } as AppendInput);
+}
+
+function appendStandingRules(f: DreamReplayFixture): void {
+  appendRecord(openStore({ root: f.storeRoot, device: "dev-a" }), {
+    partition: "shared",
+    stream: "events",
+    kind: LANE_ENTRY_KIND,
+    agent: "o2b",
+    body: {
+      authority: "human",
+      ...lanePlaceOf("standing-rules.md")!,
+      fields: {},
+      text: "Never force-push to main.\n",
+    },
+  } as AppendInput);
+}
 
 function append(f: DreamReplayFixture, stream: StoreStream, n: number, big = false): void {
   const id = `sig-${stream}-${n}`;
@@ -155,3 +201,56 @@ describe("a private shard that cannot be read is told of at local reach alone", 
     }
   }
 });
+
+test("an observation whose session is gone is told of at local reach alone, damage or not", async () => {
+  fx = makeDreamReplayFixture();
+  append(fx, "events", 1);
+  appendOrphan(fx);
+  const doctor = async (local = false) => (await answers(fx!, fx!.vault, local))[0];
+  expect(await doctor(true)).toContain("orphan-session-ref");
+  expect(await doctor()).not.toContain("orphan-session");
+  for (const shard of privateShards(fx)) rmSync(shard);
+  expect(await doctor()).not.toContain("orphan-session");
+});
+
+test("standing rules the shared partition holds fail to read without a cause while a private shard is gone", async () => {
+  fx = makeDreamReplayFixture();
+  append(fx, "events", 1);
+  appendStandingRules(fx);
+  const { configPath, vault } = fx;
+  const context = async (local = false): Promise<string> => {
+    const server = new MCPServer(
+      { vault, configPath },
+      local ? { reach: TRANSPORT_REACH.local } : {},
+    );
+    return JSON.stringify(await server.callTool("brain_context", {}));
+  };
+  expect(await context()).toContain("Never force-push");
+  for (const shard of privateShards(fx)) rmSync(shard);
+  const remote = await context();
+  expect(remote).toContain("UNAVAILABLE: Brain/standing-rules.md");
+  expect(remote).not.toMatch(/brain store|private/);
+  expect(await context(true)).toContain("Never force-push");
+});
+
+test.skipIf(CHMOD_CANNOT_DENY)(
+  "a write that fails on a private shard names no file of it below local reach",
+  async () => {
+    fx = makeDreamReplayFixture();
+    const { configPath, vault } = fx;
+    const run = (local = false): Promise<string> =>
+      new MCPServer({ vault, configPath }, local ? { reach: TRANSPORT_REACH.local } : {})
+        .callTool("brain_watchdog", {})
+        .then(
+          (answer) => JSON.stringify(answer),
+          (error: Error) => error.message,
+        );
+    append(fx, "ledgers", 1);
+    await run();
+    for (const shard of privateShards(fx)) chmodSync(shard, 0);
+    const remote = await run();
+    expect(remote).toContain("the brain store write failed. Run `o2b brain doctor`");
+    expect(remote).not.toMatch(/private|ledger|dev-a|jsonl/);
+    expect(await run(true)).toContain("private/ledgers/");
+  },
+);

@@ -7,7 +7,8 @@
  *  - `content-repairs` (one line): the last pass, how many targets this
  *    release changed here, and any rule that is off;
  *  - `content-repairs-failing` (warning): a rule that failed and waits in
- *    its back-off, with its error (at local reach alone);
+ *    its back-off, with its error. At local reach alone: the back-off does
+ *    not record which partition the rule failed on;
  *  - `store-requirement-update` (warning): this version must not write a
  *    record kind a newer version reserved; update this machine;
  *  - `store-requirement-ignored` (warning): a requirement record the
@@ -61,15 +62,15 @@ export const repairsCheck: StoreSideDoctorCheck = {
       });
     }
     const now = ctx.now.getTime();
-    for (const [rule, b] of [...readBackoffs(dir)].toSorted(([a], [z]) => (a < z ? -1 : 1))) {
+    // A rule may have failed on a record of the `private` partition alone.
+    const backoffs = withholdsPrivate(ctx) ? [] : [...readBackoffs(dir)];
+    for (const [rule, b] of backoffs.toSorted(([a], [z]) => (a < z ? -1 : 1))) {
       if (b.until <= now) continue;
-      // The error a rule ended with may name what it read in the `private` partition.
-      const why = withholdsPrivate(ctx) ? "" : ` (${b.error})`;
       out.issues.push({
         severity: "warning",
         code: CONTENT_REPAIRS_FAILING_CODE,
         message:
-          `content repair ${rule} failed ${b.failures} time(s) in a row${why}; it runs again ` +
+          `content repair ${rule} failed ${b.failures} time(s) in a row (${b.error}); it runs again ` +
           `after ${new Date(b.until).toISOString()}, and the other rules go on`,
       });
     }

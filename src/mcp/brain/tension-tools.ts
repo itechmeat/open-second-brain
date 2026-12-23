@@ -21,6 +21,8 @@ import { callerEnv } from "../../core/runtime/connection-context.ts";
  * core tensions module so the on-disk shape cannot drift.
  */
 
+import { join } from "node:path";
+
 import { verdictFields } from "../../core/decision-model/pair-verdict.ts";
 import { posixRel, vaultRelative } from "../../core/path-safety.ts";
 import { MCPError } from "../protocol.ts";
@@ -34,7 +36,7 @@ import {
   type ToolDefinition,
   openRulePolicy,
 } from "../tool-contract.ts";
-import { parseFrontmatter } from "../../core/vault.ts";
+import { listVaultNotePaths, parseFrontmatter } from "../../core/vault.ts";
 import { isBrainArtifactId } from "../../core/brain/wikilink.ts";
 import { coerceBool, coerceStr, unknownOperationError } from "../coerce.ts";
 import {
@@ -88,30 +90,42 @@ async function tensionNotes() {
  * quotes back. Below local reach a note that cannot be found does too
  * ({@link sourceShown}).
  *
- * A subject is named by its path, or by the `id:` its note declares. The
- * second kind is looked up in one walk over the note folders, made only
- * when a tension carries such an id: below local reach it is shown when a
- * note the caller may read declares it and no other note does.
+ * A subject is named by its path, or by the `id:` its note declares,
+ * whatever form that id has. The second kind is looked up in one walk over
+ * the note folders, made only when a tension carries such an id: below
+ * local reach it is shown when a note the caller may read declares it and
+ * no other note does. An id those folders do not declare is looked up once
+ * more over the whole vault, since the folders may have been changed after
+ * the detection.
  */
 async function tensionNotesShown(ctx: ServerContext): Promise<TensionShown | undefined> {
   const readable = readableAtContextReachOrUndefined(ctx);
   if (readable === undefined) return undefined;
   const vault = laneVault(ctx);
   const local = contextReach(ctx) === TRANSPORT_REACH.local;
-  const ids =
-    contextVault(ctx) === null ? () => NO_NOTE_IDS : await declaredNoteIds(vault, readable, ctx);
+  const vaultless = contextVault(ctx) === null;
+  const ids = vaultless ? () => NO_NOTE_IDS : await declaredNoteIds(vault, readable, ctx);
+  const everywhere = vaultless ? () => NO_NOTE_IDS : idsOfEveryNote(vault, readable);
   const pageShown = sourceShown(ctx, vault, readable);
-  const shown = (subject: string): boolean => {
-    if (readable(subject)) return true;
-    if (!pageShown(subject)) return false;
-    // Judged as the page or the record it names, not as an id notes declare.
-    if (isNotePath(subject) || (!local && isBrainArtifactId(subject))) return true;
-    return !ids().withheld.has(subject) && (local || ids().shown.has(subject));
+  const shownLocally = (subject: string): boolean =>
+    readable(subject) ||
+    (pageShown(subject) && (isNotePath(subject) || !ids().withheld.has(subject)));
+  const shownBelowLocal = (subject: string): boolean => {
+    if (isNotePath(subject)) return pageShown(subject);
+    const declared = declaredShown(ids(), subject);
+    if (declared !== undefined) return declared;
+    // A rule or a signal is judged as the record it names.
+    if (isBrainArtifactId(subject) && pageShown(subject)) return true;
+    const elsewhere = declaredShown(everywhere(), subject);
+    // No note declares it: a note at the root of the vault, or one that is gone.
+    return elsewhere ?? (subject.endsWith(".md") && pageShown(subject));
   };
+  const shown = local ? shownLocally : shownBelowLocal;
   return (t) => shown(t.subjectA) && shown(t.subjectB);
 }
 
-const isNotePath = (subject: string): boolean => subject.endsWith(".md");
+/** A path in a folder; a bare name that ends in `.md` may be an id. */
+const isNotePath = (subject: string): boolean => subject.includes("/") && subject.endsWith(".md");
 
 /** The ids the notes declare, by whether the caller may read the note. */
 interface DeclaredNoteIds {
@@ -124,6 +138,44 @@ const NO_NOTE_IDS: DeclaredNoteIds = Object.freeze({
   withheld: new Set<string>(),
 });
 
+/** Whether `ids` show `id`; `undefined` when no note they cover declares it. */
+function declaredShown(ids: DeclaredNoteIds, id: string): boolean | undefined {
+  if (ids.withheld.has(id)) return false;
+  return ids.shown.has(id) ? true : undefined;
+}
+
+/** The ids the notes of the whole vault declare, read once when first asked. */
+function idsOfEveryNote(vault: string, readable: ReadablePredicate): () => DeclaredNoteIds {
+  let ids: DeclaredNoteIds | undefined;
+  return () =>
+    (ids ??= idsDeclaredIn(
+      listVaultNotePaths(vault, { skipFiles: [] }).map((path) => ({
+        relPath: posixRel(path),
+        absPath: join(vault, path),
+      })),
+      readable,
+    ));
+}
+
+/** The ids `files` declare, by whether the caller may read the note. */
+function idsDeclaredIn(
+  files: Iterable<{ readonly relPath: string; readonly absPath: string }>,
+  readable: ReadablePredicate,
+): DeclaredNoteIds {
+  const shown = new Set<string>();
+  const withheld = new Set<string>();
+  for (const file of files) {
+    try {
+      const id = parseFrontmatter(file.absPath)[0]["id"];
+      if (typeof id !== "string" || id.trim() === "") continue;
+      (readable(file.relPath) ? shown : withheld).add(id.trim());
+    } catch {
+      // A note with no readable frontmatter declares no id.
+    }
+  }
+  return { shown, withheld };
+}
+
 /** The ids the notes declare, walked once when first asked. */
 async function declaredNoteIds(
   vault: string,
@@ -135,20 +187,11 @@ async function declaredNoteIds(
   let ids: DeclaredNoteIds | undefined;
   return () => {
     if (ids !== undefined) return ids;
-    const shown = new Set<string>();
-    const withheld = new Set<string>();
-    ids = { shown, withheld };
     const roots = noteWalk.roots(vault, configPath, processDirsEnv(), policy);
-    if (roots.length === 0) return ids;
-    for (const file of noteWalk.files(vault, configPath, roots, policy)) {
-      try {
-        const id = parseFrontmatter(file.absPath)[0]["id"];
-        if (typeof id !== "string" || id.trim() === "") continue;
-        (readable(file.relPath) ? shown : withheld).add(id.trim());
-      } catch {
-        // A note with no readable frontmatter declares no id.
-      }
-    }
+    ids =
+      roots.length === 0
+        ? NO_NOTE_IDS
+        : idsDeclaredIn(noteWalk.files(vault, configPath, roots, policy), readable);
     return ids;
   };
 }

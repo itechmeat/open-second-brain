@@ -39,7 +39,11 @@ import type { BrainLogEntry } from "../../core/brain/log.ts";
 import type { TemporalEvent } from "../../core/brain/temporal/types.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { contextReach, contextVault } from "../tool-contract.ts";
-import { sourceShown, readableAtContextReachOrUndefined } from "./reach-readable.ts";
+import {
+  type SourceShown,
+  sourceShown,
+  readableAtContextReachOrUndefined,
+} from "./reach-readable.ts";
 
 export { eventAtReach, recordRefs };
 
@@ -62,7 +66,7 @@ export function requestRefView(ctx: ServerContext): ArtifactRefView {
  * {@link requestRefView}, and a page or record that cannot be found by
  * {@link sourceShown}.
  */
-export function sourceRefShown(ctx: ServerContext): (ref: string) => boolean {
+export function sourceRefShown(ctx: ServerContext): SourceShown {
   return sourceShown(ctx, ctx.vault, requestRefView(ctx).visible);
 }
 

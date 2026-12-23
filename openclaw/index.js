@@ -13295,6 +13295,9 @@ var init_fold_signals = __esm(() => {
 
 // src/core/store/caller-reach.ts
 import { AsyncLocalStorage as AsyncLocalStorage4 } from "node:async_hooks";
+function privateWithheld() {
+  return storage2.getStore() === true;
+}
 var storage2;
 var init_caller_reach = __esm(() => {
   storage2 = new AsyncLocalStorage4;
@@ -15734,6 +15737,10 @@ var init_store_identity = __esm(() => {
 // src/core/store/store-write.ts
 import { mkdirSync as mkdirSync21, readFileSync as readFileSync31 } from "node:fs";
 import { dirname as dirname30, join as join43 } from "node:path";
+function tellable(reason, detail) {
+  const hidden = reason === "store-error" && PRIVATE_PATH_RE.test(detail) && privateWithheld();
+  return hidden ? "" : `: ${detail.replace(/\.+$/, "")}`;
+}
 function asStoreWriteError(err) {
   if (err instanceof StoreWriteError)
     return err;
@@ -15866,13 +15873,14 @@ function recordFailOpen(error) {
     }));
   } catch {}
 }
-var REMEDIES, StoreWriteError, STORE_WRITE_STATUS_FILE = "store-write.json", EMPTY_STATUS2, warned2 = false;
+var REMEDIES, PRIVATE_PATH_RE, StoreWriteError, STORE_WRITE_STATUS_FILE = "store-write.json", EMPTY_STATUS2, warned2 = false;
 var init_store_write = __esm(() => {
   init_config();
   init_fs_atomic();
   init_lock_wait_allowance();
   init_platform_dirs2();
   init_appender();
+  init_caller_reach();
   init_dual_write();
   init_local_lock();
   init_store_identity();
@@ -15889,12 +15897,13 @@ var init_store_write = __esm(() => {
     "store-identity": "If the store or this machine's device id was changed on purpose, run `o2b init` to bind " + "this machine to the store again; otherwise restore the store this machine was bound to.",
     "store-error": "Run `o2b brain doctor` for the store's state, then retry."
   });
+  PRIVATE_PATH_RE = /[\\/]private[\\/]/;
   StoreWriteError = class StoreWriteError extends Error {
     reason;
     remedy;
     constructor(reason, detail, options) {
       const remedy = REMEDIES[reason];
-      super(`the brain store write failed: ${detail.replace(/\.+$/, "")}. ${remedy}`, options);
+      super(`the brain store write failed${tellable(reason, detail)}. ${remedy}`, options);
       this.name = "StoreWriteError";
       this.reason = reason;
       this.remedy = remedy;

@@ -664,8 +664,12 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "folds recurring routines, open commitments and open questions from the recurrence ledger " +
       "and the captured extracts. Below local reach a private record is left out, and an " +
       "extract one of whose sources names a page the caller may not read is left out with that " +
-      "page or that names a page that cannot be found (sourceShown); a source that names no " +
-      "page reserves nothing.",
+      "page or that names a page that cannot be found (sourceShown); a source is resolved in " +
+      "every spelling (without its extension, with an alias or an anchor, a record id, a link " +
+      "by name), and one that names no page, by its form or by the kind its record stores, " +
+      "reserves nothing. Two forms stay shown once their page is gone, because they cannot be " +
+      "told from the log's own names: a path without an extension and a bare name, neither " +
+      "written as a link.",
   },
   {
     surface: "brain_pinned_context",
@@ -962,7 +966,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "evidence quotes are verified against the page's raw bytes, refusing a withheld source " +
       "identically to an absent one, exactly as the intake beside it gates its whole batch. " +
       "A pledge quotes its source, so one whose source page was reserved after it was written " +
-      "or whose source page cannot be found is withheld, and an entity the caller may not read is not named as a " +
+      "or whose source page cannot be found is withheld (on a server with no vault every one that names a note), and an entity the caller may not read is not named as a " +
       "counterparty. Residual: the pledge page keeps its own visibility for readers of pages, " +
       "such as search.",
   },

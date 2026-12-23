@@ -215,6 +215,8 @@ export interface ContinuitySourceRef {
   readonly path?: string;
   readonly hash?: string;
   readonly kind?: string;
+  /** The field a pre-compact extract names the kind of its source in. */
+  readonly type?: string;
 }
 
 export interface ContinuityRecord {

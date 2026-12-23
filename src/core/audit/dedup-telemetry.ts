@@ -192,7 +192,7 @@ export interface IngestDedupFilter {
    * source keeps the exact figure it recorded, which also covers the
    * sources past the tracked ones.
    */
-  readonly readable?: (ref: string) => boolean;
+  readonly readable?: (ref: string, surface?: string) => boolean;
 }
 
 /** List `ingest_dedup` records newest-first, after applying filters. */
@@ -251,7 +251,9 @@ export function summarizeIngestDedup(
   const { readable, limit, ...window } = filter;
   const listed = listIngestDedupReports(vault, window).map((record) => {
     const all = readSourceMap(record.payload["by_source"]);
-    const sources = readable === undefined ? all : all.filter(([ref]) => readable(ref));
+    const surface = record.payload["surface"];
+    const kind = typeof surface === "string" ? surface : undefined;
+    const sources = readable === undefined ? all : all.filter(([ref]) => readable(ref, kind));
     return { record, sources, refused: sources.length < all.length };
   });
   // Newest first here, so the limit keeps the newest runs the reader sees.

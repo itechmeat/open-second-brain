@@ -205,7 +205,7 @@ test("the detach writes nothing while the signal fold is incomplete at write tim
   expect(storeSignal(id)?.frontmatter["session_ref"]).toBe("session:sess-gone#turn-1");
 });
 
-test("below local reach a private gap judges no reference and is not told, a shared one names no private shard", () => {
+test("below local reach the check is silent, whether or not a private shard is there", () => {
   env = makeStoreEnv("o2b-orphan-store-reach-", { legacyTree: false });
   observe(env.vault, "orphan-lane", "session:sess-gone#turn-1");
   const { storeRoot, vault } = env;
@@ -222,31 +222,22 @@ test("below local reach a private gap judges no reference and is not told, a sha
       } as unknown as Parameters<typeof orphanSessionCheck.run>[0],
       { issues, uncertain },
     );
-    return { issues, told: JSON.stringify(uncertain) };
+    return { issues: issues.length, told: JSON.stringify(uncertain) };
   };
+  expect(run(false).issues).toBe(1);
+  expect(run(true)).toEqual({ issues: 0, told: "[]" });
   // A shard another device wrote, read once and then gone.
-  const damage = (partition: "private" | "shared", stream: "events" | "log"): void => {
-    const shard = appendRecord(openStore({ root: storeRoot, device: "dev-z" }), {
-      partition,
-      stream,
-      kind: "probe",
-      agent: "u",
-      body: {},
-    }).path;
-    run(false);
-    rmSync(shard);
-  };
-  expect(run(true).issues).toHaveLength(1);
-  // The signal fold first, then the lifecycle read that precedes it.
-  for (const stream of ["events", "log"] as const) {
-    damage("private", stream);
-    expect(run(true)).toEqual({ issues: [], told: "[]" });
-    expect(run(false).told).not.toBe("[]");
-  }
-  damage("shared", "log");
-  expect(run(true).told).toContain("shared/log/dev-z/");
-  expect(run(true).told).not.toContain("private");
-  expect(run(false).told).toContain("private/log/dev-z/");
+  const shard = appendRecord(openStore({ root: storeRoot, device: "dev-z" }), {
+    partition: "private",
+    stream: "events",
+    kind: "probe",
+    agent: "u",
+    body: {},
+  }).path;
+  run(false);
+  rmSync(shard);
+  expect(run(false).told).not.toBe("[]");
+  expect(run(true)).toEqual({ issues: 0, told: "[]" });
 });
 
 test("a detach without the state route is refused by name", () => {

@@ -220,7 +220,7 @@ test("the doctor reports an ignored requirement until the owner withdraws its ru
   expect(doctor()).toHaveLength(0);
 });
 
-test("the error of a failing content repair is told at local reach alone", () => {
+test("a failing content repair is told at local reach alone", () => {
   const now = new Date("2026-06-02T00:00:00Z");
   writeBackoffs(
     store.deviceStateDir,
@@ -241,7 +241,7 @@ test("the error of a failing content repair is told at local reach alone", () =>
     return out.issues.find((i) => i.code === "content-repairs-failing")?.message ?? "";
   };
   expect(told(false)).toContain("in a row (EACCES: private/events/dev-a/2026-06.jsonl)");
-  expect(told(true)).toContain("content repair some-rule failed 2 time(s) in a row; it runs again");
+  expect(told(true)).toBe("");
 });
 
 describe("withdrawal and convergence", () => {

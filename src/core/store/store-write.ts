@@ -32,6 +32,7 @@ import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { spendingLockWait, withLockWaitReserve } from "../lock-wait-allowance.ts";
 import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import { PartitionUnavailableError, type AppendResult } from "./appender.ts";
+import { privateWithheld } from "./caller-reach.ts";
 import {
   appendStoreRecords,
   builtRecords,
@@ -81,6 +82,19 @@ const REMEDIES: Readonly<Record<StoreWriteFailure, string>> = Object.freeze({
   "store-error": "Run `o2b brain doctor` for the store's state, then retry.",
 });
 
+/** A path that lies in the `private` partition of the store. */
+const PRIVATE_PATH_RE = /[\\/]private[\\/]/;
+
+/**
+ * What went wrong, as the caller may read it: below local reach a failure
+ * on a file of the `private` partition is told without its detail, which
+ * names the partition, the ledger, the device and the month.
+ */
+function tellable(reason: StoreWriteFailure, detail: string): string {
+  const hidden = reason === "store-error" && PRIVATE_PATH_RE.test(detail) && privateWithheld();
+  return hidden ? "" : `: ${detail.replace(/\.+$/, "")}`;
+}
+
 /** A store-only write that did not land, with its reason and remedy. */
 export class StoreWriteError extends Error {
   readonly reason: StoreWriteFailure;
@@ -88,7 +102,7 @@ export class StoreWriteError extends Error {
 
   constructor(reason: StoreWriteFailure, detail: string, options?: { cause?: unknown }) {
     const remedy = REMEDIES[reason];
-    super(`the brain store write failed: ${detail.replace(/\.+$/, "")}. ${remedy}`, options);
+    super(`the brain store write failed${tellable(reason, detail)}. ${remedy}`, options);
     this.name = "StoreWriteError";
     this.reason = reason;
     this.remedy = remedy;
