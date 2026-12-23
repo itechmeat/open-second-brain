@@ -810,13 +810,29 @@ async function ensureVaultCurrentJudged(
   }
   // The operations of the neighbours come from their doors before anything is
   // decided or written, so a missing one is the refusal of the whole call.
-  const [search, migrationStart, { maintainDreamOwner }] = await Promise.all([
-    import("../search/index.ts").then(({ openSearch }) =>
-      openSearch().groups("config", "maintenance", "storeRecords"),
-    ),
-    openStoreMigration().start(),
-    import("../dream/index.ts").then(({ openDream }) => openDream().ownerStep()),
-  ]);
+  const { openSearch } = await import("../search/index.ts");
+  const search = await openSearch().groups("config", "maintenance", "storeRecords");
+  const starts = await openStoreMigration().start();
+  const migrationStart: StoreMigrationStartGroup = {
+    AUTO_MIGRATION_LOCK_JUDGE: starts.AUTO_MIGRATION_LOCK_JUDGE,
+    AUTO_MIGRATION_SELF_CLAIM: starts.AUTO_MIGRATION_SELF_CLAIM,
+    autoMigrationClaimUndecided: starts.autoMigrationClaimUndecided,
+    autoMigrationWorkerLogPath: starts.autoMigrationWorkerLogPath,
+    claimAutoMigrationLock: starts.claimAutoMigrationLock,
+    claimMutexBudgetMs: starts.claimMutexBudgetMs,
+    handAutoMigrationLock: starts.handAutoMigrationLock,
+    recordAutoMigrationSpawnFailure: starts.recordAutoMigrationSpawnFailure,
+    recordLostAutoMigrationWorker: starts.recordLostAutoMigrationWorker,
+    releaseAutoMigrationLock: starts.releaseAutoMigrationLock,
+    settleExitedAutoMigrationWorker: starts.settleExitedAutoMigrationWorker,
+    underOwnAutoMigrationClaim: starts.underOwnAutoMigrationClaim,
+    gatherGate: starts.gatherGate,
+    startAutoLegacyRemoval: starts.startAutoLegacyRemoval,
+    beginWorkerLogAttempt: starts.beginWorkerLogAttempt,
+    workerLogAttemptHeader: starts.workerLogAttemptHeader,
+  };
+  const { openDream } = await import("../dream/index.ts");
+  const { maintainDreamOwner } = await openDream().ownerStep();
   const {
     SEARCH_CONFIG_MEMBERS,
     resolveSearchConfig,
@@ -886,14 +902,13 @@ async function ensureVaultCurrentJudged(
   let migrateHere: (() => void) | null = null;
   let upgradeHere: (() => SelfHealUpgradeRun) | null = null;
   if (!background) {
-    const [{ runAutoStoreMigration }, { runSelfHealUpgrade }, { loadBrainConfig }] =
-      await Promise.all([
-        openStoreMigration().worker(),
-        import("./self-heal-upgrade.ts"),
-        import("../brain/policy/index.ts").then(({ openPolicy }) =>
-          openPolicy({ vault, configPath: opts.configPath }).settingReads(),
-        ),
-      ]);
+    const { runAutoStoreMigration } = await openStoreMigration().worker();
+    const { runSelfHealUpgrade } = await import("./self-heal-upgrade.ts");
+    const { openPolicy } = await import("../brain/policy/index.ts");
+    const { loadBrainConfig } = await openPolicy({
+      vault,
+      configPath: opts.configPath,
+    }).settingReads();
     // The same machine config this run judged store-only mode by.
     upgradeHere = () =>
       asMachineOf(opts.configPath, () =>

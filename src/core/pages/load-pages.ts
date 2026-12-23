@@ -81,7 +81,9 @@ export function openPages(): PagesHandle {
   return {
     async boardPage(): Promise<PagesBoardPageGroup> {
       const htmlState = await import("./html-state.ts");
-      return { boardPages: htmlState.boardPages };
+      return {
+        boardPages: htmlState.boardPages,
+      };
     },
     async watch(): Promise<PagesWatchGroup> {
       const watch = await import("./pulse/watch.ts");

@@ -250,6 +250,8 @@ export function reachableModules(roots: CensusRoots = ROOTS): string[] {
     storeMigration,
     doctor,
     install,
+    maintenance,
+    pages,
   } = lightDoorsOf(roots.src);
   /** The doors followed group by group, each with the groups a reachable module loads. */
   const byGroup = [
@@ -268,6 +270,8 @@ export function reachableModules(roots: CensusRoots = ROOTS): string[] {
     storeMigration,
     doctor,
     install,
+    maintenance,
+    pages,
   ].map((door) => ({ door, loaded: new Set<string>() }));
   const loadsGroup = (loaded: ReadonlySet<string>, group: string): boolean =>
     group === OUTSIDE_A_METHOD || loaded.has(group) || loaded.has(ANY_GROUP);
@@ -1214,6 +1218,8 @@ interface LightDoors {
   readonly storeMigration: LightDoor;
   readonly doctor: LightDoor;
   readonly install: LightDoor;
+  readonly maintenance: LightDoor;
+  readonly pages: LightDoor;
 }
 
 /** The opener of `door` as `file` names it. */
@@ -1225,11 +1231,11 @@ const openerOf = ({ label, opener, door }: LightDoor, file: string): DoorOpener 
 
 /** The light doors of the tree under `src`. */
 function lightDoorsOf(src: string): LightDoors {
-  const doorOf = (label: string, opener: string): LightDoor => ({
+  const doorOf = (label: string, opener: string, openFile = "open.ts"): LightDoor => ({
     label,
     opener,
     door: join(src, "core", label, "index.ts"),
-    open: join(src, "core", label, "open.ts"),
+    open: join(src, "core", label, openFile),
   });
   return {
     rules: doorOf("rules", "openRules"),
@@ -1249,6 +1255,8 @@ function lightDoorsOf(src: string): LightDoors {
     storeMigration: doorOf("store-migration", "openStoreMigration"),
     doctor: doorOf("brain/doctor", "openDoctor"),
     install: doorOf("install", "openInstall"),
+    maintenance: doorOf("maintenance", "openMaintenance"),
+    pages: doorOf("pages", "openPages", "load-pages.ts"),
   };
 }
 
@@ -1392,6 +1400,8 @@ function callGraph(
     storeMigration,
     doctor,
     install,
+    maintenance,
+    pages,
   } = lightDoors;
   const doors = [
     rules,
@@ -1411,6 +1421,8 @@ function callGraph(
     storeMigration,
     doctor,
     install,
+    maintenance,
+    pages,
   ];
   const linkOf = (file: string): ModuleLinks => {
     let l = links.get(file);

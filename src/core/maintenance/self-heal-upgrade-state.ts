@@ -56,8 +56,8 @@ import {
 } from "../store-migration/index.ts";
 
 /** The record both keep, loaded with this file: every read and claim of it is synchronous. */
-const record = await openStoreMigration().upgradeRecord();
-const { lockRecordText, parseLockRecord } = record;
+const upgradeRecord = await openStoreMigration().upgradeRecord();
+const { lockRecordText, parseLockRecord } = upgradeRecord;
 
 export const {
   SELF_HEAL_UPGRADE_BASE_COOLDOWN_MS,
@@ -74,7 +74,7 @@ export const {
   readSelfHealUpgradeLock,
   selfHealUpgradeCooldownMs,
   selfHealUpgradeLockPath,
-} = record;
+} = upgradeRecord;
 export type {
   SelfHealUpgradeFailure,
   SelfHealUpgradeLockHolder,

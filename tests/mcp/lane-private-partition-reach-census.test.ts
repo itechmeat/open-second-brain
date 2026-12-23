@@ -252,6 +252,8 @@ const FIXTURE_OPENERS = {
   "store-migration": "openStoreMigration",
   "brain/doctor": "openDoctor",
   install: "openInstall",
+  maintenance: "openMaintenance",
+  pages: "openPages",
 } as const;
 /** The doors a rules handle fixture is run for: itself, and the same tree as each other light door. */
 const FIXTURE_DOORS = [
@@ -270,6 +272,8 @@ const FIXTURE_DOORS = [
   "store-migration",
   "brain/doctor",
   "install",
+  "maintenance",
+  "pages",
 ] as const;
 /** The doors whose groups the census follows once a reachable module loads them. */
 const BY_GROUP_DOORS = [
@@ -286,13 +290,20 @@ const BY_GROUP_DOORS = [
   "store-migration",
   "brain/doctor",
   "install",
+  "maintenance",
+  "pages",
 ] as const;
 type FixtureDoor = (typeof FIXTURE_DOORS)[number];
-/** The text of a rules handle fixture written for `door`: its folder and its opener renamed. */
+/** The opener's file in the folder of `door`. */
+const openerFileOf = (door: FixtureDoor): string =>
+  door === "pages" ? "load-pages.ts" : "open.ts";
+/** The text of a rules handle fixture written for `door`: its folder, its opener and the opener's file renamed. */
 const asDoor = (text: string, door: FixtureDoor): string =>
   door === "rules"
     ? text
     : text
+        .replaceAll("core/rules/open.ts", `core/${door}/${openerFileOf(door)}`)
+        .replaceAll('"./open.ts"', `"./${openerFileOf(door)}"`)
         .replaceAll("core/rules/", `core/${door}/`)
         .replaceAll("openRules", FIXTURE_OPENERS[door]);
 /** A rules handle fixture as the tree of `door`. */
@@ -902,7 +913,7 @@ rules.mirrorSignal(vault);`),
     for (const door of FIXTURE_DOORS) {
       const conflicting = treeFor({ ...files, "src/core/rules/open.ts": open }, door);
       expect(() => scanCensus(tree(conflicting))).toThrow(
-        `src/core/${door}/open.ts:8: the ${door} opener binds signal to two modules in one method (lines 4 and 8)`,
+        `src/core/${door}/${openerFileOf(door)}:8: the ${door} opener binds signal to two modules in one method (lines 4 and 8)`,
       );
     }
   });

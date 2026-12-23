@@ -26,10 +26,9 @@
 import { openBoard } from "../board/index.ts";
 import { openDream } from "../dream/index.ts";
 
-const [
-  { registerDreamWorkOperation },
-  { boardCandidatesOperation, boardRouteOperation, boardSameOperation },
-] = await Promise.all([openDream().registry(), openBoard().dreamWork()]);
+const { registerDreamWorkOperation } = await openDream().registry();
+const { boardCandidatesOperation, boardRouteOperation, boardSameOperation } =
+  await openBoard().dreamWork();
 
 /** The prefix of the terminal effect of a board item whose answer cannot be applied. */
 export const BOARD_APPLY_REJECTED = "rejected:";

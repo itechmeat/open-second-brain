@@ -248,6 +248,8 @@ The record of installs in the vault takes the time of a second run for aider, ge
 | `tests/core/install/write-guards.test.ts`, second pull request | the guard of the upgrade; the guard of the ingest | no snapshot; no read of the history |
 | `tests/core/brain/git/reader.test.ts`, `ingest.test.ts`, `tests/core/brain/architect.test.ts` | a short commit id is accepted; no history reads as an empty one; the old note is not read | the refusal; the error; the text of the operator |
 | `tests/contract/store-door/inventory.test.ts` | a row left with the predicate of the runtime | the expired row |
+| `tests/mcp/lane-private-partition-reach-census.test.ts` | the census does not know the maintenance opener as a door | the classified writes; the number of rows without a handler |
+| `bun run boundaries:check` | `commitments/agenda.ts` imports `runtime/platform-dirs.ts` | a new bypass of the door, refused with no entry |
 
 The rethrow in `src/cli/setup.ts` can be removed without a failure of the table test, because the command refuses earlier, where it opens the reader. The census in `tests/contract/search-refusals.test.ts` holds that line.
 

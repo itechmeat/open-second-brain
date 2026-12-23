@@ -126,7 +126,7 @@ File names without a top folder are relative to `src/core/`. Every slice also ca
 - [x] 6.1 Run `--compare` against `$T/base1` with `--declared 2`, write `accepted-loads.json` from its `added` lines, and check each file against the table of Decision 6. A file the table lacks is removed from the load, not added to the table.
 - [x] 6.2 No `inner` line for the two modules; `bun run boundaries:check -- --base origin/main` reports no finding; `--compare` with `--accept` reports none.
 - [x] 6.3 Repeat 0.4 and compare: bytes, modes, links and printed text are equal, or differ only by the merged correction.
-- [ ] 6.4 The violations of Decision 1 for this pull request, each seen to fail and restored. The checks of `CLAUDE.md` and the package list: type check, lint, catalogue, mirrors, OpenClaw bundle when its bytes change, the whole suite in four shards. Everything but the whole suite is run.
+- [x] 6.4 The violations of Decision 1 for this pull request, each seen to fail and restored. The checks of `CLAUDE.md` and the package list: type check, lint, catalogue, mirrors, OpenClaw bundle when its bytes change, the whole suite in four shards. The whole suite ran once, for both pull requests together, on the state of 10.4.
 
 ## 7. Before the second pull request
 
@@ -159,4 +159,4 @@ File names without a top folder are relative to `src/core/`. Every slice also ca
 - [x] 10.1 As 6.1 and 6.2 against `$T/base2`, with the number of modules declared here. No `inner`, `later` or `shim` line for any of them.
 - [x] 10.2 The load test green on every route of Decision 6, with limits equal to the figures of the head and none above those of 8.1 in `evidence.md`.
 - [x] 10.3 The violations of Decision 1 and one disabled-behaviour run for each promise, recorded in `evidence.md`.
-- [ ] 10.4 The checks of 6.4. Archive after the changes that create `policy-module`.
+- [ ] 10.4 The checks of 6.4. Archive after the changes that create `policy-module`. The checks are run, the whole suite included; the archive is open.

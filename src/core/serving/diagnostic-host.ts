@@ -26,17 +26,10 @@ import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 
 /** The record, with the managed block of the host files read through the door of its module. */
 export async function composeDiagnosticHost() {
-  const [
-    { openInstall },
-    { permissionWarningSinkFor },
-    { derivedStoreGitState },
-    { selfHealUpgradeLockAdvice },
-  ] = await Promise.all([
-    import("../install/index.ts"),
-    loadPermissionWarnings(),
-    openProjectHistory().repository(),
-    openMaintenance().upgradeState(),
-  ]);
+  const { openInstall } = await import("../install/index.ts");
+  const { permissionWarningSinkFor } = await loadPermissionWarnings();
+  const { derivedStoreGitState } = await openProjectHistory().repository();
+  const { selfHealUpgradeLockAdvice } = await openMaintenance().upgradeState();
   const { readRulesBlock, RulesBlockError } = await openInstall().rulesBlock();
   return Object.freeze({
     discoverConfig,
