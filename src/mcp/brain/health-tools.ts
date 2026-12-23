@@ -28,7 +28,6 @@ import { nextCommandField } from "../../core/brain/next-step.ts";
 import { NO_EXIT_KEY, noExitReasons } from "../../core/brain/doctor/exits.ts";
 import { buildOperatorSnapshot } from "../../core/brain/temporal/operator-snapshot.ts";
 import { foldSemanticHealthVerdict } from "../../core/brain/doctor/health/reconcile.ts";
-import type { SemanticHealthReport } from "../../core/brain/doctor/health/reconcile.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import type { DoctorIssue } from "../../core/brain/types.ts";
 import { type ServerContext, type ToolDefinition, openRulePolicy } from "../tool-contract.ts";
@@ -375,7 +374,10 @@ async function toolBrainDoctor(
 // ----- brain_health --------------------------------------------------------
 
 /** The semantic-health findings whose every named record this caller may see. */
-function visibleSemanticFindings(view: ArtifactRefView, sh: SemanticHealthReport | undefined) {
+function visibleSemanticFindings(
+  view: ArtifactRefView,
+  sh: Awaited<ReturnType<typeof runDoctor>>["semantic_health"],
+) {
   return {
     contradictions: view.keep(sh?.contradictions ?? [], (c) => [c.aId, c.bId]),
     conceptGaps: sh?.conceptGaps ?? [],
