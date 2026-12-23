@@ -468,14 +468,18 @@ export interface SearchWeightsGroup
 
 /**
  * The read group of the store migration: the estimate of the index its dry
- * run prints, the streams that become documents, and whether a writer of an
- * index is at work before the state of a vault is moved.
+ * run prints, and the streams that become documents.
  */
 export interface SearchMigrationReadsGroup
   extends
     Pick<typeof import("./brain-store/constants.ts"), "SEARCHABLE_STORE_STREAMS">,
-    Pick<typeof import("./index-estimate.ts"), "estimateIndexBuild">,
-    Pick<typeof import("./store/writer-lock.ts"), "isWriterLockHeld"> {}
+    Pick<typeof import("./index-estimate.ts"), "estimateIndexBuild"> {}
+
+/** The read group of a state move: whether a writer of an index is at work before the state moves. */
+export interface SearchWriterLockGroup extends Pick<
+  typeof import("./store/writer-lock.ts"),
+  "isWriterLockHeld"
+> {}
 
 /** The diagnostics read group: what the checks of a brain read of the index and the endpoints. */
 export interface SearchDiagnosticsGroup
@@ -552,6 +556,7 @@ export interface SearchGroups {
   weights: SearchWeightsGroup;
   diagnostics: SearchDiagnosticsGroup;
   migrationReads: SearchMigrationReadsGroup;
+  writerLock: SearchWriterLockGroup;
 }
 
 /** The name of a group of the search handle. */
@@ -612,6 +617,7 @@ export interface SearchHandle {
   weights(): Promise<SearchWeightsGroup>;
   diagnostics(): Promise<SearchDiagnosticsGroup>;
   migrationReads(): Promise<SearchMigrationReadsGroup>;
+  writerLock(): Promise<SearchWriterLockGroup>;
   /** Load the named groups together and return their members in one object. */
   groups<K extends SearchGroupName>(...names: ReadonlyArray<K>): Promise<SearchGroupsOf<K>>;
 }
@@ -1247,14 +1253,18 @@ export function openSearch(): SearchHandle {
       };
     },
     async migrationReads(): Promise<SearchMigrationReadsGroup> {
-      const [constants, indexEstimate, writerLock] = await Promise.all([
+      const [constants, indexEstimate] = await Promise.all([
         import("./brain-store/constants.ts"),
         import("./index-estimate.ts"),
-        import("./store/writer-lock.ts"),
       ]);
       return {
         SEARCHABLE_STORE_STREAMS: constants.SEARCHABLE_STORE_STREAMS,
         estimateIndexBuild: indexEstimate.estimateIndexBuild,
+      };
+    },
+    async writerLock(): Promise<SearchWriterLockGroup> {
+      const writerLock = await import("./store/writer-lock.ts");
+      return {
         isWriterLockHeld: writerLock.isWriterLockHeld,
       };
     },

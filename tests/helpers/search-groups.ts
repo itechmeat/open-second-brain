@@ -138,6 +138,8 @@ export const SEARCH_READ_GROUPS: Readonly<
   migrationReads: {
     "./brain-store/constants.ts": ["SEARCHABLE_STORE_STREAMS"],
     "./index-estimate.ts": ["estimateIndexBuild"],
+  },
+  writerLock: {
     "./store/writer-lock.ts": ["isWriterLockHeld"],
   },
 };

@@ -424,7 +424,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return ["brain", "knowledge-pack", "uninstall", "demo", "--confirm"];
     },
     opens: true,
-    pin: 446,
+    pin: 445,
     base: 488,
   },
   {
@@ -509,7 +509,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: (f) => ["brain", "explorer", "--export", under(f, "explorer.html")],
     opens: true,
-    pin: 936,
+    pin: 935,
     base: 1111,
   },
   {

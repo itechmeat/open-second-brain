@@ -18,14 +18,14 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-graduatio
 
 **Can start now.** These slices share no file with the corrections or with search:
 
-| Slice | Files it touches |
-| --- | --- |
-| 1.1, 1.3 to 1.5, 1.7 | new tests under `tests/core/store-migration`, `tests/core/state` and `tests/contract` |
-| 1.2, the stopped import | a new fixture and its test |
-| 2.1 | the direction test |
-| 2.2 | `ledger-shards.ts`, `path-constants.ts`, `store/preference-fields.ts`, `rules/preference-store.ts`, `store-facts.ts`, `schema-integrity.ts`, `truth/store.ts`, `skills-dir.ts`, `decisions/receipts.ts`, `permissions/ledger.ts`; of the unit `surface-map.ts`, `lane-map.ts`, `row-records.ts`, `brain-settings.ts`, `auto-worker.ts`, `migration-host.ts` |
-| 3.1 | the storage adapters of Decision 4, item 2 |
-| 5.3 | `src/cli/store.ts` |
+| Slice                   | Files it touches                                                                                                                                                                                                                                                                                                                                            |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.1, 1.3 to 1.5, 1.7    | new tests under `tests/core/store-migration`, `tests/core/state` and `tests/contract`                                                                                                                                                                                                                                                                       |
+| 1.2, the stopped import | a new fixture and its test                                                                                                                                                                                                                                                                                                                                  |
+| 2.1                     | the direction test                                                                                                                                                                                                                                                                                                                                          |
+| 2.2                     | `ledger-shards.ts`, `path-constants.ts`, `store/preference-fields.ts`, `rules/preference-store.ts`, `store-facts.ts`, `schema-integrity.ts`, `truth/store.ts`, `skills-dir.ts`, `decisions/receipts.ts`, `permissions/ledger.ts`; of the unit `surface-map.ts`, `lane-map.ts`, `row-records.ts`, `brain-settings.ts`, `auto-worker.ts`, `migration-host.ts` |
+| 3.1                     | the storage adapters of Decision 4, item 2                                                                                                                                                                                                                                                                                                                  |
+| 5.3                     | `src/cli/store.ts`                                                                                                                                                                                                                                                                                                                                          |
 
 Compare the file lists with the open branches again before a slice starts.
 
@@ -94,12 +94,12 @@ Each of 3.2 to 3.5 begins with the failing rows of G7 for its port, one for each
 
 ## 7. The door and its consumers (design Decision 7)
 
-- [ ] 7.1 Repeat 0.3 and 0.4 on the merged base of part 2.
-- [x] 7.2 Move the names of search (Decision 3) with the row of the storage inventory, and add its read group `migrationReads` with its type. The direction list is empty.
+- [x] 7.1 Repeat 0.3 and 0.4 on the merged base of part 2.
+- [x] 7.2 Move the names of search (Decision 3) with the row of the storage inventory, and add its read groups `migrationReads` and `writerLock` with their types. The direction list is empty.
 - [x] 7.3 Split `outcome.ts` by operation. The reports stay equal.
-- [ ] 7.4 Write the door test, then `open.ts` and `index.ts`. The closure has two files.
-- [ ] 7.5 Convert the consumers in the order of the group table; `auto-render.ts` takes `runAutoTransition` as a member. After each group trace every point that reaches it. Compensate, or keep the edge and record its reason and disposition.
-- [ ] 7.6 Write the test that a write command loads no file after its operation begins. Teach the opener recogniser the new opener.
+- [x] 7.4 Write the door test, then `open.ts` and `index.ts`. The closure has two files.
+- [x] 7.5 Convert the consumers in the order of the group table; `auto-render.ts` takes `runAutoTransition` as a member. After each group trace every point that reaches it. Compensate, or keep the edge and record its reason and disposition.
+- [x] 7.6 Write the test that a write command loads no file after its operation begins. Teach the opener recogniser the new opener.
 
 ## 8. Declaration (design Decision 8)
 

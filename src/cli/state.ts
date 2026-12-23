@@ -144,7 +144,7 @@ async function cmdStateMigrate(argv: ReadonlyArray<string>): Promise<number> {
       await import("../core/search/index.ts")
     )
       .openSearch()
-      .migrationReads();
+      .writerLock();
     plan = moves.planStateMigration({
       vault,
       destination,

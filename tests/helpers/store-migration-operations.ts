@@ -21,7 +21,7 @@ export const OWNER_COPIES = await ownerCopies();
 export const UNDO_OPERATIONS = { ...(await rollbackOperations()), ...(await removalOperations()) };
 
 /** What the dry run of the migration and the plan of a state move read of search. */
-export const SEARCH_READS = await openSearch().migrationReads();
+export const SEARCH_READS = await openSearch().groups("migrationReads", "writerLock");
 
 /** The import of late legacy writes a view pass runs before it renders. */
 export const TRANSITION_IMPORT = await transitionImport();

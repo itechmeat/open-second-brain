@@ -56,6 +56,7 @@ export type {
   SearchWalkGroup,
   SearchWatchGroup,
   SearchWeightsGroup,
+  SearchWriterLockGroup,
 } from "./open.ts";
 export { EMBEDDING_QUOTA_MESSAGE, SEARCH_ERROR_CODES, SearchError } from "./search-error.ts";
 export {
