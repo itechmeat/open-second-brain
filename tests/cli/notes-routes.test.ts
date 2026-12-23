@@ -59,9 +59,9 @@ const HEAD_PINS = {
  */
 const BASE_FIGURES = {
   noteMove: 711,
-  sessionSubmit: 377,
-  sessionApprove: 382,
-  panelSubmit: 375,
+  sessionSubmit: 430,
+  sessionApprove: 430,
+  panelSubmit: 430,
   scanInline: 535,
   applyMarkers: 512,
   pendingList: 430,
@@ -70,7 +70,7 @@ const BASE_FIGURES = {
   pendingPreview: 430,
   pendingReject: 430,
   pendingSignal: 430,
-  dedupApply: 368,
+  dedupApply: 402,
 } as const;
 
 const RULES_DOOR = "src/core/rules/open.ts";
