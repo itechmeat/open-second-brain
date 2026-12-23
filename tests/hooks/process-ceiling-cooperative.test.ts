@@ -12,7 +12,7 @@
 
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -49,7 +49,7 @@ beforeEach(() => {
         slug: `history-${i}`,
         dedup_hash: `h-${i}`,
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
 });
@@ -95,6 +95,7 @@ describe("the lifecycle capture under the cooperative ceiling", () => {
         stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -113,6 +114,7 @@ describe("the lifecycle capture under the cooperative ceiling", () => {
       stampReads,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
       env: process.env,

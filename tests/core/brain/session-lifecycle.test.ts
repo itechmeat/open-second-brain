@@ -1,6 +1,6 @@
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -40,6 +40,7 @@ describe("captureSessionLifecycleEvent", () => {
       stampReads,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
       env: process.env,
@@ -51,6 +52,7 @@ describe("captureSessionLifecycleEvent", () => {
       stampReads,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
       env: process.env,
@@ -93,6 +95,7 @@ describe("captureSessionLifecycleEvent", () => {
         stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -128,6 +131,7 @@ describe("captureSessionLifecycleEvent", () => {
         stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -146,6 +150,7 @@ describe("captureSessionLifecycleEvent", () => {
       stampReads,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
       env: process.env,
@@ -170,6 +175,7 @@ describe("captureSessionLifecycleEvent", () => {
           stampReads,
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
+          readDeviceId,
           protectToOwner: restrictToOwner,
           configPath: defaultConfigPath(),
           env: process.env,

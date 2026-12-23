@@ -1,6 +1,6 @@
 import { testDreamOperations } from "../../../helpers/dream-operations.ts";
 import { testDreamHost } from "../../../helpers/dream-host.ts";
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 /**
  * The one memory fixture of the store-only readers (task 2.10). Twin
  * fixtures for the memory readers: one unswitched
@@ -191,18 +191,22 @@ export function writeMemoryFixture(env: StoreEnv): void {
   writeSignal(vault, signal("2026-11-05", "tabs", "Use tabs for indentation"), {
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
   });
   writeSignal(vault, signal("2026-11-05", "lint", "Run the linter before a commit"), {
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
   });
   const consume = writeSignal(vault, signal("2026-11-04", "consume", "Prefer small PRs"), {
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
   });
   const gone = writeSignal(vault, signal("2026-11-04", "gone", "Old advice"), {
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
   });
   retireSignal(vault, gone.id, { reason: "superseded", agent: "claude", now: FIXTURE_NOW });
   const plan = emptyPlan();
@@ -302,18 +306,22 @@ function writeOperatorRecords(vault: string): void {
   writeSignal(vault, operatorSignal("tabs", "positive", "coding"), {
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
   });
   const spaces = writeSignal(vault, operatorSignal("spaces", "negative", "writing"), {
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
   });
   const consumed = writeSignal(vault, operatorSignal("consumed", "positive"), {
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
   });
   const archived = writeSignal(vault, operatorSignal("archived", "negative"), {
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
   });
   const plan = emptyPlan();
   plan.signalsToMove.set(consumed.id, {
@@ -521,7 +529,7 @@ export function normalized(value: unknown, env: StoreEnv): unknown {
  * on an unswitched machine.
  */
 export function mintedId(vault: string, id: string): string {
-  const tag = deviceMintTag();
+  const tag = deviceMintTag(readDeviceId);
   return tag !== null && id.startsWith("sig-") && isStoreOnly({ vault }) ? `${id}-${tag}` : id;
 }
 
@@ -531,7 +539,7 @@ export function mintedId(vault: string, id: string): string {
  * twins compare the records, not the tag.
  */
 function withoutMintTag(text: string): string {
-  const tag = deviceMintTag();
+  const tag = deviceMintTag(readDeviceId);
   return tag === null ? text : text.split(`-${tag}`).join("");
 }
 

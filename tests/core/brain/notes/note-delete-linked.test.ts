@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 /**
  * `--delete-linked`: a note delete that may also remove the files whose
  * whole reason to exist was that note (unit 3a / t_5e338af1).
@@ -113,7 +113,7 @@ function seed(): { solelyDerived: string; shared: string } {
       slug: "bench-only",
       source: ["[[Imports/Benchmark]]"],
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   const shared = writeSignal(
     vault,
@@ -127,7 +127,7 @@ function seed(): { solelyDerived: string; shared: string } {
       slug: "bench-shared",
       source: ["[[Imports/Benchmark]]", "[[Imports/Legit]]"],
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   writePreference(
     vault,

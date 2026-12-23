@@ -21,7 +21,7 @@
 
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -119,6 +119,7 @@ async function importFixtureSignal(): Promise<{ id: string; session_ref: string 
     agent: "test",
     now: NOW,
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
   });
   expect(res.signals_created).toBeGreaterThan(0);
   const inbox = brainDirs(vault).inbox;
@@ -150,7 +151,7 @@ function writeLifecycleSignal(): string {
       session_ref: "session:00000000-0000-0000-0000-000000000003#UserPromptSubmit",
       source: ["[[session:00000000-0000-0000-0000-000000000003#UserPromptSubmit]]"],
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   ).id;
 }
 
@@ -170,7 +171,7 @@ function writeBareSignal(): string {
       session_ref: "session:conv-02",
       source: ["[[session:conv-02]]"],
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   ).id;
 }
 

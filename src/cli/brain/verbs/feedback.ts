@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../core/config.ts";
 import { readFileSync } from "node:fs";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
@@ -94,6 +94,7 @@ export async function cmdBrainFeedback(argv: string[]): Promise<number> {
   );
   const writeOpts = {
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
     warn: permissionWarningSinkFor(vault, config),
     policy,
     ...(defaultScope !== undefined ? { defaultScope } : {}),

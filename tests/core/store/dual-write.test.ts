@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * Dual writes (task 1.11): with the flag on, the legacy writers also append
  * the equivalent store record; with it off the store is never touched; a
@@ -165,7 +165,7 @@ function writeSampleSignal(): { path: string; id: string } {
       scope: "coding",
       raw: "the user said so",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 }
 

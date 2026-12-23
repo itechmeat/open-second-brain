@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * A machine that has switched to the store writes no byte under `Brain/`
  * (design D14 item 1, task 2.10): `brain upgrade` refuses there, and the
@@ -82,7 +82,7 @@ describe("upgrade on a switched machine", () => {
         date: "2026-11-17",
         slug: "legacy-signal",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     switchDevice(env);
     const look = await runCli(["brain", "upgrade", "--dry-run", "--json", "--vault", env.vault]);

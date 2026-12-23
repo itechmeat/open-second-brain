@@ -1,5 +1,5 @@
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * Kernel 2 (atomic multi-operation write core) unit tests, note-op
  * vocabulary (W1, t_3ff3fe77).
@@ -1488,7 +1488,7 @@ describe("applyWriteBatch request receipt integrity (t_b34439d9 audit)", () => {
         slug: "shared-key-topic",
         idempotency_key: "shared-key",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     const res = applyWriteBatch(vault, LOG_OP, {
       policy: testRulePolicy,

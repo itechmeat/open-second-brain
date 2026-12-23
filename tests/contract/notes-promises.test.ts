@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { dirname, join, relative } from "node:path";
 import fc from "fast-check";
 
+import { readDeviceId } from "../../src/core/config.ts";
 import { openNotes } from "../../src/core/brain/notes/index.ts";
 import type { NoteRevertSelector } from "../../src/core/brain/notes/index.ts";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
@@ -300,8 +301,12 @@ describe("promise 3: nothing that waits for approval reaches a note before it is
     const p = place();
     const artifact = "---\nkind: note\n---\n\n# Decision\n\nWe adopt it.\n";
     const open = (targetPath: string) =>
-      openArtifactSession(p.vault, { agent: "agent-a", targetPath, requireReview: true })
-        .session_id;
+      openArtifactSession(p.vault, {
+        readDeviceId,
+        agent: "agent-a",
+        targetPath,
+        requireReview: true,
+      }).session_id;
     const parked = open("Brain/notes/parked.md");
     const submitted = dispatchSubmit(p.vault, {
       sessionId: parked,
@@ -424,6 +429,7 @@ describe("stamps keep the text of the instant they are given", () => {
   test("a write session keeps the milliseconds of a pinned instant", () => {
     const p = place();
     const { session_id } = openArtifactSession(p.vault, {
+      readDeviceId,
       agent: "agent-a",
       targetPath: "Brain/notes/x.md",
       now: INSTANT,

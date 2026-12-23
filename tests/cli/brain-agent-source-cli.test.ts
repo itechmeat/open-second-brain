@@ -1,5 +1,5 @@
 import { testRulePolicy } from "../helpers/rule-policy.ts";
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -45,7 +45,7 @@ function seedQueryVault(): void {
       date: "2026-05-20",
       slug: "agent-query",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   writePreference(
     vault,
@@ -79,7 +79,7 @@ function seedDiffVault(): void {
       date: "2026-05-20",
       slug: "shared-claude",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   writeSignal(
     vault,
@@ -92,7 +92,7 @@ function seedDiffVault(): void {
       date: "2026-05-21",
       slug: "shared-codex",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   writeSignal(
     vault,
@@ -105,7 +105,7 @@ function seedDiffVault(): void {
       date: "2026-05-22",
       slug: "codex-only",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 }
 

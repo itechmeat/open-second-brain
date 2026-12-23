@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * Count-triggered fact rollup ladder in the dream synthesize phase
  * (S3, t_c5263e27): below threshold the dream output stays byte-identical
@@ -93,7 +93,7 @@ test("below threshold the dream output carries no rollup and writes no ledger", 
         date: "2026-05-14",
         slug: n,
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
   const res = dream(vault, {

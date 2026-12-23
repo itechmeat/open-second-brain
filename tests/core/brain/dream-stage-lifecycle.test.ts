@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * Staged dream pipeline, lifecycle half (t_ae8a8ec0): validate
  * recomputes the dry-run plan and compares it to the staged
@@ -62,7 +62,7 @@ function seedSignal(topic: string, slug: string): void {
       slug,
       scope: "writing",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 }
 

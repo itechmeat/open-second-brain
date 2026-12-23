@@ -71,7 +71,12 @@ import { appendContinuityRecord } from "../../audit/continuity/store.ts";
 
 import { stampPromptDerivedLine } from "../../sources/provenance/content-class.ts";
 import { importSessionRecall } from "../session-recall.ts";
-import { isoDateAt, isoSecondAt, requirePolicyOperations } from "../../paths/index.ts";
+import {
+  isoDateAt,
+  isoSecondAt,
+  requireDeviceIdReader,
+  requirePolicyOperations,
+} from "../../paths/index.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "../types.ts";
 import {
   clearSessionCheckpoint,
@@ -96,7 +101,7 @@ import {
 } from "./types.ts";
 import { validateBrainFeedbackInput } from "./validate-feedback.ts";
 import type { SessionCaptureDecision } from "../../rules/index.ts";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import type { DeviceIdReader, PlatformDirsEnv } from "../../paths/index.ts";
 import { emitIngestDedupReport } from "../../audit/dedup-telemetry.ts";
 import { readLineageLedger } from "../../audit/lineage/ledger.ts";
 import { resolveSessionLineage } from "../../audit/lineage/resolve.ts";
@@ -115,6 +120,8 @@ export interface ImportSessionOptions {
   readonly env: Readonly<Record<string, string | undefined>>;
   /** Platform directories of the host, for the capture boundary and host reads. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** Reads this machine's device id, forwarded to the signal writer. */
+  readonly readDeviceId: DeviceIdReader;
   /** The warning sink of the caller for the permissions document read. */
   readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   /** Force a specific adapter, bypassing autodetect. */
@@ -413,6 +420,7 @@ export async function importSession(
 ): Promise<ImportSessionResult> {
   // A turn that cannot be written is one collected error: a missing operation refuses the call.
   requirePolicyOperations(opts?.policy, CAPTURE_POLICY_MEMBERS, "importSession");
+  requireDeviceIdReader(opts.readDeviceId, "importSession");
   const rules = await (
     await import("../../rules/index.ts")
   )
@@ -578,7 +586,12 @@ export async function importSession(
               : {}),
             ...(opts.rawCodec === true ? { rawCodec: true } : {}),
           },
-          { platformDirsEnv: opts.platformDirsEnv, warn: opts.warn, policy: opts.policy },
+          {
+            platformDirsEnv: opts.platformDirsEnv,
+            readDeviceId: opts.readDeviceId,
+            warn: opts.warn,
+            policy: opts.policy,
+          },
         );
         // A session-replayed signal is prompt-derived material by
         // definition - it is a turn of an agent conversation - so the
@@ -781,6 +794,7 @@ export async function importSession(
           {
             ...ambient,
             host: rules.FACT_ROUTE_HOST,
+            readDeviceId: opts.readDeviceId,
             platformDirsEnv: opts.platformDirsEnv,
             warn: opts.warn,
             policy: opts.policy,

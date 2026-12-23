@@ -88,6 +88,7 @@
  */
 
 import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { readDeviceId } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -436,7 +437,7 @@ beforeAll(async () => {
         slug: `census-progress-${i}`,
         scope: "writing",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
 
@@ -519,7 +520,7 @@ beforeAll(async () => {
       slug: "census-relink",
       scope: "writing",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 });
 

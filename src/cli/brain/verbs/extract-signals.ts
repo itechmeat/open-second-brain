@@ -34,7 +34,11 @@ import { permissionWarningSinkFor } from "../../../core/runtime/permission-warni
 import { readFileSync } from "node:fs";
 import { loadDedupIndex } from "../../../core/audit/dedup-telemetry.ts";
 
-import { resolveTokenImpactLedgerEnabled, defaultConfigPath } from "../../../core/config.ts";
+import {
+  defaultConfigPath,
+  readDeviceId,
+  resolveTokenImpactLedgerEnabled,
+} from "../../../core/config.ts";
 import { ResponseCheckError } from "../../../core/brain/response-checks.ts";
 import { ResponseShapeError } from "../../../core/brain/response-shape.ts";
 import {
@@ -286,6 +290,7 @@ export async function cmdBrainExtractSignals(argv: string[]): Promise<number> {
         configPath: config ?? defaultConfigPath(),
         env: process.env,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         warn: permissionWarningSinkFor(vault, config),
         now,
         // Loaded with parallel I/O here, where the caller can await it; the

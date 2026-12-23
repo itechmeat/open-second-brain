@@ -12,6 +12,7 @@ import { join } from "node:path";
 import ts from "typescript";
 
 import { reindexStartInput } from "../../src/cli/helpers.ts";
+import { readDeviceId } from "../../src/core/config.ts";
 import { installationChecks } from "../../src/core/brain/doctor/installation-checks.ts";
 import { runDoctor } from "../../src/core/brain/doctor/run.ts";
 import { runStoreSideDoctor } from "../../src/core/brain/doctor/store-side-pass.ts";
@@ -152,6 +153,7 @@ const lifecycle = (event: string, error: Error) =>
     env.vault,
     { hook_event_name: event, session_id: "s", prompt: "an example prompt" },
     {
+      readDeviceId,
       ...host,
       stampReads,
       searchOperations: failingPort(error),

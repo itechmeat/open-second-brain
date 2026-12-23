@@ -47,6 +47,7 @@
  */
 
 import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { readDeviceId } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -805,7 +806,7 @@ describe("the relink arm is opt-in on the tool too", () => {
         // verbatim quote carries, and the line the relink rewrite can fill.
         raw: "_(not provided)_",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     const inbox = join(vault, "Brain", "inbox");
     const name = readdirSync(inbox).find((f) => f.startsWith("sig-") && f.endsWith(".md"));

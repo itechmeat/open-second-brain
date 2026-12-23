@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * Records carry the project they were written in (design D17, "What
  * planning reads"). A note, a signal and a decision written through the
@@ -122,7 +122,7 @@ test("on a machine not yet switched the project rides the legacy day file and pa
       slug: "release-notes",
       origin,
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   recordDecision(a.vault, {
     title: "Ship order",

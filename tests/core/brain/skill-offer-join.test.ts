@@ -15,7 +15,7 @@
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -119,6 +119,7 @@ test("an invocation citing an offer joins back to it across a real import", asyn
     env: process.env,
     agent: "test",
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
   });
   expect(res.skill_invocations).toBe(1);
 
@@ -147,6 +148,7 @@ test("an invocation citing no offer is reported unattributed, never guessed into
     env: process.env,
     agent: "test",
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
   });
 
   const report = joinSkillInvocationsToOffers(vault);
@@ -169,6 +171,7 @@ test("two invocations of the same offer group under one offer id", async () => {
     env: process.env,
     agent: "test",
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
   });
 
   const report = joinSkillInvocationsToOffers(vault);
@@ -188,6 +191,7 @@ test("a malformed offer id on the call is not an offer, and is not stamped", asy
     env: process.env,
     agent: "test",
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
   });
 
   const records = loadNormalizedContinuityRecords(vault, { kind: "skill_invoked" });
@@ -210,6 +214,7 @@ test("per-skill usage reports how much of it came from a recorded offer", async 
     env: process.env,
     agent: "test",
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
   });
 
   const usage = deriveSkillUsage(vault, { nowMs: Date.parse("2026-06-02T00:00:00Z") });

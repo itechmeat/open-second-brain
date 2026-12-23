@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * `brain_health` and the `brain_doctor` repair branch answer at the
  * caller's reach.
@@ -73,7 +73,7 @@ function signal(vault: string, slug: string, sign: "positive" | "negative"): str
       date: "2026-05-01",
       slug,
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   ).id;
 }
 

@@ -10,7 +10,7 @@
  */
 
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -116,6 +116,7 @@ describe("no-consumer regression: gated surfaces stay silent with gates off", ()
         stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,

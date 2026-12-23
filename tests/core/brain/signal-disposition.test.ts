@@ -14,6 +14,7 @@
  */
 
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { readDeviceId } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -71,7 +72,11 @@ describe("writeSignal under a permissions document", () => {
     writeDoc("version: 1\ndefault_action: deny\n");
     let refused: WriteRefusedError | undefined;
     try {
-      writeSignal(vault, INPUT, { policy: testRulePolicy, platformDirsEnv: processDirsEnv() });
+      writeSignal(vault, INPUT, {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        readDeviceId,
+      });
     } catch (err) {
       refused = err instanceof WriteRefusedError ? err : undefined;
     }
@@ -102,6 +107,7 @@ describe("writeSignal under a permissions document", () => {
     const res = writeSignal(vault, INPUT, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(res.staged).toBe(false);
     expect(res.path.replaceAll("\\", "/")).toContain("Brain/inbox");
@@ -115,6 +121,7 @@ describe("writeSignal under a permissions document", () => {
         {
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
+          readDeviceId,
           subject: { agent: "bob", via: "token" },
         },
       );
@@ -134,6 +141,7 @@ describe("writeSignal under a permissions document", () => {
     const res = writeSignal(vault, INPUT, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(res.staged).toBe(true);
     expect(res.path.replaceAll("\\", "/")).toContain("Brain/pending");
@@ -155,6 +163,7 @@ describe("writeSignal under a permissions document", () => {
     const res = writeSignal(vault, INPUT, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(res.staged).toBe(false);
     expect(res.path.replaceAll("\\", "/")).toContain("Brain/inbox");
@@ -163,7 +172,7 @@ describe("writeSignal under a permissions document", () => {
     const second = writeSignal(
       vault,
       { ...INPUT, slug: "prefer-tests-2" },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     expect(second.staged).toBe(false);
     const rows = queryDecisionLedger(vault, { verdict: "allow" });
@@ -179,7 +188,11 @@ describe("writeSignal under a permissions document", () => {
   test("an unreadable document fails closed by name", () => {
     writeDoc("version: 1\ndefault_action: nonsense\n");
     expect(() =>
-      writeSignal(vault, INPUT, { policy: testRulePolicy, platformDirsEnv: processDirsEnv() }),
+      writeSignal(vault, INPUT, {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        readDeviceId,
+      }),
     ).toThrow(PermissionsDocumentError);
     expect(inboxFiles()).toEqual([]);
   });

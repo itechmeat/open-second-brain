@@ -71,7 +71,12 @@ import {
 } from "../brain/response-shape.ts";
 import { listSessionRawTurns } from "../audit/continuity/session-turns.ts";
 import { parseFrontmatterText } from "../vault.ts";
-import { requirePolicyOperations, type PlatformDirsEnv } from "../paths/index.ts";
+import {
+  requireDeviceIdReader,
+  requirePolicyOperations,
+  type DeviceIdReader,
+  type PlatformDirsEnv,
+} from "../paths/index.ts";
 
 // ----- Vocabulary -----------------------------------------------------------
 
@@ -754,6 +759,8 @@ export interface ApplyRecoveryOptions {
   readonly env: Readonly<Record<string, string | undefined>>;
   /** Platform directories of the host, forwarded to the re-run commit. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** Reads this machine's device id, forwarded to the re-run commit. */
+  readonly readDeviceId: DeviceIdReader;
   /** The warning sink of the caller for the permissions document read. */
   readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
 }
@@ -781,6 +788,7 @@ export function applyRecovery(
     ],
     "applyRecovery",
   );
+  requireDeviceIdReader(opts.readDeviceId, "applyRecovery");
   const classification = classifyDeadLetter(vault, record, opts, configPath);
   if (classification.category !== DEAD_LETTER_RECOVERY_CATEGORY.recover) {
     throw new DeadLetterRecoveryError(
@@ -825,6 +833,7 @@ export function applyRecovery(
       configPath: opts.configPath,
       env: opts.env,
       platformDirsEnv: opts.platformDirsEnv,
+      readDeviceId: opts.readDeviceId,
       warn: opts.warn,
       policy: opts.policy,
     },

@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * Agent Write Contract Suite end-to-end (epic t_f01ed100): one flow
  * per feature against a real tmp vault, driven the way a calling
@@ -53,6 +53,7 @@ afterEach(() => {
 
 test("artifact session: open -> invalid -> correction -> valid -> commit + audit", () => {
   const opened = openArtifactSession(vault, {
+    readDeviceId,
     agent: "e2e-agent",
     targetPath: "Brain/notes/handoff.md",
     schemaType: "note",
@@ -95,6 +96,7 @@ test("artifact session: open -> invalid -> correction -> valid -> commit + audit
 
 test("panel session: four lenses, synthesis, committed decision note", () => {
   const opened = openPanelSession(vault, {
+    readDeviceId,
     agent: "e2e-agent",
     topic: "Adopt write sessions",
     now: NOW,
@@ -162,7 +164,7 @@ test("shared namespace: signal and note mirror with attribution; primary always 
         date: "2026-06-04",
         slug: "e2e-topic",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     ).outcome,
   ).toBe("ok");
   const inbox = readdirSync(join(shared, "Brain", "inbox")).filter((f) => f.endsWith(".md"));

@@ -1,5 +1,5 @@
 import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * Whole-document surfaces at remote reach (delivery-trust, lane A).
  *
@@ -298,7 +298,7 @@ describe("o2b:// resource readers", () => {
         date: "2026-05-04",
         slug: "cliobjection-negative",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
 
     const local = await readResource(

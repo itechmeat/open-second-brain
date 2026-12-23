@@ -28,6 +28,8 @@ import { createHash } from "node:crypto";
 import {
   isoDateAt,
   isoSecondAt,
+  requireDeviceIdReader,
+  type DeviceIdReader,
   type PlatformDirsEnv,
   requirePolicyOperations,
   REVIEW_LANE,
@@ -238,6 +240,7 @@ export interface FactRouteHost {
     options: {
       readonly targetDir?: string;
       readonly platformDirsEnv: PlatformDirsEnv;
+      readonly readDeviceId: DeviceIdReader;
       readonly policy: RulePolicyPort;
       readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
     },
@@ -253,6 +256,8 @@ export interface RouteFactsInput {
   readonly agent: string;
   /** Platform directories of the host, for the durability denylist read. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** Reads this machine's device id, forwarded to the signal writer. */
+  readonly readDeviceId: DeviceIdReader;
   /** The warning sink of the caller for the permissions document read. */
   readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   readonly now: Date;
@@ -504,6 +509,7 @@ export function routeExtractedFacts(
       "routeExtractedFacts requires the durability gate and the signal writer from the caller",
     );
   }
+  requireDeviceIdReader(input.readDeviceId, "routeExtractedFacts");
   if (input.facts.length === 0) {
     requirePolicyOperations(input.policy, FACT_ROUTE_POLICY_MEMBERS, "routeExtractedFacts");
     return { created: 0, withheld: 0, deduped: 0, durabilityRejected: 0, ambientWithheld: 0 };
@@ -705,6 +711,7 @@ export function routeExtractedFacts(
         {
           ...(targetDir !== undefined ? { targetDir } : {}),
           platformDirsEnv: input.platformDirsEnv,
+          readDeviceId: input.readDeviceId,
           policy: input.policy,
           warn: input.warn,
         },

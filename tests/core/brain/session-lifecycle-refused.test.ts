@@ -8,7 +8,7 @@
  * spent, as in a hook whose budget a busy lock used up.
  */
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
@@ -65,6 +65,7 @@ describe("a refused signal write during the session capture", () => {
         stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,

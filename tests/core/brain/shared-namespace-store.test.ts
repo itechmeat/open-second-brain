@@ -9,6 +9,7 @@
  * there is no store at all.
  */
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { readDeviceId } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
@@ -59,13 +60,18 @@ describe("a store-only shared namespace on an unswitched machine", () => {
     env = makeStoreEnv("o2b-shared-ns-store-", { dualWrite: false });
     const shared = storeOnlyNamespace(env);
     // The origin write goes to the origin vault's legacy tree only.
-    writeSignal(env.vault, SIGNAL, { policy: testRulePolicy, platformDirsEnv: processDirsEnv() });
+    writeSignal(env.vault, SIGNAL, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      readDeviceId,
+    });
     expect(storeRecords(env).filter((r) => r.kind === SIGNAL_KIND)).toHaveLength(0);
 
     expect(
       mirrorSignal(shared, env.vault, SIGNAL, {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       }),
     ).toEqual({
       outcome: MIRROR_OUTCOME.ok,
@@ -83,10 +89,15 @@ describe("a store-only shared namespace on an unswitched machine", () => {
   test("with dual writes on, the origin record reaches the store once and the mirror adds none", () => {
     env = makeStoreEnv("o2b-shared-ns-dual-", { dualWrite: true });
     const shared = storeOnlyNamespace(env);
-    writeSignal(env.vault, SIGNAL, { policy: testRulePolicy, platformDirsEnv: processDirsEnv() });
+    writeSignal(env.vault, SIGNAL, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      readDeviceId,
+    });
     const report = mirrorSignal(shared, env.vault, SIGNAL, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(report.outcome).toBe(MIRROR_OUTCOME.misconfigured);
     expect(storeRecords(env).filter((r) => r.kind === SIGNAL_KIND)).toHaveLength(1);
@@ -99,6 +110,7 @@ describe("a store-only shared namespace on an unswitched machine", () => {
     const report = mirrorSignal(shared, env.vault, SIGNAL, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(report.outcome).toBe(MIRROR_OUTCOME.misconfigured);
     expect(report.reason).toContain("o2b store init");
@@ -114,6 +126,7 @@ describe("a store-only shared namespace on an unswitched machine", () => {
     const report = mirrorSignal(shared, env.vault, SIGNAL, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(report.outcome).toBe(MIRROR_OUTCOME.misconfigured);
     expect(report.reason).toContain("already in this machine's brain store");
@@ -127,6 +140,7 @@ describe("a store-only shared namespace on an unswitched machine", () => {
     const report = mirrorSignal(shared, env.vault, secret, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(report.outcome).toBe(MIRROR_OUTCOME.failed);
     expect(mirrored(env, SIGNAL_KIND)).toHaveLength(0);
@@ -140,10 +154,15 @@ describe("a shared namespace path that is no directory", () => {
       env = makeStoreEnv(`o2b-shared-ns-${shape}-`, { dualWrite: false });
       const shared = join(env.parent, "shared-namespace");
       if (shape === "file") writeFileSync(shared, "not a vault\n");
-      writeSignal(env.vault, SIGNAL, { policy: testRulePolicy, platformDirsEnv: processDirsEnv() });
+      writeSignal(env.vault, SIGNAL, {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        readDeviceId,
+      });
       const signal = mirrorSignal(shared, env.vault, SIGNAL, {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       });
       const note = mirrorNote(shared, env.vault, { text: "shared fact", agent: "a" });
       for (const report of [signal, note]) {
@@ -162,10 +181,15 @@ describe("a switched machine", () => {
     const [a, b] = twoMachines(env);
     const shared = storeOnlyNamespace(env);
     use(a);
-    writeSignal(a.vault, SIGNAL, { policy: testRulePolicy, platformDirsEnv: processDirsEnv() });
+    writeSignal(a.vault, SIGNAL, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      readDeviceId,
+    });
     const report = mirrorSignal(shared, a.vault, SIGNAL, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(report.outcome).toBe(MIRROR_OUTCOME.misconfigured);
     expect(mirrored(env, SIGNAL_KIND)).toHaveLength(0);
@@ -188,6 +212,7 @@ describe("a switched machine", () => {
       mirrorSignal(shared, env.vault, SIGNAL, {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       }).outcome,
     ).toBe(MIRROR_OUTCOME.misconfigured);
   });
@@ -206,7 +231,7 @@ describe("a caller that names its machine config", () => {
       shared,
       env.vault,
       SIGNAL,
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
       callerConfig,
     );
     for (const report of [note, signal]) {

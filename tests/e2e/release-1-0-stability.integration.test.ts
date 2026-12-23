@@ -11,7 +11,7 @@
  */
 
 import { doctorRulePolicy as testRulePolicy } from "../helpers/doctor-policy.ts";
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -149,7 +149,7 @@ test("the 1.0.0 composition holds end to end", async () => {
         slug: `e2e-${i}`,
         scope: "writing",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
   const bundle = stageDream(vault, {

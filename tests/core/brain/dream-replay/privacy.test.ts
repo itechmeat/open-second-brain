@@ -1,6 +1,6 @@
 import { testPlace } from "../../../helpers/dream-place.ts";
 import { testDreamOperations } from "../../../helpers/dream-operations.ts";
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 /**
  * Records of the replay never carry private content into `shared`
  * (FORMAT.md "Partitions"): a window that reads private signals or
@@ -75,7 +75,7 @@ function privateBacklog(f: DreamReplayFixture, lateDay?: number): string[] {
         slug,
         scope: "coding",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     ids.push(written.id);
   }

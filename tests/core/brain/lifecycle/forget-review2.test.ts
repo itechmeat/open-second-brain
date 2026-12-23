@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 /**
  * Review round 2 (CodeRabbit) on the forget verbs: each case reproduces one
  * finding, verb by verb, on the layout it concerns.
@@ -119,10 +119,12 @@ describe("4650588369: retire and expire resolve a store record address to its en
     const a = writeSignal(e.vault, signalInput("addr-retire"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const b = writeSignal(e.vault, signalInput("addr-expire"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     retireSignal(e.vault, `.brain-store/shared/${captureRecordId(e, a.id)}`, {
       reason: "old",
@@ -146,6 +148,7 @@ describe("4650588445: a path names its own record, never another by its basename
     const sig = writeSignal(e.vault, signalInput("same-name"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     mkdirSync(join(e.vault, "Notes"), { recursive: true });
     writeFileSync(join(e.vault, "Notes", `${sig.id}.md`), "a note\n");
@@ -222,6 +225,7 @@ describe("4650588389: a fenced store address and a ULID-shaped page name", () =>
     const sig = writeSignal(e.vault, signalInput("fenced"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const res = tombstone({
       policy: testRulePolicy,
@@ -260,6 +264,7 @@ describe("4650588394 and 4650588398: canonical vault root and containment", () =
     const sig = writeSignal(e.vault, signalInput("linked-vault"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const link = join(e.parent, "vault-link");
     symlinkSync(e.vault, link, "junction");
@@ -337,6 +342,7 @@ describe("4650588425 and 4650588432: temporal-replace is all or none", () => {
     const a = writeSignal(e.vault, signalInput("mixed-pred"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     mkdirSync(join(e.vault, "Notes"), { recursive: true });
     const note = join(e.vault, "Notes", "fact.md");
@@ -445,6 +451,7 @@ describe("4650588450: tip takes a fenced store address", () => {
     const a = writeSignal(e.vault, signalInput("tip-start"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(resolveChainTipInVault(e.vault, `[[store:${a.id}]]`).resolvedAll).toBe(true);
   });
@@ -456,10 +463,12 @@ describe("4650588455: an impossible calendar date is refused", () => {
     const a = writeSignal(e.vault, signalInput("date-pred"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const b = writeSignal(e.vault, signalInput("date-succ"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     for (const at of ["2026-13-01", "2026-02-30"]) {
       expect(() =>

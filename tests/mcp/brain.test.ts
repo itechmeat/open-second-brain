@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * MCP integration tests for the six Brain tools.
  *
@@ -414,7 +414,7 @@ describe("brain_dream", () => {
           slug: `no-tabs-in-md-${i}`,
           scope: "writing",
         },
-        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
       );
     }
 
@@ -446,7 +446,7 @@ describe("brain_dream", () => {
           date: `2026-05-${10 + i}`,
           slug: `dry-run-rule-${i}`,
         },
-        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
       );
     }
     const server = makeServer();
@@ -712,7 +712,7 @@ describe("brain_query", () => {
         date: "2026-05-14",
         slug: "topic-query-rule",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     seedPref("topic-query-rule");
     const server = makeServer();

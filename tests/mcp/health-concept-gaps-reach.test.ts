@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * The semantic-health readers count concept gaps over the principles the
  * caller may read.
@@ -99,7 +99,7 @@ function withheldSignal(vault: string, index: number): void {
       date,
       slug,
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   const path = signalPath(vault, date, slug);
   const text = readFileSync(path, "utf8");

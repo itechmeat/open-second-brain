@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 /**
  * A window is finished once, whatever interrupts it (dream replay task
  * 5.1; spec "A window is finished once, whatever interrupts it", "A
@@ -99,7 +99,7 @@ const busy = keptBrain(() => {
         slug,
         scope: "coding",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
   for (const day of [1, 2, 3]) {

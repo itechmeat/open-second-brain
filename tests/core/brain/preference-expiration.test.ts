@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * C5 (t_a82b674e): caller-settable per-memory expiration on preferences.
  *
@@ -128,7 +128,7 @@ describe("queryByRuleTopic — default drops expired, showExpired re-includes", 
         date: "2026-05-01",
         slug: "deploy-live",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
 

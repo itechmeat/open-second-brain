@@ -1,5 +1,5 @@
 import { openNotes } from "../../../src/core/brain/notes/index.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * Prompt-prefix metric wiring (Hindsight brain-loop ops, t_d8c1f7d9).
  *
@@ -63,7 +63,7 @@ function metricPath(): string {
 }
 
 function openPanel() {
-  return openPanelSession(vault, { agent: "fixture-agent", topic: TOPIC, now: NOW });
+  return openPanelSession(vault, { readDeviceId, agent: "fixture-agent", topic: TOPIC, now: NOW });
 }
 
 /** Drive the four persona steps; returns the synthesis-step envelope. */

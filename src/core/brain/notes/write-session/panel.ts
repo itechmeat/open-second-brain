@@ -55,7 +55,7 @@ import type {
   WriteSessionPersona,
   WriteSessionRecord,
 } from "./types.ts";
-import { isoSecondAt } from "../../../paths/index.ts";
+import { isoSecondAt, requireDeviceIdReader, type DeviceIdReader } from "../../../paths/index.ts";
 
 /** Per-step text cap - a lens answer, not an essay collection. */
 export const PANEL_STEP_MAX_CHARS = 8000;
@@ -64,6 +64,8 @@ const SYNTHESIS_STEP = "synthesis";
 
 export interface OpenPanelSessionInput {
   readonly agent: string;
+  /** Reads this machine's device id, for the name of a session kept in the store. */
+  readonly readDeviceId: DeviceIdReader;
   readonly topic: string;
   /** Persona slugs to convene, in order; defaults to every loaded persona. */
   readonly personas?: ReadonlyArray<string>;
@@ -80,6 +82,7 @@ export function openPanelSession(
   vault: string,
   input: OpenPanelSessionInput,
 ): WriteSessionEnvelope {
+  requireDeviceIdReader(input?.readDeviceId, "openPanelSession");
   const topic = input.topic.trim();
   if (topic === "") {
     throw new WriteSessionRequestError("panel topic must not be empty");
@@ -99,7 +102,7 @@ export function openPanelSession(
   assertLaneWriteAtReach(vault, [join(vault, targetPath)]);
   const first = personas[0]!;
   const expiresAt = new Date(Date.parse(now) + (input.ttlMs ?? DEFAULT_TTL_MS)).toISOString();
-  const record = createWriteSession(vault, now, (id) =>
+  const record = createWriteSession(vault, now, input.readDeviceId, (id) =>
     Object.freeze({
       id,
       kind: "panel" as const,

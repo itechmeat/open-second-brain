@@ -1,5 +1,5 @@
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * Signal lifecycle and preference page writers once switched (task 2.10,
  * design D14 item 5): expirations, the `authored_at` backfill, the
@@ -105,6 +105,7 @@ describe("signal lifecycle once switched", () => {
     const { id } = writeSignal(env.vault, signalInput("expire"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     writePreference(env.vault, prefInput("expire"), {
       policy: testRulePolicy,
@@ -150,7 +151,7 @@ describe("signal lifecycle once switched", () => {
     const { id } = writeSignal(
       env.vault,
       signalInput("session", { source_type: "session", valid_from: "2026-11-05T08:00:00Z" }),
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     const before = brainOutsideLog(env.vault);
     const dry = planAuthoredAtBackfill(env.vault);
@@ -171,10 +172,12 @@ describe("signal lifecycle once switched", () => {
     const consumed = writeSignal(env.vault, session("eaten"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     }).id;
     const expired = writeSignal(env.vault, session("lapsed"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     }).id;
     for (const [id, state] of [
       [consumed, "consumed"],
@@ -584,6 +587,7 @@ describe("unswitched machines keep the legacy tree", () => {
     const { id, path } = writeSignal(env.vault, signalInput("legacy-expire"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     setExpiration(env.vault, id, "2026-12-31", {
       policy: testRulePolicy,

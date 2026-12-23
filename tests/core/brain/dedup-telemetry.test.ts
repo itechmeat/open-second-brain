@@ -13,7 +13,7 @@
 
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -319,6 +319,7 @@ describe("scanInline dedup telemetry", () => {
     const first = await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: new Date("2026-07-01T10:00:00Z"),
@@ -334,6 +335,7 @@ describe("scanInline dedup telemetry", () => {
     const second = await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: new Date("2026-07-02T10:00:00Z"),
@@ -355,6 +357,7 @@ describe("scanInline dedup telemetry", () => {
     await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: new Date("2026-07-01T10:00:00Z"),
@@ -364,6 +367,7 @@ describe("scanInline dedup telemetry", () => {
     const dry = await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       dryRun: true,
@@ -379,6 +383,7 @@ describe("scanInline dedup telemetry", () => {
     const result = await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: new Date("2026-07-01T10:00:00Z"),
@@ -417,6 +422,7 @@ describe("captureSessionLifecycleEvent dedup telemetry", () => {
       stampReads,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
       env: process.env,
@@ -431,6 +437,7 @@ describe("captureSessionLifecycleEvent dedup telemetry", () => {
       stampReads,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
       env: process.env,
@@ -452,6 +459,7 @@ describe("captureSessionLifecycleEvent dedup telemetry", () => {
       stampReads,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
       env: process.env,
@@ -463,6 +471,7 @@ describe("captureSessionLifecycleEvent dedup telemetry", () => {
       stampReads,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
       env: process.env,
@@ -481,6 +490,7 @@ describe("captureSessionLifecycleEvent dedup telemetry", () => {
       stampReads,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
       env: process.env,
@@ -492,6 +502,7 @@ describe("captureSessionLifecycleEvent dedup telemetry", () => {
       stampReads,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
       env: process.env,

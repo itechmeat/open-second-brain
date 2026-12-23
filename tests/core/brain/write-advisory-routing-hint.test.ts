@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * Unit 4 (t_75597bb9): the unroutable-capture routing hint.
  *
@@ -85,7 +85,7 @@ function signal(slug: string, scope?: string): void {
       slug,
       ...(scope !== undefined ? { scope } : {}),
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 }
 

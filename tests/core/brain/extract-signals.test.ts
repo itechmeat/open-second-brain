@@ -32,7 +32,7 @@ import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
  */
 
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import {
   existsSync,
@@ -263,6 +263,7 @@ test("an over-cap payload is refused naming the cap and the count", () => {
         agent: "tester",
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -290,6 +291,7 @@ test("an under-floor item is refused naming the floor and the value", () => {
         agent: "tester",
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -315,6 +317,7 @@ test("a structurally malformed payload is refused by the shape layer", () => {
         agent: "tester",
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     ),
@@ -336,6 +339,7 @@ test("a conforming payload writes auto_extract signals into the inbox", () => {
       agent: "tester",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     },
     defaultConfigPath(),
   );
@@ -361,6 +365,7 @@ test("the durability denylist rejects an item by name rather than dropping it", 
       now: NOW,
       durabilityDenylist: [/scratch/],
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     },
     defaultConfigPath(),
   );
@@ -385,6 +390,7 @@ test("the durability denylist is read from the default config, not the explicit 
       agent: "tester",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     },
     defaultConfigPath(),
   );
@@ -410,6 +416,7 @@ test("the same denylist file rejects the item once it is the default config", ()
       agent: "tester",
       now: NOW,
       platformDirsEnv: { ...host, env: { ...host.env, OPEN_SECOND_BRAIN_CONFIG: defaultConfig } },
+      readDeviceId,
     },
     defaultConfigPath(),
   );
@@ -430,6 +437,7 @@ test("write approval on stages every item into pending and writes no inbox file"
       now: NOW,
       writeApprovalEnabled: true,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     },
     defaultConfigPath(),
   );
@@ -451,6 +459,7 @@ test("a repeated payload dedups against the signals already on disk", () => {
       agent: "tester",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     },
     defaultConfigPath(),
   );
@@ -465,6 +474,7 @@ test("a repeated payload dedups against the signals already on disk", () => {
       agent: "tester",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     },
     defaultConfigPath(),
   );
@@ -491,6 +501,7 @@ test("a mid-loop write failure names what is already on disk and what failed", (
         agent: "tester",
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -521,6 +532,7 @@ test("the new source_type round-trips and an unknown member is still refused", (
       agent: "tester",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     },
     defaultConfigPath(),
   );
@@ -561,6 +573,7 @@ test("a completed commit reports its accounting in the shared vocabulary", () =>
       agent: "tester",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     },
     defaultConfigPath(),
   );
@@ -583,6 +596,7 @@ test("a deduped or gate-rejected item is not counted as an attempted write", () 
       now: NOW,
       durabilityDenylist: [/scratch/],
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     },
     defaultConfigPath(),
   );
@@ -605,6 +619,7 @@ test("a mid-loop write failure reports attempted, written and missing plus the f
         agent: "tester",
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -635,6 +650,7 @@ test("a commit that lands nothing never reads as a success", () => {
         agent: "tester",
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -664,6 +680,7 @@ test("a partial write leaves a durable dead letter naming the unwritten items", 
         agent: "tester",
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -819,6 +836,7 @@ test("a payload that repeats a topic is refused whole, naming both indices", () 
         now: NOW,
         dedup,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -846,6 +864,7 @@ test("distinct topics pass the duplicate-topic rule", () => {
       agent: "tester",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     },
     defaultConfigPath(),
   );
@@ -1030,6 +1049,7 @@ function commitAnsweringPlan(
       surveyedTurnsHash: plan.surveyedTurnsHash,
       ...opts,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     },
     defaultConfigPath(),
   );
@@ -1111,6 +1131,7 @@ test("a partial-write failure records nothing - a failed run is not a barren one
         agent: "tester",
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     ),
@@ -1139,6 +1160,7 @@ test("a relayed plan hash the session outgrew records nothing and names why", ()
       now: NOW,
       surveyedTurnsHash: plan.surveyedTurnsHash,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     },
     defaultConfigPath(),
   );
@@ -1168,6 +1190,7 @@ test("a turn imported between plan and commit is not suppressed unseen", async (
       now: NOW,
       surveyedTurnsHash: plan.surveyedTurnsHash,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     },
     defaultConfigPath(),
   );
@@ -1226,6 +1249,7 @@ function commitWithoutRelay(
       agent: "tester",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     },
     defaultConfigPath(),
   );
@@ -1319,6 +1343,7 @@ test("a survey the plan cannot record is named on the plan, and the relay still 
       now: NOW,
       surveyedTurnsHash: plan.surveyedTurnsHash,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     },
     defaultConfigPath(),
   );
@@ -1377,6 +1402,7 @@ test("a ledger write failure on a successful commit is named, never thrown", () 
       now: NOW,
       surveyedTurnsHash: plan.surveyedTurnsHash,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     },
     defaultConfigPath(),
   );
@@ -1406,6 +1432,7 @@ test("a yield-bearing commit names a ledger failure too - it records like any ot
       now: NOW,
       surveyedTurnsHash: plan.surveyedTurnsHash,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     },
     defaultConfigPath(),
   );
@@ -1465,6 +1492,7 @@ test("below local reach a survey store failure names no host path", async () => 
       now: NOW,
       closeHostErrors: true,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     },
     defaultConfigPath(),
   );

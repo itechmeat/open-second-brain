@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * Tests for src/core/search/query.ts.
  *
@@ -198,7 +198,7 @@ describe("queryByRuleTopic", () => {
         date: "2026-05-13",
         slug: "no-internal-abbrev",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     // Write a "processed" signal directly under inbox/processed/.
     const dirs = brainDirs(tmp);
@@ -213,7 +213,7 @@ describe("queryByRuleTopic", () => {
         date: "2026-05-14",
         slug: "no-internal-abbrev",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     // Move the second one to processed/ to simulate dream's effect.
     const { renameSync } = require("node:fs") as typeof import("node:fs");

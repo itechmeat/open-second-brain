@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 /**
  * Readers of preferences, retired rules and signals on a switched vault
  * with no `Brain/` tree: page dedup candidates, the semantics backfill
@@ -131,7 +131,7 @@ test("the sources dashboard counts the store's signals", () => {
         date: "2026-11-06",
         slug,
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
 

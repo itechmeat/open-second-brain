@@ -7,7 +7,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * the public CONTEXT_TOOLS surface.
  */
 
-import { resolveAgentName } from "../../core/config.ts";
+import { readDeviceId, resolveAgentName } from "../../core/config.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";
 import type {
   NotesSessionGroup,
@@ -64,6 +64,7 @@ export async function toolBrainWriteSession(
           const target = coerceStr(args, "target", false);
           return asRecord(
             openPanelSession(ctx.vault, {
+              readDeviceId,
               agent,
               topic,
               requireReview,
@@ -91,6 +92,7 @@ export async function toolBrainWriteSession(
         const retryCap = args["retry_cap"];
         return asRecord(
           openArtifactSession(ctx.vault, {
+            readDeviceId,
             agent,
             targetPath: target,
             intent,

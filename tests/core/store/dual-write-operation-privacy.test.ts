@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * One privacy verdict per write operation: every brain store record one
  * writer operation produces (the main record, the split preference
@@ -222,7 +222,7 @@ const CASES: Record<string, Case> = {
           raw: TEXT[trigger],
           idempotency_key: nextKey(),
         },
-        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
       );
     },
   },
@@ -242,7 +242,7 @@ const CASES: Record<string, Case> = {
           slug: "plain-topic",
           idempotency_key: nextKey(),
         },
-        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
       );
     },
   },
@@ -263,7 +263,7 @@ const CASES: Record<string, Case> = {
           source: [trigger === "link" ? "[[Notes/secret]]" : "[[Notes/open]]"],
           idempotency_key: nextKey(),
         },
-        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
       );
     },
   },
@@ -708,6 +708,7 @@ const FIELD_CASES: Record<string, FieldCase> = {
       writeSignal(vault, input as never, {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       }),
     opaque: new Set(["created_at", "date", "slug", "idempotency_key"]),
     refuses: new Set(["signal", "date", "slug", "scope"]),

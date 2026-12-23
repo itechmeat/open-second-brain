@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * v0.10.16: dream pass invokes the self-approval guardrail before
  * creating a new unconfirmed preference. Default config preserves
@@ -50,7 +50,7 @@ function seedPositiveSignals(
         agent,
         principle: "limit X to 10",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
 }

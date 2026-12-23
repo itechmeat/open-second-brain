@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * The lifecycle review readers - `brain_stale_scan`,
  * `brain_review_candidates`, `brain_retention` and `brain_intent_review` -
@@ -88,7 +88,7 @@ function processedSignal(vault: string, slug: string, reserved: boolean): void {
       date,
       slug,
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   const path = processedSignalPath(vault, date, slug);
   renameSync(signalPath(vault, date, slug), path);
@@ -109,7 +109,7 @@ function inboxSignal(vault: string, topic: string, slug: string, reserved: boole
       date,
       slug,
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   if (reserved) reserve(signalPath(vault, date, slug));
 }

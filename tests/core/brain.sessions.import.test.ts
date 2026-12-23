@@ -9,7 +9,7 @@
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
@@ -57,6 +57,7 @@ describe("importSession", () => {
       env: process.env,
       agent: "test",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(res.format).toBe("claude");
     expect(res.signals_created).toBeGreaterThan(0);
@@ -69,6 +70,7 @@ describe("importSession", () => {
       env: process.env,
       agent: "test",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     // The fixture has 1 marker AND 1 tool_use with the same NORMALISED
     // payload-but-different `principle` text. They are distinct
@@ -95,6 +97,7 @@ describe("importSession", () => {
       env: process.env,
       agent: "test",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(res.signals_created).toBe(1);
     expect(res.signals_deduped).toBe(1);
@@ -121,6 +124,7 @@ describe("importSession", () => {
       env: process.env,
       agent: "test",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     // Only the feedback marker becomes a signal.
     expect(res.signals_created).toBe(1);
@@ -136,6 +140,7 @@ describe("importSession", () => {
       env: process.env,
       agent: "test",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(first.signals_created).toBeGreaterThan(0);
     const second = await importSession(tmp, CLAUDE, {
@@ -144,6 +149,7 @@ describe("importSession", () => {
       env: process.env,
       agent: "test",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(second.signals_created).toBe(0);
     expect(second.signals_deduped).toBe(first.signals_created);
@@ -160,6 +166,7 @@ describe("importSession", () => {
       env: process.env,
       agent: "test",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(res.signals_created).toBeGreaterThan(0);
 
@@ -188,6 +195,7 @@ describe("importSession", () => {
       agent: "test",
       dryRun: true,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(res.signals_created).toBe(0);
     const inbox = readdirSync(brainDirs(tmp).inbox).filter((n) => n.startsWith("sig-"));
@@ -204,6 +212,7 @@ describe("importSession", () => {
       recallSessionId: "session-import-test",
       recallSummaryGroupSize: 2,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
 
     expect(res.recall_turns_imported).toBeGreaterThan(0);
@@ -228,6 +237,7 @@ describe("importSession", () => {
         source: "payload",
       },
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(res.recall_turns_imported).toBeGreaterThan(0);
     // Recall over the ROOT id reaches the child-segment turns.
@@ -252,6 +262,7 @@ describe("importSession", () => {
       recall: true,
       recallSessionId: "ledger-child",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(res.recall_turns_imported).toBeGreaterThan(0);
     const described = describeSessionRecall(tmp, { sessionId: "ledger-root" });
@@ -266,6 +277,7 @@ describe("importSession", () => {
       agent: "test",
       filterRoles: ["user"],
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
 
     expect(res.signals_created).toBe(1);
@@ -281,6 +293,7 @@ describe("importSession", () => {
       agent: "test",
       filterTextIncludes: "no-match-substring",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
 
     expect(res.signals_created).toBe(0);
@@ -294,6 +307,7 @@ describe("importSession", () => {
       env: process.env,
       agent: "test",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(res.format).toBe("codex");
     expect(res.signals_created).toBeGreaterThan(0);
@@ -306,6 +320,7 @@ describe("importSession", () => {
       env: process.env,
       agent: "test",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(res.format).toBe("hermes");
     expect(res.signals_created).toBeGreaterThan(0);
@@ -318,6 +333,7 @@ describe("importSession", () => {
       env: process.env,
       agent: "test",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(res.format).toBe("opencode");
     expect(res.signals_created).toBeGreaterThan(0);
@@ -334,6 +350,7 @@ describe("importSession", () => {
         env: process.env,
         agent: "test",
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       });
     } catch (e) {
       caught = e;
@@ -357,6 +374,7 @@ describe("importSession", () => {
       env: process.env,
       agent: "test",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(res.signals_created).toBe(0);
     expect(res.malformed).toBe(1);
@@ -374,6 +392,7 @@ describe("importSession", () => {
       agent: "test",
       format: "claude",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(res.format).toBe("claude");
     expect(res.signals_created).toBe(0);
@@ -392,6 +411,7 @@ describe("importSession", () => {
       env: process.env,
       agent: "test",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(res.signals_created).toBe(0);
     expect(res.errors.length).toBeGreaterThan(0);
@@ -427,6 +447,7 @@ describe("importSessionPath (directory walk)", () => {
       env: process.env,
       agent: "test",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(result.files.length).toBe(2);
     const created = result.files.reduce((s, r) => s + r.signals_created, 0);
@@ -450,6 +471,7 @@ describe("importSessionPath (directory walk)", () => {
       env: process.env,
       agent: "test",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(result.files.length).toBe(1);
     expect(result.warnings.length).toBe(1);
@@ -481,6 +503,7 @@ describe("per-skill invocation telemetry", () => {
       env: process.env,
       agent: "test",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(res.skill_invocations).toBe(3);
 
@@ -503,6 +526,7 @@ describe("per-skill invocation telemetry", () => {
       agent: "test",
       dryRun: true,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(dry.skill_invocations).toBe(0);
     expect(deriveSkillUsage(tmp)).toEqual([]);
@@ -513,6 +537,7 @@ describe("per-skill invocation telemetry", () => {
       env: process.env,
       agent: "test",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     // Re-importing the same session dedupes rather than double-counting.
     await importSession(tmp, fixture, {
@@ -521,6 +546,7 @@ describe("per-skill invocation telemetry", () => {
       env: process.env,
       agent: "test",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const usage = deriveSkillUsage(tmp);
     expect(usage.find((u) => u.skill === "release")!.invocationCount).toBe(2);
@@ -551,6 +577,7 @@ describe("import-session is untouched by the model-mining lane", () => {
       env: process.env,
       agent: "test",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const files = inboxBytes();
     expect(files.length).toBeGreaterThan(0);
@@ -571,6 +598,7 @@ describe("import-session is untouched by the model-mining lane", () => {
       agent: "test",
       now,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const before = inboxBytes();
     await importSession(tmp, CLAUDE, {
@@ -580,6 +608,7 @@ describe("import-session is untouched by the model-mining lane", () => {
       agent: "test",
       now,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(inboxBytes()).toEqual(before);
   });

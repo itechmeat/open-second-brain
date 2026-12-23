@@ -132,6 +132,7 @@ export {
   requireMembers,
   requireOperationFacts,
   requireOwnerProtection,
+  requireDeviceIdReader,
   requirePlatformDirsEnv,
   requirePolicyOperations,
   stateBaseDir,
@@ -145,6 +146,7 @@ export type {
   OwnerProtection,
   OwnerRestriction,
   OwnerWarning,
+  DeviceIdReader,
   PlatformDirsEnv,
 } from "./platform-dirs.ts";
 export {

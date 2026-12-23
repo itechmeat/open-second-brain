@@ -19,7 +19,7 @@
  * the command's refusals are `move-into-vault.test.ts`.
  */
 import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -79,7 +79,7 @@ function capture(m: VaultMachine, slug: string): void {
       date: "2026-11-24",
       slug,
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 }
 

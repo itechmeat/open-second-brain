@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * MCP Resources end-to-end tests.
  *
@@ -420,7 +420,7 @@ describe("MCP resources — read o2b://rule-topic/{slug} and its alias o2b://top
         slug: "ulid-like",
         scope: "writing",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     const server = makeServer();
     await initialize(server);
@@ -441,7 +441,7 @@ describe("MCP resources — read o2b://rule-topic/{slug} and its alias o2b://top
         slug: "first",
         scope: "writing",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     writePreference(
       vault,

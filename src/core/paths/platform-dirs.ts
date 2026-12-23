@@ -61,6 +61,28 @@ export function requirePlatformDirsEnv(
   return source;
 }
 
+/**
+ * Answers this machine's device id, or `null` when the machine has none (it
+ * opted out, or none is configured yet). It never mints one. Entry code hands
+ * it over, and it is asked only where a name takes the tag of the device.
+ */
+export type DeviceIdReader = () => string | null;
+
+/**
+ * The reader itself, or a refusal that names it when a caller omitted it. An
+ * operation asks this at its entry, also for a vault that keeps files and
+ * takes no tag, so a caller that forgot the reader is told on every vault.
+ */
+export function requireDeviceIdReader(
+  readDeviceId: DeviceIdReader | undefined,
+  consumer: string,
+): DeviceIdReader {
+  if (typeof readDeviceId !== "function") {
+    throw new MissingOperationError(`${consumer} requires readDeviceId from host or entry code`);
+  }
+  return readDeviceId;
+}
+
 /** The directory name this tool uses under every base directory. */
 export const APP_DIR_NAME = "open-second-brain";
 

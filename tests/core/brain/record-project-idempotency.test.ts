@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * A retry is the same write only when it would store the same thing: the
  * project a record carries is stored provenance, so a retry of the same
@@ -48,7 +48,7 @@ function signal(v: string, origin?: RecordOrigin): ReturnType<typeof writeSignal
       idempotency_key: "retry-key-1",
       ...(origin !== undefined ? { origin } : {}),
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 }
 
@@ -56,6 +56,7 @@ function checkpoint(v: string, origin?: RecordOrigin): ReturnType<typeof saveSes
   return saveSessionCheckpoint(v, {
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
     sessionId: "session-1",
     agent: "solo",
     request: "Ship the release notes",

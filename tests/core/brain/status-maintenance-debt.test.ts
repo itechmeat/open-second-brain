@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * `computeBrainStatus`'s derived `maintenance_debt` block
  * (nothing-writes-silently, Unit D / t_6285e06f).
@@ -94,7 +94,7 @@ function seedPromotion(topic = "maint-debt-topic"): void {
         slug: `${topic}-${i}`,
         scope: "writing",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
 }

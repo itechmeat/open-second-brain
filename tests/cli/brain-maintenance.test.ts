@@ -44,7 +44,7 @@ import { writeSignal } from "../../src/core/rules/signal.ts";
 import { writeFrontmatterAtomic } from "../../src/core/vault.ts";
 import { currentLease, MAINTENANCE_LEASE_NAME } from "../../src/core/upkeep/maintenance/lease.ts";
 import { isCustomLaneTask } from "../../src/core/upkeep/maintenance/custom-task-id.ts";
-import { MAINTENANCE_EMBEDDINGS_ENV } from "../../src/core/config.ts";
+import { MAINTENANCE_EMBEDDINGS_ENV, readDeviceId } from "../../src/core/config.ts";
 import {
   isEmbeddingPriceSource,
   type EmbeddingPriceSource,
@@ -972,7 +972,7 @@ describe("the relink arm is opt-in", () => {
         // verbatim quote carries, and the line the relink rewrite can fill.
         raw: "_(not provided)_",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     const signalPath = join(vault, "Brain", "inbox");
     const name = readdirSync(signalPath).find((f) => f.startsWith("sig-") && f.endsWith(".md"));

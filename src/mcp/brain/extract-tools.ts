@@ -17,9 +17,10 @@ import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { ResponseCheckError } from "../../core/brain/response-checks.ts";
 import { ResponseShapeError } from "../../core/brain/response-shape.ts";
 import {
+  defaultConfigPath,
+  readDeviceId,
   resolveAgentName,
   resolveTokenImpactLedgerEnabled,
-  defaultConfigPath,
 } from "../../core/config.ts";
 import { coerceStr } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
@@ -197,6 +198,7 @@ async function toolBrainExtractSignals(
           configPath: ctx.configPath ?? defaultConfigPath(),
           env: callerEnv(),
           platformDirsEnv: host,
+          readDeviceId,
           warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
           now,
           dedup: await loadDedupIndex(ctx.vault),

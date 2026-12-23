@@ -12,7 +12,7 @@
 
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -89,6 +89,7 @@ describe("importSession - the ambient withheld count", () => {
       agent: "claude",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
 
     expect(result.facts_extracted).toBe(0);
@@ -111,6 +112,7 @@ describe("importSession - the ambient withheld count", () => {
       agent: "claude",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
 
     // One capture per USER turn: 1 fact + 2 facts, each withheld whole.
@@ -132,6 +134,7 @@ describe("importSession - the ambient withheld count", () => {
       now: NOW,
       dryRun: true,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
 
     expect(result.facts_ambient_withheld).toBe(1);
@@ -150,6 +153,7 @@ describe("importSession - the ambient withheld count", () => {
       agent: "claude",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
 
     expect(result.facts_extracted).toBe(1);

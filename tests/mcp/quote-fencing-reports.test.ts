@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * Report-shaped delivery binding (delivery-trust, lane A).
  *
@@ -188,7 +188,7 @@ beforeEach(() => {
       slug: "agented-signal",
       raw: RAW_BODY,
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 
   // One more unstamped preference whose body mentions the agented id

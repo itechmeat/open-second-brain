@@ -24,7 +24,7 @@
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 import {
   existsSync,
   mkdirSync,
@@ -175,6 +175,7 @@ describe("dead-letters list", () => {
         agent: AGENT,
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -263,6 +264,7 @@ describe("dead-letters list", () => {
           agent: AGENT,
           now: NOW,
           platformDirsEnv: processDirsEnv(),
+          readDeviceId,
         },
         defaultConfigPath(),
       ),
@@ -307,6 +309,7 @@ describe("dead-letters list", () => {
           agent: AGENT,
           now: NOW,
           platformDirsEnv: processDirsEnv(),
+          readDeviceId,
         },
         defaultConfigPath(),
       ),
@@ -487,6 +490,7 @@ describe("dead-letters recover", () => {
         agent: AGENT,
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -563,6 +567,7 @@ describe("dead-letters recover", () => {
         agent: AGENT,
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -724,6 +729,7 @@ describe("dead-letters recover", () => {
         agent: AGENT,
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );

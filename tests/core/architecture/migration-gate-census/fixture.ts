@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 /**
  * The fixture every file of the migration-gate census shares
  * (`table.ts` holds the census itself).
@@ -164,7 +164,7 @@ function seed(vault: string): void {
       date: "2026-05-03",
       slug: NEUTRAL_SIGNAL_SLUG,
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   regenerateActive(vault, { policy: testRulePolicy, configPath: defaultConfigPath() });
   void SHARED_ID;

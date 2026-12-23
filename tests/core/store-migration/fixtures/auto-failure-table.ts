@@ -76,6 +76,7 @@
  * claim and the save of `phase: done`), so one row covers both.
  */
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { readDeviceId } from "../../../../src/core/config.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, spyOn } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -218,7 +219,7 @@ function setUp(): void {
       date: "2026-11-17",
       slug: "legacy-signal",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   signalPath = written.path;
   signalText = readFileSync(signalPath, "utf8");
@@ -429,7 +430,7 @@ function agentWrite(layout: Layout): void {
       date: "2026-11-18",
       slug: `oracle-${writes}`,
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 }
 

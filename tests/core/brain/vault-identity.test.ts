@@ -1,5 +1,5 @@
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * Unit J - guard against writes to an unexpected memory-store location.
  *
@@ -491,6 +491,7 @@ describe("the guard fires on Brain write paths", () => {
         void writeSignal(v, SIGNAL_INPUT, {
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
+          readDeviceId,
         }),
     },
     {
@@ -509,6 +510,7 @@ describe("the guard fires on Brain write paths", () => {
         void writeSignal(v, SIGNAL_INPUT, {
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
+          readDeviceId,
         }),
       write: (v) => void retireSignal(v, "sig-2026-07-26-guard-topic", { reason: "obsolete" }),
     },
@@ -989,7 +991,8 @@ describe("the guard fires on Brain write paths", () => {
     },
     {
       name: "createWriteSession",
-      write: (v) => void createWriteSession(v, WRITE_SESSION_NOW, (id) => writeSessionRecord(id)),
+      write: (v) =>
+        void createWriteSession(v, WRITE_SESSION_NOW, readDeviceId, (id) => writeSessionRecord(id)),
     },
     {
       name: "appendClaimEvent",
@@ -1341,6 +1344,7 @@ describe("writeSignal review gate", () => {
     const res = writeSignal(vault, GATED_INPUT, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(res.staged).toBe(false);
     expect(res.path.startsWith(brainDirs(vault).inbox)).toBe(true);
@@ -1352,6 +1356,7 @@ describe("writeSignal review gate", () => {
     const res = writeSignal(vault, GATED_INPUT, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(res.staged).toBe(true);
     expect(res.path.startsWith(brainDirs(vault).pending)).toBe(true);
@@ -1371,13 +1376,13 @@ describe("writeSignal review gate", () => {
     const direct = writeSignal(
       vault,
       { ...GATED_INPUT, slug: "byte-compare" },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     setGate(true);
     const staged = writeSignal(
       vault,
       { ...GATED_INPUT, slug: "byte-compare" },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     expect(staged.id).toBe(direct.id);
     expect(readFileSync(staged.path, "utf8")).toBe(readFileSync(direct.path, "utf8"));
@@ -1392,7 +1397,7 @@ describe("writeSignal review gate", () => {
         slug: "dedup-under-gate",
         idempotency_key: "gate-dedup-1",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     expect(first.staged).toBe(true);
     const second = writeSignal(
@@ -1402,7 +1407,7 @@ describe("writeSignal review gate", () => {
         slug: "dedup-under-gate",
         idempotency_key: "gate-dedup-1",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     expect(second.deduped).toBe(true);
     expect(second.staged).toBe(false);

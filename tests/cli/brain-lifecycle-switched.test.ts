@@ -8,6 +8,7 @@
  * signal stays searchable and names the verb that forgets it.
  */
 import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { readDeviceId } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync, rmSync } from "node:fs";
@@ -95,6 +96,7 @@ describe("a switched vault with the legacy tree still on disk", () => {
     const sig = writeSignal(env.vault, signalInput("cli-forget"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     switchDevice(env.storeRoot);
     const page = readFileSync(sig.path, "utf8");
@@ -121,6 +123,7 @@ describe("a switched vault with the legacy tree still on disk", () => {
     const sig = writeSignal(env.vault, signalInput("mcp-forget"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     switchDevice(env.storeRoot);
     const page = readFileSync(sig.path, "utf8");
@@ -139,6 +142,7 @@ describe("a switched vault whose legacy tree left", () => {
     const sig = writeSignal(env.vault, signalInput("cli-gone"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     switchDevice(env.storeRoot);
     rmSync(join(env.vault, "Brain"), { recursive: true, force: true });
@@ -179,6 +183,7 @@ describe("a switched vault whose legacy tree left", () => {
     const sig = writeSignal(env.vault, signalInput("retire-note"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     switchDevice(env.storeRoot);
     const out = await runCli(["brain", "signal", "retire", sig.id, "--reason", "old"], {
@@ -194,6 +199,7 @@ describe("a switched vault whose legacy tree left", () => {
     const sig = writeSignal(env.vault, signalInput("retire-vault"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     switchDevice(env.storeRoot);
     const out = await runCli(

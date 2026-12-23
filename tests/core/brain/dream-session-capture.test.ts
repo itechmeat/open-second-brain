@@ -8,7 +8,7 @@
  */
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -78,6 +78,7 @@ describe("the live seam", () => {
           stampReads,
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
+          readDeviceId,
           protectToOwner: restrictToOwner,
           configPath: defaultConfigPath(),
           env: process.env,
@@ -109,6 +110,7 @@ describe("the live seam", () => {
         stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -135,6 +137,7 @@ describe("the live seam", () => {
         stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -161,6 +164,7 @@ describe("the live seam", () => {
         stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -187,6 +191,7 @@ describe("the batch import", () => {
       now: NOW,
       format: "claude",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(result.boundary_decision).toBe("ignore");
     expect(result.turns_scanned).toBe(0);
@@ -206,6 +211,7 @@ describe("the batch import", () => {
       now: NOW,
       format: "claude",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(result.boundary_decision).toBe("capture");
     expect(result.facts_extracted).toBe(1);

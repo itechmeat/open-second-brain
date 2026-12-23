@@ -1,5 +1,5 @@
 import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
-import { defaultConfigPath } from "../../../core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../core/config.ts";
 /**
  * `o2b brain session <op>` (Agent Write Contract Suite, t_bc36a8a2):
  * the CLI face of the write-session kernel. Envelopes are printed as
@@ -130,6 +130,7 @@ export async function cmdBrainSession(argv: string[]): Promise<number> {
         }
         const retryCapRaw = flags["retry-cap"] as string | undefined;
         const env = openArtifactSession(vault, {
+          readDeviceId,
           agent: resolveBrainAgent(flags, config),
           targetPath: target,
           intent: intentRaw as WriteSessionIntent,

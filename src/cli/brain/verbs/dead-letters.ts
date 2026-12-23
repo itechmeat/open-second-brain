@@ -43,7 +43,7 @@
  */
 
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
-import { defaultConfigPath } from "../../../core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../core/config.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { existsSync } from "node:fs";
 
@@ -401,6 +401,7 @@ async function deadLettersRecover(argv: string[]): Promise<number> {
         configPath: config ?? defaultConfigPath(),
         env: process.env,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         warn: permissionWarningSinkFor(vault, config),
         now: new Date(),
       },

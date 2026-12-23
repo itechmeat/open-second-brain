@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * A refused panel step leaves nothing of the step (change
  * `lane-reach-residuals`, package 9, design R7, residual F2): below local
@@ -67,6 +67,7 @@ function sessionOnHeldTarget(remote: boolean, step: Step): { e: LaneEnv; id: str
   lanes.push(e);
   const id = withPrivateWithheld(remote, () => {
     const opened = openPanelSession(e.vault, {
+      readDeviceId,
       agent: "tester",
       topic: TOPIC,
       personas: ["technical"],

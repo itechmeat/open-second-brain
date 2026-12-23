@@ -58,7 +58,7 @@ import { resolveNoteTarget as resolveNoteTitle } from "../../../../src/core/brai
 import { openRules } from "../../../../src/core/rules/index.ts";
 import type { RulesPreferencesGroup, RulesSignalsGroup } from "../../../../src/core/rules/index.ts";
 import { applyHygienePlan } from "../../../../src/core/upkeep/hygiene/apply.ts";
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigSnapshotGate } from "../../../../src/core/snapshots/snapshot-gate.ts";
 import {
@@ -615,6 +615,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
       saveSessionCheckpoint(vault, {
         policy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         sessionId: "session",
         agent: "claude",
         signals: [{ topic: "", signal: "positive", principle: "" }],
@@ -641,6 +642,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
           sessionRef: "session#turn-1",
           dedup: new Map(),
           platformDirsEnv: processDirsEnv(),
+          readDeviceId,
           configPath: defaultConfigPath(),
           env: {},
           ambientWriteback: true,
@@ -766,6 +768,7 @@ describe("a routed fact with nothing to route", () => {
               writeSignal: () => ({ id: "", path: "" }),
             },
             facts: [],
+            readDeviceId,
           } as never,
           defaultConfigPath(),
         ),
@@ -787,6 +790,7 @@ describe("the signal writer asks for what its disposition reads", () => {
         writeSignal(vault, { topic: "t" } as never, {
           policy: without(member),
           platformDirsEnv: processDirsEnv(),
+          readDeviceId,
         }),
       ).toThrow(`writeSignal requires the policy operation ${member} from the caller`);
       expect(tree()).toBe(before);

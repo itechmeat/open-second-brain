@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * Inbox archive policy (issue #195).
  *
@@ -82,7 +82,7 @@ function sig(
       slug: extra.slug ?? topic,
       ...(extra.expiration_date ? { expiration_date: extra.expiration_date } : {}),
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   ).id;
 }
 

@@ -1,5 +1,5 @@
 import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
-import { defaultConfigPath } from "../../../core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../core/config.ts";
 /**
  * `o2b brain panel <op>` (Agent Write Contract Suite, t_0cc6fdff):
  * convenience face of the decision-panel session kind. `open` takes
@@ -98,6 +98,7 @@ export async function cmdBrainPanel(argv: string[]): Promise<number> {
         }
         const personasFlag = flags["personas"] as string | undefined;
         const env = openPanelSession(vault, {
+          readDeviceId,
           agent: resolveBrainAgent(flags, config),
           topic,
           requireReview: flags["require-review"] === true,

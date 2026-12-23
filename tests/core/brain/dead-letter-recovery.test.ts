@@ -24,7 +24,7 @@
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import {
   existsSync,
   mkdirSync,
@@ -230,6 +230,7 @@ describe("the recovery classifier", () => {
         agent: AGENT,
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -260,6 +261,7 @@ describe("the recovery classifier", () => {
         agent: AGENT,
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -298,6 +300,7 @@ describe("the recovery classifier", () => {
         agent: AGENT,
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -333,6 +336,7 @@ describe("the recovery classifier", () => {
         agent: AGENT,
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -362,6 +366,7 @@ describe("the recovery classifier", () => {
           agent: AGENT,
           now: NOW,
           platformDirsEnv: processDirsEnv(),
+          readDeviceId,
         },
         defaultConfigPath(),
       ),
@@ -389,6 +394,7 @@ describe("the recovery classifier", () => {
         agent: AGENT,
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -429,6 +435,7 @@ describe("the recovery classifier", () => {
         agent: AGENT,
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -483,6 +490,7 @@ describe("the recovery classifier", () => {
             agent: AGENT,
             now: NOW,
             platformDirsEnv: processDirsEnv(),
+            readDeviceId,
           },
           defaultConfigPath(),
         ),
@@ -523,6 +531,7 @@ describe("the recovery classifier", () => {
           agent: AGENT,
           now: NOW,
           platformDirsEnv: processDirsEnv(),
+          readDeviceId,
         },
         defaultConfigPath(),
       );
@@ -631,6 +640,7 @@ describe("the recovery classifier", () => {
           agent: AGENT,
           now: NOW,
           platformDirsEnv: processDirsEnv(),
+          readDeviceId,
         },
         defaultConfigPath(),
       ),
@@ -646,6 +656,7 @@ describe("the recovery classifier", () => {
           agent: AGENT,
           now: NOW,
           platformDirsEnv: processDirsEnv(),
+          readDeviceId,
         },
         defaultConfigPath(),
       ),
@@ -668,6 +679,7 @@ describe("the recovery classifier", () => {
         agent: AGENT,
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -704,6 +716,7 @@ describe("the recovery classifier", () => {
         agent: AGENT,
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -734,6 +747,7 @@ describe("the recovery classifier", () => {
         now: NOW,
         writeApprovalEnabled: true,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -887,6 +901,7 @@ describe("the recovery plan", () => {
         agent: AGENT,
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -985,6 +1000,7 @@ describe("the apply", () => {
         agent: AGENT,
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -1010,6 +1026,7 @@ describe("the apply", () => {
         agent: AGENT,
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -1035,6 +1052,7 @@ describe("the apply", () => {
         agent: AGENT,
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -1076,6 +1094,7 @@ describe("the apply", () => {
         agent: AGENT,
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -1100,6 +1119,7 @@ describe("the apply", () => {
         agent: AGENT,
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -1129,6 +1149,7 @@ describe("the apply", () => {
           agent: AGENT,
           now: NOW,
           platformDirsEnv: processDirsEnv(),
+          readDeviceId,
         },
         defaultConfigPath(),
       ),
@@ -1144,6 +1165,7 @@ describe("the apply", () => {
           agent: AGENT,
           now: NOW,
           platformDirsEnv: processDirsEnv(),
+          readDeviceId,
         },
         defaultConfigPath(),
       ),
@@ -1167,6 +1189,7 @@ describe("the apply", () => {
         now: NOW,
         writeApprovalEnabled: true,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -1230,6 +1253,7 @@ describe("the apply", () => {
           agent: AGENT,
           now: NOW,
           platformDirsEnv: processDirsEnv(),
+          readDeviceId,
         },
         defaultConfigPath(),
       ),
@@ -1245,6 +1269,7 @@ describe("the apply", () => {
           agent: AGENT,
           now: NOW,
           platformDirsEnv: processDirsEnv(),
+          readDeviceId,
         },
         defaultConfigPath(),
       ),
@@ -1263,6 +1288,7 @@ describe("the apply", () => {
         agent: AGENT,
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -1286,6 +1312,7 @@ describe("the apply", () => {
           agent: AGENT,
           now: NOW,
           platformDirsEnv: processDirsEnv(),
+          readDeviceId,
         },
         defaultConfigPath(),
       ),
@@ -1301,6 +1328,7 @@ describe("the apply", () => {
           agent: AGENT,
           now: NOW,
           platformDirsEnv: processDirsEnv(),
+          readDeviceId,
         },
         defaultConfigPath(),
       ),
@@ -1327,6 +1355,7 @@ describe("the apply", () => {
           agent: AGENT,
           now: NOW,
           platformDirsEnv: processDirsEnv(),
+          readDeviceId,
         },
         defaultConfigPath(),
       );

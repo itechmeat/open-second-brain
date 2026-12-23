@@ -18,7 +18,7 @@ import {
 } from "node:fs";
 import { join, relative } from "node:path";
 
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import { openNotes } from "../../../src/core/brain/notes/index.ts";
 import { openPortability } from "../../../src/core/brain/portability/index.ts";
@@ -545,6 +545,7 @@ describe("a page reached another way", () => {
     const marked = `${read("decisions/2026.md")}\n@o2b feedback positive topic=plan\n`;
     writeFileSync(join(env.vault, "decisions", "2026.md"), marked);
     const scan = await scanInline(env.vault, {
+      readDeviceId,
       ...viewGuardInputs(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       paths: ["decisions"],

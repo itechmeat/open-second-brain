@@ -1,5 +1,5 @@
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * The record-lane modules on the lane page store (task 2.10 WP6), each in
  * every mode: an unswitched machine writes its pages, a store-only machine
@@ -377,8 +377,8 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
       lastErrors: [],
       failReason: null,
     });
-    const a = createWriteSession(vault, at, build);
-    const b = createWriteSession(vault, at, build);
+    const a = createWriteSession(vault, at, readDeviceId, build);
+    const b = createWriteSession(vault, at, readDeviceId, build);
     expect(a.id).not.toBe(b.id);
     saveWriteSession(vault, { ...a, attempts: 1 });
     expect(readWriteSession(vault, a.id, at).session?.attempts).toBe(1);
@@ -784,7 +784,7 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
         slug: "tabs",
         source: ["[[notes/a.md]]"],
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     const plan = deleteBySource(vault, "notes/a.md", SOURCE_CLEANUP_EFFECTS, {
       policy: testRulePolicy,
@@ -855,7 +855,7 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
         date: "2026-11-06",
         slug: "otter-care",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     const ideas = discoverIdeas(
       vault,

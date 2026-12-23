@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 /**
  * No spelling of a target makes a lifecycle verb write the legacy tree of
  * a switched machine (review round 1, R1). A case-insensitive file system
@@ -112,10 +112,12 @@ function fixture(layout: Layout): Fixture {
   const a = writeSignal(e.vault, signalInput("spelled"), {
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
   });
   const b = writeSignal(e.vault, signalInput("successor"), {
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
   });
   switchDevice(e.storeRoot);
   delete process.env[STORE_DUAL_WRITE_ENV];

@@ -16,7 +16,7 @@
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -124,6 +124,7 @@ async function seedBacklog(n: number): Promise<void> {
       now: NOW,
       recall: true,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     recordSessionImports(vault, [{ path, runtime: SESSION_RUNTIME_ID.claudeCode }]);
   }

@@ -1,5 +1,5 @@
 import { testRulePolicy } from "./rule-policy.ts";
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import {
   cpSync,
@@ -474,6 +474,7 @@ function runHistory(
           writeSignal(env.vault, event.input, {
             policy: testRulePolicy,
             platformDirsEnv: processDirsEnv(),
+            readDeviceId,
           });
         else
           appendApplyEvidence(env.vault, event.input, {

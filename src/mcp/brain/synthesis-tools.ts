@@ -25,7 +25,7 @@ import {
   type SessionCheckpointResult,
 } from "../../core/brain/session-checkpoint.ts";
 import { IdempotencyPayloadMismatchError } from "../../core/brain/idempotency-ledger.ts";
-import { resolveAgentName } from "../../core/config.ts";
+import { readDeviceId, resolveAgentName } from "../../core/config.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";
 import type { BrainSignalSign } from "../../core/brain/types.ts";
 import type { IdeaLineageResult } from "../../core/brain/idea-lineage.ts";
@@ -349,6 +349,7 @@ async function toolBrainSessionCheckpoint(
           ...(await (await import("../rule-claims-operations.ts")).logNoteOperation()),
         },
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
         ...(local
           ? {

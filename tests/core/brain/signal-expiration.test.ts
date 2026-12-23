@@ -8,6 +8,7 @@
  */
 
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { readDeviceId } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -47,6 +48,7 @@ describe("writeSignal — expiration_date frontmatter", () => {
     const res = writeSignal(vault, baseSignal("with-expiry", { expiration_date: "2026-07-15" }), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const text = readFileSync(res.path, "utf8");
     expect(text).toContain("expiration_date: 2026-07-15");
@@ -56,6 +58,7 @@ describe("writeSignal — expiration_date frontmatter", () => {
     const res = writeSignal(vault, baseSignal("no-expiry"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const text = readFileSync(res.path, "utf8");
     expect(text).not.toContain("expiration_date");
@@ -65,6 +68,7 @@ describe("writeSignal — expiration_date frontmatter", () => {
     const res = writeSignal(vault, baseSignal("roundtrip", { expiration_date: "2026-07-15" }), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const parsed = parseSignal(res.path);
     expect(parsed.expiration_date).toBe("2026-07-15");
@@ -75,6 +79,7 @@ describe("writeSignal — expiration_date frontmatter", () => {
       writeSignal(vault, baseSignal("bad", { expiration_date: "whenever" }), {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       }),
     ).toThrow();
   });
@@ -87,14 +92,17 @@ describe("queryByRuleTopic — default drops expired signals, showExpired re-inc
     writeSignal(vault, baseSignal("live-sig", { expiration_date: "2026-12-31" }), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     writeSignal(vault, baseSignal("expired-sig", { expiration_date: "2026-07-15" }), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     writeSignal(vault, baseSignal("no-expiry-sig"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
   }
 
@@ -116,6 +124,7 @@ describe("queryByRuleTopic — default drops expired signals, showExpired re-inc
     const res = writeSignal(vault, baseSignal("expired-sig", { expiration_date: "2026-07-15" }), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     queryByRuleTopic(vault, "deploy", recordReads, { now });
     expect(existsSync(res.path)).toBe(true);
@@ -131,7 +140,7 @@ describe("queryByRuleTopic — default drops expired signals, showExpired re-inc
         source_type: "extracted",
         expiration_date: "2026-07-15T09:30:00Z",
       }),
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     const parsed = parseSignal(res.path);
     expect(parsed.source_type).toBe("extracted");

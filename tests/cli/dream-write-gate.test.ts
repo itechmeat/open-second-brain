@@ -11,6 +11,7 @@ import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { readDeviceId } from "../../src/core/config.ts";
 import { resetFreezeMarkerCache } from "../../src/core/brain/freeze-marker.ts";
 import { claimDreamOwner, claimSettled, readDreamOwner } from "../../src/core/dream/owner/owner.ts";
 import {
@@ -76,7 +77,7 @@ function brain(served: "files" | "store"): void {
         date: DAY,
         slug,
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
 }

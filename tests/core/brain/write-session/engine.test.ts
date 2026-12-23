@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 /**
  * Write-session engine: lifecycle, correction loop, collision guard,
  * review gate, audit (Agent Write Contract Suite, t_bc36a8a2).
@@ -43,6 +43,7 @@ const GOOD = ["---", "kind: note", "---", "", "# Decision record", "", "We adopt
 
 function open(over: Record<string, unknown> = {}) {
   return openArtifactSession(vault, {
+    readDeviceId,
     agent: "fixture-agent",
     targetPath: "Brain/notes/adr.md",
     now: NOW,
