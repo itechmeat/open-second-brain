@@ -19,7 +19,7 @@
  * This leaf keeps the hash and the index entry/options shapes only.
  * Building the index (the file walk, its cache, and the switched
  * vault's store fold) is a read of the signal corpus and lives with
- * its cache (`core/brain/dedup-index-cache.ts`).
+ * its cache (`core/audit/dedup-index-cache.ts`).
  */
 
 import { createHash } from "node:crypto";

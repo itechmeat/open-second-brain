@@ -386,10 +386,10 @@ const KIND_WRITERS: ReadonlyArray<{
   {
     kind: "generation_report",
     sessionScoped: false,
-    writers: ["core/brain/generation-reports.ts"],
+    writers: ["core/audit/generation-reports.ts"],
   },
   { kind: "ingest_dedup", sessionScoped: false, writers: ["core/audit/dedup-telemetry.ts"] },
-  { kind: "mcp_route_latency", sessionScoped: false, writers: ["core/brain/mcp-route-metrics.ts"] },
+  { kind: "mcp_route_latency", sessionScoped: false, writers: ["core/audit/mcp-route-metrics.ts"] },
   { kind: "token_impact", sessionScoped: false, writers: ["core/audit/token-impact.ts"] },
   {
     kind: "token_impact_outcome",
@@ -414,7 +414,7 @@ const KIND_WRITERS: ReadonlyArray<{
     sessionScoped: false,
     writers: [
       "core/audit/continuity/store.ts",
-      "core/brain/document-retire.ts",
+      "core/snapshots/document-retire.ts",
       "core/sources/source-cleanup.ts",
       "core/brain/portability/knowledge-pack.ts",
     ],

@@ -42,7 +42,7 @@ import { appendContinuityRecord, listContinuityRecords } from "./continuity/stor
 import type { ContinuityRecord, ContinuitySourceRef } from "./continuity/types.ts";
 
 // The dedup index builders live with their cache
-// (`core/brain/dedup-index-cache.ts`), re-exported here by name so the
+// (`core/audit/dedup-index-cache.ts`), re-exported here by name so the
 // session import keeps the path its module declaration already names.
 export { buildDedupIndex, loadDedupIndex } from "./dedup-index-cache.ts";
 

@@ -335,7 +335,7 @@ CASES.push(
         "tests/core/identity-reminder.test.ts",
         "tests/core/board/capture-health.test.ts",
         "tests/contract/startup-smoke.test.ts",
-        ...textImporters("/core/identity-reminder.ts"),
+        ...textImporters("/openclaw/identity-reminder.ts"),
       ],
       {
         below: [60, 100],

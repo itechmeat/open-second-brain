@@ -230,7 +230,7 @@ export type ChunkWindowUndeclared = Extract<ChunkWindowCensus, { verdict: "windo
 
 /**
  * Registered diagnostic codes for the two census verdicts, resolved
- * through `core/brain/next-step.ts`. Declared beside the verdict they
+ * through `core/answers/next-step.ts`. Declared beside the verdict they
  * belong to so the core surface that formats the warning and the CLI
  * surface that serializes the record cannot drift on which code names
  * which state.

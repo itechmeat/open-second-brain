@@ -328,6 +328,7 @@ const TEMPLATE_PATH = resolve(
   "..",
   "..",
   "..",
+  "..",
   "templates",
   "brain-explorer.html",
 );

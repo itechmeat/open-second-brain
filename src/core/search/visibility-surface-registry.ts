@@ -343,7 +343,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     kind: K.mcpTool,
     category: C.covered,
     reason:
-      "deepSynthesis (core/brain/deep-synthesis.ts) reaches its matched notes through search(), " +
+      "deepSynthesis (core/brain/temporal/deep-synthesis.ts) reaches its matched notes through search(), " +
       "so it is covered transitively by root A: the tool threads contextReach(ctx) into " +
       "SearchOptions.transportReach and inherits the same pool-filters gate brain_search has.",
   },
@@ -352,7 +352,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     kind: K.mcpTool,
     category: C.covered,
     reason:
-      "discoverIdeas (core/brain/idea-discovery.ts) takes the handler's " +
+      "discoverIdeas (core/brain/temporal/idea-discovery.ts) takes the handler's " +
       "readableAtContextReach(ctx) as its include option and leaves a page the caller may not " +
       "read at its reach out of the inbound-link walk and the candidates, before ranking and " +
       "the cap, so a withheld research page is answered as an absent one. " +

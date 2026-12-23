@@ -167,7 +167,7 @@ describe("generation_report continuity kind", () => {
     // The kernel never calls an LLM: tracing is inbound-only. Guard the
     // feature source so a future edit cannot smuggle in an outbound call.
     const source = readFileSync(
-      join(import.meta.dir, "../../../src/core/brain/generation-reports.ts"),
+      join(import.meta.dir, "../../../src/core/audit/generation-reports.ts"),
       "utf8",
     );
     expect(source).not.toMatch(/\bfetch\s*\(/);
