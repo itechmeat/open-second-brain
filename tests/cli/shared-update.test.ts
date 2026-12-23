@@ -59,11 +59,21 @@ afterEach(async () => {
   for (const folder of long.splice(0)) rmSync(folder, { recursive: true, force: true });
 });
 
+/** The root of the short temporary folders; the runtime folder's length decides a hand-over socket. */
+const SHORT_TEMP_ROOT = "/tmp/o2b-";
+
 /** Folders a test made outside the temporary folder of the run. */
 const long: string[] = [];
 
+/** A short folder under `SHORT_TEMP_ROOT`, removed after the test. */
+function shortTempDir(suffix: string): string {
+  const dir = realpathSync(mkdtempSync(`${SHORT_TEMP_ROOT}${suffix}`));
+  long.push(dir);
+  return dir;
+}
+
 function runtimeDir(): string {
-  const run = join(mkTemp("o2b-shared-update-"), "run");
+  const run = join(shortTempDir("shared-update-"), "run");
   const dir = join(run, "open-second-brain");
   mkdirSync(dir, { recursive: true });
   chmodSync(dir, 0o700);
@@ -280,8 +290,7 @@ describe.skipIf(!posix)("o2b update and the shared MCP process", () => {
 
   test("a process that handed over where its own socket name is too long to bind keeps its files", async () => {
     // A short folder of its own: a temporary folder may be too long for this alone (macOS).
-    const base = realpathSync(mkdtempSync("/tmp/o2b-"));
-    long.push(base);
+    const base = shortTempDir("");
     // The key's socket is bound; the longer name of a hand-over is not.
     const run = join(base, "r".repeat(100 - base.length - 1 - KEY_SOCKET.length));
     const dir = join(run, "open-second-brain");
@@ -322,8 +331,7 @@ describe.skipIf(!posix)("o2b update and the shared MCP process", () => {
   test("a process id is taken as long as its system gives one, no longer", async () => {
     // The usual temporary folder of macOS for a user id of four digits: a
     // hand-over with a process id of five digits can be bound, one of seven not.
-    const base = realpathSync(mkdtempSync("/tmp/o2b-"));
-    long.push(base);
+    const base = shortTempDir("");
     const rest = 102 - base.length - 1 - KEY_SOCKET.length - ".h12345".length;
     const run = join(base, "r".repeat(rest));
     const dir = join(run, "open-second-brain");
