@@ -12,9 +12,10 @@
 
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { TRANSPORT_REACH, type TransportReach } from "../../../src/core/graph/transport-reach.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { makeConfig, createTempVault } from "../../helpers/search-fixtures.ts";
@@ -318,4 +319,52 @@ describe("declared-before-derived ranking (end to end)", () => {
     expect(plainRow.breakdown).not.toHaveProperty("entityDerived");
     expect(plainRow.reasons.some((x) => x.startsWith("entity_variant"))).toBe(false);
   });
+});
+
+// A cached answer and an entity reserved after it was cached: a reason names
+// an entity, not a page, and a frontmatter edit moves no index revision until
+// a reindex, so the reserved entities are part of a remote caller's key.
+
+/** The answer over the notes alone, so that no row names the entity page. */
+async function answer(reach: TransportReach, cacheEnabled: boolean): Promise<string> {
+  const base = makeConfig({ vault: tmp.vault, dbPath: tmp.dbPath, maxHops: 0 });
+  const config = { ...base, recall: { ...base.recall, cacheEnabled } };
+  const { results } = await search(config, {
+    query: "payment Bob",
+    limit: 5,
+    pathPrefix: "notes/",
+    transportReach: reach,
+    backgroundBuild: hostReindexStartInput(),
+  });
+  expect(results.length).toBeGreaterThan(0);
+  return JSON.stringify(results.map(({ path, reasons }) => ({ path, reasons })));
+}
+
+test("an entity reserved between two cached searches is named in neither its reasons nor its order", async () => {
+  const { entity } = upsertEntity(tmp.vault, {
+    category: "people",
+    name: "Robert Smith",
+    aliases: ["Bob"],
+    agent: "tester",
+    now: new Date("2026-06-02T12:00:00Z"),
+    platformDirsEnv: processDirsEnv(),
+  });
+  mkdirSync(join(tmp.vault, "notes"), { recursive: true });
+  writeFileSync(
+    join(tmp.vault, "notes", "flow.md"),
+    "---\ntitle: Flow\n---\n\nThe payment flow Bob runs through Robert Smith.\n",
+  );
+  await indexVault(makeConfig({ vault: tmp.vault, dbPath: tmp.dbPath }), {});
+
+  const { local, remote } = TRANSPORT_REACH;
+  const remoteBefore = await answer(remote, true);
+  const localBefore = await answer(local, true);
+  const text = readFileSync(entity.path, "utf8");
+  writeFileSync(entity.path, text.replace("---\n", "---\nvisibility: [private]\n"));
+
+  const uncached = await answer(remote, false);
+  // The entity shapes the answer, or there is nothing to withhold.
+  expect(uncached).not.toBe(remoteBefore);
+  expect(await answer(remote, true)).toBe(uncached);
+  expect(await answer(local, true)).toBe(localBefore);
 });

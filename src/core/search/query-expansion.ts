@@ -57,6 +57,21 @@ export function entityReadsAtReach<
   };
 }
 
+/**
+ * The entities {@link entityReadsAtReach} leaves out for this caller, by
+ * category and id, whatever their status; none at local reach.
+ */
+export function reservedEntityIds(
+  operations: Pick<ClaimsEntityReadsGroup, "listEntities">,
+  vault: string | null,
+  reach: TransportReach | undefined,
+): string[] {
+  if (vault === null || reach === TRANSPORT_REACH.local) return [];
+  return operations
+    .listEntities(vault, { keep: (entity) => entity.reserved === true })
+    .map((entity) => `${entity.category}/${entity.id}`);
+}
+
 export interface ExpandQueryOptions {
   readonly maxLexTerms?: number;
   readonly maxEntities?: number;
