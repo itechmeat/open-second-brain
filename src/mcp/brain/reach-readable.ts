@@ -49,7 +49,7 @@ import {
 import { BRAIN_ROOT_REL } from "../../core/brain/path-constants.ts";
 import { storeLaneEntryAt } from "../../core/brain/artifact-ref-resolve.ts";
 import { lanePlaceOf } from "../../core/store/lane-paths.ts";
-import { pathIsInside } from "../../core/path-safety.ts";
+import { pathIsInside, posixRel } from "../../core/path-safety.ts";
 import { resolveOwnerScopeDelivery } from "../../core/rules/preferences-collect.ts";
 import {
   isPathOwnerVisible,
@@ -70,6 +70,20 @@ const READ_EVERYTHING: ReadablePredicate = () => true;
  */
 export function readableAtContextReach(ctx: ServerContext): ReadablePredicate {
   return readableAtContextReachOrUndefined(ctx) ?? READ_EVERYTHING;
+}
+
+/**
+ * {@link readableAtContextReachOrUndefined} asked with the record itself,
+ * by the absolute path it carries, for a reader that filters records
+ * before it resolves or counts them. `vault` is the root those paths sit under.
+ */
+export function pageKeepAtContextReach(
+  ctx: ServerContext,
+  vault: string,
+): ((page: { readonly path: string }) => boolean) | undefined {
+  const readable = readableAtContextReachOrUndefined(ctx);
+  if (readable === undefined) return undefined;
+  return (page) => readable(posixRel(relative(vault, page.path)));
 }
 
 /**

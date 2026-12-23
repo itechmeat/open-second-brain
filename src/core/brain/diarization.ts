@@ -149,7 +149,14 @@ export function diarize(
   ref: EntityRef,
   opts: DiarizationOptions,
 ): DiarizationReport {
-  const entity = getEntity(vault, ref);
+  // A subject page the caller may not read at its reach is an unknown
+  // entity, exactly as an absent one, and makes no name ambiguous.
+  const { readable } = opts;
+  const entity = getEntity(
+    vault,
+    ref,
+    readable === undefined ? undefined : (page) => readable(toPosixRel(vault, page.path)),
+  );
   if (entity === null) {
     throw new DiarizationError(`unknown entity: ${ref.query}`);
   }
@@ -161,11 +168,6 @@ export function diarize(
     status: entity.status,
   };
   const entityRel = toPosixRel(vault, entity.path);
-  // A subject page the caller may not read at its reach is an unknown
-  // entity, exactly as an absent one.
-  if (opts.readable !== undefined && !opts.readable(entityRel)) {
-    throw new DiarizationError(`unknown entity: ${ref.query}`);
-  }
   const entityIdentity: EvidenceIdentity = Object.freeze({
     path: entityRel,
     kind: EVIDENCE_KIND_ENTITY,

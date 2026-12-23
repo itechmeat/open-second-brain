@@ -15,6 +15,7 @@ import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { coerceStr } from "../coerce.ts";
 import { laneVault } from "./lane-vault.ts";
+import { pageKeepAtContextReach } from "./reach-readable.ts";
 
 /** Serialize one entity for the MCP payload (no absolute paths). */
 function entityToPayload(entity: BrainEntity): Record<string, unknown> {
@@ -84,19 +85,24 @@ async function toolBrainEntity(
   )
     .openClaims()
     .groups("entities");
+  // Before a name is resolved or the list is counted: a page the caller
+  // may not read answers as an absent one.
+  const keep = pageKeepAtContextReach(ctx, vault);
 
   try {
     if (view === "get") {
-      const entity = getEntity(vault, {
-        query: query!,
-        ...(category !== null ? { category } : {}),
-      });
+      const entity = getEntity(
+        vault,
+        { query: query!, ...(category !== null ? { category } : {}) },
+        keep,
+      );
       if (entity === null) return { found: false, query: query! };
       return { found: true, ...entityToPayload(entity) };
     }
     const entities = listEntities(vault, {
       ...(category !== null ? { category } : {}),
       ...(status !== null ? { status } : {}),
+      ...(keep !== undefined ? { keep } : {}),
     });
     return { entities: entities.map(entityToPayload), total: entities.length };
   } catch (err) {
