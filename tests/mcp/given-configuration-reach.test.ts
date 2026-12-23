@@ -12,6 +12,9 @@ import { join } from "node:path";
 
 import { type TransportReach, TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { STORE_IDENTITY_FILE, STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
+import { withConfigFile } from "../../src/core/paths/index.ts";
+import { openRules } from "../../src/core/rules/index.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import {
   notePage,
@@ -29,13 +32,20 @@ import {
   maskVolatile,
   type ReachLogFixture,
 } from "../helpers/reach-log-fixture.ts";
+import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { makeTwoBrains, type TwoBrains } from "../helpers/two-brains.ts";
+
+const { writePreference } = await openRules().groups("preferences");
 
 const SAVED_CONFIG = process.env["OPEN_SECOND_BRAIN_CONFIG"];
 const SAVED_STORE_ROOT = process.env[STORE_ROOT_ENV];
 let pair: PrivateEntryPair | null = null;
 let other: ReachLogFixture | null = null;
+let brains: TwoBrains | null = null;
 
 afterEach(() => {
+  brains?.cleanup();
+  brains = null;
   pair?.remove();
   pair = null;
   if (other !== null) rmSync(other.base, { recursive: true, force: true });
@@ -113,4 +123,58 @@ test.each([
   const local = await answerUnderOther(pair.withEntry, tool, args, TRANSPORT_REACH.local);
   expect(local).toBe(await toolAnswer(pair.withEntry, tool, args, true));
   expect(local).not.toBe(remote);
+});
+
+const PRINCIPLE =
+  "Write short plain sentences in every weekly report about open work, name each owner " +
+  "once, put numbers before adjectives and close with one clear next step.";
+
+/** A rule in the store of the given brain, alike to every other one. */
+function giveRule(slug: string, reserved = false): void {
+  const { vault, configPath } = brains!.given;
+  withConfigFile(configPath, () =>
+    writePreference(
+      vault,
+      {
+        slug,
+        topic: "tone",
+        principle: `${PRINCIPLE}${reserved ? " <private>kept here</private>" : ""}`,
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-08T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-05-02T00:00:00Z",
+        evidenced_by: [],
+        schema_type: "habit",
+      },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), configPath },
+    ),
+  );
+}
+
+// The two tools above whose answer over a vault of pages no configuration
+// decides. Where the records live in the store, it names the store read.
+test.each([
+  ["brain_hygiene", { mode: "scan", detectors: ["dedup"] }, "pref-open-a", "pref-closed"],
+  [
+    "schema_inspect",
+    { view: "explain_type", token: "habit" },
+    '"preference_types":2',
+    '"preference_types":3',
+  ],
+] as const)("%s reads the store of the given brain", async (tool, args, open, closed) => {
+  brains = makeTwoBrains();
+  const { vault, configPath } = brains.given;
+  const answer = async (reach?: TransportReach): Promise<string> => {
+    const config = { vault, configPath };
+    const server = reach === undefined ? new MCPServer(config) : new MCPServer(config, { reach });
+    const result = (await server.callTool(tool, args)) as { structuredContent?: unknown };
+    return JSON.stringify(result.structuredContent ?? result).replace(/"generated_at":"[^"]*"/, "");
+  };
+  giveRule("open-a");
+  giveRule("open-b");
+  const before = await answer();
+  expect(before).toContain(open);
+  giveRule("closed", true);
+  expect(await answer()).toBe(before);
+  expect(await answer(TRANSPORT_REACH.local)).toContain(closed);
 });
