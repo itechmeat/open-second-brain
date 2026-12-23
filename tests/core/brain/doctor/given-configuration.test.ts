@@ -27,6 +27,7 @@ import {
 } from "../../../helpers/two-brains.ts";
 
 const { writeSignal } = await openRules().signals();
+const { loadPreference, writePreference } = await openRules().groups("preferences");
 
 let brains: TwoBrains;
 
@@ -99,11 +100,34 @@ test("a reader below the doctor pass is under the given configuration", () => {
 test("a repair plans and writes under the given configuration, and the other brain keeps its own", () => {
   const { given, other } = brains;
   mkdirSync(join(given.vault, "Brain"));
+  // A finding to repair, so that the repair writes its fix and its event.
+  withConfigFile(given.configPath, () =>
+    writePreference(
+      given.vault,
+      {
+        slug: "gamma",
+        topic: "gamma",
+        principle: given.text,
+        created_at: "2026-05-14T10:00:00Z",
+        unconfirmed_until: "2026-05-28T10:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: ["[[sig-never-existed]]"],
+      },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), configPath: given.configPath },
+    ),
+  );
+  const evidence = () =>
+    withConfigFile(given.configPath, () => loadPreference(given.vault, "gamma")?.evidenced_by);
   const before = brainEntries(other);
   for (const dryRun of [true, false]) {
     const seen: string[] = [];
-    applyRepair(given.vault, { ...watched(seen), dryRun });
+    expect(evidence()).toEqual(["[[sig-never-existed]]"]);
+    const outcome = applyRepair(given.vault, { ...watched(seen), dryRun });
+    expect(outcome.applied.map((fix) => fix.target)).toEqual([
+      "Brain/preferences/pref-gamma.md::_evidenced_by::sig-never-existed",
+    ]);
     expect(new Set(seen)).toEqual(new Set([given.configPath]));
   }
+  expect(evidence()).toEqual([]);
   expect(brainEntries(other)).toEqual(before);
 });
