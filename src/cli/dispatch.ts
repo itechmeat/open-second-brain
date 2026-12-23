@@ -1850,10 +1850,8 @@ async function cmdToolCall(argv: string[]): Promise<number> {
   // The server is this command's alone, and the heaviest module in the
   // CLI: loaded once the arguments are known to be well-formed, so a usage
   // error never pays for it.
-  const [{ MCPServer }, { CLI_TRANSPORT_REACH }] = await Promise.all([
-    import("../mcp/server.ts"),
-    import("./transport-reach.ts"),
-  ]);
+  const { MCPServer } = await import("../mcp/server.ts");
+  const { CLI_TRANSPORT_REACH } = await import("./transport-reach.ts");
   // The CLI tool-call bridge runs in the operator's own shell against
   // the operator's own vault, so it establishes the same reach stdio
   // does - and for the same reason: filesystem-equivalent access is

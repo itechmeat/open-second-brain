@@ -38,7 +38,9 @@ async function serveOneLine(): Promise<{ outcome: unknown; answered: string; sai
 }
 
 test("the server refuses by name when the work of the board is not registered", async () => {
-  mock.module("../../src/core/maintenance/board-dream-work.ts", () => ({}));
+  mock.module("../../src/core/maintenance/board-dream-work.ts", () => ({
+    BOARD_DREAM_WORK: "board-same",
+  }));
   const without = await serveOneLine();
   expect(without.outcome).toBeInstanceOf(MissingOperationError);
   expect((without.outcome as Error).message).toContain("serveDreamExecutor");

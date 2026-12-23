@@ -32,6 +32,11 @@ export const BOARD_APPLY_REJECTED = "rejected:";
 
 const rejected = (reason: string): string => `${BOARD_APPLY_REJECTED}${reason}`;
 
+const same = boardSameOperation({ rejected });
+
+/** The operation an entry looks up to know that the work of the board is registered. */
+export const BOARD_DREAM_WORK: string = same.name;
+
 registerDreamWorkOperation(boardCandidatesOperation({ rejected }));
-registerDreamWorkOperation(boardSameOperation({ rejected }));
+registerDreamWorkOperation(same);
 registerDreamWorkOperation(boardRouteOperation({ rejected }));
