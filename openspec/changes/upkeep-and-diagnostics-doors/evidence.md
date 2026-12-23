@@ -125,7 +125,7 @@ G7 with a planned folder `Brain/shared-folder` that holds `page.md` (mode 644), 
 
 `src/core/upkeep` has 94 catch blocks. 26 of them stand around a call that uses a member a caller supplies; each throws `MissingOperationError` again before anything else. The other 68 were read one by one: they stand around file, lock, parse, store or provider calls that use no such member, or throw every error again. The census in `search-refusals.test.ts` names every file with such a catch and fails for a new one.
 
-`src/core/brain/doctor` has 103 catch blocks in 44 files. 39 of them throw `MissingOperationError` again before anything else, and the census counts them for each file. The other 64 were read one by one: they stand around no operation a caller supplies, or around one that the start of the pass has already checked.
+`src/core/brain/doctor` has 103 catch blocks in 44 files. 40 of them throw `MissingOperationError` again before anything else, and the census counts them for each file. The other 63 were read one by one: they stand around no operation a caller supplies, or around one that the start of the pass has already checked.
 
 ## Same answers
 

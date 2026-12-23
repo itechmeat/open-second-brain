@@ -17,6 +17,7 @@ import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { auditStaleDependencies } from "../../../../src/core/upkeep/stale-dependency.ts";
 import { readBacklinks } from "../../../../src/mcp/resources-backlink-readers.ts";
 import { linkGraphSettings } from "../../../helpers/policy-capabilities.ts";
+import { doctorRulePolicy } from "../../../helpers/doctor-policy.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 
 const {
@@ -173,11 +174,13 @@ const CONSUMERS: ReadonlyArray<Consumer> = [
   {
     name: "runDoctor",
     members: DOCTOR,
+    full: doctorRulePolicy,
     run: (policy) => runDoctor(VAULT, { policy, now: NOW, env: {} } as never, CONFIG),
   },
   {
     name: "applyRepair",
     members: DOCTOR,
+    full: doctorRulePolicy,
     run: (policy) => applyRepair(VAULT, { policy, env: {}, dryRun: false } as never),
   },
 ];

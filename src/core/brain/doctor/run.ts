@@ -90,7 +90,6 @@ import {
 } from "./preference-hygiene.ts";
 import { duplicateIdCheck, preferenceCheck, retiredCheck, signalCheck } from "./record-checks.ts";
 import type { LogSnapshot } from "../notes/index.ts";
-import { requireMarkerGrammar } from "../text/neutralize-markdown.ts";
 import type { BacklinkIndexPort, OrphanSessionPort } from "../link-graph/index.ts";
 import {
   type PreferenceRecord,
@@ -1124,7 +1123,11 @@ const DOCTOR_READ_FACTS = Object.freeze([
 export function requireDoctorPolicy(policy: DoctorPolicy, consumer: string): void {
   requireKnownBasenames(policy, consumer);
   requirePolicyOperations(policy, DOCTOR_NOTES_MEMBERS, consumer);
-  requireMarkerGrammar(policy, consumer);
+  requireOperationFacts(policy, ["markerGrammar"], consumer);
+  for (const member of ["isMarkerFenceInfo", "isInlineMarker"] as const) {
+    const held = typeof policy.markerGrammar[member] === "function";
+    requireFactShape(held, `markerGrammar.${member}`, consumer);
+  }
   requirePolicyOperations(policy, DOCTOR_LINK_GRAPH_MEMBERS, consumer);
   requirePolicyOperations(policy, DOCTOR_READ_MEMBERS, consumer);
   requireOperationFacts(policy, DOCTOR_READ_FACTS, consumer);

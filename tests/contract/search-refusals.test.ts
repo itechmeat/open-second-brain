@@ -705,7 +705,7 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/core/brain/doctor/embedding-sunset-check.ts": 1,
   "src/core/brain/doctor/embeddings-health-check.ts": 2,
   "src/core/brain/doctor/entity-alias-verdicts.ts": 1,
-  "src/core/brain/doctor/health/remediation.ts": 1,
+  "src/core/brain/doctor/health/remediation.ts": 2,
   "src/core/brain/doctor/inbox-archive-check.ts": 1,
   "src/core/brain/doctor/lessons-block-check.ts": 4,
   "src/core/brain/doctor/link-checks.ts": 1,

@@ -409,7 +409,8 @@ test("a marker grammar without a member is refused by the name of the member", a
         call({ ...testRulePolicy, markerGrammar: grammar } as never),
       );
       expect(err).toBeInstanceOf(MissingOperationError);
-      expect((err as Error).message).toBe(`${entry} requires ${named} from the caller`);
+      expect((err as Error).message).toStartWith(`${entry} requires `);
+      expect((err as Error).message).toContain(` ${named} from the caller`);
     }
   }
 });

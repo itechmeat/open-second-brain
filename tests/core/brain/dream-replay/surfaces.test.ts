@@ -4,6 +4,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * three things apart"): the status section, the doctor codes, the
  * archivable count against the next window, the digest's interval.
  */
+import { doctorRulePolicy } from "../../../helpers/doctor-policy.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
@@ -161,7 +162,7 @@ describe("dream replay: doctor", () => {
     const out: DoctorFindings = { issues: [], uncertain: [] };
     const config = loadBrainConfig(fx.vault, defaultConfigPath());
     inboxArchivableCheck.run(
-      { policy: testRulePolicy, vault: fx.vault, now: end(30), config } as never,
+      { policy: doctorRulePolicy, vault: fx.vault, now: end(30), config } as never,
       out,
     );
     // Judged today it is archivable; the next pass judges day 1 first.

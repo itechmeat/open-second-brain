@@ -95,7 +95,6 @@ import {
   precededByOddBackslashRun,
   WIKILINK_TARGET_RE,
 } from "../wikilink.ts";
-import { MissingOperationError } from "../../paths/index.ts";
 import { fencedLineMask, type FrontmatterMap } from "../../text/index.ts";
 
 // ----- The shared detection grammar -----------------------------------------
@@ -129,13 +128,11 @@ export interface MarkerGrammarPort {
 export function requireMarkerGrammar(value: unknown, consumer: string): void {
   const grammar = (value as Partial<MarkerGrammarPort> | null | undefined)?.markerGrammar;
   if (grammar === null || typeof grammar !== "object") {
-    throw new MissingOperationError(`${consumer} requires markerGrammar from the caller`);
+    throw new TypeError(`${consumer} requires markerGrammar from the caller`);
   }
   for (const member of ["isMarkerFenceInfo", "isInlineMarker"] as const) {
     if (typeof grammar[member] !== "function") {
-      throw new MissingOperationError(
-        `${consumer} requires markerGrammar.${member} from the caller`,
-      );
+      throw new TypeError(`${consumer} requires markerGrammar.${member} from the caller`);
     }
   }
 }

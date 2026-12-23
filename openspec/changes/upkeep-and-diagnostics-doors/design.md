@@ -403,7 +403,7 @@ The routes of the last three rows run the doctor and had not opened the door of 
 | `brain status` | 1024 | 1024 |
 | `brain doctor`, with `--repair`, with `--remediate` | 975, 964, 964 | 957, 950, 948 |
 | `brain health` | 944 | 934 |
-| `brain trigger list`, `brain vitals`, `brain explorer` | not measured | 348, 541, 690 |
+| `brain trigger list`, `brain vitals`, `brain explorer` | not measured, 913, 993 | 348, 541, 690 |
 | `brain_status`, `brain_doctor`, `brain_health`, `brain_brief` for the operator | 1463, 1440, 1440, 1440 | 1462, 1437, 1435, 1439 |
 
 `brain doctor` and `brain status` open the pass, and the pass imports each of its checks with the operations they need. About half of what they load holds code that neither a vault nor a switched brain without a finding ever calls: the write and embedding files of the search index, the store migration apart from its report, the providers and questions of the decision model, the ingestion of sources and the writers of the boards. Ending that needs checks that open their operations at the point of use, or read groups in those modules. It is outside this change.

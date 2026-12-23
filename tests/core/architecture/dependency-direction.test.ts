@@ -771,7 +771,7 @@ const DOCTOR_BINDINGS: ReadonlyArray<Binding> = [
   { from: "src/cli/brain/verbs/trigger.ts", to: DOCTOR_DOOR, names: ["*"] },
   { from: "src/cli/brain/verbs/vitals.ts", to: DOCTOR_DOOR, names: ["*"] },
   { from: "src/mcp/brain/brief-tools.ts", to: DOCTOR_DOOR, names: ["*"] },
-  { from: "src/mcp/brain/health-tools.ts", to: DOCTOR_DOOR, names: ["*"] },
+  { from: "src/mcp/brain/health-tools.ts", to: DOCTOR_DOOR, names: ["*", "RunDoctorResult"] },
   { from: "src/mcp/brain/workspace-tools.ts", to: DOCTOR_DOOR, names: ["*"] },
 ];
 
