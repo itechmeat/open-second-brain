@@ -24,6 +24,7 @@ import {
   listSessionSummaries,
 } from "../../src/core/brain/session-summary.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
+import { openPolicy } from "../../src/core/brain/policy/index.ts";
 import { operationConfigPath, withConfigFile } from "../../src/core/paths/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
@@ -188,6 +189,24 @@ describe("the compiled digests", () => {
     expect(path.startsWith(b.given.vault)).toBe(false);
     expect(readFileSync(path, "utf8")).toContain(b.given.text);
     expect(existsSync(join(b.given.vault, "Brain", "active.md"))).toBe(false);
+  });
+});
+
+describe("the protection of the brain", () => {
+  test("whether the vault is set up is asked of the given brain", async () => {
+    // The given brain is its store and keeps no folder in the vault; a brain
+    // of the other kind in the environment would be missing that folder.
+    process.env["OPEN_SECOND_BRAIN_CONFIG"] = plainBrain().configPath;
+    const { vault, configPath } = b.given;
+    expect(existsSync(join(vault, "Brain"))).toBe(false);
+    const policy = openPolicy({ vault, configPath, home: vault, warn: () => {} });
+    try {
+      const { applyProtect, computeProtect } = await policy.protection();
+      const approved = computeProtect({ target: "claudecode" });
+      expect(() => applyProtect({ target: "claudecode", approved })).not.toThrow();
+    } finally {
+      policy.close();
+    }
   });
 });
 
