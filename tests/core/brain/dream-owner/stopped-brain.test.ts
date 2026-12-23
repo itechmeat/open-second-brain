@@ -41,6 +41,7 @@ import {
   releaseMigrationGate,
   ROLLBACK_GATE_NEXT_COMMAND,
 } from "../../../../src/core/migration-gate.ts";
+import { clockFilePath } from "../../../../src/core/store/clock-store.ts";
 import * as o2bCommand from "../../../../src/core/maintenance/o2b-command.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 import { dreamDayCheck } from "../../../helpers/dream-assembly.ts";
@@ -95,6 +96,16 @@ test("a frozen brain hands no role over, and the status says so", () => {
   expect(status.releaseBlocked).not.toContain(f.tmp);
   // The explicit move is no pass: it goes through on a stopped brain.
   expect(releaseDreamOwner(f.store("dev-a"), human).status).toBe("released");
+});
+
+test("a damaged clock hands no role over, and the status names what sets it again", () => {
+  takeDreamOwner(f.store("dev-b"), "codex", { ...human, force: false });
+  const store = f.store("dev-a");
+  writeFileSync(clockFilePath(store.deviceStateDir, store.device), "half a clo");
+  const status = ownerStatus();
+  expect(status.releasedTo).toBeNull();
+  expect(status.releaseBlocked).toContain("o2b store clock restore");
+  expect(status.releaseBlocked).not.toContain(f.tmp);
 });
 
 test.skipIf(CHMOD_CANNOT_DENY)("a freeze marker nobody can look at is not called a freeze", () => {

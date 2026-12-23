@@ -76,9 +76,10 @@ repair or the sync of the file restores it.
 
 The code differs in two places that are no action of the models:
 
-- While the vault is frozen or a store migration holds the machine, neither the
-  gate nor the look appends a release or notes a claim, and a pass is refused.
-  This is a look that did not take place.
+- While the vault is frozen, a store migration holds the machine or the saved
+  clock of the device does not read as a clock, neither the gate nor the look
+  appends a release or notes a claim, and a pass is refused. This is a look
+  that did not take place.
 - After a forced take nothing waits for what the previous owner read. A shard
   that the newest admission names and that is not here is a gap of the next
   window, as on any device: the window is not evaluated until the shard
@@ -100,8 +101,9 @@ starts from the newest coverage held.
 A release never names less than the release before it named, unless the role was
 taken by force in between; the handover rows have one release and do not state
 it. The reads and refusals are held by
-`tests/core/brain/dream-owner/release-coverage.test.ts` and
-`tests/core/brain/dream-owner/stopped-brain.test.ts`.
+`tests/core/brain/dream-owner/release-coverage.test.ts`,
+`tests/core/brain/dream-owner/stopped-brain.test.ts` and
+`tests/core/store/damaged-clock-reads.test.ts`.
 
 ## Reproduction
 

@@ -18,6 +18,7 @@ import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { AUTHORITY_FIELD, SETTING_SET_KIND } from "../../../../src/core/store/constants.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { dream } from "../../../helpers/dream.ts";
+import { testDreamOperations } from "../../../helpers/dream-operations.ts";
 import { countOpens, countReads, RACY_WINDOW_PASSED_MS } from "../../../helpers/read-counter.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { topicReview } from "../../../helpers/topic-review.ts";
@@ -156,6 +157,32 @@ test("a dream preview folds the settings no more often with more rules", () => {
   seedRules(2, 9);
   expect(few).toBeGreaterThan(0);
   expect(preview()).toBe(few);
+});
+
+test("the counters of a planned refresh ask the store once, whatever the number of rules", () => {
+  const asked = (): readonly [number, number] => {
+    let switched = 0;
+    let entries = 0;
+    const operations: typeof testDreamOperations = {
+      ...testDreamOperations,
+      preferencesStoreOnly: (...args) => {
+        switched += 1;
+        return testDreamOperations.preferencesStoreOnly(...args);
+      },
+      storePreferenceEntries: (...args) => {
+        entries += 1;
+        return testDreamOperations.storePreferenceEntries(...args);
+      },
+    };
+    dream(env.vault, { now: NOW, dryRun: true, operations });
+    return [switched, entries];
+  };
+  seedRules(0, 2);
+  const few = asked();
+  seedRules(2, 9);
+  expect(few[0]).toBeGreaterThan(0);
+  expect(few[1]).toBeGreaterThan(0);
+  expect(asked()).toEqual(few);
 });
 
 test("a digest folds the settings once, and the next one sees a change", () => {
