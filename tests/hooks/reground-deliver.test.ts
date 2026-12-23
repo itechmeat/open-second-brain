@@ -202,6 +202,27 @@ describe("reground-deliver hook", () => {
     expect(contextOf(r, "UserPromptSubmit")).toBe(PART_2);
   });
 
+  test("a module that does not load leaves the part queued", async () => {
+    seedQueue();
+    const broken = join(configHome, "broken-module.ts");
+    writeFileSync(
+      broken,
+      `import { plugin } from "bun";
+plugin({
+  name: "broken-module",
+  setup(build) {
+    build.onLoad({ filter: /host-context-ceiling/ }, () => {
+      throw new Error("replaced while it ran");
+    });
+  },
+});
+`,
+    );
+    const failed = await runHook(postTool(), REGROUND_ON, ["--preload", broken]);
+    expect(failed).toMatchObject({ exit: 0, stdout: "" });
+    expect(contextOf(await runHook(postTool(), REGROUND_ON), "PostToolUse")).toBe(PART_2);
+  });
+
   test("any other event emits nothing and keeps the queue", async () => {
     seedQueue();
     const others = await Promise.all(

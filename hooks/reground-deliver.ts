@@ -181,6 +181,9 @@ async function main(): Promise<void> {
     const vault = target.vault;
     audit = await loadAuditor(vault);
 
+    // Loaded before the take, which moves the cursor: a load that fails
+    // leaves the part queued.
+    const { fitHostContextFor } = await import("./lib/host-context-ceiling.ts");
     const take = takeRegroundPart(vault, payload.session_id);
     if (take.status === "failed") {
       if (firstTakeFailureOfEpoch(vault, payload.session_id, take.epoch)) {
@@ -190,7 +193,6 @@ async function main(): Promise<void> {
     }
     if (take.status !== "part") return;
 
-    const { fitHostContextFor } = await import("./lib/host-context-ceiling.ts");
     const out = {
       hookSpecificOutput: {
         hookEventName,
