@@ -103,7 +103,7 @@ export interface RepairItem {
   readonly applicable: boolean;
   /** One-line human description of the planned action. */
   readonly detail: string;
-  /** Why the instance is needs-review (present iff `applicable` is false). */
+  /** Why the instance is needs-review, or why its fix is left for a later run. */
   readonly reason?: string;
 }
 
@@ -168,13 +168,16 @@ interface Fixer {
   readonly key: keyof DoctorRepairPolicy["REPAIR_CODE"];
   readonly coversDoctorCode: string;
   plan(vault: string, findings: ReadonlyArray<DoctorIssue>, code: string): RepairItem[];
-  /** Apply one applicable item. Returns null on an idempotent no-op. */
+  /**
+   * Apply one applicable item. Returns null on an idempotent no-op, and
+   * {@link LEFT_FOR_LATER} when the page could not be repaired now.
+   */
   apply(
     vault: string,
     item: RepairItem,
     platformDirsEnv: PlatformDirsEnv,
     policy: DoctorRepairPolicy,
-  ): AppliedFix | null;
+  ): FixResult;
   /**
    * The consent preview (t_b6bcd984): what `apply` would write to the
    * item's file, as raw before/after bytes for the shared unified-diff
@@ -189,6 +192,18 @@ interface Fixer {
     policy: DoctorRepairPolicy,
   ): { before: string; after: string } | null;
 }
+
+/** A fix whose page could not be repaired now, although the finding stands. */
+const LEFT_FOR_LATER = "left-for-later";
+
+type FixResult = AppliedFix | typeof LEFT_FOR_LATER | null;
+
+/**
+ * Why a fix is left for a later run. One reason for every cause: which
+ * records could not be read is the report's to say, at the caller's reach.
+ */
+const LEFT_FOR_LATER_REASON =
+  "its page was in use or its records could not be read whole; run the repair again";
 
 /** Doctor field name for the evidence list; its raw key is `_evidenced_by`. */
 const DOCTOR_EVIDENCE_FIELD = "evidenced_by";
@@ -246,7 +261,7 @@ const walGapFixer: Fixer = {
       after: existing + danglingClosePrefix(existing) + interruptedMarkerLine(),
     };
   },
-  apply(vault: string, item: RepairItem): AppliedFix | null {
+  apply(vault: string, item: RepairItem): FixResult {
     const path = join(vault, item.target);
     if (!existsSync(path)) return null;
 
@@ -255,7 +270,7 @@ const walGapFixer: Fixer = {
       handle = acquireLockSync(path);
     } catch (err) {
       if (err instanceof MissingOperationError) throw err;
-      return null; // contended: leave for a later run
+      return LEFT_FOR_LATER;
     }
     try {
       // Re-check under the lock so two concurrent repairs cannot both observe
@@ -380,7 +395,7 @@ const orphanedReferenceFixer: Fixer = {
     item: RepairItem,
     platformDirsEnv: PlatformDirsEnv,
     policy: DoctorRepairPolicy,
-  ): AppliedFix | null {
+  ): FixResult {
     const [rel, field, dead] = item.target.split(TARGET_SEP);
     if (rel === undefined || field !== EVIDENCED_BY_KEY || dead === undefined) return null;
     // Once switched the page is a store record: its file under `Brain/`
@@ -396,7 +411,7 @@ const orphanedReferenceFixer: Fixer = {
       handle = acquireLockSync(path);
     } catch (err) {
       if (err instanceof MissingOperationError) throw err;
-      return null; // contended: leave for a later run
+      return LEFT_FOR_LATER;
     }
     try {
       const derived = evidencePruneDerived(vault, path, dead, policy);
@@ -428,7 +443,7 @@ function applyStoreEvidencePrune(
   dead: string,
   platformDirsEnv: PlatformDirsEnv,
   policy: DoctorRepairPolicy,
-): AppliedFix | null {
+): FixResult {
   const name = basename(rel, ".md");
   const slug = name.replace(/^(?:pref|ret)-/, "");
   if (slug === name) return null;
@@ -438,7 +453,7 @@ function applyStoreEvidencePrune(
     handle = acquireLockSync(policy.preferenceLockTarget(path, slug, true, platformDirsEnv));
   } catch (err) {
     if (err instanceof MissingOperationError) throw err;
-    return null; // contended: leave for a later run
+    return LEFT_FOR_LATER;
   }
   try {
     // The page, the dead-target judgement and the write decision rest on
@@ -447,14 +462,14 @@ function applyStoreEvidencePrune(
     // that is incomplete, or that changed while the prune was derived, is
     // left for a later run, as a contended lock is.
     const fold = memoryEntities({ vault });
-    if (fold === null || memoryFoldGap(fold) !== null) return null;
+    if (fold === null || memoryFoldGap(fold) !== null) return LEFT_FOR_LATER;
     const page = policy.storeMemoryPageAt(vault, rel);
     if (page === null) return null;
     const [meta, body] = page.read();
     const derived = evidencePruneOf(vault, meta, body, dead, policy);
     if (derived === null) return null;
     const fields = policy.storeFieldsOf(derived.next);
-    if (memoryEntities({ vault }) !== fold) return null;
+    if (memoryEntities({ vault }) !== fold) return LEFT_FOR_LATER;
     // A preference the store holds as private (any of its records sits in
     // `private/`) keeps its repair there too, even when the pruned fields
     // name nothing private: one entity, one partition, as `writePreference`.
@@ -753,6 +768,12 @@ export interface RepairOutcome {
   readonly applied: ReadonlyArray<AppliedFix>;
   /** Detected-but-needs-review instances a fixer will not touch. */
   readonly needsReview: ReadonlyArray<RepairItem>;
+  /**
+   * Fixes of the plan this apply did not make, each with its reason: the
+   * page was in use, or its records could not be read whole. The finding
+   * stands and a later run repairs it. Absent when there is none.
+   */
+  readonly leftForLater?: ReadonlyArray<RepairItem>;
   /** Detected classes no fixer addresses. */
   readonly unfixable: ReadonlyArray<UnfixableClass>;
   /**
@@ -969,6 +990,7 @@ function repairUnderConfig(vault: string, opts: ApplyRepairOptions): RepairOutco
   const timestamp = isoSecondAt({ nowMs: (opts.now ?? new Date()).getTime() });
   const approved = opts.approvedTargets === undefined ? null : new Set(opts.approvedTargets);
   const applied: AppliedFix[] = [];
+  const leftForLater: RepairItem[] = [];
   for (const item of applicable) {
     // The approved-preview pin (M6): a fix the consent preview did not
     // show is skipped, never written. It stays a finding for the next
@@ -986,7 +1008,11 @@ function repairUnderConfig(vault: string, opts: ApplyRepairOptions): RepairOutco
     const fixer = fixerOf(opts.policy, item.code);
     if (fixer === undefined) throw new UnclassifiedRepairCodeError(item.code);
     const result = fixer.apply(vault, item, opts.platformDirsEnv, opts.policy);
-    if (!result) continue; // idempotent no-op: nothing changed, no event
+    if (result === LEFT_FOR_LATER) {
+      leftForLater.push({ ...item, reason: LEFT_FOR_LATER_REASON });
+      continue;
+    }
+    if (result === null) continue; // idempotent no-op: nothing changed, no event
     const res = appendLogEvent(vault, {
       timestamp,
       eventType: BRAIN_LOG_EVENT_KIND.doctorRepair,
@@ -1006,6 +1032,7 @@ function repairUnderConfig(vault: string, opts: ApplyRepairOptions): RepairOutco
     dryRun: false,
     applied: Object.freeze(applied),
     needsReview: Object.freeze(needsReview),
+    ...(leftForLater.length === 0 ? {} : { leftForLater: Object.freeze(leftForLater) }),
     unfixable: plan.unfixable,
     // The run-level verdict (M4): every apply's JSON carries how the
     // write was authorised, downgraded to `unchanged` when nothing was

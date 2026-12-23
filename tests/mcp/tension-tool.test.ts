@@ -53,6 +53,12 @@ function payload(response: { result?: unknown }): Record<string, unknown> {
 }
 
 function seed(): string {
+  // The two rules the tension names, which the caller may read.
+  const rules = join(vault, "Brain", "preferences");
+  mkdirSync(rules, { recursive: true });
+  for (const id of ["pref-tabs", "pref-spaces"]) {
+    writeFileSync(join(rules, `${id}.md`), `---\nid: ${id}\n---\n`, "utf8");
+  }
   const finding: NoteContradictionFinding = {
     aId: "pref-tabs",
     bId: "pref-spaces",

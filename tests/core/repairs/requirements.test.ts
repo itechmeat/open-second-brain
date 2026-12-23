@@ -13,7 +13,11 @@ import { join } from "node:path";
 import { repairsCheck } from "../../../src/core/brain/doctor/repairs-check.ts";
 import type { DoctorFindings } from "../../../src/core/brain/doctor/check.ts";
 import { REPAIRS_OFF_ENV } from "../../../src/core/repairs/kill-switch.ts";
-import { REQUIREMENTS_FILE, repairsPath } from "../../../src/core/repairs/local-state.ts";
+import {
+  REQUIREMENTS_FILE,
+  repairsPath,
+  writeBackoffs,
+} from "../../../src/core/repairs/local-state.ts";
 import {
   PRODUCT_AUTHORITY,
   REPAIR_AGENT,
@@ -214,6 +218,30 @@ test("the doctor reports an ignored requirement until the owner withdraws its ru
   expect(before[0]).toContain("o2b brain repair withdraw r-agent");
   withdrawRequirement(store, "r-agent", { agent: "owner" });
   expect(doctor()).toHaveLength(0);
+});
+
+test("the error of a failing content repair is told at local reach alone", () => {
+  const now = new Date("2026-06-02T00:00:00Z");
+  writeBackoffs(
+    store.deviceStateDir,
+    new Map([
+      [
+        "some-rule",
+        {
+          failures: 2,
+          until: now.getTime() + 60_000,
+          error: "EACCES: private/events/dev-a/2026-06.jsonl",
+        },
+      ],
+    ]),
+  );
+  const told = (withholdsPrivate: boolean): string => {
+    const out: DoctorFindings = { issues: [], uncertain: [] };
+    repairsCheck.run({ now, withholdsPrivate } as never, out);
+    return out.issues.find((i) => i.code === "content-repairs-failing")?.message ?? "";
+  };
+  expect(told(false)).toContain("in a row (EACCES: private/events/dev-a/2026-06.jsonl)");
+  expect(told(true)).toContain("content repair some-rule failed 2 time(s) in a row; it runs again");
 });
 
 describe("withdrawal and convergence", () => {

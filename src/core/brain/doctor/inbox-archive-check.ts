@@ -27,17 +27,21 @@ import { MissingOperationError } from "../../paths/index.ts";
 import { vaultRelative } from "../../path-safety.ts";
 import { brainDirs } from "../paths.ts";
 import { scanInboxForArchive } from "../../dream/dream-scan.ts";
-import { readableBelowLocal } from "./store-check.ts";
+import { readableBelowLocal, withholdsPrivate } from "./store-check.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 import { daysBehind, readConfiguredReplay } from "../../dream/replay/behind.ts";
 import { windowBounds } from "../../dream/replay/records.ts";
 
 /** The instant the next dream window is judged at: the end of the first day behind, or now. */
-function nextWindowInstant(vault: string, now: Date, configPath?: string): Date {
+function nextWindowInstant(ctx: DoctorCheckContext): Date {
+  const { vault, now, configPath } = ctx;
   let behind: string[] = [];
   try {
-    behind = daysBehind(readConfiguredReplay(vault, configPath), now);
+    behind = daysBehind(
+      readConfiguredReplay(vault, configPath, { withholdPrivate: withholdsPrivate(ctx) }),
+      now,
+    );
   } catch (err) {
     if (err instanceof MissingOperationError) throw err;
     behind = [];
@@ -66,7 +70,7 @@ export const inboxArchivableCheck: DoctorCheck = {
       scan.signals.filter((signal) => counted(signal.path)),
       scan.archivedNames,
       windowDays,
-      nextWindowInstant(ctx.vault, ctx.now, ctx.configPath),
+      nextWindowInstant(ctx),
       new Date(),
     ).archivable.length;
     if (archivable === 0) return;

@@ -52,7 +52,7 @@ import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { coerceStr, coerceStrList, unknownOperationError } from "../coerce.ts";
 import { entityIdsShown } from "./entity-tools.ts";
 import {
-  namesNoPage,
+  sourceShown,
   readableAtContextReach,
   readableAtContextReachOrUndefined,
   type ReadablePredicate,
@@ -161,17 +161,14 @@ function assertCanonicalCounterparties(
 /**
  * The reach predicate for the pledge lane: a pledge quotes its source, so
  * one whose source page was reserved after it was written is withheld with
- * that page. A source that is gone reserves nothing.
+ * that page, and so is one whose source page cannot be found below local
+ * reach ({@link sourceShown}).
  */
 export function pledgesReadable(ctx: ServerContext): ReadablePredicate | undefined {
   const readable = readableAtContextReachOrUndefined(ctx);
   if (readable === undefined) return undefined;
   const vault = laneVault(ctx);
-  return readableWithPledgeSource(
-    vault,
-    readable,
-    (source) => readable(source) || namesNoPage(vault, source),
-  );
+  return readableWithPledgeSource(vault, readable, sourceShown(ctx, vault, readable));
 }
 
 /** The agent identity a page is stamped with: the trimmed override or the server's. */

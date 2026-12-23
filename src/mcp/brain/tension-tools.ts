@@ -26,17 +26,20 @@ import { posixRel, vaultRelative } from "../../core/path-safety.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
+import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import {
+  contextReach,
   contextVault,
   type ServerContext,
   type ToolDefinition,
   openRulePolicy,
 } from "../tool-contract.ts";
 import { parseFrontmatter } from "../../core/vault.ts";
+import { isBrainArtifactId } from "../../core/brain/wikilink.ts";
 import { coerceBool, coerceStr, unknownOperationError } from "../coerce.ts";
 import {
-  namesNoPage,
   readableAtContextReachOrUndefined,
+  sourceShown,
   type ReadablePredicate,
 } from "./reach-readable.ts";
 import { wrapToolErrors } from "./shared.ts";
@@ -82,47 +85,66 @@ async function tensionNotes() {
  * May the caller read both notes a tension quotes? `undefined` when the
  * request withholds nothing. The page was stamped with the notes'
  * `visibility:` when it was detected; a note reserved since then takes its
- * quotes back. A note that is gone reserves nothing.
+ * quotes back. Below local reach a note that cannot be found does too
+ * ({@link sourceShown}).
  *
  * A subject is named by its path, or by the `id:` its note declares. The
  * second kind is looked up in one walk over the note folders, made only
- * when a tension carries such an id.
+ * when a tension carries such an id: below local reach it is shown when a
+ * note the caller may read declares it and no other note does.
  */
 async function tensionNotesShown(ctx: ServerContext): Promise<TensionShown | undefined> {
   const readable = readableAtContextReachOrUndefined(ctx);
   if (readable === undefined) return undefined;
   const vault = laneVault(ctx);
-  const withheldIds =
-    contextVault(ctx) === null
-      ? () => new Set<string>()
-      : await withheldNoteIds(vault, readable, ctx);
-  const shown = (subject: string): boolean =>
-    readable(subject) ||
-    (namesNoPage(vault, subject) && (isNotePath(subject) || !withheldIds().has(subject)));
+  const local = contextReach(ctx) === TRANSPORT_REACH.local;
+  const ids =
+    contextVault(ctx) === null ? () => NO_NOTE_IDS : await declaredNoteIds(vault, readable, ctx);
+  const pageShown = sourceShown(ctx, vault, readable);
+  const shown = (subject: string): boolean => {
+    if (readable(subject)) return true;
+    if (!pageShown(subject)) return false;
+    // Judged as the page or the record it names, not as an id notes declare.
+    if (isNotePath(subject) || (!local && isBrainArtifactId(subject))) return true;
+    return !ids().withheld.has(subject) && (local || ids().shown.has(subject));
+  };
   return (t) => shown(t.subjectA) && shown(t.subjectB);
 }
 
 const isNotePath = (subject: string): boolean => subject.endsWith(".md");
 
-/** The ids declared by the notes the caller may not read, walked once when first asked. */
-async function withheldNoteIds(
+/** The ids the notes declare, by whether the caller may read the note. */
+interface DeclaredNoteIds {
+  readonly shown: ReadonlySet<string>;
+  readonly withheld: ReadonlySet<string>;
+}
+
+const NO_NOTE_IDS: DeclaredNoteIds = Object.freeze({
+  shown: new Set<string>(),
+  withheld: new Set<string>(),
+});
+
+/** The ids the notes declare, walked once when first asked. */
+async function declaredNoteIds(
   vault: string,
   readable: ReadablePredicate,
   ctx: ServerContext,
-): Promise<() => ReadonlySet<string>> {
+): Promise<() => DeclaredNoteIds> {
   const { noteWalk, policy } = await tensionNotes();
   const configPath = ctx.configPath ?? defaultConfigPath();
-  let ids: Set<string> | undefined;
+  let ids: DeclaredNoteIds | undefined;
   return () => {
     if (ids !== undefined) return ids;
-    ids = new Set();
+    const shown = new Set<string>();
+    const withheld = new Set<string>();
+    ids = { shown, withheld };
     const roots = noteWalk.roots(vault, configPath, processDirsEnv(), policy);
     if (roots.length === 0) return ids;
     for (const file of noteWalk.files(vault, configPath, roots, policy)) {
-      if (readable(file.relPath)) continue;
       try {
         const id = parseFrontmatter(file.absPath)[0]["id"];
-        if (typeof id === "string" && id.trim() !== "") ids.add(id.trim());
+        if (typeof id !== "string" || id.trim() === "") continue;
+        (readable(file.relPath) ? shown : withheld).add(id.trim());
       } catch {
         // A note with no readable frontmatter declares no id.
       }

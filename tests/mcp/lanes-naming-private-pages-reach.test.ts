@@ -3,11 +3,20 @@
  * afterwards: a pledge that quotes it or is promised to it, a tension
  * between two notes, an open question, a captured commitment and a
  * generation report. Below local reach each answers without it, and local
- * reach keeps it.
+ * reach keeps it. The same holds once the page is deleted or renamed: what
+ * it said about its reservation is gone with it. A source that never names
+ * a page reserves nothing.
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 import { appendContinuityRecord } from "../../src/core/audit/continuity/store.ts";
@@ -22,6 +31,11 @@ import {
   privateEntryPair,
   toolAnswer,
 } from "../helpers/private-entry-pair.ts";
+import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { openStore } from "../../src/core/store/store-open.ts";
+import { seedPreference } from "../core/view/fixtures/seed.ts";
+import { makeDreamReplayFixture } from "../helpers/dream-replay-fixtures.ts";
+import { reachServer } from "../helpers/reach-log-fixture.ts";
 import type { ReachLogFixture } from "../helpers/reach-log-fixture.ts";
 
 const SAVED_CONFIG = process.env["OPEN_SECOND_BRAIN_CONFIG"];
@@ -49,6 +63,16 @@ function reserve(f: ReachLogFixture, rel: string): void {
     : `---\n${PRIVATE_LINE}\n---\n${text}`;
   writeFileSync(path, reserved);
 }
+
+/** What becomes of a reserved page: each takes the entries naming it with it. */
+const FATES: ReadonlyArray<readonly [string, (f: ReachLogFixture, rel: string) => void]> = [
+  ["reserved", () => {}],
+  ["reserved and deleted", (f, rel) => rmSync(join(f.vault, rel))],
+  [
+    "reserved and renamed",
+    (f, rel) => renameSync(join(f.vault, rel), join(f.vault, rel.replace(/\.md$/, "-moved.md"))),
+  ],
+];
 
 const pledge = (title: string, source: string, evidence: string, to: ReadonlyArray<string>) =>
   [
@@ -104,12 +128,29 @@ describe("a pledge and the pages it names", () => {
     expect(await answerOf(pair.withEntry, "brain_brief", args, true)).toContain("Send recap");
   });
 
-  test("one whose source is gone stays", async () => {
-    pair = privateEntryPair({}, quoting);
-    expect(await answerOf(pair.withEntry, "brain_pledge", { operation: "list" })).toContain(
-      "send-recap",
-    );
+  test.each(FATES.slice(1))("one that quotes a page %s since is absent", async (_how, fate) => {
+    pair = privateEntryPair({}, { "Notes/closed.md": notePage(QUOTE), ...quoting });
+    reserve(pair.withEntry, "Notes/closed.md");
+    fate(pair.withEntry, "Notes/closed.md");
+    for (const args of calls) {
+      expect(await answerOf(pair.withEntry, "brain_pledge", args)).toBe(
+        await answerOf(pair.withoutEntry, "brain_pledge", args),
+      );
+    }
+    const today = await answerOf(pair.withEntry, "brain_brief", { view: "today" });
+    expect(today).not.toContain("Send recap");
+    expect(await answerOf(pair.withEntry, "brain_pledge", calls[0]!, true)).toContain("send-recap");
   });
+
+  test.each(["https://example.com/notes/call.md", "a call with Ann", "example.com/call.html"])(
+    "one whose source is %s names no page and stays",
+    async (source) => {
+      const page = pledge("Send recap", JSON.stringify(source), QUOTE, []);
+      pair = privateEntryPair({}, { "Brain/pledges/send-recap.md": page });
+      const list = await answerOf(pair.withEntry, "brain_pledge", { operation: "list" });
+      expect(list).toContain("send-recap");
+    },
+  );
 
   test("an entity reserved since is not named as the counterparty", async () => {
     pair = privateEntryPair(
@@ -139,10 +180,12 @@ describe("a tension and the notes it quotes", () => {
   const withId = (id: string | null, body: string): string =>
     id === null ? `${body}\n` : `---\nid: ${id}\n---\n${body}\n`;
 
-  test.each([
-    ["by path", null],
-    ["by the id it declares", "note-closed"],
-  ])("a note named %s and reserved since takes the tension with it", async (_how, id) => {
+  test.each(
+    FATES.flatMap(([how, fate]) => [
+      ["by path", how, null, fate] as const,
+      ["by the id it declares", how, "note-closed", fate] as const,
+    ]),
+  )("a note named %s and %s since takes the tension with it", async (_named, _how, id, fate) => {
     pair = privateEntryPair(
       {},
       {
@@ -161,6 +204,7 @@ describe("a tension and the notes it quotes", () => {
     expect(await answerOf(f, "brain_design_note", { topic })).toContain(slug);
 
     reserve(f, "Notes/closed.md");
+    fate(f, "Notes/closed.md");
     expect(await answerOf(f, "brain_tension", { action: "list" })).not.toContain(slug);
     expect(await answerOf(f, "brain_design_note", { topic })).not.toContain(slug);
     for (const action of ["show", "confirm", "dismiss", "resolve"]) {
@@ -192,27 +236,31 @@ test("an open question about a preference reserved since is no idea", async () =
   expect(await answerOf(f, "brain_idea_discovery", args, true)).toContain("closed");
 });
 
-test("a commitment captured from a page reserved since is not foreseen", async () => {
-  pair = privateEntryPair({}, { "Notes/closed.md": notePage("Text.") });
-  const f = pair.withEntry;
-  for (const [path, text] of [
-    ["Notes/closed.md", "Close the merger"],
-    ["Notes/gone.md", "Ship the parser"],
-  ] as const) {
-    appendContinuityRecord(f.vault, {
-      kind: "pre_compact_extract",
-      createdAt: yesterday(),
-      sourceRefs: [{ id: path }],
-      payload: { extract_type: "commitment", text },
-    });
-  }
-  expect(await answerOf(f, "brain_foresight", {})).toContain("Close the merger");
-  reserve(f, "Notes/closed.md");
-  const remote = await answerOf(f, "brain_foresight", {});
-  expect(remote).toContain("Ship the parser");
-  expect(remote).not.toContain("Close the merger");
-  expect(await answerOf(f, "brain_foresight", {}, true)).toContain("Close the merger");
-});
+test.each(FATES)(
+  "a commitment captured from a page %s since is not foreseen",
+  async (_how, fate) => {
+    pair = privateEntryPair({}, { "Notes/closed.md": notePage("Text.") });
+    const f = pair.withEntry;
+    for (const [path, text] of [
+      ["Notes/closed.md", "Close the merger"],
+      ["session-7f3a", "Ship the parser"],
+    ] as const) {
+      appendContinuityRecord(f.vault, {
+        kind: "pre_compact_extract",
+        createdAt: yesterday(),
+        sourceRefs: [{ id: path }],
+        payload: { extract_type: "commitment", text },
+      });
+    }
+    expect(await answerOf(f, "brain_foresight", {})).toContain("Close the merger");
+    reserve(f, "Notes/closed.md");
+    fate(f, "Notes/closed.md");
+    const remote = await answerOf(f, "brain_foresight", {});
+    expect(remote).toContain("Ship the parser");
+    expect(remote).not.toContain("Close the merger");
+    expect(await answerOf(f, "brain_foresight", {}, true)).toContain("Close the merger");
+  },
+);
 
 describe("a generation report", () => {
   const report = (f: ReachLogFixture, ref: string, extra: Args = {}): void => {
@@ -240,4 +288,58 @@ describe("a generation report", () => {
     expect(local).toContain("Notes/closed.md");
     expect(local).toContain("Notes/flagged.md");
   });
+
+  test("one that names a rule stays when the rule was retired and goes when it is deleted", async () => {
+    const page = "Brain/preferences/pref-tabs.md";
+    pair = privateEntryPair({}, { [page]: preferencePage("pref-tabs") });
+    const f = pair.withEntry;
+    for (const ref of [{ id: "pref-tabs" }, { id: "page", path: page }]) {
+      appendContinuityRecord(f.vault, {
+        kind: "generation_report",
+        createdAt: "2026-06-02T12:30:00Z",
+        sourceRefs: [ref],
+        payload: { handoff: { kind: "write_session", ref: "s" }, agent: "tester" },
+      });
+    }
+    const total = async (local = false): Promise<number> =>
+      JSON.parse(await answerOf(f, "brain_generation_reports", { action: "list" }, local)).total;
+    expect(await total()).toBe(2);
+    mkdirSync(join(f.vault, "Brain/retired"), { recursive: true });
+    renameSync(join(f.vault, page), join(f.vault, "Brain/retired/ret-tabs.md"));
+    expect(await total()).toBe(2);
+    reserve(f, "Brain/retired/ret-tabs.md");
+    expect(await total()).toBe(0);
+    rmSync(join(f.vault, "Brain/retired/ret-tabs.md"));
+    expect(await total()).toBe(0);
+    expect(await total(true)).toBe(2);
+  });
+});
+
+test("on a machine that reads the store a rule is found by its record, not by a file", async () => {
+  const fx = makeDreamReplayFixture();
+  try {
+    seedPreference(
+      openStore({ root: fx.storeRoot, device: "dev-a" }),
+      Date.parse("2026-05-01T00:00:00Z"),
+      "pref-tabs",
+      { slug: "tabs", topic: "tabs", principle: "Indent with tabs", status: "unconfirmed" },
+    );
+    for (const id of ["Brain/preferences/pref-tabs.md", "Brain/preferences/pref-gone.md"]) {
+      appendContinuityRecord(fx.vault, {
+        kind: "generation_report",
+        createdAt: "2026-06-02T12:30:00Z",
+        sourceRefs: [{ id }],
+        payload: { handoff: { kind: "write_session", ref: "s" }, agent: "tester" },
+      });
+    }
+    const list = async (reach?: typeof TRANSPORT_REACH.local): Promise<string> =>
+      JSON.stringify(
+        await reachServer(fx, reach).callTool("brain_generation_reports", { action: "list" }),
+      );
+    expect(await list()).toContain("pref-tabs.md");
+    expect(await list()).not.toContain("pref-gone.md");
+    expect(await list(TRANSPORT_REACH.local)).toContain("pref-gone.md");
+  } finally {
+    fx.cleanup();
+  }
 });

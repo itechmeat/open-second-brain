@@ -766,6 +766,7 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/mcp/brain/hygiene-tools.ts": 1,
   "src/mcp/brain/notes-write-tools.ts": 1,
   "src/mcp/brain/pack-context-tools.ts": 1,
+  "src/mcp/brain/reach-readable.ts": 1,
   "src/mcp/brain/review-tools.ts": 1,
   "src/mcp/decision-answerable.ts": 1,
   "src/mcp/search-tools.ts": 1,

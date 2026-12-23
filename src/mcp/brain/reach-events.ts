@@ -39,7 +39,7 @@ import type { BrainLogEntry } from "../../core/brain/log.ts";
 import type { TemporalEvent } from "../../core/brain/temporal/types.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { contextReach, contextVault } from "../tool-contract.ts";
-import { namesNoPage, readableAtContextReachOrUndefined } from "./reach-readable.ts";
+import { sourceShown, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 
 export { eventAtReach, recordRefs };
 
@@ -59,12 +59,11 @@ export function requestRefView(ctx: ServerContext): ArtifactRefView {
 
 /**
  * May the caller read what a recorded source names? Judged by
- * {@link requestRefView}; a source that names no page any more reserves
- * nothing and stays.
+ * {@link requestRefView}, and a page or record that cannot be found by
+ * {@link sourceShown}.
  */
 export function sourceRefShown(ctx: ServerContext): (ref: string) => boolean {
-  const refs = requestRefView(ctx);
-  return (ref) => refs.visible(ref) || namesNoPage(ctx.vault, ref);
+  return sourceShown(ctx, ctx.vault, requestRefView(ctx).visible);
 }
 
 /**

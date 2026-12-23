@@ -12,7 +12,7 @@
  */
 
 import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect } from "bun:test";
@@ -39,8 +39,7 @@ import {
   writeProposal,
 } from "./lane-private-partition-reach-maintenance-fixture.ts";
 import {
-  PROBE_SOURCE,
-  PROBE_SOURCE_TEXT,
+  writeProbeNotes,
   WRITERS,
   type SeededEntry,
 } from "./lane-private-partition-reach-probe-writers.ts";
@@ -82,8 +81,7 @@ export async function seedProbeStore(
   sharedOnly = false,
 ): Promise<ProbeLane[]> {
   const { vault } = e;
-  mkdirSync(join(vault, "Notes"), { recursive: true });
-  writeFileSync(join(vault, PROBE_SOURCE), PROBE_SOURCE_TEXT, "utf8");
+  writeProbeNotes(vault);
   const lanes: ProbeLane[] = [];
   for (const row of WRITERS) {
     // oxlint-disable-next-line no-await-in-loop -- one store, written in order

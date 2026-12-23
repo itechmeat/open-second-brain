@@ -48,9 +48,15 @@ import {
   type LanePage,
 } from "../../core/store/lane-pages.ts";
 import { BRAIN_ROOT_REL } from "../../core/brain/path-constants.ts";
-import { laneRefMatch, storeLaneEntryAt } from "../../core/brain/artifact-ref-resolve.ts";
+import {
+  laneRefMatch,
+  resolveArtifactRef,
+  storeLaneEntryAt,
+} from "../../core/brain/artifact-ref-resolve.ts";
+import { isBrainArtifactId, stripBrainIdPrefix } from "../../core/brain/wikilink.ts";
 import { lanePlaceOf } from "../../core/store/lane-paths.ts";
 import { pathIsInside, posixRel } from "../../core/path-safety.ts";
+import { MissingOperationError } from "../../core/paths/index.ts";
 import { resolveOwnerScopeDelivery } from "../../core/rules/preferences-collect.ts";
 import {
   isPathOwnerVisible,
@@ -89,11 +95,9 @@ export function pageKeepAtContextReach(
 
 /**
  * Whether a vault-relative path names nothing at all: no store record and
- * no file. The reach rules refuse such a path, because a page that cannot
- * be read may be reserved; a recorded source whose note is gone reserves
- * nothing. A path whose record or file cannot be asked about is not gone.
+ * no file. A path whose record or file cannot be asked about is not gone.
  */
-export function namesNoPage(vault: string, rel: string): boolean {
+function namesNoPage(vault: string, rel: string): boolean {
   const path = resolve(vault, rel);
   if (!pathIsInside(path, resolve(vault)) || laneRefMatch(vault, rel).kind !== "none") return false;
   try {
@@ -101,6 +105,101 @@ export function namesNoPage(vault: string, rel: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** A scheme (`https:`, `session:`), which no page path has; a drive letter is one character. */
+const ADDRESS_RE = /^[a-z][a-z0-9+.-]+:/i;
+/** A first segment that is a host name: an address written without its scheme. */
+const HOST_RE = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+\//i;
+const NOTE_FILE_RE = /\.(?:md|mdx|markdown|txt)$/i;
+const FILE_PATH_RE = /\/[^/]*\.[a-z0-9]{1,8}$/i;
+
+/** The page or record id a recorded source spells: no brackets, alias or anchor. */
+function sourceTarget(source: string): string {
+  const text = source.trim();
+  const link = /^\[\[([\s\S]+)\]\]$/.exec(text);
+  return posixRel((link === null ? text : link[1]!.split(/[|#]/, 1)[0]!).trim());
+}
+
+/**
+ * Whether a recorded source has the form of a page or a record of a brain:
+ * a note file, a path to a file, a path under `Brain/`, a linked path, or
+ * the id of a rule or a signal. A session id, free text, an address and a
+ * path without an extension (`Notes/<slug>-applied` is a convention of the
+ * log, not a page) have not.
+ */
+function hasPageForm(source: string): boolean {
+  const target = sourceTarget(source);
+  if (ADDRESS_RE.test(target)) return false;
+  return (
+    NOTE_FILE_RE.test(target) ||
+    target.startsWith(`${BRAIN_ROOT_REL}/`) ||
+    isBrainArtifactId(target) ||
+    (source.trim().startsWith("[[") && target.includes("/")) ||
+    (FILE_PATH_RE.test(target) && !HOST_RE.test(target))
+  );
+}
+
+/**
+ * Where the rule or the signal `target` names is now: its record keeps the
+ * id when it moves between the folders of the inbox, and a retired rule
+ * changes `pref-` to `ret-`. `null` when none is found.
+ */
+function recordNow(vault: string, target: string): string | null {
+  const id = target.slice(target.lastIndexOf("/") + 1).replace(/\.md$/i, "");
+  if (!isBrainArtifactId(id)) return null;
+  const slug = stripBrainIdPrefix(id);
+  const ids = slug === id ? [id] : [id, `ret-${slug}`, `pref-${slug}`];
+  for (const candidate of ids) {
+    const rel = resolveArtifactRef(vault, candidate);
+    if (rel !== null) return rel;
+  }
+  return null;
+}
+
+/**
+ * May the caller be shown an item that quotes `source`, given the rule
+ * `visible` for what the source names?
+ *
+ * Below local reach a source that has the form of a page or a record and
+ * cannot be found takes the item with it: what a deleted or renamed page
+ * said about its reservation is gone with the page, so it may have been
+ * reserved. A rule or a signal that only moved is judged where it is now.
+ * A source that never names a page reserves nothing. At local reach (the
+ * ownership gate) a source that is gone reserves nothing.
+ */
+export function sourceShown(
+  ctx: ServerContext,
+  vault: string,
+  visible: (ref: string) => boolean,
+): (source: string) => boolean {
+  if (contextReach(ctx) === TRANSPORT_REACH.local) {
+    return (source) => visible(source) || namesNoPage(vault, source);
+  }
+  const judge = (source: string): boolean => {
+    if (!hasPageForm(source)) return visible(source) || namesNoPage(vault, source);
+    const target = sourceTarget(source);
+    try {
+      if (!namesNoPage(vault, target)) return visible(source);
+      const record = recordNow(vault, target);
+      if (record !== null) return visible(record);
+      const page = resolveArtifactRef(vault, source);
+      return page !== null && !namesNoPage(vault, page) && visible(page);
+    } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
+      // A lookup that fails says nothing of a reservation: withheld.
+      return false;
+    }
+  };
+  // Rows quote the same source again and again within one request.
+  const verdicts = new Map<string, boolean>();
+  return (source) => {
+    const known = verdicts.get(source);
+    if (known !== undefined) return known;
+    const verdict = judge(source);
+    verdicts.set(source, verdict);
+    return verdict;
+  };
 }
 
 /**

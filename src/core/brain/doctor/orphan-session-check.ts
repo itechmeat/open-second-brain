@@ -50,12 +50,16 @@
  * signals subtree itself: an unreadable directory is swept uncertainty
  * (the shared `vault-walk-entry-skipped` code), never silence.
  *
+ * Below local reach a gap that lies in the `private` partition alone still
+ * raises no finding and is not reported.
+ *
  * Signal files that fail to parse are skipped: the record check already
  * reports them under `signal-invalid`, and saying it twice says nothing
  * new.
  */
 
 import { pushUncertain, type SweptPath } from "../../integrity/index.ts";
+import { withholdsPrivate } from "./store-check.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 
@@ -89,6 +93,7 @@ export const orphanSessionCheck: DoctorCheck = {
       consequence: SIGNALS_CONSEQUENCE,
       uncertain: out.uncertain,
     };
+    const reach = { withholdPrivate: withholdsPrivate(ctx) };
     const universe = ctx.policy.collectKnownSessionIds(
       ctx.vault,
       {
@@ -96,6 +101,7 @@ export const orphanSessionCheck: DoctorCheck = {
         unreadableDays: ctx.unreadableLogDays ?? [],
       },
       ctx.now.getTime(),
+      reach,
     );
     if (!universe.complete) {
       // The id set is partial. Folding the gap into the stream and
@@ -111,6 +117,7 @@ export const orphanSessionCheck: DoctorCheck = {
       universe,
       swept,
       ctx.policy,
+      reach,
     )) {
       out.issues.push({
         severity: "warning",

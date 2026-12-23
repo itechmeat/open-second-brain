@@ -649,6 +649,10 @@ function renderRepair(outcome: RepairOutcome, json: boolean): number {
       for (const d of f.diff.split("\n")) process.stdout.write(`  ${d}\n`);
     }
   }
+  const left = outcome.leftForLater ?? [];
+  for (const l of left) {
+    process.stdout.write(`[left for a later run] ${l.code}: ${l.detail} (${l.reason})\n`);
+  }
   for (const r of outcome.needsReview) {
     process.stdout.write(
       `[needs-review] ${r.code}: ${r.detail}${r.reason ? ` (${r.reason})` : ""}\n`,
@@ -659,6 +663,7 @@ function renderRepair(outcome: RepairOutcome, json: boolean): number {
   }
   if (
     outcome.applied.length === 0 &&
+    left.length === 0 &&
     outcome.needsReview.length === 0 &&
     outcome.unfixable.length === 0
   ) {
@@ -668,7 +673,8 @@ function renderRepair(outcome: RepairOutcome, json: boolean): number {
   ok(
     `repair ${outcome.dryRun ? "dry-run" : "complete"}: ` +
       `${outcome.applied.length} ${verb}, ${outcome.needsReview.length} needs-review, ` +
-      `${outcome.unfixable.length} not auto-repairable`,
+      `${outcome.unfixable.length} not auto-repairable` +
+      (left.length === 0 ? "" : `, ${left.length} left for a later run`),
   );
   return 0;
 }

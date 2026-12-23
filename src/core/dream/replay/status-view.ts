@@ -41,6 +41,8 @@ export function replayStatus(
     readonly configPath?: string;
     readonly now?: Date;
     readonly queue?: DreamQueueStatus;
+    /** Below local reach: answer as if the `private` partition were not held here. */
+    readonly withholdPrivate?: boolean;
   } = {},
 ): DreamReplayStatus {
   try {
@@ -58,7 +60,10 @@ function readableReplayStatus(
   vault: string | null,
   options: Parameters<typeof replayStatus>[1] & {},
 ): DreamReplayStatus {
-  const state = readConfiguredReplay(vault, options.configPath);
+  const reach = { withholdPrivate: options.withholdPrivate === true };
+  const shown = (at: { readonly partition: string }): boolean =>
+    !reach.withholdPrivate || at.partition !== "private";
+  const state = readConfiguredReplay(vault, options.configPath, reach);
   if (state === null) {
     // A legacy pass is never reported as covered (spec).
     return {
@@ -77,15 +82,15 @@ function readableReplayStatus(
   const store = configuredStore(options.configPath);
   return {
     available: true,
-    sources: latest?.positions.length ?? 0,
-    gaps: [...(latest?.gaps ?? []), ...(latest?.left_out ?? [])].map(
-      (g) => `${g.partition}/${g.shard}`,
-    ),
+    sources: latest?.positions.filter(shown).length ?? 0,
+    gaps: [...(latest?.gaps ?? []), ...(latest?.left_out ?? [])]
+      .filter(shown)
+      .map((g) => `${g.partition}/${g.shard}`),
     lastCovered: state.lastCovered,
     behind: daysBehind(state, options.now ?? new Date()).length,
     open: state.open?.body.window ?? null,
     unfinishedModelWork: [...unfinished].toSorted(),
-    waitingForSync: replayWaitsForSync(vault, state, options.configPath),
+    waitingForSync: replayWaitsForSync(vault, state, options.configPath, reach),
     forced: store !== null && ownerForced(store.root),
   };
 }

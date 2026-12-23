@@ -131,6 +131,7 @@ export function isImportedTranscriptRef(ref: string): boolean {
  */
 export interface SessionUniverse {
   readonly ids: ReadonlySet<string>;
+  /** False when a surface could not be read; `uncertain` names it unless it is withheld. */
   readonly complete: boolean;
   readonly uncertain: ReadonlyArray<UncertainEntry>;
 }
@@ -150,6 +151,15 @@ export interface SessionLogSnapshot {
   readonly readFailures?: ReadonlyArray<UncertainEntry>;
 }
 
+/** Who the answer is for. */
+export interface SessionRefReach {
+  /**
+   * Below local reach: a gap that lies in the `private` partition alone
+   * still leaves every reference unjudged, and is not reported.
+   */
+  readonly withholdPrivate?: boolean;
+}
+
 /**
  * Read both resolution surfaces.
  *
@@ -164,6 +174,7 @@ export function collectKnownSessionIds(
   vault: string,
   logSnapshot: SessionLogSnapshot,
   nowMs: number,
+  reach: SessionRefReach = {},
 ): SessionUniverse {
   // The inclusive last day of the store-only lifecycle read; an instant
   // that is not a finite number refuses here, before any surface is read.
@@ -214,8 +225,11 @@ export function collectKnownSessionIds(
       swept,
     );
   }
-  const storeEntries = storeOnly ? readStoreLifecycleEvents(vault, swept, throughDay) : [];
-  for (const entry of [...logSnapshot.entries, ...storeEntries]) {
+  const stored = storeOnly
+    ? readStoreLifecycleEvents(vault, swept, throughDay, reach.withholdPrivate === true)
+    : NO_STORE_EVENTS;
+  if (stored.withheldGap) complete = false;
+  for (const entry of [...logSnapshot.entries, ...stored.entries]) {
     if (entry.eventType !== BRAIN_LOG_EVENT_KIND.sessionLifecycle) continue;
     const sid = entry.body["session_id"];
     if (typeof sid === "string" && sid.trim().length > 0) ids.add(sid.trim());
@@ -226,12 +240,29 @@ export function collectKnownSessionIds(
 
 const LIFECYCLE_EVENTS: ReadonlySet<string> = new Set([BRAIN_LOG_EVENT_KIND.sessionLifecycle]);
 
-/** Every lifecycle event of the store, for a store-only machine; a failed read is reported, not silent. */
+/** The lifecycle events of the store, and whether a gap in them is withheld from the caller. */
+interface StoreLifecycleEvents {
+  readonly entries: ReadonlyArray<BrainLogEntry>;
+  readonly withheldGap: boolean;
+}
+
+const NO_STORE_EVENTS: StoreLifecycleEvents = Object.freeze({
+  entries: Object.freeze([]),
+  withheldGap: false,
+});
+
+const isPrivateShard = (shard: string): boolean => shard.startsWith("private/");
+
+/**
+ * Every lifecycle event of the store, for a store-only machine; a failed
+ * read is reported, not silent. `withholdPrivate` names `shared` shards only.
+ */
 function readStoreLifecycleEvents(
   vault: string,
   swept: SweptPath,
   throughDay: string,
-): ReadonlyArray<BrainLogEntry> {
+  withholdPrivate: boolean,
+): StoreLifecycleEvents {
   try {
     // Only the lifecycle events, the one type the sweep reads: a store
     // log holds every event the store ever recorded.
@@ -242,13 +273,16 @@ function readStoreLifecycleEvents(
     );
     // A shard that could not be read may hold the lifecycle event that
     // closes a session: report the gap rather than call a live one orphaned.
-    if (read.unreadable.length > 0) {
-      throw new Error(`store log shards could not be read: ${read.unreadable.join(", ")}`);
+    const named = withholdPrivate
+      ? read.unreadable.filter((shard) => !isPrivateShard(shard))
+      : read.unreadable;
+    if (named.length > 0) {
+      throw new Error(`store log shards could not be read: ${named.join(", ")}`);
     }
-    return read.entries;
+    return { entries: read.entries, withheldGap: read.unreadable.length > 0 };
   } catch (err) {
     reportSweptFailure(STORE_LOG_SITE, "store log read failed", err, swept, SWEEP_ORIGIN.root);
-    return [];
+    return NO_STORE_EVENTS;
   }
 }
 
@@ -303,12 +337,15 @@ export function scanOrphanedSessionRefs(
   universe: SessionUniverse,
   swept: SweptPath,
   policy: SessionRefPolicy,
+  reach: SessionRefReach = {},
 ): ReadonlyArray<OrphanFinding> {
   // Asserted here, before the reads below: each of them answers a failed
   // read by skipping a signal or by naming an uncertainty.
   requirePolicyOperations(policy, SESSION_REF_MEMBERS, "scanOrphanedSessionRefs");
   const source = memorySource(vault);
-  if (source !== "legacy") return scanStoreSignals(vault, source, universe, swept, policy);
+  if (source !== "legacy") {
+    return scanStoreSignals(vault, source, universe, swept, policy, reach.withholdPrivate === true);
+  }
   const dirs = brainDirs(vault);
   const findings: OrphanFinding[] = [];
   for (const dir of [dirs.inbox, dirs.processed, dirs.archived]) {
@@ -357,6 +394,7 @@ function scanStoreSignals(
   universe: SessionUniverse,
   swept: SweptPath,
   policy: SessionRefPolicy,
+  withholdPrivate: boolean,
 ): ReadonlyArray<OrphanFinding> {
   if (source === "none") {
     reportSweptFailure(
@@ -391,11 +429,16 @@ function scanStoreSignals(
     read === null
       ? "this machine reads the brain store, and no store could be opened"
       : signalFoldGap(read.entities);
+  if (withholdPrivate && gap !== null && read !== null && !sharedFoldGap(read.entities)) return [];
   if (gap !== null || read === null) {
     reportSweptFailure(
       STORE_SIGNALS_SITE,
       "store signal read incomplete",
-      new Error(gap ?? "no store read"),
+      new Error(
+        withholdPrivate && read !== null
+          ? "records of the shared partition could not be read"
+          : (gap ?? "no store read"),
+      ),
       swept,
       SWEEP_ORIGIN.root,
     );
@@ -425,4 +468,9 @@ function scanStoreSignals(
  */
 export function signalFoldGap(entities: StoreEntities): string | null {
   return memoryFoldGap(entities);
+}
+
+/** Whether the gap of `entities` lies, at least in part, in the `shared` partition. */
+function sharedFoldGap(entities: StoreEntities): boolean {
+  return [...entities.unreadable, ...entities.pendingBlobs].some((at) => !isPrivateShard(at));
 }
