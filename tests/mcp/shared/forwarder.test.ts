@@ -185,8 +185,9 @@ interface Session {
 }
 
 function runDir(): { run: string; env: Record<string, string | undefined> } {
-  const run = join(mkTemp("o2b-forward-run-"), "run");
-  mkdirSync(run);
+  // Short enough that `$XDG_RUNTIME_DIR/open-second-brain/s-<16 hex>.sock`
+  // stays within the Unix socket path limit when the test temp root is deep.
+  const run = mkTemp("o2b-fwd-");
   chmodSync(run, 0o700);
   runDirs.push(run);
   return {
