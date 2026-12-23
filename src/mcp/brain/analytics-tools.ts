@@ -40,7 +40,13 @@ import {
 } from "./shared.ts";
 import { unknownOperationError } from "../coerce.ts";
 import type { ArtifactRef } from "../../core/brain/artifact-ref-view.ts";
-import { eventsAtReach, recordReadable, recordRefs, requestRefView } from "./reach-events.ts";
+import {
+  eventsAtReach,
+  logEntriesFor,
+  recordReadable,
+  recordRefs,
+  requestRefView,
+} from "./reach-events.ts";
 
 function coerceEventKind(tool: string, raw: unknown): BrainLogEventKind | undefined {
   if (raw === undefined || raw === null) return undefined;
@@ -69,7 +75,9 @@ async function toolBrainTimeline(
   const until = coerceIsoTimestampOrDate("brain_timeline", "until", args["until"]);
   const limit = coercePositiveInteger("brain_timeline", "limit", args["limit"]);
 
+  const refs = requestRefView(ctx);
   const index = buildTimelineIndex(ctx.vault, {
+    ...logEntriesFor(refs),
     ...(since !== undefined ? { since } : {}),
     ...(until !== undefined ? { until } : {}),
   });
@@ -97,7 +105,7 @@ async function toolBrainTimeline(
     OWNER_SCOPE_DELIVERY_POLICY,
   );
   const visible = eventsAtReach(
-    requestRefView(ctx),
+    refs,
     view.keep(events, (ev) => [ev.source.path, ev.prefId, ev.artifact]),
   );
   // The page is cut here over the full visible set, so `total` stays the
@@ -153,7 +161,7 @@ async function toolBrainBeliefEvolution(
   // so below local reach a private event must not enter the index at all:
   // its evidence row or transition would name only readable records.
   const refs = requestRefView(ctx);
-  const index = buildTimelineIndex(ctx.vault, { withholdsPrivate: refs.withholdsPrivate === true });
+  const index = buildTimelineIndex(ctx.vault, logEntriesFor(refs));
   const evo = buildBeliefEvolution(index, ctx.vault, target);
   // A topic target fans out to every pref/ret carrying that topic, so
   // one `topic` argument reaches artifacts the caller never named

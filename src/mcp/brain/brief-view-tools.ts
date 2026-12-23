@@ -60,7 +60,13 @@ import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach, type ServerContext } from "../tool-contract.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
-import { eventAtReach, eventsAtReach, recordRefs, requestRefView } from "./reach-events.ts";
+import {
+  eventAtReach,
+  eventsAtReach,
+  logEntriesFor,
+  recordRefs,
+  requestRefView,
+} from "./reach-events.ts";
 import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { coerceAgentScope, coerceIsoDate, coerceFormat } from "../coerce.ts";
 import {
@@ -385,9 +391,7 @@ export async function toolBrainDailyBrief(
   const dateCoerced = coerceIsoTimestampOrDate("brain_daily_brief", "date", dateRaw, "date-only");
   const date = dateCoerced ?? new Date().toISOString().slice(0, 10);
   const cfg = loadTemporalConfigSafe(ctx.vault, defaultConfigPath());
-  const index = buildTimelineIndex(ctx.vault, {
-    withholdsPrivate: requestRefView(ctx).withholdsPrivate === true,
-  });
+  const index = buildTimelineIndex(ctx.vault, logEntriesFor(requestRefView(ctx)));
   const brief = buildDailyBrief(index, ctx.vault, date, {
     offsetHours: cfg.daily_window_offset_hours,
   });
@@ -437,9 +441,7 @@ export async function toolBrainWeeklySynthesis(
   );
   const weekEnd = weekEndCoerced ?? new Date().toISOString().slice(0, 10);
   const cfg = loadTemporalConfigSafe(ctx.vault, defaultConfigPath());
-  const index = buildTimelineIndex(ctx.vault, {
-    withholdsPrivate: requestRefView(ctx).withholdsPrivate === true,
-  });
+  const index = buildTimelineIndex(ctx.vault, logEntriesFor(requestRefView(ctx)));
   const synth = buildWeeklySynthesis(index, ctx.vault, weekEnd, cfg);
   const atReach = periodRowsAtReach(ctx, index, {
     since: synth.windowStart,
@@ -508,7 +510,9 @@ export async function toolBrainMonthlyReview(
   const refs = requestRefView(ctx);
   const report = buildMonthlyReview(ctx.vault, {
     ...(month ? { month } : {}),
-    ...(refs.filtersNothing ? {} : { eventAtReach: (ev) => eventAtReach(refs, ev) }),
+    ...(refs.filtersNothing
+      ? {}
+      : { ...logEntriesFor(refs), eventAtReach: (ev) => eventAtReach(refs, ev) }),
   });
   return {
     schema_version: report.schema_version,
@@ -705,7 +709,9 @@ export async function toolBrainToday(
     now: new Date(),
     // The board section at local reach only (task-board WP11, design L4).
     board: contextReach(ctx) === TRANSPORT_REACH.local,
-    ...(refs.filtersNothing ? {} : { eventAtReach: (ev) => eventAtReach(refs, ev) }),
+    ...(refs.filtersNothing
+      ? {}
+      : { ...logEntriesFor(refs), eventAtReach: (ev) => eventAtReach(refs, ev) }),
     ...(readable === undefined ? {} : { readable }),
     ...(lookbackDays !== undefined ? { activityLookbackDays: lookbackDays } : {}),
     ...(limit !== undefined ? { activityLimit: limit } : {}),

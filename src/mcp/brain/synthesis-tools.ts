@@ -45,6 +45,7 @@ import { BOARD_NEEDS_PRIVATE, REFUSAL_NEEDS_PRIVATE } from "../../core/board/con
 import { boardCallWorkspace, boardHomeDir } from "./board-tools.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { readableAtContextReach } from "./reach-readable.ts";
+import { logEntriesFor, recordReadable, requestRefView } from "./reach-events.ts";
 
 const SUMMARY_TOOL = "brain_session_summary";
 
@@ -389,6 +390,7 @@ async function toolBrainIdeaLineage(
     }
     maxDepth = maxDepthRaw;
   }
+  const refs = requestRefView(ctx);
   const { traceIdeaLineage, IdeaLineageError } = await import("../../core/brain/idea-lineage.ts");
   try {
     return serializeLineage(
@@ -400,6 +402,10 @@ async function toolBrainIdeaLineage(
           // A private continuity row is withheld from a remote caller as
           // if it did not exist, as in the session recall tools.
           ...(contextReach(ctx) === TRANSPORT_REACH.local ? {} : { withholdPrivate: true }),
+          // So is a preference it may not read, and a log event naming one.
+          ...(refs.filtersNothing
+            ? {}
+            : { ...logEntriesFor(refs), recordReadable: (id: string) => recordReadable(refs, id) }),
         },
       ),
     );

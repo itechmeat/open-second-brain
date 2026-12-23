@@ -21,6 +21,7 @@ import { buildReviewCandidates } from "../../core/brain/review-candidates.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { everyArtifactRefView, type ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
+import { logEntriesFor } from "./reach-events.ts";
 import { brainArtifactSlug } from "../../core/brain/wikilink.ts";
 import { OPERATION } from "../../core/brain/policy/index.ts";
 import type { ProgressSink } from "../../core/brain/progress.ts";
@@ -263,11 +264,10 @@ async function toolBrainStaleScan(
   // Every stale row names its artifact by id, topic and vault-relative
   // path (a-label-is-not-a-boundary, U3). Log shards are named by date
   // and shared by construction, so they carry no ownership to read.
-  // Below local reach a private log event anchors no preference's age.
+  // Below local reach an event that is private, or names a private
+  // record, anchors no preference's age.
   const view = reviewView(ctx);
-  const index = buildTimelineIndex(ctx.vault, {
-    withholdsPrivate: view.withholdsPrivate === true,
-  });
+  const index = buildTimelineIndex(ctx.vault, logEntriesFor(view));
   const report = findStaleEntries(index, ctx.vault, cfg);
   return {
     vault_path: vaultPathField(ctx),

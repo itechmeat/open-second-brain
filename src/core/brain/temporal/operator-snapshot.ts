@@ -35,7 +35,7 @@ import { loadTemporalConfigSafe } from "../policy/config-exports.ts";
 import { brainConfigExists } from "../policy/load.ts";
 import { buildReviewCandidates } from "../review-candidates.ts";
 import { describeManualRevisionAhead, manualRevisionAhead } from "../manifest.ts";
-import { buildTimelineIndex } from "./build-index.ts";
+import { buildTimelineIndex, type LogEntryAtReach } from "./build-index.ts";
 import { findStaleEntries } from "./stale-watch.ts";
 import type { OwnerProtection } from "../secrets/owner-protection.ts";
 import { MissingOperationError, type PlatformDirsEnv } from "../../paths/index.ts";
@@ -255,6 +255,8 @@ export interface BuildOperatorSnapshotOptions {
    * partition. Default false.
    */
   readonly withholdsPrivate?: boolean;
+  /** The form of one log entry the caller may see, or `null` for none, for the stale scan. */
+  readonly entryAtReach?: LogEntryAtReach;
 }
 
 /**
@@ -391,7 +393,10 @@ async function buildOperatorSnapshotBody(
   if (vault !== null) {
     try {
       const cfg = loadTemporalConfigSafe(vault, configPath);
-      const index = buildTimelineIndex(vault, { withholdsPrivate: opts.withholdsPrivate === true });
+      const index = buildTimelineIndex(vault, {
+        withholdsPrivate: opts.withholdsPrivate === true,
+        ...(opts.entryAtReach !== undefined ? { entryAtReach: opts.entryAtReach } : {}),
+      });
       const stale = findStaleEntries(index, vault, cfg, { now });
       const readable = opts.readable;
       const rows = [...stale.stalePreferences, ...stale.staleSignals, ...stale.staleLogFiles];

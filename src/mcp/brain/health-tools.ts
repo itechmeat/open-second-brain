@@ -35,6 +35,7 @@ import { coerceBool, coerceFormat } from "../coerce.ts";
 import { redactErrorForCaller } from "../error-redaction.ts";
 import { toolPath } from "./device-path.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
+import { logEntriesFor } from "./reach-events.ts";
 import { findingRefs } from "./hygiene-tools.ts";
 import { everyArtifactRefView, type ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
@@ -563,6 +564,7 @@ async function toolBrainStatus(
     // A page the caller may not read at its reach answers as an absent one.
     ...(readable !== undefined ? { readable } : {}),
     withholdsPrivate: findingView.withholdsPrivate === true,
+    ...logEntriesFor(findingView),
     ...(findingView.filtersNothing
       ? {}
       : {

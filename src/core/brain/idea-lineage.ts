@@ -25,7 +25,7 @@
 import { listContinuityRecords } from "../audit/continuity/store.ts";
 import type { ContinuityRecord } from "../audit/continuity/types.ts";
 import { sessionIdOf } from "./session-recall.ts";
-import { buildTimelineIndex } from "./temporal/build-index.ts";
+import { buildTimelineIndex, type LogEntryAtReach } from "./temporal/build-index.ts";
 import { buildBeliefEvolution } from "./temporal/belief-evolution.ts";
 
 export class IdeaLineageError extends Error {
@@ -76,6 +76,10 @@ export interface TraceIdeaLineageOptions {
    * Set for a caller at remote reach.
    */
   readonly withholdPrivate?: boolean;
+  /** The form of one log entry the caller may see, or `null` for none. Absent, every entry as logged. */
+  readonly entryAtReach?: LogEntryAtReach;
+  /** May the caller read this preference record? One it may not read answers as an absent one. */
+  readonly recordReadable?: (id: string) => boolean;
 }
 
 const DEFAULT_MAX_DEPTH = 8;
@@ -89,7 +93,7 @@ export function traceIdeaLineage(
   const id = input.id.trim();
   if (id.length === 0) throw new IdeaLineageError("idea lineage requires a non-empty id");
   if (id.startsWith("pref-") || id.startsWith("ret-")) {
-    return preferenceLineage(vault, id, opts.withholdPrivate === true);
+    return preferenceLineage(vault, id, opts);
   }
   return continuityLineage(
     vault,
@@ -280,9 +284,15 @@ function snippet(text: string): string {
 function preferenceLineage(
   vault: string,
   prefId: string,
-  withholdPrivate: boolean,
+  opts: TraceIdeaLineageOptions,
 ): IdeaLineageResult {
-  const index = buildTimelineIndex(vault, { withholdsPrivate: withholdPrivate });
+  if (opts.recordReadable?.(prefId) === false) {
+    throw new IdeaLineageError(`no belief lineage for ${prefId}`);
+  }
+  const index = buildTimelineIndex(vault, {
+    withholdsPrivate: opts.withholdPrivate === true,
+    ...(opts.entryAtReach !== undefined ? { entryAtReach: opts.entryAtReach } : {}),
+  });
   const evo = buildBeliefEvolution(index, vault, { prefId });
   if (evo.transitions.length === 0 && evo.evidence.length === 0 && evo.retirements.length === 0) {
     throw new IdeaLineageError(`no belief lineage for ${prefId}`);
