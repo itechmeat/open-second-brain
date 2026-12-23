@@ -95,6 +95,7 @@ import type { BacklinkIndexPort, OrphanSessionPort } from "../link-graph/index.t
 import {
   type PreferenceRecord,
   readAllPreferenceRecords,
+  requireFactShape,
   requireKnownBasenames,
 } from "./records.ts";
 import { embeddingSunsetCheck } from "./embedding-sunset-check.ts";
@@ -1127,6 +1128,7 @@ export function requireDoctorPolicy(policy: DoctorPolicy, consumer: string): voi
   requirePolicyOperations(policy, DOCTOR_LINK_GRAPH_MEMBERS, consumer);
   requirePolicyOperations(policy, DOCTOR_READ_MEMBERS, consumer);
   requireOperationFacts(policy, DOCTOR_READ_FACTS, consumer);
+  requireFactShape(typeof policy.ORPHAN_SESSION_SITE === "string", "ORPHAN_SESSION_SITE", consumer);
 }
 
 /** The host members a pass and a repair read, asserted before any check runs. */

@@ -155,3 +155,19 @@ describe("the door of core/upkeep", () => {
     expect(sorted(found)).toEqual(sorted(Object.keys(RECORDED)));
   });
 });
+
+test("a group chosen at run time gives the members of one group, in the type too", async () => {
+  const report: boolean = Bun.argv.length < 0;
+  const group = await openUpkeep().groups(report ? "storage" : "storageSizes", "watchdog");
+  // The group that was not chosen is not loaded, and the type does not promise it.
+  // @ts-expect-error a member of only one of the two groups
+  expect(group.buildStorageReport).toBeUndefined();
+  if (!("measureStorageUsage" in group)) throw new Error("the chosen group is not loaded");
+  expect(typeof group.measureStorageUsage).toBe("function");
+  // Two literal names give the members of both.
+  const both = await openUpkeep().groups("storage", "storageSizes");
+  expect([typeof both.buildStorageReport, typeof both.measureStorageUsage]).toEqual([
+    "function",
+    "function",
+  ]);
+});

@@ -28,6 +28,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { MissingOperationError } from "../../../../src/core/paths/index.ts";
 import { computeContentHash } from "../../../../src/core/integrity/index.ts";
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
 import { parsePreference, writePreference } from "../../../../src/core/rules/preference.ts";
@@ -427,4 +428,26 @@ test("a page left as it is is a skipped step that says why", () => {
     ]);
     expect(readFileSync(page)).toEqual(before);
   }
+});
+
+test("a lock whose target the caller cannot name is refused, not taken for a held lock", () => {
+  writeDriftedPref("locked");
+  const plan = planRemediation(
+    { driftedSlugs: ["locked"], contradictions: [], staleClaims: [], conceptGaps: [] },
+    { stepCap: 5 },
+  );
+  const run = (error: Error) =>
+    applyRemediation(vault, plan, {
+      policy: {
+        ...testRulePolicy,
+        preferenceLockTarget: () => {
+          throw error;
+        },
+      },
+      dryRun: false,
+      platformDirsEnv: processDirsEnv(),
+    });
+  expect(() => run(new MissingOperationError("no lock target"))).toThrow("no lock target");
+  // Any other failure of the lock leaves the step for a later run.
+  expect(run(new Error("held")).skipped.map((step) => step.target)).toEqual(["locked"]);
 });

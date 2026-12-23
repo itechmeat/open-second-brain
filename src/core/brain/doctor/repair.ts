@@ -605,10 +605,26 @@ export interface PlanRepairOptions {
   readonly env: Readonly<Record<string, string | undefined>>;
 }
 
-/** Refuse by name a policy value without the codes of the repairs or the next step of a finding. */
+/**
+ * Refuse by name a policy value without the next step of a finding or
+ * without the code of every fixer, and a code the capability table does not
+ * publish as a mechanical repair. All of it comes before the first plan and
+ * write: a later fixer that failed on its code would leave the work of the
+ * fixers before it.
+ */
 function requireRepairSignals(policy: DoctorRepairPolicy, consumer: string): void {
   requirePolicyOperations(policy, ["resolveSignal"], consumer);
   requireOperationFacts(policy, ["REPAIR_CODE"], consumer);
+  const codes: Readonly<Record<string, unknown>> | null = policy.REPAIR_CODE;
+  for (const key of REPAIR_FIXER_KEYS) {
+    const code = codes?.[key];
+    if (typeof code !== "string") {
+      throw new MissingOperationError(
+        `${consumer} requires the policy fact REPAIR_CODE.${key} from the caller`,
+      );
+    }
+    requireMechanicalRepair(code);
+  }
 }
 
 /**

@@ -132,3 +132,13 @@ describe("the door of core/brain/doctor", () => {
     expect(sorted(found)).toEqual([]);
   });
 });
+
+test("a group chosen at run time gives the members of one group, in the type too", async () => {
+  const repair: boolean = Bun.argv.length < 0;
+  const group = await openDoctor().groups(repair ? "repair" : "pass", "exits");
+  // The group that was not chosen is not loaded, and the type does not promise it.
+  // @ts-expect-error a member of only one of the two groups
+  expect(group.applyRepair).toBeUndefined();
+  if (!("runDoctor" in group)) throw new Error("the chosen group is not loaded");
+  expect([typeof group.runDoctor, typeof group.noExitReasons]).toEqual(["function", "function"]);
+});

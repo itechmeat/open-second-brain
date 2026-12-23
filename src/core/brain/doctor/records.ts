@@ -54,6 +54,14 @@ const MARKDOWN_EXT = ".md";
 export function requireKnownBasenames(policy: unknown, consumer: string): void {
   requirePolicyOperations(policy, ["collectAllBasenames", "storeRecordPages"], consumer);
   requireOperationFacts(policy, ["UNSTAGED_STATES"], consumer);
+  const { UNSTAGED_STATES: states } = policy as { readonly UNSTAGED_STATES: unknown };
+  requireFactShape(states instanceof Set, "UNSTAGED_STATES", consumer);
+}
+
+/** Refuse by name a constant of another shape than its module gives it: it is no constant of that module. */
+export function requireFactShape(holds: boolean, member: string, consumer: string): void {
+  if (holds) return;
+  throw new MissingOperationError(`${consumer} requires the policy fact ${member} from the caller`);
 }
 
 /**

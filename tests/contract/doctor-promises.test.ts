@@ -122,34 +122,54 @@ describe("promise 4: a repair changes only what was approved", () => {
     expect(readFileSync(pageOf("late"), "utf8")).toBe(late);
   });
 
-  test.skipIf(process.platform === "win32")("a change of permissions follows no link", () => {
-    const folder = join(env.vault, "Brain", "shared-folder");
-    const outside = join(env.parent, "outside");
-    for (const path of [folder, outside]) {
-      mkdirSync(path);
-      chmodSync(path, 0o755);
-    }
-    const plan = doctor.planRemediation(
-      {
-        driftedSlugs: [],
-        contradictions: [],
-        staleClaims: [],
-        conceptGaps: [],
-        widePermissions: doctor.collectWidePermissions(env.vault),
+  for (const [place, parts] of [
+    ["outside the vault", ["outside"]],
+    ["inside the vault", ["vault", "Brain", "elsewhere"]],
+  ] as const) {
+    test.skipIf(process.platform === "win32")(
+      `a change of permissions follows no link to a folder ${place}`,
+      () => {
+        const wide = (dir: string): string => {
+          mkdirSync(dir);
+          chmodSync(dir, 0o755);
+          const page = join(dir, "page.md");
+          writeFileSync(page, "text\n");
+          chmodSync(page, 0o644);
+          return page;
+        };
+        const folder = join(env.vault, "Brain", "shared-folder");
+        wide(folder);
+        const planned = ["Brain/shared-folder", "Brain/shared-folder/page.md"];
+        const plan = doctor.planRemediation(
+          {
+            driftedSlugs: [],
+            contradictions: [],
+            staleClaims: [],
+            conceptGaps: [],
+            widePermissions: doctor.collectWidePermissions(env.vault),
+          },
+          { stepCap: 100 },
+        );
+        const targets = (steps: typeof plan.steps) => steps.map((step) => step.target);
+        expect(targets(plan.steps)).toEqual(expect.arrayContaining(planned));
+        // The folder gives way to a link after the plan, and the page it leads
+        // to has the name of the planned one.
+        const linked = join(env.parent, ...parts);
+        const page = wide(linked);
+        renameSync(folder, `${folder}-kept`);
+        symlinkSync(linked, folder);
+        const done = doctor.applyRemediation(env.vault, plan, {
+          policy: testRulePolicy,
+          dryRun: false,
+          platformDirsEnv: runOptions(env).platformDirsEnv,
+        });
+        expect([statSync(linked).mode & 0o777, statSync(page).mode & 0o777]).toEqual([
+          0o755, 0o644,
+        ]);
+        for (const target of planned) expect(targets(done.applied)).not.toContain(target);
       },
-      { stepCap: 100 },
     );
-    expect(plan.steps.map((step) => step.target)).toContain("Brain/shared-folder");
-    renameSync(folder, `${folder}-kept`);
-    symlinkSync(outside, folder);
-    const done = doctor.applyRemediation(env.vault, plan, {
-      policy: testRulePolicy,
-      dryRun: false,
-      platformDirsEnv: runOptions(env).platformDirsEnv,
-    });
-    expect(statSync(outside).mode & 0o777).toBe(0o755);
-    expect(done.applied.map((step) => step.target)).not.toContain("Brain/shared-folder");
-  });
+  }
 });
 
 describe("promise 5: private records leave no trace below local reach", () => {

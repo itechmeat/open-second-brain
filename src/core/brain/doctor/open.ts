@@ -55,12 +55,17 @@ export interface DoctorGroups {
 /** The name of a group of the handle. */
 export type DoctorGroupName = keyof DoctorGroups;
 
-type Intersection<U> = (U extends unknown ? (u: U) => void : never) extends (i: infer I) => void
-  ? I
-  : never;
-
-/** The members of several groups in one object. */
-export type DoctorGroupsOf<K extends DoctorGroupName> = Intersection<DoctorGroups[K]>;
+/**
+ * The members of several groups in one object: those of every named group.
+ * A name chosen at run time gives the members of one of its groups only, so
+ * its type is a choice between them, never all of them.
+ */
+export type DoctorGroupsOf<K extends ReadonlyArray<DoctorGroupName>> = K extends readonly [
+  infer First extends DoctorGroupName,
+  ...infer Rest extends ReadonlyArray<DoctorGroupName>,
+]
+  ? DoctorGroups[First] & DoctorGroupsOf<Rest>
+  : unknown;
 
 /** The doctor handle: one loader per group, and the members of several groups at once. */
 export interface DoctorHandle {
@@ -71,7 +76,7 @@ export interface DoctorHandle {
   remediation(): Promise<DoctorRemediationGroup>;
   aliasVerdicts(): Promise<DoctorAliasVerdictsGroup>;
   /** Load the named groups together and return their members in one object. */
-  groups<K extends DoctorGroupName>(...names: ReadonlyArray<K>): Promise<DoctorGroupsOf<K>>;
+  groups<K extends ReadonlyArray<DoctorGroupName>>(...names: K): Promise<DoctorGroupsOf<K>>;
 }
 
 export function openDoctor(): DoctorHandle {
@@ -120,8 +125,8 @@ export function openDoctor(): DoctorHandle {
         annotateEntityAliasIssues: entityAliasVerdicts.annotateEntityAliasIssues,
       };
     },
-    async groups<K extends DoctorGroupName>(
-      ...names: ReadonlyArray<K>
+    async groups<K extends ReadonlyArray<DoctorGroupName>>(
+      ...names: K
     ): Promise<DoctorGroupsOf<K>> {
       const loaded = await Promise.all(names.map((name) => handle[name]()));
       return Object.assign({}, ...loaded) as DoctorGroupsOf<K>;

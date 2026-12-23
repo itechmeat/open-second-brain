@@ -424,6 +424,7 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
         Boolean(flags["dry-run"]),
         Boolean(flags["json"]),
         result,
+        config ?? defaultConfigPath(),
       );
     } catch (exc) {
       return fail(`remediation failed: ${(exc as Error).message ?? exc}`);
@@ -580,12 +581,11 @@ function runRemediate(
   dryRun: boolean,
   json: boolean,
   result: RunDoctorResult,
+  configPath: string,
 ): number {
   let stepCap = 20;
   try {
-    stepCap = resolveHealth(
-      loadBrainConfigDetailed(vault, defaultConfigPath()).config,
-    ).remediation_step_cap;
+    stepCap = resolveHealth(loadBrainConfigDetailed(vault, configPath).config).remediation_step_cap;
   } catch {
     /* fall back to default cap */
   }
@@ -595,7 +595,7 @@ function runRemediate(
     remediation;
   const plan = planRemediation(
     {
-      driftedSlugs: collectDriftedSlugs(vault, policy),
+      driftedSlugs: collectDriftedSlugs(vault, policy, { configPath }),
       widePermissions: collectWidePermissions(vault),
       contradictions: (sh?.contradictions ?? []).map((c) => ({ aId: c.aId, bId: c.bId })),
       staleClaims: (sh?.staleClaims ?? []).map((s) => ({ id: s.id })),
@@ -605,6 +605,7 @@ function runRemediate(
   );
   const outcome = applyRemediation(vault, plan, {
     dryRun,
+    configPath,
     platformDirsEnv: processDirsEnv(),
     policy,
   });

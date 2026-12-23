@@ -384,7 +384,8 @@ function restampContentHash(
   let handle: ReturnType<typeof acquireLockSync>;
   try {
     handle = acquireLockSync(policy.preferenceLockTarget(path, slug, storeOnly, platformDirsEnv));
-  } catch {
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return false; // contended - leave for a later run
   }
   try {

@@ -4,7 +4,9 @@
  * the entry, and it comes before the first check, read or write and before
  * every early return. Each entry gets a vault folder that does not exist
  * and a configuration path in it, so an entry that read first would fail in
- * another way or answer, and one that wrote would leave the folder.
+ * another way or answer, and one that wrote would leave the folder. A folder
+ * that does not exist says little about a read, so every operation left in
+ * the port notes its call, and none may.
  *
  * The members of the host record are held the same way in
  * `diagnostic-host.test.ts`. A brain that lacks a file is no missing
@@ -78,12 +80,14 @@ const PASS = [
   "computeVerificationDelta",
   "conflictClaimants",
   "denyRulesOutside",
+  "entityIndexOver",
   "entityLexicalAliasCandidates",
   "extractEntities",
   "findMalformedEntityLabels",
   "findOversizedContinuityRows",
   "forecastStorageUsage",
   "heldChunkDocCensus",
+  "isNameablePlace",
   "isPersonCategory",
   "lessonIdsInBlockBody",
   "lessonsApprovalsPath",
@@ -96,6 +100,7 @@ const PASS = [
   "measureStorageUsage",
   "memoryFromStore",
   "normalizeEntityName",
+  "outsideReferences",
   "pageIdToPath",
   "parsePreference",
   "parsePreferenceMeta",
@@ -121,6 +126,7 @@ const PASS = [
   "resolveSearchConfig",
   "resolveSessionPayloadPolicy",
   "resolveStorage",
+  "resolveVault",
   "resolveVaultScopeAt",
   "ruleSummaryOf",
   "scanOrphanedSessionRefs",
@@ -318,6 +324,20 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
 ];
 
+/** `port` with every function noting its own call before it answers. */
+function noting(port: Port, calls: string[]): Port {
+  const noted = Object.entries(port).map(([name, value]) => [
+    name,
+    typeof value !== "function"
+      ? value
+      : new Proxy(value as (...args: unknown[]) => unknown, {
+          apply: (target, self, args) => (calls.push(name), Reflect.apply(target, self, args)),
+          construct: (target, args) => (calls.push(name), Reflect.construct(target, args)),
+        }),
+  ]);
+  return Object.fromEntries(noted) as Port;
+}
+
 async function refusalOf(run: () => unknown): Promise<unknown> {
   try {
     await run();
@@ -340,8 +360,10 @@ describe("a doctor entry refuses a missing member by name", () => {
           expect([member, whole[member] !== undefined]).toEqual([member, true]);
           const { [member]: _gone, ...rest } = whole;
           // One row after the other: each looks at the folder the one before left.
+          const calls: string[] = [];
           // eslint-disable-next-line no-await-in-loop
-          const err = await refusalOf(() => call(rest as never));
+          const err = await refusalOf(() => call(noting(rest, calls) as never));
+          expect([member, calls]).toEqual([member, []]);
           expect([member, err instanceof MissingOperationError]).toEqual([member, true]);
           expect((err as Error).message).toBe(
             `${name} requires the policy ${kind} ${member} from the caller`,
@@ -350,6 +372,45 @@ describe("a doctor entry refuses a missing member by name", () => {
         }
       }
     });
+  }
+});
+
+/** The entries that take the whole port of a pass, by the first words of their refusal. */
+const PASS_ENTRIES = ENTRIES.slice(0, 4);
+
+test("a constant of another shape is refused as a missing one", async () => {
+  for (const { entry, call } of PASS_ENTRIES) {
+    for (const [member, value] of [
+      ["UNSTAGED_STATES", null],
+      ["UNSTAGED_STATES", ["queued"]],
+      ["ORPHAN_SESSION_SITE", null],
+      ["ORPHAN_SESSION_SITE", {}],
+    ] as const) {
+      // eslint-disable-next-line no-await-in-loop
+      const err = await refusalOf(() => call({ ...testRulePolicy, [member]: value } as never));
+      expect(err).toBeInstanceOf(MissingOperationError);
+      expect((err as Error).message).toBe(
+        `${entry} requires the policy fact ${member} from the caller`,
+      );
+    }
+  }
+});
+
+test("a marker grammar without a member is refused by the name of the member", async () => {
+  const { markerGrammar } = testRulePolicy;
+  for (const { entry, call } of PASS_ENTRIES) {
+    for (const [grammar, named] of [
+      [undefined, "markerGrammar"],
+      [{ ...markerGrammar, isInlineMarker: undefined }, "markerGrammar.isInlineMarker"],
+      [{ ...markerGrammar, isMarkerFenceInfo: undefined }, "markerGrammar.isMarkerFenceInfo"],
+    ] as const) {
+      // eslint-disable-next-line no-await-in-loop
+      const err = await refusalOf(() =>
+        call({ ...testRulePolicy, markerGrammar: grammar } as never),
+      );
+      expect(err).toBeInstanceOf(MissingOperationError);
+      expect((err as Error).message).toBe(`${entry} requires ${named} from the caller`);
+    }
   }
 });
 
