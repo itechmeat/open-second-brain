@@ -6,7 +6,7 @@
  * another reason keeps the answer it had.
  */
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { cmdBrainDream } from "../../src/cli/brain/verbs/dream.ts";
@@ -20,7 +20,10 @@ import * as operations from "../../src/core/dream/pass-operations.ts";
 import { claimDreamOwner } from "../../src/core/dream/owner/owner.ts";
 import { assertDreamOwner } from "../../src/core/dream/owner/gate.ts";
 import * as forget from "../../src/core/dream/trigger/forget.ts";
-import { dreamTriggerClaimPath } from "../../src/core/dream/trigger/record.ts";
+import {
+  dreamTriggerClaimPath,
+  dreamTriggerRecordPath,
+} from "../../src/core/dream/trigger/record.ts";
 import { MissingOperationError } from "../../src/core/paths/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
@@ -28,13 +31,29 @@ import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { createSafeguard } from "../../src/core/brain/policy/index.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { runMaintenance } from "../../src/core/upkeep/maintenance/lane.ts";
+import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { BOARD_HOST } from "../../src/core/install/board-host.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
+import {
+  dreamPassHostAtStart,
+  type DreamHostAtStart,
+} from "../../src/core/upkeep/maintenance/dream-pass-steps.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { closedFixture, type ClosedFixture } from "../core/topics/fixtures/closed-fixture.ts";
 import { makeTriggerFixture, type TriggerFixture } from "../core/brain/dream-trigger/fixture.ts";
 import { buildLaneTasks } from "../helpers/dream-assembly.ts";
 import { testDreamOperations, testDreamStatus } from "../helpers/dream-operations.ts";
 import { testPlace } from "../helpers/dream-place.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
+import {
+  answerTopicOperations,
+  testTopicOperations,
+  watchClosedQuestions,
+} from "../helpers/topic-operations.ts";
 import { searchMembers } from "../helpers/search-members.ts";
 import { searchOperations } from "../helpers/search-ports.ts";
+import { treeSnapshot } from "../helpers/vault-digest.ts";
 import { brainEntries, makeTwoBrains, type TwoBrains } from "../helpers/two-brains.ts";
 
 const MISSING_READ = "decisionModelModeFor";
@@ -104,6 +123,145 @@ describe("a claim is taken only by a run that can record its outcome", () => {
     await expect(cmdBrainDream([])).rejects.toThrow(MISSING_READ);
     expect(existsSync(claimPath())).toBe(false);
     expect(existsSync(f.recordPath)).toBe(false);
+  });
+});
+
+describe("a pass that lacks an operation writes no question before it is refused", () => {
+  let f: ClosedFixture;
+
+  beforeEach(() => {
+    const store = process.env["OPEN_SECOND_BRAIN_STORE_ROOT"];
+    const config = process.env["OPEN_SECOND_BRAIN_CONFIG"];
+    const vault = process.env["VAULT_DIR"];
+    const device = process.env["O2B_DEVICE_ID"];
+    f = closedFixture();
+    process.env["O2B_DEVICE_ID"] = "dev-a";
+    // The brain lives in the store: its vault holds no tree.
+    rmSync(join(f.vault, "Brain"), { recursive: true });
+    process.env["OPEN_SECOND_BRAIN_CONFIG"] = f.configPath;
+    restore.push(() => {
+      f.cleanup();
+      for (const [name, value] of Object.entries({
+        OPEN_SECOND_BRAIN_STORE_ROOT: store,
+        OPEN_SECOND_BRAIN_CONFIG: config,
+        VAULT_DIR: vault,
+        O2B_DEVICE_ID: device,
+      })) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+    });
+    try {
+      assertDreamOwner(f.vault, { live: true, place: testPlace(f.configPath) });
+    } catch {
+      // The first look notes the claim.
+    }
+    // Questions wait: a topic and a note that may belong to it.
+    f.seedTopic("Shard compaction keeps monthly shard files small");
+    f.held("Shard compaction thresholds were tuned today");
+  });
+
+  /** The store of the fixture and the claim of a run, by path and content. */
+  const state = () => [
+    [...treeSnapshot(f.a.root)],
+    existsSync(dreamTriggerClaimPath(dreamTriggerRecordPath(f.a.root, processDirsEnv()))),
+  ];
+  const hostAtStart = () => dreamPassHostAtStart(BOARD_HOST, PULSE_VIEW_OPERATIONS, f.configPath);
+  const lane = (dreamHost: DreamHostAtStart = hostAtStart()) =>
+    buildLaneTasks({
+      dreamHost,
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      env: process.env,
+      vault: f.vault,
+      configPath: f.configPath,
+      searchConfig: searchMembers.resolveSearchConfig({
+        searchOperations,
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault: f.vault,
+        configPath: f.configPath,
+      }),
+      now: new Date(),
+      forceCost: false,
+      safeguardFor: (operation) => createSafeguard({ operation, timeoutMs: null }),
+    })
+      .tasks.find((task) => task.name === "dream")!
+      .run();
+  const tool = async () => {
+    const server = new MCPServer(
+      { vault: f.vault, configPath: f.configPath },
+      { reach: TRANSPORT_REACH.local },
+    );
+    const request = (id: number, method: string, params: Record<string, unknown>) =>
+      server.handleRequest({ jsonrpc: JSONRPC_VERSION, id, method, params });
+    await request(1, "initialize", {
+      protocolVersion: PROTOCOL_VERSION,
+      capabilities: {},
+      clientInfo: { name: "test", version: "1" },
+    });
+    const answer = JSON.stringify(
+      await request(2, "tools/call", { name: "brain_dream", arguments: {} }),
+    );
+    // The server answers an error as its response, not as an exception.
+    if (answer.includes("requires")) throw new Error(answer);
+    return answer;
+  };
+  const CALLERS: ReadonlyArray<readonly [name: string, run: () => Promise<unknown>]> = [
+    ["dream run", () => cmdRun(["--vault", f.vault, "--config", f.configPath])],
+    ["brain dream", () => cmdBrainDream(["--vault", f.vault])],
+    ["the dream task of the lane", () => lane()],
+    ["brain_dream", tool],
+  ];
+
+  /** A member the pass takes and one its topic step takes, each left out of what is loaded. */
+  const LEFT_OUT: ReadonlyArray<
+    readonly [member: string, leaveOut: () => { mockRestore(): void }]
+  > = [
+    [
+      "moveToRetired",
+      () =>
+        spyOn(operations, "loadDreamOperations").mockResolvedValue(
+          without(testDreamOperations, "moveToRetired"),
+        ),
+    ],
+    [
+      // Asked by the plan alone, never by the questions.
+      "markAppliedByPlanning",
+      () => answerTopicOperations(without(testTopicOperations, "markAppliedByPlanning")),
+    ],
+  ];
+
+  for (const [name, run] of CALLERS) {
+    for (const [member, leaveOut] of LEFT_OUT) {
+      test(`${name} without ${member}: the store, the queue and the claim are as they were`, async () => {
+        silence();
+        const front = watchClosedQuestions();
+        restore.push(() => front.mockRestore());
+        const spy = leaveOut();
+        restore.push(() => spy.mockRestore());
+        const before = state();
+        await expect(run()).rejects.toThrow(member);
+        expect(state()).toEqual(before);
+        expect(f.items()).toEqual([]);
+        // The model and the launched agent are asked only from there.
+        expect(front).not.toHaveBeenCalled();
+        // With every operation the same run writes the questions that wait.
+        spy.mockRestore();
+        await run();
+        expect(f.items().length).toBeGreaterThan(0);
+      });
+    }
+  }
+
+  test("the lane checks the host of its caller there too", async () => {
+    const host = hostAtStart();
+    const checked: DreamHostAtStart["checked"] = async (topics) =>
+      without(await host.checked(topics), "openReceiptBatch");
+    const before = state();
+    await expect(lane({ ...host, checked })).rejects.toThrow("openReceiptBatch");
+    expect(state()).toEqual(before);
   });
 });
 

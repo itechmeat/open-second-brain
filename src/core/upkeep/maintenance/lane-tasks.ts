@@ -15,7 +15,8 @@
  * refused declaration by name for the surface to report.
  */
 
-import { openDream, type DreamHost } from "../../dream/index.ts";
+import { openDream } from "../../dream/index.ts";
+import type { DreamHostAtStart } from "./dream-pass-steps.ts";
 import { AGENT_PROGRAMS } from "../../runtime/run-program.ts";
 import { RUNNING_PROCESS } from "../../runtime/process-alive.ts";
 import { machinePlace } from "../../config.ts";
@@ -59,12 +60,13 @@ export interface LaneTaskBuildOptions {
   /** The board host the dream task's front door reads with, before the pass. */
   readonly boardHost: BoardHost;
   /**
-   * Builds the host steps and heal operation the live dream task hands the
-   * pass. Called when the pass is about to start, after the model work and
-   * the session-log reads, so the board page step it carries looks for the
-   * page then and not when the lane is built.
+   * The host steps and heal operation the live dream task hands the pass.
+   * `checked` is checked before the model work. `load` is called when the
+   * pass is about to start, after the model work and the session-log reads,
+   * so the board page step it carries looks for the page then and not when
+   * the lane is built.
    */
-  readonly dreamHost: () => Promise<DreamHost>;
+  readonly dreamHost: DreamHostAtStart;
   readonly vault: string;
   readonly configPath: string;
   /** Environment record the dream claim grace resolves against. Required. */
@@ -159,6 +161,7 @@ export function buildLaneTasks(
           loadDreamStatusOperations,
           recordDreamOutcome,
           requireDreamOutcome,
+          requireDreamPass,
         } = await openDream().groups("operations", "owner", "pass", "run");
         // The dream owner gate before the model work (design D2): on a device
         // that is not the owner the task is skipped with the reason, asks no
@@ -189,6 +192,10 @@ export function buildLaneTasks(
           loadTopicPassOperations(),
         ]);
         requireDreamOutcome({ place, decisions }, "the dream task of the lane");
+        requireDreamPass(
+          { operations, place, host: await opts.dreamHost.checked(topicOperations) },
+          "the dream task of the lane",
+        );
         // The trigger's claim for the whole live run (front door, pass and
         // outcome), so a session's day check does not start a second one. A
         // claim another run holds throws lock contention here, before the
@@ -218,7 +225,7 @@ export function buildLaneTasks(
           const boardReads =
             (await readBoardDreamLogs(vault, { boardHost: opts.boardHost })) ?? undefined;
           try {
-            const dreamHost = await opts.dreamHost();
+            const dreamHost = await opts.dreamHost.load(topicOperations);
             dream(
               vault,
               {

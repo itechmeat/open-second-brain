@@ -3,8 +3,13 @@
  * of its step list by host or entry code.
  */
 
+import { requireOperationFacts } from "../paths/index.ts";
 import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
-import { requireTopicPlanning, type TopicPlanningOperations } from "./decide-questions.ts";
+import {
+  requireTopicPlanning,
+  TOPIC_PLANNING_MEMBERS,
+  type TopicPlanningOperations,
+} from "./decide-questions.ts";
 import { runAutoTopicPlanning } from "./planning.ts";
 import type {
   DreamOptions,
@@ -111,8 +116,15 @@ export function withTopicPass(
 /**
  * The topic step of the pass list (runs first, before the board and the
  * view). The pass is synchronous, so its caller loads `operations` first.
+ * What they lack is refused by name here, so a caller that makes the step
+ * before its other work writes nothing first.
  */
 export function topicDreamPassStep(operations: TopicPlanningOperations): DreamPassStep {
+  requireOperationFacts(
+    operations,
+    Object.keys(TOPIC_PLANNING_MEMBERS),
+    "the topic step of a dream pass",
+  );
   return {
     name: "topics",
     run: ({ summary, opts, vault, stages, queue }) => {

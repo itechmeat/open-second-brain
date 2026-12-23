@@ -15,12 +15,12 @@ import ts from "typescript";
 
 import { openNotes } from "../../src/core/brain/notes/index.ts";
 import { NOTES_GROUP_FILES } from "../helpers/notes-groups.ts";
+import { sourcePath, sourceProgram } from "../helpers/source-program.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 setDefaultTimeout(60_000);
 const mkTemp = tempDirs();
 const REPO = resolve(import.meta.dir, "..", "..");
-const TSCONFIG = join(REPO, "tsconfig.json");
 const DOOR = join(REPO, "src", "core", "brain", "notes", "index.ts");
 
 interface Forwarded {
@@ -273,11 +273,6 @@ function doorStatements(path: string): DoorStatements {
   return { values, types, origin };
 }
 
-function compilerOptions(): ts.CompilerOptions {
-  const config = ts.readConfigFile(TSCONFIG, ts.sys.readFile);
-  return ts.parseJsonConfigFileContent(config.config, ts.sys, REPO, undefined, TSCONFIG).options;
-}
-
 /** The handlers of the commands and tools notes owns, and the other entries that reach notes code. */
 const HANDLER_FILES = [
   "src/cli/brain/verbs/apply-markers.ts",
@@ -376,7 +371,7 @@ describe("the door of core/brain/notes", () => {
 
   test("no group holds a fact a kernel door declares, and that door exports it", async () => {
     for (const [door, names] of Object.entries(KERNEL_NAMES)) {
-      const kernel = (await import(join(REPO, door))) as Record<string, unknown>;
+      const kernel = (await import(sourcePath(door))) as Record<string, unknown>;
       for (const name of names) {
         expect([name, name in kernel, memberValues.includes(name)]).toEqual([name, true, false]);
       }
@@ -389,7 +384,7 @@ describe("the door of core/brain/notes", () => {
       const dir = mkTemp("o2b-notes-door-private-");
       const file = join(dir, "case.ts");
       writeFileSync(file, `${source}\n`);
-      const program = ts.createProgram([file], compilerOptions());
+      const program = sourceProgram([file]);
       const sourceFile = program.getSourceFile(file)!;
       return [
         ...program.getSyntacticDiagnostics(sourceFile),
@@ -407,7 +402,7 @@ describe("the door of core/brain/notes", () => {
 
   test("every handler reaches notes only through the door", () => {
     for (const handler of HANDLER_FILES) {
-      const file = join(REPO, handler);
+      const file = sourcePath(handler);
       const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest);
       const inner: string[] = [];
       const visit = (node: ts.Node): void => {

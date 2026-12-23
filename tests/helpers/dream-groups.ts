@@ -3,7 +3,7 @@ export const DREAM_GROUPS: Readonly<
   Record<string, Readonly<Record<string, ReadonlyArray<string>>>>
 > = {
   pass: {
-    "./dream.ts": ["dream", "shouldGateRetireFromConfirmed"],
+    "./dream.ts": ["dream", "requireDreamPass", "shouldGateRetireFromConfirmed"],
     "./dream-gates.ts": [
       "DreamGateOverrideError",
       "parseDreamGateOverrides",

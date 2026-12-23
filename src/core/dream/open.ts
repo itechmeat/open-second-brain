@@ -14,7 +14,10 @@
 /** The pass group: the pass itself, live or dry, and its gate overrides. */
 export interface DreamPassGroup
   extends
-    Pick<typeof import("./dream.ts"), "dream" | "shouldGateRetireFromConfirmed">,
+    Pick<
+      typeof import("./dream.ts"),
+      "dream" | "requireDreamPass" | "shouldGateRetireFromConfirmed"
+    >,
     Pick<
       typeof import("./dream-gates.ts"),
       "DreamGateOverrideError" | "parseDreamGateOverrides" | "validateDreamGateOverrides"
@@ -284,6 +287,7 @@ export function openDream(): DreamHandle {
       ]);
       return {
         dream: dream.dream,
+        requireDreamPass: dream.requireDreamPass,
         shouldGateRetireFromConfirmed: dream.shouldGateRetireFromConfirmed,
         DreamGateOverrideError: dreamGates.DreamGateOverrideError,
         parseDreamGateOverrides: dreamGates.parseDreamGateOverrides,

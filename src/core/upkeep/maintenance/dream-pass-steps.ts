@@ -37,6 +37,14 @@ export function dreamPassHost(
   };
 }
 
+/** The host record of a pass an entry runs other work before, made with the operations of its topic step. */
+export interface DreamHostAtStart {
+  /** The record without a board page, for the check before that work. */
+  readonly checked: (topics: TopicPlanningOperations) => Promise<DreamHost>;
+  /** The record the pass runs with, its board page step loaded now. */
+  readonly load: (topics: TopicPlanningOperations) => Promise<DreamHost>;
+}
+
 /**
  * The host of one pass: a pass that writes takes the step of the board page of `configPath` too.
  * `topics` is what the topic step plans with (`loadTopicPassOperations`).
@@ -61,15 +69,16 @@ export async function dreamPassHostFor(
  * The host record of a live dream pass whose board page step is loaded when
  * the pass is about to start, for an entry that runs other work before it
  * (the maintenance lane): the step looks for the page of the store
- * `configPath` names at that moment.
+ * `configPath` names at that moment. The record without the page is
+ * made before that work, so that what it lacks is refused there.
  */
 export function dreamPassHostAtStart(
   boardHost: BoardHost,
   pulse: PulseViewOperations,
   configPath: string,
-): () => Promise<DreamHost> {
-  return async () => {
-    const { loadTopicPassOperations } = await openTopics().questions();
-    return dreamPassHostFor(boardHost, pulse, configPath, true, await loadTopicPassOperations());
+): DreamHostAtStart {
+  return {
+    checked: (topics) => dreamPassHostFor(boardHost, pulse, configPath, false, topics),
+    load: (topics) => dreamPassHostFor(boardHost, pulse, configPath, true, topics),
   };
 }

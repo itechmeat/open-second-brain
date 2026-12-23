@@ -86,10 +86,11 @@ export function buildLaneTasks(
       ...options,
       o2bCommand: options.o2bCommand ?? o2bCommand,
       boardHost: options.boardHost ?? BOARD_HOST,
-      dreamHost:
-        options.dreamHost ??
-        (async () =>
-          dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, loadedBoardPageStep(), testTopicStep)),
+      dreamHost: options.dreamHost ?? {
+        checked: async () => dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null, testTopicStep),
+        load: async () =>
+          dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, loadedBoardPageStep(), testTopicStep),
+      },
     },
     searchMembers,
   );

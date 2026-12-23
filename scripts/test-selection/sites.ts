@@ -5,6 +5,7 @@
  * bounded.
  */
 
+import { isPlainCode } from "./plain-code.ts";
 import { applyOp, asRepoPath, isExactPath, knownPrefix, UNKNOWN, type Value } from "./values.ts";
 
 /** What `resolveValue` needs to follow an imported constant. */
@@ -297,7 +298,12 @@ function interpreterLaunch(
     const arg = args[i]!;
     if (arg.t === "str" && arg.v.startsWith("-")) {
       const flag = arg.v.split("=")[0]!;
-      if (CODE_FLAGS.has(flag)) return broad(`${detail}: interpreter code flag ${flag}`, observes);
+      if (CODE_FLAGS.has(flag)) {
+        const code = args[i + 1];
+        return arg.v === flag && code?.t === "str" && isPlainCode(code.v)
+          ? externalLaunch(args.slice(i + 2), rest, cwd)
+          : broad(`${detail}: interpreter code flag ${flag}`, observes);
+      }
       if (PRELOAD_FLAGS.has(flag)) {
         const value = arg.v.includes("=")
           ? ({ t: "str", v: arg.v.slice(arg.v.indexOf("=") + 1) } as Value)

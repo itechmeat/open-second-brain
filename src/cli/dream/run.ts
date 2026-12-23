@@ -437,6 +437,12 @@ async function runOnePass(
   const pass = await openDream().pass();
   const topics = await openTopics().groups("questions", "step");
   const topicOperations = await topics.loadTopicPassOperations();
+  const topicStep = topics.topicDreamPassStep(topicOperations);
+  const policy = await openRulePolicy();
+  pass.requireDreamPass(
+    { operations, place, host: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null, topicStep) },
+    "dream run",
+  );
   // One deadline for the whole run: the safeguard starts before the
   // model work, which spends the deadline first, never more than its own
   // budget, and the pass gets what is left. A catch-up pass gives the
@@ -482,7 +488,6 @@ async function runOnePass(
   // The board page step of the pass, its publisher loaded while the page
   // exists (the pass itself loads nothing).
   const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(place.configPath);
-  const policy = await openRulePolicy();
   let summary: DreamRunSummary;
   try {
     // The pass's own store work is a long background operation: its
@@ -502,12 +507,7 @@ async function runOnePass(
           ...(boardReads !== undefined ? { boardReads } : {}),
           safeguard,
         },
-        dreamPassHost(
-          BOARD_HOST,
-          PULSE_VIEW_OPERATIONS,
-          boardPage,
-          topics.topicDreamPassStep(topicOperations),
-        ),
+        dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, boardPage, topicStep),
       ),
     );
   } catch (err) {

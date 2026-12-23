@@ -12,12 +12,12 @@ import ts from "typescript";
 import { openDecisionModel } from "../../src/core/decision-model/index.ts";
 import { measureTree } from "../../scripts/boundaries/measure-save.ts";
 import { openerFacts } from "../helpers/opener-facts.ts";
+import { sourceProgram } from "../helpers/source-program.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 setDefaultTimeout(60_000);
 const mkTemp = tempDirs();
 const REPO = resolve(import.meta.dir, "..", "..");
-const TSCONFIG = join(REPO, "tsconfig.json");
 const DOOR = join(REPO, "src", "core", "decision-model", "index.ts");
 
 interface Forwarded {
@@ -258,11 +258,6 @@ function doorStatements(path: string): DoorStatements {
   return { values, types, origin };
 }
 
-function compilerOptions(): ts.CompilerOptions {
-  const config = ts.readConfigFile(TSCONFIG, ts.sys.readFile);
-  return ts.parseJsonConfigFileContent(config.config, ts.sys, REPO, undefined, TSCONFIG).options;
-}
-
 const MISSING_EXPORT = [2305, 2724];
 const doorSpecifier = JSON.stringify(DOOR);
 
@@ -270,7 +265,7 @@ function compileCase(source: string): number[] {
   const dir = mkTemp("o2b-dm-door-compile-");
   const file = join(dir, "case.ts");
   writeFileSync(file, `${source}\n`);
-  const program = ts.createProgram([file], compilerOptions());
+  const program = sourceProgram([file]);
   const sourceFile = program.getSourceFile(file);
   if (sourceFile === undefined) throw new Error(`not compiled: ${file}`);
   return [

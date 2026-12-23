@@ -3,6 +3,8 @@
  * the decision model, loaded once and registered with the work queue, and
  * the functions that take it with it supplied, as the production callers do.
  */
+import { spyOn, type Mock } from "bun:test";
+
 import {
   topicDreamPassStep,
   withTopicPass as withPass,
@@ -16,6 +18,18 @@ import type { DreamWorkReads } from "../../src/core/dream/index.ts";
 import { testPlace } from "./dream-place.ts";
 
 export const testTopicOperations = await (await openTopics().questions()).loadTopicPassOperations();
+
+/** Stands in for the loader every caller of a pass awaits, answering with `operations`. */
+export function answerTopicOperations(
+  operations: typeof testTopicOperations,
+): Mock<typeof ask.loadTopicPassOperations> {
+  return spyOn(ask, "loadTopicPassOperations").mockResolvedValue(operations);
+}
+
+/** Watches the step that asks the closed questions, the only one that starts a model or an agent. */
+export function watchClosedQuestions(): Mock<typeof ask.prepareClosedQuestions> {
+  return spyOn(ask, "prepareClosedQuestions");
+}
 
 /** The topic step of a pass, as the callers of `dreamPassHost` hand it over. */
 export const testTopicStep = topicDreamPassStep(testTopicOperations);

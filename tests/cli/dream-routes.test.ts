@@ -48,6 +48,9 @@ const ROUTES: ReadonlyArray<Route> = [
   { args: ["brain", "dream"], exitCode: 0, pass: true, pin: 822, base: 829 },
   { args: ["brain", "dream", "--dry-run"], exitCode: 0, pass: true, pin: 822, base: 829 },
   { args: ["brain", "dream", "--step", "scan"], exitCode: 0, pass: true, pin: 800, base: 829 },
+  { args: ["brain", "dream", "list"], exitCode: 0, pass: true, pin: 820, base: 829 },
+  { args: ["brain", "dream", "stage"], exitCode: 0, pass: true, pin: 820, base: 829 },
+  // A flag the command does not know: refused before the pass is loaded.
   { args: ["brain", "dream", "--list-staged"], exitCode: 1, pin: 691, base: 809 },
   { args: ["dream", "run"], exitCode: 0, pass: true, pin: 813, base: 824 },
   { args: ["dream", "status"], exitCode: 0, pin: 714, base: 804 },
