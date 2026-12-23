@@ -56,8 +56,8 @@ import { dispatchByView } from "./brain/shared.ts";
 import { MCPError } from "./protocol.ts";
 import { INVALID_PARAMS } from "../core/serving/index.ts";
 import type { ServerContext, ToolDefinition } from "./tool-contract.ts";
+import type { HostPathPolicySource } from "../core/runtime/index.ts";
 import {
-  type HostPathPolicySource,
   foldHostHome,
   hostPathReference,
   vaultPathField,

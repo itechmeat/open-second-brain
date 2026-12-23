@@ -48,7 +48,7 @@ import {
   PULSE_HOST_FACTS,
   pulseViewOperations,
 } from "../../../core/maintenance/pulse-operations.ts";
-import { heldBrain, heldCommandSettings } from "../../../core/pages/pulse/watch-state.ts";
+import { heldBrain, heldCommandSettings } from "../../../core/pages/index.ts";
 import { cmdPulseOpen, cmdPulseWatch } from "./pulse-watch.ts";
 import type { McpSharedOps } from "../../mcp-shared.ts";
 import { cmdPulseAdopt, cmdPulseMove, cmdPulseName, cmdPulseOrder } from "./pulse-owner.ts";

@@ -107,7 +107,7 @@ import {
   INSTALL_TARGET_IDS,
   isInstallTargetId,
   type InstallTargetId,
-} from "../core/runtime/host-facts.ts";
+} from "../core/paths/index.ts";
 import {
   assertDestinationOutsideGatedVault,
   MigrationInProgressError,

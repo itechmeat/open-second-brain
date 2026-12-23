@@ -18,7 +18,7 @@ import { defaultConfigPath } from "../../core/config.ts";
 
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { PLAN_ID_LABEL } from "../../core/sources/ingest/checkpoint.ts";

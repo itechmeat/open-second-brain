@@ -31,6 +31,8 @@ const VALUES: Names = {
     "connectionFrom",
     "installConnectionScopedProcess",
     "runInConnection",
+    "absoluteVaultRoot",
+    "currentConnection",
   ],
   "./host-facts.ts": [
     "RUNTIME_FACTS",
@@ -41,22 +43,38 @@ const VALUES: Names = {
     "isSessionRuntimeId",
     "resolveSessionRoots",
     "resolveSessionRootsFor",
+    "TOOL_CEILING_KINDS",
   ],
   "./load-permission-warnings.ts": ["loadPermissionWarnings"],
   "./owner-acl.ts": ["restrictToOwner"],
-  "./platform-dirs.ts": ["describeBaseDir", "processDirsEnv"],
-  "./process-alive.ts": ["collectBetweenSteps", "processAlive"],
+  "./platform-dirs.ts": [
+    "describeBaseDir",
+    "processDirsEnv",
+    "isWindows",
+    "noVaultRoot",
+    "userBinDir",
+  ],
+  "./process-alive.ts": ["collectBetweenSteps", "processAlive", "RUNNING_PROCESS"],
   "./process-identity.ts": [
     "ownAccount",
     "processFacts",
     "processStartIdentity",
     "readProcessFacts",
+    "ownStartInstant",
   ],
 };
 
 const TYPES: Names = {
   "./connection-context.ts": ["ConnectionContext"],
-  "./host-facts.ts": ["HostContext", "HostProbeSpec", "ResolvedSessionRoot", "SessionRuntimeId"],
+  "./host-facts.ts": [
+    "HostContext",
+    "HostProbeSpec",
+    "ResolvedSessionRoot",
+    "SessionRuntimeId",
+    "ToolCeilingKind",
+  ],
+  "./quote-check-modes.ts": ["AnswerQuoteCheckReads"],
+  "./vault-path-field.ts": ["HostPathPolicySource"],
 };
 
 /** The doors of the kernel, which every file of the module may load. */

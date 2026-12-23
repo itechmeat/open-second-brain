@@ -11,7 +11,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * registry, which preserves the public KNOWLEDGE_TOOLS surface.
  */
 
-import { absoluteVaultRoot } from "../../core/runtime/connection-context.ts";
+import { absoluteVaultRoot } from "../../core/runtime/index.ts";
 import { callerCwd } from "../../core/runtime/index.ts";
 import { resolveAgentName, resolveDeviceId } from "../../core/config.ts";
 import { listContextPackEvidence } from "../../core/delivery/context-pack-evidence.ts";

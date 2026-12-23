@@ -1,5 +1,5 @@
 import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
-import { RUNNING_PROCESS } from "../../core/runtime/process-alive.ts";
+import { RUNNING_PROCESS } from "../../core/runtime/index.ts";
 import { AGENT_PROGRAMS } from "../../core/runtime/run-program.ts";
 import { defaultConfigPath, machinePlace } from "../../core/config.ts";
 /**

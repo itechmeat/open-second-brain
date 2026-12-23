@@ -1,5 +1,5 @@
 #!/usr/bin/env -S bun
-import { RUNNING_PROCESS } from "../src/core/runtime/process-alive.ts";
+import { RUNNING_PROCESS } from "../src/core/runtime/index.ts";
 import { defaultConfigPath } from "../src/core/config.ts";
 /**
  * SessionStart / PostCompact hook: inject the current `Brain/active.md`
@@ -63,10 +63,8 @@ import { defaultConfigPath } from "../src/core/config.ts";
  * and `tests/hooks/active-inject.test.ts` asserts it.
  */
 
-import {
-  resolveAnswerQuoteCheckModes,
-  type AnswerQuoteCheckReads,
-} from "../src/core/runtime/quote-check-modes.ts";
+import { resolveAnswerQuoteCheckModes } from "../src/core/runtime/quote-check-modes.ts";
+import type { AnswerQuoteCheckReads } from "../src/core/runtime/index.ts";
 import {
   resolveQuoteCheckEnabled,
   resolveRecallInjectEnabled,

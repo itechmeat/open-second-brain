@@ -101,7 +101,7 @@ import {
   sharedUpdateStep,
   type SharedUpdateReport,
 } from "./shared-update.ts";
-import { isWindows } from "../core/runtime/platform-dirs.ts";
+import { isWindows } from "../core/runtime/index.ts";
 import type { PlatformDirsEnv } from "../core/paths/index.ts";
 
 interface ParsedUpdateArgs {

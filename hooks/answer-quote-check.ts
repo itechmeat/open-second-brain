@@ -109,10 +109,8 @@ import {
   type AnswerQuoteEvidence,
 } from "../src/core/sources/answer-quotes/check.ts";
 import { findQuoteSpans } from "../src/core/sources/distill/quote-spans.ts";
-import {
-  resolveAnswerQuoteCheckModes,
-  type AnswerQuoteCheckReads,
-} from "../src/core/runtime/quote-check-modes.ts";
+import { resolveAnswerQuoteCheckModes } from "../src/core/runtime/quote-check-modes.ts";
+import type { AnswerQuoteCheckReads } from "../src/core/runtime/index.ts";
 import { compiledDigestPath } from "../src/core/rules/compiled-digest-path.ts";
 import { insideBrain, lanePagesInStore } from "../src/core/store/lane-entry-store.ts";
 import {

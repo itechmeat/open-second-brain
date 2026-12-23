@@ -39,7 +39,7 @@ import {
   type DreamWorkKept,
 } from "../../core/dream/index.ts";
 import { AGENT_PROGRAMS } from "../../core/runtime/run-program.ts";
-import { RUNNING_PROCESS } from "../../core/runtime/process-alive.ts";
+import { RUNNING_PROCESS } from "../../core/runtime/index.ts";
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import {
   VIEW_PASS_HOST,

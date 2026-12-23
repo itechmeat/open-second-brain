@@ -1,7 +1,7 @@
 import { decisionThresholdsPathFor } from "../../core/decision-model/config.ts";
 import { resolveConfiguredSecret } from "../../core/config.ts";
 import { defaultConfigPath } from "../../core/config.ts";
-import { absoluteVaultRoot } from "../../core/runtime/connection-context.ts";
+import { absoluteVaultRoot } from "../../core/runtime/index.ts";
 import { callerEnv } from "../../core/runtime/index.ts";
 /**
  * The vault-policy tools of the admin family: the label vocabulary

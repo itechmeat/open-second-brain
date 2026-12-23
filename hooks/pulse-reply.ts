@@ -63,7 +63,7 @@
  *     snapshot's own items, as 2.2.0 did.
  */
 
-import { fenceUntrustedContent } from "../src/core/brain/policy/untrusted-source.ts";
+import { fenceUntrustedContent } from "../src/core/text/index.ts";
 import { openPulse, type PulseGroupsOf } from "../src/core/pulse/index.ts";
 import type { StoreHandle } from "../src/core/store/store-handle.ts";
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";

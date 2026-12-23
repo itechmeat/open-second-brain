@@ -26,7 +26,7 @@ import { openTopics } from "../../core/topics/index.ts";
  *    an answer with `refusal`, not an error.
  */
 
-import { callerCwd, callerEnv, currentConnection } from "../../core/runtime/connection-context.ts";
+import { callerCwd, callerEnv, currentConnection } from "../../core/runtime/index.ts";
 import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute } from "node:path";

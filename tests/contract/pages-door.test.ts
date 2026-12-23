@@ -62,7 +62,9 @@ const TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "PagesWatchGroup",
     "PagesWebSettingsGroup",
   ],
-  "./pulse/watch.ts": ["PulseWatchService", "WatchClock"],
+  "./pulse/watch.ts": ["PulseWatchService", "WatchClock", "PulseWatchStatus"],
+  "./pulse/watch-state.ts": ["PulseWatchState"],
+  "./pulse/watch-unit.ts": ["PulseWatchUnitPlace"],
 };
 
 /** The files that reach the pages through the door alone. */
@@ -76,7 +78,11 @@ const VALUES: ReadonlyArray<readonly [string, string]> = [
   ["./load-pages.ts", "BOARD_HTML_REFRESH_MIN_MS"],
   ["./load-pages.ts", "boardHtmlPath"],
   ["./load-pages.ts", "openPages"],
+  ["./pulse/watch-state.ts", "heldBrain"],
+  ["./pulse/watch-state.ts", "heldCommandSettings"],
   ["./pulse/watch-state.ts", "pulsePageHost"],
+  ["./pulse/watch-state.ts", "runningPulseWatch"],
+  ["./pulse/watch-state.ts", "servedPulseWebAddress"],
 ];
 
 const sorted = (names: Iterable<string>): string[] => [...names].toSorted();

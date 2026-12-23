@@ -22,8 +22,8 @@ import {
   TOOL_SCOPES,
   type ToolScope,
 } from "../core/serving/index.ts";
-import { callerEnv } from "../core/runtime/connection-context.ts";
-import { restrictToOwner } from "../core/runtime/owner-acl.ts";
+import { callerEnv } from "../core/runtime/index.ts";
+import { restrictToOwner } from "../core/runtime/index.ts";
 import { ConfigReadError } from "../core/paths/index.ts";
 import { discoverConfig } from "../core/config.ts";
 import { deviceConfigSecretData, installNamedSecretResolver } from "../core/config.ts";
@@ -62,7 +62,7 @@ import { vaultRelative } from "../core/path-safety.ts";
 import { isOwnerVisible, normalizeAgentScope, pageOwner } from "../core/paths/index.ts";
 import { listVaultPages } from "../core/vault.ts";
 import { DEGRADATION_CODE, type DegradationNotice } from "../core/integrity/index.ts";
-import { TOOL_CEILING_KINDS } from "../core/runtime/host-facts.ts";
+import { TOOL_CEILING_KINDS } from "../core/runtime/index.ts";
 import { inventoryStateSurfaces } from "../core/state/surfaces.ts";
 import { MCPError } from "./protocol.ts";
 import { INVALID_PARAMS, METHOD_NOT_FOUND } from "../core/serving/index.ts";

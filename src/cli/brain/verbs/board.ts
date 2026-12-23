@@ -49,7 +49,7 @@ import {
   type ExportFormat,
 } from "../../../core/board/index.ts";
 import { boardPages } from "../../../core/pages/html-state.ts";
-import { fenceUntrustedContent } from "../../../core/brain/policy/untrusted-source.ts";
+import { fenceUntrustedContent } from "../../../core/text/index.ts";
 import { privateWithheld } from "../../../core/store/caller-reach.ts";
 import {
   EGRESS_OUTCOME,

@@ -54,7 +54,7 @@ import { readPinnedContext } from "../../core/delivery/pinned.ts";
 import { VaultUnexaminableError } from "../../core/fs/index.ts";
 import { pulseSessionBlock } from "../../core/pulse/session-block.ts";
 import { pulseViewOperations } from "../../core/maintenance/pulse-operations.ts";
-import { servedPulseWebAddress } from "../../core/pages/pulse/watch-state.ts";
+import { servedPulseWebAddress } from "../../core/pages/index.ts";
 import {
   contextReach,
   contextVault,

@@ -80,7 +80,7 @@ import {
   writeOutdatedServerMark,
 } from "../core/pulse/outdated-marks.ts";
 import { ownAccount, processStartIdentity } from "../core/runtime/index.ts";
-import { ownStartInstant } from "../core/runtime/process-identity.ts";
+import { ownStartInstant } from "../core/runtime/index.ts";
 import { hasLegacyTree, storeOnlyAnswer } from "../core/store/store-only.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
 import { MCPError } from "./protocol.ts";

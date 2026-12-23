@@ -50,7 +50,7 @@ import {
   pulseViewOperations,
   noteMissingPulseOperation,
 } from "../../src/core/maintenance/pulse-operations.ts";
-import { servedPulseWebAddress } from "../../src/core/pages/pulse/watch-state.ts";
+import { servedPulseWebAddress } from "../../src/core/pages/index.ts";
 import { readTopicsOf } from "../../src/core/topics/read.ts";
 import {
   BOARD_READY_ORIGIN,

@@ -4,7 +4,7 @@
  * class, including handshake instructions and error semantics.
  */
 
-import { RUNNING_PROCESS } from "../core/runtime/process-alive.ts";
+import { RUNNING_PROCESS } from "../core/runtime/index.ts";
 import type {
   JsonRpcErrorData,
   JsonRpcRequest,
@@ -104,7 +104,7 @@ import {
 } from "./tool-contract.ts";
 import type { RequestIdentity } from "../core/serving/index.ts";
 import { withConfigFile } from "../core/paths/index.ts";
-import { noVaultRoot } from "../core/runtime/platform-dirs.ts";
+import { noVaultRoot } from "../core/runtime/index.ts";
 import { assertOutputContract } from "./output-contract.ts";
 import { ArtifactStore } from "./artifact-store.ts";
 import { applyPreviewBudget } from "./preview-budget.ts";

@@ -43,10 +43,10 @@ import {
   spawnPulseWatch,
   startPulseWatch,
   SYSTEM_WATCH_CLOCK,
-  type PulseWatchStatus,
 } from "../../../core/pages/pulse/watch.ts";
+import type { PulseWatchStatus } from "../../../core/pages/index.ts";
 import { PULSE_WATCH_CONFIG_EXIT } from "../../../core/pages/pulse/watch-unit.ts";
-import { runningPulseWatch } from "../../../core/pages/pulse/watch-state.ts";
+import { runningPulseWatch } from "../../../core/pages/index.ts";
 import { readPulseWebSettings } from "../../../core/pages/pulse/web-settings.ts";
 import type { FlagsSchema } from "../../argparse.ts";
 import type { McpSharedOps } from "../../mcp-shared.ts";

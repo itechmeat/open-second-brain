@@ -33,7 +33,7 @@
  * applies, so no future block can push a payload past the cap unseen.
  */
 
-import { UNTRUSTED_SOURCE_TAG } from "../../src/core/brain/policy/untrusted-source.ts";
+import { UNTRUSTED_SOURCE_TAG } from "../../src/core/text/index.ts";
 import { resolveSessionRootsFor, SESSION_RUNTIME_ID } from "../../src/core/runtime/host-facts.ts";
 import { codexSessionRoots, runtimeOfPayload, type HookRuntime } from "./detect.ts";
 

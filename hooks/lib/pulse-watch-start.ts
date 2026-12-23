@@ -41,7 +41,7 @@ import {
 import { automatedRun } from "./automated-run.ts";
 import { readDeviceId } from "../../src/core/config.ts";
 import { openPulse } from "../../src/core/pulse/index.ts";
-import { runningPulseWatch } from "../../src/core/pages/pulse/watch-state.ts";
+import { runningPulseWatch } from "../../src/core/pages/index.ts";
 import {
   pulseWatchAutoOff,
   pulseWatchUnitInstalled,

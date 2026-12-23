@@ -29,7 +29,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * next move.
  */
 
-import { absoluteVaultRoot } from "../../core/runtime/connection-context.ts";
+import { absoluteVaultRoot } from "../../core/runtime/index.ts";
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import {
   NoteLifecycleError,
