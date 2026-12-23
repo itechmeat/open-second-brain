@@ -39,7 +39,7 @@ import type { BrainLogEntry } from "../../core/brain/log.ts";
 import type { TemporalEvent } from "../../core/brain/temporal/types.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { contextReach, contextVault } from "../tool-contract.ts";
-import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
+import { namesNoPage, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 
 export { eventAtReach, recordRefs };
 
@@ -55,6 +55,16 @@ export function requestRefView(ctx: ServerContext): ArtifactRefView {
     readableAtContextReachOrUndefined(ctx),
     contextReach(ctx) !== TRANSPORT_REACH.local,
   );
+}
+
+/**
+ * May the caller read what a recorded source names? Judged by
+ * {@link requestRefView}; a source that names no page any more reserves
+ * nothing and stays.
+ */
+export function sourceRefShown(ctx: ServerContext): (ref: string) => boolean {
+  const refs = requestRefView(ctx);
+  return (ref) => refs.visible(ref) || namesNoPage(ctx.vault, ref);
 }
 
 /**

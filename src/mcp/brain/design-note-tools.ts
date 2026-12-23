@@ -27,6 +27,7 @@ import {
 } from "../tool-contract.ts";
 import { wrapToolErrors } from "./shared.ts";
 import { readableAtContextReach } from "./reach-readable.ts";
+import { withheldTensionPages } from "./tension-tools.ts";
 import { lanePath, laneVault } from "./lane-vault.ts";
 import { DESIGN_NOTE_READS } from "../../core/commitments/decisions/design-note-reads.ts";
 
@@ -58,11 +59,13 @@ async function toolBrainDesignNote(
       const policy = await openRulePolicy();
       const ownerView = gatedOwnerScopeView(vault, ctx.agentName, defaultConfigPath(), policy);
       const claimView = everyArtifactRefView(ownerView, reachView(vault, contextReach(ctx)));
+      const readable = readableAtContextReach(ctx);
+      const withheldTensions = await withheldTensionPages(ctx);
       const report = planDesignNote(vault, topic, {
         now: new Date(),
         reads: DESIGN_NOTE_READS,
         ownerVisible: ownerView.visible,
-        readable: readableAtContextReach(ctx),
+        readable: (rel) => readable(rel) && !withheldTensions.has(rel),
         ...(claimView.filtersNothing ? {} : { claimVisible: claimView.visible }),
       });
       const g = report.grounding;

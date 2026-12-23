@@ -129,7 +129,10 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     category: C.covered,
     reason:
       "src/cli/search/verbs/query.ts calls search() with the CLI's --visibility flag threaded " +
-      "through, the same function and the same pool-filters gate brain_search uses.",
+      "through, the same function and the same pool-filters gate brain_search uses. " +
+      "Residual of the query expansion below local reach, shared with brain_search: an entity " +
+      "lends its name to a query unless its page declares itself reserved, so one held only in " +
+      "the store's private partition still does.",
   },
 
   // --- Excluded: MCP tools ---------------------------------------------------
@@ -352,7 +355,9 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "discoverIdeas (core/brain/idea-discovery.ts) takes the handler's " +
       "readableAtContextReach(ctx) as its include option and leaves a page the caller may not " +
       "read at its reach out of the inbound-link walk and the candidates, before ranking and " +
-      "the cap, so a withheld research page is answered as an absent one.",
+      "the cap, so a withheld research page is answered as an absent one. " +
+      "An open question from the reconcile trail is judged by the preference its topic names, " +
+      "with the same predicate.",
   },
   {
     surface: "brain_dead_ends",
@@ -426,7 +431,16 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "repair branch hands applyRepair the caller's reach, which bounds the findings before the " +
       "plan is derived, and the same predicate, so the checks behind the plan count and cap " +
       "over readable pages too: a withheld record is neither planned, counted nor written, and " +
-      "the unfixable counts are those of a vault without it.",
+      "the unfixable counts are those of a vault without it. " +
+      "At local reach the counts are those of the whole brain, also with the owner gate on. " +
+      "Residuals: a public page that names a reserved id gets no broken finding, so the missing " +
+      "finding is itself a sign, and the same holds for orphan evidence and for the freshness " +
+      "of a reserved source; the number of chained log entries, log line numbers, the growth of " +
+      "the receipt ledger and an attestation divergence move with reserved records; a lane " +
+      "finding about a folder that cannot be imported or a placeholder token carries the file " +
+      "name alone; a reserved file whose name or id equals a public id shares its findings; a " +
+      "payload finding whose first referring place is a dropped ledger row keeps no place; the " +
+      "footprint measures a log day whole, the events about reserved records included.",
   },
   {
     surface: "schema_inspect",
@@ -482,7 +496,8 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "readableAtContextReach(ctx), and below local reach the doctor error and warning counts, the " +
       "review queue, the stale rows and the memory counts are taken over the records the caller " +
       "may read, so none moves with a reserved record; it returns counts and problem labels, " +
-      "never a note path, title, or body.",
+      "never a note path, title, or body. " +
+      "At local reach the counts are those of the whole brain, also with the owner gate on.",
   },
   {
     surface: "brain_maintenance",
@@ -551,7 +566,8 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "absent page; agent_scope still gates ownership. Delivery shaping (delivery-trust, lane " +
       "A): note-write contribution bodies (and the principle their data block echoes) are " +
       "fenced at remote reach through the shared delivery binding, byte-identical at local " +
-      "reach; log rows are the stated boundary and stay untouched.",
+      "reach; log rows are the stated boundary and stay untouched. " +
+      "Residual: a reserved record whose id equals a public one shares its answers.",
   },
   {
     surface: "brain_writes",
@@ -586,7 +602,8 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "naming a page the caller may not read at its reach is dropped before any count or topic " +
       "map is built; ownership is gated by the GATED server identity. Delivery shaping " +
       "(delivery-trust, lane A): contribution bodies are fenced at remote reach through the " +
-      "same shared delivery binding, byte-identical at local reach.",
+      "same shared delivery binding, byte-identical at local reach. " +
+      "The residual of brain_agent_query holds here too.",
   },
   {
     surface: "brain_anticipatory_context",
@@ -642,11 +659,12 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
   {
     surface: "brain_foresight",
     kind: K.mcpTool,
-    category: C.excluded,
+    category: C.covered,
     reason:
-      "assembles recurring routines, open commitments and open questions from Brain's own " +
-      "recurrence/obligation/question stores - Brain-authored records, not general vault notes - " +
-      "with no visibility check.",
+      "folds recurring routines, open commitments and open questions from the recurrence ledger " +
+      "and the captured extracts. Below local reach a private record is left out, and an " +
+      "extract one of whose sources names a page the caller may not read is left out with that " +
+      "page; a source that is gone reserves nothing.",
   },
   {
     surface: "brain_pinned_context",
@@ -717,8 +735,9 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "one; a concept-synthesis linker or mention from an unreadable page is dropped and a " +
       "refused target answers as an empty cluster. view=attention_flows leaves out a flow, a " +
       "proposal, a rule and a procedure whose page the caller cannot read, and view=dedup " +
-      "counts the readable sources of each run alone. Residual: the high_recurrence section " +
-      "of a flow lists content hashes and counts of the whole recurrence ledger.",
+      "counts the readable sources of each run alone. Below local reach high_recurrence counts " +
+      "no support that names a page the caller may not read. Residual: a run that tracked more " +
+      "sources than the dedup summary keeps is counted by the kept ones.",
   },
   {
     surface: "brain_pre_compress_pack",
@@ -789,7 +808,8 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "stale or orphaned page is neither named, re-derived nor archived. The detectors that put " +
       "several pages in one finding or quote claims (dedup, conflicts, tags, frontmatter-tags, " +
       "slug-collisions) are handed the same two views, so a reserved member is left out before " +
-      "the finding is built instead of taking the finding with it.",
+      "the finding is built instead of taking the finding with it. " +
+      "At local reach the detectors walk the whole brain, also with the owner gate on.",
   },
   {
     surface: "brain_skill_proposals",
@@ -801,7 +821,11 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "`skipped` - the latter with a `detail` stating why the gate turned the page down. Both " +
       "lists are filtered at the handler and `pages_scanned` is recomputed from them whenever a " +
       "rule is live, because a corpus size taken before the filter states how many pages were " +
-      "withheld.",
+      "withheld. " +
+      "accept, reject, evidence, page_draft and rewrite_status judge the proposal or page they " +
+      "are given before anything is read or written, so a reserved one is refused as an unknown " +
+      "slug. Residual: discard_unreadable names the paths of records that cannot be judged, and " +
+      "usage names skills.",
   },
   {
     surface: "brain_skill_rewrite_status",
@@ -839,10 +863,12 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     kind: K.mcpTool,
     category: C.excluded,
     reason:
-      "swept in for file-level completeness: it shares procedure-tools.ts with " +
-      "brain_skill_proposals but reads only the recurrence ledger, whose entries are content " +
-      "hashes, scope names, support counts and source ids - no page path, title or body reaches " +
-      "this handler at all.",
+      "shares procedure-tools.ts with brain_skill_proposals and reads only the recurrence " +
+      "ledger: content hashes, scope names, support counts and source ids, never a page title " +
+      "or body. Below local reach an entry is folded from the support that names no reserved " +
+      "record, and an entry with none left answers as absent. Residual: learn, forget and " +
+      "purge_source below local reach still append an event that names the reserved source id " +
+      "they were given; the answer does not say whether it matched.",
   },
   {
     surface: "brain_codegraph_report",
@@ -882,7 +908,9 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "vault block counts only the files the caller may read; the search block states the size " +
       "of the whole index, so it moves with a reserved page (a stated, deferred residual); included " +
       "for the file-level sweep (tools.ts imports listVaultPages for second_brain_query, defined " +
-      "in the same file).",
+      "in the same file). " +
+      "Further residuals, sizes only: the vault block counts every file that is no page, and " +
+      "folder counts and the number of snapshots move with reserved records.",
   },
   {
     surface: "vault_health",
@@ -890,7 +918,9 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     category: C.excluded,
     reason:
       "runs vault/config/plugin-manifest health checks and state-surface inventory - no note " +
-      "content crosses this surface; included for completeness of the file-level sweep only.",
+      "content crosses this surface; included for completeness of the file-level sweep only. " +
+      "Residual: the state surfaces and the presence of a ledger are reported as they are, so a " +
+      "ledger that only reserved records fill is seen to exist.",
   },
   {
     surface: "brain_obligation",
@@ -929,7 +959,11 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "slug is refused whoever may read the page, because creating it would replace the " +
       "withheld page. add asks the same reach check about the cited source page before its " +
       "evidence quotes are verified against the page's raw bytes, refusing a withheld source " +
-      "identically to an absent one, exactly as the intake beside it gates its whole batch.",
+      "identically to an absent one, exactly as the intake beside it gates its whole batch. " +
+      "A pledge quotes its source, so one whose source page was reserved after it was written " +
+      "is withheld with that page, and an entity the caller may not read is not named as a " +
+      "counterparty. Residual: the pledge page keeps its own visibility for readers of pages, " +
+      "such as search.",
   },
   {
     surface: "brain_intake_pledges",
@@ -978,7 +1012,9 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "topic and vault-relative path; the handler keeps a row only when its path and id pass the " +
       "gated owner view ANDed with reachView, so below local reach a withheld record is listed " +
       "by no row. stale_log_files names Brain/log shards by date, which are shared by " +
-      "construction and carry no page content.",
+      "construction and carry no page content. " +
+      "At local reach every record is walked, also with the owner gate on; the gated owner view " +
+      "still drops the row of another owner's record.",
   },
   {
     surface: "brain_review_candidates",
@@ -1006,6 +1042,16 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "rows, so a withheld record moves neither a row nor a count.",
   },
   {
+    surface: "brain_design_note",
+    kind: K.mcpTool,
+    category: C.covered,
+    reason:
+      "the plan asks readableAtContextReach(ctx) about every tension and decision page before " +
+      "it is scored or counted, folds the truth slots from the claims whose source the caller " +
+      "may read, and leaves out, from the grounding and the link candidates alike, a tension " +
+      "one of whose notes the caller may not read.",
+  },
+  {
     surface: "brain_tension",
     kind: K.mcpTool,
     category: C.covered,
@@ -1015,7 +1061,11 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "part in no pair and names no tension. A persisted tension page carries the stricter " +
       "visibility of its two source notes (strictestVisibility), and list, verify, show and the " +
       "confirm, dismiss and resolve transitions ask the same predicate about the tension page's " +
-      "vault-relative path, answering a withheld one as absent ('no tension') before any write.",
+      "vault-relative path, answering a withheld one as absent ('no tension') before any write. " +
+      "A tension is judged by its two notes as they are now, too: one reserved after the " +
+      "detection, named by its path or by the id it declares, takes the tension with it. " +
+      "Residual: the tension page keeps the visibility it was written with for readers of " +
+      "pages, such as search.",
   },
   {
     surface: "brain_lifecycle",

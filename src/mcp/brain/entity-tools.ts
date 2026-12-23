@@ -42,6 +42,40 @@ function entityToPayload(
   };
 }
 
+/**
+ * An edge to an entity or a record the caller may not read is left out
+ * with it. An id a page it may read carries as well is no secret and stays.
+ */
+export async function entityIdsShown(ctx: ServerContext): Promise<(target: string) => boolean> {
+  // A record-lane tool works with no vault: its pages are store records then.
+  const vault = laneVault(ctx);
+  const keep = pageKeepAtContextReach(ctx, vault);
+  if (keep === undefined) return () => true;
+  const { listEntities } = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("entities");
+  // Read when the first edge asks, so an answer with no edge reads no entity.
+  let ids: { readonly shown: Set<string>; readonly withheld: Set<string> } | undefined;
+  const entityIds = () => {
+    const every = listEntities(vault, {});
+    const shown = new Set(every.filter(keep).map((entity) => entity.id));
+    const withheld = new Set(every.map((entity) => entity.id).filter((id) => !shown.has(id)));
+    return { shown, withheld };
+  };
+  // `requestRefView` over the lane root, which stands in with no vault.
+  const refs = readerRefView(
+    vault,
+    readableAtContextReachOrUndefined(ctx),
+    contextReach(ctx) !== TRANSPORT_REACH.local,
+  );
+  return (target) => {
+    ids ??= entityIds();
+    return ids.shown.has(target) || (!ids.withheld.has(target) && refs.row(target));
+  };
+}
+
 async function toolBrainEntity(
   ctx: ServerContext,
   args: Record<string, unknown>,
@@ -96,22 +130,6 @@ async function toolBrainEntity(
   // may not read answers as an absent one.
   const keep = pageKeepAtContextReach(ctx, vault);
 
-  // An edge to an entity or a record the caller may not read is left out
-  // with it. An id a page it may read carries as well is no secret and stays.
-  const relationTargets = (): ((target: string) => boolean) => {
-    if (keep === undefined) return () => true;
-    const every = listEntities(vault, {});
-    const shown = new Set(every.filter(keep).map((entity) => entity.id));
-    const withheld = new Set(every.map((entity) => entity.id).filter((id) => !shown.has(id)));
-    // `requestRefView` over the lane root, which stands in with no vault.
-    const refs = readerRefView(
-      vault,
-      readableAtContextReachOrUndefined(ctx),
-      contextReach(ctx) !== TRANSPORT_REACH.local,
-    );
-    return (target) => shown.has(target) || (!withheld.has(target) && refs.row(target));
-  };
-
   try {
     if (view === "get") {
       const entity = getEntity(
@@ -120,14 +138,14 @@ async function toolBrainEntity(
         keep,
       );
       if (entity === null) return { found: false, query: query! };
-      return { found: true, ...entityToPayload(entity, relationTargets()) };
+      return { found: true, ...entityToPayload(entity, await entityIdsShown(ctx)) };
     }
     const entities = listEntities(vault, {
       ...(category !== null ? { category } : {}),
       ...(status !== null ? { status } : {}),
       ...(keep !== undefined ? { keep } : {}),
     });
-    const targetShown = relationTargets();
+    const targetShown = await entityIdsShown(ctx);
     return {
       entities: entities.map((entity) => entityToPayload(entity, targetShown)),
       total: entities.length,

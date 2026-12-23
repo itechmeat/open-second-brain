@@ -59,6 +59,7 @@ import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach, type ServerContext } from "../tool-contract.ts";
+import { pledgesReadable } from "./pledge-tools.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import {
   eventAtReach,
@@ -693,8 +694,9 @@ export async function toolBrainToday(
   // them, before the limit and the totals.
   const refs = requestRefView(ctx);
   // Obligation pages, pledge pages and open-loop notes are listed only
-  // when the caller may read them, before the totals.
-  const readable = readableAtContextReachOrUndefined(ctx);
+  // when the caller may read them, before the totals; a pledge, when it
+  // may also read the page the pledge quotes.
+  const readable = pledgesReadable(ctx);
   const policy = {
     ...(await openRulePolicy()),
     ...(await (await import("../rule-claims-operations.ts")).policyGroups("scope")),

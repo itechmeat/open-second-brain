@@ -333,6 +333,16 @@ export function listContinuityRecords(
   return Object.freeze(readAllRecords(vault, filter).filter((record) => matches(record, filter)));
 }
 
+/** Whether every page or record `record` names as a source is shown to the caller. */
+export function recordRefsShown(
+  record: ContinuityRecord,
+  refShown: (ref: string) => boolean,
+): boolean {
+  return record.sourceRefs.every(
+    (ref) => refShown(ref.id) && (ref.path === undefined || refShown(ref.path)),
+  );
+}
+
 export function paginateContinuityRecords(
   vault: string,
   opts: ContinuityPaginationOptions,
