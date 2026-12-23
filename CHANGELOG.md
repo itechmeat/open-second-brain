@@ -53,6 +53,84 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **An update keeps the files of a shared server it cannot see.** Where the path of the runtime folder is very long, a shared server that handed over closes its socket, and the next `o2b update` took it for a dead one and removed its lock and log while it still served its sessions. The files now stay, and the update says why.
 - **What is reported as removed is gone.** When another program, such as a sync client, took a file out of a folder while Open Second Brain removed it, the removal could stop there without an error on Bun 1.4 and leave the rest: `o2b uninstall --apply-local` named the configuration folder as removed, and the leave of the private part or a move of the store could leave copies behind. Such a removal is now repeated for up to two seconds, and a folder that still stays is an error that names it.
 
+### Changed
+
+- **Source files moved, and old forwarding paths are gone.** Commands, tools, answers and stored data do not change. Code that imports files of the package by path needs the new paths below. A process that started before the update can still ask for a file at its old path, and such a read fails or mixes old and new files until the process is restarted. After the update:
+  1. Restart the agent sessions that are open.
+  2. If the shared MCP server is on, run `o2b mcp shared drain`. Restarting a session alone does not replace that server while the version is the same.
+  3. If the pulse watch service runs, restart it: `systemctl --user restart open-second-brain-pulse-watch.service`.
+
+  These 40 files moved:
+
+  | Old path | New path |
+  | --- | --- |
+  | `src/core/brain/applier-capability.ts` | `src/core/audit/applier-capability.ts` |
+  | `src/core/brain/authored-at-backfill.ts` | `src/core/repairs/authored-at-backfill.ts` |
+  | `src/core/brain/count-guard.ts` | `src/core/answers/count-guard.ts` |
+  | `src/core/brain/dedup-index-cache.ts` | `src/core/audit/dedup-index-cache.ts` |
+  | `src/core/brain/deep-synthesis.ts` | `src/core/brain/temporal/deep-synthesis.ts` |
+  | `src/core/brain/delivery-shaping.ts` | `src/core/answers/delivery-shaping.ts` |
+  | `src/core/brain/diarization.ts` | `src/core/brain/temporal/diarization.ts` |
+  | `src/core/brain/document-retire.ts` | `src/core/snapshots/document-retire.ts` |
+  | `src/core/brain/exact-state.ts` | `src/core/commitments/exact-state.ts` |
+  | `src/core/brain/explorer-console.ts` | `src/core/brain/temporal/explorer-console.ts` |
+  | `src/core/brain/explorer.ts` | `src/core/brain/temporal/explorer.ts` |
+  | `src/core/brain/freshness.ts` | `src/core/sources/freshness.ts` |
+  | `src/core/brain/generation-reports.ts` | `src/core/audit/generation-reports.ts` |
+  | `src/core/brain/idea-discovery.ts` | `src/core/brain/temporal/idea-discovery.ts` |
+  | `src/core/brain/llm-step.ts` | `src/core/answers/llm-step.ts` |
+  | `src/core/brain/log-chain.ts` | `src/core/audit/log-chain.ts` |
+  | `src/core/brain/log-days.ts` | `src/core/audit/log-days.ts` |
+  | `src/core/brain/marginal-value-stop.ts` | `src/core/answers/marginal-value-stop.ts` |
+  | `src/core/brain/mcp-route-metrics.ts` | `src/core/audit/mcp-route-metrics.ts` |
+  | `src/core/brain/model-window.ts` | `src/core/answers/model-window.ts` |
+  | `src/core/brain/next-step.ts` | `src/core/answers/next-step.ts` |
+  | `src/core/brain/offset-cursor.ts` | `src/core/answers/offset-cursor.ts` |
+  | `src/core/brain/owner-scope-view.ts` | `src/core/sources/owner-scope-view.ts` |
+  | `src/core/brain/planted-rows.ts` | `src/core/repairs/planted-rows.ts` |
+  | `src/core/brain/privacy-marker-restamp.ts` | `src/core/repairs/privacy-marker-restamp.ts` |
+  | `src/core/brain/profile-doc.ts` | `src/core/brain/temporal/profile-doc.ts` |
+  | `src/core/brain/progress.ts` | `src/core/answers/progress.ts` |
+  | `src/core/brain/reach-view.ts` | `src/core/sources/reach-view.ts` |
+  | `src/core/brain/repeat-call.ts` | `src/core/answers/repeat-call.ts` |
+  | `src/core/brain/report-snapshot.ts` | `src/core/brain/temporal/report-snapshot.ts` |
+  | `src/core/brain/response-checks.ts` | `src/core/answers/response-checks.ts` |
+  | `src/core/brain/response-shape.ts` | `src/core/answers/response-shape.ts` |
+  | `src/core/brain/review-candidates.ts` | `src/core/brain/temporal/review-candidates.ts` |
+  | `src/core/brain/semantics-backfill.ts` | `src/core/repairs/semantics-backfill.ts` |
+  | `src/core/brain/set-primary.ts` | `src/core/repairs/set-primary.ts` |
+  | `src/core/brain/surprisal.ts` | `src/core/brain/temporal/surprisal.ts` |
+  | `src/core/brain/vault-dirty.ts` | `src/cli/vault-dirty.ts` |
+  | `src/core/identity-reminder.ts` | `src/openclaw/identity-reminder.ts` |
+  | `src/core/removed-surfaces.ts` | `src/core/repairs/removed-surfaces.ts` |
+  | `src/core/route-scope.ts` | `src/core/answers/route-scope.ts` |
+
+  These 19 files only passed on names of other files and are removed. Take the names from the place beside them:
+
+  | Removed path | Where its names are |
+  | --- | --- |
+  | `src/core/agent-identity.ts` | `src/core/paths/index.ts` |
+  | `src/core/brain/claude-memory-plan.ts` | `src/core/paths/index.ts` |
+  | `src/core/brain/claude-memory-render.ts` | `src/core/paths/index.ts` |
+  | `src/core/brain/index.ts` | the file that declares the name |
+  | `src/core/brain/note-path.ts` | `src/core/paths/index.ts` |
+  | `src/core/brain/policy/recoverability.ts` | `src/core/paths/index.ts` |
+  | `src/core/brain/policy/rule-caps.ts` | `src/core/paths/index.ts` |
+  | `src/core/brain/policy/write-refusal-exit.ts` | `src/core/text/index.ts` |
+  | `src/core/brain/session-scope.ts` | `src/core/text/index.ts` |
+  | `src/core/brain/time.ts` | `src/core/paths/index.ts` |
+  | `src/core/claims/schema-vocab.ts` | `src/core/paths/index.ts` and `src/core/text/index.ts` |
+  | `src/core/graph/agent-scope.ts` | `src/core/paths/index.ts` |
+  | `src/core/graph/privacy-markers.ts` | `src/core/paths/index.ts` |
+  | `src/core/graph/transport-reach.ts` | `src/core/paths/index.ts` |
+  | `src/core/graph/visibility.ts` | `src/core/paths/index.ts` |
+  | `src/core/rules/scoped-rule-axis.ts` | `src/core/paths/index.ts` |
+  | `src/core/search/recall-budget.ts` | `src/core/audit/receipts/char-budget.ts` |
+  | `src/core/sources/provenance/trust-order.ts` | `src/core/text/index.ts` |
+  | `src/core/store/legacy-kept.ts` | `src/core/store/removal-marker.ts` |
+
+  Some files that stay no longer pass on names of another module. Such a name is offered by the `index.ts` of the module that declares it.
+
 ## [2.6.4] - 2026-12-12
 
 After rules are classified, About me and the Rules page show it. In 2.6.3 a brain that had run for a while kept nearly all its rules under "Not yet classified" and About me nearly empty, whatever its repair and its agents classified; existing classifications are brought to the pages at the next start.
