@@ -26,6 +26,7 @@ import {
   collectPreferences,
   PREFERENCE_ID_PREFIX,
   resolveOwnerScopeDelivery,
+  type DeliveryPolicy,
 } from "../rules/preferences-collect.ts";
 import { isPreferenceVisible, requirePolicyOperations } from "../paths/index.ts";
 import { MERGED_LINK_POLICY_MEMBERS } from "../upkeep/lint-consolidate.ts";
@@ -85,9 +86,16 @@ export function collectDigestData(
     return t >= sinceMs && t < untilMs;
   };
 
+  // One fold of the settings for the whole collection. It cannot go stale:
+  // every read still compares it with the files the settings come from.
+  const memo = {};
+  const settings: DeliveryPolicy = {
+    loadIntegrityConfigSafe: (at, config) => loadIntegrityConfigSafe(at, config, memo),
+  };
+
   // 1. Iterate preferences/ for unconfirmed (created_at in window) and
   //    confirmed (confirmed_at in window).
-  const preferences = readAllPreferences(vault, agentScope, refs, configPath);
+  const preferences = readAllPreferences(vault, agentScope, refs, configPath, settings);
   const new_unconfirmed: DigestJsonNewUnconfirmed[] = [];
   const confirmed: DigestJsonConfirmed[] = [];
 
@@ -117,7 +125,7 @@ export function collectDigestData(
 
   // 2. Iterate retired/ for entries retired in window.
   const retiredEntries: DigestJsonRetired[] = [];
-  const retiredAll = readAllRetired(vault, agentScope, refs, configPath);
+  const retiredAll = readAllRetired(vault, agentScope, refs, configPath, settings);
   for (const { ret, path } of retiredAll) {
     void path;
     if (inWindow(ret.retired_at)) {
@@ -151,7 +159,7 @@ export function collectDigestData(
   // through, so every section that reads past the windowed records asks
   // one question about what "hidden" means.
   const scopedRefs = everyArtifactRefView(
-    gatedOwnerScopeView(vault, agentScope, configPath, policy),
+    gatedOwnerScopeView(vault, agentScope, configPath, settings),
     refs,
   );
   const confidenceShifts = extractConfidenceShifts(logEntries, idToPrinciple).filter((row) =>
@@ -218,6 +226,7 @@ export function collectDigestData(
   const { window_days: mostAppliedWindowDays, limit: mostAppliedLimit } = loadActiveMostAppliedSafe(
     vault,
     configPath,
+    memo,
   );
   const activePrefs = preferences
     .filter(
@@ -315,6 +324,7 @@ export function readAllPreferences(
   agentScope: string | undefined,
   refs: ArtifactRefView,
   configPath: string,
+  settings: DeliveryPolicy,
 ): ReadonlyArray<PreferenceWithPath> {
   const dirs = brainDirs(vault);
   // Shared delivery-path walk (context-integrity-gates, Unit A). This
@@ -325,9 +335,7 @@ export function readAllPreferences(
   return collectPreferences(dirs.preferences, {
     namePrefix: PREFERENCE_ID_PREFIX,
     regularFilesOnly: true,
-    ownerScope: resolveOwnerScopeDelivery(vault, agentScope, configPath, {
-      loadIntegrityConfigSafe,
-    }),
+    ownerScope: resolveOwnerScopeDelivery(vault, agentScope, configPath, settings),
   })
     .entries.filter(({ path }) => refs.visible(vaultRelative(path, vault)))
     .map(({ pref, path }) => ({ pref, path }));
@@ -349,10 +357,9 @@ export function readAllRetired(
   agentScope: string | undefined,
   refs: ArtifactRefView,
   configPath: string,
+  settings: DeliveryPolicy,
 ): ReadonlyArray<RetiredWithPath> {
-  const scope = resolveOwnerScopeDelivery(vault, agentScope, configPath, {
-    loadIntegrityConfigSafe,
-  }).enforcedScope;
+  const scope = resolveOwnerScopeDelivery(vault, agentScope, configPath, settings).enforcedScope;
   const out: RetiredWithPath[] = [];
   for (const entry of memoryFolderPages(vault, "retired", { regularFilesOnly: true })) {
     if (!entry.name.endsWith(".md")) continue;

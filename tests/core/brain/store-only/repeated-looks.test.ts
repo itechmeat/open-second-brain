@@ -11,6 +11,7 @@ import { join } from "node:path";
 
 import { scanFreshness } from "../../../../src/core/brain/freshness.ts";
 import { openPolicy } from "../../../../src/core/brain/policy/index.ts";
+import { renderDigest } from "../../../../src/core/delivery/digest.ts";
 import { openRules } from "../../../../src/core/rules/index.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
@@ -79,15 +80,17 @@ function setPrinciple(slug: string, principle: string): void {
   );
 }
 
-function setThreshold(value: number): void {
+function setSetting(key: string, value: number): void {
   appendRecord(openStore({ root: env.storeRoot, device: "dev-a" }), {
     partition: "shared",
     stream: "settings",
     kind: SETTING_SET_KIND,
     agent: "@operator",
-    body: { [AUTHORITY_FIELD]: "human", key: "brain.dream.candidate_threshold", value },
+    body: { [AUTHORITY_FIELD]: "human", key, value },
   });
 }
+
+const setThreshold = (value: number): void => setSetting("brain.dream.candidate_threshold", value);
 
 test("the pages of the preference fold are read with one look, whatever their number", () => {
   seedRules(0, 2);
@@ -152,6 +155,34 @@ test("a dream preview folds the settings no more often with more rules", () => {
   seedRules(2, 9);
   expect(few).toBeGreaterThan(0);
   expect(preview()).toBe(few);
+});
+
+test("a digest folds the settings once, and the next one sees a change", () => {
+  seedRules(0, 2);
+  setSetting("brain.active.most_applied_window_days", 21);
+  setSystemTime(Date.now() + RACY_WINDOW_PASSED_MS);
+  const folds = (run: () => void): number => {
+    const reads = countReads();
+    try {
+      run();
+    } finally {
+      reads.stop();
+    }
+    return reads.counts.settingsShards;
+  };
+  const windowDays = (): number =>
+    JSON.parse(
+      renderDigest(
+        env.vault,
+        { policy: testRulePolicy, storePagesIn: () => [], format: "json", now: NOW },
+        env.configPath,
+      ).content,
+    ).most_applied.window_days;
+  const once = folds(() => void testRulePolicy.loadIntegrityConfigSafe(env.vault, env.configPath));
+  expect(once).toBeGreaterThan(0);
+  expect(folds(() => expect(windowDays()).toBe(21))).toBe(once);
+  setSetting("brain.active.most_applied_window_days", 45);
+  expect(windowDays()).toBe(45);
 });
 
 test("a freshness scan asks where the pages live once, whatever their number", () => {
