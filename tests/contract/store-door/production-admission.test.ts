@@ -183,7 +183,12 @@ describe("two vaults in one process beside the configured store", () => {
   }
 
   /** A vault with a store of its own, bound to it, opened as production opens one. */
-  function side(name: string, storeId: string, partitions?: ReadonlyArray<"shared">): Side {
+  function side(
+    name: string,
+    storeId: string,
+    partitions?: ReadonlyArray<"shared">,
+    given?: ReturnType<typeof createStoreResources>,
+  ): Side {
     const vault = join(mkTemp(`o2b-door-vault-${name}-`), "vault");
     mkdirSync(join(vault, "Brain"), { recursive: true });
     const where = {
@@ -199,7 +204,7 @@ describe("two vaults in one process beside the configured store", () => {
     } finally {
       process.env[STORE_ROOT_ENV] = configured;
     }
-    const resources = createStoreResources();
+    const resources = given ?? createStoreResources();
     const handle = openStore(
       writeContext(where, { resources, now: () => JAN, admission: storeWriteAdmission() }),
     );
@@ -209,7 +214,7 @@ describe("two vaults in one process beside the configured store", () => {
       handle,
       close: () => {
         handle.close();
-        resources.close();
+        if (given === undefined) resources.close();
       },
     };
   }
@@ -264,12 +269,13 @@ describe("two vaults in one process beside the configured store", () => {
   });
 
   test("what one vault read from a peer raises no clock of the other", () => {
-    const a = side("a", STORE_A);
-    const b = side("b", STORE_B);
     const resources = createStoreResources();
+    const peer = createStoreResources();
+    const a = side("a", STORE_A, undefined, resources);
+    const b = side("b", STORE_B, undefined, resources);
     try {
       const ahead = openStore(
-        writeContext(a.where, { resources, now: () => JAN + 3_600_000, device: "dev-peer" }),
+        writeContext(a.where, { resources: peer, now: () => JAN + 3_600_000, device: "dev-peer" }),
       );
       appendRecord(ahead, input({ body: { text: "from a peer" } }));
       ahead.close();
@@ -277,11 +283,15 @@ describe("two vaults in one process beside the configured store", () => {
       const next = appendRecord(a.handle, input({ body: { text: "reply" } }));
       expect(next.record.hlc).toBe(`${JAN + 3_600_000}.1`);
       expect(appendRecord(b.handle, input()).record.hlc).toBe(`${JAN}.0`);
-      expect(observedClockFloor(resources, { ...b.where, storeId: STORE_B })).toBeNull();
+      const floorOf = (s: Side, storeId: string) =>
+        observedClockFloor(resources, { ...s.where, storeId });
+      expect(floorOf(a, STORE_A)).toEqual({ physical: JAN + 3_600_000, counter: 0 });
+      expect(floorOf(b, STORE_B)).toBeNull();
     } finally {
       a.close();
       b.close();
       resources.close();
+      peer.close();
     }
   });
 });
