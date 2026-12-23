@@ -66,8 +66,8 @@ export interface LeftOutRecords {
 export class ClockRestoreIncompleteError extends Error {
   constructor(readonly shards: ReadonlyArray<UncountedShard>) {
     super(
-      "the clock was not set, because this device may have written a later record than the ones " +
-        `that count: ${shards.map((s) => `${s.shard} (${s.reason})`).join("; ")}. Repair or ` +
+      "the clock was not set, because this device may have written or taken over a later stamp " +
+        `than the ones that count: ${shards.map((s) => `${s.shard} (${s.reason})`).join("; ")}. Repair or ` +
         "deliver what is named and run the command again, or add --force to set the clock " +
         "without it",
     );
@@ -156,19 +156,24 @@ function scanStamps(
   const miss = (rel: string, reason: string): void => {
     found.uncounted.push({ shard: `${partition}/${rel}`, reason });
   };
+  /** The folders that could not be listed: their entry stands for every shard in them. */
+  const unlisted: string[] = [];
+  const missFolder = (folder: string, err: unknown): void => {
+    unlisted.push(`${folder}/`);
+    miss(folder, `the folder cannot be listed: ${(err as Error).message}`);
+  };
   let refs: ReturnType<typeof streamRefs>;
   try {
     refs = streamRefs(partitionRoot);
   } catch (err) {
-    miss(LEDGER_STREAM, `the folder cannot be listed: ${(err as Error).message}`);
+    missFolder(LEDGER_STREAM, err);
     refs = STORE_STREAMS.filter((stream) => stream !== LEDGER_STREAM).map((stream) => ({ stream }));
   }
   const shards = refs.flatMap((ref) => {
     try {
       return listShards(partitionRoot, ref);
     } catch (err) {
-      const folder = ref.ledger === undefined ? ref.stream : `${ref.stream}/${ref.ledger}`;
-      miss(folder, `the folder cannot be listed: ${(err as Error).message}`);
+      missFolder(ref.ledger === undefined ? ref.stream : `${ref.stream}/${ref.ledger}`, err);
       return [];
     }
   });
@@ -177,13 +182,13 @@ function scanStamps(
     const own = shard.device === device;
     const name = `${partition}/${shard.rel}`;
     const named = basename(shard.rel).slice(0, "YYYY-MM".length);
-    const elsewhere = { records: 0, month: "" };
+    const elsewhere = { records: 0, months: new Set<string>() };
     let beyond = 0;
     const weigh = (stamp: Hlc): boolean => {
       const month = monthOf(stamp);
       if (month !== named) {
         elsewhere.records += 1;
-        elsewhere.month ||= month;
+        elsewhere.months.add(month);
         return false;
       }
       if (!own && stamp.physical > wall + HLC_MAX_DRIFT_MS) {
@@ -220,7 +225,7 @@ function scanStamps(
     }
     if (elsewhere.records > 0) {
       const reason =
-        `${counted(elsewhere.records)} stamped for ${elsewhere.month}, not for ${named} as ` +
+        `${counted(elsewhere.records)} stamped for ${[...elsewhere.months].join(", ")}, not for ${named} as ` +
         "the shard is, so the stamp is not one its device issued";
       if (own) miss(shard.rel, reason);
       else found.leftOut.push({ shard: name, records: elsewhere.records, reason });
@@ -243,7 +248,7 @@ function scanStamps(
     listed,
     replacedShards(compactions),
   )) {
-    miss(rel, SEEN_SHARD_MISSING_REASON);
+    if (!unlisted.some((folder) => rel.startsWith(folder))) miss(rel, SEEN_SHARD_MISSING_REASON);
   }
 }
 

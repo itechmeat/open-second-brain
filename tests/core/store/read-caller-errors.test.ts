@@ -202,6 +202,8 @@ describe("the reader of a dream window", () => {
     const view = viewAt(0);
     expect(() => effectiveTimeOf(view, evidence)).not.toThrow();
     expect(visibleInView(view, evidence)).toBe(false);
+    // A window compares the day as text too: a year of more digits begins with `+`.
+    expect(effectiveTimeOf(view, evidence)! > new Date(JAN).toISOString()).toBe(true);
   });
 });
 
