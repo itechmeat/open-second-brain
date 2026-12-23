@@ -16,7 +16,7 @@ import { stageDream, validateDreamBundle } from "../../../helpers/dream-stage.ts
 import { assertDreamOwner } from "../../../../src/core/dream/owner/gate.ts";
 import { claimDreamOwner } from "../../../../src/core/dream/owner/owner.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
-import { readLanePage } from "../../../../src/core/store/lane-pages.ts";
+import { readLanePage, writeLanePage } from "../../../../src/core/store/lane-pages.ts";
 import { LANE_ENTRY_KIND } from "../../../../src/core/store/lane-records.ts";
 import {
   DREAM_WORK_CLOSED_KIND,
@@ -46,6 +46,7 @@ import type { RollupLadderPlan } from "../../../../src/core/dream/rollup-ladder.
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { readStreamRecords } from "../../../../src/core/store/read/stream-read.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";
+import type { FrontmatterMap } from "../../../../src/core/types.ts";
 import { openStore, type StoreHandle } from "../../../../src/core/store/store-open.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";
 import { homeEnv } from "../../../helpers/platform.ts";
@@ -488,9 +489,8 @@ describe("produceRollupWork", () => {
   });
 
   /** Take the next item and answer it with a rollup note. */
-  function acceptNext(): string {
+  function acceptNext(text = "---\nkind: rollup\n---\nThe facts.\n"): string {
     const { id, generation, lease_token } = takeWork(queue(), { run: "r1" }).item!;
-    const text = "---\nkind: rollup\n---\nThe facts.\n";
     const answered = answerWork(queue(), {
       item: id,
       generation,
@@ -538,6 +538,52 @@ describe("produceRollupWork", () => {
     seed("a", ["private"]);
     expect(applyAccepted(queue())).toEqual({ applied: [id], failed: [] });
     expect(noteVisibility()).toContain("private");
+  });
+
+  /** Apply `first`, give its page `added`, apply `second` as a later item; the page then. */
+  function answeredAgain(first: string, added: FrontmatterMap, second: string) {
+    seed("a");
+    produceRollupWork(queue(), {
+      plan: plan(["fact"], 1),
+      admittedIds: ["pref-a"],
+      day: "2026-11-20",
+    });
+    acceptNext(`---\n${first}\n---\nThe facts.\n`);
+    applyAccepted(queue());
+    const item = items()[0]!;
+    const path = join(vault, String(item.body.payload["target_path"]));
+    const page = readLanePage(vault, path, configPath)!;
+    writeLanePage(vault, path, { ...page.frontmatter, ...added }, page.body, {
+      overwrite: true,
+      configPath,
+    });
+    dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.apply(
+      { ...item, id: "a-later-item" },
+      { ...item.answer!, text: `---\n${second}\n---\nThe facts again.\n` },
+      { store: store(), vault, configPath, now: NOW.getTime() },
+    );
+    const next = readLanePage(vault, path, configPath)!;
+    expect(next.body).toContain("The facts again.");
+    return next.frontmatter;
+  }
+
+  test("a note answered again drops what the earlier answer gave it, not what a person changed", () => {
+    const next = answeredAgain(
+      "kind: rollup\ntitle: The first\nmood: calm",
+      { house_key: "kept", mood: "changed" },
+      "kind: rollup",
+    );
+    expect(next["title"]).toBeUndefined();
+    expect(next).toMatchObject({ house_key: "kept", mood: "changed" });
+  });
+
+  test("a note a person reserved stays reserved whatever the next answer says", () => {
+    const next = answeredAgain(
+      "kind: rollup",
+      { visibility: ["private"] },
+      "kind: rollup\nvisibility: public",
+    );
+    expect(next["visibility"]).toEqual(["private"]);
   });
 
   for (const [was, visibility, partition] of [

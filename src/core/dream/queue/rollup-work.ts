@@ -138,8 +138,15 @@ function apply(
       held = existing;
     }
   }
-  const answered: FrontmatterMap = isPrivate ? { ...authored, visibility: "private" } : authored;
-  const fields = keepHeldFields(held, answered);
+  // An answer never lifts the reservation of the note it replaces, and one
+  // the note declares itself stays as it is written.
+  const visibility = held["visibility"] ?? "";
+  const answered: FrontmatterMap = isPrivateFrontmatter({ visibility })
+    ? { ...authored, visibility }
+    : isPrivate || isPrivateFrontmatter(held)
+      ? { ...authored, visibility: "private" }
+      : authored;
+  const fields = keepHeldFields(withoutEarlierAnswer(held, context), answered);
   if (inStore) {
     writeLanePage(vault, abs, fields, body, {
       overwrite: true,
@@ -151,6 +158,27 @@ function apply(
     atomicWriteFileSync(abs, formatFrontmatter(fields, body));
   }
   return [target];
+}
+
+/**
+ * `held` without the fields the answer that wrote the note gave it: they
+ * describe the text now replaced. A field a person added or changed stays,
+ * and so does a reservation, whoever wrote it.
+ */
+function withoutEarlierAnswer(held: FrontmatterMap, context: DreamWorkContext): FrontmatterMap {
+  const writer = held["written_by_item"];
+  if (typeof writer !== "string") return held;
+  const text = readDreamWork(context.store).items.get(writer)?.answer?.text;
+  if (text === undefined) return held;
+  const [given] = parseFrontmatterText(text);
+  return Object.fromEntries(
+    Object.entries(held).filter(
+      ([key, value]) =>
+        !Object.hasOwn(given, key) ||
+        JSON.stringify(given[key]) !== JSON.stringify(value) ||
+        isPrivateFrontmatter({ [key]: value }),
+    ),
+  );
 }
 
 /** The active (or the retired) fact ids the store holds now, and which of them are private. */
