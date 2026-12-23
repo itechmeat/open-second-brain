@@ -51,7 +51,7 @@ import {
   noteMissingPulseOperation,
 } from "../../src/core/maintenance/pulse-operations.ts";
 import { servedPulseWebAddress } from "../../src/core/pages/index.ts";
-import { readTopicsOf } from "../../src/core/topics/read.ts";
+import { openTopics } from "../../src/core/topics/index.ts";
 import {
   BOARD_READY_ORIGIN,
   openBoard,
@@ -244,6 +244,7 @@ async function buildHeads(
     if (project === null) return { block: "", dropped: 0 };
     const store = configuredStore(options.configPath);
     if (store === null) return { block: "", dropped: 0 };
+    const { readTopicsOf } = await openTopics().reads();
     const read = readTopicsOf(store);
     if (read.unreadable.length > 0) {
       const text = unreadHeadsBlock(options.limits.topicHeadsMaxChars, options.measure);

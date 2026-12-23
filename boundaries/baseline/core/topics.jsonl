@@ -1,4 +1,3 @@
-{"rule":"D1","file":"hooks/lib/agent-context-blocks.ts","target":"src/core/topics/read.ts"}
 {"rule":"D1","file":"hooks/neighbour-updates.ts","target":"src/core/topics/read.ts"}
 {"rule":"D1","file":"scripts/store-golden.ts","target":"src/core/topics/actions.ts"}
 {"rule":"D1","file":"scripts/store-golden.ts","target":"src/core/topics/digest-contributor.ts"}

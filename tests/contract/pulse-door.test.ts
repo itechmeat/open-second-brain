@@ -40,9 +40,8 @@ const OPENER_TYPES = [
 
 /**
  * The shipped files that reach an inner file of the module, by the reason
- * of the edge: `table` reads a value while it loads, `synchronous` is
- * called from synchronous code, and `room` lies on the routes of the tool
- * server, which have room for one file and not for the two of the door.
+ * of the edge: `table` reads a value while it loads, and `synchronous` is
+ * called from synchronous code.
  */
 const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<string>>>>> = {
   // recorded:start
@@ -59,25 +58,18 @@ const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<st
     "hooks/pulse-gate.ts": ["constants.ts"],
     "src/cli/brain/help-text.ts": ["constants.ts"],
     "src/mcp/brain/feedback-tools.ts": ["notice-rule.ts"],
+    "src/mcp/brain/pulse-tools.ts": [
+      "ask-rule.ts",
+      "constants.ts",
+      "language-rule.ts",
+      "notice-rule.ts",
+      "replace-plan.ts",
+    ],
     "src/mcp/pulse-instructions.ts": ["ask-rule.ts", "language-rule.ts", "notice-rule.ts"],
   },
   synchronous: {
     "src/cli/install/pulse-watch-unit.ts": ["handler.ts"],
     "src/mcp/stale-server.ts": ["handler.ts", "outdated-facts.ts", "outdated-marks.ts"],
-  },
-  room: {
-    "src/mcp/brain/context-active-tools.ts": ["session-block.ts"],
-    "src/mcp/brain/owner-quote.ts": ["rename.ts"],
-    "src/mcp/brain/pulse-tools.ts": [
-      "ask-rule.ts",
-      "constants.ts",
-      "handler.ts",
-      "identity.ts",
-      "language-rule.ts",
-      "notice-rule.ts",
-      "rename.ts",
-      "replace-plan.ts",
-    ],
   },
   // recorded:end
 };

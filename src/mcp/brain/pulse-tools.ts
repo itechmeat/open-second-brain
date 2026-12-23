@@ -36,20 +36,17 @@ import {
   PULSE_PREVIEW_BUDGET,
   PULSE_WAITING,
 } from "../../core/pulse/constants.ts";
-import { pulseRead, pulseWrite } from "../../core/pulse/handler.ts";
-import type { PulseCaller, PulseWriteInput } from "../../core/pulse/index.ts";
 import {
-  pulseEarlierProjectOf,
-  pulseFolderKeyOf,
-  pulseProjectOf,
-  pulseSessionOf,
-} from "../../core/pulse/identity.ts";
+  openPulse,
+  type PulseCallGroup,
+  type PulseCaller,
+  type PulseWriteInput,
+} from "../../core/pulse/index.ts";
 import { PULSE_ASK_RULE } from "../../core/pulse/ask-rule.ts";
 import { PULSE_LANGUAGE_RULE } from "../../core/pulse/language-rule.ts";
 import { PULSE_NOTICE_RULE } from "../../core/pulse/notice-rule.ts";
 import type { PulseChangeInput } from "../../core/pulse/index.ts";
 import { PULSE_REPLACES_MAX } from "../../core/pulse/replace-plan.ts";
-import { readCallerTranscript } from "../../core/pulse/rename.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
 import {
   PULSE_HOST_FACTS,
@@ -271,7 +268,10 @@ const isLocal = (ctx: ServerContext): boolean =>
  * server's, and the session the host started this server for (none below
  * local reach or under a token).
  */
-function callerOf(ctx: ServerContext): PulseCaller {
+function callerOf(
+  ctx: ServerContext,
+  { pulseEarlierProjectOf, pulseFolderKeyOf, pulseProjectOf, pulseSessionOf }: PulseCallGroup,
+): PulseCaller {
   const session = isLocal(ctx) ? pulseSessionOf(callerEnv(), ctx.ruleScope?.harness ?? null) : null;
   const agent = ctx.requestIdentity?.via === "token" ? ctx.requestIdentity.agent : ctx.agentName;
   const dir = ctx.ruleScope?.workspaceDir ?? null;
@@ -302,6 +302,7 @@ async function transcriptFor(ctx: ServerContext, input: PulseWriteInput) {
   if (!(input.changes ?? []).some((c) => c.action === "rename" || c.action === "name"))
     return undefined;
   if (!isLocal(ctx)) return { transcript: null };
+  const { readCallerTranscript } = await openPulse().quote();
   const quotes = await pulseQuoteOperations();
   const transcript = await readCallerTranscript({
     env: callerEnv(),
@@ -320,19 +321,20 @@ async function toolBrainPulse(ctx: ServerContext, args: Record<string, unknown>)
   if (!(OPS as ReadonlyArray<string>).includes(op))
     throw unknownOperationError(`${TOOL}: 'op' must be one of ${OPS.join(", ")}`);
   const configPath = { configPath: ctx.configPath ?? defaultConfigPath() };
+  const calls = await openPulse().call();
   if (op === "read")
-    return pulseRead(
-      { caller: callerOf(ctx), ...configPath, view: await pulseViewOperations() },
+    return calls.pulseRead(
+      { caller: callerOf(ctx, calls), ...configPath, view: await pulseViewOperations() },
       readInput(args),
     );
   const input = writeInput(args);
   const relay = await transcriptFor(ctx, input);
-  const caller = callerOf(ctx);
+  const caller = callerOf(ctx, calls);
   // A relayed display name is the one change that writes a setting.
   const settings = (input.changes ?? []).some((c) => c.action === "name")
     ? { settings: await pulseSettingsOperations({ vault: contextVault(ctx), ...configPath }) }
     : {};
-  return pulseWrite(
+  return calls.pulseWrite(
     {
       caller: relay === undefined ? caller : { ...caller, transcript: relay.transcript },
       ...(relay?.quotes !== undefined ? { quotes: relay.quotes } : {}),

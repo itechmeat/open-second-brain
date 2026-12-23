@@ -52,7 +52,7 @@ import { parseFrontmatter } from "../../core/vault.ts";
 import { readVaultInstructionFile } from "../../core/brain/vault-instruction-file.ts";
 import { readPinnedContext } from "../../core/delivery/pinned.ts";
 import { VaultUnexaminableError } from "../../core/fs/index.ts";
-import { pulseSessionBlock } from "../../core/pulse/session-block.ts";
+import { openPulse } from "../../core/pulse/index.ts";
 import { pulseViewOperations } from "../../core/maintenance/pulse-operations.ts";
 import { servedPulseWebAddress } from "../../core/pages/index.ts";
 import {
@@ -89,6 +89,7 @@ export const EMPTY_CONTEXT_COUNTS: BrainContextCounts = {
  * answer never wait for the board.
  */
 async function pulseBlockOf(ctx: ServerContext, vault: string | null): Promise<string> {
+  const { pulseSessionBlock } = await openPulse().block();
   try {
     return pulseSessionBlock({
       vault,

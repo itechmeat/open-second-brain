@@ -30,7 +30,6 @@
 {"rule":"D1","file":"src/cli/brain/verbs/apply-markers.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/architect.ts","target":"src/core/project-history/architect/generate.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/architect.ts","target":"src/core/project-history/architect/manifests.ts"}
-{"rule":"D1","file":"src/cli/brain/verbs/attest.ts","target":"src/core/brain/policy/signals/codes.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/attest.ts","target":"src/core/runtime/owner-acl.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/attest.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/attr.ts","target":"src/core/runtime/connection-context.ts"}
@@ -89,7 +88,6 @@
 {"rule":"D1","file":"src/cli/brain/verbs/extract-signals.ts","target":"src/core/runtime/owner-acl.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/extract-signals.ts","target":"src/core/runtime/permission-warnings.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/extract-signals.ts","target":"src/core/runtime/platform-dirs.ts"}
-{"rule":"D1","file":"src/cli/brain/verbs/extract.ts","target":"src/core/project-history/architect/manifests.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/facts.ts","target":"src/core/runtime/connection-context.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/feedback.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/feedback.ts","target":"src/core/runtime/permission-warnings.ts"}
@@ -161,7 +159,6 @@
 {"rule":"D1","file":"src/cli/brain/verbs/pending.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/permissions.ts","target":"src/core/runtime/permission-warnings.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/pin.ts","target":"src/core/rules/apply-evidence.ts"}
-{"rule":"D1","file":"src/cli/brain/verbs/pre-extract.ts","target":"src/core/project-history/architect/manifests.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/protect.ts","target":"src/core/runtime/permission-warnings.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/pulse-owner.ts","target":"src/core/maintenance/pulse-operations.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/pulse-watch.ts","target":"src/core/maintenance/o2b-command.ts"}

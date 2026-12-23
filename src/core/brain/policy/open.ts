@@ -258,6 +258,7 @@ export interface PolicyCheckpointGroup {
 
 /** What upkeep reads of the settings: a read group that loads no settings writer. */
 export interface PolicyUpkeepSettingsGroup {
+  brainConfigExists: typeof import("./load.ts").brainConfigExists;
   loadBrainConfig: typeof import("./load.ts").loadBrainConfig;
   loadBrainConfigDetailedAt: typeof import("./load.ts").loadBrainConfigDetailed;
   loadMaintenanceConfigSafe: typeof import("./load.ts").loadMaintenanceConfigSafe;
@@ -304,6 +305,12 @@ export interface PolicyDiagnosticSignalsGroup {
   REPAIR_CODE: typeof import("./signals/codes.ts").REPAIR_CODE;
   resolveSignal: typeof import("./signals/registry.ts").resolveSignal;
 }
+
+/** The codes of the attestation findings, for the command that names the next step of each. */
+export interface PolicyAttestationSignalsGroup extends Pick<
+  typeof import("./signals/codes.ts"),
+  "ATTESTATIONS_ABSENT_CODE" | "ATTESTATION_STORE_DAMAGED_CODE"
+> {}
 
 /** The write binding operation group. */
 export interface PolicyBindingGroup {
@@ -366,6 +373,7 @@ export interface PolicyGroupMap {
   upkeepSettings: PolicyUpkeepSettingsGroup;
   diagnosticSettings: PolicyDiagnosticSettingsGroup;
   diagnosticSignals: PolicyDiagnosticSignalsGroup;
+  attestationSignals: PolicyAttestationSignalsGroup;
 }
 
 /** The name of one operation group. */
@@ -395,6 +403,7 @@ export interface PolicyHandle {
   upkeepSettings(): Promise<PolicyUpkeepSettingsGroup>;
   diagnosticSettings(): Promise<PolicyDiagnosticSettingsGroup>;
   diagnosticSignals(): Promise<PolicyDiagnosticSignalsGroup>;
+  attestationSignals(): Promise<PolicyAttestationSignalsGroup>;
   /** The operations a later module takes from the caller, loaded on demand. */
   rulePolicy(): Promise<RulePolicyPort>;
   /** The members of the named groups, loaded together. */
@@ -805,6 +814,7 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
         loadModule,
         ([load, settingsSource, keyIndex, blocksStorage, blocksHealth, safeguard]) => {
           return {
+            brainConfigExists: guard(load.brainConfigExists),
             loadBrainConfig: guard(load.loadBrainConfig),
             loadBrainConfigDetailedAt: guard(load.loadBrainConfigDetailed),
             loadMaintenanceConfigSafe: guard(load.loadMaintenanceConfigSafe),
@@ -901,6 +911,16 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
           resolveSignal: guard(registry.resolveSignal),
         };
       });
+    },
+
+    async attestationSignals(): Promise<PolicyAttestationSignalsGroup> {
+      return load(
+        () => import("./signals/codes.ts"),
+        (codes) => ({
+          ATTESTATIONS_ABSENT_CODE: codes.ATTESTATIONS_ABSENT_CODE,
+          ATTESTATION_STORE_DAMAGED_CODE: codes.ATTESTATION_STORE_DAMAGED_CODE,
+        }),
+      );
     },
 
     async rulePolicy(): Promise<RulePolicyPort> {

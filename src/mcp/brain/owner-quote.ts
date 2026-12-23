@@ -12,7 +12,7 @@ import { homedir } from "node:os";
 
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { callerEnv } from "../../core/runtime/index.ts";
-import { ownerQuoteProblem, readCallerTranscript } from "../../core/pulse/rename.ts";
+import { openPulse } from "../../core/pulse/index.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
 import { contextReach, type ServerContext } from "../tool-contract.ts";
 
@@ -29,6 +29,7 @@ export async function ownerQuoteOfSession(
   if (contextReach(ctx) !== TRANSPORT_REACH.local || ctx.requestIdentity !== undefined) {
     return undefined;
   }
+  const { ownerQuoteProblem, readCallerTranscript } = await openPulse().quote();
   try {
     const quotes = await pulseQuoteOperations();
     const transcript = await readCallerTranscript({

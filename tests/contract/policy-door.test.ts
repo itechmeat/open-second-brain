@@ -198,6 +198,7 @@ const GROUPS: Readonly<Record<string, ReadonlyArray<string>>> = {
     "KeyIndexCollector",
     "MachineConfigUnreadableError",
     "STORE_SETTINGS_SOURCE",
+    "brainConfigExists",
     "capOutput",
     "loadBrainConfig",
     "loadBrainConfigDetailedAt",
@@ -233,6 +234,7 @@ const GROUPS: Readonly<Record<string, ReadonlyArray<string>>> = {
     "walkVaultScopeAt",
   ],
   diagnosticSignals: ["REPAIR_CODE", "resolveSignal"],
+  attestationSignals: ["ATTESTATIONS_ABSENT_CODE", "ATTESTATION_STORE_DAMAGED_CODE"],
 };
 
 interface DoorStatements extends Forwarded {
@@ -499,6 +501,7 @@ describe("the door of core/brain/policy", () => {
       await handle.upkeepSettings(),
       await handle.diagnosticSettings(),
       await handle.diagnosticSignals(),
+      await handle.attestationSignals(),
     ]) {
       for (const [name, member] of Object.entries(group)) {
         const owner = owners[name];
@@ -534,6 +537,7 @@ describe("the door of core/brain/policy", () => {
         "upkeepSettings",
         "diagnosticSettings",
         "diagnosticSignals",
+        "attestationSignals",
         "rulePolicy",
         "groups",
         "close",

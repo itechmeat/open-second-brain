@@ -20,7 +20,6 @@
 {"rule":"D1","file":"src/mcp/brain/brief-view-tools.ts","target":"src/core/runtime/vault-path-field.ts"}
 {"rule":"D1","file":"src/mcp/brain/context-active-tools.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/mcp/brain/context-active-tools.ts","target":"src/core/maintenance/pulse-operations.ts"}
-{"rule":"D1","file":"src/mcp/brain/context-active-tools.ts","target":"src/core/pulse/session-block.ts"}
 {"rule":"D1","file":"src/mcp/brain/context-active-tools.ts","target":"src/core/rules/active.ts"}
 {"rule":"D1","file":"src/mcp/brain/context-active-tools.ts","target":"src/core/rules/compiled-digest-path.ts"}
 {"rule":"D1","file":"src/mcp/brain/context-active-tools.ts","target":"src/core/rules/scoped-rules.ts"}
@@ -68,7 +67,6 @@
 {"rule":"D1","file":"src/mcp/brain/notes-write-tools.ts","target":"src/core/runtime/permission-warnings.ts"}
 {"rule":"D1","file":"src/mcp/brain/owner-quote.ts","target":"src/core/install/board-host.ts"}
 {"rule":"D1","file":"src/mcp/brain/owner-quote.ts","target":"src/core/maintenance/pulse-operations.ts"}
-{"rule":"D1","file":"src/mcp/brain/owner-quote.ts","target":"src/core/pulse/rename.ts"}
 {"rule":"D1","file":"src/mcp/brain/pack-context-tools.ts","target":"src/core/rules/preferences-collect.ts"}
 {"rule":"D1","file":"src/mcp/brain/pack-context-tools.ts","target":"src/core/runtime/vault-path-field.ts"}
 {"rule":"D1","file":"src/mcp/brain/pack-preset-tools.ts","target":"src/core/runtime/vault-path-field.ts"}
@@ -79,11 +77,8 @@
 {"rule":"D1","file":"src/mcp/brain/pulse-tools.ts","target":"src/core/maintenance/pulse-operations.ts"}
 {"rule":"D1","file":"src/mcp/brain/pulse-tools.ts","target":"src/core/pulse/ask-rule.ts"}
 {"rule":"D1","file":"src/mcp/brain/pulse-tools.ts","target":"src/core/pulse/constants.ts"}
-{"rule":"D1","file":"src/mcp/brain/pulse-tools.ts","target":"src/core/pulse/handler.ts"}
-{"rule":"D1","file":"src/mcp/brain/pulse-tools.ts","target":"src/core/pulse/identity.ts"}
 {"rule":"D1","file":"src/mcp/brain/pulse-tools.ts","target":"src/core/pulse/language-rule.ts"}
 {"rule":"D1","file":"src/mcp/brain/pulse-tools.ts","target":"src/core/pulse/notice-rule.ts"}
-{"rule":"D1","file":"src/mcp/brain/pulse-tools.ts","target":"src/core/pulse/rename.ts"}
 {"rule":"D1","file":"src/mcp/brain/pulse-tools.ts","target":"src/core/pulse/replace-plan.ts"}
 {"rule":"D1","file":"src/mcp/brain/query-tools.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/mcp/brain/query-tools.ts","target":"src/core/rules/preference.ts"}

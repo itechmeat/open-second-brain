@@ -24,7 +24,7 @@ import {
   SafeguardTimeoutError,
 } from "../../../core/brain/policy/index.ts";
 import { BRAIN_HEALTH_DEFAULTS } from "../../../core/paths/index.ts";
-import type { PolicyDiagnosticSettingsGroup } from "../../../core/brain/policy/index.ts";
+import type { PolicyUpkeepSettingsGroup } from "../../../core/brain/policy/index.ts";
 import type { StalenessResult, UpkeepStalenessGroup } from "../../../core/upkeep/index.ts";
 import { isoSecond, MS_PER_DAY } from "../../../core/paths/index.ts";
 import { SearchError, type Store } from "../../../core/search/index.ts";
@@ -46,7 +46,7 @@ const USAGE =
 
 /** What the age ceiling reads of the settings. */
 type MaxAgeReads = Pick<
-  PolicyDiagnosticSettingsGroup,
+  PolicyUpkeepSettingsGroup,
   "brainConfigExists" | "loadBrainConfig" | "resolveHealth"
 >;
 
@@ -236,7 +236,7 @@ export async function cmdBrainClusters(argv: string[]): Promise<number> {
       const settings = await openPolicy({
         vault,
         configPath: defaultConfigPath(),
-      }).diagnosticSettings();
+      }).upkeepSettings();
       const evaluatedAt = new Date();
       const staleness = clustersStaleness(vault, evaluatedAt.getTime(), freshness, settings);
       recordFreshness(vault, staleness, isoSecond(evaluatedAt), freshness);
