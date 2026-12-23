@@ -641,6 +641,8 @@ function renderPageAttempts(
     if (raced) {
       try {
         assertVersionAdmitted(ctx.store, replaced.toString("utf8"), ctx.options);
+        // The clock read at the start of the pass may be damaged by now.
+        readClock(ctx.store.deviceStateDir, ctx.store.device);
       } catch (err) {
         // The raced page goes back under its name, and no render is
         // recorded over it. The intent stays when it does not: the next
@@ -673,9 +675,10 @@ function renderPageAttempts(
 
 /**
  * Put the raced page `outcome` captured back over our render `ours`, when
- * it may not be stored: the brain is `stopped`, or this machine lacks the
- * private partition the edit belongs to. No edit is lost and the newest one
- * stands on the page: an edit saved over the one going back takes its place.
+ * it may not be stored: the brain is `stopped`, the saved clock is damaged,
+ * or this machine lacks the private partition the edit belongs to. No edit
+ * is lost and the newest one stands on the page: an edit saved over the one
+ * going back takes its place.
  * Every edit the page does not hold at the end is kept for recovery on a
  * stopped brain, the one kind of version it stores. One this machine can
  * never store goes to a file of this device, out of the view, and the pass
