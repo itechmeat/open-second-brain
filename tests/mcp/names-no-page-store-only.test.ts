@@ -5,16 +5,28 @@
 
 import { expect, test } from "bun:test";
 
-import { namesNoPage } from "../../src/mcp/brain/reach-readable.ts";
+import { memoryEntities } from "../../src/core/store/read/memory-ids.ts";
+import { recordedRefShown } from "../../src/mcp/brain/reach-readable.ts";
 import { FIXTURE, withMemoryFixture } from "../core/brain/fixtures/memory-twins.ts";
 
 test.each([
-  ["its id", FIXTURE.confirmed],
-  ["a link", `[[${FIXTURE.confirmed}|the rule]]`],
-  ["its page", `Brain/preferences/${FIXTURE.confirmed}.md`],
-])("a stored preference named by %s is not gone", (_how, ref) => {
+  ["a preference by its id", (id: string) => id, "preference"],
+  ["a preference by a link", (id: string) => `[[${id}|the rule]]`, "preference"],
+  ["a preference by its page", (id: string) => `Brain/preferences/${id}.md`, "preference"],
+  ["a signal by its id", (id: string) => id, "signal"],
+  ["a signal by its page", (id: string) => `Brain/inbox/${id}.md`, "signal"],
+])("a stored record: %s is not gone", (_how, spelled, kind) => {
   withMemoryFixture("switched", ({ vault }) => {
-    expect(namesNoPage(vault, ref)).toBe(false);
-    expect(namesNoPage(vault, ref.replace(FIXTURE.confirmed, "pref-never"))).toBe(true);
+    const signals = [...memoryEntities({ vault })!.signals.keys()];
+    const id =
+      kind === "signal"
+        ? signals.find((key) => key.startsWith(FIXTURE.activeSignals[0]!))!
+        : FIXTURE.confirmed;
+    // A reader who may not see the record is shown a source that names none.
+    const slug = id.slice(id.indexOf("-") + 1);
+    const refs = { visible: (name: unknown) => !String(name).includes(slug) };
+    const shown = recordedRefShown(vault, () => false, refs);
+    expect(shown(spelled(id))).toBe(false);
+    expect(shown(spelled(id.replace(slug, "never")))).toBe(true);
   });
 });

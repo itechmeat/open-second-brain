@@ -62,13 +62,14 @@ export function entityReadsAtReach<
  * category and id, whatever their status; none at local reach.
  */
 export function reservedEntityIds(
-  operations: Pick<ClaimsEntityReadsGroup, "listEntities">,
+  operations: Pick<ClaimsEntityReadsGroup, "resolvePersonDerivedIndex">,
   vault: string | null,
   reach: TransportReach | undefined,
 ): string[] {
   if (vault === null || reach === TRANSPORT_REACH.local) return [];
   return operations
-    .listEntities(vault, { keep: (entity) => entity.reserved === true })
+    .resolvePersonDerivedIndex(vault)
+    .entityIndex.entities.filter((entity) => entity.reserved === true)
     .map((entity) => `${entity.category}/${entity.id}`);
 }
 

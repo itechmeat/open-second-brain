@@ -42,6 +42,7 @@ import {
   verifyRetargets,
   type RetargetInternal,
 } from "./door-verify.ts";
+import { normalizeFilterPath, withinMatches } from "./door-scope.ts";
 import { isTestSource, listReferenceCandidates, mockEdits, namesWholePath } from "./references.ts";
 import { requestedNames } from "./steps.ts";
 import { parseSource, resolvedPath, specifierSites, type SpecifierSite } from "./syntax.ts";
@@ -60,6 +61,7 @@ import {
   type Report,
 } from "./types.ts";
 import { bytesOf, isShimBytes, textOf, Workspace } from "./workspace.ts";
+import { applyChanges } from "./apply.ts";
 
 /** What one `doors` run was asked to do. */
 export interface DoorsOptions {
@@ -80,20 +82,6 @@ interface SiteInfo {
   readonly oldTarget: string | null;
   readonly requested: RequestedNames | null;
   readonly dynamicNames: ReadonlyArray<string> | null;
-}
-
-function normalizeFilterPath(path: string): string {
-  let out = path;
-  while (out.startsWith("./")) out = out.slice(2);
-  while (out.length > 1 && out.endsWith("/")) out = out.slice(0, -1);
-  return out === "." ? "" : out;
-}
-
-function withinMatches(importer: string, within: ReadonlyArray<string>): boolean {
-  if (within.length === 0) return true;
-  return within.some(
-    (prefix) => prefix === "" || importer === prefix || importer.startsWith(`${prefix}/`),
-  );
 }
 
 function readText(workspace: Workspace, path: string): string | null {
@@ -720,7 +708,7 @@ function runDoorsInner(options: DoorsOptions): DoorsOutcome {
 
 /**
  * Run the `doors` command. Never throws for anything a tree holds; a
- * failed write throws, as it does for the other commands.
+ * write that fails throws with the files written so far and the way back.
  */
 export function runDoorsCommand(options: DoorsOptions): { exitCode: number; report: Report } {
   let outcome: DoorsOutcome;
@@ -733,6 +721,9 @@ export function runDoorsCommand(options: DoorsOptions): { exitCode: number; repo
       report: emptyDoorsReport(options.dryRun, [{ from: "", code: "usage", detail }]),
     };
   }
-  outcome.pending?.apply();
-  return { exitCode: outcome.exitCode, report: outcome.report };
+  const { exitCode, pending, report } = outcome;
+  const stopped = pending === null ? null : applyChanges(pending, report);
+  if (stopped === null) return { exitCode, report };
+  const { refusals, notes } = stopped.report;
+  throw new Error([...refusals.map(({ detail }) => detail), ...notes].join("\n"));
 }

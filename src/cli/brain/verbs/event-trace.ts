@@ -4,6 +4,7 @@ import {
   type AttachedTrace,
   type LogEventTrace,
 } from "../../../core/audit/event-trace.ts";
+import { UNFILTERED_ARTIFACT_REFS } from "../../../core/brain/artifact-ref-view.ts";
 import { BRAIN_LOG_EVENT_KIND_SET, type BrainLogEventKind } from "../../../core/brain/types.ts";
 import { brainVerbContext, fail, parse, usageError } from "../helpers.ts";
 
@@ -52,6 +53,7 @@ export async function cmdBrainEventTrace(argv: string[]): Promise<number> {
         : {}),
       ...(limit !== undefined ? { limit } : {}),
       ...(flags["keep-private"] === true ? { keepPrivate: true } : {}),
+      view: UNFILTERED_ARTIFACT_REFS,
     });
   } catch (err) {
     // A selector-validation error (bad --date/--at/--kind, checked before any

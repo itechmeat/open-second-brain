@@ -370,7 +370,10 @@ export function writeResearchReport(
     writeLanePage(
       vault,
       path,
-      withHeldFields(vault, path, meta, (held) => [CAPTURE_SCOPES_KEY, ...retiredPageKeys(held)]),
+      withHeldFields(vault, path, meta, (held) => [
+        CAPTURE_SCOPES_KEY,
+        ...retiredPageKeys(held, opts.now),
+      ]),
       body,
       { overwrite: true },
     );

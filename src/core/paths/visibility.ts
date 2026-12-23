@@ -205,10 +205,13 @@ export interface LifecycleState {
  * brings the page back, so it does not keep them; an end still ahead on a
  * live page is a person's and stays.
  */
-export function retiredPageKeys(held: Readonly<Record<string, unknown>>): ReadonlyArray<string> {
+export function retiredPageKeys(
+  held: Readonly<Record<string, unknown>>,
+  now: Date,
+): ReadonlyArray<string> {
   const { tombstoned, supersededBy } = readLifecycleState(held);
   const until = boundaryToMs(held[VALID_UNTIL_KEY]);
-  const closed = tombstoned || supersededBy !== null || (until !== null && until <= Date.now());
+  const closed = tombstoned || supersededBy !== null || (until !== null && until <= now.getTime());
   return closed ? [...LIFECYCLE_STAMP_KEYS, VALID_UNTIL_KEY] : LIFECYCLE_STAMP_KEYS;
 }
 

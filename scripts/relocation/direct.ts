@@ -81,6 +81,7 @@ import {
   type ResourceMove,
 } from "./types.ts";
 import { bytesOf, isShimBytes, sameBytes, textOf, Workspace } from "./workspace.ts";
+import { applyChanges } from "./apply.ts";
 import { computePlan, FOLLOW_UP, needsMirrorSync, pendingOutcome, type RunResult } from "./run.ts";
 
 /** What the direct relocation was asked to do. */
@@ -514,7 +515,8 @@ export function runDirect(options: DirectOptions): RunResult {
       report: { ...report, removedDirectories: sortedUnique(directories) },
     };
   }
-  workspace.apply();
+  const stopped = applyChanges(workspace, report);
+  if (stopped !== null) return stopped;
   return {
     exitCode: EXIT_OK,
     report: {

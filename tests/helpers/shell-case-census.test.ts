@@ -68,6 +68,7 @@ const ALLOWED: Readonly<Record<string, { readonly sites: number; readonly reason
   "scripts/feature-catalog.test.ts": { sites: 1, reason: FIXED_PIPELINE },
   "scripts/launcher-bootstrap.test.ts": { sites: 1, reason: SOURCES_A_SCRIPT },
   "scripts/macos-sqlite-shim.test.ts": { sites: 1, reason: SOURCES_A_SCRIPT },
+  "scripts/relocation-cli.test.ts": { sites: 1, reason: FIXED_PIPELINE },
 };
 
 const Q = "[\"'`]";

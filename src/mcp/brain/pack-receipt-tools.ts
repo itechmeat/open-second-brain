@@ -29,6 +29,7 @@ import {
 } from "../../core/audit/continuity/operator-rule-receipts.ts";
 import { observedReuseRates } from "../../core/audit/observed-use.ts";
 import { EventTraceSelectorError, resolveLogEventTraces } from "../../core/audit/event-trace.ts";
+import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { pageSlice } from "../../core/brain/offset-cursor.ts";
 import { cursorOffsetArg } from "./pagination.ts";
@@ -442,16 +443,18 @@ export async function toolBrainEventTrace(
       ...(keepPrivate === true ? { keepPrivate: true } : {}),
       // The event body is echoed verbatim and log payloads carry
       // artifact paths (a-label-is-not-a-boundary, U3).
-      ownerScope: gatedOwnerScopeView(
-        ctx.vault,
-        ctx.agentName,
-        defaultConfigPath(),
-        OWNER_SCOPE_DELIVERY_POLICY,
-      ).scope,
-      // A note-write body carries the page's whole-file digest and byte
-      // size, so an event naming a page the caller may not read at its
-      // reach is dropped exactly as an event about an absent page is.
-      view: reachView(ctx.vault, contextReach(ctx)),
+      view: everyArtifactRefView(
+        gatedOwnerScopeView(
+          ctx.vault,
+          ctx.agentName,
+          defaultConfigPath(),
+          OWNER_SCOPE_DELIVERY_POLICY,
+        ),
+        // A note-write body carries the page's whole-file digest and byte
+        // size, so an event naming a page the caller may not read at its
+        // reach is dropped exactly as an event about an absent page is.
+        reachView(ctx.vault, contextReach(ctx)),
+      ),
     });
   } catch (err) {
     // A selector-validation error (bad date/at/kind, checked before any IO) is

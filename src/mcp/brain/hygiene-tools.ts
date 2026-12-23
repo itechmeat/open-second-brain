@@ -41,7 +41,10 @@ import { callerEnv } from "../../core/runtime/connection-context.ts";
 
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { isAbsolute } from "node:path";
-import { LaneEntryWithheldError } from "../../core/store/lane-reach-guard.ts";
+import {
+  LANE_ENTRY_WITHHELD_MESSAGE,
+  LaneEntryWithheldError,
+} from "../../core/store/lane-reach-guard.ts";
 
 import { resolveAgentName, resolveDeviceId } from "../../core/config.ts";
 import { loadBrainConfig } from "../../core/brain/policy/config-exports.ts";
@@ -351,10 +354,9 @@ async function toolBrainHygiene(
     // the plan and the result read as in a vault without it.
     const readable = readableAtContextReachOrUndefined(ctx);
     const planOptions = { configPath: ctx.configPath ?? defaultConfigPath(), policy };
-    const fullPlan = planRecompile(ctx.vault, planOptions);
     const plan =
       readable === undefined
-        ? fullPlan
+        ? planRecompile(ctx.vault, planOptions)
         : Object.freeze({
             entries: Object.freeze(
               planRecompile(ctx.vault, { ...planOptions, readable }).entries.filter((entry) =>
@@ -362,6 +364,9 @@ async function toolBrainHygiene(
               ),
             ),
           });
+    // What a run may touch is planned over every source; a dry run runs nothing.
+    const fullPlan =
+      readable === undefined || dryRun ? plan : planRecompile(ctx.vault, planOptions);
     // Judged per entry (change `lane-reach-residuals`, design R11): below
     // local reach an entry whose page is held in `private` on the fold of
     // every partition is refused with the fixed answer before it is
@@ -376,12 +381,10 @@ async function toolBrainHygiene(
               // A manual entry is only reported: it writes nothing.
               if (entry.kind === "manual") return true;
               // Planned from a source the caller may not read: what that
-              // source holds would decide otherwise, so the page stays.
+              // source holds would decide otherwise, so the page stays. That
+              // it stays can be seen; the answer names no cause.
               if (!fullPlan.entries.some((e) => e.page === entry.page && e.kind === entry.kind)) {
-                refused.push({
-                  page: entry.page,
-                  message: "a recorded source of this page cannot be read at this reach",
-                });
+                refused.push({ page: entry.page, message: LANE_ENTRY_WITHHELD_MESSAGE });
                 return false;
               }
               try {

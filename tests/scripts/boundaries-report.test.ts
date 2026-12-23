@@ -41,6 +41,7 @@ function reportOf(root: string): ModuleReport {
     store: inputs.store,
     modules: modules.figures,
     cuts: cutFigures(inputs.cuts!.proposals, inputs.cuts!.tree),
+    callers: inputs.callers,
   });
 }
 
@@ -67,7 +68,7 @@ const TREE_2 = {
 };
 
 const REPORT_1: ModuleReport = {
-  schema: 5,
+  schema: 6,
   treeFiles: 5,
   sourceFiles: 5,
   units: { total: 4, entry: 2, flatRoot: 1, declared: 0 },
@@ -115,9 +116,34 @@ const REPORT_1: ModuleReport = {
   },
   modules: { declared: 0, exceptions: 0, shims: 0, levels: {}, graduated: 0, invalid: 0 },
   cuts: { listed: 0, module: 0, file: 0, unlisted: 0 },
+  callers: {
+    cli: {
+      doorEdges: 0,
+      innerByModule: {},
+      shimByModule: {},
+      listedTargets: { flatRoots: 0, units: 0 },
+      listedEdges: { flatRoots: 0, units: 0 },
+      listedByOwner: {},
+      withoutOwner: 0,
+      unresolvedLoads: {},
+      entryEdges: 1,
+    },
+    mcp: {
+      doorEdges: 0,
+      innerByModule: {},
+      shimByModule: {},
+      listedTargets: { flatRoots: 0, units: 0 },
+      listedEdges: { flatRoots: 0, units: 0 },
+      listedByOwner: {},
+      withoutOwner: 0,
+      unresolvedLoads: {},
+      entryEdges: 0,
+    },
+  },
+  recorded: { flatRoots: false, units: false },
 };
 
-const TEXT_1 = `schema: 5
+const TEXT_1 = `schema: 6
 treeFiles: 5
 sourceFiles: 5
 units.total: 4
@@ -217,12 +243,16 @@ cuts.listed: 0
 cuts.module: 0
 cuts.file: 0
 cuts.unlisted: 0
+callers.cli: doorEdges 0, innerEdges 0, shimEdges 0, listedTargets.flatRoots 0, listedTargets.units 0, listedEdges.flatRoots 0, listedEdges.units 0, withoutOwner 0, unresolvedLoads 0, entryEdges 1
+callers.mcp: doorEdges 0, innerEdges 0, shimEdges 0, listedTargets.flatRoots 0, listedTargets.units 0, listedEdges.flatRoots 0, listedEdges.units 0, withoutOwner 0, unresolvedLoads 0, entryEdges 0
+recorded.flatRoots: false
+recorded.units: false
 note: uses are counted by syntax inside one file; in an aliased file (aliasedFiles) the count is a lower bound
 note: importers outside src/ are counted in importers only
 `;
 
 const REPORT_2: ModuleReport = {
-  schema: 5,
+  schema: 6,
   treeFiles: 8,
   sourceFiles: 7,
   units: { total: 6, entry: 2, flatRoot: 2, declared: 1 },
@@ -277,9 +307,34 @@ const REPORT_2: ModuleReport = {
     invalid: 1,
   },
   cuts: { listed: 0, module: 0, file: 0, unlisted: 1 },
+  callers: {
+    cli: {
+      doorEdges: 0,
+      innerByModule: { "core/fs": 2 },
+      shimByModule: {},
+      listedTargets: { flatRoots: 1, units: 0 },
+      listedEdges: { flatRoots: 1, units: 0 },
+      listedByOwner: {},
+      withoutOwner: 1,
+      unresolvedLoads: { "import()": 1 },
+      entryEdges: 0,
+    },
+    mcp: {
+      doorEdges: 0,
+      innerByModule: { "core/fs": 1 },
+      shimByModule: {},
+      listedTargets: { flatRoots: 0, units: 0 },
+      listedEdges: { flatRoots: 0, units: 0 },
+      listedByOwner: {},
+      withoutOwner: 0,
+      unresolvedLoads: {},
+      entryEdges: 0,
+    },
+  },
+  recorded: { flatRoots: false, units: false },
 };
 
-const TEXT_2 = `schema: 5
+const TEXT_2 = `schema: 6
 treeFiles: 8
 sourceFiles: 7
 units.total: 6
@@ -380,6 +435,10 @@ cuts.listed: 0
 cuts.module: 0
 cuts.file: 0
 cuts.unlisted: 1
+callers.cli: doorEdges 0, innerEdges 2, shimEdges 0, listedTargets.flatRoots 1, listedTargets.units 0, listedEdges.flatRoots 1, listedEdges.units 0, withoutOwner 1, unresolvedLoads 1, entryEdges 0
+callers.mcp: doorEdges 0, innerEdges 1, shimEdges 0, listedTargets.flatRoots 0, listedTargets.units 0, listedEdges.flatRoots 0, listedEdges.units 0, withoutOwner 0, unresolvedLoads 0, entryEdges 0
+recorded.flatRoots: false
+recorded.units: false
 note: uses are counted by syntax inside one file; in an aliased file (aliasedFiles) the count is a lower bound
 note: importers outside src/ are counted in importers only
 `;
@@ -490,6 +549,7 @@ describe("the real repository", () => {
       store: parseStore(new Map()),
       modules: NO_MODULES,
       cuts: NO_CUTS,
+      callers: null,
     });
   }, 30000);
 
