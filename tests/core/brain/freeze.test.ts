@@ -217,3 +217,39 @@ describe("unfreezing", () => {
     },
   );
 });
+
+describe("a log that cannot be written", () => {
+  /** A file where the log folder belongs: every append of the vault log fails. */
+  function blockLog(): void {
+    rmSync(join(vault, "Brain", "log"), { recursive: true, force: true });
+    writeFileSync(join(vault, "Brain", "log"), "in the way", "utf8");
+  }
+  const open = () => freezeVault(vault, { agent: "a", deviceProvider: () => "d", now: AT });
+
+  test("a freeze stands, and answers with the reason the entry is missing", () => {
+    blockLog();
+    const out = open();
+    expect(out.changed).toBe(true);
+    expect(out.logError).not.toBeNull();
+    expect(existsSync(frozenMarkerPath(vault))).toBe(true);
+  });
+
+  test("a lifted freeze is lifted, and answers with what the entry would have kept", () => {
+    expect(open().logError).toBeNull();
+    blockLog();
+    const out = unfreezeVault(vault, { agent: "b", now: AT });
+    expect(out.changed).toBe(true);
+    expect(out.logError).not.toBeNull();
+    expect(out.marker).toMatchObject({ by: "a", device_id: "d" });
+    expect(existsSync(frozenMarkerPath(vault))).toBe(false);
+  });
+
+  test("a call that changes nothing misses no entry", () => {
+    blockLog();
+    expect(unfreezeVault(vault, { agent: "b" })).toEqual({
+      changed: false,
+      marker: null,
+      logError: null,
+    });
+  });
+});

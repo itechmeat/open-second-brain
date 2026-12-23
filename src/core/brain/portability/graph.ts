@@ -24,6 +24,7 @@ import {
   EXCLUDED_DIRS,
   extractWikilinks,
   FrontmatterEditError,
+  isFrontmatterKey,
   listVaultPages,
   matchFrontmatterBlock,
   parseFrontmatter,
@@ -158,6 +159,8 @@ export interface GraphImportResult {
   readonly rejected: string[];
   /** Those of `rejected` that are pages of the human view, each with why. */
   readonly viewPages: Array<{ readonly path: string; readonly reason: string }>;
+  /** Those of `rejected` whose page an overwrite could not read or change without a loss, each with why. */
+  readonly unreadablePages: Array<{ readonly path: string; readonly reason: string }>;
 }
 
 /** Shape the importer reads from a graph node (loosely typed for JSON input). */
@@ -319,6 +322,45 @@ function normalizedTargets(targets: ReadonlyArray<string>): string[] {
   );
 }
 
+/**
+ * Give the page at `path` the title, relations and text of the graph, in its
+ * own text: every other field stays as written, block text, nested values and
+ * comments included. Relation names come from the bundle, so one outside the
+ * known vocabulary never replaces a field the page holds.
+ */
+function overwritePage(path: string, stub: FrontmatterMap, body: string): void {
+  const raw = readPageForEdit(path);
+  const [held] = parseFrontmatterText(raw);
+  const isRelation = (key: string): boolean => relationFromFrontmatterField(key) !== null;
+  const gone = Object.keys(held).filter(isRelation);
+  const [given, text] = relationsAsLinks(
+    stub,
+    body,
+    (key) => isRelation(key) || !Object.hasOwn(held, key),
+  );
+  const changes = { ...Object.fromEntries(gone.map((key) => [key, null])), ...given };
+  writeEditedPage(path, raw, editFrontmatterText(raw, changes, text, true));
+}
+
+/**
+ * The stub with every relation that cannot be a field of the page turned
+ * into a link in the text: one `asField` refuses, or one whose name is no
+ * frontmatter key.
+ */
+function relationsAsLinks(
+  stub: FrontmatterMap,
+  body: string,
+  asField: (key: string) => boolean,
+): [FrontmatterMap, string] {
+  const fields: FrontmatterMap = {};
+  const lines = new Set<string>();
+  for (const [key, value] of Object.entries(stub)) {
+    if (key === "title" || (isFrontmatterKey(key) && asField(key))) fields[key] = value;
+    else lines.add(`- ${String(value)}\n`);
+  }
+  return [fields, body + [...lines].filter((line) => !body.includes(line)).join("")];
+}
+
 /** The vault map readers and the settings operations the import reads from its caller. */
 export type GraphImportPolicy = Pick<RulesVaultMapGroup, "loadVaultMap" | "resolveTokens"> &
   Pick<RuleCallerPort, "getBrainSettingAt" | "carryOverBrainSetting"> &
@@ -365,6 +407,7 @@ export function importVaultGraph(
     merged: [],
     rejected: [],
     viewPages: [],
+    unreadablePages: [],
   };
 
   const viewRefusalOf = (rel: string): string | null =>
@@ -472,12 +515,30 @@ export function importVaultGraph(
       continue;
     }
 
-    const [meta, body] = renderStub(title, incomingLinks, incomingRelations);
+    const [stub, body] = renderStub(title, incomingLinks, incomingRelations);
+    // A graph node carries links and relations only: what the page itself
+    // declares (its reservation, owner and own keys) is not the graph's to
+    // drop when it is overwritten either.
+    if (exists) {
+      try {
+        overwritePage(path, stub, body);
+        result.overwritten.push(node.path);
+      } catch (err) {
+        if (!(err instanceof FrontmatterEditError)) throw err;
+        result.rejected.push(node.path);
+        result.unreadablePages.push({
+          path: node.path,
+          reason: `${err.message}, so it was left as it is`,
+        });
+      }
+      continue;
+    }
     mkdirSync(dirname(path), { recursive: true });
-    writeFrontmatterAtomic(path, meta, body, { overwrite: true, vaultForRelativePath: vault });
-
-    if (!exists) result.created.push(node.path);
-    else result.overwritten.push(node.path);
+    writeFrontmatterAtomic(path, ...relationsAsLinks(stub, body, () => true), {
+      overwrite: true,
+      vaultForRelativePath: vault,
+    });
+    result.created.push(node.path);
   }
 
   return result;

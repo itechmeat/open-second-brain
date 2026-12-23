@@ -48,8 +48,11 @@ import {
 import { noVaultRoot } from "../runtime/platform-dirs.ts";
 import type { FrontmatterMap } from "../types.ts";
 import {
+  keepHeldFields,
+  keepHeldFieldsInText,
   parseFrontmatter,
   parseFrontmatterText,
+  readPageToReplace,
   writeFrontmatterAtomic,
   type WriteFrontmatterAtomicOptions,
 } from "../vault.ts";
@@ -219,6 +222,18 @@ export function parseLanePage(vault: string, path: string): readonly [Frontmatte
   if (!heldInStore(vault, path)) return parseFrontmatter(path);
   const value = storeEntry(vault, path);
   return value === null ? [{}, ""] : [fieldsCopy(value), value.text];
+}
+
+/**
+ * {@link parseLanePage} for a writer about to replace the page whole: a
+ * page that is not there is empty, and one that is there and cannot be read
+ * throws (`readPageToReplace`), so its reservation and text are not lost.
+ */
+export function readLanePageToReplace(
+  vault: string,
+  path: string,
+): readonly [FrontmatterMap, string] {
+  return heldInStore(vault, path) ? parseLanePage(vault, path) : readPageToReplace(path);
 }
 
 /**
@@ -518,6 +533,49 @@ export function writeLaneText(
     }),
   );
   standing.readBackLaneText(vault, path, text);
+}
+
+/**
+ * The fields a writer rendered for the page at `path`, with the ones the
+ * page holds and the writer does not write (`keepHeldFields`). Throws on a
+ * page that is there and cannot be read: what it reserves is unknown. `own`
+ * may depend on what the page holds.
+ */
+export function withHeldFields(
+  vault: string,
+  path: string,
+  rendered: FrontmatterMap,
+  own: ReadonlyArray<string> | ((held: FrontmatterMap) => ReadonlyArray<string>) = [],
+): FrontmatterMap {
+  const [held] = readLanePageToReplace(vault, path);
+  return keepHeldFields(held, rendered, typeof own === "function" ? own(held) : own);
+}
+
+/** {@link withHeldFields} for a page rendered as text; its own lines stay byte for byte. */
+export function textWithHeldFields(
+  vault: string,
+  path: string,
+  text: string,
+  own: ReadonlyArray<string> = [],
+): string {
+  return keepHeldFieldsInText(readLanePageToReplace(vault, path)[0], text, own);
+}
+
+/**
+ * {@link writeLaneText} for a page rendered whole from a parsed record: the
+ * fields the page holds and the writer does not write are kept.
+ */
+export function rewriteLaneText(
+  vault: string,
+  path: string,
+  text: string,
+  opts: {
+    readonly own?: ReadonlyArray<string>;
+    readonly replaces?: LaneEntrySnapshot | null;
+  } = {},
+): void {
+  const { own, ...write } = opts;
+  writeLaneText(vault, path, textWithHeldFields(vault, path, text, own), write);
 }
 
 /**

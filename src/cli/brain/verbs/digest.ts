@@ -1,6 +1,10 @@
 import { defaultConfigPath } from "../../../core/config.ts";
 import { resolveLinkOutputFormat } from "../../../core/config.ts";
-import { captureReportDelta, renderReportDelta } from "../../../core/brain/report-snapshot.ts";
+import {
+  captureReportDelta,
+  renderReportDelta,
+  reportSnapshotsEnabled,
+} from "../../../core/brain/report-snapshot.ts";
 import { isoDate } from "../../../core/brain/time.ts";
 import { MissingOperationError } from "../../../core/paths/index.ts";
 import { renderDigest, type RenderDigestOptions } from "../../../core/delivery/digest.ts";
@@ -86,20 +90,24 @@ export async function cmdBrainDigest(argv: string[]): Promise<number> {
   // Dual-output (t_00eece5d): snapshot the structured JSON digest and
   // report the run-over-run delta when report snapshots are enabled.
   let delta = null;
-  const digestDate = isoDate(untilDate ?? new Date());
-  const jsonContent = flags["json"]
-    ? result.content
-    : renderDigest(vault, { ...opts, format: "json" }, defaultConfigPath()).content;
-  try {
-    delta = captureReportDelta(
-      vault,
-      "digest",
-      digestDate,
-      JSON.parse(jsonContent),
-      config ? { configPath: config } : {},
-    );
-  } catch {
-    // Snapshots are observability, not correctness.
+  // The structured form is a second digest of the same window, so it is
+  // built only for a snapshot that will be written.
+  if (reportSnapshotsEnabled(config)) {
+    const digestDate = isoDate(untilDate ?? new Date());
+    const jsonContent = flags["json"]
+      ? result.content
+      : renderDigest(vault, { ...opts, format: "json" }, defaultConfigPath()).content;
+    try {
+      delta = captureReportDelta(
+        vault,
+        "digest",
+        digestDate,
+        JSON.parse(jsonContent),
+        config ? { configPath: config } : {},
+      );
+    } catch {
+      // Snapshots are observability, not correctness.
+    }
   }
 
   if (flags["json"] && delta !== null) {

@@ -28,6 +28,7 @@ import {
   readMigrationGate,
   StoppedAfterWriteError,
 } from "../../migration-gate.ts";
+import { readClock, savedClockReads } from "../../store/clock-store.ts";
 import { assertStoreContentWrite } from "../../store/content-write-gates.ts";
 import { FREEZE_NEXT_COMMAND, VaultFrozenError } from "../../store/freeze-gate.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
@@ -218,7 +219,8 @@ export type DreamOwnerGate =
  * Look at the role (the owner's device hands a pending request over) and
  * report what this device is. The look is the "catch-up" of the claim
  * settle rule: the gate, the status command and the background
- * maintenance run it. On a stopped brain it only reads: no role is handed
+ * maintenance run it. On a stopped brain, and while a damaged saved clock
+ * refuses every write of this device, it only reads: no role is handed
  * over, and a claim's one catch-up is not spent.
  */
 export function lookAtDreamOwner(
@@ -235,7 +237,7 @@ export function lookAtDreamOwner(
     ...nowOf(options),
   };
   const state = readDreamOwner(store, options.now);
-  if (dreamStopped(options.vault)) {
+  if (dreamStopped(options.vault) || !savedClockReads(store.deviceStateDir, store.device)) {
     return { state, released: null, settled: claimSeen(store, state) };
   }
   const released = releaseIfRequested(store, state, writer);
@@ -427,6 +429,9 @@ export function assertDreamOwnerOn(
   store: StoreHandle,
   options: Parameters<typeof lookAtDreamOwner>[1],
 ): Exclude<DreamOwnerGate, { status: "preview" }> {
+  // The look answers over a damaged clock; a live pass is refused by it here,
+  // before it asks a model or writes a file.
+  readClock(store.deviceStateDir, store.device);
   let look: ReturnType<typeof lookAtDreamOwner>;
   try {
     look = lookAtDreamOwner(store, options);

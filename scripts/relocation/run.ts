@@ -5,6 +5,7 @@
 
 import { buildGraph } from "../boundaries/graph.ts";
 import { classify, dispatchRefusal, freshMoveRefusal, TreeFacts } from "./classify.ts";
+import { runDoorsByLoadPoints } from "./door-load-points.ts";
 import { runDoorsCommand } from "./doors.ts";
 import { readPlan } from "./plan.ts";
 import {
@@ -35,6 +36,7 @@ import {
   type Report,
 } from "./types.ts";
 import { isShimBytes, Workspace } from "./workspace.ts";
+import { applyChanges } from "./apply.ts";
 
 /** What one command was asked to do. */
 export interface RunOptions {
@@ -45,6 +47,8 @@ export interface RunOptions {
   readonly dryRun: boolean;
   readonly fromPaths?: ReadonlyArray<string>;
   readonly withinPaths?: ReadonlyArray<string>;
+  /** Judge a `doors` run by what each load point loads. */
+  readonly byLoadPoints?: boolean;
 }
 
 export interface RunResult {
@@ -235,7 +239,8 @@ function assemble(
 /** Run one command. Never throws for anything a plan or a tree holds. */
 export function runCommand(options: RunOptions): RunResult {
   if (options.command === "doors") {
-    return runDoorsCommand({
+    const run = options.byLoadPoints === true ? runDoorsByLoadPoints : runDoorsCommand;
+    return run({
       root: options.root,
       dryRun: options.dryRun,
       fromPaths: options.fromPaths ?? [],
@@ -278,7 +283,8 @@ export function runCommand(options: RunOptions): RunResult {
   if (refusals.length > 0) return { exitCode: EXIT_REFUSED, report };
   if (options.dryRun || options.command === "check") return { exitCode: EXIT_OK, report };
 
-  outcome.workspace.apply();
+  const stopped = applyChanges(outcome.workspace, report);
+  if (stopped !== null) return stopped;
   if (options.command === "rewrite") {
     const moved = outcome.rows
       .filter((row) => row.state === "moved")

@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import OpenSecondBrain from "../../plugins/opencode/open-second-brain.ts";
-import { detectHookRuntime } from "../../hooks/lib/detect.ts";
+import { detectHookRuntime } from "../../hooks/lib/host-context-ceiling.ts";
 import { decideOrient } from "../../src/core/install/pretool-orient.ts";
 import { decideHostBackup } from "../../src/core/install/pretool-host-backup.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";

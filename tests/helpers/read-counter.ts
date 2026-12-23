@@ -52,12 +52,14 @@ export function readKindOf(path: unknown): ReadKind | null {
 }
 
 let note: ((kind: ReadKind) => void) | undefined;
+let opened: ((path: string) => void) | undefined;
 let installed = false;
 
 function counted<A extends ReadonlyArray<unknown>, R>(
   original: (...args: A) => R,
 ): (...args: A) => R {
   return (...args: A): R => {
+    opened?.(String(args[0]).split("\\").join("/"));
     if (note !== undefined) {
       const kind = readKindOf(args[0]);
       if (kind !== null) note(kind);
@@ -89,6 +91,23 @@ export function installReadCounter(tell: (kind: ReadKind) => void): void {
     });
   }
   note = tell;
+}
+
+/**
+ * How often `run` opened a file whose path ends with `ending`. Every look
+ * at a store opens its `store.json`, so that ending counts the looks.
+ */
+export function countOpens(ending: string, run: () => void): number {
+  installReadCounter(() => {});
+  note = undefined;
+  let count = 0;
+  opened = (path) => void (path.endsWith(ending) && (count += 1));
+  try {
+    run();
+  } finally {
+    opened = undefined;
+  }
+  return count;
 }
 
 /** Count the reads of one run in this process; `counts` is final once `stop` ran. */

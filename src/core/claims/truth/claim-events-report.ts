@@ -12,6 +12,7 @@ import {
   isRuleOnlyInjection,
 } from "../../audit/continuity/operator-rule-receipts.ts";
 import { normalizeEntityName } from "../entities/canonical.ts";
+import type { EntityKeep } from "../entities/index-builder.ts";
 import { listEntities } from "../entities/registry.ts";
 import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "../entities/status-scope.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../graph/transport-reach.ts";
@@ -32,15 +33,19 @@ import type { ClaimEvent } from "./types.ts";
  * scope entities only (the anchoring kernel's status discipline,
  * applied where the registry is read), narrowed to AtomicEntityLike.
  * Shared by the MCP `state` operation and the CLI `brain truth state`
- * subcommand so the two surfaces anchor identically.
+ * subcommand so the two surfaces anchor identically. `keep` leaves out
+ * the entity pages the caller may not read; absent, every one anchors.
  */
-export function statedClaimEntities(vault: string): ReadonlyArray<{
+export function statedClaimEntities(
+  vault: string,
+  keep?: EntityKeep,
+): ReadonlyArray<{
   readonly id: string;
   readonly name: string;
   readonly aliases: ReadonlyArray<string>;
   readonly status: string;
 }> {
-  return listEntities(vault)
+  return listEntities(vault, keep === undefined ? {} : { keep })
     .filter((entity) => entityStatusInScope(entity.status, ENTITY_STATUS_SCOPE.canonical))
     .map(({ id, name, aliases, status }) => ({ id, name, aliases, status }));
 }

@@ -37,12 +37,13 @@
  *     `src/core/install/pretool-host-backup.ts`, `src/core/brain/policy/trust.ts` and
  *     `src/core/reliability/audit.ts`), so a broken or absent core
  *     build cannot turn a failed backup into a failed hook load. The
- *     one sanctioned exception is the two directory-name constants
- *     from the leaf `src/core/brain/path-constants.ts` - names, not
- *     behavior - so the hook-audit root keeps its single spelling
- *     (`tests/hooks/audit-root.test.ts`), and the machine-state resolver
- *     the receipt asks where the audit lives once switched, imported
- *     lazily inside the receipt's own best-effort `try`. The receipt contract -
+ *     sanctioned exceptions are what the receipt alone needs: the two
+ *     directory-name constants of `src/core/brain/path-constants.ts`, so
+ *     the hook-audit root keeps its single spelling
+ *     (`tests/hooks/audit-root.test.ts`), the machine-state resolver that
+ *     says where the audit lives once switched, and the name of the host.
+ *     All are imported lazily inside the receipt's own best-effort `try`,
+ *     so the flag-off path loads none of them. The receipt contract -
  *     actor, pid, before-hash, summary - is pinned against the trust
  *     conventions by tests, not by an import.
  *   - HARD FLOOR, stated honestly: the deny guarantee ends at this
@@ -73,8 +74,6 @@ import {
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, normalize, resolve } from "node:path";
 
-import { DERIVED_STORE_DIR, HOOK_AUDIT_DIR } from "../src/core/brain/path-constants.ts";
-import { detectHookRuntime } from "./lib/detect.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 
 /** Exact file-tool family the hooks.json matcher registers. */
@@ -385,7 +384,7 @@ async function appendReceipt(
   vault: string | null,
   target: string,
   backup: { backupPath: string; beforeHash: string; bytes: number },
-  actor: string,
+  payload: unknown,
   now: Date,
 ): Promise<void> {
   if (vault === null) return;
@@ -394,7 +393,16 @@ async function appendReceipt(
     // Imported here, inside the best-effort receipt, never at load: a
     // broken core build then costs the receipt, never the backup or the
     // deny (STDLIB-ONLY above), and the flag-off path loads nothing.
-    const { machineStatePath } = await import("../src/core/state/machine-state.ts");
+    const [
+      { machineStatePath },
+      { DERIVED_STORE_DIR, HOOK_AUDIT_DIR },
+      { detectHookRuntimeOnDemand },
+    ] = await Promise.all([
+      import("../src/core/state/machine-state.ts"),
+      import("../src/core/brain/path-constants.ts"),
+      import("./lib/detect.ts"),
+    ]);
+    const actor = `hook:${await detectHookRuntimeOnDemand(payload)}`;
     const dir = machineStatePath(vault, DERIVED_STORE_DIR, HOOK_AUDIT_DIR);
     mkdirSync(dir, { recursive: true });
     const record = {
@@ -482,13 +490,7 @@ async function main(): Promise<void> {
         const backup = executeBackup(target, now);
         if (backup.kind === "allow-no-source") continue; // nothing to protect: silent allow
         // Never rejects: every failure inside it is swallowed.
-        await appendReceipt(
-          resolveVaultPath(),
-          target,
-          backup,
-          `hook:${detectHookRuntime(raw)}`,
-          now,
-        );
+        await appendReceipt(resolveVaultPath(), target, backup, raw, now);
         // Silent success: the call proceeds through the normal permission
         // flow; the backup already happened. An explicit allow here would
         // pre-approve the very write this hook guards.

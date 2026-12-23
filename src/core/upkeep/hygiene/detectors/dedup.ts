@@ -25,6 +25,7 @@ import type {
 import { providerProducesVectors } from "../../../egress/provider-vectors.ts";
 import { join } from "node:path";
 
+import { vaultRelative } from "../../../path-safety.ts";
 import { brainDirs } from "../../../brain/paths.ts";
 import type { BrainPreference } from "../../../brain/types.ts";
 import { hygieneFindingId } from "./id.ts";
@@ -287,7 +288,14 @@ export function detectDedup(
   opts: DedupDetectorOptions = {},
 ): ReadonlyArray<HygieneFinding> {
   const threshold = opts.lexicalThreshold ?? DEDUP_LEXICAL_THRESHOLD;
-  const candidates = ctx.operations.findMergeCandidates(vault, { threshold, limit: 50 });
+  const visible = ctx.visible;
+  const candidates = ctx.operations.findMergeCandidates(vault, {
+    threshold,
+    limit: 50,
+    ...(visible !== undefined
+      ? { keep: (path: string) => visible(vaultRelative(path, vault)) }
+      : {}),
+  });
   return Object.freeze(
     candidates.map((pair) =>
       Object.freeze({

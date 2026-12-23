@@ -12,21 +12,22 @@
  * evaluate the body for every invocation, `--version` included.
  *
  * What is imported statically here is evaluated by every `o2b` invocation
- * and stays light: the flag parser, the usage and help renderers, the
- * `--json` envelope, the version verb, the origin channel and the stdout
- * guard, a few milliseconds each. A module that costs more is imported
- * where its one command needs it. `tests/cli/entry-lazy.test.ts` pins that
- * `--version`, `--help` and `version` load neither the body nor the brain
- * dispatcher nor the MCP server.
+ * and stays light: the flag parser, the `--json` envelope, the version
+ * verb, the origin channel and the stdout guard. A module that costs more
+ * is imported where its one command needs it: the usage and help
+ * renderers read the command manifest, which loads one registration file
+ * per module, so the two arms that print help import them.
+ * `tests/cli/entry-lazy.test.ts` pins that `--version`, `--help` and
+ * `version` load neither the body nor the brain dispatcher nor the MCP
+ * server.
  */
 
 import { CliError } from "./argparse.ts";
 import { exitWhenFlushed, installStdoutEpipeGuard, isEpipeError } from "./stdout-guard.ts";
 import { ORIGIN_CHANNEL, setOriginChannel, type OriginChannel } from "../core/origin-channel.ts";
-import { renderHelp, renderUsage } from "./help-render.ts";
 import { ownsInternalJson, wantsJsonFlag, withJsonFallback } from "./json-helpers.ts";
 import { ROOT_VERSION_FLAG_TOKEN, cmdVersion } from "./version.ts";
-import { ROOT_VERSION_FLAG } from "./command-manifest.ts";
+import { ROOT_VERSION_FLAG } from "./registrations/compose.ts";
 
 /** The command that hands this process over to the MCP transport. */
 const MCP_COMMAND = "mcp";
@@ -94,11 +95,11 @@ export async function main(argv: ReadonlyArray<string>): Promise<number> {
     // No command named: the terse banner, not the complete index. The
     // index is two hundred lines and would bury the fact that nothing
     // was asked for; the banner names where the index is.
-    process.stdout.write(renderUsage());
+    process.stdout.write((await import("./help-render.ts")).renderUsage());
     return 2;
   }
   if (argv[0] === "-h" || argv[0] === "--help") {
-    process.stdout.write(renderHelp());
+    process.stdout.write((await import("./help-render.ts")).renderHelp());
     return 0;
   }
   // The synonym of `o2b version`, REWRITTEN to the verb rather than

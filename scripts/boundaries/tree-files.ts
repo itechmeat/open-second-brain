@@ -36,13 +36,18 @@ export function listTreeFiles(root: string): string[] {
   return files.toSorted();
 }
 
-/** Every `.ts` file below each given top directory of `root` that is a directory and no symbolic link, `node_modules` skipped. */
-export function listImporterFiles(root: string, roots: ReadonlyArray<string>): string[] {
+/** Every file below each given top directory of `root` that is a directory and no symbolic link, `node_modules` skipped. */
+export function listFilesBelow(root: string, roots: ReadonlyArray<string>): string[] {
   const files: string[] = [];
   for (const top of roots) {
     const stats = lstatSync(join(root, top), { throwIfNoEntry: false });
     if (stats?.isDirectory() !== true) continue;
     walk(root, top, SKIPPED_IMPORTER_DIRECTORIES, files);
   }
-  return files.filter((path) => path.endsWith(SOURCE_SUFFIX)).toSorted();
+  return files.toSorted();
+}
+
+/** The files of `listFilesBelow` that end in `.ts`. */
+export function listImporterFiles(root: string, roots: ReadonlyArray<string>): string[] {
+  return listFilesBelow(root, roots).filter((path) => path.endsWith(SOURCE_SUFFIX));
 }

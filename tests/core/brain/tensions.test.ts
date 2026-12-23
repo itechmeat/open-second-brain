@@ -1,7 +1,16 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 
 import type { NoteContradictionFinding } from "../../../src/core/paths/index.ts";
 import { parseLogDay } from "../../../src/core/brain/log.ts";
@@ -25,8 +34,13 @@ import {
   REMOTE_DENY_VISIBILITY_TOKEN as RESERVED,
   strictestVisibility,
 } from "../../../src/core/graph/visibility.ts";
+import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
+import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { isPathReadableAtReach } from "../../../src/core/sources/provenance/reach-read.ts";
+import { readLanePage, writeLanePage } from "../../../src/core/store/lane-pages.ts";
+import { makeLaneEnv } from "../lanes/fixtures/lane-env.ts";
 
 let vault: string;
 
@@ -242,3 +256,89 @@ describe("strictestVisibility", () => {
     expect(strictestVisibility(["team"], ["qa"])).toEqual([RESERVED]);
   });
 });
+
+describe.each(["legacy", "store"] as const)("a tension page a person marked (%s)", (mode) => {
+  test("keeps its marks when it is seen again and when it is confirmed", () => {
+    const lane = makeLaneEnv(mode);
+    try {
+      const { path } = persistTension(lane.vault, finding(), { resolveAgentName }).record;
+      const page = readLanePage(lane.vault, path)!;
+      const held = { visibility: [RESERVED], owner: "someone", house_key: "kept" };
+      writeLanePage(lane.vault, path, { ...page.frontmatter, ...held }, page.body, {
+        overwrite: true,
+      });
+      const slug = basename(path, ".md").replace("tension-", "");
+      for (const change of [
+        () => persistTension(lane.vault, finding(), { resolveAgentName }),
+        () => confirmTension(lane.vault, slug, { resolveAgentName }),
+      ]) {
+        change();
+        expect(readLanePage(lane.vault, path)!.frontmatter).toMatchObject(held);
+        expect(
+          isPathReadableAtReach(
+            lane.vault,
+            relative(lane.vault, path),
+            TRANSPORT_REACH.remote,
+            new Map(),
+          ),
+        ).toBe(false);
+      }
+    } finally {
+      lane.cleanup();
+    }
+  });
+});
+
+describe("a tension page that is there and does not read as a tension", () => {
+  test.skipIf(CHMOD_CANNOT_DENY)("one that cannot be read is left as it is", () => {
+    const { path } = persistTension(vault, finding(), { resolveAgentName }).record;
+    const before = readFileSync(path, "utf8");
+    chmodSync(path, 0o000);
+    try {
+      expect(() => persistTension(vault, finding(), { resolveAgentName })).toThrow();
+    } finally {
+      chmodSync(path, 0o600);
+    }
+    expect(readFileSync(path, "utf8")).toBe(before);
+  });
+
+  test("one whose type was changed by hand keeps what a person added", () => {
+    const { path } = persistTension(vault, finding(), { resolveAgentName }).record;
+    writeFileSync(
+      path,
+      readFileSync(path, "utf8").replace(
+        `type: ${TENSION_TYPE}\n`,
+        "type: other\nvisibility: private\nhouse_key: kept\n",
+      ),
+    );
+    const again = persistTension(vault, finding(), { resolveAgentName });
+    expect(again.record.visibility).toEqual([RESERVED]);
+    const text = readFileSync(path, "utf8");
+    expect(text).toContain(`type: ${TENSION_TYPE}\n`);
+    expect(text).toContain("house_key: kept");
+    expect(
+      isPathReadableAtReach(vault, relative(vault, path), TRANSPORT_REACH.remote, new Map()),
+    ).toBe(false);
+  });
+});
+
+test.skipIf(CHMOD_CANNOT_DENY)(
+  "a pass over a page that cannot be read says which one and writes nothing",
+  () => {
+    const { path, slug } = persistTension(vault, finding(), { resolveAgentName }).record;
+    const notes = [
+      { id: "aa-wrap", text: "Always wrap lines at eighty columns." },
+      { id: "ab-wrap", text: "Never wrap lines at eighty columns." },
+      ...TABS,
+    ];
+    chmodSync(path, 0o000);
+    try {
+      expect(() => detectTensions(vault, notes, { resolveAgentName, jaccard: 0.3 })).toThrow(
+        TensionError,
+      );
+    } finally {
+      chmodSync(path, 0o600);
+    }
+    expect(readdirSync(dirname(path))).toEqual([`tension-${slug}.md`]);
+  },
+);

@@ -162,7 +162,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: ["brain", "apply-markers", "--path", "Notes", "--json"],
     answer: { ok: true, apply: false, applied: 0 },
     opens: true,
-    pin: 398,
+    pin: 397,
     base: 429,
   },
   {

@@ -407,6 +407,20 @@ export interface CacheProbeInput {
   readonly sessionFocus: SearchSessionFocus | null;
   readonly tuned: TunedParameters | null;
   readonly planHash: string;
+  /**
+   * The entities a caller below local reach may not see, by id; absent at
+   * local reach. A reason names an entity, not a page, so the admission of
+   * a hit by the pages it names does not see one reserved after caching.
+   */
+  readonly reservedEntities?: () => ReadonlyArray<string>;
+}
+
+/**
+ * The key segment for the reserved entities: empty when there are none, so
+ * those keys and every local key keep their layout.
+ */
+function reservedEntitiesSuffix(ids: ReadonlyArray<string>): string {
+  return ids.length === 0 ? "" : `|ent:${sha256Hex(canonicalJson(ids.toSorted()))}`;
 }
 
 /**
@@ -461,7 +475,7 @@ export function probeQueryCache(input: CacheProbeInput): CacheProbe {
       planHash,
       // The iterative fields join the suffix only when the mode is on,
       // so off-mode keys (and every pre-wave row) stay byte-identical.
-      `${configFingerprint(config)}|lw:${lwFp}|act:${actFp}|tune:${tuneFp}|reinf:${reinfFp}|src:${srcSet}${iterativeModeOn(config, opts) ? iterativeCacheSuffix(config, opts) : ""}`,
+      `${configFingerprint(config)}|lw:${lwFp}|act:${actFp}|tune:${tuneFp}|reinf:${reinfFp}|src:${srcSet}${iterativeModeOn(config, opts) ? iterativeCacheSuffix(config, opts) : ""}${reservedEntitiesSuffix(input.reservedEntities?.() ?? [])}`,
     );
     const hit = getCachedOutcome(store, key, generation, ttlMs, Date.now());
     return { slot: { key, generation, ttlMs }, hit };

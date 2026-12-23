@@ -24,6 +24,7 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 
 import {
+  keepHeldFieldsInText,
   claimedTitleSlot,
   identitySuffixedStemsOf,
   IDENTITY_SUFFIX_HEX_LENGTH,
@@ -54,6 +55,7 @@ import {
   readLaneBase,
   readLaneFile,
   removeLanePage,
+  rewriteLaneText,
   writeLaneText,
 } from "../store/lane-pages.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
@@ -145,6 +147,8 @@ export interface AddObligationInput {
    * slot a page occupies.
    */
   readonly slot?: string;
+  /** The reservation of the record the obligation comes from. */
+  readonly visibility?: ReadonlyArray<string>;
 }
 
 /**
@@ -458,7 +462,14 @@ export function addObligation(vault: string, input: AddObligationInput): Obligat
         `obligation already exists: ${found.slug} (remove it first to recreate)`,
       );
     }
-    writeLaneText(vault, path, render(page));
+    const visibility = input.visibility ?? [];
+    writeLaneText(
+      vault,
+      path,
+      visibility.length > 0
+        ? keepHeldFieldsInText({ visibility: [...visibility] }, render(page))
+        : render(page),
+    );
   } finally {
     handle.release();
   }
@@ -605,7 +616,7 @@ export function completeObligation(vault: string, input: CompleteObligationInput
       completions: Object.freeze([date, ...prior.completions]),
       notes: prior.notes,
     };
-    writeLaneText(vault, prior.path, render(page), { replaces: base });
+    rewriteLaneText(vault, prior.path, render(page), { replaces: base });
     return Object.freeze({ ...page, path: prior.path });
   } finally {
     handle.release();

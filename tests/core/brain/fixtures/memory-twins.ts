@@ -52,6 +52,8 @@ import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { makeTestDreamWindow } from "../../../helpers/dream-window.ts";
 import { switchDevice as switchDeviceAt } from "../store-only/fixtures.ts";
 
+export { applyDreamPlan, emptyPlan };
+
 /** Which machine a single-machine fixture ({@link withMemoryFixture}) builds. */
 export type MemoryMode = "legacy" | "switched";
 

@@ -426,7 +426,7 @@ function citationMarks(text: string): ReadonlyArray<CitationMark> {
  * Vault-absolute path of a cited note, or `null` when the reference
  * escapes the vault. Exists-checking is the caller's concern.
  */
-function resolveNotePath(vault: string, relativePath: string): string | null {
+function resolveNotePath(vault: string, relativePath: string, configPath?: string): string | null {
   // The two digests the session start emitted: on a vault switched to the
   // store they are not vault files but the device-local cache the session
   // start read (rendered there, not again here), so the ledger's
@@ -434,7 +434,7 @@ function resolveNotePath(vault: string, relativePath: string): string | null {
   const digest = DIGEST_LEDGER_PATHS.get(relativePath);
   if (digest !== undefined) {
     try {
-      return compiledDigestPath(vault, digest);
+      return compiledDigestPath(vault, digest, configPath);
     } catch {
       return null;
     }
@@ -450,7 +450,7 @@ function resolveNotePath(vault: string, relativePath: string): string | null {
   // delivered is judged against its delivered text, `evidenceFor`): a
   // legacy file still on disk there is a stale copy, never evidence of
   // what the context carried.
-  if (insideBrain(vault, absolute) && lanePagesInStore(vault)) return null;
+  if (insideBrain(vault, absolute) && lanePagesInStore(vault, configPath)) return null;
   return absolute;
 }
 
@@ -476,7 +476,8 @@ const DIGEST_LEDGER_PATHS: ReadonlyMap<string, "active" | "lessons"> = new Map([
  * session received, complete, whatever the page reads now. Without that
  * text a `Brain/` page of a vault switched to the store is `unavailable`:
  * the store page now may not be the version the session saw, and the hook
- * does not fold the store for it.
+ * does not fold the store for it. `configPath` is the machine config the
+ * hook found its vault by: the digests lie in the brain it names.
  */
 export function evidenceFor(
   vault: string,
@@ -486,6 +487,7 @@ export function evidenceFor(
     string,
     { readonly text: string; readonly truncated: boolean }
   > = new Map(),
+  configPath?: string,
 ): AnswerQuoteEvidence {
   const sent = delivered.get(mark.path);
   if (sent !== undefined) {
@@ -494,7 +496,7 @@ export function evidenceFor(
     if (mark.startLine !== undefined || mark.endLine !== undefined) return { kind: "unavailable" };
     return { kind: "text", text: sent.text, truncated: sent.truncated };
   }
-  const absolute = resolveNotePath(vault, mark.path);
+  const absolute = resolveNotePath(vault, mark.path, configPath);
   if (absolute === null || !existsSync(absolute)) {
     return { kind: "unavailable" };
   }
@@ -809,6 +811,7 @@ function checkSpan(
   vault: string,
   deadline: number,
   delivered: ReadonlyMap<string, { readonly text: string; readonly truncated: boolean }>,
+  configPath: string | undefined,
 ): SpanOutcome {
   // The cited note: the nearest mark before the span, else the first one
   // after it. A mark inside the span is span content, never a citation.
@@ -818,7 +821,7 @@ function checkSpan(
     const mark = before.length > 0 ? before[before.length - 1]! : after[0]!;
     const { outcomes } = checkAnswerQuotes({
       spans: [span.inner],
-      evidence: evidenceFor(vault, mark, ANSWER_QUOTE_NOTE_MAX_BYTES, delivered),
+      evidence: evidenceFor(vault, mark, ANSWER_QUOTE_NOTE_MAX_BYTES, delivered, configPath),
     });
     // The span was MEASURED against the cited note's evidence, so every
     // ledger candidate naming the cited note records the outcome -
@@ -910,7 +913,7 @@ function checkSpan(
       ...(candidate.startLine !== undefined ? { startLine: candidate.startLine } : {}),
       ...(candidate.endLine !== undefined ? { endLine: candidate.endLine } : {}),
     };
-    let evidence = evidenceFor(vault, mark, ANSWER_QUOTE_NOTE_MAX_BYTES, delivered);
+    let evidence = evidenceFor(vault, mark, ANSWER_QUOTE_NOTE_MAX_BYTES, delivered, configPath);
     // The injection delivered only a prefix of this note: evidence is the
     // delivered prefix, whatever the file holds today. A miss under
     // clipped evidence is `source-truncated`, never a readable miss - a
@@ -1118,7 +1121,7 @@ async function main(): Promise<void> {
   // durable write happens here, in the synchronous hook, and only the text
   // goes to the async `stop-advisory-deliver` hook - which a `claude -p`
   // teardown may kill without losing a record.
-  const handsOver = stopAdvisoryHandsOver(payload);
+  const handsOver = await stopAdvisoryHandsOver(payload);
   let text: string | null = null;
   try {
     text = checkTurn(payload, handsOver);
@@ -1235,7 +1238,15 @@ function checkTurn(payload: HookPayloadBase, deferred: boolean): string | null {
         open: span.open,
         close: span.close,
       };
-      const outcome = checkSpan(quoted, marks, candidates, vault, deadline, delivered);
+      const outcome = checkSpan(
+        quoted,
+        marks,
+        candidates,
+        vault,
+        deadline,
+        delivered,
+        target.config?.path,
+      );
       presenceOutcomes.push(...outcome.candidateOutcomes);
       if (outcome.verdict !== ANSWER_QUOTE_VERDICT.verified) {
         // Attribution: the phases whose candidates decided this miss. A

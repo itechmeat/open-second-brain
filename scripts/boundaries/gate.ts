@@ -14,6 +14,16 @@ import { dirname, join } from "node:path";
 
 import type { BaseSnapshot } from "./base.ts";
 import { collectBreaches } from "./breaches.ts";
+import {
+  callerDefects,
+  callerFindings,
+  callersUnreadable,
+  readCallerLists,
+  UPDATE,
+  updatedCallers,
+  type CallersInputs,
+} from "./caller-lists.ts";
+import { analyseCallers, CallerFactsCollector, outsideErrors } from "./callers.ts";
 import { CATALOGUE_PATH, readCatalogue, type Catalogue } from "./catalogue.ts";
 import { cutsFindings, readCuts, updatedCuts, type CutsInputs } from "./cuts.ts";
 import { analyseDeclared, declaredSuccession, type DeclaredAnalysis } from "./declared.ts";
@@ -30,6 +40,7 @@ import {
 import { buildGraph, type BuildGraphOptions } from "./graph.ts";
 import { plannedModules, proposals } from "./planned.ts";
 import {
+  CALLERS_FLAT_LINE,
   CUTS_LINE,
   isPermanentLine,
   lineOfEntry,
@@ -39,6 +50,7 @@ import {
 } from "./recording.ts";
 import { SourceFactsCollector } from "./source-facts.ts";
 import {
+  CALLERS_DIR,
   CUTS_PATH,
   joinLines,
   parseStore,
@@ -61,6 +73,7 @@ import {
   isMissingDirectoryError,
   type Breach,
   type BoundaryPolicy,
+  type GraphError,
   type ModuleGraph,
 } from "./types.ts";
 
@@ -108,6 +121,13 @@ export interface GateInputs {
   readonly requiredLines: ReadonlySet<string>;
   /** The cut list and the proposals; `null` when the catalogue cannot be read. */
   readonly cuts: CutsInputs | null;
+  /** What the callers take and their lists; `null` when the catalogue cannot be read. */
+  readonly callers: CallersInputs | null;
+  /**
+   * The import errors of the hooks and plugins. Kept apart from those of the
+   * graph: the gate and the report refuse them, a measurement does not.
+   */
+  readonly callerErrors: ReadonlyArray<GraphError>;
   /** The move mapping of `--plan`: a moved path succeeds only its mapped destination. */
   readonly plan: ReadonlyMap<string, string> | null;
 }
@@ -123,13 +143,15 @@ export function gateInputs(
   plan: ReadonlyMap<string, string> | null = null,
 ): GateInputs {
   const collector = new SourceFactsCollector();
+  const callerFacts = new CallerFactsCollector();
+  const read = readCatalogue(root);
   const graph = buildGraph(root, {
     visit: (path, sourceFile, text) => {
       collector.visit(path, sourceFile, text);
+      callerFacts.visit(path, sourceFile);
       visit?.(path, sourceFile, text);
     },
   });
-  const read = readCatalogue(root);
   const catalogue = "catalogue" in read ? read.catalogue : null;
   const baseStore = base === null ? null : parseStore(base.files);
   const planned = catalogue === null ? null : plannedModules(graph, catalogue);
@@ -166,12 +188,15 @@ export function gateInputs(
     requiredLines: new Set([
       ...ENFORCED_RULES.map(ruleLine),
       CUTS_LINE,
+      CALLERS_FLAT_LINE,
       ...(declared?.lines ?? []),
     ]),
     cuts: null,
+    callers: null,
+    callerErrors: outsideErrors(root, graph, callerFacts),
     plan,
   };
-  if (planned === null) return partial;
+  if (planned === null || declared === null) return partial;
   return {
     ...partial,
     cuts: {
@@ -183,6 +208,20 @@ export function gateInputs(
           ? null
           : { cuts: readCuts(baseStore), lines: new Set(baseStore.recorded.lines) },
       succession: successionOf(partial),
+    },
+    callers: {
+      analysis: analyseCallers(root, graph, callerFacts, {
+        declared: new Set(declared.modules.map((module) => module.name)),
+        shims: declared.shims,
+        records: declared.records,
+        moduleOf: planned.moduleOf,
+      }),
+      tree: readCallerLists(store),
+      inventory: partial.inventory,
+      base:
+        base === null || baseStore === null
+          ? null
+          : { ...readCallerLists(baseStore), inventory: base.inventory },
     },
   };
 }
@@ -201,13 +240,20 @@ function obsoleteLines(inputs: GateInputs): string[] {
   );
 }
 
+/** What a finding on an import error of a hook or a plugin says to do. */
+const CALLER_ERROR_REMEDY = "; write the path of a file of the repository, with its extension";
+
 function errorFindings(inputs: GateInputs): Finding[] {
-  const findings: Finding[] = inputs.graph.errors.map((error) => ({
+  const finding = (error: GraphError, remedy = ""): Finding => ({
     class: "error",
     rule: null,
     path: error.file,
-    detail: `${error.code} ${error.detail}`,
-  }));
+    detail: `${error.code} ${error.detail}${remedy}`,
+  });
+  const findings: Finding[] = [
+    ...inputs.graph.errors.map((error) => finding(error)),
+    ...inputs.callerErrors.map((error) => finding(error, CALLER_ERROR_REMEDY)),
+  ];
   if (inputs.catalogueError !== null) {
     findings.push({
       class: "error",
@@ -219,6 +265,11 @@ function errorFindings(inputs: GateInputs): Finding[] {
   return findings;
 }
 
+/** The next step a finding on the recording line of rule D7 names. */
+function lineRemedy(line: string): string {
+  return line === CALLERS_FLAT_LINE ? `; ${UPDATE}` : "";
+}
+
 function malformedFindings(store: BoundariesStore): Finding[] {
   const findings: Finding[] = [];
   const malformed = (path: string, detail: string): void => {
@@ -228,8 +279,14 @@ function malformedFindings(store: BoundariesStore): Finding[] {
   for (const file of store.baselineFiles) {
     for (const defect of file.defects) malformed(file.path, defect);
   }
-  for (const path of store.unknownFiles) malformed(path, "is no file of boundaries/");
-  for (const path of store.unsupportedPaths) malformed(path, UNSUPPORTED_ENTRY_DEFECT);
+  const remedy = (path: string): string =>
+    path.startsWith(`${CALLERS_DIR}/`) ? "; remove it" : "";
+  for (const path of store.unknownFiles) {
+    malformed(path, `is no file of boundaries/${remedy(path)}`);
+  }
+  for (const path of store.unsupportedPaths) {
+    malformed(path, `${UNSUPPORTED_ENTRY_DEFECT}${remedy(path)}`);
+  }
   return findings;
 }
 
@@ -312,6 +369,7 @@ export function checkFindings(inputs: GateInputs): Finding[] {
     ...malformedFindings(inputs.store),
     ...(inputs.declared?.findings ?? []),
     ...(inputs.cuts === null ? [] : cutsFindings(inputs.cuts)),
+    ...(inputs.callers === null ? [] : callerFindings(inputs.callers)),
   ];
   const treeLines = new Set(inputs.store.recorded.lines);
 
@@ -329,7 +387,7 @@ export function checkFindings(inputs: GateInputs): Finding[] {
         class: "unrecorded",
         rule: ruleOfRecordedLine(line),
         path: RECORDED_PATH,
-        detail: `no line "${line}"`,
+        detail: `no line "${line}"${lineRemedy(line)}`,
       });
     }
   }
@@ -379,7 +437,7 @@ function grownFindings(inputs: GateInputs, entries: ReadonlyMap<string, Breach>)
         class: "grown",
         rule: ruleOfRecordedLine(line),
         path: RECORDED_PATH,
-        detail: `the base holds the line "${line}"`,
+        detail: `the base holds the line "${line}"${lineRemedy(line)}`,
       });
     }
   }
@@ -505,11 +563,13 @@ export function writeFiles(
       changed += 1;
     }
   }
-  try {
-    removeEmptyDirectories(root, BASELINE_DIR.split("/"));
-  } catch (error) {
-    // No baseline directory: nothing to remove. Any other failure stops the write.
-    if (!isMissingDirectoryError(error)) throw error;
+  for (const dir of [BASELINE_DIR, CALLERS_DIR]) {
+    try {
+      removeEmptyDirectories(root, dir.split("/"));
+    } catch (error) {
+      // No such directory: nothing to remove. Any other failure stops the write.
+      if (!isMissingDirectoryError(error)) throw error;
+    }
   }
   for (const [path, text] of files) {
     if (current.get(path) === text) continue;
@@ -525,12 +585,21 @@ export function writeFiles(
 export function refusalFindings(inputs: GateInputs): Finding[] {
   const errors = errorFindings(inputs);
   const cutsUnreadable = inputs.cuts?.tree.unreadable ?? false;
-  if (errors.length === 0 && !storeUnreadable(inputs.store) && !cutsUnreadable) return [];
+  const listsUnreadable = inputs.callers !== null && callersUnreadable(inputs.callers);
+  if (
+    errors.length === 0 &&
+    !storeUnreadable(inputs.store) &&
+    !cutsUnreadable &&
+    !listsUnreadable
+  ) {
+    return [];
+  }
   const cuts = inputs.cuts === null ? [] : cutsFindings(inputs.cuts);
   return sortFindings([
     ...errors,
     ...malformedFindings(inputs.store),
     ...cuts.filter((finding) => finding.class === "malformed"),
+    ...(inputs.callers === null ? [] : callerDefects(inputs.callers)),
   ]);
 }
 
@@ -539,5 +608,8 @@ export function updatedFiles(inputs: GateInputs): Map<string, string> {
   const files = canonicalFiles(updatedBaseline(inputs));
   const cuts = inputs.cuts === null ? null : updatedCuts(inputs.cuts);
   if (cuts !== null) files.set(CUTS_PATH, cuts);
+  if (inputs.callers !== null) {
+    for (const [path, text] of updatedCallers(inputs.callers)) files.set(path, text);
+  }
   return files;
 }

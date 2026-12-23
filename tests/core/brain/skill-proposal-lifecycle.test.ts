@@ -7,11 +7,12 @@
 
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { appendContinuityRecord } from "../../../src/core/audit/continuity/store.ts";
+import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { parseFrontmatter } from "../../../src/core/vault.ts";
 import {
   procedurePath,
@@ -136,5 +137,60 @@ describe("version increments on evolution", () => {
       2,
     );
     expect(Number(frontmatterOf(procedurePath(vault, target!.slug))["version"])).toBe(2);
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)("a procedure that cannot be read stops it before a write", () => {
+    seedAction("prepare_release", 3, "2026-05-20", 10);
+    learnSkillProposals(vault, { now: new Date("2026-06-01T09:00:00Z"), minSupport: 3 });
+    const { slug } = listPendingSkillProposals(vault).find(
+      (p) => p.patternKind === "repeated_action",
+    )!;
+    acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { now: new Date("2026-06-01T10:00:00Z") });
+    const procedure = procedurePath(vault, slug);
+    const before = readFileSync(procedure, "utf8");
+    seedAction("prepare_release", 3, "2026-05-21", 10);
+    const learn = () =>
+      learnSkillProposals(vault, { now: new Date("2026-06-02T09:00:00Z"), minSupport: 3 });
+    chmodSync(procedure, 0o000);
+    try {
+      expect(learn).toThrow(procedure);
+    } finally {
+      chmodSync(procedure, 0o600);
+    }
+    expect(readFileSync(procedure, "utf8")).toBe(before);
+    expect(String(frontmatterOf(skillProposalAcceptedPath(vault, slug))["version"])).toBe("1");
+    learn();
+    expect(String(frontmatterOf(procedure)["version"])).toBe("2");
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)("nor does it write the other skills of the same run", () => {
+    const actions = ["prepare_release", "triage_inbox"];
+    const learn = (day: string) =>
+      learnSkillProposals(vault, { now: new Date(`${day}T09:00:00Z`), minSupport: 3 });
+    actions.forEach((action, i) => seedAction(action, 3, "2026-05-20", 10 + 10 * i));
+    learn("2026-06-01");
+    const slugs = listPendingSkillProposals(vault)
+      .filter((p) => p.patternKind === "repeated_action")
+      .map((p) => p.slug);
+    expect(slugs).toHaveLength(2);
+    for (const slug of slugs) {
+      acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { now: new Date("2026-06-01T10:00:00Z") });
+    }
+    actions.forEach((action, i) => seedAction(action, 3, "2026-05-21", 10 + 10 * i));
+    const versions = () =>
+      slugs.map((slug) => String(frontmatterOf(skillProposalAcceptedPath(vault, slug))["version"]));
+    // Whichever of the two the run reaches first, the other is not evolved alone.
+    for (const slug of slugs) {
+      const procedure = procedurePath(vault, slug);
+      chmodSync(procedure, 0o000);
+      try {
+        expect(() => learn("2026-06-02")).toThrow(procedure);
+      } finally {
+        chmodSync(procedure, 0o600);
+      }
+      expect(versions()).toEqual(["1", "1"]);
+    }
+    learn("2026-06-02");
+    expect(versions()).toEqual(["2", "2"]);
   });
 });

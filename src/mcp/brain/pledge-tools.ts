@@ -26,6 +26,7 @@ import {
   fulfillPledge,
   listPledges,
   pledgeRel,
+  readableWithPledgeSource,
   removePledge,
   showPledge,
   PledgeError,
@@ -46,10 +47,18 @@ import {
 } from "../../core/claims/entities/status-scope.ts";
 import { MCPError } from "../protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../../core/serving/index.ts";
-import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
+import { contextReach, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { coerceStr, coerceStrList, unknownOperationError } from "../coerce.ts";
-import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
+import { entityIdsShown } from "./entity-tools.ts";
+import {
+  readableAtContextReach,
+  readableAtContextReachOrUndefined,
+  type ReadablePredicate,
+  recordedRefShown,
+} from "./reach-readable.ts";
+import { readerRefView } from "../../core/brain/artifact-ref-view.ts";
+import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { vaultRelativeSafe, wrapToolErrors } from "./shared.ts";
 import { isRecord } from "./intake-args.ts";
 import { laneVault, vaultForNoteAction } from "./lane-vault.ts";
@@ -69,7 +78,9 @@ function isPledgeOperation(value: string): value is PledgeOperation {
   return PLEDGE_OPERATION_SET.has(value);
 }
 
-function pageJson(page: PledgePage): Record<string, unknown> {
+type IdShown = (id: string) => boolean;
+
+function pageJson(page: PledgePage, idShown: IdShown): Record<string, unknown> {
   return {
     slug: page.slug,
     title: page.title,
@@ -78,7 +89,7 @@ function pageJson(page: PledgePage): Record<string, unknown> {
     created_at: page.createdAt,
     source: page.source,
     evidence: [...page.evidence],
-    promised_to: [...page.counterparties],
+    promised_to: page.counterparties.filter(idShown),
     fulfilled: page.fulfilled,
     agent: page.agent,
     notes: page.notes,
@@ -89,14 +100,14 @@ function pageJson(page: PledgePage): Record<string, unknown> {
   };
 }
 
-function listItemJson(item: PledgeListItem): Record<string, unknown> {
+function listItemJson(item: PledgeListItem, idShown: IdShown): Record<string, unknown> {
   return {
     slug: item.slug,
     title: item.title,
     due: item.due,
     overdue: item.overdue,
     days_until_due: item.daysUntilDue,
-    promised_to: [...item.counterparties],
+    promised_to: item.counterparties.filter(idShown),
     fulfilled: item.fulfilled,
     source: item.source,
   };
@@ -149,16 +160,33 @@ function assertCanonicalCounterparties(
   }
 }
 
+/**
+ * The reach predicate for the pledge lane: a pledge quotes its source, so
+ * one whose source page was reserved after it was written is withheld with
+ * that page. A source that is gone reserves nothing.
+ */
+export function pledgesReadable(ctx: ServerContext): ReadablePredicate | undefined {
+  const readable = readableAtContextReachOrUndefined(ctx);
+  if (readable === undefined) return undefined;
+  const vault = laneVault(ctx);
+  const belowLocal = contextReach(ctx) !== TRANSPORT_REACH.local;
+  return readableWithPledgeSource(
+    vault,
+    readable,
+    recordedRefShown(vault, readable, readerRefView(vault, readable, belowLocal)),
+  );
+}
+
 /** The agent identity a page is stamped with: the trimmed override or the server's. */
 function agentFor(ctx: ServerContext, override: string | null): string {
   const trimmed = override?.trim() ?? "";
   return trimmed.length > 0 ? trimmed : resolveAgentName(ctx.configPath ?? undefined);
 }
 
-function toolBrainPledge(
+async function toolBrainPledge(
   ctx: ServerContext,
   args: Record<string, unknown>,
-): Record<string, unknown> {
+): Promise<Record<string, unknown>> {
   const operation = coerceStr(args, "operation", true)!;
   // The closed set answers first: an unknown operation is not a missing
   // slug, so no operation-specific argument is coerced before this check.
@@ -173,9 +201,11 @@ function toolBrainPledge(
   // Every lookup below resolves a title or slug at this reach: a withheld
   // page is skipped before it is parsed, so the answer and the slug a
   // refusal names are byte-identical to an absent page's.
-  const readable = readableAtContextReachOrUndefined(ctx);
+  const readable = pledgesReadable(ctx);
   const reach = readable !== undefined ? { readable } : {};
   try {
+    // An entity the caller may not read is not named as a counterparty.
+    const idShown = await entityIdsShown(ctx);
     switch (operation) {
       case "list": {
         const items = listPledges(vault, {
@@ -183,7 +213,7 @@ function toolBrainPledge(
           ...(readable !== undefined ? { readable } : {}),
         });
         const kept = args["overdue"] === true ? items.filter((item) => item.overdue) : items;
-        return { operation, pledges: kept.map(listItemJson) };
+        return { operation, pledges: kept.map((item) => listItemJson(item, idShown)) };
       }
       case "add": {
         const title = coerceStr(args, "title", true)!;
@@ -211,7 +241,7 @@ function toolBrainPledge(
           ...(notes !== null ? { notes } : {}),
           ...(counterparties.length > 0 ? { counterparties } : {}),
         });
-        return { operation, pledge: pageJson(page) };
+        return { operation, pledge: pageJson(page, idShown) };
       }
       case "show":
       case "fulfill":
@@ -220,7 +250,7 @@ function toolBrainPledge(
         if (operation === "show") {
           const page = showPledge(vault, { slug, ...reach });
           if (page === null) return { operation, slug, present: false };
-          return { operation, present: true, pledge: pageJson(page) };
+          return { operation, present: true, pledge: pageJson(page, idShown) };
         }
         if (operation === "fulfill") {
           const date = coerceStr(args, "date", false);
@@ -229,7 +259,7 @@ function toolBrainPledge(
             ...reach,
             ...(date !== null ? { date } : {}),
           });
-          return { operation, pledge: pageJson(page) };
+          return { operation, pledge: pageJson(page, idShown) };
         }
         const removed = removePledge(vault, { slug, ...reach }, defaultConfigSnapshotGate());
         // The archive name steps past every name already taken in archive/,

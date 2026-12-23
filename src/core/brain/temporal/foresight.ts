@@ -10,7 +10,7 @@
  * an empty envelope.
  */
 
-import { listContinuityRecords } from "../../audit/continuity/store.ts";
+import { listContinuityRecords, recordRefsShown } from "../../audit/continuity/store.ts";
 import { listRecurrenceCadences } from "../../commitments/recurrence.ts";
 import { isoDate, isoSecond } from "../time.ts";
 
@@ -58,6 +58,12 @@ export interface BuildForesightOptions {
    * output. Absent means false.
    */
   readonly withholdsPrivate?: boolean;
+  /**
+   * May the caller read what this reference of a captured item names? An
+   * item one of whose sources is refused is left out: its text was taken
+   * from there. Absent, every item is folded.
+   */
+  readonly refShown?: (ref: string) => boolean;
 }
 
 function recurringItems(
@@ -95,7 +101,12 @@ function recurringItems(
   return out.map((x) => x.item);
 }
 
-function extractItems(vault: string, nowMs: number, withholdsPrivate: boolean): ForesightItem[] {
+function extractItems(
+  vault: string,
+  nowMs: number,
+  withholdsPrivate: boolean,
+  refShown: BuildForesightOptions["refShown"],
+): ForesightItem[] {
   const since = isoSecond(new Date(nowMs - FORESIGHT_EXTRACT_LOOKBACK_DAYS * DAY_MS));
   const records = listContinuityRecords(vault, { kind: "pre_compact_extract", since });
   const out: Array<{ item: ForesightItem; createdAt: string }> = [];
@@ -105,6 +116,7 @@ function extractItems(vault: string, nowMs: number, withholdsPrivate: boolean): 
     // record's text is the item title and its refs the sources, and a
     // caller it is withheld from must not receive either.
     if (withholdsPrivate && record.private === true) continue;
+    if (refShown !== undefined && !recordRefsShown(record, refShown)) continue;
     const extractType = record.payload["extract_type"];
     if (extractType !== "commitment" && extractType !== "open_question") continue;
     const text = record.payload["text"];
@@ -139,7 +151,7 @@ export function buildForesight(vault: string, opts: BuildForesightOptions): Fore
   const nowMs = opts.now.getTime();
   const upcoming = [
     ...recurringItems(vault, nowMs, horizonDays, opts.withholdsPrivate === true),
-    ...extractItems(vault, nowMs, opts.withholdsPrivate === true),
+    ...extractItems(vault, nowMs, opts.withholdsPrivate === true, opts.refShown),
   ];
   return Object.freeze({
     version: FORESIGHT_SCHEMA_VERSION,

@@ -34,7 +34,7 @@ import { sanitiseTextField } from "../redactor.ts";
 import { strictestVisibility } from "../graph/visibility.ts";
 import { remoteDenyVisibilityTokens } from "../graph/privacy-markers.ts";
 import type { FrontmatterMap } from "../types.ts";
-import { parseFrontmatter } from "../vault.ts";
+import { HeldPageUnreadableError, keepHeldFieldsInText, parseFrontmatter } from "../vault.ts";
 import {
   detectNoteContradictions,
   type DetectNoteContradictionsOptions,
@@ -54,6 +54,8 @@ import {
   lanePageExists,
   listLaneFiles,
   parseLanePage,
+  readLanePageToReplace,
+  rewriteLaneText,
   writeLaneText,
 } from "../store/lane-pages.ts";
 import { assertLaneWriteAtReach } from "../store/lane-reach-guard.ts";
@@ -349,6 +351,12 @@ function stripId(id: string): string {
 
 // ----- (De)serialization ----------------------------------------------------
 
+/** The keys {@link render} writes only after a transition: a new tension has none. */
+const TENSION_TRANSITION_KEYS: ReadonlyArray<string> = Object.freeze([
+  "status_changed_at",
+  "resolution_reason",
+]);
+
 function render(record: Omit<TensionRecord, "path">): string {
   const lines = [
     "---",
@@ -519,10 +527,14 @@ export function persistTension(
           ? prior.visibility
           : strictestVisibility(opts.visibility, prior.visibility),
     };
-    writeLaneText(vault, prior.path, render(next));
+    rewriteLaneText(vault, prior.path, render(next));
     return { record: Object.freeze({ ...next, path: prior.path }), created: false };
   }
 
+  const path = tensionPath(vault, slug);
+  // Absent holds nothing. A page that is there and is no tension (its `type`
+  // damaged by hand) keeps its fields; one that cannot be read throws.
+  const [held] = readLanePageToReplace(vault, path);
   const record: Omit<TensionRecord, "path"> = {
     slug,
     id: `tension-${slug}`,
@@ -543,16 +555,16 @@ export function persistTension(
     agent,
     quoteA: cleanQuote(quoteLow),
     quoteB: cleanQuote(quoteHigh),
-    visibility: opts.visibility ?? [],
+    visibility: strictestVisibility(opts.visibility ?? [], remoteDenyVisibilityTokens(held)),
   };
 
-  const path = tensionPath(vault, slug);
+  const text = keepHeldFieldsInText(held, render(record), TENSION_TRANSITION_KEYS);
   // One operation, one verdict: the page and its log event go to the
   // partition the page's visibility decides. Once switched there is no
   // page file for the event's `[[tension-...]]` link to be judged by.
-  const placedPrivate = laneTextLandsPrivate(vault, path, render(record));
+  const placedPrivate = laneTextLandsPrivate(vault, path, text);
   withOperationPrivacy(tensionIsPrivate(record) || placedPrivate, () => {
-    writeLaneText(vault, path, render(record));
+    writeLaneText(vault, path, text);
     appendLogEvent(vault, {
       timestamp: stampedAt,
       eventType: BRAIN_LOG_EVENT_KIND.tension,
@@ -591,6 +603,20 @@ export function detectTensions(
     vault,
     findings.map((finding) => tensionPath(vault, tensionSlug(finding))),
   );
+  // Every page is read before the first is written: one that is there and
+  // cannot be read stops the pass with nothing half written.
+  for (const finding of findings) {
+    const slug = tensionSlug(finding);
+    try {
+      readLanePageToReplace(vault, tensionPath(vault, slug));
+    } catch (err) {
+      if (!(err instanceof HeldPageUnreadableError)) throw err;
+      throw new TensionError(
+        `the page of tension ${slug} is there and cannot be read, so nothing was written`,
+        { cause: err },
+      );
+    }
+  }
   const records: TensionRecord[] = [];
   let created = 0;
   let updated = 0;
@@ -767,7 +793,7 @@ function transition(
   // private by its partition alone (written inside a private operation,
   // with no `visibility:`) stays private: its event must not reach shared.
   withOperationPrivacy(tensionIsPrivate(prior) || laneEntryInPrivate(vault, prior.path), () => {
-    writeLaneText(vault, prior.path, render(next));
+    rewriteLaneText(vault, prior.path, render(next));
     appendLogEvent(vault, {
       timestamp: stampedAt,
       eventType: BRAIN_LOG_EVENT_KIND.tension,

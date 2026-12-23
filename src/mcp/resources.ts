@@ -205,7 +205,7 @@ export async function readResource(ctx: ResourceContext, uri: string): Promise<R
       });
     }
     case "status":
-      return readStatus(ctx, uri);
+      return readStatus(ctx, uri, requestView(ctx));
     case "preference":
       return readPreference(ctx, uri, parsed.id, requestView(ctx));
     case "ruleTopic":

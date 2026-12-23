@@ -308,6 +308,7 @@ const DOCTOR_REGISTERED_CODES: ReadonlyArray<string> = [
   "stale-dependency",
   "storage-capacity-critical",
   "storage-capacity-warn",
+  "store-clock-damaged",
   "store-late-writes",
   "store-migration-failed",
   "store-missing",

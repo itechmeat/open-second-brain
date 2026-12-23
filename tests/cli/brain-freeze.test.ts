@@ -142,3 +142,33 @@ test("the text status prints a frozen line either way", async () => {
   expect(frozen.stdout).toContain("frozen: yes");
   expect(frozen.stdout).toContain("migrating");
 });
+
+test("a log entry that cannot be written is named, and neither command reports a failure", async () => {
+  // A file where the log folder belongs: every append of the vault log fails.
+  writeFileSync(join(vault, "Brain", "log"), "in the way", "utf8");
+
+  const frozen = await runCli(["brain", "freeze", "--vault", vault, "--reason", "x"]);
+  expect(frozen.returncode).toBe(0);
+  expect(frozen.stdout).toContain("frozen: set at");
+  expect(frozen.stderr).toContain(
+    "the brain is frozen, but the entry for it is missing in the log",
+  );
+  expect(frozen.stderr).not.toContain("freeze failed");
+  expect(existsSync(marker)).toBe(true);
+
+  const lifted = await runCli(["brain", "unfreeze", "--vault", vault]);
+  expect(lifted.returncode).toBe(0);
+  expect(lifted.stdout).toContain("unfrozen: set at");
+  expect(lifted.stderr).toContain(
+    "the brain is no longer frozen, but the entry for it is missing in the log",
+  );
+  expect(existsSync(marker)).toBe(false);
+
+  const json = ["--vault", vault, "--json"];
+  const on = JSON.parse((await runCli(["brain", "freeze", ...json])).stdout);
+  expect(on).toMatchObject({ ok: true, changed: true, frozen: true });
+  expect(on.log_error).toBeString();
+  const off = JSON.parse((await runCli(["brain", "unfreeze", ...json])).stdout);
+  expect(off).toMatchObject({ ok: true, changed: true, frozen: false });
+  expect(off.log_error).toBeString();
+});

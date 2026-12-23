@@ -1,13 +1,14 @@
 /**
  * What a whole pass of the doctor leaves behind (nothing), and two doctor
- * checks of the store migration (task 2.12): another device's
+ * checks of the store migration (task 2.12): this machine's device-local
+ * state (a damaged saved clock of this device), another device's
  * entries in this machine's device-local state directory (it was synced),
  * and a migration this machine has not run yet. Each reports its case,
  * stays silent otherwise, and writes nothing.
  */
 import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -15,6 +16,8 @@ import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import type { DoctorCheckContext, DoctorFindings } from "../../../src/core/brain/doctor/check.ts";
 import {
   deviceStateCheck,
+  STORE_CLOCK_DAMAGED_CODE,
+  STORE_CLOCK_UNREADABLE_CODE,
   STORE_DEVICE_STATE_FOREIGN_CODE,
 } from "../../../src/core/brain/doctor/device-state-check.ts";
 import {
@@ -137,6 +140,45 @@ function append(
     body: input.body ?? { n: 1 },
   });
 }
+
+describe("the saved clock of this device", () => {
+  function clockOf(store: StoreHandle): string {
+    return join(store.deviceStateDir, "clock", `${store.device}.json`);
+  }
+  const errors = (code: string) => doctor().errors.filter((issue) => issue.code === code);
+
+  test("a damaged one is an error that names the file and the command, and changes nothing", () => {
+    const own = asDevice("dev-a");
+    append(own, { stream: "events", kind: "note" });
+    expect(errors(STORE_CLOCK_DAMAGED_CODE)).toEqual([]);
+    writeFileSync(clockOf(own), "half a clo");
+    const found = errors(STORE_CLOCK_DAMAGED_CODE);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.path).toBe(clockOf(own));
+    expect(found[0]!.message).toContain("o2b store clock restore");
+    expect(readFileSync(clockOf(own), "utf8")).toBe("half a clo");
+  });
+
+  test("one that cannot be read is an error of its own", () => {
+    const own = asDevice("dev-a");
+    append(own, { stream: "events", kind: "note" });
+    rmSync(clockOf(own));
+    mkdirSync(clockOf(own));
+    const found = errors(STORE_CLOCK_UNREADABLE_CODE);
+    expect(found.map((issue) => issue.path)).toEqual([clockOf(own)]);
+    expect(errors(STORE_CLOCK_DAMAGED_CODE)).toEqual([]);
+  });
+
+  test("a missing one, and another device's damaged one, are not reported", () => {
+    const own = asDevice("dev-a");
+    append(own, { stream: "events", kind: "note" });
+    append(asDevice("dev-b"), { stream: "events", kind: "note" });
+    rmSync(clockOf(own));
+    writeFileSync(clockOf(asDevice("dev-b")), "half a clo");
+    expect(errors(STORE_CLOCK_DAMAGED_CODE)).toEqual([]);
+    expect(errors(STORE_CLOCK_UNREADABLE_CODE)).toEqual([]);
+  });
+});
 
 describe("another device's entries in the device-local state", () => {
   test("reports every foreign device id, from clocks and shard locks, and says never to sync it", () => {

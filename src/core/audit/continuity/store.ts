@@ -333,6 +333,16 @@ export function listContinuityRecords(
   return Object.freeze(readAllRecords(vault, filter).filter((record) => matches(record, filter)));
 }
 
+/** Whether every page or record `record` names as a source is shown to the caller. */
+export function recordRefsShown(
+  record: ContinuityRecord,
+  refShown: (ref: string) => boolean,
+): boolean {
+  return record.sourceRefs.every(
+    (ref) => refShown(ref.id) && (ref.path === undefined || refShown(ref.path)),
+  );
+}
+
 export function paginateContinuityRecords(
   vault: string,
   opts: ContinuityPaginationOptions,
@@ -426,9 +436,13 @@ export function continuityRowRecord(
 /**
  * Whether one continuity record belongs in `private`: flagged private, or
  * its text names a page that is private or cannot be judged. The one rule
- * the single-record, batch and migration writers share.
+ * the single-record, batch and migration writers share, and a count below
+ * local reach asks.
  */
-function continuityRecordIsPrivate(record: ContinuityRecord, judge: RowPrivacyJudge): boolean {
+export function continuityRecordIsPrivate(
+  record: ContinuityRecord,
+  judge: RowPrivacyJudge,
+): boolean {
   return record.private === true || judge(record);
 }
 

@@ -33,7 +33,8 @@ import { defaultConfigPath } from "../../core/config.ts";
  * vault file.
  */
 
-import { join, relative, resolve, sep } from "node:path";
+import { lstatSync, readdirSync, realpathSync, statSync, type Stats } from "node:fs";
+import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
 
 import { isOwnerVisible, pageOwner } from "../../core/graph/agent-scope.ts";
 import { remoteDenyVisibilityTokens } from "../../core/graph/privacy-markers.ts";
@@ -47,9 +48,19 @@ import {
   type LanePage,
 } from "../../core/store/lane-pages.ts";
 import { BRAIN_ROOT_REL } from "../../core/brain/path-constants.ts";
-import { storeLaneEntryAt } from "../../core/brain/artifact-ref-resolve.ts";
+import type { ArtifactRef, ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
+import {
+  artifactRefScope,
+  laneRefMatch,
+  resolveArtifactRef,
+  storeLaneEntryAt,
+  withReferenceFold,
+} from "../../core/brain/artifact-ref-resolve.ts";
 import { lanePlaceOf } from "../../core/store/lane-paths.ts";
-import { pathIsInside } from "../../core/path-safety.ts";
+import { landingPath, pathIsInside, posixRel } from "../../core/path-safety.ts";
+import { recordRefs } from "../../core/brain/log-events-at-reach.ts";
+import { RICH_WIKILINK_RE, extractId, stripWikilinkDecoration } from "../../core/brain/wikilink.ts";
+import { memoryRelOf, memorySource } from "../../core/store/read/memory-ids.ts";
 import { resolveOwnerScopeDelivery } from "../../core/rules/preferences-collect.ts";
 import {
   isPathOwnerVisible,
@@ -70,6 +81,382 @@ const READ_EVERYTHING: ReadablePredicate = () => true;
  */
 export function readableAtContextReach(ctx: ServerContext): ReadablePredicate {
   return readableAtContextReachOrUndefined(ctx) ?? READ_EVERYTHING;
+}
+
+/**
+ * {@link readableAtContextReachOrUndefined} asked with the record itself,
+ * by the absolute path it carries, for a reader that filters records
+ * before it resolves or counts them. `vault` is the root those paths sit under.
+ */
+export function pageKeepAtContextReach(
+  ctx: ServerContext,
+  vault: string,
+): ((page: { readonly path: string }) => boolean) | undefined {
+  const readable = readableAtContextReachOrUndefined(ctx);
+  if (readable === undefined) return undefined;
+  return (page) => readable(posixRel(relative(vault, page.path)));
+}
+
+/**
+ * May the reader see what a recorded source names? The one answer for every
+ * lane entry that carries a source: it is shown when each page the source may
+ * stand for ({@link namesOf}) is.
+ *
+ * A file at the path a name spells is judged as that path: read as a
+ * reference, a name that holds `#` or `|` would be cut there. Any other
+ * spelling (an id, a link, a path without `.md`) is judged by `refs`, and a
+ * name of no page reserves nothing. A preference is judged under every id it
+ * answers to and a signal under its own ({@link recordIdsAt}): one retired or
+ * moved to another folder since is not gone.
+ *
+ * What the names of one request are judged by (the state of the store, the
+ * folders, the places links lead to) is worked out once and shared.
+ */
+export function recordedRefShown(
+  vault: string,
+  readable: ReadablePredicate,
+  refs: Pick<ArtifactRefView, "visible">,
+): (ref: string) => boolean {
+  const placesOf = vaultPlaces(vault);
+  const looks = pageLooks(vault);
+  const shownAt = (rel: string): boolean =>
+    (readable(rel) || looks.namesNoPage(rel) || (looks.noFileAt(rel) && refs.visible(rel))) &&
+    recordIdsAt(rel).every(refs.visible);
+  const judge = (name: string): boolean => {
+    const places = placesOf(name);
+    // A path outside the vault names no page of it. One that cannot be
+    // examined may name any page, so only a reader of everything sees it.
+    if (places === null) return true;
+    if (places === undefined) return readable(name);
+    return places.every(shownAt);
+  };
+  const named = remembered((name) => withReferenceFold(() => judge(name)));
+  return remembered((ref) => namesOf(ref).every(named));
+}
+
+/** `judge` asked once for each string. */
+function remembered(judge: (key: string) => boolean): (key: string) => boolean {
+  const answers = new Map<string, boolean>();
+  return (key) => {
+    let answer = answers.get(key);
+    if (answer === undefined) {
+      answer = judge(key);
+      answers.set(key, answer);
+    }
+    return answer;
+  };
+}
+
+/** The id of a signal. */
+const SIGNAL_ID_RE = /^sig-[^/\\]+$/u;
+
+/**
+ * The ids of the memory record a name in the vault is, or of the one its
+ * `Brain/` page holds: a record keeps its id when its page moves.
+ */
+function recordIdsAt(rel: string): ReadonlyArray<ArtifactRef> {
+  const path = posixRel(rel);
+  const inBrain = path.startsWith(`${BRAIN_ROOT_REL}/`);
+  const id = inBrain ? posix.basename(path, ".md") : path.replace(/\.md$/u, "");
+  return SIGNAL_ID_RE.test(id) ? [id] : recordRefs(extractId(id));
+}
+
+/** Where the destination of a Markdown link or image starts. */
+const MARKDOWN_DESTINATION = "](";
+
+/** A destination up to the parenthesis that closes it, those of its name in pairs. */
+const BALANCED_DESTINATION_RE = /^(?:[^()]|\([^()]*\))*/u;
+
+/** The title after a Markdown destination. */
+const LINK_TITLE_RE = /\s(?:["'].*|\([^()]*\)\s*)$/su;
+
+/** The last title alone, after a name that may hold quotes too. */
+const LAST_TITLE_RE = /\s(?:"[^"]*"|'[^']*'|\([^()]*\))\s*$/u;
+
+/** The place in a page a reference points at: `:12`, `:10-20` or `:L10-L20`. */
+const LINE_RANGE_RE = /:L?\d+(?:-L?\d+)?$/u;
+
+/**
+ * Every name of a page a recorded source may stand for: the source as it is
+ * spelled, and all it links to without the brackets, the label and the
+ * heading; each also without its line range or its line and column, with `/`
+ * for `\`, and with `.md`, since a bare name is taken for an id, which a note at
+ * the root of the vault has none of.
+ */
+function namesOf(ref: string): ReadonlyArray<string> {
+  const names = new Set([ref, ...linkTargets(ref.trim())]);
+  // Once for the column, once for the line.
+  for (const name of [...names]) names.add(name.replace(LINE_RANGE_RE, ""));
+  for (const name of [...names]) names.add(name.replace(LINE_RANGE_RE, ""));
+  for (const name of [...names]) names.add(name.replaceAll("\\", "/"));
+  for (const name of [...names].map((spelled) => spelled.replace(/[\\/]$/u, ""))) {
+    if (!name.endsWith(".md")) names.add(`${name}.md`);
+  }
+  return [...names].filter((name) => name === ref || !/^(?:\[\[|\.md$|$)/u.test(name));
+}
+
+/**
+ * All a text links to, and the text itself without its label and heading.
+ * Every link counts, so none hides the page another one names.
+ */
+function linkTargets(ref: string): ReadonlyArray<string> {
+  const [, ...destinations] = ref.split(MARKDOWN_DESTINATION);
+  return [
+    stripWikilinkDecoration(ref),
+    ...Array.from(ref.matchAll(RICH_WIKILINK_RE), (link) => stripWikilinkDecoration(link[1]!)),
+    ...destinations.flatMap(markdownTargets),
+  ];
+}
+
+/**
+ * The readings of the text after `](`: a parenthesis may close the destination
+ * or belong to the name or the title, and an ending may be a title or a name.
+ */
+function markdownTargets(text: string): ReadonlyArray<string> {
+  const angled = /^\s*<([^>]*)>/u.exec(text);
+  const ends = [text.indexOf(")"), text.lastIndexOf(")")].filter((end) => end >= 0);
+  const spelled =
+    angled === null
+      ? [BALANCED_DESTINATION_RE.exec(text)![0], ...ends.map((end) => text.slice(0, end))]
+      : [angled[1]!];
+  return spelled
+    .flatMap((name) => [name, name.replace(LINK_TITLE_RE, ""), name.replace(LAST_TITLE_RE, "")])
+    .map((name) => {
+      // The heading goes before the escapes: an escaped `#` belongs to the name.
+      const heading = name.indexOf("#");
+      return decoded((heading < 0 ? name : name.slice(0, heading)).trim());
+    });
+}
+
+function decoded(target: string): string {
+  try {
+    return decodeURIComponent(target);
+  } catch {
+    return target;
+  }
+}
+
+/** The looks at pages of `vault` that share one view of the store and its folders. */
+interface PageLooks {
+  /**
+   * Whether a name stands for nothing at all: no store record and no file,
+   * neither as it is spelled nor at the page it resolves to (a bare id, a
+   * wikilink, a path without `.md`). The reach rules refuse a path that is
+   * gone, because a page that cannot be read may be reserved; a recorded
+   * source whose note is gone reserves nothing. A name whose record or file
+   * cannot be asked about is not gone.
+   */
+  readonly namesNoPage: (rel: string) => boolean;
+  /**
+   * Whether the path inside the vault holds no file: it is gone or it is a
+   * folder. No for a path that cannot be asked about.
+   */
+  readonly noFileAt: (rel: string) => boolean;
+}
+
+function pageLooks(vault: string): PageLooks {
+  const root = resolve(vault);
+  const scope = artifactRefScope(vault);
+  let source: ReturnType<typeof memorySource> | undefined;
+  /** No file and, where memory lives in the store, no preference or signal record. */
+  const isGone = (rel: string): boolean => {
+    const path = resolve(root, rel);
+    return (
+      pathIsInside(path, root) &&
+      entryAt(path) === undefined &&
+      !isBelowFile(path, root) &&
+      memoryRelOf(scope.entities(), posix.basename(posixRel(rel), ".md")) !== posixRel(rel)
+    );
+  };
+  return {
+    namesNoPage: (rel) => {
+      try {
+        source ??= memorySource(vault);
+        if (source === "none") return false;
+        const lane = laneRefMatch(vault, rel, scope);
+        if (lane.kind !== "none" || !isGone(rel)) return false;
+        const named = resolveArtifactRef(vault, rel, scope, lane);
+        return named === null || isGone(named);
+      } catch {
+        return false;
+      }
+    },
+    noFileAt: (rel) => {
+      try {
+        return entryAt(resolve(root, rel))?.isDirectory() === true || isGone(rel);
+      } catch {
+        return false;
+      }
+    },
+  };
+}
+
+/** The entry at `path`, if any: a name too long for the disk has none. */
+function entryAt(path: string): Stats | undefined {
+  try {
+    return lstatSync(path, { throwIfNoEntry: false });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENAMETOOLONG") return undefined;
+    throw error;
+  }
+}
+
+/**
+ * Whether the nearest entry above `path` in `root` is a file. Asked by a look,
+ * since not every system tells such a path from one that is absent.
+ */
+function isBelowFile(path: string, root: string): boolean {
+  for (
+    let above = dirname(path);
+    above !== root && above !== dirname(above);
+    above = dirname(above)
+  ) {
+    if (!pathIsInside(above, root)) return false;
+    // A link counts as what it leads to.
+    if (entryAt(above) !== undefined) {
+      return statSync(above, { throwIfNoEntry: false })?.isFile() === true;
+    }
+  }
+  return false;
+}
+
+/** A `.` or `..` segment anywhere in a path, or a separator at its end. */
+const LOOSE_PATH_RE = /(?:^|[\\/])\.\.?(?:[\\/]|$)|[\\/]$/u;
+
+/**
+ * The place in the vault a path names, whichever way it is spelled:
+ * absolute, with `.` or `..` segments, or through another name of the vault or
+ * of a folder in it. The answer is `null` for a path outside the vault, such
+ * as a file of a repository, and `undefined` for one that cannot be examined.
+ *
+ * A link inside the vault does not leave it: the page is judged where it is
+ * spelled, as the vault walk sees it. Only what lands in `Brain/`, or in a
+ * folder `Brain/` links to, is named as the `Brain/` page, since the rules
+ * there go by the path. It is judged as it is spelled too, and as each such
+ * folder when several links lead there. A wikilink stays as it is.
+ */
+function vaultPlaces(vault: string): (ref: string) => ReadonlyArray<string> | null | undefined {
+  const root = resolve(vault);
+  const canonical = canonicalPaths();
+  let real: { readonly root: string; readonly brain: ReadonlyArray<BrainFolder> } | undefined;
+  return (ref) => {
+    if (ref === "" || ref.trimStart().startsWith("[[")) return [ref];
+    const path = resolve(root, ref);
+    let spelled: string | null = null;
+    if (pathIsInside(path, root)) {
+      spelled = isAbsolute(ref) || LOOSE_PATH_RE.test(ref) ? relativeTo(root, path) : ref;
+    }
+    try {
+      real ??= { root: canonical(root), brain: brainFolders(root, canonical) };
+      const landed = canonical(path);
+      const folders = real.brain.filter(({ at }) => pathIsInside(landed, at));
+      if (folders.length > 0) {
+        const places = folders.map(({ at, rel }) => posix.join(rel, relativeTo(at, landed)));
+        return spelled === null ? places : [...new Set([spelled, ...places])];
+      }
+      const place = spelled ?? aliasedPlace(path, landed, real.root, canonical);
+      return place === null ? null : [place];
+    } catch {
+      return spelled === null ? undefined : [spelled];
+    }
+  };
+}
+
+/** A folder whose pages are `Brain/` pages: its real path and its name in the vault. */
+interface BrainFolder {
+  readonly at: string;
+  readonly rel: string;
+}
+
+/** The folders `Brain/` links to, then `Brain/` itself. */
+function brainFolders(root: string, canonical: (path: string) => string): BrainFolder[] {
+  const brain = join(root, BRAIN_ROOT_REL);
+  const folders: BrainFolder[] = [];
+  for (const name of linksIn(brain)) {
+    try {
+      folders.push({ at: canonical(join(brain, name)), rel: posix.join(BRAIN_ROOT_REL, name) });
+    } catch {
+      // Where it leads cannot be examined, and neither can a page there.
+    }
+  }
+  return [...folders, { at: canonical(brain), rel: BRAIN_ROOT_REL }];
+}
+
+function linksIn(folder: string): string[] {
+  try {
+    return readdirSync(folder, { withFileTypes: true })
+      .filter((entry) => entry.isSymbolicLink())
+      .map((entry) => entry.name);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
+}
+
+/**
+ * The place in the vault of a path spelled outside it: the first folder on the
+ * way that lands in the vault, and the rest as it is spelled. `null` when none
+ * does. Throws when one of them cannot be examined.
+ */
+function aliasedPlace(
+  path: string,
+  landed: string,
+  realRoot: string,
+  canonical: (path: string) => string,
+): string | null {
+  // No link on the way, so no folder on it lands elsewhere.
+  if (landed === path) return pathIsInside(path, realRoot) ? relativeTo(realRoot, path) : null;
+  const heads = [path];
+  while (dirname(heads[0]!) !== heads[0]) heads.unshift(dirname(heads[0]!));
+  for (const head of heads) {
+    const real = canonical(head);
+    if (pathIsInside(real, realRoot)) {
+      return relativeTo(realRoot, join(real, relative(head, path)));
+    }
+  }
+  return null;
+}
+
+function relativeTo(root: string, path: string): string {
+  return posixRel(relative(root, path)) || ".";
+}
+
+/** Errors of a look that prove nothing is at the path. */
+const NOT_THERE: ReadonlySet<string | undefined> = new Set(["ENOENT", "ENOTDIR", "ENAMETOOLONG"]);
+
+/**
+ * The path a path lands on, spelled as the disk spells it, with the part that
+ * does not exist appended: two spellings of one folder compare as one. Throws
+ * when a part of it cannot be examined, which is not the same as absent. Each
+ * folder is looked at once.
+ */
+function canonicalPaths(): (path: string) => string {
+  const known = new Map<string, string>();
+  const landOn = (path: string): string => {
+    let belowFile = false;
+    try {
+      return realpathSync.native(path);
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      if (!NOT_THERE.has(code)) throw error;
+      belowFile = code === "ENOTDIR";
+    }
+    // A link that leads nowhere is followed to where its target would be.
+    const isLink = !belowFile && entryAt(path)?.isSymbolicLink() === true;
+    const target = isLink ? landingPath(path) : path;
+    if (target !== path) return canonical(target);
+    // The root of a drive that is not there is its own parent.
+    return dirname(path) === path ? path : join(canonical(dirname(path)), basename(path));
+  };
+  const canonical = (path: string): string => {
+    let real = known.get(path);
+    if (real === undefined) {
+      real = landOn(path);
+      known.set(path, real);
+    }
+    return real;
+  };
+  return canonical;
 }
 
 /**

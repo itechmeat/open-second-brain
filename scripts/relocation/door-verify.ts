@@ -164,7 +164,7 @@ export function virtualGraph(
   return { ...graph, files, edges, importerEdges };
 }
 
-function factsWith(
+export function factsWith(
   original: ReadonlyMap<string, SourceFacts>,
   edited: ReadonlyMap<string, string>,
 ): Map<string, SourceFacts> {
@@ -179,7 +179,7 @@ function factsWith(
   return facts;
 }
 
-function findingKey(finding: Finding): string {
+export function findingKey(finding: Finding): string {
   return `${finding.rule ?? ""}\u0000${finding.path}\u0000${finding.target ?? ""}`;
 }
 
@@ -252,7 +252,7 @@ export function sortKept(kept: DoorsKept[]): DoorsKept[] {
   );
 }
 
-function isNewComponent(
+export function isNewComponent(
   component: ReadonlyArray<string>,
   before: ReadonlyArray<ReadonlyArray<string>>,
 ): boolean {
@@ -291,7 +291,7 @@ export interface VerifyResult {
  * explicit-extension imports load the same file before and after a
  * retarget.
  */
-function loadSetsOf(
+export function loadSetsOf(
   graph: ModuleGraph,
   texts: ReadonlyMap<string, string>,
 ): ReturnType<typeof loadListing> {
@@ -312,6 +312,37 @@ function loadSetsOf(
     pushEdges(path, collectImports(parseSource(path, texts.get(path)!)).imports);
   }
   return loadListing(graph, hookFiles, edges);
+}
+
+/** One state of the tree, as the last check of a rewrite reads it. */
+export interface CheckedState {
+  readonly graph: ModuleGraph;
+  readonly texts: ReadonlyMap<string, string>;
+  readonly shims: ShimTargets;
+}
+
+/**
+ * What a finished rewrite must not have added: an import of an entry unit
+ * (rule Y2), and a file that a load point did not load (rule D6). Both
+ * are judged piece by piece before, so an entry here is a fault of the
+ * command.
+ */
+export function addedFaults(before: CheckedState, after: CheckedState): string[] {
+  const faults = ({ graph, shims }: CheckedState): string[] =>
+    directionFaults(graph, { hostPaths: [], shims: new Set(shims.keys()) }).map(
+      (edge) => `new finding Y2 ${edge.from} -> ${edge.to}`,
+    );
+  const known = new Set(faults(before));
+  const added = faults(after).filter((fault) => !known.has(fault));
+  const loadsBefore = loadSetsOf(before.graph, before.texts);
+  for (const [point, { files }] of loadSetsOf(after.graph, after.texts)) {
+    const old = loadsBefore.get(point);
+    if (old === undefined) continue;
+    const loaded = new Set(old.files);
+    const gained = files.filter((file) => !loaded.has(file));
+    if (gained.length > 0) added.push(`new load ${point} adds ${gained.join(", ")}`);
+  }
+  return added;
 }
 
 function valueAdjacency(graph: ModuleGraph): Map<string, string[]> {

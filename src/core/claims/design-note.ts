@@ -61,7 +61,8 @@ import {
 } from "../brain/response-shape.ts";
 import { DECISION_SIMILARITY_THRESHOLD, jaccard, tokenise } from "../text/index.ts";
 import { listTensions, TENSION_UNRESOLVED_STATUSES, type TensionRecord } from "./tensions.ts";
-import { readTruthState } from "./truth/store.ts";
+import { computeTruthState } from "./truth/fold.ts";
+import { readClaimEvents, readTruthState } from "./truth/store.ts";
 import type { ClaimSlot, TruthConflict } from "./truth/types.ts";
 import {
   assertLaneWrite,
@@ -284,6 +285,13 @@ export interface PlanDesignNoteOptions {
    * CLI) filters nothing beyond the owner scope.
    */
   readonly readable?: (rel: string) => boolean;
+  /**
+   * May the caller see the page a claim cites as its source? The truth
+   * slots and conflicts quote claim values, so with this given they are
+   * folded from the claims the caller may see. Absent (local reach, the
+   * CLI), they are read from the stored truth state.
+   */
+  readonly claimVisible?: (source: string) => boolean;
 }
 
 export interface CommitDesignNoteOptions {
@@ -352,12 +360,17 @@ registerResponseCheck(DESIGN_NOTE_SURFACE, (payload) => {
  * vault-relative path before the page is scored or counted, so a page
  * the caller may not read is matched, listed and counted exactly as an
  * absent one (an empty store included). Absent, every page is visible.
+ *
+ * `claimVisible` is asked about the source of each claim the same way: the
+ * stored truth state is folded from every claim, so with it the state is
+ * folded again from the claims the caller may see.
  */
 export function designNoteGrounding(
   vault: string,
   topic: string,
   storeReads: DesignNoteReads,
   visible?: (rel: string) => boolean,
+  claimVisible?: (source: string) => boolean,
 ): DesignNoteGrounding {
   const stores = requireDesignNoteReads(storeReads);
   const trimmed = requireTopic(topic);
@@ -407,7 +420,10 @@ export function designNoteGrounding(
       }),
     );
 
-  const truth = readTruthState(vault);
+  const truth =
+    claimVisible === undefined
+      ? readTruthState(vault)
+      : computeTruthState(readClaimEvents(vault).events.filter((e) => claimVisible(e.source)));
   // A truth state that is absent and one that is unreadable are the same
   // fact for this report - there is no projection to ground anything in -
   // and `readTruthState` already collapses them to null by design.
@@ -474,7 +490,7 @@ export function planDesignNote(
   const trimmed = requireTopic(topic);
   const visible = (rel: string): boolean =>
     opts.ownerVisible(rel) && (opts.readable?.(rel) ?? true);
-  const grounding = designNoteGrounding(vault, trimmed, stores, visible);
+  const grounding = designNoteGrounding(vault, trimmed, stores, visible, opts.claimVisible);
   const slug = titleKeySlug(trimmed);
   const targetPath = posix.join(DESIGN_NOTE_DIR_REL, noteBasename(slug, opts.now));
   const { manifest: linkCandidates, schemaHint } = stores.linkCandidates(vault, {

@@ -31,6 +31,34 @@ export interface ParsedArgs {
   readonly positional: string[];
 }
 
+/** The `--config` the router read for this command line, or `undefined` when it routed none. */
+let routedConfig: () => { readonly given?: string | undefined } | undefined = () => undefined;
+
+/**
+ * Tell the parser where the router keeps the config of the command line.
+ * The dispatcher does it when it loads: the parser itself is loaded by
+ * every command, `--version` included, and stays free of the core.
+ */
+export function readRoutedConfigFrom(read: typeof routedConfig): void {
+  routedConfig = read;
+}
+
+/**
+ * Refuse a command line on which this parse and the router see two values
+ * of `--config`. The router reads it before any command is known, without
+ * the command's flags: a flag that takes `--` or `--config` itself as its
+ * value makes the two disagree, and the run would stand under one brain
+ * while the command acts on another.
+ */
+function refuseAmbiguousConfig(parsed: unknown): void {
+  const line = routedConfig();
+  if (line === undefined || line.given === parsed) return;
+  throw new CliError(
+    "--config cannot be read here: another flag takes `--` or `--config` as its value; " +
+      "write that value as --<flag>=<value>",
+  );
+}
+
 /**
  * Parse argv-tail for one subcommand. `argv` should be everything AFTER the
  * subcommand name. Unknown flags raise `CliError`.
@@ -82,6 +110,7 @@ export function parseFlags(argv: ReadonlyArray<string>, schema: FlagsSchema): Pa
     }
     positional.push(tok);
   }
+  refuseAmbiguousConfig(flags["config"]);
 
   // Apply defaults and check required flags.
   for (const [name, spec] of Object.entries(effectiveSchema)) {

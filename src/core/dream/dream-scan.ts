@@ -464,8 +464,8 @@ function entryNamesIn(dir: string): ReadonlySet<string> {
 
 /** What the archive rule needs from the inbox, read the way the pass reads it. */
 export interface InboxArchiveScan {
-  /** Markdown files directly in `inbox/`, the files the pass walks. */
-  readonly inboxFiles: number;
+  /** Paths of the Markdown files directly in `inbox/`, the files the pass walks. */
+  readonly inboxPaths: ReadonlyArray<string>;
   /** Active inbox signal records: tombstoned and unparseable files left out. */
   readonly signals: ReadonlyArray<SignalRecord>;
   /** Every entry name in `inbox/archived/`. */
@@ -488,7 +488,7 @@ export function scanInboxForArchive(
   const signals: SignalRecord[] = [];
   collectSignals(operations, inbox, true, signals, [], { step: () => {} });
   return {
-    inboxFiles: inbox.length,
+    inboxPaths: inbox.map((page) => page.path),
     signals,
     archivedNames: archivedNamesOf(operations, vault, dirs.archived, configPath),
   };

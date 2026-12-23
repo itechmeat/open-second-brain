@@ -130,6 +130,8 @@ export type {
   PlatformDirsEnv,
 } from "./platform-dirs.ts";
 export {
+  commandForGivenConfig,
+  commandLineConfig,
   configPathFromEnv,
   ConfigReadError,
   discoverConfigAt,
@@ -137,10 +139,12 @@ export {
   operationConfigPath,
   parseSimpleYaml,
   resolveDefaultConfigPath,
+  takesConfigFlag,
   UnsupportedPlatformError,
+  withCommandLineConfig,
   withConfigFile,
 } from "./config-file.ts";
-export type { ConfigFileDiscovery, ConfigPathEnv } from "./config-file.ts";
+export type { CommandLineConfig, ConfigFileDiscovery, ConfigPathEnv } from "./config-file.ts";
 export {
   ANSWER_QUOTE_CHECK_DEFAULT,
   ANSWER_QUOTE_CHECK_MODES,
@@ -235,6 +239,7 @@ export {
   strictestVisibility,
   strictestVisibilityOf,
   BRAIN_TOMBSTONE_STATUS,
+  retiredPageKeys,
   LIFECYCLE_STATUS_KEY,
   LIFECYCLE_STATUS_KEY_NORMALIZED,
   MAX_CHAIN_DEPTH,

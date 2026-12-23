@@ -503,6 +503,15 @@ export function tableNote(path: string, bytes: Uint8Array): TableNoteResult {
   };
 }
 
+/** Every key {@link tableNoteFrontmatter} can write. */
+export const TABLE_NOTE_KEYS: ReadonlyArray<string> = Object.freeze([
+  "table_delimiter",
+  "table_columns",
+  "table_rows",
+  "table_rows_rendered",
+  "table_truncated",
+]);
+
 /**
  * The frontmatter keys a rendered table adds to its summary page, in the
  * pinned order; `table_truncated` only when a cap cut the rendering.

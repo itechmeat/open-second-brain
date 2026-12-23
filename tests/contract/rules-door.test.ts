@@ -276,6 +276,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
       "isRetiredEntry",
       "preferenceLockTarget",
       "preferencesStoreOnly",
+      "storePreferenceEntries",
       "storePreferenceEntry",
     ],
     types: [],
@@ -314,7 +315,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
       "wouldRewritePreference",
       "writePreference",
     ],
-    types: ["WritePreferenceInput"],
+    types: ["PreferencePlanReads", "WritePreferenceInput"],
   },
   "./preferences-collect.ts": {
     values: [
@@ -683,7 +684,12 @@ const READ_GROUPS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray
     "./lessons.ts": ["computeLessons", "regenerateLessonsQuiet"],
     "./memory-pages.ts": ["storePagesIn"],
     "./preference-body.ts": ["preferencePageProse"],
-    "./preference-store.ts": ["isRetiredEntry", "preferencesStoreOnly", "storePreferenceEntry"],
+    "./preference-store.ts": [
+      "isRetiredEntry",
+      "preferencesStoreOnly",
+      "storePreferenceEntries",
+      "storePreferenceEntry",
+    ],
     "./preference-txn.ts": ["writePreferenceTxn"],
     "./preference.ts": [
       "loadPreference",
@@ -879,7 +885,7 @@ function innerRuleImports(
 }
 
 /** The members of the first twenty groups, each in exactly one of them. */
-const MEMBER_COUNT = 300;
+const MEMBER_COUNT = 301;
 
 describe("the door of core/rules", () => {
   test("the inventory holds the measured members", () => {

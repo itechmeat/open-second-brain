@@ -204,7 +204,11 @@ function moduleReach(ctx: GuardContext, moduleName: string): Reach {
   return reach;
 }
 
-function reachOverAll(ctx: GuardContext, starts: ReadonlyArray<string>): ReadonlySet<string> {
+/** Every file reached from `starts` over edges of any kind, the starts included. */
+export function reachOverAll(
+  ctx: GuardContext,
+  starts: ReadonlyArray<string>,
+): ReadonlySet<string> {
   const seen = new Set<string>(starts);
   const queue = [...starts];
   while (queue.length > 0) {
@@ -385,6 +389,11 @@ function declarationNeeded(
       }
     }
   }
+  return forbiddenReached(ctx, importer, newTarget);
+}
+
+/** Whether a declared module that reaches `importer` would reach an entry of its `forbidExternal` through `newTarget`. */
+export function forbiddenReached(ctx: GuardContext, importer: string, newTarget: string): boolean {
   const newReach = runtimeReach(ctx, [newTarget]);
   for (const module of ctx.modules) {
     const entries = module.fields?.forbidExternal;
@@ -409,7 +418,7 @@ function declarationNeeded(
 }
 
 /** Whether the edge from `importer` to `newTarget` is a direction fault of rule Y2. */
-function boundaryFault(ctx: GuardContext, importer: string, newTarget: string): boolean {
+export function boundaryFault(ctx: GuardContext, importer: string, newTarget: string): boolean {
   if (!importer.startsWith(SOURCE_PREFIX)) return false;
   const fake: ModuleGraph = {
     ...ctx.graph,

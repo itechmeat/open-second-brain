@@ -214,9 +214,11 @@ function storeLogEvents(
   const unreadable: string[] = [];
   for (const partition of STORE_PARTITIONS) {
     if (!store.partitions.has(partition)) continue;
-    const keep = (record: StoreRecord): boolean =>
-      record.kind === LOG_EVENT_KIND &&
-      (eventTypes === undefined || eventTypes.has(String(record.body["event_type"])));
+    const keep = (record: StoreRecord): boolean => {
+      if (record.kind !== LOG_EVENT_KIND) return false;
+      const type = record.body["event_type"];
+      return eventTypes === undefined || (typeof type === "string" && eventTypes.has(type));
+    };
     // Inside a dream window (`read-view.ts`) the log is the window's: its
     // applications below the boundary up to the instant, and the rest of
     // the log as it is now.

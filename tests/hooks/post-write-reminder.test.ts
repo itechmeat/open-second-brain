@@ -3,7 +3,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { postWriteNudge } from "../../hooks/lib/messages.ts";
+import { HOST_CONTEXT_CEILING_CHARS, utf8Bytes } from "../../hooks/lib/host-context-ceiling.ts";
+import { postWriteNudge, SHORT_CONTEXT_CHARS } from "../../hooks/lib/messages.ts";
 import { PULSE_NOTICE_RULE } from "../../src/core/pulse/notice-rule.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 
@@ -47,6 +48,30 @@ async function runHook(payload: unknown): Promise<RunResult> {
   const exit = await proc.exited;
   return { stdout, exit };
 }
+
+describe("a short context needs no cut", () => {
+  test("the widest text of the short length fits the ceiling in bytes and in characters", () => {
+    // A noncharacter of three UTF-8 bytes, the most one UTF-16 unit takes.
+    const widest = String.fromCharCode(0xffff).repeat(SHORT_CONTEXT_CHARS);
+    expect(utf8Bytes(widest)).toBe(3 * SHORT_CONTEXT_CHARS);
+    expect(utf8Bytes(widest)).toBeLessThanOrEqual(HOST_CONTEXT_CEILING_CHARS);
+  });
+
+  test("a reminder past the short length is still cut to the ceiling", async () => {
+    const r = await runHook({
+      hook_event_name: "PostToolUse",
+      tool_name: "Write",
+      tool_input: { file_path: `/tmp/${"d".repeat(HOST_CONTEXT_CEILING_CHARS)}.md` },
+    });
+    expect(r.exit).toBe(0);
+    const { hookSpecificOutput } = JSON.parse(r.stdout) as {
+      hookSpecificOutput: { additionalContext: string };
+    };
+    const { length } = hookSpecificOutput.additionalContext;
+    expect(length).toBeGreaterThan(SHORT_CONTEXT_CHARS);
+    expect(length).toBeLessThanOrEqual(HOST_CONTEXT_CEILING_CHARS);
+  });
+});
 
 describe("post-write-reminder hook", () => {
   test("emits additionalContext for Claude Code Write", async () => {

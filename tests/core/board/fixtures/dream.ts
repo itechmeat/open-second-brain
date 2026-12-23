@@ -23,6 +23,14 @@ import { agentCapture } from "./capture.ts";
 import { writeClaudeTranscript, type FixtureTurn } from "./intake.ts";
 import { boardRecords } from "./projection.ts";
 
+/** The owner role on a store handle, for tests that hold the store themselves. */
+export { assertDreamOwnerOn, lookAtDreamOwner } from "../../../../src/core/dream/owner/gate.ts";
+export {
+  claimDreamOwner,
+  readDreamOwner,
+  requestDreamOwner,
+} from "../../../../src/core/dream/owner/owner.ts";
+
 export const DAY = 86_400_000;
 /** The first day of every test's clock. */
 export const T0 = Date.parse("2026-10-01T09:00:00Z");

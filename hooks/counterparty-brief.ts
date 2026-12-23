@@ -43,23 +43,39 @@ import {
   resolveCounterpartyBriefEnabled,
   resolveCounterpartyBriefTriggers,
 } from "../src/core/config.ts";
-import { appendAuditRecord } from "../src/core/reliability/audit.ts";
-import {
-  buildCounterpartyBrief,
-  renderCounterpartyBrief,
-} from "../src/core/commitments/counterparty-brief.ts";
-import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
-import {
-  isRealSessionId,
-  readBriefDelivered,
-  recordBriefDelivered,
-} from "./lib/injection-ledger.ts";
-import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
-import { asHookPayload, readHookInput } from "./lib/stdin.ts";
-import { isContextEventName } from "./lib/context-events.ts";
-import { resolveHookTarget } from "./lib/hook-vault.ts";
-import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
+
+/**
+ * What the brief needs once its flag is on. The hook runs on every prompt
+ * and is off by default, so none of it is loaded before the flag.
+ */
+async function loadBrief() {
+  const [audit, brief, statePaths, ledger, ceiling, stdin, events, hookVault, context] =
+    await Promise.all([
+      import("../src/core/reliability/audit.ts"),
+      import("../src/core/commitments/counterparty-brief.ts"),
+      import("../src/core/state/machine-state-paths.ts"),
+      import("./lib/injection-ledger.ts"),
+      import("./lib/process-ceiling.ts"),
+      import("./lib/stdin.ts"),
+      import("./lib/context-events.ts"),
+      import("./lib/hook-vault.ts"),
+      import("./lib/host-context-ceiling.ts"),
+    ]);
+  return {
+    ...audit,
+    ...brief,
+    ...statePaths,
+    ...ledger,
+    ...ceiling,
+    ...stdin,
+    ...events,
+    ...hookVault,
+    ...context,
+  };
+}
+
+type Brief = Awaited<ReturnType<typeof loadBrief>>;
 
 /** Runtime identity on the audit record. */
 const HOOK_ACTOR = "counterparty-brief";
@@ -69,7 +85,12 @@ const HOOK_ACTOR = "counterparty-brief";
  * the prompt text or the brief content - only the decision, its reason,
  * the matched entity id and bounded counts.
  */
-function audit(vault: string, ok: boolean, details: Record<string, unknown>): void {
+function auditDecision(
+  { appendAuditRecord, hookAuditDir }: Brief,
+  vault: string,
+  ok: boolean,
+  details: Record<string, unknown>,
+): void {
   try {
     appendAuditRecord(hookAuditDir(vault), {
       timestamp: new Date().toISOString(),
@@ -87,8 +108,25 @@ function audit(vault: string, ok: boolean, details: Record<string, unknown>): vo
 async function main(): Promise<void> {
   armHookLockWait();
   // Fast opt-out FIRST: default OFF is an immediate no-op, no process
-  // ceiling armed, no payload read, no output - byte-identical to before.
+  // ceiling armed, no payload read, no output, nothing of the brief loaded.
   if (!resolveCounterpartyBriefEnabled()) return;
+  const loaded = await loadBrief();
+  const {
+    armProcessCeiling,
+    resolveHookCeilingMs,
+    asHookPayload,
+    readHookInput,
+    isContextEventName,
+    resolveHookTarget,
+    isRealSessionId,
+    readBriefDelivered,
+    recordBriefDelivered,
+    buildCounterpartyBrief,
+    renderCounterpartyBrief,
+    fitHostContextFor,
+  } = loaded;
+  const audit = (vault: string, ok: boolean, details: Record<string, unknown>): void =>
+    auditDecision(loaded, vault, ok, details);
 
   let auditVault: string | null = null;
   const disarm = armProcessCeiling({

@@ -5,19 +5,11 @@
  * plan path that differs from the tree by letter case is absent also
  * where the file system ignores letter case. No symbolic link is
  * followed. Every change is first made in memory; a real run replays
- * the recorded writes and deletions in order, so a dry run and a real
- * run compute the same result.
+ * the recorded writes and deletions in order (`apply.ts`), so a dry run
+ * and a real run compute the same result.
  */
 
-import {
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  rmdirSync,
-  rmSync,
-  writeFileSync,
-  type Dirent,
-} from "node:fs";
+import { readdirSync, readFileSync, rmdirSync, type Dirent } from "node:fs";
 import { join } from "node:path";
 
 import { compareCodeUnits, SHIM_MARKER } from "./types.ts";
@@ -64,7 +56,8 @@ export function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && a.every((byte, index) => b[index] === byte);
 }
 
-function nativePath(root: string, path: string): string {
+/** `path` of the repository under `root`, as the file system names it. */
+export function nativePath(root: string, path: string): string {
   return path === "" ? root : join(root, ...path.split("/"));
 }
 
@@ -253,21 +246,5 @@ export class Workspace {
       }
     }
     return removed;
-  }
-
-  /** Replay the recorded operations on disk, in the order they were recorded. */
-  apply(): void {
-    for (const operation of this.operations) {
-      const target = nativePath(this.root, operation.path);
-      if (operation.kind === "write") {
-        const parent = operation.path.includes("/")
-          ? operation.path.slice(0, operation.path.lastIndexOf("/"))
-          : "";
-        mkdirSync(nativePath(this.root, parent), { recursive: true });
-        writeFileSync(target, operation.bytes);
-      } else {
-        rmSync(target);
-      }
-    }
   }
 }

@@ -43,10 +43,14 @@
  * the existing `doctor` legacy command on an empty vault.
  */
 
-import { requirePolicyOperations, MissingOperationError } from "../../paths/index.ts";
+import {
+  requirePolicyOperations,
+  MissingOperationError,
+  withConfigFile,
+} from "../../paths/index.ts";
 import { join, relative, resolve } from "node:path";
 
-import { toPosix } from "../../path-safety.ts";
+import { toPosix, vaultRelative } from "../../path-safety.ts";
 import { lookAtDirectory } from "../../vault-unexaminable.ts";
 import { BRAIN_ROOT_REL } from "../path-constants.ts";
 
@@ -82,7 +86,11 @@ import { duplicateIdCheck, preferenceCheck, retiredCheck, signalCheck } from "./
 import type { LogSnapshot } from "../notes/index.ts";
 import { requireMarkerGrammar } from "../text/neutralize-markdown.ts";
 import type { BacklinkIndexPort, OrphanSessionPort } from "../link-graph/index.ts";
-import { readAllPreferenceRecords, requireKnownBasenames } from "./records.ts";
+import {
+  type PreferenceRecord,
+  readAllPreferenceRecords,
+  requireKnownBasenames,
+} from "./records.ts";
 import { embeddingSunsetCheck } from "./embedding-sunset-check.ts";
 import { embeddingsHealthCheck } from "./embeddings-health-check.ts";
 import { chunkHoldsCheck } from "./chunk-holds-check.ts";
@@ -103,9 +111,9 @@ import { adoptConflictsCheck } from "./adopt-conflicts-check.ts";
 import { laneFolderCollisionCheck, laneIdMisfiledCheck } from "./lane-id-check.ts";
 import { migrationCheck } from "./migration-check.ts";
 import { boardCheck } from "./board-check.ts";
-import { storeCheck } from "./store-check.ts";
+import { readableBelowLocal, storeCheck } from "./store-check.ts";
 import { runStoreSideDoctor, storeSideChecks } from "./store-side-pass.ts";
-import { configuredStore } from "../../store/read/store-entities.ts";
+import { configuredStore, lookAtConfiguredStore } from "../../store/read/store-entities.ts";
 import { withVerifiedOnce } from "../../store/verified-prefixes.ts";
 import { configuredVaultMissing, storeOnlyMode } from "../../store/store-only.ts";
 import { vaultBindingStatus } from "../../vault-adapter/vault-binding.ts";
@@ -374,7 +382,8 @@ type BrainRootProbe =
  *    predicate says this machine is store-only for a reason other than
  *    the very absence being judged: it holds its own switch record, or
  *    the vault is the one init or the migration bound to the store
- *    (`../vault-adapter/vault-binding.ts`).
+ *    (`../vault-adapter/vault-binding.ts`). Also a store that is there and
+ *    does not open: that is the finding, whatever vault asks.
  *  - `unbound-store`: there is a store, but nothing says this vault is
  *    the intended one. That is the shape a mis-resolved root takes on a
  *    legacy machine whose store phase 1 dual write created
@@ -385,7 +394,10 @@ function storeOnlyShape(
   vault: string,
   configPath: string | undefined,
 ): "store-only" | "unbound-store" | "none" {
-  if (configuredStore(configPath) === null) return "none";
+  const look = lookAtConfiguredStore(configPath);
+  if (look === "absent") return "none";
+  // The store-side checks name what is wrong; no advice to initialise over it.
+  if (look === "damaged") return "store-only";
   const mode = storeOnlyMode({ vault, ...(configPath !== undefined ? { configPath } : {}) });
   if (mode.reason === "device-switched") return "store-only";
   const binding = vaultBindingStatus(vault, configPath !== undefined ? { configPath } : {});
@@ -395,11 +407,11 @@ function storeOnlyShape(
 
 /**
  * The pass of a machine with no vault: the store-side checks when there is
- * a store (`doctor/store-side-pass.ts`), else the absence.
+ * a store (`doctor/store-side-pass.ts`), which name one that does not
+ * open, else the absence.
  */
 function runDoctorWithoutVault(opts: RunDoctorOptions): RunDoctorResult {
-  const store = configuredStore(opts.configPath);
-  if (store !== null) return runStoreSideDoctor(opts);
+  if (lookAtConfiguredStore(opts.configPath) !== "absent") return runStoreSideDoctor(opts);
   let root: string;
   try {
     root = resolveConfiguredStoreRoot(opts.configPath).root;
@@ -442,9 +454,13 @@ export function runDoctor(
   // One pass verifies each store byte once: a shard the pass reads again
   // trusts only what this same pass verified and that is unchanged
   // (`verified-prefixes.ts`). Nothing is read from or written to disk.
-  return withoutSeenRecording(() =>
-    withVerifiedOnce(() =>
-      withMissingVaultEntry(runDoctorPass(vault, opts, configPath), vault, opts),
+  // The readers below that take no configuration follow the given one, not
+  // the one the environment names.
+  return withConfigFile(opts.configPath, () =>
+    withoutSeenRecording(() =>
+      withVerifiedOnce(() =>
+        withMissingVaultEntry(runDoctorPass(vault, opts, configPath), vault, opts),
+      ),
     ),
   );
 }
@@ -753,6 +769,7 @@ function runArchivedTreePass(
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(opts.reach !== undefined ? { reach: opts.reach } : {}),
     ...(opts.withholdsPrivate === true ? { withholdsPrivate: true } : {}),
+    ...(opts.issuesOnly === true ? { issuesOnly: true } : {}),
     readMarkdownNeutralizeMode: opts.readMarkdownNeutralizeMode,
     protectToOwner: opts.protectToOwner,
     platformDirsEnv: opts.platformDirsEnv,
@@ -908,6 +925,15 @@ function resolveContext(
   // Read in the literal's own order below, so the uncertainty stream keeps
   // the order it has always had.
   let logSnapshot: LogSnapshot;
+  // The preference lints compare records with one another, and a finding
+  // with one member the reader may not read is dropped whole afterwards.
+  // Bounded here, it names the readable members alone, as it would in the
+  // same vault without that record.
+  const readable = readableBelowLocal(opts);
+  const admitted = (records: ReadonlyArray<PreferenceRecord>): ReadonlyArray<PreferenceRecord> =>
+    readable === undefined
+      ? records
+      : records.filter((record) => readable(vaultRelative(record.path, vault)));
   return {
     policy: opts.policy,
     vault,
@@ -919,6 +945,7 @@ function resolveContext(
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(opts.reach !== undefined ? { reach: opts.reach } : {}),
     ...(opts.withholdsPrivate === true ? { withholdsPrivate: true } : {}),
+    ...(opts.issuesOnly === true ? { issuesOnly: true } : {}),
     readMarkdownNeutralizeMode: opts.readMarkdownNeutralizeMode,
     protectToOwner: opts.protectToOwner,
     platformDirsEnv: opts.platformDirsEnv,
@@ -934,16 +961,18 @@ function resolveContext(
     idIndex: new Map<string, string[]>(),
     // Built once and fed to every lint that needs them, rather than
     // re-parsing the same files five times.
-    preferences: readAllPreferenceRecords(
-      vault,
-      {
-        site: CONTEXT_SITE,
-        consequence:
-          "no preference in it was loaded, so every preference-hygiene lint below reports on a " +
-          "subset of the store",
-        uncertain,
-      },
-      opts.configPath,
+    preferences: admitted(
+      readAllPreferenceRecords(
+        vault,
+        {
+          site: CONTEXT_SITE,
+          consequence:
+            "no preference in it was loaded, so every preference-hygiene lint below reports on a " +
+            "subset of the store",
+          uncertain,
+        },
+        opts.configPath,
+      ),
     ),
     logs: (logSnapshot = opts.policy.readLogSnapshot(
       vault,

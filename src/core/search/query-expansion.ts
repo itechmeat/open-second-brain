@@ -23,7 +23,8 @@
  * queries and benchmark runs stay comparable.
  */
 
-import type { ClaimsEntityReadsGroup } from "../claims/index.ts";
+import type { BrainEntity, ClaimsEntityReadsGroup } from "../claims/index.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../paths/index.ts";
 import { tokenizeForExpansion } from "./synonyms.ts";
 import type { StructuredRecallQueryDocument } from "./types.ts";
 
@@ -37,6 +38,40 @@ export type ExpansionReads = Pick<
   ClaimsEntityReadsGroup,
   "ENTITY_STATUS_SCOPE" | "entityStatusInScope" | "listEntities"
 >;
+
+/**
+ * The operations of one search with their entity reads bounded by the
+ * caller's reach (an absent reach is remote, as the row filters take it).
+ * An entity whose page is reserved lends no name or alias to the query, so
+ * no reason, no ambiguity note, no order and no embedded text depends on it.
+ */
+export function entityReadsAtReach<
+  Reads extends Pick<ClaimsEntityReadsGroup, "listEntities" | "resolvePersonDerivedIndex">,
+>(operations: Reads, reach: TransportReach | undefined): Reads {
+  if (reach === TRANSPORT_REACH.local) return operations;
+  const keep = (entity: BrainEntity): boolean => entity.reserved !== true;
+  return {
+    ...operations,
+    listEntities: (vault, opts) => operations.listEntities(vault, { ...opts, keep }),
+    resolvePersonDerivedIndex: (vault) => operations.resolvePersonDerivedIndex(vault, keep),
+  };
+}
+
+/**
+ * The entities {@link entityReadsAtReach} leaves out for this caller, by
+ * category and id, whatever their status; none at local reach.
+ */
+export function reservedEntityIds(
+  operations: Pick<ClaimsEntityReadsGroup, "resolvePersonDerivedIndex">,
+  vault: string | null,
+  reach: TransportReach | undefined,
+): string[] {
+  if (vault === null || reach === TRANSPORT_REACH.local) return [];
+  return operations
+    .resolvePersonDerivedIndex(vault)
+    .entityIndex.entities.filter((entity) => entity.reserved === true)
+    .map((entity) => `${entity.category}/${entity.id}`);
+}
 
 export interface ExpandQueryOptions {
   readonly maxLexTerms?: number;

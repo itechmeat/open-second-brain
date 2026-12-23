@@ -15,7 +15,9 @@
  *   --check [--base REF] [--plan <moves.json>] [--staged]
  *                         the gate. One line per finding on stderr, then
  *                         `boundaries: ok` or `boundaries: <n> findings`
- *                         on stdout. Exit 0 without a finding, else 1.
+ *                         on stdout, and one line per caller with what it
+ *                         takes past the doors, which is not judged. Exit 0
+ *                         without a finding, else 1.
  *                         `--staged` gates the files of the index (sources
  *                         and baseline) instead of the working tree: the
  *                         form the pre-commit hook runs.
@@ -42,6 +44,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { baseFromGit, withStagedTree, type BaseSnapshot } from "./boundaries/base.ts";
+import { callerSummary } from "./boundaries/caller-lists.ts";
 import { CATALOGUE_PATH } from "./boundaries/catalogue.ts";
 import { cutFigures } from "./boundaries/cuts.ts";
 import { buildCyclesReport, renderCyclesJson, renderCyclesText } from "./boundaries/cycles-form.ts";
@@ -143,13 +146,13 @@ export interface GateRunOptions {
 
 /** The gate over the tree at `root`, compared with `base` when one is given. */
 export function runCheck(options: GateRunOptions): number {
-  const findings = checkFindings(
-    gateInputs(options.root, options.base, undefined, options.plan ?? null),
-  );
+  const inputs = gateInputs(options.root, options.base, undefined, options.plan ?? null);
+  const findings = checkFindings(inputs);
   for (const finding of findings) options.stderr(`${renderFinding(finding)}\n`);
   options.stdout(
     findings.length === 0 ? "boundaries: ok\n" : `boundaries: ${findings.length} findings\n`,
   );
+  if (inputs.callers !== null) options.stdout(callerSummary(inputs.callers));
   return findings.length === 0 ? EXIT_OK : EXIT_FAILURE;
 }
 
@@ -179,11 +182,12 @@ function runReport(options: ModuleBoundariesRunOptions, json: boolean): number {
     options.stderr(`error - ${modules.error.path}: ${modules.error.detail}\n`);
     return EXIT_FAILURE;
   }
-  const { graph } = inputs;
+  const graph = { ...inputs.graph, errors: [...inputs.graph.errors, ...inputs.callerErrors] };
   const report = buildReport(graph, inputs.policy, {
     store: inputs.store,
     modules: modules.figures,
     cuts: cutFigures(inputs.cuts!.proposals, inputs.cuts!.tree),
+    callers: inputs.callers,
   });
   options.stdout(json ? renderReportJson(report) : renderReportText(report));
   for (const error of graph.errors) {

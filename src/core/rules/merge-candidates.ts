@@ -59,6 +59,11 @@ export interface FindMergeCandidatesOptions {
    * already walked `Brain/preferences/` for other reasons.
    */
   readonly preferences?: ReadonlyArray<BrainPreference>;
+  /**
+   * Which page to scan, by its absolute path, when the detector reads them
+   * itself: a page left out joins no pair and takes no place of `limit`.
+   */
+  readonly keep?: (path: string) => boolean;
 }
 
 export function findMergeCandidates(
@@ -77,7 +82,7 @@ export function findMergeCandidates(
       `findMergeCandidates: limit must be a non-negative integer; got ${String(limit)}`,
     );
   }
-  const prefs = opts.preferences ?? readPreferences(vault);
+  const prefs = opts.preferences ?? readPreferences(vault, opts.keep);
   const pointerOf = mergePointerLookup(prefs.map((p) => [p.id, p.merged_into ?? null] as const));
 
   const entries = [];
@@ -124,10 +129,11 @@ export function findMergeCandidates(
   return Object.freeze(candidates.slice(0, limit));
 }
 
-function readPreferences(vault: string): BrainPreference[] {
+function readPreferences(vault: string, keep?: (path: string) => boolean): BrainPreference[] {
   const out: BrainPreference[] = [];
   for (const f of memoryFolderPages(vault, "preferences", { regularFilesOnly: true })) {
     if (!f.name.endsWith(".md") || !f.name.startsWith("pref-")) continue;
+    if (keep !== undefined && !keep(f.path)) continue;
     try {
       out.push(parsePreferenceMeta(f.read()[0], f.path));
     } catch {

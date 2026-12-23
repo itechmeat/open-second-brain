@@ -67,7 +67,7 @@ import { deviceHookAuditDir } from "../src/core/view/auto-render.ts";
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
 import { resolveHookModelVault } from "./lib/hook-vault.ts";
-import { detectHookRuntime, summarizeTurn } from "./lib/detect.ts";
+import { detectHookRuntimeOnDemand, summarizeTurn } from "./lib/detect.ts";
 import {
   STOP_GUARDRAIL_DEFERRED_TEXT,
   STOP_GUARDRAIL_TEXT,
@@ -144,7 +144,7 @@ async function main(): Promise<void> {
   // A switch that cannot be read keeps the reminder on, its default.
   const guardrail = stopGuardrailEnabled();
   // Past the guardrail's switch the deliver hook waits for this producer.
-  const handsOver = guardrail && stopAdvisoryHandsOver(payload);
+  const handsOver = guardrail && (await stopAdvisoryHandsOver(payload));
   let fires = false;
   let ask: string | null = null;
   try {
@@ -179,7 +179,7 @@ async function main(): Promise<void> {
       );
     }
   }
-  const runtime = detectHookRuntime(payload);
+  const runtime = await detectHookRuntimeOnDemand(payload);
   if (ask !== null) {
     const text = fires ? `${ask}\n\n${STOP_GUARDRAIL_TEXT}` : ask;
     process.stdout.write(JSON.stringify(stopGuardrailOutput(runtime, text)) + "\n");

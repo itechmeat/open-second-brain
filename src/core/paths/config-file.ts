@@ -101,6 +101,63 @@ export function operationConfigPath(): string | undefined {
   return operationConfig.getStore();
 }
 
+/** What the command line running now says about its config file. */
+export interface CommandLineConfig {
+  /** The value of `--config` the whole run stands under, if the line has one. */
+  readonly given: string | undefined;
+  /**
+   * What a printed command needs to act on that file, when printed plain it
+   * would act on another one: the one the environment names.
+   */
+  readonly printed:
+    | {
+        /** `--config` with the file as one word of the shell; `null` where the shells of the platform read no one form alike. */
+        readonly flag: string | null;
+        /** The variable that names the file, set in front of a command; `null` where no one form serves every shell. */
+        readonly variable: string | null;
+      }
+    | undefined;
+}
+
+const commandLine = new AsyncLocalStorage<CommandLineConfig | undefined>();
+
+/** Run `fn` as the command line `config` describes; an inner command line replaces it, one that says nothing too. */
+export function withCommandLineConfig<T>(config: CommandLineConfig | undefined, fn: () => T): T {
+  return commandLine.run(config, fn);
+}
+
+/** The command line running now ({@link withCommandLineConfig}), if one said so. */
+export function commandLineConfig(): CommandLineConfig | undefined {
+  return commandLine.getStore();
+}
+
+/** The verbs of `o2b brain` a next step names that take `--config`. */
+const BRAIN_VERBS_WITH_CONFIG: ReadonlySet<string> = new Set(["claims", "init"]);
+
+/** Whether `command`, a printed `o2b` command line, takes `--config`. */
+export function takesConfigFlag(command: string): boolean {
+  const [, name, verb] = command.split(" ");
+  if (name === "brain") return BRAIN_VERBS_WITH_CONFIG.has(verb ?? "");
+  return name !== "vault";
+}
+
+/**
+ * `command`, a printed `o2b` command line, so that it acts on the config
+ * the running command line was given: with `--config`, or, where the
+ * command takes none, behind the variable that names the file. Unchanged
+ * when no command line runs (an MCP answer never names a path of this
+ * machine), when the environment names the same file, and when no one form
+ * of the flag or the variable serves the shells of the platform: the note
+ * at the end of the run then says what the command needs.
+ */
+export function commandForGivenConfig(command: string): string {
+  const printed = commandLine.getStore()?.printed;
+  if (printed === undefined) return command;
+  if (takesConfigFlag(command))
+    return printed.flag === null ? command : `${command} ${printed.flag}`;
+  return printed.variable === null ? command : `${printed.variable} ${command}`;
+}
+
 /** `~` and `~/x` (and `~\x` on Windows) against `home`. */
 export function expandTilde(p: string, platform: string, home: string): string {
   if (p === "~") return home;

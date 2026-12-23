@@ -97,6 +97,7 @@ export interface RulesPreferencePagesGroup
       | "isRetiredEntry"
       | "preferenceLockTarget"
       | "preferencesStoreOnly"
+      | "storePreferenceEntries"
       | "storePreferenceEntry"
     > {}
 
@@ -503,7 +504,7 @@ export interface RulesDreamPassGroup
     Pick<typeof import("./preference-body.ts"), "preferencePageProse">,
     Pick<
       typeof import("./preference-store.ts"),
-      "isRetiredEntry" | "preferencesStoreOnly" | "storePreferenceEntry"
+      "isRetiredEntry" | "preferencesStoreOnly" | "storePreferenceEntries" | "storePreferenceEntry"
     >,
     Pick<typeof import("./preference-txn.ts"), "writePreferenceTxn">,
     Pick<
@@ -809,6 +810,7 @@ export function openRules(): RulesHandle {
         isRetiredEntry: preferenceStore.isRetiredEntry,
         preferenceLockTarget: preferenceStore.preferenceLockTarget,
         preferencesStoreOnly: preferenceStore.preferencesStoreOnly,
+        storePreferenceEntries: preferenceStore.storePreferenceEntries,
         storePreferenceEntry: preferenceStore.storePreferenceEntry,
       };
     },
@@ -1329,6 +1331,7 @@ export function openRules(): RulesHandle {
         preferencePageProse: preferenceBody.preferencePageProse,
         isRetiredEntry: preferenceStore.isRetiredEntry,
         preferencesStoreOnly: preferenceStore.preferencesStoreOnly,
+        storePreferenceEntries: preferenceStore.storePreferenceEntries,
         storePreferenceEntry: preferenceStore.storePreferenceEntry,
         writePreferenceTxn: preferenceTxn.writePreferenceTxn,
         loadPreference: preference.loadPreference,

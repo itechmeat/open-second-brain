@@ -174,6 +174,26 @@ export class LockBusyError extends Error {
   }
 }
 
+/**
+ * The saved clock of a device is there and does not read as a clock. The
+ * stamps it had issued are not known, so no stamp is issued over it: a
+ * later write could order before an earlier one.
+ */
+export class StoreClockDamagedError extends Error {
+  /** The clock file. */
+  readonly path: string;
+
+  constructor(path: string) {
+    super(
+      `the saved clock of this device is damaged (${path} does not read as a clock), so no new ` +
+        "record is stamped: it could order before an earlier one. Run `o2b store clock " +
+        "restore` to set it again from the records on this machine",
+    );
+    this.name = "StoreClockDamagedError";
+    this.path = path;
+  }
+}
+
 /** A path inside a partition that the store refuses to write through. */
 export class StoreUnsafePathError extends Error {
   readonly path: string;
