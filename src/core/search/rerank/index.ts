@@ -186,7 +186,7 @@ function reorderTopK(
  * The text of a candidate as it may be sent to an endpoint, or null when it
  * may not: the rules of the decision model's state (`decision-model/state.ts`).
  */
-function sendableText(
+export function sendableText(
   result: BrainSearchResult,
   opts: Pick<ApplyCrossEncoderRerankOptions, "resolveVisibility" | "resolvePrivateRegions">,
 ): string | null {

@@ -32,6 +32,8 @@ import { TRANSPORT_REACH } from "../graph/transport-reach.ts";
 import { readQueryDemand } from "./query-demand.ts";
 import type { ResolvedSearchConfig } from "./types.ts";
 import { resolveOpenAiCompatEndpoint } from "./embeddings/provider-resolve.ts";
+import { pageSendRules, type PageSendRules } from "./pipeline/post-rank.ts";
+import { sendableText } from "./rerank/index.ts";
 import { makeRerankProvider } from "./rerank/provider.ts";
 import type { RerankProvider } from "./rerank/contract.ts";
 
@@ -168,6 +170,7 @@ async function defaultFetchCandidates(
   config: ResolvedSearchConfig,
   query: string,
   topK: number,
+  rules: PageSendRules,
 ): Promise<RerankFitCandidateSet> {
   const outcome = await search(baseSearchConfig(config), {
     query,
@@ -177,10 +180,18 @@ async function defaultFetchCandidates(
     // this vault's own corpus and hands no page to anyone.
     transportReach: TRANSPORT_REACH.local,
   });
+  // An endpoint is sent what a search may send it (the bundled reranker sends
+  // nothing); the correlation is over what was sent.
+  const candidates = outcome.results
+    .map((r) => ({
+      text: config.rerank.kind === "local" ? r.content : sendableText(r, rules),
+      score: r.score,
+    }))
+    .filter((c): c is { text: string; score: number } => c.text !== null);
   return {
     query,
-    documents: outcome.results.map((r) => r.content),
-    baseScores: outcome.results.map((r) => r.score),
+    documents: candidates.map((c) => c.text),
+    baseScores: candidates.map((c) => c.score),
   };
 }
 
@@ -319,8 +330,9 @@ export async function rerankFitCheck(
     return inapplicable("no recorded queries to sample; run some searches first");
   }
 
+  const rules = pageSendRules(config.vault, new Map());
   const fetchCandidates =
-    deps.fetchCandidates ?? ((query: string) => defaultFetchCandidates(config, query, topK));
+    deps.fetchCandidates ?? ((query: string) => defaultFetchCandidates(config, query, topK, rules));
 
   // One sampled query yields at most one correlation; the queries are
   // independent (each probe search opens and closes its own read-only store),

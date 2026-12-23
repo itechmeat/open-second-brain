@@ -39,6 +39,7 @@ import { BRAIN_INTERNAL_STATE_REL } from "../brain/path-constants.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { linkBelow } from "../path-safety.ts";
 import { MIGRATION_LOCAL_DIR } from "../state/layout.ts";
+import { RUN_RECORD_MODE } from "./journal.ts";
 import {
   FREEZE_MARKER_SCHEMA_VERSION,
   FREEZE_MARKER_UNREADABLE_REASON,
@@ -144,7 +145,7 @@ export function carryFreezeToDevice(
   if (typeof noted === "string") rmSync(markerIn(local), { recursive: true, force: true });
   note(printOf(found));
   if (found === null || markerAt(local) !== null) return false;
-  atomicWriteFileSync(markerIn(local), carried(found, device));
+  atomicWriteFileSync(markerIn(local), carried(found, device), { mode: RUN_RECORD_MODE });
   return true;
 }
 
@@ -178,7 +179,7 @@ export function keepLateFreeze(
   // Nothing noted: what waits is of a rollback that was given up.
   if (settled.length === 0) rmSync(waitingIn(migrationDir), { force: true });
   if (found !== null && late && print !== printOf(markerAt(localRoot(migrationDir)))) {
-    atomicWriteFileSync(waitingIn(migrationDir), carried(found, device));
+    atomicWriteFileSync(waitingIn(migrationDir), carried(found, device), { mode: RUN_RECORD_MODE });
   }
   const now = [print, printOf(markerAt(snapshotRoot))].filter((p) => p !== null);
   note([...new Set([...settled, ...now])]);
