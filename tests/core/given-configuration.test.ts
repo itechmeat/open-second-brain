@@ -35,7 +35,12 @@ import { appendRecord } from "../../src/core/store/appender.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { repairLaneEntryIds } from "../../src/core/store-migration/lane-id-repair.ts";
 import { logNoteOperation } from "../../src/mcp/rule-claims-operations.ts";
+import { applyDreamPlan } from "../../src/core/dream/dream-apply.ts";
+import { emptyPlan } from "../../src/core/dream/dream-plan.ts";
+import { runHealEnrichment } from "../../src/core/upkeep/heal-run.ts";
+import { makeTestDreamWindow } from "../helpers/dream-window.ts";
 import { dream } from "../helpers/dream.ts";
+import { loadBrainConfig } from "../helpers/policy-capabilities.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import {
   anyFileHolding,
@@ -45,7 +50,7 @@ import {
   type TwoBrains,
 } from "../helpers/two-brains.ts";
 
-const rules = await openRules().groups("digests", "preferences");
+const rules = await openRules().groups("digests", "evidence", "preferences");
 const checkpointPolicy = { ...testRulePolicy, ...(await logNoteOperation()) };
 
 const NOW = new Date("2026-05-15T10:00:00Z");
@@ -140,11 +145,25 @@ describe("the compiled digests", () => {
   });
 
   test("the lessons digest is regenerated, read and rendered from the given brain", () => {
+    // A rule is a lesson once an outcome is recorded for it.
+    for (const [brain, slug] of [
+      [b.given, "rule-given"],
+      [b.other, "rule-other"],
+    ] as const) {
+      withConfigFile(brain.configPath, () =>
+        rules.appendApplyEvidence(
+          brain.vault,
+          { pref_id: `pref-${slug}`, artifact: "[[work]]", result: "applied", agent: "tester" },
+          { platformDirsEnv: processDirsEnv(), now: NOW },
+        ),
+      );
+    }
     const lessons = { policy: testRulePolicy, now: NOW };
     const { path } = writesGivenOnly(() =>
       rules.regenerateLessons(b.given.vault, b.given.configPath, lessons),
     );
     const text = readFileSync(path, "utf8");
+    expect(text).toContain("rule-given");
     expect(text).not.toContain("rule-other");
 
     const other = brainEntries(b.other);
@@ -302,6 +321,51 @@ describe("the repairs", () => {
     const left = withConfigFile(b.given.configPath, () => repairLaneEntryIds(b.given.vault));
     expect(left).toEqual([]);
     expect(repairLaneEntryIds(b.other.vault).map((r) => r.to)).toEqual(["entities/x.json.md"]);
+  });
+
+  test("a plan is applied to the given brain, called with no scope open", () => {
+    confirmRule(b.given, "old-rule");
+    confirmRule(b.other, "old-rule");
+    const plan = emptyPlan();
+    plan.retires.push({ slug: "old-rule", reason: "stale-no-evidence" } as never);
+    const cfg = withConfigFile(b.given.configPath, () =>
+      loadBrainConfig(b.given.vault, b.given.configPath),
+    );
+    const window = withConfigFile(b.given.configPath, () =>
+      makeTestDreamWindow(b.given.vault, NOW),
+    );
+    const result = writesGivenOnly(() =>
+      applyDreamPlan({
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        vault: b.given.vault,
+        healEnrichment: (v, o) => runHealEnrichment(v, o),
+        cfg,
+        window,
+        plan,
+        refresh: {
+          confirmed: new Set(),
+          updated: new Map(),
+          bandDrops: [],
+          outcomeRegressions: [],
+        },
+        agentName: "tester",
+        wikilinkToRun: "[[Brain/log/2026-05-15]]",
+        healEnrichEnabled: false,
+        workrun: null,
+        configPath: b.given.configPath,
+      }),
+    );
+    expect(result.failedRetires).toEqual([]);
+    const active = (brain: Brain) =>
+      withConfigFile(
+        brain.configPath,
+        () => rules.loadPreference(brain.vault, "old-rule") !== null,
+      );
+    expect({ given: active(b.given), other: active(b.other) }).toEqual({
+      given: false,
+      other: true,
+    });
   });
 
   test("a drifted rule is found and stamped again in the given brain", () => {

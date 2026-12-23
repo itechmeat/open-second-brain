@@ -457,18 +457,28 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
 
     async protection(): Promise<PolicyProtectionGroup> {
       const loadModule = () =>
-        Promise.all([import("./protect.ts"), import("./safety/context-guard.ts")]);
-      return load(loadModule, ([protect, contextGuard]) => {
+        Promise.all([
+          import("./protect.ts"),
+          import("./safety/context-guard.ts"),
+          import("../../paths/index.ts"),
+        ]);
+      return load(loadModule, ([protect, contextGuard, { withConfigFile }]) => {
         const base = () => ({
           vault: requireVault(ctx, "policy protection"),
           ...(ctx.home !== undefined ? { home: ctx.home } : {}),
         });
+        // Whether the vault is set up is asked of the brain the context names.
+        const given = <T>(fn: () => T): T => withConfigFile(ctx.configPath, fn);
         return {
-          printSnippet: guard((opts) => protect.printSnippet({ ...base(), ...opts })),
-          computeProtect: guard((opts) => protect.computeProtect({ ...base(), ...opts })),
-          applyProtect: guard((opts) => protect.applyProtect({ ...base(), ...opts })),
-          computeUnprotect: guard((opts) => protect.computeUnprotect({ ...base(), ...opts })),
-          unprotect: guard((opts) => protect.unprotect({ ...base(), ...opts })),
+          printSnippet: guard((opts) => given(() => protect.printSnippet({ ...base(), ...opts }))),
+          computeProtect: guard((opts) =>
+            given(() => protect.computeProtect({ ...base(), ...opts })),
+          ),
+          applyProtect: guard((opts) => given(() => protect.applyProtect({ ...base(), ...opts }))),
+          computeUnprotect: guard((opts) =>
+            given(() => protect.computeUnprotect({ ...base(), ...opts })),
+          ),
+          unprotect: guard((opts) => given(() => protect.unprotect({ ...base(), ...opts }))),
           BrainProtectError: protect.BrainProtectError,
           guardBrainContextSnippet: guard(contextGuard.guardBrainContextSnippet),
         };

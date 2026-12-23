@@ -170,7 +170,7 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
       ...scopedRulesField(scoped),
     };
   }
-  const pinned = readPinnedContext(vault);
+  const pinned = readPinnedContext(vault, ctx.configPath);
   // The request's delivery binding, resolved ONCE and used for the active
   // body AND the pinned scratchpad beside it (delivery-trust, lane A): one
   // frontmatter cache serves the whole assembly, instead of the pinned
