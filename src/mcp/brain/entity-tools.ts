@@ -59,7 +59,8 @@ export async function entityIdsShown(ctx: ServerContext): Promise<(target: strin
   // Read when the first edge asks, so an answer with no edge reads no entity.
   let ids: { readonly shown: Set<string>; readonly withheld: Set<string> } | undefined;
   const entityIds = () => {
-    const every = listEntities(vault, {});
+    // Every status: a listing without one leaves the quarantined records out.
+    const every = BRAIN_ENTITY_STATUS_VALUES.flatMap((status) => listEntities(vault, { status }));
     const shown = new Set(every.filter(keep).map((entity) => entity.id));
     const withheld = new Set(every.map((entity) => entity.id).filter((id) => !shown.has(id)));
     return { shown, withheld };
