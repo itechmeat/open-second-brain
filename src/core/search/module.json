@@ -158,10 +158,6 @@
       "until": "core/text claims this file and the import uses its door"
     },
     {
-      "imports": "core/derived-store-guard.ts",
-      "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
       "imports": "core/egress/http-endpoint.ts",
       "until": "core/egress claims this file and the import uses its door"
     },
@@ -208,10 +204,6 @@
     {
       "imports": "core/path-safety.ts",
       "until": "core/fs claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/reconciliation-report.ts",
-      "until": "core/store-engine claims this file and the import uses its door"
     },
     {
       "imports": "core/redactor.ts",

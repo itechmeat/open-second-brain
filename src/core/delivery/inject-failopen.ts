@@ -16,12 +16,12 @@
  * The cache directory sits inside the vault, so a symbolic link on the way
  * to it (`.open-second-brain` or `inject-cache`) is refused: nothing is read
  * from or written through it, and a cache file that is itself a link is not
- * followed (see `derived-store-guard.ts`).
+ * followed (see `readRegularFileNoFollow`).
  */
 
 import { join } from "node:path";
 
-import { derivedDirIsSymlinked, readRegularFileNoFollow } from "../derived-store-guard.ts";
+import { derivedDirIsSymlinked, readRegularFileNoFollow } from "../fs/index.ts";
 import { atomicWriteText } from "../fs-atomic.ts";
 import { assertNoMigrationInProgress } from "../migration-gate.ts";
 import { machineStateRoot } from "../state/machine-state.ts";

@@ -497,7 +497,7 @@ import {
   isReconciliationOutcome,
   RECONCILIATION_OUTCOME,
   RECONCILIATION_OUTCOMES,
-} from "../../../src/core/reconciliation-report.ts";
+} from "../../../src/core/store-engine/index.ts";
 import {
   isOriginChannel,
   ORIGIN_CHANNEL,

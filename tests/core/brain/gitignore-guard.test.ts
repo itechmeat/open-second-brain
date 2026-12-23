@@ -508,7 +508,7 @@ const DECLARED_SITES: ReadonlyMap<string, string> = new Map([
     "core/brain/temporal/weekly-brief.ts",
     "weekly brief EXCLUDES the store by directory name, it writes nothing there",
   ],
-  ["core/derived-store-guard.ts", "the symlink guard over the store directory itself"],
+  ["core/fs/regular-file.ts", "the symlink guard over the store directory itself"],
   ["core/install/doctor-selftest.ts", "doctor self-test writing probe state under the store"],
   [
     "core/graph/mcp-config.ts",

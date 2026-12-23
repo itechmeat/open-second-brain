@@ -67,10 +67,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
 import { DERIVED_STORE_DIR } from "../../src/core/brain/path-constants.ts";
-import {
-  derivedDirIsSymlinked,
-  readRegularFileNoFollow,
-} from "../../src/core/derived-store-guard.ts";
+import { derivedDirIsSymlinked, readRegularFileNoFollow } from "../../src/core/fs/index.ts";
 import { atomicWriteText } from "../../src/core/fs-atomic.ts";
 import {
   machineStatePath,

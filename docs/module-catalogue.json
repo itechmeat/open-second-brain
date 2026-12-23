@@ -98,9 +98,7 @@
         "core/state"
       ],
       "groups": [
-        "core/derived-store-guard.ts",
         "core/migration-gate.ts",
-        "core/reconciliation-report.ts",
         "core/brain/freeze-marker.ts",
         "core/brain/no-vault.ts",
         "core/brain/paths.ts",

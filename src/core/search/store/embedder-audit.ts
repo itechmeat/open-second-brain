@@ -38,7 +38,7 @@ import {
   buildReconciliationReport,
   deriveReconciliationOutcome,
   RECONCILIATION_OUTCOME,
-} from "../../reconciliation-report.ts";
+} from "../../store-engine/index.ts";
 import type { EmbedderRecordCensus } from "../types.ts";
 import { EMBEDDING_ABI_FIX_COMMAND } from "./embedding-abi.ts";
 import {

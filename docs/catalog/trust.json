@@ -388,11 +388,7 @@
         "docs/how-it-works.md#safety-properties",
         "docs/cli-reference.md#lock-and-cache-overrides-since-v1610"
       ],
-      "code": [
-        "src/core/path-safety.ts",
-        "src/core/fs-atomic.ts",
-        "src/core/derived-store-guard.ts"
-      ],
+      "code": ["src/core/path-safety.ts", "src/core/fs-atomic.ts", "src/core/fs/regular-file.ts"],
       "keywords": [
         "path traversal protection",
         "atomic file writes",

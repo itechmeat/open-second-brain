@@ -30,10 +30,7 @@ import { dirname, join } from "node:path";
 
 import { atomicWriteText } from "../../src/core/fs-atomic.ts";
 import { sha256Hex, canonicalJson } from "../../src/core/integrity/index.ts";
-import {
-  derivedDirIsSymlinked,
-  readRegularFileNoFollow,
-} from "../../src/core/derived-store-guard.ts";
+import { derivedDirIsSymlinked, readRegularFileNoFollow } from "../../src/core/fs/index.ts";
 import { HYGIENE_DIGEST_SEVERITIES } from "./hygiene-digest-text.ts";
 import type { HygieneFinding } from "../../src/core/upkeep/index.ts";
 

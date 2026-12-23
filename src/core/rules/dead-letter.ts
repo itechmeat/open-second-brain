@@ -75,7 +75,7 @@ import {
   isReconciliationOutcome,
   type ReconciliationOutcome,
   type ReconciliationReport,
-} from "../reconciliation-report.ts";
+} from "../store-engine/index.ts";
 import { DERIVED_STORE_DIR } from "../brain/path-constants.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { machineStatePath } from "../state/machine-state.ts";

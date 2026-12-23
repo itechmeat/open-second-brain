@@ -50,7 +50,7 @@ import {
   RECONCILIATION_OUTCOMES,
   ReconciliationReportError,
   type ReconciliationReport,
-} from "../../src/core/reconciliation-report.ts";
+} from "../../src/core/store-engine/index.ts";
 
 describe("buildReconciliationReport", () => {
   test("returns a report exposing the validated triple", () => {

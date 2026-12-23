@@ -39,7 +39,7 @@ Rows of the data file as of 2026-12-13; the dependency lists are estimates. The 
 | `core/paths` | kernel | 0 | yes | `core/paths`; 15 flat-root groups; hypothesis | `core/fs`, `core/text` |
 | `core/graph` | kernel | 1 | yes | `core/graph`; 0 flat-root groups | `core/paths` |
 | `core/egress` | kernel | 1 | yes | `core/egress`; 1 flat-root groups | `core/paths` |
-| `core/store-engine` | storage | 2 | yes | `core/store-engine`, `core/store`, `core/vault-adapter`, `core/reliability`, `core/state`; 14 flat-root groups; hypothesis | `core/fs`, `core/integrity` |
+| `core/store-engine` | storage | 2 | yes | `core/store-engine`, `core/store`, `core/vault-adapter`, `core/reliability`, `core/state`; 12 flat-root groups; hypothesis | `core/fs`, `core/integrity` |
 | `core/brain/policy` | domain | 1 | yes | `core/brain/policy`; 0 flat-root groups | `core/fs`, `core/integrity`, `core/paths`, `core/store-engine`, `core/text` |
 | `core/brain/secrets` | domain | 2 | yes | `core/brain/secrets`; 0 flat-root groups | `core/fs`, `core/integrity`, `core/paths`; intended: `core/egress`, `core/store-engine`, `core/text` |
 | `core/audit` | domain | 1 | yes | `core/audit`; 0 flat-root groups; hypothesis | `core/brain/policy`, `core/brain/secrets`, `core/egress`, `core/fs`, `core/graph`, `core/integrity`, `core/paths`, `core/store-engine`, `core/text` |

@@ -30,10 +30,7 @@ import {
   resolveSessionScope,
   SESSION_SCOPE_MAX_LENGTH,
 } from "../../src/core/brain/session-scope.ts";
-import {
-  derivedDirIsSymlinked,
-  readRegularFileNoFollow,
-} from "../../src/core/derived-store-guard.ts";
+import { derivedDirIsSymlinked, readRegularFileNoFollow } from "../../src/core/fs/index.ts";
 import { atomicWriteText } from "../../src/core/fs-atomic.ts";
 import {
   assertNoMigrationInProgress,

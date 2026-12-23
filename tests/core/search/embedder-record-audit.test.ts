@@ -31,7 +31,7 @@ import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { RECONCILIATION_OUTCOME } from "../../../src/core/reconciliation-report.ts";
+import { RECONCILIATION_OUTCOME } from "../../../src/core/store-engine/index.ts";
 import { indexCheck, indexVault } from "../../../src/core/search/indexer.ts";
 import {
   EMBEDDING_ABI_FIX_COMMAND,

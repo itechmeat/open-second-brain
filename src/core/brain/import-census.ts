@@ -47,10 +47,7 @@
 import { canonicalNotePath } from "../path-safety.ts";
 import { buildDedupIndex } from "../audit/dedup-telemetry.ts";
 import { classifyPaths, readManifest } from "../sources/ingest/content-manifest.ts";
-import {
-  buildReconciliationReport,
-  deriveReconciliationOutcome,
-} from "../reconciliation-report.ts";
+import { buildReconciliationReport, deriveReconciliationOutcome } from "../store-engine/index.ts";
 
 // The census shape is a fact the batch reconciliation of the sources
 // reads as well; it lives in `ingest/reconcile.ts` and is re-exported here

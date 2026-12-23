@@ -3,7 +3,6 @@
 {"rule":"D1","file":"src/core/doctor.ts","target":"src/core/install/launcher-check.ts"}
 {"rule":"L4","file":"src/core/agent-identity.ts","count":1}
 {"rule":"L4","file":"src/core/config.ts","count":1}
-{"rule":"L4","file":"src/core/derived-store-guard.ts","count":1}
 {"rule":"L4","file":"src/core/diff.ts","count":1}
 {"rule":"L4","file":"src/core/doctor.ts","count":1}
 {"rule":"L4","file":"src/core/fs-atomic.ts","count":1}
@@ -18,7 +17,6 @@
 {"rule":"L4","file":"src/core/migration-gate.ts","count":1}
 {"rule":"L4","file":"src/core/origin-channel.ts","count":1}
 {"rule":"L4","file":"src/core/path-safety.ts","count":1}
-{"rule":"L4","file":"src/core/reconciliation-report.ts","count":1}
 {"rule":"L4","file":"src/core/record-path.ts","count":1}
 {"rule":"L4","file":"src/core/redactor.ts","count":1}
 {"rule":"L4","file":"src/core/removed-surfaces.ts","count":1}

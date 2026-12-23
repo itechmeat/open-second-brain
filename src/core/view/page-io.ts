@@ -27,7 +27,7 @@
  */
 
 import { STORE_VAULT_DIR } from "../store/constants.ts";
-import { sameDevIno } from "../fs/index.ts";
+import { READ_NO_FOLLOW_FLAGS, sameDevIno } from "../fs/index.ts";
 import { createHash, randomBytes } from "node:crypto";
 import {
   closeSync,
@@ -53,7 +53,6 @@ import {
 import type { BigIntStats } from "node:fs";
 import { basename, dirname, extname, join } from "node:path";
 
-import { READ_NO_FOLLOW_FLAGS } from "../derived-store-guard.ts";
 import { syncConflictOriginalName } from "../brain/ledger-shards.ts";
 import { NO_LINK_CODES } from "../store/blobs.ts";
 import { VIEW_PAGE_EXT, VIEW_TEMP_PREFIX } from "./constants.ts";
