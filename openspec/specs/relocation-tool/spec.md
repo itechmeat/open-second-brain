@@ -397,9 +397,9 @@ The `doors` command SHALL leave a statement unchanged with the reason `cycle` wh
 - **WHEN** the only edge between the two planned modules is type-only and the retargeted statement takes a value
 - **THEN** the statement is kept as `cycle`
 
-### Requirement: The door rewrite reports one reason in a fixed order
+### Requirement: The door rewrite reports one reason for each kept row
 
-A kept statement SHALL carry exactly one reason, that of the first check that keeps it, and the report SHALL list the reasons in this order: `test-inner`, `form`, `declaration`, `boundary`, `withheld`, `load`, `order`, `mock` and `cycle`.
+Each kept row SHALL carry exactly one reason, that of the first check that keeps it, one of: `test-inner`, `form`, `declaration`, `boundary`, `withheld`, `load`, `order`, `mock` and `cycle`. The rows SHALL be sorted by importer, line and old target.
 
 #### Scenario: A namespace import of an inner file in a test
 
