@@ -342,15 +342,7 @@ export function clearExactState(vault: string, aspect: string): boolean {
   // Judged from the page being cleared, its reservation and its value, as
   // the write judged it; an unreadable page counts as private. A shared
   // record of the aspect is cleared where it stands, as above.
-  let isPrivate = true;
-  try {
-    const current = readExactState(vault, slug);
-    isPrivate =
-      isPrivatePageFile(path) ||
-      rowNamesPrivatePage(vault, { aspect: slug, value: current?.value ?? "" });
-  } catch {
-    // fail closed
-  }
+  const isPrivate = replacesPrivateAspect(vault, slug);
   // The dual write records the tombstone, so the store's fold forgets the
   // aspect too and a later switch cannot bring the cleared value back.
   routeWrite({

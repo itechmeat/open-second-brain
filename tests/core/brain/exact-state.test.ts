@@ -110,8 +110,12 @@ test("a value written over a reserved page goes to the private partition", () =>
       JSON.stringify(partitionRecords(env.storeRoot, partition));
     expect(held("private")).toContain("feat/second");
     expect(held("shared")).not.toContain("feat/second");
+    // The shared record is still there, so the clear has to reach it.
+    const count = (): number => partitionRecords(env.storeRoot, "shared").length;
+    const before = count();
     expect(clearExactState(env.vault, "branch")).toBe(true);
     expect(readExactState(env.vault, "branch")).toBeNull();
+    expect(count()).toBe(before + 1);
   } finally {
     env.cleanup();
   }

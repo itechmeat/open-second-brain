@@ -405,6 +405,7 @@ describe("entity alias candidates in the doctor output", () => {
     entity("Acme Inc");
     const hidden = join(vault, "Brain/entities/hidden");
     mkdirSync(hidden, { recursive: true });
+    // As many as `ENTITY_DEDUP_CANDIDATE_CAP` takes, with ids that sort first.
     for (let n = 0; n < 500; n += 1) {
       const id = `aaa-${n}`;
       writeFileSync(
