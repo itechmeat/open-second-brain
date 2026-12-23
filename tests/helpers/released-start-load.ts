@@ -94,7 +94,7 @@ export const RELEASED_LIGHT_COMMANDS: ReadonlyArray<CommandLoad> = [
   { args: ["--help"], released: 15, pin: 47, above: REGISTRATIONS },
   { args: ["doctor"], exitCode: 1, released: 149, pin: 238, above: KERNEL_DOORS },
   { args: ["vault", "--help"], released: 896 },
-  { args: ["topic", "list"], released: 378, pin: 404, above: KERNEL_DOORS },
+  { args: ["topic", "list"], released: 378 },
   { args: ["brain", "--help"], released: 279, pin: 286, above: KERNEL_DOORS },
   { args: ["brain", "settings", "list"], released: 290, pin: 341, above: KERNEL_DOORS },
   {

@@ -56,7 +56,7 @@ import { isPrivateFrontmatter } from "../store/private-page.ts";
 import { isTombstoned } from "../paths/index.ts";
 import { parseHlc } from "../store-engine/index.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
-import { LEGACY_DEVICE_FIELD, migratedMark } from "../store/switch-facts.ts";
+import { LEGACY_DEVICE_FIELD, migratedMark } from "../store/lane-records.ts";
 import {
   decisionEventTitle,
   isDecisionPageRecord,

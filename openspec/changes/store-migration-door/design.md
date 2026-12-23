@@ -288,7 +288,7 @@ The move that finishes loads the same 416 files as its refusal. These routes may
 
 The two checks of the doctor left this list when that module was declared beside this one. They take what they read from their caller: the group `diagnostics` was added for them, and the function that splits a file into lines moved from `legacy-scan.ts` to `journal.ts`, so that a check which reads the record of kept copies no longer loads the scan of the old tree.
 
-The dream and the topics left it when they were declared modules as well. A pass takes the repair of the misfiled ids and the due start takes the log of its worker from the caller, through the groups `laneRepair` and `workerLog`; the two names of the state of the dream owner lie in `core/paths`; and the facts of a switched machine that the topics read are facts of storage and lie in `src/core/store/switch-facts.ts`.
+The dream and the topics left it when they were declared modules as well. A pass takes the repair of the misfiled ids and the due start takes the log of its worker from the caller, through the groups `laneRepair` and `workerLog`; the two names of the state of the dream owner lie in `core/paths`; and the mark of an imported record, which the topics read, is a fact of storage and lies in `src/core/store/lane-records.ts`.
 
 Type imports of these files move to the door, because a type loads nothing. The final list is pinned in the door test.
 

@@ -14,19 +14,9 @@
  *    store-only (D14).
  *  - `device-unswitched`: a rollback took the device back to the legacy
  *    layout.
- *
- * Beside them stands the `migrated` mark of an imported record: which legacy
- * item it came from, read by the migration and by the origin of a topic
- * candidate.
  */
 
-import {
-  AUTHORITY_FIELD,
-  DEVICE_RETIRE_KIND,
-  MIGRATED_FIELD,
-  type StorePartition,
-} from "./constants.ts";
-import { isRecordRelPath } from "../record-path.ts";
+import { AUTHORITY_FIELD, DEVICE_RETIRE_KIND, type StorePartition } from "./constants.ts";
 import { returnedAfterRetirement } from "./device-retirement.ts";
 import { compareRecords, type StoreRecord } from "./envelope.ts";
 import { newestRecordOfEachDevice, type NewestRecords } from "./newest-records.ts";
@@ -188,58 +178,5 @@ export function deviceSwitchedBody(
     vault_id: vaultId,
     device,
     ...(cuts !== undefined ? { cuts } : {}),
-  };
-}
-
-/** The body field naming the device whose legacy shard an item came from. */
-export const LEGACY_DEVICE_FIELD = "legacy_device";
-
-/** A vault as the journal and a `migrated` mark record it (`../store-migration/journal-scope.ts`). */
-export interface JournalVault {
-  readonly vault_id: string | null;
-  readonly path_sum: string;
-}
-
-/** A journal identity read from untrusted JSON, or null. */
-export function parseJournalVault(value: unknown): JournalVault | null {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
-  const { vault_id, path_sum } = value as Record<string, unknown>;
-  if (typeof path_sum !== "string") return null;
-  return { vault_id: typeof vault_id === "string" ? vault_id : null, path_sum };
-}
-
-/**
- * The `migrated` field of an imported record: the item key, its content
- * checksum, and which of the item's records this is (`part` of `parts`),
- * so an item whose records were only partly written is completed.
- */
-export interface MigratedMark {
-  readonly key: string;
-  readonly sum: string;
-  readonly part: number;
-  readonly parts: number;
-  /** The vault the item came from (`../store-migration/journal-scope.ts`); null in a mark written before it was recorded. */
-  readonly vault: JournalVault | null;
-}
-
-/**
- * The legacy item an imported record came from, or null. A key that is no
- * record path (`record-path.ts`: `..`, absolute, backslashes and the rest)
- * is no mark: the rollback writes an imported record back at its key, and
- * a synced peer can write any key.
- */
-export function migratedMark(record: StoreRecord): MigratedMark | null {
-  const mark = record.body[MIGRATED_FIELD];
-  if (mark === null || typeof mark !== "object" || Array.isArray(mark)) return null;
-  const { key, sum, part, parts, vault } = mark as Record<string, unknown>;
-  if (!isRecordRelPath(key) || typeof sum !== "string") return null;
-  const count = Number.isInteger(parts) && (parts as number) > 0 ? (parts as number) : 1;
-  const index = Number.isInteger(part) && (part as number) >= 0 ? (part as number) : 0;
-  return {
-    key,
-    sum,
-    part: Math.min(index, count - 1),
-    parts: count,
-    vault: parseJournalVault(vault),
   };
 }

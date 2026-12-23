@@ -42,22 +42,24 @@ import type { StoreHandle } from "../store/store-open.ts";
 import { newestRecordOfEachDevice, type NewestRecords } from "../store/newest-records.ts";
 import { partitionDir, stateDirsOf } from "../store/store-paths.ts";
 import {
+  LEGACY_DEVICE_FIELD,
+  migratedMark,
+  parseJournalVault,
+  type JournalVault,
+  type MigratedMark,
+} from "../store/lane-records.ts";
+import {
   DEVICE_SWITCHED_KIND,
   DEVICE_UNSWITCHED_KIND,
-  LEGACY_DEVICE_FIELD,
   MIGRATION_COHORT_KIND,
   MIGRATION_STREAM,
   deviceSwitchedBody,
   isDeviceSwitched,
   isHuman,
   legacyDevices,
-  migratedMark,
-  parseJournalVault,
   returnedRetiredDeviceIds,
   sharedSettings,
   switchedDevices,
-  type JournalVault,
-  type MigratedMark,
   type PartitionCut,
 } from "../store/switch-facts.ts";
 
