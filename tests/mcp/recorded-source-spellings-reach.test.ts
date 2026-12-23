@@ -184,6 +184,7 @@ const WITHHELD = (vault: string): Readonly<Record<string, string>> => ({
   "markdown-parentheses-after": "[the note](Notes/paper (1).md) (new)",
   "markdown-title-parenthesis": `[the note](${CLOSED} "a) b")`,
   "markdown-title-quotes": `[the note](Notes/the 'big' plan.md "Title")`,
+  "markdown-title-last": "[the note](Notes/the 'big' plan.md (Title))",
   "markdown-label": `[the [note]](${CLOSED})`,
   "markdown-label-image": `[![the note](a.png)](${CLOSED})`,
   "markdown-second": `[one](Notes/open.md) and [two](${CLOSED})`,
