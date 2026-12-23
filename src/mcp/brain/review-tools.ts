@@ -15,7 +15,7 @@ import { resolveNearDuplicateRetireSiblingsEnabled } from "../../core/config.ts"
 import type { ResolvedSearchConfig } from "../../core/search/index.ts";
 import { buildTimelineIndex } from "../../core/brain/temporal/build-index.ts";
 import { findStaleEntries } from "../../core/brain/temporal/stale-watch.ts";
-import { openSettingReads } from "./setting-reads.ts";
+import { openSettingReads } from "../tool-contract.ts";
 import { buildIntentReview } from "../../core/brain/intent-review.ts";
 import { buildReviewCandidates } from "../../core/brain/temporal/review-candidates.ts";
 import { gatedOwnerScopeView } from "../../core/sources/owner-scope-view.ts";

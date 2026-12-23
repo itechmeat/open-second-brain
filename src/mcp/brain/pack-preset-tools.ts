@@ -14,7 +14,7 @@ import {
   refreshAnticipatoryCache,
   type ReadAnticipatoryContextResult,
 } from "../../core/delivery/anticipatory-cache.ts";
-import { openSettingReads } from "./setting-reads.ts";
+import { openSettingReads } from "../tool-contract.ts";
 import { buildPreCompressPack } from "../../core/delivery/pre-compress-pack.ts";
 import {
   diffContextPreset,

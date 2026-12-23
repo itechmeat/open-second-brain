@@ -70,7 +70,7 @@ import {
   vaultRelative,
   withSearchErrorsOnWire,
 } from "./pack-shared.ts";
-import { openSettingReads } from "./setting-reads.ts";
+import { openSettingReads } from "../tool-contract.ts";
 import { restrictToOwner } from "../../core/runtime/index.ts";
 import { processDirsEnv } from "../../core/runtime/index.ts";
 import { searchConfigOperations } from "../rule-claims-operations.ts";

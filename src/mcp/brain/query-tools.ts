@@ -28,7 +28,7 @@ import {
 } from "../coerce.ts";
 import { emitGatedTelemetry } from "../../core/audit/continuity/emit.ts";
 import { RECALL_CHANNEL } from "../../core/audit/gate-telemetry.ts";
-import { openSettingReads } from "./setting-reads.ts";
+import { openSettingReads } from "../tool-contract.ts";
 import { normalizeAgentScope } from "../../core/paths/index.ts";
 import { isPreferenceVisible, preferenceOwner, NOTE_WRITE_OPS } from "../../core/paths/index.ts";
 import { reachView } from "../../core/sources/reach-view.ts";

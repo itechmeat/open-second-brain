@@ -15,7 +15,7 @@ import { defaultConfigPath } from "../../core/config.ts";
 import { processDirsEnv } from "../../core/runtime/index.ts";
 import { memoryPageExists } from "../../core/rules/memory-pages.ts";
 import { writePreference } from "../../core/rules/preference.ts";
-import { openSettingReads } from "./setting-reads.ts";
+import { openSettingReads } from "../tool-contract.ts";
 import { ResponseShapeError } from "../../core/answers/response-shape.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";

@@ -26,7 +26,7 @@ import { computePayloadHash, lookupKey, rememberKey } from "../../core/brain/ide
 import { preferencePathOf } from "../../core/brain/paths.ts";
 import { ROUTE_STAGE, timeStageSync } from "../../core/answers/route-scope.ts";
 import type { CaptureRoutingHint, WriteConflictAdvisory } from "../../core/brain/notes/index.ts";
-import { openSettingReads } from "./setting-reads.ts";
+import { openSettingReads } from "../tool-contract.ts";
 import { sha256Hex } from "../../core/integrity/index.ts";
 import { validateBrainFeedbackInput } from "../../core/brain/sessions/index.ts";
 import { isoDate, isoSecond } from "../../core/paths/index.ts";

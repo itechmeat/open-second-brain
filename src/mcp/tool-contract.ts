@@ -12,6 +12,7 @@
  * single downward dependency direction.
  */
 
+import type { PolicySettingReadsGroup } from "../core/brain/policy/index.ts";
 import { resolvedTransportReach, type TransportReach } from "../core/paths/index.ts";
 import type { RequestIdentity, ToolScope } from "../core/serving/index.ts";
 import type { OutputSchema } from "./output-contract.ts";
@@ -419,4 +420,14 @@ export async function openRulePolicy(): Promise<RuleCallerPort> {
   const { ruleClaimsOperations } = await import("./rule-claims-operations.ts");
   const handle = openPolicy({ vault: null, configPath: "unused" });
   return { ...(await handle.rulePolicy()), ...(await ruleClaimsOperations()) };
+}
+
+/**
+ * The setting reads of `core/brain/policy` for a tool that answers from the
+ * vault and configuration path of its own call; the group loads no settings
+ * writer. Each call opens its own handle, so no answer is kept for the next.
+ */
+export async function openSettingReads(): Promise<PolicySettingReadsGroup> {
+  const { openPolicy } = await import("../core/brain/policy/index.ts");
+  return openPolicy({ vault: null, configPath: "unused" }).settingReads();
 }

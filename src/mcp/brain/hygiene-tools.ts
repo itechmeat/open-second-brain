@@ -48,7 +48,7 @@ import {
 
 import { resolveAgentName, resolveDeviceId } from "../../core/config.ts";
 import type { PolicySettingReadsGroup } from "../../core/brain/policy/index.ts";
-import { openSettingReads } from "./setting-reads.ts";
+import { openSettingReads } from "../tool-contract.ts";
 import { gatedOwnerScopeView } from "../../core/sources/owner-scope-view.ts";
 import { everyArtifactRefView, type ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { reachView } from "../../core/sources/reach-view.ts";

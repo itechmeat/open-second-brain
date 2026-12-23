@@ -42,7 +42,7 @@ import { type ArtifactRef, type ArtifactRefView } from "../../core/brain/artifac
 import { PREF_ID_PREFIX } from "../../core/brain/wikilink.ts";
 import { buildDailyBrief } from "../../core/brain/temporal/daily-brief.ts";
 import { buildWeeklySynthesis, weeklyBoard } from "../../core/brain/temporal/weekly-brief.ts";
-import { openSettingReads } from "./setting-reads.ts";
+import { openSettingReads } from "../tool-contract.ts";
 import { resolveOwnerScopeDelivery } from "../../core/rules/preferences-collect.ts";
 import { renderDigest } from "../../core/delivery/digest.ts";
 import type { DigestFormat } from "../../core/delivery/digest-types.ts";
