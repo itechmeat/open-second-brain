@@ -4,7 +4,11 @@ import { basename, dirname, join, relative } from "node:path";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { machineStatePath } from "../state/machine-state.ts";
 
-import { remoteDenyVisibilityTokens } from "../paths/index.ts";
+import {
+  REMOTE_DENY_VISIBILITY_TOKEN,
+  remoteDenyVisibilityTokens,
+  strictestVisibility,
+} from "../paths/index.ts";
 import type { FrontmatterMap } from "../types.ts";
 import { slugify } from "../vault.ts";
 import { resolveSkillsDir } from "../config.ts";
@@ -78,6 +82,7 @@ import { discardableAcceptJournalPaths, recoverableAcceptJournals } from "./skil
 import { continuityPrivacyJudge, verifierRejectionIsPrivate } from "./skill-learn-reach.ts";
 import {
   assertLaneWrite,
+  laneEntryInPrivate,
   lanePageExists,
   listLaneFiles,
   parseLanePage,
@@ -380,6 +385,14 @@ export function learnSkillProposals(
   const merged: string[] = [];
   const verifierRejected: string[] = [];
   const watermarkTo = records[records.length - 1]!.createdAt;
+
+  // Every procedure this run may evolve is read before its first write: one
+  // that cannot be read refuses the run whole, so the records are not merged
+  // a second time by the next run.
+  for (const candidate of candidates) {
+    const match = findProposalByNameKey(vault, "accepted", candidateNameKey(candidate));
+    if (match !== null) procedureToEvolve(vault, match.slug);
+  }
 
   for (const candidate of candidates) {
     const payloadHash = candidateHash(candidate);
@@ -1244,10 +1257,20 @@ export function acceptSkillProposal(
       // record no root and recovery keeps its default resolution for them.
       ...(skillDraft !== null ? { skillsRoot } : {}),
     };
-    writeSkillAcceptJournal(vault, journal);
     // What the procedure or skill says is what the proposal says: it is
-    // reserved as the proposal is.
-    const reserved = remoteDenyVisibilityTokens(fm);
+    // reserved as the proposal is, by its fields or by the partition it
+    // lives in, and a rewrite never lowers the reservation of its skill.
+    const proposed = [
+      ...remoteDenyVisibilityTokens(fm),
+      ...(laneEntryInPrivate(vault, pendingPath) ? [REMOTE_DENY_VISIBILITY_TOKEN] : []),
+    ];
+    const reserved =
+      isRewrite && proposed.length > 0
+        ? strictestVisibility(
+            proposed,
+            remoteDenyVisibilityTokens(readLanePageToReplace(vault, materializedPath)[0]),
+          )
+        : proposed;
     const reservation: FrontmatterMap = reserved.length > 0 ? { visibility: [...reserved] } : {};
     // A rewrite replaces the skill's text and triggers, not the fields its
     // owner added to it.
@@ -1258,6 +1281,7 @@ export function acceptSkillProposal(
             ...SKILL_CONTRACT_FIELDS.map(([, key]) => key),
           ])
         : fields;
+    writeSkillAcceptJournal(vault, journal);
 
     try {
       writeLanePage(
@@ -2352,6 +2376,15 @@ function mergePendingProposal(
   );
 }
 
+/** The procedure of an accepted skill, `null` when it has none; one that cannot be read throws. */
+function procedureToEvolve(
+  vault: string,
+  slug: string,
+): ReturnType<typeof readLanePageToReplace> | null {
+  const path = procedurePath(vault, slug);
+  return lanePageExists(vault, path) ? readLanePageToReplace(vault, path) : null;
+}
+
 /** Evolve an accepted skill: merge support and increment its version. */
 function evolveAcceptedProposal(
   vault: string,
@@ -2365,7 +2398,7 @@ function evolveAcceptedProposal(
   const nextVersion = parseVersion(match.fm["version"]) + 1;
   // Read before the first write: a procedure that cannot be read refuses the change whole.
   const procPath = procedurePath(vault, match.slug);
-  const procedure = lanePageExists(vault, procPath) ? readLanePageToReplace(vault, procPath) : null;
+  const procedure = procedureToEvolve(vault, match.slug);
   writeLanePage(
     vault,
     match.path,

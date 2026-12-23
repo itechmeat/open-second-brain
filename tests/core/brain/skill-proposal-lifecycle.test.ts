@@ -162,4 +162,35 @@ describe("version increments on evolution", () => {
     learn();
     expect(String(frontmatterOf(procedure)["version"])).toBe("2");
   });
+
+  test.skipIf(CHMOD_CANNOT_DENY)("nor does it write the other skills of the same run", () => {
+    const actions = ["prepare_release", "triage_inbox"];
+    const learn = (day: string) =>
+      learnSkillProposals(vault, { now: new Date(`${day}T09:00:00Z`), minSupport: 3 });
+    actions.forEach((action, i) => seedAction(action, 3, "2026-05-20", 10 + 10 * i));
+    learn("2026-06-01");
+    const slugs = listPendingSkillProposals(vault)
+      .filter((p) => p.patternKind === "repeated_action")
+      .map((p) => p.slug);
+    expect(slugs).toHaveLength(2);
+    for (const slug of slugs) {
+      acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { now: new Date("2026-06-01T10:00:00Z") });
+    }
+    actions.forEach((action, i) => seedAction(action, 3, "2026-05-21", 10 + 10 * i));
+    const versions = () =>
+      slugs.map((slug) => String(frontmatterOf(skillProposalAcceptedPath(vault, slug))["version"]));
+    // Whichever of the two the run reaches first, the other is not evolved alone.
+    for (const slug of slugs) {
+      const procedure = procedurePath(vault, slug);
+      chmodSync(procedure, 0o000);
+      try {
+        expect(() => learn("2026-06-02")).toThrow(procedure);
+      } finally {
+        chmodSync(procedure, 0o600);
+      }
+      expect(versions()).toEqual(["1", "1"]);
+    }
+    learn("2026-06-02");
+    expect(versions()).toEqual(["2", "2"]);
+  });
 });

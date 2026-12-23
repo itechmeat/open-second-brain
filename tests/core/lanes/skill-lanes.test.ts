@@ -37,10 +37,13 @@ import {
   proceduralGraphPath,
   proceduralMemoryUsagePath,
 } from "../../../src/core/state/machine-state-paths.ts";
-import { procedurePath } from "../../../src/core/brain/paths.ts";
+import { procedurePath, skillProposalPendingPath } from "../../../src/core/brain/paths.ts";
+import { withOperationPrivacy } from "../../../src/core/store/operation-scope.ts";
 import {
+  laneEntryInPrivate,
   laneVaultRoot,
   lanePageExists,
+  readLanePage,
   writeLanePage,
   writeLaneText,
 } from "../../../src/core/store/lane-pages.ts";
@@ -421,4 +424,27 @@ describe("a reconcile that fails after the index", () => {
     expect(() => reconcileProceduralMemory(vault, { roots: [procedures] })).toThrow();
     expect(listProceduralMemory(vault)[0]).toMatchObject({ id, usedCount: 5 });
   });
+});
+
+test("a proposal the private partition holds reserves the procedure it becomes", () => {
+  lane = makeLaneEnv("store");
+  const { vault } = lane;
+  seedCorePatterns(vault);
+  learnSkillProposals(vault, { now: new Date("2026-06-01T12:00:00Z"), minSupport: 3 });
+  const { slug } = listPendingSkillProposals(vault).find(
+    (p) => p.patternKind === "repeated_action",
+  )!;
+  const pending = skillProposalPendingPath(vault, slug);
+  const page = readLanePage(vault, pending)!;
+  expect(page.frontmatter["visibility"]).toBeUndefined();
+  // The change of a field moves the page, as an operation over a private input does.
+  withOperationPrivacy(true, () =>
+    writeLanePage(vault, pending, { ...page.frontmatter, house_key: "kept" }, page.body, {
+      overwrite: true,
+    }),
+  );
+  expect(laneEntryInPrivate(vault, pending)).toBe(true);
+  acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { now: new Date("2026-06-01T12:10:00Z") });
+  const procedure = readLanePage(vault, procedurePath(vault, slug))!;
+  expect(procedure.frontmatter["visibility"]).toEqual(["private"]);
 });
