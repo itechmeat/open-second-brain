@@ -55,16 +55,12 @@ import {
 } from "../brain/paths.ts";
 import { vaultIdentityPath, writeVaultIdentity } from "../brain/vault-identity.ts";
 import { legacyLogSeed } from "../brain/vault-seed.ts";
-import {
-  BRAIN_CONFIG_SCHEMA_VERSION,
-  formatPrimaryAgentYamlValue,
-  requirePolicyOperations,
-} from "../paths/index.ts";
+import { BRAIN_CONFIG_SCHEMA_VERSION, formatPrimaryAgentYamlValue } from "../paths/index.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../brain/config-template.ts";
 import { renderBrainManual } from "../brain/manifest.ts";
 import {
   ensureBrainStore,
-  requireViewWriterClaim,
+  requireNewBrainClaims,
   type EnsureBrainStoreResult,
   type DreamOwnerClaim,
   type ViewWriterClaim,
@@ -464,10 +460,7 @@ export function bootstrapBrain(
   const force = opts.force ?? false;
   const configPath = opts.configPath ?? defaultConfigPath();
   // Only an init without a vault creates a store.
-  if (vault === null) {
-    requireViewWriterClaim(opts, "an init without a vault");
-    requirePolicyOperations(opts, ["claimDreamOwnerOnCreate"], "an init without a vault");
-  }
+  if (vault === null) requireNewBrainClaims(opts, "an init without a vault");
 
   // Refuse to run before the vault has been registered. The machine
   // config carries the `vault:` field every subsequent `o2b brain *`

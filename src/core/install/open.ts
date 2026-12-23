@@ -123,10 +123,10 @@ export interface InstallUpdateGroup extends Pick<typeof import("./update.ts"), "
 /** The brain group: the creation of a brain in a vault, or in a store without one. */
 export interface InstallBrainGroup extends Pick<typeof import("./init.ts"), "bootstrapBrain"> {}
 
-/** The store group: the creation of the configured store. */
+/** The store group: the creation of the configured store, and the check of the claims a new brain needs. */
 export interface InstallStoreGroup extends Pick<
   typeof import("./init-store.ts"),
-  "ensureBrainStore"
+  "ensureBrainStore" | "requireNewBrainClaims"
 > {}
 
 /** The boardHost group: the reads of this machine the task board asks its host for. */
@@ -358,6 +358,7 @@ export function openInstall(): InstallHandle {
       const initStore = await import("./init-store.ts");
       return {
         ensureBrainStore: initStore.ensureBrainStore,
+        requireNewBrainClaims: initStore.requireNewBrainClaims,
       };
     },
     async boardHost(): Promise<InstallBoardHostGroup> {

@@ -9,8 +9,8 @@
  * entries run in this process on a scratch home, in the form that writes
  * nothing where a form of the command has one.
  */
-import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import * as os from "node:os";
 import { join } from "node:path";
 import ts from "typescript";
@@ -369,6 +369,75 @@ describe("the creation of a store without the claim of the dream owner", () => {
       "claimDreamOwnerOnCreate",
     );
   });
+});
+
+/** The doors of `o2b init` with one operation missing from the group that holds it. */
+const INIT_GAPS: ReadonlyArray<{ readonly member: string; readonly withhold: () => void }> = [
+  {
+    member: "claimViewWriter",
+    withhold: () =>
+      mock.module("../../src/core/view/index.ts", () => ({
+        ...view,
+        openView: () => ({
+          ...view.openView(),
+          writer: async () => ({ claimViewWriter: undefined }),
+        }),
+      })),
+  },
+  {
+    member: "readViewWriter",
+    withhold: () =>
+      mock.module("../../src/core/topics/index.ts", () => ({
+        ...topics,
+        openTopics: () => ({
+          ...topics.openTopics(),
+          viewWriter: async () => ({
+            ...(await topics.openTopics().viewWriter()),
+            readViewWriter: undefined,
+          }),
+        }),
+      })),
+  },
+  {
+    member: "claimDreamOwnerOnCreate",
+    withhold: () =>
+      mock.module("../../src/core/dream/index.ts", () => ({
+        ...dream,
+        openDream: () => ({
+          ...dream.openDream(),
+          creation: async () => ({ claimDreamOwnerOnCreate: undefined }),
+        }),
+      })),
+  },
+];
+
+describe("`o2b init` without an operation the creation of its store needs", () => {
+  beforeEach(() => {
+    mock.module("../../src/core/view/index.ts", () => view);
+    mock.module("../../src/core/topics/index.ts", () => topics);
+    mock.module("../../src/core/dream/index.ts", () => dream);
+  });
+
+  for (const { member, withhold } of INIT_GAPS) {
+    for (const [form, vaultArgs] of [
+      ["with a new vault", ["--vault", join(root, "new-vault")]],
+      ["with no vault", []],
+    ] as const) {
+      for (const held of [true, false]) {
+        test(`${form} refuses ${member} before it ${held ? "changes" : "makes"} the machine config`, async () => {
+          withhold();
+          const config = join(root, held ? "held.yaml" : "absent.yaml");
+          if (held) writeFileSync(config, 'agent_name: "before"\ndevice_id: "scratch"\n');
+          const { cmdInit } = await import("../../src/cli/dispatch.ts");
+          const argv = [...vaultArgs, "--agent-name", "after", "--timezone", "UTC"];
+          const call = () => cmdInit([...argv, "--config", config], neverCalled);
+          expectMissing(await refusalOf(call), member);
+          expect(existsSync(config)).toBe(held);
+          if (held) expect(readFileSync(config, "utf8")).toContain('agent_name: "before"');
+        });
+      }
+    }
+  }
 });
 
 /** The members of the object handed to each call of `callee` in the shipped sources, by file. */

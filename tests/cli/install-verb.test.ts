@@ -29,6 +29,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { IS_WINDOWS } from "../helpers/platform.ts";
 import { traceCliRoute } from "../helpers/route-load-trace.ts";
 import {
   ROUTE_NOW_ISO,
@@ -414,10 +415,12 @@ describe("o2b uninstall --target X", () => {
  * one more.
  */
 describe("a host route loads at most the files it loaded before the doors", () => {
+  // The fixture config is group-readable; the permission check runs on POSIX only.
+  const DOCTOR_EXIT_CODE = IS_WINDOWS ? 0 : 1;
   const ROUTES: ReadonlyArray<{ args: string[]; exitCode: number; limit: number }> = [
     { args: ["--version"], exitCode: 0, limit: 9 },
-    { args: ["doctor"], exitCode: 1, limit: 234 },
-    { args: ["doctor", "--readiness"], exitCode: 1, limit: 476 },
+    { args: ["doctor"], exitCode: DOCTOR_EXIT_CODE, limit: 234 },
+    { args: ["doctor", "--readiness"], exitCode: DOCTOR_EXIT_CODE, limit: 476 },
     { args: ["install"], exitCode: 0, limit: 428 },
     { args: ["install", "--check"], exitCode: 0, limit: 428 },
     { args: ["install", "--target", "cursor"], exitCode: 0, limit: 428 },

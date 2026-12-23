@@ -6,6 +6,7 @@
  * seeded here.)
  */
 import { afterEach, expect, setSystemTime, test } from "bun:test";
+import { join } from "node:path";
 
 import { openView } from "../../../src/core/view/index.ts";
 import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
@@ -78,7 +79,7 @@ test("a render of the view that changes no page", () => {
       board: VIEW_BOARD,
       rules: VIEW_RULES,
       topics: VIEW_TOPICS,
-      target: `${env.e.parent}/pages`,
+      target: join(env.e.parent, "pages"),
       vault: env.e.vault,
       agent: "t",
     });

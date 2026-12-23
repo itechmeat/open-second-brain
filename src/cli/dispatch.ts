@@ -247,55 +247,63 @@ async function cmdStatus(argv: string[]): Promise<number> {
   return 0;
 }
 
+/** Creates the brain store unless it exists and prints the outcome; `null` after printing the failure. */
+type StoreCreation = (configPath: string, vault: string | null) => EnsureBrainStoreResult | null;
+
 /**
- * Create the brain store unless it exists, and print the outcome (and the
- * view writer line); `null` after printing the failure.
+ * The creation of the brain store with the claims it needs. An operation
+ * that is missing is refused here by its name, so `o2b init` asks for the
+ * creation before it writes the machine config.
  */
-async function ensureStoreAndReport(
-  configPath: string,
-  vault: string | null,
-): Promise<EnsureBrainStoreResult | null> {
+async function openStoreCreation(): Promise<StoreCreation> {
   const { openInstall } = await import("../core/install/index.ts");
-  const { ensureBrainStore } = await openInstall().store();
+  const { ensureBrainStore, requireNewBrainClaims } = await openInstall().store();
   const { openView } = await import("../core/view/index.ts");
   const { claimViewWriter } = await openView().writer();
   const { openTopics } = await import("../core/topics/index.ts");
   const viewWriterRole = await openTopics().viewWriter();
   const { openDream } = await import("../core/dream/index.ts");
   const { claimDreamOwnerOnCreate } = await openDream().creation();
-  let store: EnsureBrainStoreResult;
-  try {
-    // A store created here is a new brain unless the vault holds a legacy
-    // tree: it claims the dream owner role for this device.
-    store = ensureBrainStore({
-      configPath,
-      claimViewWriter,
-      viewWriterRole,
-      dreamOwnerFor: { vault, claimDreamOwnerOnCreate },
-    });
-  } catch (exc) {
-    if (exc instanceof MissingOperationError) throw exc;
-    process.stderr.write(
-      `error: failed to create the brain store: ${(exc as Error).message ?? exc}\n`,
+  requireNewBrainClaims({ claimViewWriter, viewWriterRole, claimDreamOwnerOnCreate }, "o2b init");
+  return (configPath, vault) => {
+    let store: EnsureBrainStoreResult;
+    try {
+      // A store created here is a new brain unless the vault holds a legacy
+      // tree: it claims the dream owner role for this device.
+      store = ensureBrainStore({
+        configPath,
+        claimViewWriter,
+        viewWriterRole,
+        dreamOwnerFor: { vault, claimDreamOwnerOnCreate },
+      });
+    } catch (exc) {
+      if (exc instanceof MissingOperationError) throw exc;
+      process.stderr.write(
+        `error: failed to create the brain store: ${(exc as Error).message ?? exc}\n`,
+      );
+      return null;
+    }
+    process.stdout.write(
+      store.status === "created"
+        ? `initialized the brain store: ${store.root}\n`
+        : `the brain store already exists: ${store.root}\n`,
     );
-    return null;
-  }
-  process.stdout.write(
-    store.status === "created"
-      ? `initialized the brain store: ${store.root}\n`
-      : `the brain store already exists: ${store.root}\n`,
-  );
-  if (store.viewWriter !== null) process.stdout.write(`${store.viewWriter.message}\n`);
-  if (store.dreamOwner !== null) process.stdout.write(`${store.dreamOwner.message}\n`);
-  return store;
+    if (store.viewWriter !== null) process.stdout.write(`${store.viewWriter.message}\n`);
+    if (store.dreamOwner !== null) process.stdout.write(`${store.dreamOwner.message}\n`);
+    return store;
+  };
 }
 
 /**
  * The store step of `o2b init --vault`: create the store unless it exists
  * and bind the vault to it. Prints the outcome; false on a failure.
  */
-async function initBrainStoreForVault(vault: string, configPath: string): Promise<boolean> {
-  const store = await ensureStoreAndReport(configPath, vault);
+async function initBrainStoreForVault(
+  createStore: StoreCreation,
+  vault: string,
+  configPath: string,
+): Promise<boolean> {
+  const store = createStore(configPath, vault);
   if (store === null) return false;
   try {
     const { bindVaultToStore } = await import("../core/vault-adapter/vault-binding.ts");
@@ -319,6 +327,7 @@ async function initWithoutVault(
   timezone: string | null,
   requestedConfigPath = defaultConfigPath(),
 ): Promise<number> {
+  const createStore = await openStoreCreation();
   let configPath = requestedConfigPath;
   try {
     if (agentName) configPath = setConfigValue("agent_name", agentName, configPath);
@@ -329,7 +338,7 @@ async function initWithoutVault(
     );
     return 1;
   }
-  if ((await ensureStoreAndReport(configPath, null)) === null) return 1;
+  if (createStore(configPath, null) === null) return 1;
   await recordFreshSwitchQuietly(null, configPath);
   // The onboarding checklist below names the optional vault step and its
   // command, so this line does not repeat it.
@@ -436,6 +445,14 @@ export async function cmdInit(
   void flags["force"]; // accepted for backward CLI compat; unused
   void flags["name"]; // accepted for backward CLI compat; unused
   const resolvedVault = resolve(vault).replace(/\\/g, "/");
+  // On a fresh vault (no legacy `Brain/` tree) `o2b init` runs `o2b store
+  // init` (design D14 item 1) and binds the vault to the store in the
+  // device-local state, so the vault is store-only from its first write
+  // and the note tools can tell it from a swapped one without a marker
+  // file in the vault. A legacy vault gets no store here: a store moves
+  // its search index (design D5), and the migration is its way in.
+  const { holdsLegacyBrain } = await import("../core/store/legacy-tree.ts");
+  const createStore = holdsLegacyBrain(resolvedVault) ? null : await openStoreCreation();
   let configPath: string;
   try {
     configPath = setConfigValue("vault", resolvedVault, requestedConfigPath);
@@ -449,16 +466,9 @@ export async function cmdInit(
   }
   process.stdout.write(`initialized vault: ${resolvedVault}\n`);
   process.stdout.write(`vault path persisted to: ${configPath}\n`);
-  // On a fresh vault (no legacy `Brain/` tree) `o2b init` runs `o2b store
-  // init` (design D14 item 1) and binds the vault to the store in the
-  // device-local state, so the vault is store-only from its first write
-  // and the note tools can tell it from a swapped one without a marker
-  // file in the vault. A legacy vault gets no store here: a store moves
-  // its search index (design D5), and the migration is its way in.
-  const { holdsLegacyBrain } = await import("../core/store/legacy-tree.ts");
   if (
-    !holdsLegacyBrain(resolvedVault) &&
-    !(await initBrainStoreForVault(resolvedVault, configPath))
+    createStore !== null &&
+    !(await initBrainStoreForVault(createStore, resolvedVault, configPath))
   ) {
     return 1;
   }

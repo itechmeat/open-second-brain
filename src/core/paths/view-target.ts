@@ -449,6 +449,17 @@ function isLink(path: string): boolean | null {
 }
 
 /**
+ * The nearest folder above `file` that exists, `root` at the latest, or
+ * `null` when the walk ends at the root of the file system without either.
+ */
+function presentFolder(root: string, file: string): string | null {
+  for (let at = dirname(file); at !== dirname(at); at = dirname(at)) {
+    if (at === root || isLink(at) !== null) return at;
+  }
+  return dirname(root) === root ? root : null;
+}
+
+/**
  * The file of view page `page` under the view folder `target`, or `null`
  * when it would resolve to the folder itself or outside it, as text or on
  * disk: no folder below the view folder, nor the page itself, may be a
@@ -472,8 +483,8 @@ export function pageFileInside(target: string, page: string): string | null {
   } catch {
     return file; // no view folder yet: nothing below it can be a link
   }
-  let folder = dirname(file);
-  while (folder !== root && isLink(folder) === null) folder = dirname(folder);
+  const folder = presentFolder(root, file);
+  if (folder === null) return null;
   if (folder === root) return file;
   try {
     return inside(realRoot, realpathSync(folder)) ? file : null;
