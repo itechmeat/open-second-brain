@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9190863 bytes
-# Maximum unpacked size: 31534405 bytes
+# Maximum packed size: 9190806 bytes
+# Maximum unpacked size: 31534247 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -340,7 +340,6 @@ src/cli/mcp-fault-guard.ts
 src/cli/mcp-shared.ts
 src/cli/onboarding.ts
 src/cli/output.ts
-src/cli/owner-copies.ts
 src/cli/partner-codegraph-cron.ts
 src/cli/partner.ts
 src/cli/progress-rail.ts

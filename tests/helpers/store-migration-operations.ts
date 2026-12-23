@@ -3,7 +3,7 @@
  * line composes them, built once for the tests that call it directly.
  */
 
-import { ownerCopies } from "../../src/cli/owner-copies.ts";
+import { ownerCopies } from "../../src/cli/helpers.ts";
 import {
   removalOperations,
   rollbackOperations,

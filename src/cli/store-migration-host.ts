@@ -25,7 +25,7 @@ import type {
   SettingsImport,
   StoreMigrationHost,
 } from "../core/store-migration/migration-host.ts";
-import { ownerCopies } from "./owner-copies.ts";
+import { ownerCopies } from "./helpers.ts";
 import { machinePlace } from "../core/config.ts";
 import { resolveConfiguredStoreRoot } from "../core/store/store-paths.ts";
 import { processFacts } from "../core/runtime/process-identity.ts";

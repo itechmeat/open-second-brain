@@ -219,6 +219,20 @@ The other traced hooks and `brain upgrade`, `brain note` and `store status` load
 | `store move-into-vault`, up to its refusal of a store root the person set | 518 | 104 | N, L | 416 | D arrives; a form loads its own groups only |
 | `update --dry-run` | 714 | 1 | as a run, without N | 729 | as above |
 
+**On the merged tree (M).** The tables above compare part 1 with the tree it started from. The declared doors of search, upkeep, install and serving have joined since, and the composer of the owner-only copies stands in `src/cli/helpers.ts`, which every route that takes it loads anyway, so `src/cli/owner-copies.ts` is gone and no longer arrives. The released tree is the one without this change and without the doors of upkeep and install; the doors beside it are the tree with them and without this change.
+
+| Route | Released tree | With the doors beside it | With this change |
+| --- | --- | --- | --- |
+| `brain migrate-store`, a run and a resume that finish | 713 | 698 | 703 |
+| `--rollback`, `--remove-legacy` | 713 | 698 | 693 |
+| `--dry-run` | 720 | 705 | 694 |
+| `state migrate` without `--apply` | 300 | 292 | 237 |
+| `state migrate` and `state rollback` with `--apply` | 300 | 292 | 292 |
+| `store move-into-vault` | 529 | 516 | 405 |
+| `update` | not traced | 708 | 708 |
+| `status` | not traced | 553 | 465 |
+| `onboarding` | not traced | 555 | 446 |
+
 The move that finishes loads the same 416 files as its refusal. These routes may not exceed their base except for the files named here. A move of keys and secrets pays for the door that protects them. Each gets a pin (task 9.3). Time is measured beside the files for `active-inject`, `view-render` and the owned routes: the median of 20 runs on base and head, stated and not pinned. Measured in turns on a machine that did other work (`view-render` with 40 runs, as its first 20 scattered); a migration is measured up to its refusal of a vault without a store:
 
 | Point | Base | Head |

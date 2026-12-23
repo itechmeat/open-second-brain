@@ -46,7 +46,7 @@ Each binding of a composer was replaced by a stand-in with the right type, one a
 
 | Composer | Members | Cases that fail for each |
 | --- | --- | --- |
-| `src/cli/owner-copies.ts` | `copyOwnerOnly`, `ensureOwnerOnlyRoot`, `protectToOwner` | 4 |
+| `ownerCopies` of `src/cli/helpers.ts` | `copyOwnerOnly`, `ensureOwnerOnlyRoot`, `protectToOwner` | 4 |
 | `src/cli/store-migration-host.ts`, the rollback | `handBackDeviceTokens`, `removeDeviceTokens` | 1 |
 | the same, the removal | `readProceduralState` | 1 |
 | the same, the migration | `writeDeviceSettings`, `placeDeviceTokens`, `permissionWarningSink`, `schemaRecordAttestation`, `storedPermissionsText` | 1 |

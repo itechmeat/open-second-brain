@@ -16,6 +16,7 @@ import type {
   SearchConfigOperations,
   SearchGroupsOf,
 } from "../core/search/index.ts";
+import type { OwnerCopies } from "../core/store-migration/destinations.ts";
 
 export const NO_VAULT_ERROR =
   "error: no vault configured. Pass --vault <path> explicitly, " +
@@ -252,6 +253,19 @@ export async function searchConfigOperations(configPath: string): Promise<Search
     };
   }
   return operations;
+}
+
+/**
+ * The owner-only copies a state move, a migration, a rollback and a removal
+ * take from their caller: those of the custody capability, with the
+ * restriction of this platform.
+ */
+export async function ownerCopies(): Promise<OwnerCopies> {
+  const [{ restrictToOwner }, { copyOwnerOnly, ensureOwnerOnlyRoot }] = await Promise.all([
+    import("../core/runtime/owner-acl.ts"),
+    import("../core/brain/secrets/index.ts"),
+  ]);
+  return { protectToOwner: restrictToOwner, copyOwnerOnly, ensureOwnerOnlyRoot };
 }
 
 /** The stderr line naming the notes an export left out as pages of the human view. */

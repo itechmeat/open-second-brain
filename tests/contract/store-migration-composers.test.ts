@@ -17,7 +17,7 @@ import {
   resolveDeviceId,
   resolveVault,
 } from "../../src/core/config.ts";
-import { ownerCopies } from "../../src/cli/owner-copies.ts";
+import { ownerCopies } from "../../src/cli/helpers.ts";
 import {
   removalOperations,
   rollbackOperations,

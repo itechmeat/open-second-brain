@@ -35,7 +35,7 @@ import {
 import { inventoryStateSurfaces, renderStateInventory } from "../core/state/surfaces.ts";
 import { parseFlags } from "./argparse.ts";
 import { readSingleLine } from "./brain/rollback-prompt.ts";
-import { requireVault, sortedReplacer } from "./helpers.ts";
+import { ownerCopies, requireVault, sortedReplacer } from "./helpers.ts";
 import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
 
 const USAGE = [
@@ -192,7 +192,6 @@ async function cmdStateMigrate(argv: ReadonlyArray<string>): Promise<number> {
   }
 
   try {
-    const { ownerCopies } = await import("./owner-copies.ts");
     const result = applyStateMigration(
       plan,
       await ownerCopies(),
@@ -301,7 +300,6 @@ async function cmdStateRollback(argv: ReadonlyArray<string>): Promise<number> {
   }
 
   try {
-    const { ownerCopies } = await import("./owner-copies.ts");
     const result = applyStateRollback(plan, await ownerCopies(), { dirs: processDirsEnv() });
     if (asJson) {
       process.stdout.write(`${JSON.stringify({ plan, result }, sortedReplacer, 2)}\n`);
