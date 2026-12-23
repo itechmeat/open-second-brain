@@ -30,11 +30,13 @@ import {
   LinkRatchetError,
   type LinkRatchetMeasurement,
 } from "../../../src/core/search/link-ratchet.ts";
+import { listMetrics } from "../../../src/core/audit/metrics.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { writeMd } from "../../helpers/search-fixtures.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { makeLaneEnv } from "../lanes/fixtures/lane-env.ts";
 import { walkScope, searchOperations } from "../../helpers/search-ports.ts";
 
 let tmp: string;
@@ -198,10 +200,27 @@ describe("unresolved-after-the-ladder definition", () => {
       walkScope,
     );
     expect(Bun.file(join(vault, "notes/a.md")).size).toBe(before);
-    // The index run appends a metrics record into `<vault>/Brain/metrics`
-    // when it is pointed at the subject directly; the hermetic copy is
-    // what keeps the subject byte-identical.
+    // An index run pointed at the subject directly may write beside its
+    // pages; the hermetic copy is what keeps the subject byte-identical.
     expect(await Bun.file(join(vault, "Brain", "metrics", "index.jsonl")).exists()).toBe(false);
+  });
+
+  test("measuring keeps no metric in the store the machine is configured for", async () => {
+    const lane = makeLaneEnv("store");
+    try {
+      const run = await measureVault(
+        vault,
+        restrictToOwner,
+        processDirsEnv(),
+        searchOperations,
+        defaultConfigPath(),
+        walkScope,
+      );
+      expect(run.measurable).toBe(true);
+      expect(listMetrics(lane.vault)).toEqual([]);
+    } finally {
+      lane.cleanup();
+    }
   });
 });
 
