@@ -13,10 +13,6 @@
   "src/cli/brain/verbs/health.ts": ["src/core/dream/replay/window-ledgers.ts"],
   "src/cli/brain/verbs/ideas.ts": ["src/core/dream/replay/window-ledgers.ts"],
   "src/cli/brain/verbs/init.ts": ["src/core/dream/replay/window-ledgers.ts"],
-  "src/cli/brain/verbs/maintenance.ts": [
-    "src/core/dream/open.ts",
-    "src/core/dream/replay/window-ledgers.ts"
-  ],
   "src/cli/brain/verbs/migrate-store.ts": ["src/core/dream/replay/window-ledgers.ts"],
   "src/cli/brain/verbs/morning-brief.ts": ["src/core/dream/replay/window-ledgers.ts"],
   "src/cli/brain/verbs/note.ts": ["src/core/dream/replay/window-ledgers.ts"],
@@ -40,6 +36,11 @@
   "src/cli/update.ts": ["src/core/dream/replay/window-ledgers.ts"],
   "src/core/install/init-store.ts": ["src/core/dream/replay/window-ledgers.ts"],
   "src/core/maintenance/ensure-current.ts": ["src/core/dream/replay/window-ledgers.ts"],
+  "src/core/upkeep/maintenance/dream-pass-steps.ts": ["src/core/dream/replay/window-ledgers.ts"],
+  "src/core/upkeep/maintenance/lane-tasks.ts": [
+    "src/core/dream/open.ts",
+    "src/core/dream/replay/window-ledgers.ts"
+  ],
   "src/mcp/index.ts": ["src/core/dream/open.ts", "src/core/dream/replay/window-ledgers.ts"],
   "src/mcp/rule-claims-operations.ts": ["src/core/dream/open.ts"],
   "src/mcp/server.ts": ["src/core/dream/open.ts", "src/core/dream/replay/window-ledgers.ts"],

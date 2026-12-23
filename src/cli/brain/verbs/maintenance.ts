@@ -53,7 +53,6 @@ import {
 import type { LaneTask } from "../../../core/paths/index.ts";
 import { o2bCommand } from "../../../core/maintenance/o2b-command.ts";
 import { BOARD_HOST } from "../../../core/install/board-host.ts";
-import { collectBetweenSteps } from "../../../core/runtime/collect-garbage.ts";
 import { resolveAgentName, defaultConfigPath } from "../../../core/config.ts";
 import { CronTemplateError, parseRecipeFormat } from "../../cron-recipe.ts";
 import {
@@ -422,6 +421,7 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
         "dreamSteps",
         "lane",
       );
+      const { collectBetweenSteps } = await import("../../../core/runtime/collect-garbage.ts");
       const lane = buildLaneTasks(
         {
           ...(await laneTaskOperations(config)),
