@@ -18,6 +18,10 @@ const HOOK = "hooks/inner.ts";
 const takes = (path: string): string =>
   `import { read } from "${path}";\nexport const taken = read;\n`;
 
+const IMPORT = `import { read } from "../core/fs/read.ts";\n`;
+const SYNCHRONOUS = `${IMPORT}export function taken() {\n  return read;\n}\n`;
+const ASYNCHRONOUS = `${IMPORT}export async function taken() {\n  return read;\n}\n`;
+
 /** Three callers with one recorded inner edge each. */
 const BASE = recorded({
   "package-files.txt": `# Maximum packed size: 1 bytes\n# Maximum unpacked size: 1 bytes\n${HOOK}\n`,
@@ -26,10 +30,10 @@ const BASE = recorded({
   [HOOK]: takes("../src/core/fs/read.ts"),
 });
 
-const line = (file: string, reason: string, route?: string): string =>
-  JSON.stringify({ file, target: INNER, reason, ...(route === undefined ? {} : { route }) });
+const line = (file: string, reason: string, route?: string, basis?: string): string =>
+  JSON.stringify({ file, target: INNER, reason, route, basis });
 
-const ROOM = line(COMMAND, "room", COMMAND);
+const ROOM = line(COMMAND, "room", COMMAND, "computed");
 const AT_LOAD = line(TOOL, "at-load");
 
 function withReasons(...lines: ReadonlyArray<string>): string {
@@ -51,9 +55,33 @@ describe("the reason of a recorded inner edge of a caller", () => {
     expect(check(BASE, BASE).findings).toEqual([]);
   });
 
-  test("every reason of the four is read", () => {
+  test("every reason of the five is read, and room with either basis", () => {
     for (const reason of ["at-load", "condition", "shim"]) {
       expect(check(withReasons(line(COMMAND, reason))).findings).toEqual([]);
+    }
+    for (const basis of ["measured", "computed"]) {
+      expect(check(withReasons(line(COMMAND, "room", COMMAND, basis))).findings).toEqual([]);
+    }
+    const root = withReasons(line(COMMAND, "sync"));
+    write(root, { [COMMAND]: SYNCHRONOUS });
+    expect(check(root).findings).toEqual([]);
+  });
+
+  test("at-load and sync hold only while the caller uses the name in that place", () => {
+    for (const [reason, text] of [
+      ["at-load", SYNCHRONOUS],
+      ["at-load", ASYNCHRONOUS],
+      ["sync", takes("../core/fs/read.ts")],
+      ["sync", ASYNCHRONOUS],
+    ] as const) {
+      const root = withReasons(line(COMMAND, reason));
+      write(root, { [COMMAND]: text });
+      expect(check(root).findings).toEqual([
+        `stale D1 ${REASONS} -> ${INNER}: ${COMMAND} uses it no more in the place the reason ${reason} names; run bun run boundaries:update -- --base origin/main`,
+      ]);
+      expect(update(root).code).toBe(0);
+      expect(check(root).findings).toEqual([]);
+      expect(reportOf(root).callers["cli"]).toMatchObject({ innerWithoutReason: 1 });
     }
   });
 
@@ -61,7 +89,10 @@ describe("the reason of a recorded inner edge of a caller", () => {
     for (const bad of [
       line(COMMAND, "later"),
       line(COMMAND, "room"),
-      line(COMMAND, "room", ""),
+      line(COMMAND, "room", "", "computed"),
+      line(COMMAND, "room", COMMAND),
+      line(COMMAND, "room", COMMAND, "guessed"),
+      line(COMMAND, "shim", undefined, "computed"),
       line(COMMAND, "shim", COMMAND),
       JSON.stringify({ target: INNER, file: COMMAND, reason: "shim" }),
       JSON.stringify({ file: COMMAND, reason: "shim" }),
@@ -70,7 +101,7 @@ describe("the reason of a recorded inner edge of a caller", () => {
       const root = withReasons(bad);
       const result = check(root);
       expect(result.findings).toEqual([
-        `malformed - ${REASONS}: line 1 is no reason of an inner edge; write {"file","target","reason"} with the reason at-load, condition or shim, or the reason room and its "route"`,
+        `malformed - ${REASONS}: line 1 is no reason of an inner edge; write {"file","target","reason"} with the reason at-load, sync, condition or shim, or the reason room with its "route" and the "basis" measured or computed`,
       ]);
       expect(update(root).code).toBe(1);
       expect(read(root, REASONS)).toBe(`${bad}\n`);

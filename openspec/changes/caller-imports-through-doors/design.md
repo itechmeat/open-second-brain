@@ -4,23 +4,23 @@ Marks: M measured, F forecast from the import graphs of this tree and the open d
 
 ## Where the 371 edges point
 
-| Module | cli | mcp | hooks | openclaw |
-| --- | --- | --- | --- | --- |
-| `core/install` | 98 | 13 | 3 | 0 |
-| `core/rules` | 32 | 37 | 10 | 0 |
-| `core/brain/policy` | 16 | 19 | 9 | 0 |
-| `core/pulse` | 4 | 18 | 11 | 0 |
-| `core/upkeep` | 16 | 9 | 1 | 0 |
-| `core/decision-model` | 10 | 10 | 5 | 0 |
-| `core/brain/secrets` | 4 | 5 | 0 | 1 |
-| `core/claims` | 6 | 3 | 0 | 1 |
-| `core/view` | 5 | 1 | 2 | 0 |
-| `core/dream` | 1 | 3 | 2 | 0 |
-| `core/brain/sessions` | 3 | 1 | 1 | 0 |
-| `core/serving` | 0 | 4 | 1 | 0 |
-| `core/topics` | 1 | 0 | 2 | 0 |
-| `core/search` | 0 | 1 | 1 | 0 |
-| `core/board` | 1 | 0 | 0 | 0 |
+| Module                | cli | mcp | hooks | openclaw |
+| --------------------- | --- | --- | ----- | -------- |
+| `core/install`        | 98  | 13  | 3     | 0        |
+| `core/rules`          | 32  | 37  | 10    | 0        |
+| `core/brain/policy`   | 16  | 19  | 9     | 0        |
+| `core/pulse`          | 4   | 18  | 11    | 0        |
+| `core/upkeep`         | 16  | 9   | 1     | 0        |
+| `core/decision-model` | 10  | 10  | 5     | 0        |
+| `core/brain/secrets`  | 4   | 5   | 0     | 1        |
+| `core/claims`         | 6   | 3   | 0     | 1        |
+| `core/view`           | 5   | 1   | 2     | 0        |
+| `core/dream`          | 1   | 3   | 2     | 0        |
+| `core/brain/sessions` | 3   | 1   | 1     | 0        |
+| `core/serving`        | 0   | 4   | 1     | 0        |
+| `core/topics`         | 1   | 0   | 2     | 0        |
+| `core/search`         | 0   | 1   | 1     | 0        |
+| `core/board`          | 1   | 0   | 0     | 0        |
 
 By what the door offers: 69 edges take only names the door exports, 240 take names that the door gives only as members of a group it loads on demand, 56 take at least one name the door lacks, and 6 take a whole file as a namespace.
 
@@ -34,6 +34,8 @@ The room comes from the forwarding files that `import-path-rewrite` takes out of
 
 The ceiling is a number and the gain is a set. Together they say: a point may exchange forwarding files for door files, and for nothing else.
 
+**What a route counts.** The number is an upper bound: every branch of the code of the caller counts, and a call of an opener or of a loader of a door is followed into the files of the groups that the caller names. The real program loads at most that many, and tests that trace a real command, tool or hook hold the real number.
+
 **Routes.** A door taken by `await import` in a handler adds nothing to the load point of the command, but the command loads it all the same. So a command, a tool and a hook have a route: the files loaded at its start, its own file, and the doors its file opens on demand. For the command line the start is `main.ts`, `dispatch.ts` and, for a command of the brain, `brain.ts`. A route has a number of the same moment in `loads-before.json`, and the same ceiling. `boundaries:measure -- --compare` learns to hold a tree to such a file.
 
 A file that other work adds to a route between the rewrite and this change takes room away. That is right: the user sees the sum.
@@ -42,10 +44,10 @@ A file that other work adds to a route between the rewrite and this change takes
 
 The model counts static load sets of whole routes with the real files behind each door.
 
-| | Edges that fit | cli | mcp | hooks | openclaw |
-| --- | --- | --- | --- | --- | --- |
-| Against the merged base after the rewrite | 38 to 44 | 10 to 12 | 23 to 26 | 5 to 6 | 0 |
-| Against the tree before the rewrite, as Decision 1 says | 131 to 178 | 43 to 51 | 70 to 105 | 18 to 21 | 0 to 1 |
+|                                                         | Edges that fit | cli      | mcp       | hooks    | openclaw |
+| ------------------------------------------------------- | -------------- | -------- | --------- | -------- | -------- |
+| Against the merged base after the rewrite               | 38 to 44       | 10 to 12 | 23 to 26  | 5 to 6   | 0        |
+| Against the tree before the rewrite, as Decision 1 says | 131 to 178     | 43 to 51 | 70 to 105 | 18 to 21 | 0 to 1   |
 
 The lower number leaves out every edge that takes a constant or an error class the door does not export today. The higher one assumes that such a name can be had from a group after an `await`, or from a file the routes load anyway.
 
@@ -60,11 +62,11 @@ These edges stay in both numbers:
 
 ## Decision 3. Three ways to take a name
 
-| The name is | The caller |
-| --- | --- |
-| A type | imports it from the door as a type. This loads nothing, so it always fits |
-| An operation | opens the module where its handler is already asynchronous and uses the group |
-| A constant, an error class or a pure function used before the first `await` | takes it from the door as a plain export |
+| The name is                                                                 | The caller                                                                    |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| A type                                                                      | imports it from the door as a type. This loads nothing, so it always fits     |
+| An operation                                                                | opens the module where its handler is already asynchronous and uses the group |
+| A constant, an error class or a pure function used before the first `await` | takes it from the door as a plain export                                      |
 
 A plain export makes the door load the file that declares it, on every route that has the door. So it is added only when that file is loaded on all these routes already, or when the declaration can stand in a file that is. If neither holds, the name goes to a group, and a caller that cannot wait keeps its edge.
 
@@ -82,16 +84,21 @@ An inner function can rest on a check that its caller makes today. So for each o
 
 ## Decision 6. The reason of what stays
 
-Each recorded inner edge of a caller gets a line in `boundaries/callers/reasons.jsonl`: the caller file, the inner file, one reason, and for the first reason the route that would pass its ceiling.
+Each recorded inner edge of a caller gets a line in `boundaries/callers/reasons.jsonl`: the caller file, the inner file, one reason, and for the first reason the route that would pass its ceiling and the basis of that figure.
 
-| Reason | Ends when |
-| --- | --- |
-| `room` | The route has room, or loads the door for another caller |
-| `at-load` | The name is no longer needed while the file is loaded |
-| `condition` | The group asks for the reach, trust, lane or privacy the caller passes |
-| `shim` | The shim goes |
+| Reason      | Ends when                                                                                                               |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `room`      | The route has room, or loads the door for another caller                                                                |
+| `at-load`   | The name is no longer needed while the file is loaded, and the file is not imported only for what it does when it loads |
+| `sync`      | Every use of the name stands in an asynchronous function, or inside one                                                 |
+| `condition` | The group asks for the reach, trust, lane or privacy the caller passes                                                  |
+| `shim`      | The shim goes                                                                                                           |
 
-The gate holds the file to its form. A line whose edge is gone is stale, and the update removes it. The report counts the edges per reason and those without one. An edge without a reason does not fail the gate: a later declaration records such edges, and its author adds the lines.
+**The basis of `room`.** `measured`: the edge was turned to the door in this tree, the route was counted and passed its number. `computed`: the files the door loads and the route does not were counted, and the room of the route is smaller. The second is a lower bound of the growth, since the group that holds the name loads its own files as well.
+
+**`sync` and `at-load` are read from the code.** A place is `at-load` when it runs while the file is loaded: outside every function, in a static member of a class, in a function called where it is written. A place is `sync` when it stands in a function and no asynchronous function encloses it. A synchronous callback inside an asynchronous function is neither: the group can be awaited before it. Where the caller of a synchronous function can wait and is the only one, or one of few, it takes the value from the group and hands it over, and the edge ends. `sync` is for the rest: the function is called from many places, or from a place that cannot wait, and turning it into an asynchronous one would add a wait between a check and what it guards.
+
+The gate holds the file to its form. A line whose edge is gone, and an `at-load` or `sync` whose caller uses the name in no such place, is stale, and the update removes it. The report counts the edges per reason and those without one. An edge without a reason does not fail the gate: a later declaration records such edges, and its author adds the lines.
 
 This is a file and not a table in a pull request, because the check at the end of the whole work has to read why an exception exists.
 
