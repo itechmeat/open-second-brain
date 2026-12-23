@@ -300,8 +300,12 @@ function interpreterLaunch(
       const flag = arg.v.split("=")[0]!;
       if (CODE_FLAGS.has(flag)) {
         const code = args[i + 1];
-        return arg.v === flag && code?.t === "str" && isPlainCode(code.v)
-          ? externalLaunch(args.slice(i + 2), rest, cwd)
+        const after = args.slice(i + 2);
+        const loadsAfter = after.some(
+          (one) => one.t === "str" && PRELOAD_FLAGS.has(one.v.split("=")[0]!),
+        );
+        return arg.v === flag && code?.t === "str" && !loadsAfter && isPlainCode(code.v)
+          ? { ...externalLaunch(after, rest, cwd), entries }
           : broad(`${detail}: interpreter code flag ${flag}`, observes);
       }
       if (PRELOAD_FLAGS.has(flag)) {

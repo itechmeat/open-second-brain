@@ -332,6 +332,42 @@ export function findLocalConst(at: ts.Node, name: string): ts.VariableDeclaratio
   return null;
 }
 
+/** Whether a binding name or pattern binds `name`. */
+function binds(binding: ts.BindingName, name: string): boolean {
+  if (ts.isIdentifier(binding)) return binding.text === name;
+  return binding.elements.some((one) => ts.isBindingElement(one) && binds(one.name, name));
+}
+
+/**
+ * Whether the nearest binding of `name` seen from `at` is one no value is
+ * followed through: a `let`, a loop, a `catch` or a destructured one. An
+ * outer constant of the same name is not what `at` reads then.
+ */
+function shadowed(at: ts.Node, name: string): boolean {
+  for (let node: ts.Node | undefined = at.parent; node !== undefined; node = node.parent) {
+    if (ts.isCatchClause(node)) {
+      if (node.variableDeclaration !== undefined && binds(node.variableDeclaration.name, name))
+        return true;
+    } else if (ts.isForStatement(node) || ts.isForOfStatement(node) || ts.isForInStatement(node)) {
+      const made = node.initializer;
+      if (made !== undefined && ts.isVariableDeclarationList(made))
+        if (made.declarations.some((one) => binds(one.name, name))) return true;
+    } else if (ts.isFunctionLike(node)) {
+      const param = node.parameters.find((one) => binds(one.name, name));
+      if (param !== undefined) return !ts.isIdentifier(param.name);
+    } else if (ts.isBlock(node) || ts.isSourceFile(node) || ts.isModuleBlock(node)) {
+      for (const statement of node.statements) {
+        if (!ts.isVariableStatement(statement)) continue;
+        const { declarations, flags } = statement.declarationList;
+        const found = declarations.find((one) => binds(one.name, name));
+        if (found !== undefined)
+          return (flags & ts.NodeFlags.Const) === 0 || !ts.isIdentifier(found.name);
+      }
+    }
+  }
+  return false;
+}
+
 /** The parameter `name` of the enclosing top-level function, as its function name and index. */
 function paramOf(
   at: ts.Node,
@@ -442,6 +478,7 @@ export class Evaluator {
     if (name === "__dirname") return { t: "repo", segs: this.bindings.dirSegs };
     if (name === "__filename") return { t: "repo", segs: splitSegments(this.bindings.path) };
     if (name === "undefined") return UNKNOWN;
+    if (shadowed(node, name)) return UNKNOWN;
     const param = paramOf(node, name, this.bindings);
     if (param === "nested") return UNKNOWN;
     if (param !== null) return { t: "param", fn: param.fn, i: param.i };

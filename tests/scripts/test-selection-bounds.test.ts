@@ -47,6 +47,7 @@ const TREE: Record<string, string> = {
     "}",
     "",
   ].join("\n"),
+  "src/core/loads-leaf.ts": 'import "./leaf.ts";\n',
   "src/core/folder/one.ts": "export const one = 1;\n",
   "src/core/folder/deep/two.ts": "export const two = 2;\n",
   "src/core/beside.ts": "export const beside = 3;\n",
@@ -64,6 +65,18 @@ const TREE: Record<string, string> = {
   ),
   "tests/core/plain-child.test.ts": started("setTimeout(() => {}, 1000)"),
   "tests/core/loading-child.test.ts": started('require(process.argv[1] + "/src/core/leaf.ts")'),
+  "tests/core/preload-child.test.ts": caseOf(
+    [],
+    'spawn(process.execPath, ["--preload", join(import.meta.dir, "..", "..", "src", "core", "loads-leaf.ts"), "-e", "0"]);',
+  ),
+  "tests/core/late-preload-child.test.ts": caseOf(
+    [],
+    'spawn(process.execPath, ["-e", "0", "--preload", "./src/core/loads-leaf.ts"]);',
+  ),
+  "tests/core/shadowed-load.test.ts": caseOf(
+    ['const path = "../../src/core/beside.ts";'],
+    "for (const path of process.argv) await import(path);",
+  ),
   "tests/core/folder-load.test.ts": caseOf(
     [],
     'await import(join(import.meta.dir, "..", "..", "src", "core", "folder", process.argv[2]!));',
@@ -109,7 +122,9 @@ describe("an unrelated test edit", () => {
       "calls-tool",
       "changed",
       "hands-path-on",
+      "late-preload-child",
       "loading-child",
+      "shadowed-load",
       "starts-tool",
     ]);
   });
@@ -121,6 +136,15 @@ describe("a bounded test still follows the files it reaches", () => {
     expect(got).toContain("imports-tool");
     expect(got).toContain("starts-tool");
     expect(got).not.toContain("unrelated");
+  });
+
+  test("what a preload of fixed code imports, before the code and after it", () => {
+    expect(select("src/core/leaf.ts")).toContain("preload-child");
+    expect(select("src/core/leaf.ts")).toContain("late-preload-child");
+  });
+
+  test("a load by a name a nearer binding takes is not bounded by the outer constant", () => {
+    expect(select("src/core/folder/one.ts")).toContain("shadowed-load");
   });
 
   test("a change of the started file itself runs everything", () => {
