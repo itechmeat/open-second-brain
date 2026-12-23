@@ -1598,9 +1598,10 @@ await helper(vault, rules);`),
   });
 
   test("an operation named by the upkeep ports, on the name operations too, is the function its door forwards", () => {
-    const scan = (ports: string): CensusSite[] =>
+    const scan = (ports: string, beside: Record<string, string> = {}): CensusSite[] =>
       scanCensus(
         tree({
+          ...beside,
           ...rulesTree(
             [
               'import { save } from "../core/upkeep/save.ts";',
@@ -1643,6 +1644,16 @@ await helper(vault, rules);`),
     expect(() => scan("export type SavePort = RulesAbsentGroup;\n")).toThrow(
       "the opener of rules declares RulesAbsentGroup in a form the census does not follow",
     );
+    expect(() => scan('export type SavePort = RulesGroupsOf<"signals" | "mirror">;\n')).toThrow(
+      "the upkeep ports name RulesGroupsOf in a form the census does not follow",
+    );
+    // A port declared beside its operation counts as one of `ports.ts` does.
+    const beside = scan("export type SavePort = object;\n", {
+      "src/core/upkeep/hygiene/port.ts":
+        'export type NearPort = Pick<RulesSignalsGroup, "writeSignal">;\n',
+    });
+    expect(handlersIn(beside, SIGNAL_KEY)).toEqual(["handle"]);
+    expect(handlersIn(beside, MIRROR_KEY)).toEqual([]);
   });
 
   test("a port member that names a wrapped group member is an edge, and one that resolves to nothing is refused", () => {

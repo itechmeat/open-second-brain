@@ -803,6 +803,12 @@ function linkGraphPortOf(src: string): CallerPort {
 /** A group of a light door named by its key, `RulesGroupsOf<"pages">`. */
 const KEYED_GROUP = /\b(Rules|Claims|Notes)GroupsOf<\s*"([A-Za-z]+)"\s*>/g;
 
+/** The caller port of the rules, imported inline; {@link claimsPortOf} reads its members. */
+const INLINE_CALLER_PORT = /\bimport\("[^"]*\/rules\/index\.ts"\)\.RuleCallerPort\b/g;
+
+/** A group named by a key {@link KEYED_GROUP} does not read, such as a union of keys. */
+const UNREAD_KEYED_GROUP = /\b(?:Rules|Claims|Notes)GroupsOf\b/;
+
 /** A rules, claims or notes group named whole. */
 const WHOLE_GROUP = /\b(Rules|Claims|Notes)[A-Za-z]+Group\b(?!\s*\[)/g;
 
@@ -821,29 +827,36 @@ function groupMembers(src: string, prefix: string, group: string): string[] {
 }
 
 /**
- * The members the ports of `core/upkeep` name: those a `Pick` takes from a
+ * The members the ports declared in the files of `core/upkeep` name: those a `Pick` takes from a
  * group, named by its type or by its key, and all of a group a port takes
  * whole, read from the opener that declares it.
  */
 function upkeepPortOf(src: string): CallerPort {
   const members = new Map<keyof LightDoors, Set<string>>();
-  const file = join(src, "core", "upkeep", "ports.ts");
-  if (!existsSync(file)) return { label: "upkeep", members };
-  const declarations = readFileSync(file, "utf8")
-    .replace(COMMENT, "")
-    .replace(/^import type \{[^}]*\} from "[^"]+";$/gm, "")
-    .replace(KEYED_GROUP, (_, prefix: string, key: string) => {
-      return `${prefix}${key[0]!.toUpperCase()}${key.slice(1)}Group`;
-    });
-  const picks = (declarations.match(PORT_PICK) ?? []).join("\n");
-  const rest = declarations.replace(PORT_PICK, "");
-  for (const [group, prefix] of rest.matchAll(WHOLE_GROUP)) {
-    const door = PORT_DOORS[prefix!]!;
-    const names = members.get(door) ?? new Set<string>();
-    for (const name of groupMembers(src, prefix!, group)) names.add(name);
-    members.set(door, names);
+  const dir = join(src, "core", "upkeep");
+  for (const file of existsSync(dir) ? tsFiles(dir) : []) {
+    if (file === join(dir, "open.ts") || file === join(dir, "index.ts")) continue;
+    const declarations = readFileSync(file, "utf8")
+      .replace(COMMENT, "")
+      .replace(/^import type \{[^}]*\} from "[^"]+";$/gm, "")
+      .replace(INLINE_CALLER_PORT, "object")
+      .replace(KEYED_GROUP, (_, prefix: string, key: string) => {
+        return `${prefix}${key[0]!.toUpperCase()}${key.slice(1)}Group`;
+      });
+    const unread = UNREAD_KEYED_GROUP.exec(declarations);
+    if (unread !== null) {
+      throw new Error(`the upkeep ports name ${unread[0]} in a form the census does not follow`);
+    }
+    const picks = (declarations.match(PORT_PICK) ?? []).join("\n");
+    const rest = declarations.replace(PORT_PICK, "");
+    for (const [group, prefix] of rest.matchAll(WHOLE_GROUP)) {
+      const door = PORT_DOORS[prefix!]!;
+      const names = members.get(door) ?? new Set<string>();
+      for (const name of groupMembers(src, prefix!, group)) names.add(name);
+      members.set(door, names);
+    }
+    pickPortMembers("upkeep", `${picks}\n${rest.replace(WHOLE_GROUP, "")}`, members, false);
   }
-  pickPortMembers("upkeep", `${picks}\n${rest.replace(WHOLE_GROUP, "")}`, members, false);
   return { label: "upkeep", members };
 }
 
