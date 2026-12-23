@@ -43,7 +43,11 @@
  * the existing `doctor` legacy command on an empty vault.
  */
 
-import { requirePolicyOperations, MissingOperationError } from "../../paths/index.ts";
+import {
+  requirePolicyOperations,
+  MissingOperationError,
+  withConfigFile,
+} from "../../paths/index.ts";
 import { join, relative, resolve } from "node:path";
 
 import { toPosix, vaultRelative } from "../../path-safety.ts";
@@ -443,9 +447,13 @@ export function runDoctor(
   // One pass verifies each store byte once: a shard the pass reads again
   // trusts only what this same pass verified and that is unchanged
   // (`verified-prefixes.ts`). Nothing is read from or written to disk.
-  return withoutSeenRecording(() =>
-    withVerifiedOnce(() =>
-      withMissingVaultEntry(runDoctorPass(vault, opts, configPath), vault, opts),
+  // The readers below that take no configuration follow the given one, not
+  // the one the environment names.
+  return withConfigFile(opts.configPath, () =>
+    withoutSeenRecording(() =>
+      withVerifiedOnce(() =>
+        withMissingVaultEntry(runDoctorPass(vault, opts, configPath), vault, opts),
+      ),
     ),
   );
 }
