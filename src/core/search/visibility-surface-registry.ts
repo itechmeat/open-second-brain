@@ -674,12 +674,13 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "before a path, a place after the name), withholds an entry when it finds a withheld " +
       "note. A source longer than any path (LONGEST_SOURCE, 4096 characters) is not looked at " +
       "and is withheld, unless it is an address of the web alone or plain text no name can be " +
-      "cut from. What stays shown: a page that is there, named by its frontmatter alias as bare " +
+      "cut from; so is a source with several links once the request has read MOST_LINKS of them. " +
+      "Every lane has both limits, spelledShown included. What stays shown: a page that is there, named by its frontmatter alias as bare " +
       "text, by a name inside a sentence, behind another name in the same text (the second of " +
       "two paths, the label of a link, text after a link), by escapes made twice, by an address " +
       "with a scheme of its own or a host before the path (vault://, file://localhost/), with a " +
       "place that has no colon or parenthesis (L10), or as a word with a number alone beside it " +
-      "(call (2)), and one that is gone, " +
+      "(call (2)), or as a bare name padded past the limit, and one that is gone, " +
       "named by a path without an extension, a bare name or a loose spelling, none of them a " +
       "link, or by the bare id of a decision, a source or an entity with one word after its " +
       "prefix. The price of the rule: a file of a repository named by a relative note path " +

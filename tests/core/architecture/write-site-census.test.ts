@@ -394,10 +394,11 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
   "src/core/store-migration/freeze-carry.ts": {
     categories: [C.lockPrimitive, C.metadataOnly],
-    calls: ["chmodSync", "rmSync"],
+    calls: ["chmodSync", "renameSync", "rmSync"],
     reason:
       "the owner's stop signal crosses the switch and comes back with the rollback: the marker is " +
-      "written through the shared atomic writer, one that stands for a lifted freeze is removed, " +
+      "written through the shared atomic writer, one a rollback laid aside in the device-local " +
+      "migration folder is moved into its place there, one that stands for a lifted freeze is removed, " +
       "and a marker this account cannot read gets its owner's read permission. It runs only " +
       "inside a migration or a rollback that holds the gate.",
   },

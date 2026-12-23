@@ -2,7 +2,7 @@
 # One row per <file>::<function>::<primitive>, tab-separated: key, class, note, reviewed calls (the
 # number of calls of the primitive in the function when the row was reviewed; a call added later
 # fails the test until the row is reviewed again). Kept true by
-# Rows with no handler ancestor (no call chain from src/mcp/ is found above them; reviewed by hand, a call graph through the MCP registration tables is deferred): 235
+# Rows with no handler ancestor (no call chain from src/mcp/ is found above them; reviewed by hand, a call graph through the MCP registration tables is deferred): 237
 # lane-private-partition-reach-census.test.ts; the classes are listed there.
 src/core/audit/attestation/record.ts::writeAttestationRecord::atomicCreateFileSyncExclusive	no-lane-decision	-	1
 src/core/audit/attestation/record.ts::writeStoreAttestation::storeWrite	no-lane-decision	-	1
@@ -390,11 +390,13 @@ src/core/store-migration/brain-settings.ts::appendSchemaBaseline::appendRecord	n
 src/core/store-migration/brain-settings.ts::importBrainSettings::appendRecord	no-lane-decision	-	3
 src/core/store-migration/freeze-carry.ts::carryFreezeToDevice::atomicWriteFileSync	no-lane-decision	carries the owner's freeze marker across a migration or its rollback; no lane is read for it	1
 src/core/store-migration/freeze-carry.ts::carryFreezeToDevice::rmSync	no-lane-decision	carries the owner's freeze marker across a migration or its rollback; no lane is read for it	1
-src/core/store-migration/freeze-carry.ts::dropDeviceFreeze::rmSync	no-lane-decision	carries the owner's freeze marker across a migration or its rollback; no lane is read for it	1
+src/core/store-migration/freeze-carry.ts::dropDeviceFreeze::rmSync	no-lane-decision	carries the owner's freeze marker across a migration or its rollback; no lane is read for it	2
 src/core/store-migration/freeze-carry.ts::freezeBackToVault::atomicWriteFileSync	no-lane-decision	carries the owner's freeze marker across a migration or its rollback; no lane is read for it	1
 src/core/store-migration/freeze-carry.ts::freezeBackToVault::rmSync	no-lane-decision	carries the owner's freeze marker across a migration or its rollback; no lane is read for it	1
 src/core/store-migration/freeze-carry.ts::keepLateFreeze::atomicWriteFileSync	no-lane-decision	carries the owner's freeze marker across a migration or its rollback; no lane is read for it	1
+src/core/store-migration/freeze-carry.ts::keepLateFreeze::rmSync	no-lane-decision	carries the owner's freeze marker across a migration or its rollback; no lane is read for it	1
 src/core/store-migration/freeze-carry.ts::openFreezeMarker::atomicWriteFileSync	no-lane-decision	carries the owner's freeze marker across a migration or its rollback; no lane is read for it	1
+src/core/store-migration/freeze-carry.ts::takeWaiting::renameSync	no-lane-decision	carries the owner's freeze marker across a migration or its rollback; no lane is read for it	1
 src/core/store-migration/incremental-reads.ts::saveIncrementalReads::atomicWriteFileSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
 src/core/store-migration/journal.ts::appendJournalRows::appendFileSync	no-lane-decision	-	1
 src/core/store-migration/journal.ts::clearRollbackRecord::rmSync	no-lane-decision	-	3

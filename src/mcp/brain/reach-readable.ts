@@ -138,7 +138,7 @@ export interface RecordedSources {
   /**
    * Whether each page the spelling of the source may stand for
    * ({@link namesOf}) is shown to the reader; a page that is gone reserves
-   * nothing here.
+   * nothing here. A source past a limit of the judge is not.
    */
   readonly spelledShown: (source: string) => boolean;
   /**
@@ -207,7 +207,10 @@ export function recordedRefShown(
  * that name ({@link notesByName}; all of them must be shown), then whether a
  * looser reading of it names a note that is withheld ({@link looseNames}),
  * then whether it has the form of a page at all ({@link pageForms}). A source
- * longer than {@link LONGEST_SOURCE} is not looked at ({@link namesNothing}).
+ * longer than {@link LONGEST_SOURCE} is not looked at, and neither is one with
+ * several links once the request has read {@link MOST_LINKS} of them; it is
+ * shown only when it names nothing ({@link namesNothing}). Both limits hold for
+ * every answer of the judge. A reader of everything has nothing withheld.
  *
  * What the names of one request are judged by (the state of the store, the
  * folders, the places links lead to) is worked out once and shared.
@@ -224,9 +227,11 @@ export function recordedSources(
   const named = vaultless ? () => [] : notesByName(vault);
   const formOf = pageForms(vault);
   const vaultName = basename(resolve(vault));
-  const shownAt = (rel: string): boolean =>
-    (readable(rel) || lookAt(rel).nothing || (lookAt(rel).noFile && refs.visible(rel))) &&
-    recordIdsAt(rel).every(refs.visible);
+  const shownAt = remembered(
+    (rel) =>
+      (readable(rel) || lookAt(rel).nothing || (lookAt(rel).noFile && refs.visible(rel))) &&
+      recordIdsAt(rel).every(refs.visible),
+  );
   const judge = (name: string): boolean => {
     const places = placesOf(name);
     // A path outside the vault names no page of it. One that cannot be
@@ -236,10 +241,22 @@ export function recordedSources(
     return places.every(shownAt);
   };
   const nameShown = remembered(judge);
+  let links = 0;
+  // What is not looked at is not shown, unless there is nothing to look for.
+  const lookedAt = remembered((source) => {
+    if (source.length > LONGEST_SOURCE) return false;
+    const further = linkCount(source) - 1;
+    if (further <= 0) return true;
+    links += further;
+    return links <= MOST_LINKS;
+  });
   // The names of one source are judged over one fold of the store.
-  const spelledShown = remembered((source) =>
-    withReferenceFold(() => namesOf(source).every(nameShown)),
-  );
+  const spelledShown = remembered((source) => {
+    if (readable === READ_EVERYTHING || lookedAt(source)) {
+      return withReferenceFold(() => namesOf(source).every(nameShown));
+    }
+    return namesNothing(source, formOf);
+  });
   const findsPage = remembered((name) => placesOf(name)?.some((rel) => lookAt(rel).page) === true);
   const unfound = (link: SourceLink): Verdict => {
     for (const target of link.targets) {
@@ -263,9 +280,8 @@ export function recordedSources(
   const linkVerdict = (link: SourceLink): Verdict =>
     spellings(link.targets).some(findsPage) ? "page" : unfound(link);
   const judged = (source: string): Verdict => {
-    // Not looked at, so not shown, unless there is nothing to look for.
-    if (source.length > LONGEST_SOURCE) return namesNothing(source, formOf) ? "none" : "withheld";
     if (!spelledShown(source)) return "withheld";
+    if (!lookedAt(source)) return "none";
     // The whole text may be a file name; as a reference it would end at its first link.
     if (!source.trimStart().startsWith("[[") && findsPage(source)) return "page";
     try {
@@ -449,6 +465,14 @@ function decoded(target: string): string {
  * takes, which no file of a vault can pass.
  */
 const LONGEST_SOURCE = 4096;
+/**
+ * The most links read for one request beyond the first of each source. A source
+ * with one link, as the product writes them, takes none of it.
+ */
+const MOST_LINKS = 20_000;
+/** How many links a text holds at most. */
+const linkCount = (source: string): number =>
+  source.split("[[").length + source.split(MARKDOWN_DESTINATION).length - 2;
 /** What a name is cut from a longer text by: a folder, an escape, a heading, a label, a place, a link. */
 const CUTS_NAME_RE = /[/\\%#|^:([]|\.md/iu;
 /** An address of the web alone, with no text or link beside it. */
@@ -675,6 +699,7 @@ function recordNow(vault: string, target: string, scope: ArtifactRefScope): stri
 function notesByName(vault: string): (name: string) => ReadonlyArray<string> {
   const key = (name: string): string => name.normalize("NFC").toLowerCase();
   let index: Map<string, string[]> | undefined;
+  const pathKey = new Map<string, string>();
   return (name) => {
     if (index === undefined) {
       index = new Map();
@@ -682,14 +707,15 @@ function notesByName(vault: string): (name: string) => ReadonlyArray<string> {
         const rel = posixRel(path);
         const stem = key(posix.basename(rel).replace(/\.md$/iu, ""));
         const held = index.get(stem);
+        pathKey.set(rel, `/${key(rel)}`);
         if (held === undefined) index.set(stem, [rel]);
         else held.push(rel);
       }
     }
     const held = index.get(key(name.slice(name.lastIndexOf("/") + 1))) ?? [];
     if (held.length === 0 || !name.includes("/")) return held;
-    const asked = key(name);
-    return held.filter((rel) => `/${key(rel)}`.endsWith(`/${asked}.md`));
+    const asked = `/${key(name)}.md`;
+    return held.filter((rel) => pathKey.get(rel)!.endsWith(asked));
   };
 }
 

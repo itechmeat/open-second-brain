@@ -3168,7 +3168,10 @@ o2b search schema check       Re-derive the artifact and compare it with the com
 `search_rerank_kind` is `openai-compat` (default), `local` or
 `decision-model`. The `decision-model` kind reranks through the optional
 decision model and its `decision_model_*` config; see
-[`docs/decision-models.md`](decision-models.md).
+[`docs/decision-models.md`](decision-models.md). The `openai-compat` kind
+sends an endpoint only the candidates that may leave this machine: no private
+page, no tension that quotes a private note, and no text of a `<private>`
+region. A candidate that is not sent keeps its place in the order.
 
 `o2b brain doctor` checks the rerank configuration (since v1.66.0)
 whenever `search_rerank_enabled` is on with the `openai-compat` kind. The

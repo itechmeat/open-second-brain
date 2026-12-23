@@ -23,6 +23,7 @@ import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import {
   readableAtContextReach,
   recordedRefShown,
+  recordedSources,
   sourceReach,
 } from "../../src/mcp/brain/reach-readable.ts";
 import { requestRefView, sourceRefShown } from "../../src/mcp/brain/reach-events.ts";
@@ -186,6 +187,44 @@ describe("recordedRefShown", () => {
       expect([source, shownAt(TRANSPORT_REACH.local)(source)]).toEqual([source, true]);
     }
     expect(shownAt(undefined)("Notes/gone.md")).toBe(false);
+  });
+
+  test("a source longer than a path is not looked up at any reach that withholds", () => {
+    const words = "word ".repeat(1000);
+    const named = `Notes/open.md ${words}`;
+    // A reader of everything has nothing withheld from it.
+    expect(shownAt(TRANSPORT_REACH.local)(named)).toBe(true);
+    expect(shownAt(TRANSPORT_REACH.remote)(named)).toBe(false);
+    setOwnerGate("fail");
+    expect(shownAt(TRANSPORT_REACH.local)(named)).toBe(false);
+    const context = ctx(TRANSPORT_REACH.remote);
+    const { spelledShown } = recordedSources(
+      vault,
+      readableAtContextReach(context),
+      requestRefView(context),
+      sourceReach(context),
+    );
+    expect(spelledShown(named)).toBe(false);
+    for (const nothing of [words, `https://example.com/?q=${"a".repeat(5000)}`]) {
+      expect(shownAt(TRANSPORT_REACH.local)(nothing)).toBe(true);
+      expect(spelledShown(nothing)).toBe(true);
+    }
+  });
+
+  test("the links of the sources of one request are bounded, a source with one link is not", () => {
+    setOwnerGate("fail");
+    const shown = shownAt(TRANSPORT_REACH.local);
+    const full = Array.from({ length: 200 }, (_, n) => `${n} ${"[[open]]".repeat(500)}`);
+    const answers = full.map(shown);
+    const kept = answers.indexOf(false);
+    expect(kept).toBeGreaterThan(10);
+    expect(answers.slice(kept)).toEqual(answers.slice(kept).map(() => false));
+    // Asked again, each has the answer it had.
+    expect(full.map(shown)).toEqual(answers);
+    for (const source of ["Notes/open.md", "[[open]]", "see [[open]]"]) {
+      expect([source, shown(source)]).toEqual([source, true]);
+    }
+    expect(shown("Notes/theirs.md")).toBe(false);
   });
 
   test("a signal that moved is another owner's at local reach too", () => {

@@ -566,8 +566,8 @@ export async function applyPostRankPhases(input: PostRankInput): Promise<PostRan
           warnings.push(`rerank_degraded: ${failure.reason}`);
         });
       },
-      // Decision-model kind only: a candidate leaves the machine only when
-      // its page's visibility resolves and does not carry `private`.
+      // A candidate leaves the machine only when its page's visibility
+      // resolves and does not carry `private`, whatever the kind.
       resolveVisibility: (path) => sendableVisibility(config.vault, path, frontmatterCache),
       // The index keeps a page's text whole, and a long `<private>` region
       // can be split across chunks, so the page's own regions are read to

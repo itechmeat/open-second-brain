@@ -161,6 +161,8 @@ describe("the stage under an injected survey", () => {
     let skipped = 0;
     const out = await applyCrossEncoderRerank(RESULTS, "q", rerankConfig(fake.url, overrides), {
       protectToOwner: restrictToOwner,
+      resolveVisibility: () => [],
+      resolvePrivateRegions: () => [],
       skipDecisionModel: true,
       sunset: {
         nowMs: NOW_MS,
