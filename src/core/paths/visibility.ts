@@ -29,6 +29,7 @@
 
 import { TRANSPORT_REACH, type TransportReach } from "./transport-reach.ts";
 import type { FrontmatterMap } from "../text/index.ts";
+import { VALID_UNTIL_KEY } from "./time.ts";
 
 /**
  * Lower-case + NFC + trim a single visibility token. Exported because the
@@ -176,16 +177,20 @@ export const LIFECYCLE_STATUS_KEY_NORMALIZED = "status";
 export const TOMBSTONED_AT_KEY = "tombstoned_at";
 /** Frontmatter key: operator-supplied tombstone reason. */
 export const TOMBSTONE_REASON_KEY = "tombstone_reason";
+/** Frontmatter key: wikilink to the successor that replaced this entry. */
+export const SUPERSEDED_BY_KEY = "superseded_by";
 
 /**
- * The keys a retired page carries. A writer that renders a page anew from
- * its source brings the page back, so it does not keep them.
+ * The keys a retired page carries, the end of a closed validity window
+ * included. A writer that renders a page anew from its source brings the
+ * page back, so it does not keep them.
  */
 export const LIFECYCLE_STAMP_KEYS: ReadonlyArray<string> = Object.freeze([
   LIFECYCLE_STATUS_KEY,
   TOMBSTONED_AT_KEY,
   TOMBSTONE_REASON_KEY,
-  "superseded_by",
+  SUPERSEDED_BY_KEY,
+  VALID_UNTIL_KEY,
 ]);
 
 // ----- Lifecycle state ------------------------------------------------------
@@ -227,8 +232,6 @@ export function isTombstoned(meta: Readonly<Record<string, unknown>>): boolean {
   return readLifecycleState(meta).tombstoned;
 }
 
-/** Frontmatter key: wikilink to the successor that replaced this entry. */
-export const SUPERSEDED_BY_KEY = "superseded_by";
 /**
  * Hard cap on chain-walk depth. Guards against a pathological or
  * cyclic `superseded_by` graph turning {@link resolveChainTip} into an
