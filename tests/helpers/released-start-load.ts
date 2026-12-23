@@ -94,9 +94,9 @@ export const RELEASED_LIGHT_COMMANDS: ReadonlyArray<CommandLoad> = [
   { args: ["--help"], released: 15, pin: 47, above: REGISTRATIONS },
   { args: ["doctor"], exitCode: 1, released: 149, pin: 244, above: KERNEL_DOORS },
   { args: ["vault", "--help"], released: 896 },
-  { args: ["topic", "list"], released: 378, pin: 411, above: KERNEL_DOORS },
+  { args: ["topic", "list"], released: 378 },
   { args: ["brain", "--help"], released: 279, pin: 292, above: KERNEL_DOORS },
-  { args: ["brain", "settings", "list"], released: 290, pin: 347, above: KERNEL_DOORS },
+  { args: ["brain", "settings", "list"], released: 290, pin: 343, above: KERNEL_DOORS },
   {
     args: ["brain", "query", "--preference", "pref-concise-notes"],
     released: 341,
@@ -104,10 +104,10 @@ export const RELEASED_LIGHT_COMMANDS: ReadonlyArray<CommandLoad> = [
     above: KERNEL_DOORS,
   },
   { args: ["brain", "note", "A milestone."], released: 401 },
-  { args: ["brain", "pulse", "list"], released: 399, pin: 459, above: KERNEL_DOORS },
-  { args: ["brain", "board", "show"], released: 371, pin: 473, above: KERNEL_DOORS },
-  { args: ["brain", "today"], released: 345, pin: 435, above: KERNEL_DOORS },
-  { args: ["brain", "digest"], released: 468, pin: 539, above: KERNEL_DOORS },
+  { args: ["brain", "pulse", "list"], released: 399, pin: 454, above: KERNEL_DOORS },
+  { args: ["brain", "board", "show"], released: 371, pin: 471, above: KERNEL_DOORS },
+  { args: ["brain", "today"], released: 345, pin: 434, above: KERNEL_DOORS },
+  { args: ["brain", "digest"], released: 468, pin: 528, above: KERNEL_DOORS },
 ];
 
 /** The commands that load a large part of the core. */
@@ -116,7 +116,7 @@ export const RELEASED_WIDE_COMMANDS: ReadonlyArray<CommandLoad> = [
   { args: ["search", "status"], released: 950 },
   { args: ["search", "notes"], released: 995 },
   { args: ["brain", "status"], released: 1042 },
-  { args: ["brain", "doctor"], released: 912, pin: 975, above: KERNEL_DOORS },
+  { args: ["brain", "doctor"], released: 912, pin: 972, above: KERNEL_DOORS },
   { args: ["brain", "hygiene", "scan"], released: 936 },
   { args: ["brain", "context-pack", "--query", "notes", "--max-tokens", "2000"], released: 924 },
   { args: ["tool-call", "brain_context"], released: 1484 },

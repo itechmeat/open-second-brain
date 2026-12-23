@@ -238,7 +238,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
   },
   { name: "log-catchup", event: "SessionStart", pin: 221, base: 223 },
   { name: "view-render", event: "SessionStart", pin: 483, base: 487 },
-  { name: "stop-log-guardrail", event: "Stop", pin: 506, base: 511 },
+  { name: "stop-log-guardrail", event: "Stop", pin: 505, base: 511 },
   { name: "answer-quote-check", event: "Stop", pin: 263, base: 265 },
   { name: "hygiene-digest", event: "Stop", pin: 80, base: 160 },
   {
