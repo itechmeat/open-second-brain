@@ -232,7 +232,7 @@ Total source files, and files of the unit, at each route. The projection counts 
 
 - **Arrivals.** `ports.ts`, the file of the ports and their checks, wherever a file of the pass is loaded. `index.ts` and `open.ts` of the view where an importer moves to its door, and the same two files of rules where a pass is started and they are not loaded yet. Nothing else may arrive.
 - **Measured with the door**, against the base of this change: hook view render 486, pulse reply 363, session end 354, stop 265, active inject 865 in its own fixture; `o2b view writer` 312, `recover` 316, `render` 415; `store path` 522; `topic show` 406, `topic list` 398; `brain dream` 813, `dream run` 808; `migrate-store --status` 627; doctor 974, status 1019, `pulse --json` 453; the topic tool 1468, and 1470 for the page of a topic. No route is above its base.
-- **Accepted loads.** `accepted-loads.json` lists the additions the door rule does not admit. `ports.ts` arrives where a pass or the pulse page is loaded: its checks run at the entry and cannot be loaded later. `hooks/lib/device-audit-dir.ts` replaces 34 files of the view in three hooks. `pulse-operations.ts` gains `src/core/pulse/view-operations.ts`, a file its routes loaded already.
+- **Accepted loads.** `accepted-loads.json` lists the additions the door rule does not admit. `ports.ts` arrives where a pass is loaded: its checks run at the entry and cannot be loaded later. `hooks/lib/device-audit-dir.ts` replaces 34 files of the view in three hooks. Decisions 10 and 11 name the openers of the other modules.
 - **The order of the work follows from this.** The two name files and the five forwarders leave first; only then have the routes room for the doors.
 - **`o2b store init`** has room for one file and a door needs two. It keeps a recorded edge (Decision 7).
 - **Not traced:** the workers of the repair and the migration, a successful `store init`, a successful topic page of the tool, and the stop hook with the model on. Task 0.2 traces them on temporary stores.
@@ -310,20 +310,7 @@ The seven promises:
 
 Two rules of the merged branches contradicted each other for an edit that is kept for recovery only, met on a frozen vault: a large deletion, or an edit of a file of the board family. This change left the file as it was; the accepted capability `view-edit-authority` keeps the bytes for recovery and renders the file back. The accepted rule holds, and nothing of the owner's is lost by it. From this change stay: the pages beside an edited page are rendered, a private save on a machine without the private partition goes back under its name, an edit that cannot be stored lies beside the page as a conflict copy instead of under a hidden name, and a raced edit of a board file goes back when it cannot be stored.
 
-Loads, traced on `origin/main` and on this change with the same fixture:
-
-| Route | `origin/main` | This change |
-| --- | --- | --- |
-| `o2b view writer` | 424 | 311 |
-| `o2b view recover` | 424 | 314 |
-| `o2b view render` | 424 | 415 |
-| `o2b store path` | 529 | 507 |
-| `o2b topic list` | 413 | 358 |
-| `o2b brain dream --dry-run` | 820 | 803 |
-| `o2b brain migrate-store --status` | 713 | 622 |
-| `o2b brain doctor` | 985 | 972 |
-| `o2b brain pulse --json` | 462 | 449 |
-| tool `brain_topic`, list and show | 1496, 1496 | 1411, 1414 |
+The loads stand in Decision 11, measured with all five modules.
 
 ## Decision 11. On top of the task board and the pulse board
 
@@ -336,6 +323,30 @@ Loads, traced on `origin/main` and on this change with the same fixture:
 - **A held migration gate.** The two changes answered differently for a view folder outside the vault. A pass into a view folder inside a vault that a migration holds is refused before it writes. A folder outside the vault holds no file the migration reads, so its pages are rendered and no file of the vault changes. G8 states this rule.
 
 `requireViewPassPorts` checks the members of both boards with the others and names the entry and the member before the first read.
+
+**Accepted loads.** `accepted-loads.json` gains the opener of the task board at the commands that run the doctor and at `brain trigger`, and the opener of the pulse board at the start hook and at the commands that install, set up, update or remove Open Second Brain. The inner files of both boards leave those points, and none of them holds more files than before. Entries of files that no longer arrive are gone from the lists of all five changes.
+
+Loads, traced on `origin/main` and on this change with the same fixture:
+
+| Route | `origin/main` | This change |
+| --- | --- | --- |
+| `o2b view writer` | 424 | 260 |
+| `o2b view recover` | 424 | 289 |
+| `o2b view render` | 424 | 415 |
+| `o2b store path` | 529 | 506 |
+| `o2b topic list` | 413 | 336 |
+| `o2b brain dream --dry-run` | 820 | 799 |
+| `o2b brain migrate-store --status` | 713 | 604 |
+| `o2b brain doctor` | 985 | 969 |
+| `o2b brain pulse --json` | 462 | 382 |
+| hook `view-render` | 487 | 486 |
+| hook `pulse-reply` | 533 | 294 |
+| hook `pulse-session-end` | 525 | 283 |
+| hook `stop-log-guardrail` | 511 | 237 |
+| hook `active-inject` | 841 | 821 |
+| tool `brain_topic`, list and show | 1496, 1496 | 1382, 1385 |
+
+The render hook held 482 files with both boards behind doors and the view without them. It opens the doors of both boards for the pass now, which brings four files.
 
 ## Risks
 

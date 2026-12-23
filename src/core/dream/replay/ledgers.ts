@@ -24,7 +24,7 @@ import {
 } from "./window-ledgers.ts";
 import type { CrossTopicLedger, RollupLedger } from "./window-ledgers.ts";
 import { crossTopicLedgerPath, rollupLedgerPath } from "../../state/machine-state-paths.ts";
-import { type RollupLadderPlan } from "../rollup-ladder.ts";
+import type { RollupLadderPlan } from "../rollup-ladder.ts";
 import { DREAM_CROSS_TOPIC_SPENT_KIND, DREAM_ROLLUP_BASELINE_KIND } from "./records.ts";
 
 /** The effect id of an effect of a window: sha256 of `[window, kind, subject]` (design D4). */

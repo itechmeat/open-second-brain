@@ -75,8 +75,8 @@ export function memoryPages(vault: string): Record<string, ReadonlyArray<string>
   };
 }
 
-/** What a snapshot does not hold: the archives, the machine state and the run journals. */
-const NOT_IN_A_SNAPSHOT = [/^\.snapshots(\/|$)/, /^\.state(\/|$)/, /^log\/dream-runs(\/|$)/];
+/** What a snapshot does not hold: the archives and the artifacts. */
+const NOT_IN_A_SNAPSHOT = [/^\.snapshots(\/|$)/, /^\.artifacts(\/|$)/];
 
 /** Every file of the `Brain/` tree a snapshot holds, with its digest. */
 export function brainFiles(vault: string): Map<string, string> {

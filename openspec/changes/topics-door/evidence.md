@@ -12,12 +12,13 @@ Each guard was removed once in a disposable copy of the tree, the named test ran
 | G4 | the `unavailable` mark of the closed questions | the same, seven cases | an input without `unavailable` |
 | G7 | a read of topics that keeps the first store it opened | `topics-two-vaults.test.ts` | a topic of one vault is unknown in the other |
 | G8 | the configuration path the command hands over | `topics-one-store.test.ts` | the store of the environment lists the topic |
-| G9 | the call of `assertStoreNativeWrite` in `writeTopicEvents` | `migration-gate.test.ts`, the first case | the create under the gate does not throw |
+| G9 | the body of `assertTopicWriteAllowed`, which the action and `writeTopicEvents` both ask | `migration-gate.test.ts`, the first case | the create under the gate does not throw |
 | G10 | the early return of the topic step on a dry run | `planning-refusals.test.ts` | the summary is another object |
 | G11 | the refusal of a record no topic can hold | `assign-lane-entry.test.ts`, four cases | the assign is written |
 | T7 | the check of the operations in the review action, in the read of the digest, in the merge hints and in `renderDigest`, one at a time | `topics-operations.test.ts`, two cases each | the call was not refused |
-| G13 | the check of the topic a change resolves to in `write.ts` | `merged-into-private.test.ts`, four cases | the record lies in the shared partition |
-| G13 | the same in `route-completion.ts` | the same, a store the caller opened | the same |
+| G13 | the body of `resolvesToPrivate`, which the action and the writer both ask | `merged-into-private.test.ts`, four cases | the record lies in the shared partition |
+| G13 | the writer's own call of it | `write.test.ts`, the topic merged into a private one | the same |
+| G13 | the same in `route-completion.ts` | `merged-into-private.test.ts`, a store the caller opened | the same |
 | G13 | the exception of an undo; the limit to local reach | the same, one case each | the undo, or the remote change, lies in the private partition |
 | G12 | the cut of an undo cycle | `fold-undo-cycle.test.ts` | the fold does not end |
 | T1 | the check of the owner protection and of the three host operations in `prepareClosedQuestions` | `questions-host-facts.test.ts`, eight cases | the call resolves, or answers no refusal |
@@ -28,7 +29,7 @@ Each guard was removed once in a disposable copy of the tree, the named test ran
 | T3 to T5 | the entry of `prepareClosedQuestions` | the same, 21 cases | the answer is "no questions" |
 | T2 | the check of `loadBrainConfig` and `preferencePageProse` there | the same, two cases | the answer is "no questions" |
 | T3 to T5 | the check of the members in `topicDreamPassStep`, before the pass opens a window | `dream-callers.test.ts`, four cases | the call is not refused by name |
-| T6 | the entry of `registerTopicWorkOperations` | the same, 13 cases | a `TypeError` without the name |
+| T6 | the entry of `registerTopicWorkOperations` | `topics-pass-operations.test.ts`, 13 cases | a `TypeError` without the name |
 | T6 | the registration by the composer of a pass | `surface-registrations.test.ts`, eight surfaces | the eight operations are missing |
 | T6 | the board before the topics in the executor server | the same, one surface | another order |
 
@@ -137,4 +138,14 @@ Each row was broken once in a disposable copy, and the named test failed.
 | a name of two topics takes the first | the same, promise 5 |
 | the pass plans without asking who the owner is | the same, promise 6 |
 
-A freeze is refused twice, by the write of a topic and by the appender below it; with the first check removed the promise still holds.
+A freeze is refused by the action, by the write of a topic and by the appender below it; with one check removed the promise still holds.
+
+Five corrections of the review, each with a test that failed before it: `bun test tests/core/topics/merged-into-private.test.ts tests/core/topics/migration-gate.test.ts`.
+
+| Behaviour | Failed with |
+| --- | --- |
+| text typed on a private topic stays private when the merge is undone before the write | the record lies in the shared partition |
+| text typed over a private change of an item stays private when that change is undone before the write | the record lies in the shared partition |
+| a completion through the board keeps its evidence private when the merge is undone before the write | the record lies in the shared partition |
+| a caller below local reach sees its change of an item the private topic changed too | the record lies in the private partition |
+| a held gate is told before the topics are read | "no topic with id" in place of the refusal of the migration |

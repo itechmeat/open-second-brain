@@ -19,7 +19,8 @@
  *    private, also for an item the merged topic owns),
  *  - an event edits, completes or resolves an item that has a record in
  *    `private` (a private item on a shared topic: its new text or state
- *    stays private too),
+ *    stays private too), unless the caller is below local reach and sees
+ *    the item, whose change then stays shared,
  *  - an `undo` in the batch names a record that sits in `private` (an
  *    undone create takes its topic out of the fold, so the topic alone
  *    cannot tell; the undo of that undo still names the private topic),
@@ -52,6 +53,7 @@ import {
   TOPIC_UNDO_KIND,
   type TopicRecordKind,
 } from "./constants.ts";
+import type { TopicItem } from "./fold.ts";
 import { readTopics, type TopicRead } from "./read.ts";
 import { canonicalTopicScope, isTopicItemKind, topicBodyRejection } from "./records.ts";
 
@@ -191,14 +193,15 @@ function movesPrivateRecord(read: TopicRead, event: TopicEvent): boolean {
  * beside the record it undoes. A caller below local reach sees no such
  * merge and is not judged by it.
  */
-function resolvesToPrivate(read: TopicRead, event: TopicEvent): boolean {
+export function resolvesToPrivate(read: TopicRead, event: TopicEvent): boolean {
+  if (privateWithheld()) return false;
   if (event.kind === TOPIC_UNDO_KIND) return false;
   const home = read.fold.canonical(event.topic);
   return home !== null && read.fold.topics.get(home)?.private === true;
 }
 
-/** Whether an event changes an item that has a record in `private`. */
-function touchesPrivateItem(read: TopicRead, event: TopicEvent): boolean {
+/** The item an event changes, as `read` holds it. */
+function changedItem(read: TopicRead, event: TopicEvent): TopicItem | undefined {
   const body = event.body;
   const id = isTopicItemKind(event.kind)
     ? body["item"]
@@ -207,10 +210,35 @@ function touchesPrivateItem(read: TopicRead, event: TopicEvent): boolean {
       : event.kind === TOPIC_QUESTION_RESOLVED_KIND
         ? body["question"]
         : undefined;
-  if (typeof id !== "string") return false;
+  if (typeof id !== "string") return undefined;
   const home = read.fold.canonical(event.topic);
   const topic = home === null ? undefined : read.fold.topics.get(home);
-  return topic?.items.some((i) => i.id === id && i.owner === event.topic && i.private) === true;
+  return topic?.items.find((i) => i.id === id && i.owner === event.topic);
+}
+
+/**
+ * Whether an event changes an item that has a record in `private`. A caller
+ * below local reach that sees the item (`seen`, its own read) changes what
+ * it sees: its change stays where it can read it.
+ */
+export function touchesPrivateItem(
+  read: TopicRead,
+  seen: TopicRead | null,
+  event: TopicEvent,
+): boolean {
+  if (changedItem(read, event)?.private !== true) return false;
+  return seen === null || changedItem(seen, event) === undefined;
+}
+
+/**
+ * Refuse a topic write while the vault of the caller, configured or served,
+ * is frozen or a migration holds it (`assertStoreNativeWrite`).
+ */
+export function assertTopicWriteAllowed(options: WriteTopicOptions): void {
+  assertStoreNativeWrite(options);
+  if (typeof options.servedVault === "string") {
+    assertStoreNativeWrite({ ...options, vault: options.servedVault });
+  }
 }
 
 /** The store record of one event, after its shape is checked. */
@@ -243,16 +271,14 @@ export function writeTopicEvents(
   options: WriteTopicOptions = {},
 ): AppendResult[] {
   if (events.length === 0) return [];
-  assertStoreNativeWrite(options);
-  if (typeof options.servedVault === "string") {
-    assertStoreNativeWrite({ ...options, vault: options.servedVault });
-  }
+  assertTopicWriteAllowed(options);
   const records = events.map(recordOf);
   // The writer judges privacy from every partition this machine holds,
   // whatever the caller's reach: a remote caller's event for a private
   // topic still belongs in `private`.
   const read = withPrivateShown(() => readTopics(options.configPath));
   if (read.unreadable.length > 0) throw topicsUnreadable(read.unreadable);
+  const seen = privateWithheld() ? readTopics(options.configPath) : null;
   const created = new Map(
     events.filter((e) => e.kind === TOPIC_CREATE_KIND).map((e) => [e.topic, e] as const),
   );
@@ -276,9 +302,9 @@ export function writeTopicEvents(
     options.private === true ||
     (options.private === undefined && personal) ||
     named.some((id) => read.fold.topics.get(id)?.private === true) ||
-    (!privateWithheld() && events.some((e) => resolvesToPrivate(read, e))) ||
+    events.some((e) => resolvesToPrivate(read, e)) ||
     events.some((e) => e.kind === TOPIC_UNDO_KIND && undoesPrivate(read, e)) ||
-    events.some((e) => touchesPrivateItem(read, e)) ||
+    events.some((e) => touchesPrivateItem(read, seen, e)) ||
     events.some((e) => movesPrivateRecord(read, e));
   return storeWrite(() => records.map((r) => (isPrivate ? { ...r, private: true } : r)), options);
 }

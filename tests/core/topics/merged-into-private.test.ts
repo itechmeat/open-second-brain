@@ -39,6 +39,28 @@ beforeEach(() => {
 });
 afterEach(() => env.cleanup());
 
+/** The milestone of the merged topic, completed on the board with a word of the user as its grounds. */
+function completed(root: string, topics: typeof BOARD_TOPICS = BOARD_TOPICS) {
+  return runBoardAction(
+    env.vault,
+    { action: "close", id: `milestone:${work}/m1`, evidence: "My brother's letter" },
+    {
+      source: OWN_STORE,
+      ...(root === env.storeRoot ? {} : { store: openStore({ root, device: "dev-a" }) }),
+      topics,
+      boardHost: BOARD_HOST,
+      pages: boardPages(),
+      readable: () => true,
+      authority: "agent",
+      agent: "probe",
+      channel: "mcp",
+      now: new Date(),
+      project: null,
+      captureProject: null,
+    },
+  );
+}
+
 function act(input: TopicActionInput): Record<string, unknown> {
   return runTopicAction(input, { configPath: env.configPath, agent: "probe", humanRequest: true });
 }
@@ -75,24 +97,7 @@ test.each(["the configured store", "a store the caller opened"])(
       root = join(env.parent, "other-store");
       cpSync(env.storeRoot, root, { recursive: true });
     }
-    const answer = runBoardAction(
-      env.vault,
-      { action: "close", id: `milestone:${work}/m1`, evidence: "My brother's letter" },
-      {
-        source: OWN_STORE,
-        ...(root === env.storeRoot ? {} : { store: openStore({ root, device: "dev-a" }) }),
-        topics: BOARD_TOPICS,
-        boardHost: BOARD_HOST,
-        pages: boardPages(),
-        readable: () => true,
-        authority: "agent",
-        agent: "probe",
-        channel: "mcp",
-        now: new Date(),
-        project: null,
-        captureProject: null,
-      },
-    );
+    const answer = completed(root);
     expect(answer.refusal).toBeNull();
     const done = (partition: StorePartition) =>
       topicRecords(partition, root).filter((r) => r.kind === "milestone-done").length;
@@ -114,6 +119,80 @@ test("once the merge is undone the topic takes shared changes again", () => {
 });
 
 test("a caller below local reach changes the shared topic it sees and learns of no merge", () => {
+  const answer = withPrivateWithheld(true, () =>
+    runTopicAction(
+      { action: "record", topic: work, kind: "decision", fields: { item: "d1", text: "Ask us" } },
+      { configPath: env.configPath, agent: "probe" },
+    ),
+  );
+  expect(partitionOf(idOf(answer))).toEqual(["shared"]);
+  const seen = withPrivateWithheld(true, () => readTopics(env.configPath));
+  expect(seen.fold.topics.get(work)?.items.find((i) => i.id === "d1")?.text).toBe("Ask us");
+});
+
+test("text typed on the private topic stays private when the merge is undone before the write", () => {
+  // The fields are read between the look at the topic and the write of the record.
+  const fields = Object.defineProperty({ item: "d1" } as Record<string, unknown>, "text", {
+    enumerable: true,
+    get: () => {
+      if (readTopics(env.configPath).fold.canonical(work) === home) {
+        act({ action: "undo", record: merge });
+      }
+      return "Ask my brother";
+    },
+  });
+  const written = record(home, "decision", fields);
+  expect(readTopics(env.configPath).fold.canonical(work)).toBe(work);
+  expect(partitionOf(written)).toEqual(["private"]);
+});
+
+test("text typed over a private change stays private when that change is undone before the write", () => {
+  act({ action: "undo", record: merge });
+  const change = idOf(
+    act({
+      action: "record",
+      topic: work,
+      kind: "decision",
+      fields: { item: "d1", text: "Ask my brother" },
+      private: true,
+    }),
+  );
+  let undone = false;
+  const fields = Object.defineProperty({ item: "d1" } as Record<string, unknown>, "text", {
+    enumerable: true,
+    get: () => {
+      if (!undone) {
+        undone = true;
+        act({ action: "undo", record: change });
+      }
+      return "Ask my brother again";
+    },
+  });
+  const written = record(work, "decision", fields);
+  expect(undone).toBe(true);
+  expect(partitionOf(written)).toEqual(["private"]);
+});
+
+test("a completion keeps its evidence private when the merge is undone before the write", () => {
+  let undone = false;
+  const topics: typeof BOARD_TOPICS = {
+    ...BOARD_TOPICS,
+    writeTopicEvents: (...args) => {
+      undone = true;
+      act({ action: "undo", record: merge });
+      return BOARD_TOPICS.writeTopicEvents(...args);
+    },
+  };
+  expect(completed(env.storeRoot, topics).refusal).toBeNull();
+  expect(undone).toBe(true);
+  expect(readTopics(env.configPath).fold.canonical(work)).toBe(work);
+  const done = topicRecords("private").filter((r) => r.kind === "milestone-done");
+  expect(done.map((r) => r.topic)).toEqual([work]);
+  expect(JSON.stringify(topicRecords("shared"))).not.toContain("brother");
+});
+
+test("a caller below local reach still sees its change of an item the private topic changed too", () => {
+  record(home, "decision", { item: "d1", text: "Ask my brother" });
   const answer = withPrivateWithheld(true, () =>
     runTopicAction(
       { action: "record", topic: work, kind: "decision", fields: { item: "d1", text: "Ask us" } },

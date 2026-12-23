@@ -4,6 +4,7 @@ import {
   useOfOperation,
   produceTopicQuestions,
 } from "../../../helpers/topic-operations.ts";
+import { lexSource } from "../../../helpers/source-lexer.ts";
 import { testAgentStateDir, testPlace } from "../../../helpers/dream-place.ts";
 /**
  * The executor contract (change task-board, WP13 13.1; design D8 "The
@@ -646,7 +647,7 @@ describe("a closed operation with neither ask nor text (13.1)", () => {
 });
 
 describe("the executors read the ask, not the topic lists (13.1, closing review part 3 finding 12)", () => {
-  test("no module of the dream queue, and not the MCP dream executor, imports a topic list name of the topics", () => {
+  test("no module of the dream queue, and not the MCP dream executor, names a topic list of the topics", () => {
     const root = join(import.meta.dir, "..", "..", "..", "..");
     const queueDir = join(root, "src", "core", "dream", "queue");
     const files = [
@@ -655,28 +656,13 @@ describe("the executors read the ask, not the topic lists (13.1, closing review 
         .map((name) => join(queueDir, name)),
       join(root, "src", "mcp", "dream-executor.ts"),
     ];
-    const banned = new Set([
-      "CLOSED_OPERATIONS",
-      "useOfOperation",
-      "isClosedOperation",
-      "isChoiceOperation",
-    ]);
-    const found: string[] = [];
-    const importRe =
-      /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["'][^"']*decide-(?:operations|questions)\.ts["']/gu;
-    for (const file of files) {
-      const text = readFileSync(file, "utf8");
-      for (const match of text.matchAll(importRe)) {
-        for (const raw of match[1]!.split(",")) {
-          const name = raw
-            .trim()
-            .replace(/^type\s+/u, "")
-            .split(/\s+as\s+/u)[0]!
-            .trim();
-          if (banned.has(name)) found.push(`${file.slice(root.length + 1)}: ${name}`);
-        }
-      }
-    }
+    const banned = /\b(?:CLOSED_OPERATIONS|useOfOperation|isClosedOperation|isChoiceOperation)\b/gu;
+    // Wherever the name comes from: an import, or a member of a loaded group.
+    const found = files.flatMap((file) =>
+      [...lexSource(readFileSync(file, "utf8")).withoutComments.matchAll(banned)].map(
+        ([name]) => `${file.slice(root.length + 1)}: ${name}`,
+      ),
+    );
     expect(found).toEqual([]);
   });
 

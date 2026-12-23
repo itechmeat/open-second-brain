@@ -47,6 +47,7 @@ const TREE: Record<string, string> = {
     "}",
     "",
   ].join("\n"),
+  "src/core/loads-leaf.ts": 'import "./leaf.ts";\n',
   "src/core/folder/one.ts": "export const one = 1;\n",
   "src/core/folder/deep/two.ts": "export const two = 2;\n",
   "src/core/beside.ts": "export const beside = 3;\n",
@@ -64,6 +65,34 @@ const TREE: Record<string, string> = {
   ),
   "tests/core/plain-child.test.ts": started("setTimeout(() => {}, 1000)"),
   "tests/core/loading-child.test.ts": started('require(process.argv[1] + "/src/core/leaf.ts")'),
+  "tests/core/preload-child.test.ts": caseOf(
+    [],
+    'spawn(process.execPath, ["--preload", join(import.meta.dir, "..", "..", "src", "core", "loads-leaf.ts"), "-e", "0"]);',
+  ),
+  "tests/core/late-preload-child.test.ts": caseOf(
+    [],
+    'spawn(process.execPath, ["-e", "0", "--preload", "./src/core/loads-leaf.ts"]);',
+  ),
+  "tests/core/unproven-flags-child.test.ts": caseOf(
+    ["declare const flags: string[];"],
+    'spawn(process.execPath, ["-e", "0", ...flags]);',
+  ),
+  "tests/core/either-flag-child.test.ts": caseOf(
+    [],
+    'spawn(process.execPath, ["-e", "0", process.argv[2] ? "--preload" : "--smol", "./src/core/loads-leaf.ts"]);',
+  ),
+  "tests/core/second-code-child.test.ts": caseOf(
+    [],
+    'spawn(process.execPath, ["-e", "0", "-e", "import(process.argv[1])"]);',
+  ),
+  "tests/core/clause-load.test.ts": caseOf(
+    ['const path = "../../src/core/beside.ts";'],
+    "switch (process.argv.length) { case 3: const path = process.argv[2]!; await import(path); }",
+  ),
+  "tests/core/shadowed-load.test.ts": caseOf(
+    ['const path = "../../src/core/beside.ts";'],
+    "for (const path of process.argv) await import(path);",
+  ),
   "tests/core/folder-load.test.ts": caseOf(
     [],
     'await import(join(import.meta.dir, "..", "..", "src", "core", "folder", process.argv[2]!));',
@@ -108,9 +137,15 @@ describe("an unrelated test edit", () => {
       "any-load",
       "calls-tool",
       "changed",
+      "clause-load",
+      "either-flag-child",
       "hands-path-on",
+      "late-preload-child",
       "loading-child",
+      "second-code-child",
+      "shadowed-load",
       "starts-tool",
+      "unproven-flags-child",
     ]);
   });
 });
@@ -121,6 +156,23 @@ describe("a bounded test still follows the files it reaches", () => {
     expect(got).toContain("imports-tool");
     expect(got).toContain("starts-tool");
     expect(got).not.toContain("unrelated");
+  });
+
+  test("what a preload of fixed code imports, before the code and after it", () => {
+    expect(select("src/core/leaf.ts")).toContain("preload-child");
+    expect(select("src/core/leaf.ts")).toContain("late-preload-child");
+  });
+
+  test.each(["unproven-flags-child", "either-flag-child", "second-code-child"])(
+    "what an argument after fixed code may load: %s",
+    (name) => {
+      expect(select("src/core/leaf.ts")).toContain(name);
+    },
+  );
+
+  test("a load by a name a nearer binding takes is not bounded by the outer constant", () => {
+    expect(select("src/core/folder/one.ts")).toContain("shadowed-load");
+    expect(select("src/core/folder/one.ts")).toContain("clause-load");
   });
 
   test("a change of the started file itself runs everything", () => {

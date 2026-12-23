@@ -36,7 +36,7 @@ A requested change SHALL write topic records that the next fold shows, or SHALL 
 
 ### Requirement: A freeze stops every topic change
 
-While the vault of the caller is frozen, every change of a topic SHALL be refused before anything is read or written, whether the machine has switched to the store, still writes to the vault as well, or has no vault.
+While the vault of the caller is frozen, every change of a topic SHALL be refused before anything is written, whether the machine has switched to the store, still writes to the vault as well, or has no vault. With a vault, a requested action that changes a topic SHALL be refused before the topics are read.
 
 #### Scenario: A machine that has not switched
 

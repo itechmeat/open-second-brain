@@ -118,8 +118,9 @@ a granted request; a release hand-over attempt whose replay wait is unmet; and
 `crashUnreached`, which is false exactly when a crash fell between the read
 and the append of a release. The added witnesses are false exactly when two
 devices hold one set that reached them in two orders (`arrivalUnreached`); when
-a pass whose gate passed is refused at its start (`startRefusedUnreached`);
-when of two requests of two devices the first is lost and the second granted
+a pass whose gate passed is refused at its start while its fold names another
+device owner (`startRefusedUnreached`); when in a quiescent state, of two
+requests of two devices, the first is lost and the second granted
 (`supersededUnreached`); when the coverage a release names is here and its
 admission is not (`admissionWaitUnreached`); and when the second read of a
 release appends nothing, because the fold changed (`releaseNoneUnreached`) or

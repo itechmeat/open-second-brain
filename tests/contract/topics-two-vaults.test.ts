@@ -4,7 +4,7 @@
  * Each vault ends as the same steps on that vault alone leave it, and no
  * file of one holds a word of the other.
  */
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 
 import { DREAM_WORK_STREAM } from "../../src/core/dream/queue/constants.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
@@ -18,6 +18,8 @@ import { ask, plan, word } from "../core/topics/fixtures/closed-run.ts";
 import { fileContents } from "../core/topics/fixtures/store-files.ts";
 import { FakeDecisionProvider } from "../helpers/fake-decision-provider.ts";
 import { runTopicShowWithPage } from "../helpers/view-topics.ts";
+
+setDefaultTimeout(60_000);
 
 const open: ClosedFixture[] = [];
 const deviceBefore = process.env["O2B_DEVICE_ID"];

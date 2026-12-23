@@ -47,9 +47,9 @@ const TOOLS: ReadonlyArray<{
   readonly pin: number;
   readonly base: number;
 }> = [
-  { name: "brain_claims", args: { operation: "current" }, pin: 1421, base: 1678 },
-  { name: "brain_entity", args: { view: "list" }, pin: 1420, base: 1678 },
-  { name: "brain_truth", args: { operation: "events" }, pin: 1430, base: 1679 },
+  { name: "brain_claims", args: { operation: "current" }, pin: 1375, base: 1678 },
+  { name: "brain_entity", args: { view: "list" }, pin: 1374, base: 1678 },
+  { name: "brain_truth", args: { operation: "events" }, pin: 1384, base: 1679 },
   {
     name: "brain_truth",
     args: {
@@ -60,36 +60,36 @@ const TOOLS: ReadonlyArray<{
       source: "alpha.md",
     },
     without: DEAD_ENDS,
-    pin: 1420,
+    pin: 1374,
     base: 1678,
   },
-  { name: "brain_truth", args: { operation: "slots" }, without: DEAD_ENDS, pin: 1425, base: 1678 },
+  { name: "brain_truth", args: { operation: "slots" }, without: DEAD_ENDS, pin: 1379, base: 1678 },
   {
     name: "brain_truth",
     args: { operation: "slots", entity: "Route pin" },
     without: DEAD_ENDS,
-    pin: 1425,
+    pin: 1379,
     base: 1678,
   },
   {
     name: "brain_truth",
     args: { operation: "conflicts" },
     without: DEAD_ENDS,
-    pin: 1425,
+    pin: 1379,
     base: 1678,
   },
   {
     name: "brain_truth",
     args: { operation: "aggregate" },
     without: DEAD_ENDS,
-    pin: 1425,
+    pin: 1379,
     base: 1678,
   },
   {
     name: "brain_truth",
     args: { operation: "collisions" },
     without: DEAD_ENDS,
-    pin: 1425,
+    pin: 1379,
     base: 1678,
   },
   {
@@ -101,20 +101,20 @@ const TOOLS: ReadonlyArray<{
       source: "alpha.md",
     },
     without: DEAD_ENDS,
-    pin: 1425,
+    pin: 1379,
     base: 1678,
   },
-  { name: "brain_dead_ends", args: { operation: "list" }, pin: 1421, base: 1678 },
-  { name: "brain_tension", args: { action: "list" }, pin: 1420, base: 1678 },
+  { name: "brain_dead_ends", args: { operation: "list" }, pin: 1375, base: 1678 },
+  { name: "brain_tension", args: { action: "list" }, pin: 1374, base: 1678 },
   {
     name: "brain_labels",
     args: { operation: "show", path: "alpha.md" },
     opens: false,
-    pin: 1418,
+    pin: 1372,
     base: 1678,
   },
-  { name: "brain_design_note", args: { topic: "Route pin" }, pin: 1426, base: 1679 },
-  { name: "schema_inspect", args: { view: "stats" }, pin: 1423, base: 1678 },
+  { name: "brain_design_note", args: { topic: "Route pin" }, pin: 1380, base: 1679 },
+  { name: "schema_inspect", args: { view: "stats" }, pin: 1377, base: 1678 },
 ];
 
 let template: Fixture;

@@ -43,15 +43,15 @@ interface Route {
 }
 
 const COMMANDS: ReadonlyArray<Route> = [
-  { args: ["view", "writer"], pin: 311, base: 418 },
-  { args: ["view", "recover", "about-me.md"], pin: 314, base: 418 },
+  { args: ["view", "writer"], pin: 260, base: 418 },
+  { args: ["view", "recover", "about-me.md"], pin: 289, base: 418 },
   { args: ["view", "render"], pin: 415, base: 418, renders: true },
-  { args: ["store", "path"], pin: 507, base: 523 },
-  { args: ["topic", "list"], pin: 358, base: 407 },
-  { args: ["brain", "dream", "--dry-run"], pin: 803, base: 814, renders: true },
-  { args: ["brain", "migrate-store", "--status"], pin: 622, base: 708 },
-  { args: ["brain", "doctor"], pin: 972, base: 979 },
-  { args: ["brain", "pulse", "--json"], pin: 449, base: 456 },
+  { args: ["store", "path"], pin: 506, base: 523 },
+  { args: ["topic", "list"], pin: 336, base: 407 },
+  { args: ["brain", "dream", "--dry-run"], pin: 799, base: 814, renders: true },
+  { args: ["brain", "migrate-store", "--status"], pin: 604, base: 708 },
+  { args: ["brain", "doctor"], pin: 969, base: 979 },
+  { args: ["brain", "pulse", "--json"], pin: 382, base: 456 },
 ];
 
 let template: Fixture;

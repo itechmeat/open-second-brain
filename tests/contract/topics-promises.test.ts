@@ -15,6 +15,7 @@ import { openDream, type DreamPassStep } from "../../src/core/dream/index.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { newUlid } from "../../src/core/store/ulid.ts";
 import { openTopics, type TopicActionInput } from "../../src/core/topics/index.ts";
+import { runTopicShowWithPage } from "../helpers/view-topics.ts";
 import { switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { closedFixture, type ClosedFixture } from "../core/topics/fixtures/closed-fixture.ts";
 import { ask } from "../core/topics/fixtures/closed-run.ts";
@@ -80,10 +81,12 @@ describe("promise 2: below local reach a private topic", () => {
     withPrivateWithheld(true, () => {
       expect(JSON.stringify(act({ action: "list" }))).not.toContain("Harbour");
       const absent = newUlid(f.still());
-      const said = refusal(() => act({ action: "show", topic: id })).message;
-      expect(said).toBe(
-        refusal(() => act({ action: "show", topic: absent })).message.replace(absent, id),
-      );
+      const show = (topic: string) =>
+        refusal(() => runTopicShowWithPage({ action: "show", topic }, { configPath: f.configPath }))
+          .message;
+      const said = show(id);
+      expect(said).toContain(id);
+      expect(said).toBe(show(absent).replace(absent, id));
     });
   });
 
@@ -118,7 +121,9 @@ describe("promise 4: a change", () => {
   test("that is refused writes nothing, for a wrong value and under a freeze", async () => {
     const id = f.seedTopic("Shard compaction");
     const before = stored();
-    refusal(() => act({ action: "status", topic: id, status: "sleeping" }));
+    expect(refusal(() => act({ action: "status", topic: id, status: "sleeping" }))).toMatchObject({
+      reason: "invalid",
+    });
     expect(stored()).toEqual(before);
 
     expect(act({ action: "status", topic: id, status: "waiting" })["records"]).toHaveLength(1);
@@ -130,7 +135,9 @@ describe("promise 4: a change", () => {
     (await policy.freeze()).freezeVault({ agent: "a", reason: "a check" });
     policy.close();
     const frozen = stored();
-    refusal(() => act({ action: "status", topic: id, status: "done" }));
+    expect(refusal(() => act({ action: "status", topic: id, status: "done" })).message).toContain(
+      "frozen",
+    );
     expect(stored()).toEqual(frozen);
   });
 
@@ -184,6 +191,7 @@ describe("promise 6: the pass", () => {
       }),
     );
   let id: string;
+  let other: string;
   let note: string;
   beforeEach(async () => {
     // The first look at an own claim settles it, and is refused.
@@ -191,7 +199,7 @@ describe("promise 6: the pass", () => {
       assertDreamOwner(f.vault, { place: testPlace(f.configPath), live: true }),
     ).toThrow();
     id = f.seedTopic("Garden watering schedule for the alley beds");
-    f.seedTopic("Shard compaction keeps monthly shard files small");
+    other = f.seedTopic("Shard compaction keeps monthly shard files small");
     note = f.held("Shard compaction and garden watering schedules were tuned today");
     f.tune("topic_route", { route_min: 0.6 });
     await answer();
@@ -205,7 +213,7 @@ describe("promise 6: the pass", () => {
     // The undone topic is no option any more: the same answer now names the other one.
     const second = pass() as unknown as { status: string; routed: Array<{ topic: string }> };
     expect(second.status).toBe("planned");
-    expect(second.routed.map((route) => route.topic)).not.toContain(id);
+    expect(second.routed.map((route) => route.topic)).toEqual([other]);
   });
 
   test("plans on the device of the dream owner only", () => {

@@ -65,11 +65,12 @@ function logText(vault: string): string {
     .join("");
 }
 
-function runJournals(vault: string): string {
+/** The journals of the runs that wrote no last line. */
+function unfinishedJournals(vault: string): string[] {
   const dir = dreamRunsDir(vault);
-  return readdirSync(dir)
-    .map((name) => readFileSync(join(dir, name), "utf8"))
-    .join("");
+  return readdirSync(dir).filter(
+    (name) => !readFileSync(join(dir, name), "utf8").includes('"phase":"finalized"'),
+  );
 }
 
 const REFERENCE = uninterrupted();
@@ -121,6 +122,7 @@ describe("a pass stopped on a brain without a store", () => {
     dream(vault, { configPath, now: NEXT_PASS_AT });
 
     expect(logText(vault)).not.toContain(RULE);
-    expect(runJournals(vault)).not.toBe("");
+    // The stopped run is the only one left without its last line.
+    expect(unfinishedJournals(vault)).toHaveLength(1);
   });
 });

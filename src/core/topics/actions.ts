@@ -57,7 +57,15 @@ import {
 } from "./held-records.ts";
 import { readDecisionEvents, withHeldDecisions } from "./held-decisions.ts";
 import { configuredStore } from "../store/read/store-entities.ts";
-import { createTopicEvent, topicsUnreadable, writeTopicEvents, type TopicEvent } from "./write.ts";
+import {
+  assertTopicWriteAllowed,
+  createTopicEvent,
+  resolvesToPrivate,
+  touchesPrivateItem,
+  topicsUnreadable,
+  writeTopicEvents,
+  type TopicEvent,
+} from "./write.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { requireOperationFacts } from "../paths/index.ts";
 import { SESSION_FIELD } from "../text/index.ts";
@@ -692,6 +700,11 @@ export function runTopicAction(
   if (input.action === "review") {
     requireOperationFacts(reviewOperations, TOPIC_REVIEW_MEMBERS, "the topic review");
   }
+  const target = {
+    ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
+    ...(context.servedVault !== undefined ? { servedVault: context.servedVault } : {}),
+  };
+  if (input.action !== "list" && input.action !== "review") assertTopicWriteAllowed(target);
   const now = (context.now ?? Date.now)();
   const read = readTopics(context.configPath);
   switch (input.action) {
@@ -747,14 +760,19 @@ export function runTopicAction(
           ? anyPrivateRecord(input.records ?? [], context.configPath)
           : false;
   const events = eventsOf(input, read, now, context.humanRequest === true);
+  // Judged by the read the caller typed over as well: the writer reads
+  // again, and the merge into the private topic or the private change of the
+  // item may be undone by then.
+  const typedOnPrivate = events.some(
+    (e) => resolvesToPrivate(read, e) || touchesPrivateItem(read, null, e),
+  );
   const written: AppendResult[] = writeTopicEvents(
     events
       .map((e) => stampSession(e, context.session))
       .map((e) => (context.agent !== undefined ? { ...e, agent: context.agent } : e)),
     {
-      ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
-      ...(context.servedVault !== undefined ? { servedVault: context.servedVault } : {}),
-      ...(privateRecord
+      ...target,
+      ...(privateRecord || typedOnPrivate
         ? { private: true }
         : input.private !== undefined
           ? { private: input.private }

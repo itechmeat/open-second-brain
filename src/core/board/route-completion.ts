@@ -297,11 +297,15 @@ function completeMilestone(
   const evidence = text(options.evidence);
   const body = { milestone: item, ...(evidence !== undefined ? { evidence } : {}) };
   const stamped = { vault, ...configPathOption(options.source.configPath) };
+  // `topic` is where the owner resolves to: a private one keeps the evidence,
+  // also when its merge is undone before the topic writer reads again.
+  const isPrivate =
+    read.fold.topics.get(owner)?.private === true || topic?.private === true || found.private;
   if (isConfiguredStore(options)) {
-    writeTopicEvents(
-      [{ kind: TOPIC_MILESTONE_DONE_KIND, topic: owner, authority, body, agent }],
-      stamped,
-    );
+    writeTopicEvents([{ kind: TOPIC_MILESTONE_DONE_KIND, topic: owner, authority, body, agent }], {
+      ...stamped,
+      ...(isPrivate ? { private: true } : {}),
+    });
   } else {
     // The topic writer writes to the configured store only: on another
     // handle the same record goes through the same append, private when
@@ -321,11 +325,7 @@ function completeMilestone(
           topic: owner,
           agent,
           body: full,
-          // `topic` is where the owner resolves to: a private one keeps the evidence.
-          private:
-            read.fold.topics.get(owner)?.private === true ||
-            topic?.private === true ||
-            found.private,
+          private: isPrivate,
         },
       ],
       stamped,

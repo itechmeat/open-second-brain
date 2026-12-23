@@ -65,7 +65,7 @@ The recorded edges past the door are 44 in 25 shipped files, since the topics ta
 
 The declaration lists 7 modules and 61 exceptions, equal to the lines of the measurement; no `inner`, `later`, `host`, `shim` or carried line is left of the 77. Of the conditions of graduation, 61 exceptions, 44 entries of the baseline and one exception on the contract page are open.
 
-Dream and topics are measured together against the main branch: 679 load points, 45 files that arrive, all of them in the `accepted-loads.json` of the two changes, one that leaves, and no finding. The totals fall or stay at every point but `src/mcp/rule-claims-operations.ts`, which has 3 files in place of 1.
+Dream and topics are measured together against the main branch: 679 load points, 46 arrivals of files, all of them in the `accepted-loads.json` of the two changes, one that leaves, and no finding. The totals fall or stay at every point but `src/mcp/rule-claims-operations.ts`, which has 3 files in place of 1.
 
 ## Pins of the commands, and times (task 6.5)
 
@@ -100,7 +100,7 @@ The differences are 5, 10 and 15 milliseconds, at most 2 percent. The machine ra
 
 ## The catches (task 4.1)
 
-The module has 95 catch blocks at its head and had 84 on the base: the split day check, the readers of the two ledgers and the look at a running claim hold blocks of their own. 19 let a missing operation through, as rule 2 asks. 14 surround an operation the entry has checked before them, as rule 1 asks. 62 surround no operation of a caller.
+The module has 102 catch blocks at its head and had 84 on the base: the split day check, the readers of the two ledgers and the look at a running claim hold blocks of their own. 19 let a missing operation through, as rule 2 asks. 14 surround an operation the entry has checked before them, as rule 1 asks. 69 surround no operation of a caller.
 
 The cases stand in `tests/contract/search-refusals.test.ts`, `tests/contract/dream-operations.test.ts`, `tests/contract/dream-promises.test.ts`, `tests/core/brain/dream-pass-steps.test.ts` and `tests/core/brain/dream-queue/queue-additions.test.ts`. The first of them also pins the number of catches of rule 2 by file.
 
@@ -135,21 +135,21 @@ No operation of a caller lies inside the others:
 
 | File | Functions | What is inside |
 | --- | --- | --- |
-| `dream-apply.ts` | `settleSignalName`, `settleSignalNames`, `storeSignalMoves`, `readFrontmatterOf` | a file of the inbox, its name, the held store view |
+| `dream-apply.ts` | `settleSignalName` (4), `settleSignalNames`, `storeSignalMoves`, `readFrontmatterOf` | a file of the inbox, its name, the held store view |
 | `dream-scan.ts` | `sameFile` | two files compared |
-| `dream-stage.ts` | `scanSources`, `stageUnderConfig`, `readManifest`, `applyUnderConfig` | a hash of a file, a line of metrics, the manifest |
+| `dream-stage.ts` | `scanSources`, `stageUnderConfig`, `readManifest`, `applyUnderConfig` (2) | a hash of a file, a line of metrics, the manifest; the apply as a whole, whose error is thrown on |
 | `dream-workrun.ts` | `scanDanglingWorkruns` (3) | files of the work runs |
 | `dream.ts` | `dreamPass` | the whole pass; the error is thrown on |
 | `owner/gate.ts` | `openDreamOwnerStore`, `assertDreamMayWrite`, `dreamStopped`, `underDreamPassLock`, `assertDreamOwnerOn`, `recheckUnboundDreamOwner`, `recheckDreamOwner` | the store, the freeze and the records of the owner; each throws on or says that the owner is unknown |
 | `owner/owner.ts` | `readDreamOwner` (2), `releasedCoverage`, `releaseBlocked`, `releaseIfRequested`, `seenClaim` | records of the store and the note of a seen claim |
 | `owner/status.ts` | `dreamOwnerStatus` | only an unreadable setting is absorbed |
 | `queue/agent-config.ts` | `parseDreamAgentCommand`, `resolveDreamAgentConfig` | JSON of a setting |
-| `queue/agent-executor.ts` | `runAgentSession` (3) | the release of leases, which calls no work operation, the calls of the run, the log of the session |
+| `queue/agent-executor.ts` | `runAgentSession` (3), `runAgentExecutor` (2) | the runs as a whole, whose error is thrown on, the record of a failed run, the release of leases, which calls no work operation, the calls of the run, the log of the session |
 | `queue/agent-verified.ts`, `queue/run-record.ts` | `readJson`, `readDreamRun`, `readDreamRunCalls` (2) | files of this device |
 | `queue/queue.ts` | `takeWork`, `takeWorkBatch`, `answerWorkBatch` | only a held lock, and an item that cannot be acted on, are absorbed; a refusal is thrown on |
 | `queue/rollup-work.ts` | `validate` | the YAML of a note |
 | `replay/loop.ts`, `replay/status-view.ts` | `replayWindows` (2), `replayStatus` | only a bootstrap that is not complete, a spent budget and an unreadable replay are absorbed |
-| `replay/transfer.ts`, `replay/window-ledgers.ts` | `unreadCoverage`, `waitForSync`, `readCrossTopicLedger`, `readRollupLedger` | a shard, its size, a ledger |
+| `replay/transfer.ts`, `replay/window-ledgers.ts` | `scanCoverage` (2), `waitForSync`, `readCrossTopicLedger`, `readRollupLedger` | a shard, its size, a ledger |
 | `trigger/claim.ts` | `parseClaim`, `readClaim`, `removeIfThere`, `retryFailedReleases`, `releaseClaim` | the claim file |
 | `trigger/due.ts` | `startDueDay`, the read of the owner | records of the store |
 | `trigger/line.ts` | `silentOwnerLineFor`, `dreamAgentUnset` | the state of the replay, settings handed over |

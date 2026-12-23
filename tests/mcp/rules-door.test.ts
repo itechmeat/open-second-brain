@@ -36,14 +36,14 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 /** The resolved files each tool loads in a fresh process on this head. */
 const HEAD_PINS: Readonly<Record<string, number>> = {
-  brain_feedback: 1427,
-  brain_apply_evidence: 1424,
-  brain_expire: 1427,
-  brain_retention: 1420,
-  brain_audit: 1422,
-  brain_extract_signals: 1434,
-  brain_lifecycle: 1427,
-  brain_rules: 1420,
+  brain_feedback: 1381,
+  brain_apply_evidence: 1378,
+  brain_expire: 1381,
+  brain_retention: 1374,
+  brain_audit: 1376,
+  brain_extract_signals: 1388,
+  brain_lifecycle: 1381,
+  brain_rules: 1374,
 };
 
 /** The resolved files each tool loaded on the base, before the door. */
@@ -144,6 +144,7 @@ describe("the tool routes of the rules door", () => {
       });
       const files = trace.files;
       const pin = HEAD_PINS[tool.name];
+      console.log(`${tool.name} loads ${files.length} src files (pin ${pin})`);
       expect(pin).toBeGreaterThan(0);
       expect(files.length).toBeLessThanOrEqual(pin!);
       expect(files.length).toBeLessThanOrEqual((BASE_PINS[tool.name] ?? 0) + 600);
