@@ -36,9 +36,10 @@
  * `logError`: the freeze stands or is lifted, and the entry is missing.
  */
 
-import { unlinkSync } from "node:fs";
+import { existsSync, lchownSync, lstatSync, statSync, unlinkSync } from "node:fs";
+import { dirname } from "node:path";
 
-import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { atomicWriteFileSync, type FileOwner } from "../../fs-atomic.ts";
 import {
   FREEZE_MARKER_SCHEMA_VERSION,
   VaultFrozenError,
@@ -116,6 +117,24 @@ function logAfterChange(vault: string, entry: BrainLogEntry): string | null {
   }
 }
 
+/** The nearest folder above `path` that is there. */
+function standingFolder(path: string): string {
+  let folder = dirname(path);
+  while (!existsSync(folder) && dirname(folder) !== folder) folder = dirname(folder);
+  return folder;
+}
+
+/** Give `owner` the folders the administrator made for `path` below `standing`. */
+function giveFolders(path: string, standing: string, owner: FileOwner): void {
+  try {
+    for (let at = dirname(path); at !== standing && at !== dirname(at); at = dirname(at)) {
+      if (lstatSync(at).uid === 0) lchownSync(at, owner.uid, owner.gid);
+    }
+  } catch {
+    // The freeze stands; a file system without owners has none to give.
+  }
+}
+
 /**
  * Stop every content writer on every device that syncs this vault.
  *
@@ -155,7 +174,15 @@ export function freezeVault(vault: string, opts: FreezeVaultOptions): FreezeVaul
   });
   // The vault's marker is for everyone the vault is for, a switched machine's for its owner.
   const closed = isMachineStateRelocated(vault) ? { mode: 0o600 } : {};
-  atomicWriteFileSync(path, `${JSON.stringify(marker, null, 2)}\n`, closed);
+  // Of the owner of the folder, also when the administrator sets it (`sudo` with the owner's
+  // home): else the owner could not read who froze the brain, nor lift the freeze.
+  const standing = standingFolder(path);
+  const ownerForAdministrator = statSync(standing);
+  atomicWriteFileSync(path, `${JSON.stringify(marker, null, 2)}\n`, {
+    ...closed,
+    ownerForAdministrator,
+  });
+  giveFolders(path, standing, ownerForAdministrator);
 
   const entry: BrainLogEntry = {
     timestamp: marker.frozen_at,

@@ -277,7 +277,12 @@ function atomicWriteFileSync(path, contents, opts = {}) {
   if (opts.skipIfUnchanged && isUnchanged(target, contents))
     return false;
   assertNotViewPage(target, opts.retry);
-  withTempFile(target, contents, (tmpPath) => {
+  withTempFile(target, (fd) => {
+    writeAll(fd, typeof contents === "string" ? Buffer.from(contents, "utf8") : contents);
+    const owner = opts.ownerForAdministrator;
+    if (owner !== undefined && fstatSync(fd).uid === 0)
+      tryChown(fd, owner.uid, owner.gid);
+  }, (tmpPath) => {
     if (expected !== undefined)
       assertExpectedBefore(target, expected);
     renameWithRetry(tmpPath, target, opts.retry, opts.beforeRename);

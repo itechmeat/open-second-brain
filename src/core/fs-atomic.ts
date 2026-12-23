@@ -38,6 +38,9 @@ import {
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 
+/** Whose a file or a folder is. */
+export type FileOwner = Pick<Stats, "uid" | "gid">;
+
 export interface AtomicWriteOptions {
   /**
    * File mode for the new inode, whatever the target had. Omitted, a file
@@ -45,6 +48,12 @@ export interface AtomicWriteOptions {
    * gets `newFileMode`.
    */
   readonly mode?: number;
+  /**
+   * Whose the new inode is when the system's administrator writes it for
+   * another user, given while it is open and has no name yet. Anyone else
+   * may not give a file away, and keeps it.
+   */
+  readonly ownerForAdministrator?: FileOwner;
   /** Mode of a file that did not exist; 0644 when omitted. */
   readonly newFileMode?: number;
   /**
@@ -498,7 +507,11 @@ export function atomicWriteFileSync(
   assertNotViewPage(target, opts.retry);
   withTempFile(
     target,
-    contents,
+    (fd) => {
+      writeAll(fd, typeof contents === "string" ? Buffer.from(contents, "utf8") : contents);
+      const owner = opts.ownerForAdministrator;
+      if (owner !== undefined && fstatSync(fd).uid === 0) tryChown(fd, owner.uid, owner.gid);
+    },
     (tmpPath) => {
       // Re-read right before the rename: the temp write and fsync are the
       // slow part, and an edit that landed during them must not be lost.
