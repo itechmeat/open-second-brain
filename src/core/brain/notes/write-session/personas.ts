@@ -20,7 +20,11 @@
 import { join } from "node:path";
 
 import type { WriteSessionPersona } from "./types.ts";
-import { legacyPagePrivate, storedEntryPrivate } from "../../../store/lane-entry-store.ts";
+import {
+  isPrivateEntry,
+  legacyPagePrivate,
+  storedEntryPrivate,
+} from "../../../store/lane-entry-store.ts";
 import { callerInput, opaqueFields, operationPrivacy } from "../../../store/operation-privacy.ts";
 import {
   assertLaneWrite,
@@ -226,13 +230,14 @@ export function setPersona(
   assertLaneWrite(vault);
   refuseOtherPage(vault, path, input.slug);
   refusePrivateTarget(vault, path, input.slug);
-  const changed = writeLanePage(
-    vault,
-    path,
-    withHeldFields(vault, path, { kind: "persona", lens }),
-    `${prompt}\n`,
-    { overwrite: true },
-  );
+  const fields = withHeldFields(vault, path, { kind: "persona", lens });
+  if (isPrivateEntry(vault, fields, prompt)) {
+    throw new PersonaError(
+      `persona ${input.slug} is private: a field added to its note names a private page, and a ` +
+        "persona is read by every machine of the store; remove that field first",
+    );
+  }
+  const changed = writeLanePage(vault, path, fields, `${prompt}\n`, { overwrite: true });
   return { slug: input.slug, changed };
 }
 
