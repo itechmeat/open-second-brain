@@ -11,7 +11,6 @@
 {"rule":"D1","file":"src/core/delivery/agent-context/head-select.ts","target":"src/core/decision-model/use-thresholds.ts"}
 {"rule":"D1","file":"src/core/delivery/agent-context/heads.ts","target":"src/core/brain/policy/untrusted-source.ts"}
 {"rule":"D1","file":"src/core/delivery/agent-context/heads.ts","target":"src/core/rules/scoped-rules.ts"}
-{"rule":"D1","file":"src/core/delivery/agent-context/heads.ts","target":"src/core/topics/constants.ts"}
 {"rule":"D1","file":"src/core/delivery/agent-context/neighbour-relevant.ts","target":"src/core/decision-model/config-types.ts"}
 {"rule":"D1","file":"src/core/delivery/agent-context/neighbour-relevant.ts","target":"src/core/decision-model/config.ts"}
 {"rule":"D1","file":"src/core/delivery/agent-context/neighbour-relevant.ts","target":"src/core/decision-model/contract.ts"}
