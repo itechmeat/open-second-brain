@@ -43,9 +43,9 @@ import {
   type RetargetInternal,
 } from "./door-verify.ts";
 import { normalizeFilterPath, withinMatches } from "./door-scope.ts";
-import { isTestSource, listReferenceCandidates, mockEdits, namesWholePath } from "./references.ts";
+import { isTestSource, listReferenceCandidates, mockEdits, wholePathFinder } from "./references.ts";
 import { requestedNames } from "./steps.ts";
-import { parseSource, resolvedPath, specifierSites, type SpecifierSite } from "./syntax.ts";
+import { parseSource, resolvedPath, specifierSites, type SiteSpan } from "./syntax.ts";
 import {
   EXIT_INPUT,
   EXIT_OK,
@@ -78,10 +78,36 @@ interface InternalCandidate extends GuardCandidate {
 interface SiteInfo {
   readonly importer: string;
   readonly line: number;
-  readonly site: SpecifierSite;
+  readonly site: SiteSpan;
   readonly oldTarget: string | null;
   readonly requested: RequestedNames | null;
   readonly dynamicNames: ReadonlyArray<string> | null;
+}
+
+/** What a run reads of the syntax of one file, without holding its tree. */
+interface ScannedFile {
+  readonly text: string;
+  readonly sites: ReadonlyArray<Omit<SiteInfo, "importer" | "oldTarget">>;
+  /** Whether a statement exports names in braces, which every forwarder does. */
+  readonly exportsNames: boolean;
+}
+
+function scanFile(sourceFile: ts.SourceFile, text: string): ScannedFile {
+  return {
+    text,
+    sites: specifierSites(sourceFile).map(({ node, specifier, start, end, quote }) => ({
+      line: sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1,
+      site: { specifier, start, end, quote },
+      requested: requestedNames(node),
+      dynamicNames: destructuredDynamicNames(node),
+    })),
+    exportsNames: sourceFile.statements.some(
+      (statement) =>
+        ts.isExportDeclaration(statement) &&
+        statement.exportClause !== undefined &&
+        ts.isNamedExports(statement.exportClause),
+    ),
+  };
 }
 
 function readText(workspace: Workspace, path: string): string | null {
@@ -116,17 +142,23 @@ function referencesOf(
   candidatePaths: ReadonlyArray<string>,
 ): Map<string, string[]> {
   const found = new Map<string, string[]>(candidatePaths.map((path) => [path, []]));
+  const spellings = candidatePaths.map((path) => ({
+    path,
+    short: path.startsWith(SOURCE_PREFIX) ? path.slice(SOURCE_PREFIX.length) : null,
+  }));
+  const namedIn = wholePathFinder(
+    spellings.flatMap(({ path, short }) => (short === null ? [path] : [path, short])),
+  );
   const files = sortedUnique([...listReferenceCandidates(root), ...nativeFiles(root)]);
   for (const file of files) {
     const bytes = workspace.read(file);
     if (bytes === null || isShimBytes(bytes)) continue;
     const text = textOf(bytes);
     if (text === null) continue;
-    for (const path of candidatePaths) {
-      const short = path.startsWith(SOURCE_PREFIX) ? path.slice(SOURCE_PREFIX.length) : null;
-      if (namesWholePath(text, path) || (short !== null && namesWholePath(text, short))) {
-        found.get(path)!.push(file);
-      }
+    const named = namedIn(text);
+    if (named.size === 0) continue;
+    for (const { path, short } of spellings) {
+      if (named.has(path) || (short !== null && named.has(short))) found.get(path)!.push(file);
     }
   }
   return found;
@@ -374,7 +406,15 @@ function runDoorsInner(options: DoorsOptions): DoorsOutcome {
   const root = options.root;
   const workspace = new Workspace(root);
   const collector = new SourceFactsCollector();
-  const graph = buildGraph(root, { visit: collector.visit });
+  // Everything the run needs of a file's syntax is taken in the one parse of
+  // the graph; keeping a node would keep the trees of all files at once.
+  const scanned = new Map<string, ScannedFile>();
+  const graph = buildGraph(root, {
+    visit: (path, sourceFile, text) => {
+      collector.visit(path, sourceFile, text);
+      scanned.set(path, scanFile(sourceFile, text));
+    },
+  });
   const modules = readDeclarations(root, graph, []);
   const declaredSet = new Set(modules.map((module) => module.name));
   const shims = validateShims(root, graph, collector.facts, null, []);
@@ -396,37 +436,27 @@ function runDoorsInner(options: DoorsOptions): DoorsOutcome {
   const scanFiles = sortedUnique([...graph.files.map((file) => file.path), ...graph.importers]);
   const texts = new Map<string, string>();
   const knownFiles = new Set(scanFiles);
-  const rawSites: Array<{
-    readonly file: string;
-    readonly line: number;
-    readonly site: SpecifierSite;
-    readonly oldTarget: string | null;
-    readonly requested: RequestedNames | null;
-    readonly dynamicNames: ReadonlyArray<string> | null;
-  }> = [];
+  const sites: SiteInfo[] = [];
+  const forwarderFiles = new Set<string>();
   for (const file of scanFiles) {
     const text = readText(workspace, file);
     if (text === null) continue;
     texts.set(file, text);
-    const sourceFile = parseSource(file, text);
-    for (const site of specifierSites(sourceFile)) {
-      rawSites.push({
-        file,
-        line: sourceFile.getLineAndCharacterOfPosition(site.node.getStart(sourceFile)).line + 1,
-        site,
-        oldTarget: resolvedPath(file, site.specifier, knownFiles),
-        requested: requestedNames(site.node),
-        dynamicNames: destructuredDynamicNames(site.node),
-      });
+    const visited = scanned.get(file);
+    scanned.delete(file);
+    const read = visited?.text === text ? visited : scanFile(parseSource(file, text), text);
+    for (const info of read.sites) {
+      const oldTarget = resolvedPath(file, info.site.specifier, knownFiles);
+      sites.push({ importer: file, oldTarget, ...info });
+      if (read.exportsNames && oldTarget !== null && doorByPath.has(oldTarget)) {
+        forwarderFiles.add(file);
+      }
     }
   }
   const resolvedImporters = new Map<string, Set<string>>();
-  for (const raw of rawSites) {
-    if (raw.oldTarget === null) continue;
-    resolvedImporters.set(
-      raw.oldTarget,
-      (resolvedImporters.get(raw.oldTarget) ?? new Set()).add(raw.file),
-    );
+  for (const { importer, oldTarget } of sites) {
+    if (oldTarget === null) continue;
+    resolvedImporters.set(oldTarget, (resolvedImporters.get(oldTarget) ?? new Set()).add(importer));
   }
   const allImporters = new Map<string, Set<string>>();
   for (const [path, set] of importersOf) allImporters.set(path, new Set(set));
@@ -443,7 +473,8 @@ function runDoorsInner(options: DoorsOptions): DoorsOutcome {
     doorByPath,
     shims,
     importersOf: allImporters,
-    scanFiles,
+    // A forwarder exports names in braces and takes at least one from a door.
+    scanFiles: scanFiles.filter((file) => forwarderFiles.has(file)),
     knownFiles,
   });
   const candidateByPath = new Map(candidates.map((candidate) => [candidate.path, candidate]));
@@ -452,23 +483,13 @@ function runDoorsInner(options: DoorsOptions): DoorsOutcome {
     workspace,
     candidates.map((candidate) => candidate.path),
   );
-  const sites: SiteInfo[] = [];
   const byTarget = new Map<string, number>();
   const byModule = new Map<string, number>();
   const nameImporters = new Map<string, Map<string, Set<string>>>();
   const siteImporters = new Map<string, Set<string>>();
-  for (const raw of rawSites) {
-    const info: SiteInfo = {
-      importer: raw.file,
-      line: raw.line,
-      site: raw.site,
-      oldTarget: raw.oldTarget,
-      requested: raw.requested,
-      dynamicNames: raw.dynamicNames,
-    };
-    sites.push(info);
-    const file = raw.file;
-    const oldTarget = raw.oldTarget;
+  for (const info of sites) {
+    const file = info.importer;
+    const oldTarget = info.oldTarget;
     if (oldTarget === null) continue;
     siteImporters.set(oldTarget, (siteImporters.get(oldTarget) ?? new Set()).add(file));
     const importerModule = moduleOfPath(file, declaredSet);

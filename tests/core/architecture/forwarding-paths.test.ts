@@ -442,7 +442,8 @@ function registerText(rows: ReadonlyArray<string>): string {
 
 describe("the forwarding paths register", () => {
   // A row that needs the door preview runs the `doors` command over the whole tree,
-  // which takes over two minutes on a loaded CI shard.
+  // which parses every source file, test and script: about 20 seconds on a
+  // developer machine and a multiple of that on a loaded CI shard.
   const TIMEOUT_MS = 300_000;
 
   test(

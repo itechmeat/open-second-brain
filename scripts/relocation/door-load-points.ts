@@ -54,6 +54,7 @@ import {
   findingKey,
   isNewComponent,
   sortKept,
+  TextFacts,
   virtualGraph,
 } from "./door-verify.ts";
 import type { DoorsOptions } from "./doors.ts";
@@ -504,13 +505,14 @@ function combine(
   const knownFindings = new Set(beforeFindings.map(findingKey));
   const filesBefore = EDGE_SET_NAMES.map((set) => fileCycles(tree.graph, set));
   const modulesBefore = EDGE_SET_NAMES.map((set) => moduleCycles(tree.graph, tree.plannedOf, set));
+  const read = new TextFacts();
   for (;;) {
     const edited = editedTexts(tree.texts, statements);
-    const after = virtualGraph(tree.graph, edited, tree.root);
+    const after = virtualGraph(tree.graph, edited, tree.root, read);
     const shims = validateShims(
       tree.root,
       after,
-      factsWith(tree.collector.facts, edited),
+      factsWith(tree.collector.facts, edited, read),
       null,
       [],
     );

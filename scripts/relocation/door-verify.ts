@@ -40,7 +40,7 @@ import {
   parseSource,
   relativeSpecifier,
   resolvedPath,
-  type SpecifierSite,
+  type SiteSpan,
 } from "./syntax.ts";
 import type {
   DoorsCandidate,
@@ -58,7 +58,7 @@ export interface RetargetInternal {
   readonly line: number;
   readonly oldTarget: string;
   readonly target: string;
-  readonly site: SpecifierSite;
+  readonly site: SiteSpan;
   readonly names: ReadonlyArray<string>;
 }
 
@@ -89,20 +89,55 @@ export function editedTextsFor(
   return edited;
 }
 
-function recomputeFacts(path: string, text: string): SourceFileFacts {
+/** What the checks read of one text: its imports and, of a source file, its facts. */
+interface ReadText {
+  readonly text: string;
+  readonly imports: ReadonlyArray<RawImport>;
+  readonly file: SourceFileFacts | null;
+  readonly source: SourceFacts | null;
+}
+
+function readText(path: string, text: string): ReadText {
   const sourceFile = parseSource(path, text);
   const imports = collectImports(sourceFile);
+  if (!path.startsWith(SOURCE_PREFIX)) {
+    return { text, imports: imports.imports, file: null, source: null };
+  }
   const uses = collectProcessUses(sourceFile);
+  const collector = new SourceFactsCollector();
+  collector.visit(path, sourceFile, text);
   return {
-    path,
-    unit: unitOf(path)!,
+    text,
     imports: imports.imports,
-    unresolvedDynamic: imports.unresolvedDynamic,
-    loadingForms: imports.loadingForms,
-    exportStars: imports.exportStars,
-    uses: uses.uses,
-    aliased: uses.aliased,
+    file: {
+      path,
+      unit: unitOf(path)!,
+      imports: imports.imports,
+      unresolvedDynamic: imports.unresolvedDynamic,
+      loadingForms: imports.loadingForms,
+      exportStars: imports.exportStars,
+      uses: uses.uses,
+      aliased: uses.aliased,
+    },
+    source: collector.facts.get(path)!,
   };
+}
+
+/**
+ * The facts of texts held in memory, parsed once for as long as the text
+ * of a path stays the same. One run that checks several states of a tree
+ * shares one of these, so each state costs only what it changed.
+ */
+export class TextFacts {
+  private readonly read = new Map<string, ReadText>();
+
+  of(path: string, text: string): ReadText {
+    const known = this.read.get(path);
+    if (known !== undefined && known.text === text) return known;
+    const read = readText(path, text);
+    this.read.set(path, read);
+    return read;
+  }
 }
 
 /** The graph of the tree with the in-memory edits applied, rebuilt from the edited files. */
@@ -110,13 +145,14 @@ export function virtualGraph(
   graph: ModuleGraph,
   edited: ReadonlyMap<string, string>,
   root: string,
+  read: TextFacts = new TextFacts(),
 ): ModuleGraph {
   if (edited.size === 0) return graph;
   const sourceSet = new Set(graph.files.map((file) => file.path));
   const exists = exactFileExists(root);
   const files = graph.files.map((file) => {
     const text = edited.get(file.path);
-    return text === undefined ? file : recomputeFacts(file.path, text);
+    return text === undefined ? file : read.of(file.path, text).file!;
   });
   const edges: ImportEdge[] = graph.edges.filter((edge) => !edited.has(edge.from));
   const importerEdges: ImportEdge[] = graph.importerEdges.filter((edge) => !edited.has(edge.from));
@@ -132,7 +168,7 @@ export function virtualGraph(
         exportStar: boolean;
       }
     >();
-    for (const raw of collectImports(parseSource(path, text)).imports) {
+    for (const raw of read.of(path, text).imports) {
       const resolution = resolveSpecifier(path, raw.specifier, sourceSet, exists);
       if ("error" in resolution) continue;
       if (!isSource && resolution.external) continue;
@@ -167,14 +203,12 @@ export function virtualGraph(
 export function factsWith(
   original: ReadonlyMap<string, SourceFacts>,
   edited: ReadonlyMap<string, string>,
+  read: TextFacts = new TextFacts(),
 ): Map<string, SourceFacts> {
   const facts = new Map(original);
-  const collector = new SourceFactsCollector();
   for (const [path, text] of edited) {
-    if (!path.startsWith(SOURCE_PREFIX)) continue;
-    collector.visit(path, parseSource(path, text), text);
-    const fact = collector.facts.get(path);
-    if (fact !== undefined) facts.set(path, fact);
+    const fact = read.of(path, text).source;
+    if (fact !== null) facts.set(path, fact);
   }
   return facts;
 }
@@ -294,6 +328,7 @@ export interface VerifyResult {
 export function loadSetsOf(
   graph: ModuleGraph,
   texts: ReadonlyMap<string, string>,
+  read: TextFacts = new TextFacts(),
 ): ReturnType<typeof loadListing> {
   const knownFiles = new Set<string>([...graph.files.map((file) => file.path), ...graph.importers]);
   const hookFiles = [...texts.keys()]
@@ -309,7 +344,7 @@ export function loadSetsOf(
   };
   for (const file of graph.files) pushEdges(file.path, file.imports);
   for (const path of hookFiles) {
-    pushEdges(path, collectImports(parseSource(path, texts.get(path)!)).imports);
+    pushEdges(path, read.of(path, texts.get(path)!).imports);
   }
   return loadListing(graph, hookFiles, edges);
 }
@@ -399,7 +434,8 @@ function loadStatements(
  */
 export function verifyRetargets(args: VerifyArgs): VerifyResult {
   const { graph, modules, declaredSet, shims, plannedOf } = args;
-  const beforeLoads = loadSetsOf(graph, args.texts);
+  const read = new TextFacts();
+  const beforeLoads = loadSetsOf(graph, args.texts, read);
   const admittedLoad = (path: string): boolean => {
     const moduleName = moduleOfPath(path, declaredSet);
     if (moduleName === null) return false;
@@ -421,11 +457,17 @@ export function verifyRetargets(args: VerifyArgs): VerifyResult {
   let keptOut = [...args.kept];
   for (;;) {
     const edited = editedTextsFor(current, args.texts);
-    const virtual = virtualGraph(graph, edited, args.root);
+    const virtual = virtualGraph(graph, edited, args.root, read);
     const mergedTexts = new Map(args.texts);
     for (const [path, text] of edited) mergedTexts.set(path, text);
-    const afterLoads = loadSetsOf(virtual, mergedTexts);
-    const virtualShims = validateShims(args.root, virtual, factsWith(args.facts, edited), null, []);
+    const afterLoads = loadSetsOf(virtual, mergedTexts, read);
+    const virtualShims = validateShims(
+      args.root,
+      virtual,
+      factsWith(args.facts, edited, read),
+      null,
+      [],
+    );
     const afterFindings: Finding[] = [];
     allowFindings(virtual, modules, virtualShims, afterFindings);
     const newAllow = afterFindings.filter((finding) => !beforeAllowKeys.has(findingKey(finding)));

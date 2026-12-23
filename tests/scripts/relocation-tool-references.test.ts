@@ -8,7 +8,12 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { relocate } from "../../scripts/relocate.ts";
-import { namedWholePathSpans, wholePathSpans } from "../../scripts/relocation/references.ts";
+import {
+  namedWholePathSpans,
+  namesWholePath,
+  wholePathFinder,
+  wholePathSpans,
+} from "../../scripts/relocation/references.ts";
 import type { DirectPlan } from "../../scripts/relocation/types.ts";
 import {
   relocationFixtures,
@@ -1642,4 +1647,61 @@ describe("whole-path spans", () => {
     const spans = namedWholePathSpans(text, complete.length, new Set([old]), new Set([complete]));
     expect(spans).toEqual([]);
   }, 1500);
+});
+
+describe("the finder of many whole paths", () => {
+  const PATHS = [
+    "src/core/old/a.ts",
+    "core/old/a.ts",
+    "src/core/old/a",
+    "src/core/old",
+    ".env/a.ts",
+    "src/core/old/a b.ts",
+    "src/core/old/a$b.ts",
+  ];
+  /** What stands around a path: the ends of a text, each character class and each joined form. */
+  const BEFORE = ["", " ", "./", "../", "x./", "/", "-", "`", "\n", "(", ".", " ./", "é"];
+  const AFTER = [
+    "",
+    " ",
+    ".",
+    "..",
+    "./",
+    ".md",
+    "/",
+    "\\/",
+    "\\",
+    "-",
+    "`",
+    "\n",
+    ")",
+    ". Next",
+    "é",
+  ];
+
+  test("answers for each path what the pattern of that path answers", () => {
+    const find = wholePathFinder(PATHS);
+    let named = 0;
+    const differing: string[] = [];
+    for (const path of PATHS) {
+      for (const before of BEFORE) {
+        for (const after of AFTER) {
+          for (const text of [`${before}${path}${after}`, `${path} ${before}${path}${after}x`]) {
+            const expected = PATHS.filter((entry) => namesWholePath(text, entry));
+            named += expected.length;
+            const found = find(text);
+            if (PATHS.filter((entry) => found.has(entry)).join() !== expected.join()) {
+              differing.push(text);
+            }
+          }
+        }
+      }
+    }
+    expect(differing).toEqual([]);
+    expect(named).toBeGreaterThan(PATHS.length * AFTER.length);
+  });
+
+  test("finds nothing when no path is asked for", () => {
+    expect([...wholePathFinder([])("src/core/old/a.ts")]).toEqual([]);
+  });
 });
