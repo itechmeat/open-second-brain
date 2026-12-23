@@ -205,6 +205,12 @@ describe("recordedRefShown", () => {
       sourceReach(context),
     );
     expect(spelledShown(named)).toBe(false);
+    // A name padded to that length is still a name, whatever pads it.
+    for (const pad of [".", "-", "\u200b", "*"]) {
+      const padded = `${pad.repeat(5000)}theirs${pad.repeat(5000)}`;
+      expect([pad, shownAt(TRANSPORT_REACH.local)(padded)]).toEqual([pad, false]);
+      expect([pad, spelledShown(padded)]).toEqual([pad, false]);
+    }
     for (const nothing of [words, `https://example.com/?q=${"a".repeat(5000)}`]) {
       expect(shownAt(TRANSPORT_REACH.local)(nothing)).toBe(true);
       expect(spelledShown(nothing)).toBe(true);

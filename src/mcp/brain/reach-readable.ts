@@ -486,7 +486,9 @@ const WEB_ADDRESS_RE = /^https?:\/\/[^\s[\]]+$/iu;
 function namesNothing(source: string, formOf: (path: string, linked: boolean) => boolean): boolean {
   const text = trimmed(source, WRAPPING_RE);
   if (WEB_ADDRESS_RE.test(text)) return true;
-  return text.length > LONGEST_SOURCE && !CUTS_NAME_RE.test(text) && !formOf(text, false);
+  // What only pads a name to that length leaves it a name.
+  const inner = trimmed(text, AROUND_NAME_RE);
+  return inner.length > LONGEST_SOURCE && !CUTS_NAME_RE.test(text) && !formOf(text, false);
 }
 
 /** `text` without the characters `of` at its ends; one step for each of them. */

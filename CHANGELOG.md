@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **An update during a store migration cannot stop it half way.** `o2b brain migrate-store` in all its forms, `o2b store move-into-vault`, `o2b state migrate`, `o2b state rollback` and `o2b update` load all code a migration needs before their first write, so an installation that is replaced meanwhile takes no file away from a run that has begun.
 - **A freeze set with `sudo` can be read by the owner of the brain.** On a machine switched to the store, `o2b brain freeze` run by the administrator with the owner's home left a marker only the administrator could read, so every refusal named an unreadable marker instead of who froze the brain and why. The marker and the folders made for it now belong to the owner of the state folder, and the marker stays closed to everyone else.
 - **A long run of spaces in the frontmatter of a page no longer holds up its reading.** A value with 64 KB of spaces in it took more than two seconds each time the page was read, and one that also held a line separator could take without end. Such a line is now read in one pass, with the same result.
+- **A private name padded to a great length stays withheld.** Where a pledge, a tension or another entry names its source, a private note's name between thousands of dots, dashes or invisible characters was taken for plain text and shown to a reader who may not see that note. It is now withheld, as the name alone is.
 
 ## [2.6.4] - 2026-12-12
 
