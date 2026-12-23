@@ -396,6 +396,18 @@ The route tests of the commands and tools hold these figures; a list of triggers
 
 The routes of the last three rows run the doctor and had not opened the door of upkeep. They now load its two files, `index.ts` and `open.ts`, to take the group, and stay below the search door. Every other pinned route is at or below its earlier figure.
 
+**After the corrections of diagnosis, reach, configuration and start cost.** The joined base and the head were traced on the same brains (M). 286 routes of the pin tests are measured on both trees: 195 load as many files, 91 load fewer and none loads more; the same holds against the main branch, for 263 routes.
+
+| Route | Joined base | Head |
+| --- | --- | --- |
+| `brain status` | 1024 | 1024 |
+| `brain doctor`, with `--repair`, with `--remediate` | 975, 964, 964 | 957, 950, 948 |
+| `brain health` | 944 | 934 |
+| `brain trigger list`, `brain vitals`, `brain explorer` | not measured | 348, 541, 690 |
+| `brain_status`, `brain_doctor`, `brain_health`, `brain_brief` for the operator | 1463, 1440, 1440, 1440 | 1462, 1437, 1435, 1439 |
+
+`brain doctor` and `brain status` open the pass, and the pass imports each of its checks with the operations they need. About half of what they load holds code that neither a vault nor a switched brain without a finding ever calls: the write and embedding files of the search index, the store migration apart from its report, the providers and questions of the decision model, the ingestion of sources and the writers of the boards. Ending that needs checks that open their operations at the point of use, or read groups in those modules. It is outside this change.
+
 The pins of the command and tool routes hold the measured figures of the head. A tool call still loads the payload scan, because `payload-checks.ts` of the doctor imports it statically; the second change ends that import by taking the group `payloads` through the operations of its caller. A remote read of a payload takes the group `payloadReach` and adds no file.
 
 ## Decision 7. The doors

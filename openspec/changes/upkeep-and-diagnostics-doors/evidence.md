@@ -84,6 +84,10 @@ Done the same way, each behaviour alone.
 | A pass knows every member it calls | `doctor/missing-operation.test.ts` | one member taken off the list | the rows of the pass, the plan and the repair |
 | Each other entry refuses first | `doctor/missing-operation.test.ts` | the check of `applyRepair`, of its work members, of `planRepair`, `computeSemanticHealth`, `collectDriftedSlugs`, `applyRemediation`, the alias verdicts and `recordThesis`, one at a time | the row of that entry |
 | A catch does not hide the refusal | `search-refusals.test.ts` | the rethrow in one catch | the census of the catches |
+| The host record is asked for every member | `doctor/diagnostic-host.test.ts` | the check of the host record | nothing is refused |
+| A repair knows the code of every fixer first | `brain.diagnostics.test.ts`, `doctor/missing-operation.test.ts` | the check of the codes at the start of `applyRepair` | the refusal is missing |
+| A lock whose target the caller cannot name is refused | `remediation.test.ts` | the rethrow in the catch around the lock | the lock counts as held |
+| A constant of another shape is refused as a missing one | `doctor/missing-operation.test.ts` | the check of the shape, for the site of the sessions and for the states of a signal | a `TypeError` in place of the refusal |
 | The door holds no code | `doctor-door.test.ts`, `doctor-loads.test.ts` | a value exported by the door | the list of exports, the load of the door |
 | A group holds the bindings of their files | `doctor-door.test.ts` | one member replaced by a wrapper | the identity of the member |
 | Its own configuration for each vault | `doctor-two-vaults.test.ts` | the configuration of the caller, replaced by the one of the process | the answer names the other store |
@@ -91,6 +95,27 @@ Done the same way, each behaviour alone.
 | `brain vitals` does not load the pass | the same, `doctor-loads.test.ts` | the group of the reasons replaced by the one of the pass | the pinned load, the files of the group |
 | The group `semantic` does not load the pass | `doctor-loads.test.ts` | an import of the pass in that group | the list of its imports |
 | The census of durable writes follows the door | `mcp/lane-private-partition-reach-census.test.ts` | the doctor left off its list of doors | the count of writes without a handler above them |
+
+## The corrections of the base in the new structure
+
+The base gained corrections of what the checks read, count and keep while this change was made. Each was switched off alone in a disposable copy.
+
+| Correction | Test | Failed assertion |
+| --- | --- | --- |
+| The budget, the storage reading and the token row are withheld below local reach | `active-budget-pressure.test.ts`, `doctor-storage-capacity.test.ts`, `mcp-token-agent-check.test.ts` | the figure or the names are in the answer |
+| Broken links, the inbox count, the sessions without a name, duplicate ids, payloads and people count readable records only | `doctor-aggregates-reach.test.ts`, `doctor-private-claimants-reach.test.ts`, `doctor-payload-reach.test.ts` | the remote answers with and without the private record differ |
+| The status and the scan of the triggers count what the caller may read | `log-event-reach.test.ts`, `claim-quotes-reach.test.ts` | the same |
+| The pass, the repair, the semantic report and the remediation run under the given configuration | `doctor/given-configuration.test.ts`, `doctor-two-vaults.test.ts` | the answer names the other brain |
+| The protection of a brain asks the given configuration | `given-configuration.test.ts` | the vault is called not set up |
+| A repair, its preview and every count drop the advice and keep no report of the day | `doctor-repair-preview-writes-nothing.test.ts`, one row for each command and tool | the report lies in the state folder |
+| An empty preview approves nothing | `doctor-repair-empty-preview.test.ts` | the later finding is repaired |
+| A damaged store is named | `doctor-damaged-store.test.ts` | the finding is missing |
+| A damaged clock is named | `doctor-store-migration.test.ts` | the finding is missing |
+| A thesis keeps the fields a person added | `rewrite-keeps-held-fields.test.ts` | the field is gone |
+| The settings are looked at once for each handle | `repeated-looks.test.ts` | the number of looks |
+| `strict` with an application is refused by the tool | `doctor-repair-consent.test.ts` | the repair ran |
+
+The configuration path that the budget check hands on has no test of its own: the pass already runs under that configuration, so nothing changes without it.
 
 ## A case that did not hold
 
@@ -107,3 +132,5 @@ G7 with a planned folder `Brain/shared-folder` that holds `page.md` (mode 644), 
 Three temporary brains were written once by the code of the base: a vault without a store, a vault with a store, and a machine that switched to a store another machine wrote. Over a copy of each, the base and the head ran `brain doctor`, `brain health`, `brain hygiene scan` and `brain maintenance status` with `--json`, and the tools `brain_doctor`, `brain_health` and `brain_hygiene` at local and at remote reach. Times, durations and artifact identifiers were replaced by fixed words before the comparison, because each run makes new ones. No compared answer differed. The run was recorded as 15 comparisons, without a note of how the answers were grouped.
 
 For the doctor, 29 commands and tool calls ran on the base and on the head over a copy of each brain, 87 comparisons: the doctor with and without a repair, a preview and an application of each, the remediation, health, status, the triggers, the vitals, the summary, the explorer, and the tools for the doctor, health, status and the briefs at both reaches. The answer, the pages and the store were compared. The only difference is the random vault handle that the operator brief and the daily brief make anew in each run. `brain explorer` serves until it is stopped and was ended by the same time limit on both sides, so its start is compared and its pages are not. One damaged rule page stops a remediation on both sides, so the remediation, health and the explorer ran again on two brains without that page, and nothing differed.
+
+After the corrections were joined the comparison was repeated: 15 commands and 8 tools at both reaches over a vault, a vault with a store and a switched machine, 93 runs on each side with the same clock and the same paths. The exit code, both outputs, the vault and the store were compared. 87 are byte-identical. The other six are the operator view of the brief, which differs in the name of the vault alone; each installation draws the key of that name at random.

@@ -150,10 +150,10 @@ The tests extend files that exist where one fits, so that one isolated test edit
 
 Steps 9.1 to 9.6 are run for each of the two pull requests.
 
-- [ ] 9.1 Compare loads with `$T/base` for every route of Decision 6. No total is above its base; lower the pins that gained slack.
-- [ ] 9.2 Compare the evidence of 0.4 with the same runs on the head: equal byte by byte.
-- [ ] 9.3 Record a disabled-behaviour run for each promise and guard, and run each violation of Decision 1's table.
-- [ ] 9.4 Regenerate with `bun run scripts/pack-manifest.ts --write`, `bun run catalog:build` and `bun run sync-plugin-mirrors`. The surface snapshots and the golden store do not change.
+- [x] 9.1 Compare loads with `$T/base` for every route of Decision 6. No total is above its base; lower the pins that gained slack.
+- [x] 9.2 Compare the evidence of 0.4 with the same runs on the head: equal byte by byte.
+- [x] 9.3 Record a disabled-behaviour run for each promise and guard, and run each violation of Decision 1's table.
+- [x] 9.4 Regenerate with `bun run scripts/pack-manifest.ts --write`, `bun run catalog:build` and `bun run sync-plugin-mirrors`. The surface snapshots and the golden store do not change.
 - [ ] 9.5 Run type check, lint, `fmt:check`, `check:paths:strict`, the contract and architecture tests, then the whole suite once in four shards.
-- [ ] 9.6 State the measured level and unmet conditions. Correct this folder and run `openspec validate upkeep-and-diagnostics-doors --strict`.
+- [x] 9.6 State the measured level and unmet conditions. Correct this folder and run `openspec validate upkeep-and-diagnostics-doors --strict`.
 - [ ] 9.7 Archive the change after the second pull request, and after the changes that create the capabilities `policy-module`, `claims-light-door`, `rules-light-door` and `search-module`.
