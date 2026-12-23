@@ -632,6 +632,12 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
       "it as a project (task-board design D27.3); it writes nothing outside the vault",
   ],
   [
+    "scripts/link-ratchet.ts",
+    "a repository check: it builds a fixture brain and runs itself again with one temp-rooted " +
+      "scratch directory as its home, so its metrics stay there, and removes that directory on " +
+      "every exit path; it never runs on a user's machine as part of the product",
+  ],
+  [
     "scripts/pack-manifest.ts",
     "a maintainer and CI script: it unpacks a release tarball into a temp-rooted scratch " +
       "directory to check its file list and removes that directory; it never runs on a user's " +

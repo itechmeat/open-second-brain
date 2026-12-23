@@ -1,6 +1,6 @@
 --- a/src/core/rules/preference.ts
 +++ b/src/core/rules/preference.ts
-@@ -2120,7 +2120,7 @@
+@@ -2175,7 +2175,7 @@
      // The retirement loop's checked entry decides the state's place
      // too, while its mark still proves it current for the rule: a batch
      // reads the whole store once, not once per retirement.
@@ -9,7 +9,7 @@
        oldId,
        lifecycle,
        opts.authority ?? authorityFromOrigin(),
-@@ -2129,6 +2129,11 @@
+@@ -2184,6 +2184,11 @@
        undefined,
        opts.storeEntry,
      );
