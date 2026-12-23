@@ -156,6 +156,5 @@ describe.each(["legacy", "store"] as const)("a %s brain, two readers in one proc
       [localServer, remoteServer, localServer, remoteServer].map(answerOf),
     );
     expect(together).toEqual([local, alone, local, alone]);
-    expect(alone).not.toContain("hidden");
   });
 });

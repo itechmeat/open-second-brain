@@ -217,8 +217,10 @@ describe("a surface that answers with what a page says follows the gate", () => 
     "title: Theirs",
     "created_at: 2026-06-01T00:00:00Z",
   ]);
-  const today = (days = 0): string =>
-    new Date(Date.now() + days * DAY_MS).toISOString().slice(0, 10);
+  // One instant for the events and the day asked about, so a run across
+  // midnight keeps them on one day.
+  const NOW = Date.now() - 5_000;
+  const today = (days = 0): string => new Date(NOW + days * DAY_MS).toISOString().slice(0, 10);
 
   test.each([
     ["brain_trigger", { operation: "scan" }, "agent_collision"],
@@ -238,7 +240,7 @@ describe("a surface that answers with what a page says follows the gate", () => 
     theirClaim(vault);
     const event = (eventType: string, body: Record<string, string | string[]>): unknown =>
       appendLogEvent(vault, {
-        timestamp: new Date(Date.now() - 5_000).toISOString(),
+        timestamp: new Date(NOW).toISOString(),
         eventType: eventType as never,
         body,
       });
