@@ -60,6 +60,8 @@ interface Outputs {
 const masked = (text: string, parent: string): string =>
   text
     .replaceAll(parent, "<folder>")
+    // In JSON the separators of a Windows path are escaped.
+    .replaceAll(JSON.stringify(parent).slice(1, -1), "<folder>")
     .replaceAll(/[0-9A-HJKMNP-TV-Z]{26}/gu, "<id>")
     .replaceAll(/[0-9a-f]{64}/gu, "<sum>")
     .replaceAll(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/gu, "<time>")
