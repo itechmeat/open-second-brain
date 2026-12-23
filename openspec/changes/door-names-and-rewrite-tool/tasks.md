@@ -17,7 +17,7 @@ Files: `scripts/relocate.ts`, `scripts/relocation/doors.ts`, `door-guards.ts`, `
 - [x] 1.2 The option. The present tests of `doors` pass unchanged.
 - [x] 1.3 The maintenance of `allow`, `exceptions` and the catalogue row. Cases: the last importer of an exception leaves; the door's module is added; the order forbids it and the statement is kept.
 - [x] 1.4 Two runs on the same tree give the same bytes.
-- [x] 1.5 Measure the time of a run on the real tree and state it. A preview of the whole tree takes 21 to 35 seconds and up to 4 GB of memory; `verify-doors` on its result takes about 63 seconds and 1.3 GB.
+- [x] 1.5 Measure the time of a run on the real tree and state it. A preview of the whole tree takes 21 to 48 seconds and up to 4.7 GB of memory; `verify-doors` on its result takes about 66 seconds and 1.5 GB.
 - [x] 1.6 The guards `order` and `mock`, with each test, helper and script as a load point. Cases: two effects change places, a cycle entered at another member, a mock of the old path.
 - [x] 1.7 A failed write names the files written; a repeated run finishes the lists.
 
