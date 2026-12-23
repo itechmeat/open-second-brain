@@ -45,6 +45,10 @@ test("under a held migration gate a topic change of a vault that keeps its pages
   expect(() =>
     runTopicAction({ action: "goal", topic, goal: "Lost" }, { configPath, agent: "probe" }),
   ).toThrow(MigrationInProgressError);
+  // Asked before the topics are read: a topic that is not there is no other answer.
+  expect(() =>
+    runTopicAction({ action: "goal", topic: "absent", goal: "Lost" }, { configPath }),
+  ).toThrow(MigrationInProgressError);
   expect([fileContents(vault), fileContents(storeRoot)]).toEqual(before);
   expect(readTopics(configPath).fold.topics.get(topic)?.goal).toBeNull();
 });

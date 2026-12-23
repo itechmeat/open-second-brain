@@ -106,3 +106,32 @@ test("a caller below local reach changes the shared topic it sees and learns of 
   const seen = withPrivateWithheld(true, () => readTopics(env.configPath));
   expect(seen.fold.topics.get(work)?.items.find((i) => i.id === "d1")?.text).toBe("Ask us");
 });
+
+test("text typed on the private topic stays private when the merge is undone before the write", () => {
+  // The fields are read between the look at the topic and the write of the record.
+  const fields = Object.defineProperty({ item: "d1" } as Record<string, unknown>, "text", {
+    enumerable: true,
+    get: () => {
+      if (readTopics(env.configPath).fold.canonical(work) === home) {
+        act({ action: "undo", record: merge });
+      }
+      return "Ask my brother";
+    },
+  });
+  const written = record(home, "decision", fields);
+  expect(readTopics(env.configPath).fold.canonical(work)).toBe(work);
+  expect(partitionOf(written)).toEqual(["private"]);
+});
+
+test("a caller below local reach still sees its change of an item the private topic changed too", () => {
+  record(home, "decision", { item: "d1", text: "Ask my brother" });
+  const answer = withPrivateWithheld(true, () =>
+    runTopicAction(
+      { action: "record", topic: work, kind: "decision", fields: { item: "d1", text: "Ask us" } },
+      { configPath: env.configPath, agent: "probe" },
+    ),
+  );
+  expect(partitionOf(idOf(answer))).toEqual(["shared"]);
+  const seen = withPrivateWithheld(true, () => readTopics(env.configPath));
+  expect(seen.fold.topics.get(work)?.items.find((i) => i.id === "d1")?.text).toBe("Ask us");
+});
