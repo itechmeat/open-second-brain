@@ -288,7 +288,6 @@
 {"rule":"D1","file":"src/cli/search/verbs/indexing.ts","target":"src/core/maintenance/self-heal-reindex.ts"}
 {"rule":"D1","file":"src/cli/search/verbs/query.ts","target":"src/core/runtime/owner-acl.ts"}
 {"rule":"D1","file":"src/cli/search/verbs/query.ts","target":"src/core/runtime/platform-dirs.ts"}
-{"rule":"D1","file":"src/cli/search/verbs/rerank-eval.ts","target":"src/core/decision-model/config.ts"}
 {"rule":"D1","file":"src/cli/search/verbs/rerank-eval.ts","target":"src/core/decision-model/diagnostics.ts"}
 {"rule":"D1","file":"src/cli/search/verbs/rerank-eval.ts","target":"src/core/runtime/owner-acl.ts"}
 {"rule":"D1","file":"src/cli/search/verbs/rerank-eval.ts","target":"src/core/runtime/platform-dirs.ts"}

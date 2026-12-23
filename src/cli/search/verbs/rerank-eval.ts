@@ -25,10 +25,6 @@ import { defaultConfigPath, resolveConfiguredSecret } from "../../../core/config
 import { readFileSync } from "node:fs";
 
 import { discoverConfig } from "../../../core/config.ts";
-import {
-  decisionThresholdsPathFor,
-  resolveDecisionModelConfig,
-} from "../../../core/decision-model/config.ts";
 import { buildDecisionModelReport } from "../../../core/decision-model/diagnostics.ts";
 import type { DecisionModelUseSummary } from "../../../core/decision-model/index.ts";
 import type {
@@ -234,17 +230,25 @@ export async function cmdSearchRerankEval(argv: ReadonlyArray<string>): Promise<
   // before any query is sent to the model, not after.
   const reportVault =
     kindFlag === "decision-model" ? requireSearchVault(cfg, "search rerank-eval") : null;
-  const decisionModel =
+  // The rerank of this arm opens the same door.
+  const decisionConfig =
     kindFlag === "decision-model"
+      ? await (await import("../../../core/decision-model/index.ts")).openDecisionModel().config()
+      : null;
+  const decisionModel =
+    decisionConfig !== null
       ? (cfg.rerank.decisionModel ??
-        resolveDecisionModelConfig(
+        decisionConfig.resolveDecisionModelConfig(
           {
             markSource: processDirsEnv(),
             protectToOwner: restrictToOwner,
             config: discoverConfig(resolveConfigPath(flags)).data,
             vault: cfg.vault,
             env: process.env,
-            thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
+            thresholdsPath: decisionConfig.decisionThresholdsPathFor(
+              process.env,
+              defaultConfigPath(),
+            ),
             resolveSecret: resolveConfiguredSecret,
           },
           defaultConfigPath(),

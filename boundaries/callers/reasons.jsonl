@@ -363,7 +363,6 @@
 {"file":"src/cli/search/verbs/indexing.ts","target":"src/core/maintenance/self-heal-reindex.ts","reason":"room","route":"src/cli/search/verbs/indexing.ts","basis":"computed"}
 {"file":"src/cli/search/verbs/query.ts","target":"src/core/runtime/owner-acl.ts","reason":"room","route":"src/cli/search/verbs/query.ts","basis":"computed"}
 {"file":"src/cli/search/verbs/query.ts","target":"src/core/runtime/platform-dirs.ts","reason":"room","route":"src/cli/search/verbs/query.ts","basis":"computed"}
-{"file":"src/cli/search/verbs/rerank-eval.ts","target":"src/core/decision-model/config.ts","reason":"room","route":"src/cli/search/verbs/rerank-eval.ts","basis":"computed"}
 {"file":"src/cli/search/verbs/rerank-eval.ts","target":"src/core/decision-model/diagnostics.ts","reason":"room","route":"src/cli/search/verbs/rerank-eval.ts","basis":"computed"}
 {"file":"src/cli/search/verbs/rerank-eval.ts","target":"src/core/runtime/owner-acl.ts","reason":"room","route":"src/cli/search/verbs/rerank-eval.ts","basis":"computed"}
 {"file":"src/cli/search/verbs/rerank-eval.ts","target":"src/core/runtime/platform-dirs.ts","reason":"room","route":"src/cli/search/verbs/rerank-eval.ts","basis":"computed"}
